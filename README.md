@@ -2,18 +2,18 @@
 
 escorIA is a local-first AI-native personal assistant developed as a Computer Engineering final degree project. It combines ordinary software, persistent owner-controlled information and modest computational capabilities.
 
-This repository is the application project. Source code and tests follow the conventions of the selected stack.
+This is the application repository. Source code and tests follow the conventions of the selected technology stack.
 
-## Project materials
+## Project material
 
-`documentation/` contains product definitions, architecture, diagrams, MVP specifications and formal LaTeX documents. Ordinary Markdown files in each directory contain its reference material and working guidance.
+`documentation/` contains product definitions, architecture, diagrams, MVP specifications and formal LaTeX documents. Ordinary Markdown files in each area provide stable project reference material.
 
-Each domain has a local `.agents/` workspace for exploratory work: drafts, technical investigations, partial reviews and handoffs. Agents organize these materials according to the task. Proposals become project definitions only when accepted by the owner.
+Each domain's `.agents/` area is available for tentative designs, independent contributions, experiments and incomplete work. The owner accepts material into stable project definitions.
 
-## Working together
+## Collaboration
 
-GitHub provides the project activity record. Issues carry work that needs tracking across conversations; pull requests present changes for review; commits and CI show completed and verified changes. Small direct tasks do not need an issue or a plan.
+`AGENTS.md` is the entrypoint for AI collaborators. GitHub issues, PRs, commits and CI provide the recorded activity. Agents leave a concise handoff on the work's existing surface, allowing another agent to resume without reconstructing a conversation. No parallel status files or maintained navigation indexes are required.
 
-To answer a project status question, inspect GitHub's current issues, PRs, branches and recent changes, then consult the relevant project definitions. This avoids manually maintained progress documents and repeated summaries.
+To understand the current state, inspect GitHub activity and relevant work handoffs, then the applicable project definitions. Progress that has not been recorded must be identified as unknown rather than assumed nonexistent.
 
-The root `AGENTS.md` contains the shared collaboration instructions. The LaTeX workflow retrieves the public P3CTeX repository and builds affected document sources when they change.
+The LaTeX workflow uses the public P3CTeX repository to build affected document sources when they change.

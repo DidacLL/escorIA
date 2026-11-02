@@ -1,11 +1,13 @@
 # Documentation collaboration
 
-Read `NORTHSTAR.md`, then the relevant reference document, assignment or source. Product definitions, architecture, diagrams, MVP specifications and formal LaTeX documents live in this domain.
+**Local canary: `ESCORIA-DOCS-01`.** Read this file and the root `AGENTS.md` on arrival. Recheck both after context loss or before continuing a handoff if their current guidance is uncertain.
 
-Ordinary Markdown files and published document versions are stable project material. Draft new content, revisions and exploratory reviews inside `.agents/`. The owner accepts changes to stable references and determines when a document is published.
+Read `NORTHSTAR.md` and only the definitions, assignment or source needed for the task. Product definitions, architecture, diagrams, MVP specifications and formal LaTeX documents belong here.
 
-For continuing document work, check the relevant GitHub issue or PR. Use issue discussion for requirements and outstanding decisions; use a PR for a reviewable publication or document change. Store longer drafts or independent contributions in `.agents/` when needed.
+Ordinary project Markdown and published documents are stable references. Prepare proposed revisions, independent contributions and exploratory writing in `.agents/`; the owner accepts updates to stable references and determines when a document is published.
 
-Write final academic documents in Catalan, preserve the meaning of original source material, follow the actual UOC requirements and substantiate implementation claims with observed evidence.
+Use the existing GitHub issue, PR, commit or local `.agents/` material to recover the previous result and leave the next handoff. Keep one recoverable outcome, not a duplicate status summary.
 
-Use LaTeX for formal publication and verify the resulting PDF with the public P3CTeX build workflow. Report the actual build outcome. Follow the repository-wide collaboration and publication rules.
+Write final academic documents in Catalan. Follow the actual UOC assignment, preserve original authorial meaning, and ground implementation claims in observed evidence. Build formal documentation with LaTeX and public P3CTeX; report the actual PDF-build result.
+
+The root collaboration and publication rules apply to all documentation work.
