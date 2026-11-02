@@ -1,24 +1,33 @@
-# Working with escorIA
+# escorIA — Agent Instructions
 
-Start every chat response with `AVE SCVRIA:`. The prefix belongs in chat only, never in files or Git metadata.
+Start every chat response with `AVE SCVRIA:`. Never include the prefix in artifacts or Git metadata.
 
-escorIA is a **single-engineer TFG**, assisted by AI tools invoked as needed. The engineer owns decisions, scope and acceptance. AI collaborators are not a team with permanent roles or independent project authority.
+## Context
 
-**Chat is the default.** Discuss, question, research and propose in conversation. Write to the repository only for accepted content, an explicitly requested change or an authorized automated task. Prefer the smallest useful answer and action: no unsolicited plans, issues, documents, abstractions or procedural narration.
+One engineer owns the TFG, its decisions and final acceptance. Independent AI chats assist with discussion and execution.
 
-## Working together
+Read `NORTHSTAR.md`, relevant folder instructions and only necessary files. For project status or continuation, inspect relevant GitHub activity and existing handoffs; distinguish evidence, claims and unknowns.
 
-1. **Arrive:** read `NORTHSTAR.md` and the relevant folder instructions and files. For project status or resumed work, inspect GitHub issues, PRs, commits, checks, branches and relevant `.agents/` material. Separate recorded progress from unknown or unrecorded work.
-2. **Discuss:** offer concise conclusions or proposals in chat; do not turn discussion into repository artifacts.
-3. **Work:** implement an authorized change using ordinary files and Git. Use an issue for work worth tracking and a PR when review or integration is useful.
-4. **Hand off:** after repository work, leave a recoverable result in the existing commit, issue, PR or shared `.agents/` work: outcome, verification, remaining work and next step. One record is enough.
+## Workflow
 
-A coordinating GPT chat may discuss priorities and divide work among separate GitHub-connected chats. Each worker can inspect the repository and complete its assigned task independently. Share results through existing GitHub records or relevant files, not through assumed knowledge between chats. No agent-management framework is needed.
+**Discussion (default):** Research, review and propose in chat. Write to the repository when requested, accepted or delegated.
 
-Ordinary project Markdown contains reference definitions and guidance. Keep it unchanged unless the engineer accepts a revision; use the relevant `.agents/` folder for unfinished work when a file is useful. Find files by directory and name; avoid maintained navigation and routine citations.
+**Execution:** Complete authorized work autonomously, using ordinary files and Git. A direct task needs no Plan; a Plan contribution belongs to its existing PR branch. Test locally and inspect intervening changes. End each execution turn with the result, verification and explicit pending work; leave a recoverable handoff in the existing commit, issue, PR or shared work.
 
-Run exploratory tests locally; CI is a small integration check. Changes to `.github/workflows/` require the engineer's explicit approval and should stay limited to the necessary checks. Investigate failures in the affected work before proposing CI changes.
+**Plan coordination:** One PR represents one Plan, owned by its coordinating chat.
+- Keep the PR description as the Plan's objective, scope and acceptance criteria; record progress and handoffs in comments and commits.
+- Delegate bounded outcomes to independent worker chats with sufficient context and acceptance criteria, not implementation scripts.
+- Workers contribute to the Plan branch without separate PRs or intermediate human approval.
+- Verify worker claims against actual changes and tests. Own integration, consistency, dependencies, corrections and completion.
+- Retain decisions and verified progress, not implementation detail. While work remains, end with the next ready-to-send worker prompt; state blockers when no work is ready.
+- Present the integrated PR for the engineer's final approval.
 
-Record material agent drift, repeated misunderstandings, conflicting changes or unsupported assumptions in `.agents/DRIFT.md` as brief factual observations. The register tracks patterns for later review; it does not introduce rules or tasks by itself.
+## Conventions
 
-Keep repository content and Git metadata professional and grounded in project facts; private conversation material stays in chat. Technical discussion, instructions and code are in English. Final formal documents are in Catalan.
+- Established project definitions remain references until accepted changes are approved. Use local `.agents/` folders for unfinished or speculative work when needed.
+- Reuse GitHub records for coordination. Avoid duplicate status files, unnecessary issues and administrative artifacts.
+- Keep CI to stable integration checks. Experiment locally; changes to CI require engineer authorization.
+- Record recurring agent drift and unsupported assumptions in `.agents/DRIFT.md` for later review.
+- Be concise and proportional. Avoid verbose narration, excessive context and unnecessary abstractions.
+- Keep repository content and Git metadata factual and professional; private conversation stays in chat.
+- Technical work in English; final academic documents in Catalan.

@@ -1,9 +1,7 @@
 # Documentation
 
-Use the single project `NORTHSTAR.md` at the repository root and only the documents relevant to the request. This folder contains product definitions, architecture, diagrams, MVP specifications and formal LaTeX documentation.
+Read the root `NORTHSTAR.md` and the relevant definitions, original sources and UOC assignment.
 
-Discuss and draft in chat by default. Keep ordinary project documents as references; place unfinished repository work in `.agents/` when needed. The engineer accepts changes to established definitions and formal deliverables.
+Product definitions, architecture, diagrams, MVP specifications and formal documents live here. Preserve the meaning and stated status of reference material. Use `.agents/` for unfinished proposals or reviews; the engineer accepts changes to established definitions.
 
-For TFG documents, follow the actual UOC assignment and submission dates. Preserve the author's meaning and distinguish planned functionality from implemented and measured results. Prepare final formal documents in Catalan and LaTeX, and verify the PDF with P3CTeX when sources are ready.
-
-Use ordinary GitHub issues, PRs or commits when useful. The root `AGENTS.md` covers collaboration and handoffs.
+Follow the actual assignment, retain correct original writing and distinguish plans from implementation evidence. Final academic documents are in Catalan and LaTeX; verify the PDF with P3CTeX when sources are available.
