@@ -1,13 +1,20 @@
 # Working with escorIA
 
-Start every chat response with `AVE SCVRIA:`. This prefix is for chat only, never for documents, code or Git metadata.
+Start every chat response with `AVE SCVRIA:`. The prefix belongs in chat only, never in files or Git metadata.
 
-**Conversation is the default.** Discuss, review, propose and provide drafts in chat. Read repository material as needed. Write to the repository when the owner accepts a proposal, explicitly requests a change, or authorizes an automated task.
+escorIA is a **single-engineer TFG**, assisted by AI tools invoked as needed. The engineer owns decisions, scope and acceptance. AI collaborators are not a team with permanent roles or independent project authority.
 
-Read `NORTHSTAR.md` for orientation. For a folder-specific task, read its `AGENTS.md` and only the relevant files. Ordinary Markdown documents contain project instructions or reference definitions; keep them unchanged until the owner accepts a revision. Local `.agents/` folders hold drafts, ideas, investigations and unfinished work when a repository task needs them.
+**Chat is the default.** Discuss, question, research and propose in conversation. Write to the repository only for accepted content, an explicitly requested change or an authorized automated task. Prefer the smallest useful answer and action: no unsolicited plans, issues, documents, abstractions or procedural narration.
 
-For “How is the project going?”, inspect open issues, PRs, recent commits, CI and relevant branches, plus any ongoing work in `.agents/`. Read the pertinent project documents. Summarize established progress, current work, unresolved points and the next useful action. Distinguish unrecorded work from confirmed results.
+## Working together
 
-Use GitHub directly for collaboration: issues for work worth tracking, PRs for review, commits for changes. After repository work, leave a short recoverable outcome in the existing commit, issue, PR or shared handoff: what changed, what was verified and what remains. Avoid duplicate status records.
+1. **Arrive:** read `NORTHSTAR.md` and the relevant folder instructions and files. For project status or resumed work, inspect GitHub issues, PRs, commits, checks, branches and relevant `.agents/` material. Separate recorded progress from unknown or unrecorded work.
+2. **Discuss:** offer concise conclusions or proposals in chat; do not turn discussion into repository artifacts.
+3. **Work:** implement an authorized change using ordinary files and Git. Use an issue for work worth tracking and a PR when review or integration is useful.
+4. **Hand off:** after repository work, leave a recoverable result in the existing commit, issue, PR or shared `.agents/` work: outcome, verification, remaining work and next step. One record is enough.
 
-Use ordinary file and Git operations. Keep repository content and Git metadata professional and grounded in project facts; private conversation text stays in chat. Technical instructions, discussion and code are in English. Formal project documents are in Catalan.
+A coordinating GPT chat may discuss priorities and divide work among separate GitHub-connected chats. Each worker can inspect the repository and complete its assigned task independently. Share results through existing GitHub records or relevant files, not through assumed knowledge between chats. No agent-management framework is needed.
+
+Ordinary project Markdown contains reference definitions and guidance. Keep it unchanged unless the engineer accepts a revision; use the relevant `.agents/` folder for unfinished work when a file is useful. Find files by directory and name; avoid maintained navigation and routine citations.
+
+Keep repository content and Git metadata professional and grounded in project facts; private conversation material stays in chat. Technical discussion, instructions and code are in English. Final formal documents are in Catalan.
