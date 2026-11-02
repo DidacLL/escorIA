@@ -1,17 +1,19 @@
 # escorIA
 
-escorIA is a local-first AI-native personal assistant developed as a Computer Engineering final degree project. The product combines conventional software, persistent owner-controlled information and modest computational capabilities.
+escorIA is a local-first AI-native personal assistant developed as a Computer Engineering final degree project. It combines ordinary software, persistent owner-controlled information and modest computational capabilities.
 
-This is a conventional software repository. Source code and tests will follow the selected technology stack.
+This repository is the application project. Source code and tests follow the conventions of the selected stack.
 
-## Project knowledge
+## Project materials
 
-`documentation/` contains the project's definitions, architecture, diagrams, MVP specifications and formal LaTeX documents. Existing project definitions are preserved as references, including the distinctions between established decisions and open questions recorded in them.
+`documentation/` contains product definitions, architecture, diagrams, MVP specifications and formal LaTeX documents. Ordinary Markdown files in each directory contain its reference material and working guidance.
 
-## Agent collaboration
+Each domain has a local `.agents/` workspace for exploratory work: drafts, technical investigations, partial reviews and handoffs. Agents organize these materials according to the task. Proposals become project definitions only when accepted by the owner.
 
-Each area keeps its stable Markdown guidance alongside its subject matter and an `.agents/` directory for active agent work. The root `.agents/` covers application development; `documentation/.agents/` covers document preparation and related proposals.
+## Working together
 
-Agent work can include plans, experiments, notes, competing approaches, partial results, handoffs or temporary drafts. It is organized according to the work, not a mandatory workflow format. Material becomes an ordinary project definition only through owner acceptance.
+GitHub provides the project activity record. Issues carry work that needs tracking across conversations; pull requests present changes for review; commits and CI show completed and verified changes. Small direct tasks do not need an issue or a plan.
 
-`AGENTS.md` is the entrypoint for agent tools. LaTeX sources are compiled with the public P3CTeX repository on relevant document changes.
+To answer a project status question, inspect GitHub's current issues, PRs, branches and recent changes, then consult the relevant project definitions. This avoids manually maintained progress documents and repeated summaries.
+
+The root `AGENTS.md` contains the shared collaboration instructions. The LaTeX workflow retrieves the public P3CTeX repository and builds affected document sources when they change.

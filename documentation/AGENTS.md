@@ -1,11 +1,11 @@
 # Documentation collaboration
 
-Start with `NORTHSTAR.md`. Read the relevant project definition, source document or actual assignment according to the task.
+Read `NORTHSTAR.md`, then the relevant reference document, assignment or source. Product definitions, architecture, diagrams, MVP specifications and formal LaTeX documents live in this domain.
 
-Ordinary Markdown files in this directory are reference material. Read their own stated certainty and scope; do not treat an unresolved choice as a decision. **Do not edit these files.** Prepare suggested changes, alternatives and reviews in `.agents/` for owner acceptance.
+Ordinary Markdown files and published document versions are stable project material. Draft new content, revisions and exploratory reviews inside `.agents/`. The owner accepts changes to stable references and determines when a document is published.
 
-Formal project documents are written in LaTeX and Catalan. Work on LaTeX sources as requested; keep published document versions identifiable and preserve their original content. Check the resulting PDF before reporting a successful build.
+For continuing document work, check the relevant GitHub issue or PR. Use issue discussion for requirements and outstanding decisions; use a PR for a reviewable publication or document change. Store longer drafts or independent contributions in `.agents/` when needed.
 
-The `.agents/` directory is the local workspace for PAC/MEM drafts, plans, experiments, partial reviews and handoffs. Use whichever files help the work; avoid mandatory templates and duplicate reports. Keep the current state useful for the next collaborator.
+Write final academic documents in Catalan, preserve the meaning of original source material, follow the actual UOC requirements and substantiate implementation claims with observed evidence.
 
-Use normal Git collaboration, verify sources and implementation claims, and apply the repository publication safeguards.
+Use LaTeX for formal publication and verify the resulting PDF with the public P3CTeX build workflow. Report the actual build outcome. Follow the repository-wide collaboration and publication rules.
