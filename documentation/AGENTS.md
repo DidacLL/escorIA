@@ -1,6 +1,6 @@
 # Documentation
 
-Read `NORTHSTAR.md` and only the documents relevant to the request. This folder contains product definitions, architecture, diagrams, MVP specifications and formal LaTeX documentation.
+Use the single project `NORTHSTAR.md` at the repository root and only the documents relevant to the request. This folder contains product definitions, architecture, diagrams, MVP specifications and formal LaTeX documentation.
 
 Discuss and draft in chat by default. Keep ordinary project documents as references; place unfinished repository work in `.agents/` when needed. The engineer accepts changes to established definitions and formal deliverables.
 
