@@ -27,7 +27,7 @@ Read `NORTHSTAR.md`, relevant folder instructions and only necessary files. For 
 - Established project definitions remain references until accepted changes are approved. Use local `.agents/` folders for unfinished or speculative work when needed.
 - Reuse GitHub records for coordination. Avoid duplicate status files, unnecessary issues and administrative artifacts.
 - Keep CI to stable integration checks. Experiment locally; changes to CI require engineer authorization.
-- Record recurring agent drift and unsupported assumptions in `.agents/DRIFT.md` for later review.
+- Use `.agents/DRIFT.md` to capture observed AI assumptions that have diverted work from escorIA's established direction. Record the underlying assumption, its conflict with project principles and its practical consequence—not a chronology of mistakes or corrections. Keep observations useful for preventing future misdirection; do not automatically create rules or tasks from them.
 - Be concise and proportional. Avoid verbose narration, excessive context and unnecessary abstractions.
 - Keep repository content and Git metadata factual and professional; private conversation stays in chat.
 - Technical work in English; final academic documents in Catalan.
