@@ -2,25 +2,26 @@
 
 ## Product
 
-escorIA is an **AI-native, local-first personal assistant** for everyday computer use. It is resident, extensible, accessible to nontechnical owners and governed by its owner. It combines conventional software, persistent information and modest computational capabilities to deliver useful behavior incrementally.
+escorIA is a **resident, AI-native, local-first personal assistant** for everyday computer use. Its owner governs information, configured behavior and continuity. The product combines conventional software, persistent data and modest computational contributions to provide useful assistance incrementally, including on ordinary hardware.
 
-The owner can invoke functionality through chat or direct controls. The assistant can also notify, ask, suggest and carry out established activities over time. **Natural conversation is one product capability**, not the organizing principle for all functionality.
+Interaction includes direct controls and natural conversation, as well as suggestions, questions, notifications and owner-established activities. The user experience does not depend on understanding models, prompts or scripts.
 
-## System
+## Functional model
 
-An `Operation` provides reusable behavior; a `Routine` is an `Operation` composed of other operations or routines. Independent routines can cooperate through shared persistent information, including results produced at different times. Data and application state remain accessible outside model context and under owner control.
+An `Operation` is reusable functionality. A `Routine` is an `Operation` composed recursively from other operations and routines. Independent routines can share persistent information and benefit from work performed at different times.
 
-The architecture has a resident core and a separate frontend communicating through **local IPC**, with portability across operating systems. Small, heterogeneous inference may assist particular operations; ordinary code governs execution and effects. Optional remote computation must not become necessary for ownership or continuity.
+A resident core and separate frontend communicate through **local IPC**. The design aims to remain portable across operating systems. Information and application state exist outside model context and remain accessible to the owner. Inference supplies computational results; ordinary application logic governs their use and effects. Remote services may complement local computation without becoming essential to owner control or continuity.
 
-## Boundaries
+## Identity and boundaries
 
-- **Not** an LLM-controlled general agent, an agent-orchestration framework or a chatbot wrapper. The AI collaboration harness is separate from escorIA itself.
-- **Not** a universal macro system, semantic memory platform or automatic workflow generator. Use existing operating-system and software facilities where sufficient.
-- No mandatory central planner, vector database, workflow DSL, general-purpose LLM or always-loaded model ensemble. More sophisticated mechanisms remain possible when justified by a real feature and evidence.
-- Product use cases describe possibilities, **not an approved MVP**. The technology stack, first workflow and several implementation choices remain open.
+**AI-native** means integrating useful computation into ordinary software, not putting an LLM in charge of the application. escorIA is neither a general-purpose AI agent nor a chatbot wrapper; conversation is one capability among others.
 
-## TFG scope
+Its operations and routines do not depend on a separate agent-orchestration framework, universal workflow language or semantic-memory platform. Existing software and operating-system facilities can supply much of the required behavior. More elaborate mechanisms are justified by concrete needs rather than assumed from the term “AI”.
 
-One engineer is building an **executable, bounded, evaluated proof of concept**, not the entire product. Select a useful end-to-end activity with identifiable local inference, conventional software and owner-controlled results. Compare direct local inference against an engineering-supported approach to the same need, measuring useful outcomes, errors, latency and resource costs.
+The AI tools collaborating on the TFG are a development aid, **not escorIA's runtime architecture**.
 
-Use the actual UOC requirements, deadlines and available hardware (including a 4 GB GPU). Decisions must be feasible for one engineer and supported by implementation evidence. Product and architecture definitions live in `documentation/`; their stated decision status governs interpretation.
+## TFG objective
+
+One engineer develops and evaluates a **bounded, executable proof of concept** of useful local AI-native assistance. It combines identifiable local inference with conventional engineering and owner-controlled information or results. Evaluation compares direct local inference with an engineering-supported resolution of the same functional need, examining effectiveness, errors, latency and resource cost.
+
+Academic work follows the actual UOC requirements and available resources. The broader product vision guides the research without making every illustrative use case a prototype obligation.
