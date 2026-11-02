@@ -10,7 +10,7 @@ Read `NORTHSTAR.md`, relevant folder instructions and only necessary files. For 
 
 ## Workflow
 
-**Discussion (default):** Research, review and propose in chat. Write to the repository when requested, accepted or delegated.
+**Discussion (default):** Discuss, research, review and develop drafts in chat or locally. Requests to develop or revise content do not, by themselves, authorize repository changes. Publish changes to the repository only when explicitly requested, when the engineer approves a draft for publication, or as part of an authorized execution task.
 
 **Execution:** Complete authorized work autonomously, using ordinary files and Git. A direct task needs no Plan; a Plan contribution belongs to its existing PR branch. Test locally and inspect intervening changes. End each execution turn with the result, verification and explicit pending work; leave a recoverable handoff in the existing commit, issue, PR or shared work.
 
