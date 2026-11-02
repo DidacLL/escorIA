@@ -1,27 +1,17 @@
 # NorthStar — escorIA
 
-## Product
+**Purpose:** Explore how modest computational capabilities, combined with conventional software, can provide useful personal assistance on ordinary computers while preserving the owner's control.
 
-escorIA is a **resident, AI-native, local-first personal assistant** for everyday computer use. Its owner governs information, configured behavior and continuity. The product combines conventional software, persistent data and modest computational contributions to provide useful assistance incrementally, including on ordinary hardware.
+Use these questions to evaluate product ideas, architecture, implementation and TFG work. This is a decision compass, not a product specification, decision log or progress report.
 
-Interaction includes direct controls and natural conversation, as well as suggestions, questions, notifications and owner-established activities. The user experience does not depend on understanding models, prompts or scripts.
+## Questions
 
-## Functional model
+1. **Usefulness:** What everyday need does this address, and what practical value does it give the owner?
+2. **Contribution:** What useful work needs computation or inference, and what can ordinary software already accomplish?
+3. **Ownership:** Does the approach keep data, established behavior and continuity accessible and governable by the owner, primarily through local facilities?
+4. **Incremental value:** Can the functionality be useful with limited capabilities? Does it unnecessarily depend on general intelligence, a central AI agent or a sophisticated system built in advance?
+5. **Proportion:** Is the complexity justified by a real need and the available resources? Are we treating the AI tools used to develop escorIA as separate from the product itself?
+6. **Evidence:** What is established, what is proposed, and what has actually been observed? What could change the assessment?
+7. **TFG relevance:** Can this contribute to a feasible, bounded, executable and measurable proof of concept for one engineer, following the actual UOC requirements? Can the same need be evaluated with direct local inference and an engineering-supported approach?
 
-An `Operation` is reusable functionality. A `Routine` is an `Operation` composed recursively from other operations and routines. Independent routines can share persistent information and benefit from work performed at different times.
-
-A resident core and separate frontend communicate through **local IPC**. The design aims to remain portable across operating systems. Information and application state exist outside model context and remain accessible to the owner. Inference supplies computational results; ordinary application logic governs their use and effects. Remote services may complement local computation without becoming essential to owner control or continuity.
-
-## Identity and boundaries
-
-**AI-native** means integrating useful computation into ordinary software, not putting an LLM in charge of the application. escorIA is neither a general-purpose AI agent nor a chatbot wrapper; conversation is one capability among others.
-
-Its operations and routines do not depend on a separate agent-orchestration framework, universal workflow language or semantic-memory platform. Existing software and operating-system facilities can supply much of the required behavior. More elaborate mechanisms are justified by concrete needs rather than assumed from the term “AI”.
-
-The AI tools collaborating on the TFG are a development aid, **not escorIA's runtime architecture**.
-
-## TFG objective
-
-One engineer develops and evaluates a **bounded, executable proof of concept** of useful local AI-native assistance. It combines identifiable local inference with conventional engineering and owner-controlled information or results. Evaluation compares direct local inference with an engineering-supported resolution of the same functional need, examining effectiveness, errors, latency and resource cost.
-
-Academic work follows the actual UOC requirements and available resources. The broader product vision guides the research without making every illustrative use case a prototype obligation.
+For concrete product behavior, architectural decisions and their stated certainty, consult the project definitions in `documentation/`. For current progress, inspect the relevant work and GitHub records.
