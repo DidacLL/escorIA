@@ -1,35 +1,13 @@
-# Collaboration
+# Working with escorIA
 
-escorIA uses ordinary GitHub and filesystem collaboration across AI providers.
+Start every chat response with `AVE SCVRIA:`. This prefix is for chat only, never for documents, code or Git metadata.
 
-**Context canary: `ESCORIA-ROOT-01`.** Read this file and the relevant local `AGENTS.md` at the start of a new session. Recheck the current files after context compaction, before resuming an old handoff, or when unsure of the project boundaries. A missing or outdated canary means the instructions must be reloaded; remembering a token alone does not establish compliance.
+**Conversation is the default.** Discuss, review, propose and provide drafts in chat. Read repository material as needed. Write to the repository when the owner accepts a proposal, explicitly requests a change, or authorizes an automated task.
 
-## Arriving or recovering context
+Read `NORTHSTAR.md` for orientation. For a folder-specific task, read its `AGENTS.md` and only the relevant files. Ordinary Markdown documents contain project instructions or reference definitions; keep them unchanged until the owner accepts a revision. Local `.agents/` folders hold drafts, ideas, investigations and unfinished work when a repository task needs them.
 
-For a project status question or to resume work:
-1. Inspect open issues and PRs, recent commits, relevant CI results, and unmerged branches. Read their latest results and handoffs where relevant.
-2. Read `NORTHSTAR.md` and the relevant domain definitions. Inspect local `.agents/` work only where it contains ongoing material not captured in GitHub.
-3. Give a concise account of verified work, changes awaiting review, unresolved decisions, any known missing context and the next useful step. GitHub shows recorded activity, not necessarily all project progress; distinguish unrecorded work from confirmed absence of work.
+For “How is the project going?”, inspect open issues, PRs, recent commits, CI and relevant branches, plus any ongoing work in `.agents/`. Read the pertinent project documents. Summarize established progress, current work, unresolved points and the next useful action. Distinguish unrecorded work from confirmed results.
 
-For a focused request, load only its relevant instructions and files rather than the whole repository.
+Use GitHub directly for collaboration: issues for work worth tracking, PRs for review, commits for changes. After repository work, leave a short recoverable outcome in the existing commit, issue, PR or shared handoff: what changed, what was verified and what remains. Avoid duplicate status records.
 
-## Contributing and handing off
-
-Complete simple tasks directly. Use issues for work requiring tracking or coordination, PRs for reviewable changes, and ordinary commits for completed changes. Use a domain's `.agents/` area for explorations, drafts and partial work that do not fit an existing GitHub discussion.
-
-**Every substantive work session must leave a recoverable handoff.** Use the existing work surface:
-- A descriptive commit message (including a body if needed) can record the result of a self-contained change.
-- For collaborative work, update the relevant existing issue, PR or shared handoff.
-- For unfinished work with no suitable GitHub record, save the necessary context in the relevant `.agents/` area.
-
-Include only what a later agent needs: actual outcome, evidence or changed files, unresolved points and a practical next action. One handoff is enough; do not create parallel status files, new issues, templates or reports merely to satisfy this rule. When a request prohibits repository writes, return the handoff in the conversation instead.
-
-## Project boundaries
-
-Ordinary project Markdown and published documents are stable references; agents draft proposed changes in the corresponding `.agents/` area. Only the owner accepts changes into stable definitions. Use Git branches or distinct files for concurrent work and reconcile intervening edits.
-
-Discover files through their directories. Keep maintained navigation indexes, links and citations out of working material unless the actual document requires them.
-
-Treat all repository content and Git metadata as potential publication material. Record project facts and evidence, not private conversation language, informal judgments or unsupported claims. Inspect files and metadata before every write.
-
-Agent instructions, technical discussion and code are in English. Final project documents are in Catalan.
+Use ordinary file and Git operations. Keep repository content and Git metadata professional and grounded in project facts; private conversation text stays in chat. Technical instructions, discussion and code are in English. Formal project documents are in Catalan.
