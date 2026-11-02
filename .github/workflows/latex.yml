@@ -1,0 +1,114 @@
+name: LaTeX documents
+
+on:
+  pull_request:
+    paths:
+      - 'documentation/**/*.tex'
+      - 'documentation/**/*.bib'
+      - 'documentation/**/*.sty'
+      - 'documentation/**/*.cls'
+      - 'documentation/**/*.png'
+      - 'documentation/**/*.jpg'
+      - 'documentation/**/*.jpeg'
+      - 'documentation/**/*.pdf'
+      - '!documentation/.agents/**'
+      - '!documentation/**/.agents/**'
+  push:
+    branches: [main]
+    paths:
+      - 'documentation/**/*.tex'
+      - 'documentation/**/*.bib'
+      - 'documentation/**/*.sty'
+      - 'documentation/**/*.cls'
+      - 'documentation/**/*.png'
+      - 'documentation/**/*.jpg'
+      - 'documentation/**/*.jpeg'
+      - 'documentation/**/*.pdf'
+      - '!documentation/.agents/**'
+      - '!documentation/**/.agents/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Checkout public P3CTeX
+        uses: actions/checkout@v4
+        with:
+          repository: DidacLL/P3CTeX
+          ref: main
+          path: .p3ctex
+
+      - name: Choose changed documents
+        id: targets
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == "pull_request" ]]; then
+            base="$PR_BASE"
+          else
+            base="$PUSH_BASE"
+          fi
+          if [[ -n "$base" && "$base" != "0000000000000000000000000000000000000000" ]]; then
+            git diff --name-only "$base" HEAD -- documentation > .latex-changes
+          else
+            find documentation -type f > .latex-changes
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          changed = [Path(line) for line in Path(".latex-changes").read_text().splitlines()
+                     if "/.agents/" not in line]
+          sources = [p for p in Path("documentation").rglob("*.tex")
+                     if ".agents" not in p.parts]
+          entries = sorted(p for p in sources
+                           if r"\begin{document}" in p.read_text(encoding="utf-8"))
+          shared = any(len(p.parts) <= 2 or p.parent.name == "common" for p in changed)
+          affected = [p for p in entries if shared or any(
+              p == c or p.parent == c.parent or p.parent in c.parents for c in changed)]
+          if changed and not affected and any(p.suffix == ".tex" and p in entries for p in changed):
+              raise SystemExit("Changed document source has no build target")
+          Path(".latex-targets").write_text(
+              "".join(str(p) + "\n" for p in affected), encoding="utf-8")
+          print("Build targets:", *affected, sep="\n")
+          PY
+          if [[ -s .latex-targets ]]; then echo "build=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Compile affected PDFs
+        if: steps.targets.outputs.build == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/work" \
+            -w /work \
+            -e TEXINPUTS=".:/work/documentation//:/work/.p3ctex/tex/latex//:/work/.p3ctex/tex/code//:" \
+            -e BIBINPUTS="/work/documentation//:" \
+            ghcr.io/xu-cheng/texlive-debian:latest \
+            bash -euo pipefail -c '
+              while IFS= read -r target; do
+                folder=$(dirname "$target")
+                filename=$(basename "$target")
+                (cd "$folder" && latexmk -pdf -halt-on-error -file-line-error -interaction=nonstopmode "$filename")
+                test -s "$folder/${filename%.tex}.pdf"
+              done < .latex-targets
+            '
+
+      - name: Upload PDFs
+        if: steps.targets.outputs.build == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: documentation-pdf
+          path: documentation/**/*.pdf
+          if-no-files-found: error

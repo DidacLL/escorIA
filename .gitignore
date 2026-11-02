@@ -1,0 +1,25 @@
+# TeX build artifacts
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.run.xml
+*.synctex.gz
+*.toc
+*.lof
+*.lot
+*.nav
+*.snm
+*.xdv
+
+# Local development artifacts
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+build/
+dist/
