@@ -1,4 +1,4 @@
-name: LaTeX documents
+name: LaTeX PDF
 
 on:
   pull_request:
@@ -10,9 +10,8 @@ on:
       - 'documentation/**/*.png'
       - 'documentation/**/*.jpg'
       - 'documentation/**/*.jpeg'
-      - 'documentation/**/*.pdf'
-      - '!documentation/.agents/**'
       - '!documentation/**/.agents/**'
+      - '!documentation/.agents/**'
   push:
     branches: [main]
     paths:
@@ -23,92 +22,62 @@ on:
       - 'documentation/**/*.png'
       - 'documentation/**/*.jpg'
       - 'documentation/**/*.jpeg'
-      - 'documentation/**/*.pdf'
-      - '!documentation/.agents/**'
       - '!documentation/**/.agents/**'
+      - '!documentation/.agents/**'
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  pdf:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
-      - name: Checkout project
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Checkout public P3CTeX
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           repository: DidacLL/P3CTeX
           ref: main
           path: .p3ctex
 
-      - name: Choose changed documents
-        id: targets
+      - name: Build affected documents
         shell: bash
         env:
-          EVENT: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PUSH_BASE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT" == "pull_request" ]]; then
-            base="$PR_BASE"
+          if [[ -n "$BASE" && "$BASE" != "0000000000000000000000000000000000000000" ]]; then
+            git diff --name-only "$BASE" HEAD -- documentation > .changed
           else
-            base="$PUSH_BASE"
-          fi
-          if [[ -n "$base" && "$base" != "0000000000000000000000000000000000000000" ]]; then
-            git diff --name-only "$base" HEAD -- documentation > .latex-changes
-          else
-            find documentation -type f > .latex-changes
+            find documentation -type f > .changed
           fi
           python3 - <<'PY'
           from pathlib import Path
-          changed = [Path(line) for line in Path(".latex-changes").read_text().splitlines()
-                     if "/.agents/" not in line]
-          sources = [p for p in Path("documentation").rglob("*.tex")
-                     if ".agents" not in p.parts]
-          entries = sorted(p for p in sources
-                           if r"\begin{document}" in p.read_text(encoding="utf-8"))
-          shared = any(len(p.parts) <= 2 or p.parent.name == "common" for p in changed)
-          affected = [p for p in entries if shared or any(
-              p == c or p.parent == c.parent or p.parent in c.parents for c in changed)]
-          if changed and not affected and any(p.suffix == ".tex" and p in entries for p in changed):
-              raise SystemExit("Changed document source has no build target")
-          Path(".latex-targets").write_text(
-              "".join(str(p) + "\n" for p in affected), encoding="utf-8")
-          print("Build targets:", *affected, sep="\n")
+          changes = [Path(p) for p in Path(".changed").read_text().splitlines()]
+          entries = [p for p in Path("documentation").rglob("*.tex")
+                     if ".agents" not in p.parts
+                     and r"\begin{document}" in p.read_text(errors="replace")]
+          shared = any(len(p.parts) <= 2 or p.parts[1] == "common" for p in changes)
+          targets = [p for p in entries if shared or any(
+              p == c or p.parent in c.parents or p.parent == c.parent for c in changes)]
+          Path(".targets").write_text("".join(f"{p}\n" for p in targets))
+          print("PDF sources:", *targets)
           PY
-          if [[ -s .latex-targets ]]; then echo "build=true" >> "$GITHUB_OUTPUT"; fi
-
-      - name: Compile affected PDFs
-        if: steps.targets.outputs.build == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}:/work" \
-            -w /work \
+          if [[ ! -s .targets ]]; then exit 0; fi
+          docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work \
             -e TEXINPUTS=".:/work/documentation//:/work/.p3ctex/tex/latex//:/work/.p3ctex/tex/code//:" \
             -e BIBINPUTS="/work/documentation//:" \
-            ghcr.io/xu-cheng/texlive-debian:latest \
-            bash -euo pipefail -c '
-              while IFS= read -r target; do
-                folder=$(dirname "$target")
-                filename=$(basename "$target")
-                (cd "$folder" && latexmk -pdf -halt-on-error -file-line-error -interaction=nonstopmode "$filename")
-                test -s "$folder/${filename%.tex}.pdf"
-              done < .latex-targets
-            '
+            ghcr.io/xu-cheng/texlive-debian:latest bash -euo pipefail -c '
+              while IFS= read -r source; do
+                dir=$(dirname "$source"); name=$(basename "$source")
+                (cd "$dir" && latexmk -pdf -halt-on-error -file-line-error -interaction=nonstopmode "$name")
+                test -s "$dir/${name%.tex}.pdf"
+              done < .targets'
 
-      - name: Upload PDFs
-        if: steps.targets.outputs.build == 'true'
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: documentation-pdf
           path: documentation/**/*.pdf
-          if-no-files-found: error
+          if-no-files-found: ignore

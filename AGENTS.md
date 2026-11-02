@@ -17,4 +17,8 @@ A coordinating GPT chat may discuss priorities and divide work among separate Gi
 
 Ordinary project Markdown contains reference definitions and guidance. Keep it unchanged unless the engineer accepts a revision; use the relevant `.agents/` folder for unfinished work when a file is useful. Find files by directory and name; avoid maintained navigation and routine citations.
 
+Run exploratory tests locally; CI is a small integration check. Changes to `.github/workflows/` require the engineer's explicit approval and should stay limited to the necessary checks. Investigate failures in the affected work before proposing CI changes.
+
+Record material agent drift, repeated misunderstandings, conflicting changes or unsupported assumptions in `.agents/DRIFT.md` as brief factual observations. The register tracks patterns for later review; it does not introduce rules or tasks by itself.
+
 Keep repository content and Git metadata professional and grounded in project facts; private conversation material stays in chat. Technical discussion, instructions and code are in English. Final formal documents are in Catalan.
