@@ -25,37 +25,22 @@ amb la instància resident. El protocol i la recuperació concrets encara s'han 
 definir. La comunicació interna entre els dos processos serà \emph{IPC local};
 no es requereix un servidor HTTP per a aquesta connexió.
 
-\begin{figure}[htbp]
-\centering
-\begin{tikzpicture}[
-  >=Latex,
-  bloc/.style={draw,rounded corners,align=center,minimum width=39mm,
-    minimum height=12mm,inner sep=3pt,font=\small},
-  recurs/.style={draw,align=center,minimum width=29mm,
-    minimum height=11mm,inner sep=3pt,font=\small},
-  fletxa/.style={->,thick}
-]
-\node[bloc] (propietari) {Propietari};
-\node[bloc,below=10mm of propietari] (frontend)
-  {Frontend\\interacció i gestió};
-\node[bloc,below=14mm of frontend,minimum width=52mm] (nucli)
-  {Nucli resident\\operacions, rutines i continuïtat};
-\node[recurs,below=12mm of nucli] (dades)
-  {Informació persistent};
-\node[recurs,left=14mm of nucli] (sistema)
-  {Funcions del sistema};
-\node[recurs,right=14mm of nucli] (computacio)
-  {Recursos computacionals};
-\draw[<->,thick] (propietari) -- (frontend);
-\draw[<->,thick] (frontend) -- node[right,font=\scriptsize] {IPC local} (nucli);
-\draw[<->,thick] (nucli) -- (dades);
-\draw[<->,thick] (nucli) -- (sistema);
-\draw[<->,thick] (nucli) -- (computacio);
-\end{tikzpicture}
-\caption{Frontera de processos i recursos accessibles. Els quadres de recursos
-no representen processos addicionals obligatoris.}
-\label{fig:processos}
-\end{figure}
+\pxGraph[float=htbp,framed=false,shadow=false,
+  caption={Frontera de processos i recursos accessibles. Els quadres de recursos no representen processos addicionals obligatoris.},
+  label=fig:processos]{
+  propietari / Propietari / 0,4 / box;
+  frontend / Frontend / 0,2 / box;
+  nucli / Nucli resident / 0,0 / box;
+  dades / Informació persistent / 0,-2 / box;
+  sistema / Funcions del sistema / -4,0 / box;
+  computacio / Recursos computacionals / 4,0 / box
+}{
+  propietari -- frontend;
+  frontend -- nucli / IPC local;
+  nucli -- dades;
+  nucli -- sistema;
+  nucli -- computacio
+}
 
 Les vies d'entrada poden ser xat, veu, dreceres, menús contextuals o controls
 específics. En la direcció oposada, l'aplicació pot mostrar preguntes,
@@ -94,30 +79,18 @@ com els valida i quines accions segueixen. Una sortida de model és una dada o
 una proposta, sense autoritat automàtica sobre el sistema.\footnote{
 \texttt{documentation/ARCHITECTURE.md}, apartats 3.1--3.3 i 6.}
 
-\begin{figure}[htbp]
-\centering
-\begin{tikzpicture}[
-  >=Latex,
-  op/.style={draw,rounded corners,align=center,minimum width=36mm,
-    minimum height=12mm,inner sep=3pt,font=\small},
-  invoca/.style={->,thick}
-]
-\node[op,minimum width=48mm] (rutina) {\texttt{Routine A}\\és una \texttt{Operation}};
-\node[op,below left=17mm and 14mm of rutina] (ordinaria)
-  {\texttt{Operation}\\funció ordinària};
-\node[op,below=17mm of rutina] (computacional)
-  {\texttt{Operation}\\contribució computacional};
-\node[op,below right=17mm and 14mm of rutina] (subrutina)
-  {\texttt{Routine B}\\també \texttt{Operation}};
-\draw[invoca] (rutina) -- (ordinaria);
-\draw[invoca] (rutina) -- (computacional);
-\draw[invoca] (rutina) -- (subrutina);
-\end{tikzpicture}
-\caption{Composició vertical conceptual: una rutina invoca operacions i pot
-invocar una altra rutina. Els exemples d'operació són funcions, no classes
-concretes ni mòduls imposats.}
-\label{fig:composicio}
-\end{figure}
+\pxGraph[float=htbp,framed=false,shadow=false,
+  caption={Composició vertical conceptual: una rutina invoca operacions i pot invocar una altra rutina. Els exemples d'operació són funcions, no classes concretes ni mòduls imposats.},
+  label=fig:composicio]{
+  rutina / Routine A / 0,2 / box;
+  ordinaria / Funció ordinària / -4,0 / box;
+  computacional / Contribució computacional / 0,0 / box;
+  subrutina / Routine B / 4,0 / box
+}{
+  rutina -> ordinaria;
+  rutina -> computacional;
+  rutina -> subrutina
+}
 
 La definició manté un conjunt inicial de sis capacitats: \emph{Bounded
 Interpretation}, \emph{Semantic Association}, \emph{Information Extraction},
@@ -147,26 +120,16 @@ apartats 3.2, 5 i 6. \texttt{.agents/PRODUCT-EXPLORATION.md}, apartat 3,
 ofereix exemples explicatius no normatius; a la preparació d'aquest text,
 el document figurava a la PR \#4 encara oberta.}
 
-\begin{figure}[htbp]
-\centering
-\begin{tikzpicture}[
-  >=Latex,
-  bloc/.style={draw,rounded corners,align=center,minimum width=43mm,
-    minimum height=12mm,inner sep=3pt,font=\small},
-  dades/.style={draw,align=center,minimum width=50mm,
-    minimum height=14mm,inner sep=3pt,font=\small}
-]
-\node[bloc] (a) {\texttt{Routine A}\\moment anterior};
-\node[bloc,right=52mm of a] (b) {\texttt{Routine B}\\moment posterior};
-\node[dades,below right=16mm and 1mm of a] (i)
-  {Informació persistent\\accessible segons la funcionalitat};
-\draw[->,thick] (a) -- node[left,font=\scriptsize] {produeix} (i);
-\draw[->,thick] (i) -- node[right,font=\scriptsize] {consulta o utilitza} (b);
-\end{tikzpicture}
-\caption{Cooperació horitzontal mitjançant informació compartida. La fletxa
-temporal no implica simultaneïtat ni un coordinador central.}
-\label{fig:cooperacio}
-\end{figure}
+\pxGraph[float=htbp,framed=false,shadow=false,
+  caption={Cooperació horitzontal mitjançant informació compartida. La fletxa temporal no implica simultaneïtat ni un coordinador central.},
+  label=fig:cooperacio]{
+  a / Routine A / -3,2 / box;
+  b / Routine B / 3,2 / box;
+  i / Informació persistent / 0,0 / box
+}{
+  a -> i / produeix;
+  i -> b / consulta
+}
 
 La informació persistent existeix fora del context d'un model i pot ser un
 fitxer, un registre, una associació, una configuració o un resultat derivat.

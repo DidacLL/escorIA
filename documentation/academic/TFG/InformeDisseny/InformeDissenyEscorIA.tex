@@ -1,4 +1,5 @@
 % Informe de disseny del TFG; document PR independent.
+\PassOptionsToPackage{diagrams}{pxCORE}
 \input{../TFGPreamble.tex}
 % La variant amb asterisc omet la bibliografia automàtica de les PAC.
 \LoadPreamble*{Informe}[Informe de disseny del sistema escorIA]
@@ -8,8 +9,6 @@
   les decisions establertes, els exemples exploratoris, els compromisos
   acadèmics i les qüestions pendents; les fonts s'identifiquen a les
   seccions corresponents.}
-\usepackage{tikz}
-\usetikzlibrary{positioning,arrows.meta}
 
 \begin{document}
 \section{Abast de l'informe}
@@ -37,5 +36,5 @@ la interpretació.
 \input{sections/metodologia-i-traçabilitat.tex}
 \clearpage
 \addcontentsline{toc}{section}{Referències}
-\pxBibliography[abbrvnat]{../references}
+\pxBibliography[abbrv]{../references}
 \end{document}
