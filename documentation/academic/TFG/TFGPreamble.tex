@@ -1,0 +1,255 @@
+%\documentclass[PR,cat,default]{P3CTeX}
+%\input{../../UOCPreamble.tex}
+\documentclass[PR,cat,default,TFG]{P3CTeX}%glossary
+\usepackage[type={CC},modifier={by-nc-sa}, version={3.0}]{doclicense}
+\def\alumneNom{Dídac}
+\def\alumneCognoms{Llorens Bravo}
+\def\cursNomComplet{Enginyeria Informàtica}
+\def\cursAnyActual{2026-2027(1)}
+
+
+\usepackage{expl3}
+\usepackage{natbib}
+
+\NewDocumentCommand{\LoadPreamble}{s O{PR} m O{#2}}{
+	\def\TFG{Treball Fi de Grau }
+	\PECTeXconfig{ %configuració de les metadades utilitzades en les capçaleres peus de pagina i la portada
+		data= {
+			student 		= {\alumneNom~\alumneCognoms},
+			grade 			= {\cursNomComplet},
+			subj-fullname	= {Aplicacions ``AI-native'' amb inferència local i sobirania de l'usuari: Una prova de concepte en maquinari d'ús general},
+			subj-shortname	= {TFG},
+			subj-code		= {05.629},
+			ca-fullname		= {#4},
+			ca-shortname	= {#3},
+			date			= {\today}
+		},
+		no-plagi,
+		#2
+	}
+	\pxTFGsetup{%
+		tutor={Dr. David Isern Alarcón},
+		pra={Friman Sánchez Castaño},
+		area={Intel.ligència artificial},
+		credits={12},
+		licence={\vspace*{1em}\huge \doclicenseIcon \\[1em] \normalsize\doclicenseName},
+		keywords={Intel·ligència artificial, ``AI-native'' software, inferència local, open-weight models, small language models, agentic systems, user sovereignty, data governance, edge AI}
+	}
+	\PECTeXcover{%configuració del disseny de la portada
+		outter-backtitle,
+		subtitle,subsubtitle,
+		uppertitle,
+		text-uppertitle={\vspace*{3ex}\pxGrow{\textcolor{white!60!secondaryColor}{\textbf{TFG [05.629]~}}}},
+		text-subsubtitle={\cursAnyActual},
+		text-title={\TFG},
+		text-auxtext={\pxTFGcoverdetails},
+		offset
+	}
+
+	\IfBooleanF{#1}{
+		\AtEndDocument{
+			\newpage
+			\nocite{*}
+			\addcontentsline{toc}{section}{Referències}
+			\bibliographystyle{abbrvnat}%%abbrvnat
+			\bibliography{../references}
+		}
+	}
+}
+\NewDocumentEnvironment{pxQuote}{O{lightColor}}{
+%	\vspace*{1em}
+	\begin{quote}
+		\texttt{\Huge\hspace*{-1.5ex}\textcolor{#1}{``}}
+		\itshape
+	}{
+		\par\texttt{\Huge\hspace*{\linewidth}\raisebox{1.3em}{\textcolor{#1}{''}}}
+	\end{quote}
+}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%	LIST
+
+%\LIST{P:p,p,p,p;A:a,a,a,a;T:t,t,t,t,t;A:a;T:t;A:a}
+\ProvideDocumentCommand{\LIST}{s o >{\SplitList{;}} +m }{
+
+	\IfBooleanTF{#1}{
+		\begin{enumerate}
+			\ProcessList{#3}{\ItemListProcessor}
+		\end{enumerate}
+	}{
+		\begin{itemize}
+			\ProcessList{#3}{\ItemListProcessor}
+		\end{itemize}
+	}
+}
+
+\ProvideDocumentCommand{\ItemProcessor}{ m +m }{
+	\item\textbf{#1}:
+	\foreach \itelem in {#2}{ \subitem~ \parbox{\linewidth}{\itelem}}
+}
+\ProvideDocumentCommand{\ItemListProcessor}{>{\SplitArgument{1}{:}}+m }{
+	\expandafter\ItemProcessor#1
+}
+
+\NewDocumentCommand{\n}{}{
+	\bigskip\\
+}
+\NewDocumentCommand{\brb}{m}{
+	\emph{``\textcolor{primaryColor!60!}{#1''}}
+}
+\def\BOX#1:#2{
+	\IfBlankTF{#1}{
+		\parbox[c]{.8\linewidth}{#2}
+	}{
+		\parbox[c]{#1\linewidth}{#2}
+	}
+}
+\def\itembf#1:{
+	\item\textbf{#1:}
+}
+\def\subitembf#1:{
+	\subitem\textbf{#1:}
+}
+\def\subsubitembf#1:{
+	\subsubitem\textbf{#1:}
+}
+\def\itemT#1:#2:{
+	\item\textbf{#1:}
+	\IfBlankF{#2}{
+		\\\hspace*{1em}
+		\BOX:{#2:}
+	}
+}
+\def\subitemT#1:#2:{
+	\subitem\textbf{#1:}
+	\IfBlankF{#2}{
+		\\\hspace*{1em}
+		\BOX:{#2:}
+	}
+}
+\def\itemL#1:#2:{
+	\vspace*{1em}\item\textbf{\large#1}
+	\IfBlankF{#2}{
+		\vspace*{.5em}\\\hspace*{1em}
+		\BOX:{#2:}
+	}
+}
+\def\itemUL#1:#2:#3{
+	\vspace*{1em}\item\textbf{\large#1}
+	\IfBlankF{#2}{
+		\vspace*{.5em}\\\hspace*{1em}\BOX:{#2:
+			\begin{itemize}
+				\foreach \element in {#3}{\item\element}
+			\end{itemize}
+		}
+	}
+}
+
+\def\itemOL#1:#2:#3{
+	\vspace*{1em}\item\textbf{\large#1}
+	\IfBlankF{#2}{
+		\vspace*{.5em}\\\hspace*{1em}\BOX:{#2:
+			\IfBlankF{#3}{
+				\begin{enumerate}
+					\foreach \element in {#3}{\item\element}
+				\end{enumerate}
+			}
+		}
+	}
+}
+
+\def\PUSH#1 {
+	\IfBlankTF{#1}{
+		\hspace*{2em}
+	}{
+		\hspace*{#1em}
+	}
+}
+\def\PULL#1 {
+	\IfBlankTF{#1}{
+		\hspace*{-2em}
+	}{
+		\hspace*{-#1em}
+	}
+}
+\def\SHOUT#1:{
+	\resizebox{\linewidth}{!}{
+		\bfseries #1
+	}
+}
+\def\GROW#1:#2 {
+	\IfBlankTF{#1}{
+		\resizebox{.8\linewidth}{!}{#2}
+	}{
+		\resizebox{#1\linewidth}{!}{#2}
+	}
+}
+\def\FILL#1 {
+	\resizebox{\linewidth}{!}{#1}
+}
+\NewDocumentCommand{\OL}{+m}{
+	\begin{enumerate}
+		\foreach \element in {#1}{\item\element}
+	\end{enumerate}
+}
+\def\UL#1{
+	\begin{itemize}
+		\foreach \element in {#1}{\item\element}
+	\end{itemize}
+}
+
+\NewDocumentCommand{\titleTable}{m}{
+	\vspace*{-.5em}
+	\par\pxGrow{
+		\hspace{.15\linewidth}\bfseries #1 \hspace{.15\linewidth}
+	}
+	\vspace*{-1em}\par\pxHRule*
+}
+\NewDocumentCommand{\DAFO}{m m m m}{
+	\pxTABsetup{
+		style=plain,
+		cellmode=paragraph,
+		paragraphcoltype=p,
+		width=.96\linewidth,
+	}
+	\noindent\pxTable{
+		{\titleTable{Debilitats} #1\vspace*{1em}},
+		{\cellcolor{primaryColor!80!secondaryColor!20!}\titleTable{Amenaces} #2\vspace*{1em}}}
+	{
+		{\cellcolor{primaryColor!80!secondaryColor!20!}\titleTable{Fortaleses} #3\vspace*{1em}},
+		{\titleTable{Oportunitats} #4}
+	}
+}
+
+%
+%\newglossaryentry{cas}
+%{
+%	name={enunciat},
+%	description={enunciat del cas \cite{uoc2026isi_case}}
+%}
+%\newglossaryentry{sol}
+%{
+%	name=\emph{``ELSOL''},
+%	description={Empresa definida al enunciat del cas pràctic \cite{uoc2026isi_case}}
+%}
+%\newglossaryentry{casa}
+%{
+%	name=\emph{``La Casa''},
+%	description={Empresa definida al enunciat del cas pràctic \cite{uoc2026isi_case}}
+%}
+%\newacronym{mis}{MIS}{Management Information Systems}
+%\newacronym{dss}{DSS}{Decision Support Systems}
+%\newacronym{ocr}{OCR}{Optical Character Recognition}
+%\newacronym{edi}{EDI}{Electronic Data Integration}
+%\newacronym{eis}{EIS}{Executive Information Systems}
+%\newacronym{bi}{BI}{Business Intelligence}
+%\newacronym{bpm}{BPM}{Business Process Management}
+%\newacronym{cpm}{CPM}{Corporate Performance Management}
+%\newacronym{kpi}{KPI}{Key Performance Indicator}
+%\newacronym{erp}{ERP}{Enterprise Resource Planning}
+%\newacronym{crm}{CRM}{Customer Relationship Management}
+%\newacronym{etl}{ETL}{Extract, Transform and Load}
+%\newacronym{olap}{OLAP}{On-Line Analytical Processing}
+%\newacronym{dwh}{DWH}{Data Warehouse}
+%\newacronym{si}{SI}{Sistemes d'Informació}
+%\def\G #1 {\textit{\color{primaryColor!60!}\acrshort{#1}} }
+%\def\g#1{\textit{\color{primaryColor!60!}\gls{#1}}}
+\endinput

@@ -1,0 +1,121 @@
+\input{../TFGPreamble.tex}
+\LoadPreamble{PAC0}[Proposta de TFG]
+
+
+\begin{document}
+
+	\pxTFGworkcard
+
+	\section{Títol}
+	\vspace{1em}
+	\pxGrow{\bfseries Aplicacions \brb{AI-native} amb inferència local i sobirania de l'usuari:~~}\\[.5em]
+	\pxGrow{\hspace*{.3\linewidth}Una prova de concepte en maquinari d'ús general.}
+	\vspace{1em}
+
+	\section{Paraules clau}
+
+	Intel·ligència artificial, \brb{AI-native} software, inferència local, open-weight models, small language models, agentic systems, user sovereignty, data governance, edge AI.
+
+	\section{Temàtica escollida}
+
+	La intel·ligència artificial generativa està modificant ràpidament la manera com es conceben i desenvolupen els sistemes informàtics. Des de la introducció de l'arquitectura Transformer \cite{vaswani2017attention} fins la posterior expansió dels models fundacionals \cite{bommasani2021foundation}. Els models generatius han passat de ser un objecte principalment experimental a convertir-se en una infraestructura central de nombrosos productes i serveis digitals.\n
+
+	Aquesta transformació no s'ha produït en un entorn ni tecnològic ni políticament neutre. L'ecosistema actual està monopolitzat per un nombre reduït d'empreses que controlen simultàniament models, infraestructura de còmput, interfícies d'accés i bona part de les condicions sota les quals aquests sistemes poden ser utilitzats. La transparència dels principals proveïdors es completament nul·la i, segons el \textit{Foundation Model Transparency Index} de 2025, ha retrocedit respecte de l'any anterior, especialment en aspectes com les dades d'entrenament, el còmput emprat i la informació relativa a l'ús dels sistemes després del seu desplegament \cite{wan2025fmti}. A més a més els proveïdors d'aquesta tecnología son actors polítics i militars de potències estrangeres amb interessos publicament contraris al interès social general i adversaris de tota ètica que en èpoques passades si es tenía en compte en el desenvolupament del programari. El mes greu es que tota la indústria està acceptant aquest paradigma i tot el que desenvolupa es troba centrat en aquest model extractiu i especulador enlloc de proporcionar solucions útils als desenvolupadors i usuaris. \n
+
+	El present treball parteix explícitament d'una posició crítica respecte d'aquest model. La indústria de la IA contemporània manté una relació fortament asimètrica amb l'usuari: les empreses proveïdores acumulen dades, infraestructura, capacitat computacional i control sobre els sistemes, mentre que l'usuari rep una interfície d'accés a un comportament que no governa efectivament i que per accedir-hi ha de renunciar completament a tota privacitat. Aquesta situació s'inscriu en un model més general d'extracció i apropiació de dades i producció humana per a la generació de valor econòmic \cite{couldry2019costs,crawford2021atlas,bender2021stochastic}.\n
+
+	Aquest problema no es limita a la privacitat de les dades introduïdes explícitament en una conversa. En un servei remot i tancat, l'usuari pot desconèixer quin model concret processa una operació, quines instruccions de sistema rep, quin \textit{harness} envolta el model, quins mecanismes de memòria o recuperació d'informació intervenen, quins filtres modifiquen l'entrada o la sortida, com es realitza l'encaminament entre models, durant quant de temps es conserva determinada informació o com canvien aquests mecanismes al llarg del temps. Per tant, l'usuari no només cedeix capacitat de còmput: cedeix també una part substancial de la governança sobre el comportament real del programari i la seva pròpia seguretat personal vers a proveïdors fortament polititzats que responen nomes als seus propis interessos econòmics i geopolítics.\n
+
+	La qüestió és especialment rellevant perquè aquests sistemes poden concentrar una quantitat d'informació personal molt superior a la del programari tradicional: converses, documents, activitats, preferències, coneixement professional, historial de treball, accés total al maquinari de l'usuari o informació acumulada durant períodes prolongats. A més, s'ha demostrat experimentalment que els models poden memoritzar i reproduir fragments de les dades utilitzades durant el seu entrenament \cite{carlini2021extracting}. La relació entre dades, propietat, entrenament i explotació dels models és, per tant, un problema estructural i no únicament una característica accessòria d'un determinat producte.\n
+
+	Paral·lelament, els models amb pesos oberts, les tècniques de quantització i els motors d'inferència local han fet possible executar models lingüístics directament sobre ordinadors personals. Treballs com GPT4All \cite{anand2023gpt4all}, TinyLlama \cite{zhang2024tinyllama}, Phi-3 \cite{abdin2024phi3} o MobileLLM \cite{liu2024mobilellm} mostren diferents aproximacions per reduir els recursos requerits i apropar aquests models a dispositius d'ús general.\n
+
+	Aquesta evolució no elimina automàticament el problema de governança. Disposar dels pesos d'un model no equival necessàriament a disposar d'un sistema completament obert o controlable, i fins i tot l'ecosistema de models de pesos oberts presenta dinàmiques de concentració i una disminució de la transparència sobre les dades emprades \cite{longpre2025economies}. No obstant això, la inferència local crea una possibilitat que els serveis exclusivament remots no ofereixen: situar novament l'execució, les dades persistents i el programari sota el control material de l'usuari.\n
+
+	La temàtica d'aquest TFG és, per tant, l'estudi de les \textbf{aplicacions \brb{AI-native} orientades a l'usuari, basades principalment en inferència local sobre maquinari d'ús general i dissenyades sota un principi de sobirania efectiva de l'usuari sobre el programari, les dades i els mecanismes computacionals que les processen}.
+
+	\section{Problemàtica a resoldre}
+
+	La disponibilitat d'inferència local no resol per si mateixa la problemàtica plantejada. Els models que es poden executar de manera raonable en maquinari domèstic disposen d'una quantitat limitada de memòria, còmput i paràmetres en comparació amb els models de frontera executats en grans centres de dades i deriven en resultats poc fiables. L'estudi dels \textit{Small Language Models} mostra, però, que existeix un espai de recerca creixent dedicat precisament a obtenir capacitats útils sota restriccions severes de recursos \cite{lu2024slm,nguyen2025slm}. \n
+
+	Al mateix temps, bona part de l'enginyeria agèntica contemporània ha evolucionat al voltant d'una premissa diferent: disposar d'un LLM prou potent i envoltar-lo d'un conjunt creixent d'instruccions, eines, memòria, context i mecanismes de continuació autònoma confiant en les habilitats de grans models que depenen de centres de dades i de gran quantitat de consum energètic i de recursos escassos enlloc de desenvolupar l'enginyeria necessaria basada en el coneixement del domini sobre el que es treballa. ReAct \cite{yao2023react}, Toolformer \cite{schick2023toolformer}, Reflexion \cite{shinn2023reflexion}, AutoGen \cite{wu2024autogen} i altres treballs han demostrat que els models poden combinar raonament, actuació, ús d'eines, memòria i cooperació entre agents. \n
+
+	Aquests treballs constitueixen una base important per al projecte, però també plantegen una qüestió d'enginyeria: \textbf{quina part de la capacitat observable ha de residir realment dins del model i quina part pot ser proporcionada per l'estructura del sistema que l'envolta?}\n
+
+	La tendència a incrementar contínuament la mida del model i el context disponible pot ocultar aquesta pregunta. Un sistema pot compensar mancances d'enginyeria transferint cada vegada més responsabilitat a un model remot de gran capacitat. Aquesta estratègia funciona especialment bé mentre existeix accés a models comercials de frontera, però reforça simultàniament la dependència respecte dels proveïdors que els controlen i en reforça la hegemonia de proveïdors tòxics per a la industria.\n
+
+	La problemàtica central d'aquest TFG consisteix a investigar l'alternativa: \textbf{Fins a quin punt és possible desplaçar capacitat des del model cap al sistema?}\n
+
+	Això implica estudiar l'ús coordinat de tècniques com la descomposició de problemes en operacions més petites, la combinació de computació determinista i probabilística, l'especialització de diferents processos de raonament, l'ús d'eines, la persistència d'informació fora del context immediat del model, la recuperació selectiva d'informació, la repetició o paral·lelització d'inferències i la validació explícita dels resultats.\n
+
+	Treballs com CoALA \cite{sumers2023coala} ja analitzen els agents lingüístics com a sistemes compostos per memòries, espais d'acció i processos de decisió, mentre que els resultats de Toolformer mostren que eines simples poden compensar mancances del mateix model \cite{schick2023toolformer}. De manera encara més radical, treballs recents sobre models de decisió tipada com Jev estudien mecanismes que abandonen directament la generació lliure de text per resoldre decisions acotades dins del software \cite{deusser2026jev}. Jev és un sistema comercial i tancat i, per tant, no resol el problema de sobirania plantejat en aquest TFG, però resulta rellevant perquè qüestiona la suposició que tota computació semàntica hagi d'adoptar la forma d'un LLM generatiu convencional i en qüestiona l'enfoc poc elaborat d'una IA omnipotent en format xat.\n
+
+	El projecte investiga, per tant, si una aplicació \brb{AI-native} pot utilitzar models locals més petits com a components de raonament acotats, combinats amb enginyeria convencional, en lloc de convertir un únic model generatiu de gran capacitat en el centre de tota l'aplicació. \n
+
+	La qüestió principal de recerca es pot formular de la manera següent:\n
+
+	\begin{pxQuote}
+		\textit{És possible construir una aplicació \brb{AI-native} d'ús personal, executada principalment mitjançant inferència local sobre maquinari d'ús general, que ofereixi una experiència persistent i agèntica útil mantenint l'usuari com a autoritat efectiva sobre el sistema i sense dependre estructuralment d'infraestructures d'IA controlades per tercers?}
+	\end{pxQuote}
+
+	Aquesta pregunta incorpora una segona qüestió d'enginyeria:\n
+
+	\begin{pxQuote}
+		\textit{Fins a quin punt les limitacions dels models locals de menor capacitat poden ser compensades mitjançant la descomposició, especialització i estructuració del sistema, en lloc de delegar una proporció creixent del comportament de l'aplicació a un únic model de major escala?}
+	\end{pxQuote}
+
+	El problema no consisteix a reproduir localment ChatGPT ni cap altre servei comercial concret. Tampoc consisteix a entrenar un model fundacional propi. L'objecte d'estudi és la relació entre \textbf{capacitat del model, enginyeria del sistema i sobirania de l'usuari}.
+
+	\section{Objectius}
+
+	\subsection{Objectiu general}
+
+	Dissenyar, implementar i analitzar una prova de concepte d'una aplicació \brb{AI-native} orientada a l'usuari que utilitzi principalment inferència local amb models de pesos oberts sobre maquinari d'ús general, amb l'objectiu d'estudiar fins a quin punt l'enginyeria del sistema permet obtenir comportaments agèntics útils mantenint les dades, l'execució i la governança del sistema sota el control del seu propietari.
+
+	\subsection{Objectius específics}
+
+	\begin{enumerate}
+		\item Analitzar críticament el model predominant de desenvolupament i explotació dels sistemes d'IA generativa, especialment pel que fa a la concentració d'infraestructura, l'opacitat dels proveïdors, l'extracció de dades, la dependència de serveis remots i la pèrdua de governança efectiva de l'usuari.
+
+		\item Estudiar l'estat actual de la inferència local, els models de pesos oberts i els \textit{Small Language Models}, així com les seves possibilitats i limitacions en ordinadors personals d'ús general.
+
+		\item Estudiar tècniques d'enginyeria agèntica que permetin distribuir la resolució d'un problema entre models, software determinista, memòria persistent, eines i mecanismes de validació.
+
+		\item Investigar si la descomposició de tasques i l'especialització permeten obtenir comportaments fiables utilitzant models de menor capacitat que els requerits per una aproximació basada en un únic model generalista.
+
+		\item Explorar mecanismes de raonament diferit, repetit o paral·lel que permetin desacoblar part de l'esforç computacional de la interacció immediata amb l'usuari.
+
+		\item Desenvolupar una prova de concepte funcional d'una aplicació \brb{AI-native} local que permeti experimentar amb aquestes hipòtesis en un entorn d'ús personal realista.
+
+		\item Avaluar experimentalment la proposta considerant la qualitat i consistència dels resultats, els recursos computacionals requerits, els temps d'execució, la quantitat de context necessària, el comportament dels diferents mecanismes de descomposició i el grau de dependència efectiva de serveis externs.
+
+		\item Analitzar quines responsabilitats poden ser assumides satisfactòriament per models locals limitats, quines es beneficien de l'enginyeria del sistema i quines continuen requerint models o recursos de major capacitat.
+	\end{enumerate}
+
+	\subsection{Abast}
+
+	El TFG no pretén desenvolupar ni entrenar un nou model fundacional ni competir quantitativament amb els grans models comercials existents. Tampoc parteix de la hipòtesi que qualsevol forma d'inferència remota sigui intrínsecament inadmissible.
+
+	La condició fonamental és que la utilització de mecanismes externs no transformi aquests mecanismes en l'autoritat sobre l'aplicació ni obligui l'usuari a delegar-hi estructuralment les seves dades, el seu estat persistent o la governança del sistema.
+
+	La prova de concepte se centrarà en maquinari personal d'ús general i en models que puguin ser executats localment sense requerir infraestructura especialitzada pròpia d'un centre de dades.
+
+	\section{Investigació prèvia}
+
+	Aquest TFG no parteix únicament d'una hipòtesi teòrica. La línia de treball s'ha desenvolupat prèviament mitjançant dos projectes experimentals personals, \textbf{AAAAT} i \textbf{MADRE}, que han permès identificar part dels problemes que motiven aquesta proposta.
+
+	\subsection{AAAAT}
+
+	\textbf{AAAAT} (\textit{Agent-Agnostic Auto Application Tracker}) és un projecte de programari obert, \textit{local-first} i independent del proveïdor d'IA per a la gestió de candidatures laborals i la producció dels documents associats \cite{aaaat2026}. El projecte manté localment les candidatures, la informació professional reutilitzable, les fonts originals i els artefactes generats, i considera l'assistència d'IA com una capacitat opcional del sistema i no com el propietari de les dades o de l'aplicació.\n
+
+	\textbf{AAAAT} ha funcionat com un primer experiment pràctic sobre la integració d'IA en una aplicació convencional mantenint l'estat autoritatiu fora del proveïdor d'IA. El seu desenvolupament ha fet especialment visibles problemes com la quantitat d'informació que cal transferir als models, la dependència del context proporcionat per serveis externs, la necessitat de separar informació persistent de context temporal i la dificultat de conservar el control de l'aplicació quan la IA es converteix en el principal intermediari d'interacció.
+
+	\subsection{MADRE Agentic System}
+
+	\textbf{MADRE} (\textit{Model-Agnostic Delayed Reasoning Effort}) és un projecte maximalista i experimental orientat a investigar solucions als problemes plantejats amb agents locals, modulars i governats pel seu propietari \cite{madre2026}. Parteix de la idea que el model d'IA no ha de constituir el centre immutable del sistema, sinó un possible mecanisme de computació dins d'un entorn de programari controlat per l'usuari.\n
+
+	Entre les idees explorades per \textbf{MADRE} es troben la separació entre semàntica i execució física, la composició de diferents tipus d'agents i software convencional, la independència respecte del proveïdor o model concret, el control explícit del recorregut de la informació i la possibilitat de desacoblar l'esforç de raonament del moment exacte de la interacció mitjançant DRE (\textit{Delayed Reasoning Effort}).\n
+
+	\textbf{MADRE} és deliberadament més general i especulatiu que l'objectiu d'aquest TFG. Per aquest motiu, la prova de concepte proposada no pretén implementar o validar tota l'arquitectura de \textbf{MADRE}. En canvi, pren aquests experiments com a antecedents per formular una pregunta més reduïda i mesurable: si els principis de sobirania de l'usuari, inferència local, descomposició i separació entre capacitat del model i enginyeria del sistema poden produir una aplicació \brb{AI-native} útil per al usuari sobre maquinari ordinari.
+
+\end{document}

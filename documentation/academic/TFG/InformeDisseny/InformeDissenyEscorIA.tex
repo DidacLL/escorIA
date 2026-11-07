@@ -1,0 +1,41 @@
+% Informe de disseny del TFG; document PR independent.
+\input{../TFGPreamble.tex}
+% La variant amb asterisc omet la bibliografia automàtica de les PAC.
+\LoadPreamble*{Informe}[Informe de disseny del sistema escorIA]
+% El text de portada d'aquest informe descriu el seu abast documental.
+\renewcommand{\pxDEFnoplagi}[1]{%
+  Informe de definició funcional i arquitectura d'escorIA. El text distingeix
+  les decisions establertes, els exemples exploratoris, els compromisos
+  acadèmics i les qüestions pendents; les fonts s'identifiquen a les
+  seccions corresponents.}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+\begin{document}
+\section{Abast de l'informe}
+Aquest informe formalitza el coneixement d'enginyeria disponible sobre
+escorIA per a la seva incorporació progressiva a la memòria del Treball
+Final de Grau. Descriu la definició funcional, les decisions arquitectòniques
+i l'entorn de desenvolupament assistit per IA. No presenta una implementació
+completada ni resultats experimentals que encara no s'han obtingut.
+
+Les definicions vigents de producte i arquitectura es mantenen als fitxers
+\texttt{documentation/PRODUCT.md} i
+\texttt{documentation/ARCHITECTURE.md}. El document
+\texttt{.agents/PRODUCT-EXPLORATION.md}, encara incorporat en un pull request
+obert en el moment de preparar aquest material, aporta exemples no normatius.
+Les fonts PAC0 i PAC1 preservades a \texttt{documentation/academic/TFG/}
+corresponen a les còpies locals amb els PDF compilats més recents observats
+per a cada PAC. La còpia de PAC1 porta el nom \texttt{reconstruida}; no s'ha
+verificat que sigui idèntica al fitxer lliurat a la UOC. Els plantejaments
+tècnics provisionals d'aquests documents no substitueixen les decisions
+posteriors. L'origen i l'estat de les afirmacions s'indiquen quan afecten
+la interpretació.
+
+\input{sections/producte-i-abast.tex}
+\input{sections/arquitectura.tex}
+\input{sections/metodologia-i-traçabilitat.tex}
+\clearpage
+\addcontentsline{toc}{section}{Referències}
+\pxBibliography[abbrvnat]{../references}
+\end{document}
