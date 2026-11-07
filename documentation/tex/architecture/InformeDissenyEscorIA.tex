@@ -1,0 +1,489 @@
+% Informe de disseny del TFG; document PR independent.
+\PassOptionsToClass{DIA}{P3CTeX}
+\input{../TFGPreamble.tex}
+\LoadPreamble{Informe}[Informe de disseny del sistema escorIA]
+\PECTeXcover{text-title={Informe de disseny d'escorIA}}
+% El text de portada d'aquest informe descriu el seu abast documental.
+\renewcommand{\pxDEFnoplagi}[1]{%
+  Informe de definició funcional i arquitectura d'escorIA. El text distingeix
+  les decisions establertes, els exemples exploratoris, els compromisos
+  acadèmics i les qüestions pendents; les fonts s'identifiquen a les
+  seccions corresponents.}
+
+\begin{document}
+\section{Abast de l'informe}
+Aquest informe formalitza el coneixement d'enginyeria disponible sobre
+escorIA per a la seva incorporació progressiva a la memòria del Treball
+Final de Grau. Descriu la definició funcional, les decisions arquitectòniques
+i l'entorn de desenvolupament assistit per IA. No presenta una implementació
+completada ni resultats experimentals que encara no s'han obtingut.
+
+La base d'aquest informe és el plantejament d'enginyeria del projecte,
+contrastat amb \texttt{NORTHSTAR.md}, la proposta PAC0 i el pla PAC1.
+Les notes de producte i arquitectura conservades a
+\texttt{documentation/.agents/} són material de treball, no definicions
+aprovades; les seves distincions només s'incorporen quan concorden amb
+el plantejament establert. El text exploratori
+\texttt{.agents/PRODUCT-EXPLORATION.md} ajuda a explicar possibles
+recorreguts, però tampoc no estableix requisits. Els compromisos acadèmics
+de les PAC es diferencien de les hipòtesis tècniques que contenen.
+Les figures representen relacions de disseny, no classes ni components
+ja construïts.
+
+% Academic synthesis of the accepted product definition and TFG boundary.
+\section{Problema, producte i abast}
+\label{chap:producte-abast}
+
+\subsection{Problema d'enginyeria i motivació}
+
+L'ús quotidià d'un ordinador combina informació dispersa, aplicacions i tasques
+repetides que sovint requereixen una petita interpretació abans d'aplicar una
+funció ordinària. La proposta d'escorIA és construir un assistent personal que
+faciliti aquestes activitats sense fer dependre tota la seva utilitat de la
+capacitat d'un model generalista per comprendre l'entorn complet, recordar-ne
+tot l'historial o decidir cada pas. Una interpretació delimitada, una
+associació entre elements o l'extracció d'un valor poden ser contribucions
+suficients si el programari les combina amb dades persistents i operacions
+reutilitzables. Aquesta és la hipòtesi de disseny del projecte; encara no és
+un resultat experimental del TFG.
+
+El projecte assumeix les limitacions pràctiques de la inferència: una sortida
+pot ser incorrecta, incompleta o massa costosa per a una interacció immediata.
+Per això la qualitat útil s'ha de jutjar en relació amb una necessitat concreta,
+el resultat que rep el propietari, la possibilitat d'inspeccionar-lo i el cost
+material d'obtenir-lo. El disseny considera també ordinadors personals de
+recursos modestos i una continuïtat que no depengui d'un proveïdor remot.
+L'execució principalment local preserva l'accés a la informació i el govern
+del producte, mentre que els serveis externs poden ser complements opcionals
+si una funcionalitat els justifica. La disponibilitat local no implica que
+tota inferència hagi de ser immediata: una contribució costosa pot esperar,
+persistir i beneficiar una activitat posterior.
+
+La proposta inicial PAC0 situa aquesta motivació en el debat sobre la
+concentració dels serveis d'IA, l'opacitat dels proveïdors i el tractament de
+les dades personals. Formula com a pregunta d'enginyeria fins a quin punt
+l'estructura del sistema pot assumir responsabilitats que habitualment es
+deleguen a models cada vegada més grans. PAC0 és una font acadèmica de la
+motivació i de la pregunta de recerca; les seves valoracions sobre el sector
+i les seves referències bibliogràfiques no es converteixen, per la sola
+inclusió al projecte, en resultats verificats d'escorIA. Els antecedents
+AAAAT i MADRE hi apareixen com a experiències prèvies
+\cite{aaaat2026,madre2026}, sense obligar a reproduir-ne l'arquitectura.
+Font: original de PAC0 conservat a
+\texttt{documentation/tex/PAC0}.
+
+\subsection{Definició funcional del producte}
+
+escorIA es defineix com un assistent personal \emph{AI-native}, persistent,
+extensible i principalment local, orientat a fer més fàcil l'ús de l'ordinador.
+La seva unitat és la de l'experiència del propietari; no pressuposa una
+intel·ligència central que conegui totes les dades ni controli totes les
+activitats. Pot oferir funcionalitats a petició i mantenir activitats
+establertes que s'activen més endavant. La informació pot ser reutilitzada per
+activitats diferents de la que l'ha produïda. La mateixa funcionalitat ha de
+poder ser accessible per vies diverses, entre les quals hi ha xat, veu,
+dreceres, menús contextuals i controls específics.
+
+La interacció també va de l'assistent cap al propietari: notificacions,
+preguntes, opcions o suggeriments poden aparèixer quan l'activitat ho
+requereix. Una petició pendent de resposta no ha de detenir les activitats
+independents. El xat coherent és una funcionalitat prevista, però no equival a
+una promesa de coneixement general o resposta correcta a qualsevol pregunta.
+L'usuari ha de poder consultar, modificar i gestionar les dades, activitats i
+resultats rellevants que les rutines utilitzen. Això fa operativa la sobirania
+del propietari sense imposar confirmacions constants per a les accions
+ordinàries ja establertes. Les interfícies i les rutines accedeixen a la
+mateixa funcionalitat subjacent, amb les condicions pròpies de cada acció.
+
+\subsection{Requisits de referència i límit de les situacions d'ús}
+
+Les propietats anteriors són criteris del producte complet, no una llista de
+funcions implementades. Per a l'enginyeria posterior, la definició de
+referència permet formular els requisits següents, sense fixar encara la seva
+realització concreta:
+
+\begin{enumerate}
+  \item El propietari ha de conservar el control efectiu de la informació,
+  les configuracions, les activitats establertes i els resultats que el
+  producte utilitza.
+  \item La funcionalitat ha de poder combinar operacions convencionals,
+  contribucions computacionals acotades i informació persistent. Una sortida
+  d'inferència no adquireix autoritat per si mateixa sobre les conseqüències
+  d'una acció.
+  \item La funcionalitat destinada a les rutines autònomes ha de ser també
+  accessible, inspeccionable i gestionable pel propietari mitjançant les
+  interfícies del producte.
+  \item Les interaccions poden començar en qualsevol de les dues direccions
+  i adoptar formes conversacionals o controls específics. Les activitats
+  independents han de poder continuar quan una interacció resta pendent.
+  \item La informació útil ha de persistir fora de les finestres de context
+  dels models i continuar disponible per a operacions futures, sense imposar
+  una única representació semàntica o tècnica d'emmagatzematge.
+  \item El producte ha de poder aportar utilitat incremental amb recursos
+  personals limitats i sense dependència estructural d'un model gran o d'un
+  servei remot continu.
+\end{enumerate}
+
+Aquests criteris descriuen el producte que es vol construir. La prova
+de concepte del TFG n'ha de seleccionar un recorregut complet i avaluable;
+no se'n desprèn que totes les formes d'interacció i d'autonomia hagin de
+formar part del primer increment. Les situacions d'ús de les notes de
+producte il·lustren necessitats possibles, sense constituir un catàleg
+tancat de requisits acadèmics.
+
+\subsection{Compromís acadèmic i delimitació de la prova}
+
+La PAC0 formula el problema i la pregunta sobre el paper de l'enginyeria
+de sistema en la inferència local. La PAC1 concreta un pla de prova de
+concepte: un acompanyant del treball personal que conserva fonts,
+activitats i propostes revisables. El seu escenari relaciona una carpeta
+de material propi, treball diferit, una contribució semàntica local i una
+interfície des de la qual el propietari controla els resultats. Els
+criteris R1--R7 del pla proposen comprovar la integritat de les fonts,
+la traçabilitat de les propostes, la continuïtat, el funcionament sense
+xarxa i l'ús ordinari des de la interfície. Aquestes són formulacions
+del pla acadèmic; no constitueixen evidència d'implementació ni
+converteixen cada mecanisme provisional en una decisió arquitectònica.
+
+La comparació plantejada a la PAC1 confronta, sobre els mateixos casos,
+una resolució local directa amb una resolució que prepara context,
+descompon el treball i aplica comprovacions convencionals. L'avaluació
+haurà de distingir qualitat, errors visibles, latència, recursos i
+esforç d'integració. La composició només es justifica si aporta valor
+observable respecte de l'alternativa. Les mesures preliminars recollides
+al pla no validen per si soles escorIA: caldrà consultar-ne els registres
+primaris abans d'atribuir-los cap conclusió experimental.
+
+L'escenari de la PAC1 dona un objectiu de verificació, mentre que la
+tria de la primera funcionalitat del producte i els contractes tècnics
+que la faran possible requereixen especificació abans de programar-los.
+Aquesta distinció permet respectar el compromís acadèmic sense elevar
+les hipòtesis del pla a arquitectura general. Els antecedents AAAAT i
+MADRE informen la motivació, però no determinen l'estructura del nou
+producte.\footnote{Fonts acadèmiques: les PAC0 i PAC1 conservades a
+\texttt{documentation/tex/PAC0/} i
+\texttt{documentation/tex/PAC1/}.}
+
+\section{Arquitectura de referència}
+\label{chap:arquitectura}
+
+L'arquitectura articula funcionalitat ordinària, contribucions
+computacionals, informació conservada i interaccions. Les vistes
+següents descriuen fronteres i responsabilitats; no pressuposen una
+implementació, una jerarquia de classes ni un magatzem universal.
+
+\subsection{Frontera de processos i govern de l'aplicació}
+
+La separació entre un \emph{nucli resident} i un \emph{frontend} és una decisió
+arquitectònica. El nucli conserva la lògica funcional, les operacions, les
+rutines, la continuïtat i l'accés a la informació; el frontend, en un procés
+separat, presenta les interaccions i ofereix les funcions de gestió. Aquesta
+separació permet que una incidència de la interfície no impliqui necessàriament
+la pèrdua d'una activitat del nucli i exigeix que el frontend pugui reconnectar
+amb la instància resident. El protocol i la recuperació concrets encara s'han de
+definir. La comunicació interna entre els dos processos serà \emph{IPC local};
+no es requereix un servidor HTTP per a aquesta connexió.
+
+\pxGraph[float=htbp,framed=false,shadow=false,
+  caption={Frontera de processos i recursos accessibles. Els quadres de recursos no representen processos addicionals obligatoris.},
+  label=fig:processos]{
+  propietari / Propietari / 0,4 / box;
+  frontend / Frontend / 0,2 / box;
+  nucli / Nucli resident / 0,0 / box;
+  dades / Informació persistent / 0,-2 / box;
+  sistema / Funcions del sistema / -4,0 / box;
+  computacio / Recursos computacionals / 4,0 / box
+}{
+  propietari -- frontend;
+  frontend -- nucli / IPC local;
+  nucli -- dades;
+  nucli -- sistema;
+  nucli -- computacio
+}
+
+Les vies d'entrada poden ser xat, veu, dreceres, menús contextuals o controls
+específics. En la direcció oposada, l'aplicació pot mostrar preguntes,
+notificacions, suggeriments o opcions. El significat de cada interacció pertany
+a l'aplicació; la interfície la presenta. Si una rutina necessita una resposta,
+pot quedar pendent mentre continuen altres activitats. La forma concreta dels
+missatges, la correlació de respostes i la reconnexió del frontend no estan
+especificades.
+
+El propietari ha de poder consultar, modificar i gestionar mitjançant la
+interfície la informació, les configuracions, les activitats i els resultats
+rellevants que també utilitzen les rutines. Aquesta simetria d'accés no exigeix
+confirmacions constants per a accions ordinàries establertes. El nucli es
+planteja portable: la primera comprovació pot fer-se en Windows, però les
+funcions comunes de fitxers, processos, rellotge i concurrència no s'han de
+definir en termes d'API privatives d'aquest sistema.
+
+\subsection{Model lògic de composició}
+
+Una \emph{capacitat computacional} és una contribució funcional acotada que
+pot aportar la computació: per exemple, interpretar una expressió entre
+alternatives conegudes, associar elements o extreure un valor d'una font. Una
+\emph{implementació} és el procediment concret que la proporciona, amb
+algoritmes, regles, estadística o inferència. Una implementació pot contribuir
+a més d'una capacitat i una capacitat pot disposar de diverses implementacions;
+la coincidència de l'etiqueta funcional no en garanteix la intercanviabilitat.
+
+Una \texttt{Operation} és funcionalitat reutilitzable i invocable per
+l'aplicació. Pot exposar una acció convencional, una contribució computacional
+o un comportament compost. Això no implica registrar totes les funcions
+internes. Una \texttt{Routine} és, alhora, una \texttt{Operation} que compon
+altres operacions, incloses altres rutines: és la relació \emph{Composite}
+adoptada. La lògica ordinària de la rutina decideix quins resultats consulta,
+com els valida i quines accions segueixen. Una sortida de model és una dada o
+una proposta, sense autoritat automàtica sobre el sistema.
+
+\pxGraph[float=htbp,framed=false,shadow=false,
+  caption={Composició vertical conceptual: una rutina invoca operacions i pot invocar una altra rutina. Els exemples d'operació són funcions, no classes concretes ni mòduls imposats.},
+  label=fig:composicio]{
+  rutina / Routine A / 0,2 / box;
+  ordinaria / Funció ordinària / -4,0 / box;
+  computacional / Contribució computacional / 0,0 / box;
+  subrutina / Routine B / 4,0 / box
+}{
+  rutina -> ordinaria;
+  rutina -> computacional;
+  rutina -> subrutina
+}
+
+El catàleg inicial distingeix sis contribucions funcionals. La delimitació
+de les entrades i del resultat és més útil per dissenyar una operació que el
+nom de la tècnica computacional que podria implementar-la:
+
+\begin{description}
+  \item[Bounded Interpretation.] Interpreta una expressió o un senyal entre
+  alternatives conegudes; pot deixar el cas sense resoldre. És útil per
+  relacionar una petició flexible amb una operació disponible, sense
+  pressuposar comprensió oberta de qualsevol instrucció.
+  \item[Semantic Association.] Proposa relacions de pertinència entre
+  elements o fragments, possiblement ordenades. Una proximitat semàntica
+  suggereix una pista, però no demostra identitat ni veritat.
+  \item[Information Extraction.] Recupera d'una font valors o fragments
+  requerits i, quan cal, n'indica la procedència. L'absència d'una dada
+  ha de continuar essent absència, no una invitació a inventar-la.
+  \item[Contextual Judgment.] Valora una qüestió delimitada segons criteris
+  i informació disponibles; admet un resultat indeterminat. La rutina
+  conserva la responsabilitat de decidir què fa amb la valoració.
+  \item[Conversational Expression.] Expressa una contribució en un torn
+  comunicatiu adequat. La naturalitat de la frase no acredita la correcció
+  de la informació ni gestiona tota la continuïtat de la conversa.
+  \item[Textual Reformulation.] Proposa una altra formulació d'un contingut
+  preexistent sota condicions de transformació. La preservació del
+  significat pertinent s'ha de comprovar en el cas d'ús.
+\end{description}
+
+El catàleg és obert i revisable: no designa sis classes, sis models ni sis
+funcionalitats obligatòries del TFG. Una implementació pot satisfer més
+d'una capacitat i diverses implementacions poden oferir la mateixa amb
+costos i errors diferents. La selecció depèn de l'entrada, la qualitat
+necessària i els recursos disponibles. El comportament que rep el
+propietari apareix quan la lògica de la rutina combina una d'aquestes
+contribucions amb altres operacions i informació.
+
+En un recorregut possible, una operació d'interpretació acotada identifica
+entre accions conegudes la que correspon a una petició; una altra operació
+accedeix a una funció ordinària del sistema; i la rutina tracta el resultat i
+la interacció amb el propietari. Aquesta il·lustració mostra la separació de
+responsabilitats i no fixa un pipeline obligatori ni un primer cas d'ús.
+
+\subsection{Informació compartida i cooperació entre activitats}
+
+La composició vertical ocorre dins d'un recorregut d'invocació. Hi ha també
+\emph{cooperació horitzontal}: rutines independents poden usar, en moments
+diferents, informació que una altra activitat ha produït. La rutina que escriu
+un registre no n'és necessàriament l'única consumidora. Això permet ajornar
+treball costós i aprofitar-ne després el resultat sense obligar una interacció
+immediata a executar totes les computacions potencialment útils. La figura
+\ref{fig:cooperacio} representa aquesta relació sense una invocació directa
+entre les dues rutines.
+
+\pxGraph[float=htbp,framed=false,shadow=false,
+  caption={Cooperació horitzontal mitjançant informació compartida. La fletxa temporal no implica simultaneïtat ni un coordinador central.},
+  label=fig:cooperacio]{
+  a / Routine A / -3,2 / box;
+  b / Routine B / 3,2 / box;
+  i / Informació persistent / 0,0 / box
+}{
+  a -> i / produeix;
+  i -> b / consulta
+}
+
+La informació persistent existeix fora del context d'un model i pot ser un
+fitxer, un registre, una associació, una configuració o un resultat derivat.
+No s'exigeix una representació semàntica universal ni una base vectorial.
+Cal conservar la diferència entre dades aportades pel propietari, observacions,
+inferències i correspondències acceptades quan aquesta diferència afecti el
+comportament. La consistència de lectures i escriptures, així com la
+recuperació després d'interrupcions, requeriran mecanismes adequats a les
+funcionalitats efectivament implementades; encara no hi ha una tecnologia de
+persistència seleccionada.
+
+Les operacions poden activar-se per petició del propietari, per altres rutines,
+per esdeveniments o per observació de condicions com l'hora. L'execució diferida
+i la concurrència poden emprar mecanismes convencionals, sense imposar que
+totes les rutines funcionin en paral·lel ni crear un runtime d'agents. En
+maquinari limitat convé diferenciar accions sensibles a la latència de còmput
+ajornable i comptar el cost de memòria, càrrega i integració. L'arquitectura
+no pressuposa un LLM generalista permanent ni diversos models carregats alhora.
+
+\subsection{Recorreguts funcionals que expliquen la composició}
+
+Les situacions següents concreten les relacions del model sense convertir-les
+en mòduls nous ni en funcionalitats aprovades per al primer increment. La
+definició de producte estableix la intenció funcional, mentre que
+\texttt{.agents/PRODUCT-EXPLORATION.md} proposa maneres possibles de combinar
+les contribucions. Quan es descriu un mecanisme concret, té caràcter
+il·lustratiu i resta subordinat a la definició arquitectònica.
+
+\begin{description}
+  \item[Captura i recuperació.] El propietari selecciona material mentre
+  treballa. Una operació ordinària obté el fragment i la seva procedència;
+  una contribució d'associació pot suggerir una destinació relacionada amb
+  l'activitat actual. La rutina decideix si pot conservar el material o si
+  necessita preguntar al propietari. El registre persistent manté el
+  contingut i el seu origen. Més endavant, una altra rutina pot recuperar-lo
+  davant d'una necessitat pertinent, sense haver estat invocada per la
+  rutina de captura. Aquí intervenen composició vertical en la captura i
+  cooperació horitzontal en la recuperació posterior. La inferència no crea,
+  per si sola, una font autoritativa.
+
+  \item[Carpeta gestionada.] El propietari identifica una carpeta ordinària
+  com a objecte d'ajuda. Enumerar els fitxers i conservar un índex llegible
+  és funcionalitat convencional; una descripció breu d'un fitxer és una
+  possible contribució computacional. Una activitat diferida pot revisar els
+  canvis quan els recursos ho permetin i actualitzar l'índex. El propietari
+  pot inspeccionar o editar aquest resultat sense perdre el control dels
+  fitxers originals. La utilitat inicial no depèn de disposar d'una
+  comprensió semàntica global de la carpeta ni d'un model sempre carregat.
+
+  \item[Correspondència d'un camp.] Davant d'un formulari, una operació
+  pot obtenir l'etiqueta i el context accessibles; una contribució
+  d'associació proposa quina dada existent correspon al camp; una consulta
+  ordinària recupera el valor. Si la correspondència no és prou clara, la
+  rutina pot sol·licitar una elecció al propietari i quedar pendent sense
+  suspendre la resta d'activitats. Una correspondència acceptada pot
+  conservar-se per a usos futurs. Això no pressuposa un agent general
+  d'emplenament ni fa equivalent una proposta del model a una autorització.
+
+  \item[Interacció breu amb recursos limitats.] Una resposta immediata pot
+  partir d'informació ja disponible, d'una selecció acotada o d'una
+  contribució textual curta. Una altra activitat pot preparar informació
+  reutilitzable en un moment de menys càrrega. La conversa és una
+  funcionalitat del producte, però la preparació diferida no estableix un
+  subsistema obligatori de memòria conversacional ni garanteix qualitat
+  general de resposta.
+\end{description}
+
+En tots quatre recorreguts, la interfície presenta accions i resultats
+gestionables pel propietari, la rutina aplica la lògica pròpia de la
+funcionalitat i les implementacions computacionals aporten només el resultat
+acotat que se'ls demana. La realització concreta s'ha de contrastar amb els
+recursos disponibles i amb proves del primer increment escollit.
+
+\subsection{Decisions establertes i preparació per a la implementació}
+
+Les figures anteriors concreten tres decisions: dos processos amb IPC local,
+composició recursiva d'operacions i rutines, i informació persistent que permet
+la cooperació independent. Aquestes decisions conviuen amb límits deliberats:
+cap model central no governa totes les accions, i un framework d'agents, una
+DSL de fluxos o una memòria semàntica universal no són prerequisits. La
+generació automàtica de rutines és una possibilitat futura, no una prestació
+necessària per executar les existents.
+
+La implementació encara requereix decisions justificades per un primer
+recorregut funcional i les seves proves. Entre aquestes hi ha l'elecció entre
+JVM i .NET; els contractes mínims d'invocació i descobriment de les operacions;
+el transport IPC i la reconnexió; les estructures persistents i la seva
+consistència; la integració dels mecanismes d'inferència; la continuïtat del
+treball diferit; i la selecció del primer increment del TFG. No es pot inferir
+la seva resolució dels dibuixos o d'exemples de producte. La prova de concepte
+haurà d'acotar una necessitat real, verificar una contribució local
+d'inferència i una contribució diferenciable de programari convencional, i
+comparar el resultat amb una resolució local més directa. Aquest capítol no
+afirma que aquesta prova o els components de programari ja existeixin.
+\section{Metodologia i traçabilitat de l'enginyeria}
+\label{cap:metodologia}
+
+\subsection{Desenvolupament assistit i autoritat}
+
+Un únic enginyer assumeix les decisions de producte, la integració i
+l'acceptació acadèmica. Converses d'IA independents poden analitzar
+fonts, explorar alternatives, programar o revisar documents. La
+separació de converses evita atribuir-los una memòria compartida que
+no tenen: els acords i els resultats que han de sobreviure a cada
+interacció es conserven en fitxers i registres versionats. Aquest
+entorn de desenvolupament és extern al producte escorIA. La potència
+dels models utilitzats per construir-lo no acredita les capacitats
+locals que el producte hagi d'executar.
+
+La discussió produeix propostes; l'execució requereix una tasca
+autoritzada. Quan el treball es distribueix, una conversa coordina
+l'objectiu i els criteris d'acceptació, i altres converses lliuren
+resultats delimitats. El control de versions conserva els canvis
+inspeccionables i els traspassos; la coordinació contrasta les
+afirmacions amb els artefactes abans d'integrar-les. L'enginyer
+conserva l'acceptació final. Aquest mètode reutilitza Git i GitHub
+com a suport ordinari de col·laboració i no pressuposa cap sistema
+d'agents dins de l'aplicació. \texttt{AGENTS.md} documenta les
+responsabilitats i els límits operatius del mètode.
+
+\subsection{Comprovació proporcional a l'evidència}
+
+La revisió de fonts i del diff comprova si un document representa
+fidelment una decisió. La compilació i la inspecció visual del PDF
+comproven la presentació, els diagrames i les referències; no proven
+la veritat de les afirmacions tècniques. El programari executable,
+quan existeixi, requerirà proves funcionals sobre casos identificats.
+La comparació experimental de la PAC1 requerirà casos comuns,
+registres de qualitat i errors, costos de còmput i una anàlisi de
+l'esforç d'integració. Un recompte de sortides o d'execucions no
+substitueix la independència dels casos ni la verificació dels
+registres originals.
+
+\subsection{Procedència i límits dels enunciats}
+
+\begin{description}
+  \item[Principis del projecte.] \texttt{NORTHSTAR.md} fixa criteris
+  de valor incremental, control del propietari, fallibilitat dels
+  models i simplicitat d'enginyeria. Orienta les decisions, però
+  no demostra cap comportament implementat.
+  \item[Compromisos acadèmics.] PAC0 documenta la motivació i els
+  antecedents; PAC1 formula un pla de prova de concepte, criteris
+  de verificació i una comparació. Les seves hipòtesis tècniques
+  provisionals es distingeixen dels requisits acadèmics.
+  \item[Model arquitectònic.] La distinció entre capacitats,
+  implementacions, operacions, rutines i comportaments, la separació
+  nucli--frontend i la cooperació per informació persistent són
+  el model que aquest informe formalitza. Les notes de treball
+  en recullen una versió;
+  no tenen l'estat d'una definició acceptada per l'enginyer.
+  \item[Exploració funcional.] Els recorreguts de
+  \url{.agents/PRODUCT-EXPLORATION.md} són exemples causals
+  que ajuden a entendre la composició. No defineixen per si
+  mateixos una prioritat, un contracte tècnic ni una funcionalitat
+  obligatòria del TFG.
+  \item[Evidència futura.] Les afirmacions sobre funcionament,
+  qualitat i recursos necessitaran codi, proves, observacions o
+  mesures primàries de la implementació d'escorIA. Els treballs
+  AAAAT i MADRE són antecedents, no proves del nou producte.
+\end{description}
+
+\subsection{Decisions necessàries per al primer increment}
+
+El model permet delimitar responsabilitats, però no determina per
+si sol la tecnologia. Cal especificar un recorregut d'ús que
+respecti el compromís de la PAC1 i permeti avaluar una contribució
+local acotada juntament amb programari convencional. Per a aquest
+recorregut cal justificar el runtime principal (JVM o .NET), els
+contractes mínims d'invocació d'operacions, el transport IPC i la
+reconnexió, les dades que han de persistir i les garanties de
+consistència. També cal definir quina computació s'executa, amb
+quins recursos i en quin moment, i com es revisa el resultat des
+de la interfície. Les decisions que excedeixin el primer recorregut
+han de respondre a una necessitat demostrada, no a la voluntat
+de completar anticipadament una plataforma general.
+
+\end{document}

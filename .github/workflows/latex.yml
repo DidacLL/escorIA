@@ -3,15 +3,11 @@ name: LaTeX PDF
 on:
   pull_request:
     paths:
-      - 'documentation/**/*.tex'
-      - '!documentation/**/.agents/**'
-      - '!documentation/.agents/**'
+      - 'documentation/tex/**/*.tex'
   push:
     branches: [main]
     paths:
-      - 'documentation/**/*.tex'
-      - '!documentation/**/.agents/**'
-      - '!documentation/.agents/**'
+      - 'documentation/tex/**/*.tex'
 
 permissions:
   contents: read
@@ -37,16 +33,16 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -n "$BASE" && "$BASE" != "0000000000000000000000000000000000000000" ]]; then
-            git diff --name-only --diff-filter=AM "$BASE" HEAD -- documentation > .changed
+            git diff --name-only --diff-filter=AM "$BASE" HEAD -- documentation/tex > .changed
           else
-            find documentation -type f -name '*.tex' > .changed
+            find documentation/tex -type f -name '*.tex' > .changed
           fi
           python3 - <<'PY'
           from pathlib import Path
           import re
           changes = [Path(p) for p in Path(".changed").read_text().splitlines()
                      if p.endswith(".tex")]
-          entries = [p for p in Path("documentation").rglob("*.tex")
+          entries = [p for p in Path("documentation/tex").rglob("*.tex")
                      if ".agents" not in p.parts
                      and r"\begin{document}" in p.read_text(errors="replace")]
           def sources(root):
@@ -70,17 +66,25 @@ jobs:
           PY
           if [[ ! -s .targets ]]; then exit 0; fi
           docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work \
-            -e TEXINPUTS=".:/work/documentation//:/work/.p3ctex/tex/latex//:/work/.p3ctex/tex/code//:" \
-            -e BIBINPUTS="/work/documentation//:" \
+            -e TEXINPUTS=".:/work/documentation/tex//:/work/.p3ctex/tex/latex//:/work/.p3ctex/tex/code//:" \
+            -e BIBINPUTS="/work/documentation/tex//:" \
             ghcr.io/xu-cheng/texlive-debian:latest bash -euo pipefail -c '
               while IFS= read -r source; do
-                dir=$(dirname "$source"); name=$(basename "$source")
-                (cd "$dir" && latexmk -pdf -halt-on-error -file-line-error -interaction=nonstopmode "$name")
-                test -s "$dir/${name%.tex}.pdf"
+                dir=$(dirname "$source"); name=$(basename "$source"); stem=${name%.tex}
+                (
+                  cd "$dir"
+                  pdflatex -output-directory=/work/documentation -halt-on-error -file-line-error -interaction=nonstopmode "$name"
+                  if grep -Fq "\bibdata{" "/work/documentation/$stem.aux"; then
+                    bibtex "/work/documentation/$stem"
+                  fi
+                  pdflatex -output-directory=/work/documentation -halt-on-error -file-line-error -interaction=nonstopmode "$name"
+                  pdflatex -output-directory=/work/documentation -halt-on-error -file-line-error -interaction=nonstopmode "$name"
+                )
+                test -s "documentation/$stem.pdf"
               done < .targets'
 
       - uses: actions/upload-artifact@v4
         with:
           name: documentation-pdf
-          path: documentation/**/*.pdf
+          path: documentation/*.pdf
           if-no-files-found: ignore

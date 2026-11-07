@@ -1,4 +1,6 @@
 # TeX build artifacts
+/documentation/*.pdf
+/documentation/tex/**/*.pdf
 *.aux
 *.bbl
 *.bcf
@@ -15,6 +17,21 @@
 *.nav
 *.snm
 *.xdv
+*.dvi
+*.ps
+*.idx
+*.ilg
+*.ind
+*.glo
+*.gls
+*.glg
+*.acn
+*.acr
+*.alg
+*.ist
+*.vrb
+*.blx.bib
+*.pxmem-*.tex
 
 # Local development artifacts
 .venv/

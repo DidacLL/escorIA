@@ -18,23 +18,18 @@
 			date			= {\today}
 		},
 		no-plagi,
+		bibliography={../references},
+		bibliography-all=false,
 		#2
 	}
+	\IfBooleanT{#1}{\PECTeXconfig{bibliography-auto=false}}
 	\pxTFGsetup{%
 		tutor={Dr. David Isern Alarcón},
 		pra={Friman Sánchez Castaño},
-		area={Intel.ligència artificial},
+		area={Intel·ligència artificial},
 		credits={12},
 		licence={CC BY-NC-SA 3.0},
 		keywords={Intel·ligència artificial, ``AI-native'' software, inferència local, open-weight models, small language models, agentic systems, user sovereignty, data governance, edge AI}
-	}
-	\IfBooleanF{#1}{
-		\AtEndDocument{
-			\newpage
-			\nocite{*}
-			\addcontentsline{toc}{section}{Referències}
-			\pxBibliography[abbrv]{../references}
-		}
 	}
 }
 \NewDocumentEnvironment{pxQuote}{O{lightColor}}{
