@@ -9,134 +9,150 @@
 
 \begin{document}
 
-\section{Abast i nivells de l'arquitectura}
+\section{Arquitectura del sistema}
 
-escorIA combina funcionalitat invocable, computació delimitada
-i informació reutilitzable dins d'una aplicació personal
-resident. La seva arquitectura distingeix el nivell funcional
-de les operacions i rutines, el nivell informacional que
-connecta activitats i la frontera de processos entre el nucli
-i el frontend. La composició, la comunicació entre processos
-i l'ús compartit d'informació són relacions diferents.
+escorIA és un assistent personal resident que combina
+funcionalitat reutilitzable, informació conservada i
+computacions acotades. El comportament del producte
+s'expressa mitjançant operacions invocables i rutines
+compostes. La mateixa funcionalitat és accessible
+al propietari des de la interfície i a les activitats
+que s'executen dins de l'aplicació.
 
-\texttt{Routine} especialitza \texttt{Operation} i compon
-instàncies d'\texttt{Operation}. El nucli i el frontend són
-processos separats comunicats per IPC local. La informació
-compartida permet que activitats independents cooperin sense
-una invocació directa. Aquestes relacions defineixen el
-sistema sense imposar una tecnologia única per a les
-operacions, el transport o l'emmagatzematge.
-\section{Condicionants i decisions estructurals}
+L'arquitectura es descriu mitjançant tres relacions
+complementàries: la composició d'operacions, l'accés
+a informació que roman disponible entre execucions
+i la comunicació entre el nucli resident i la interfície.
+Cada relació resol una responsabilitat diferent.
+Les implementacions computacionals i les funcions
+del sistema operatiu aporten recursos a les operacions
+que els necessiten.
 
-L'arquitectura respon a quatre condicionants de producte.
-Primer, una contribució computacional acotada pot ser útil
-quan es combina amb programari ordinari. Segon, l'activitat
-i la informació poden persistir més enllà d'una interacció
-immediata. Tercer, el propietari ha de poder utilitzar i
-gestionar la mateixa funcionalitat i informació que les
-rutines. Quart, la funcionalitat ha de mantenir valor en
-maquinari personal amb recursos computacionals variables.
+\subsection{Frontera de processos}
 
-La correspondència entre condicionant i decisió no és una
-relació un a un. La utilitat incremental explica la separació
-entre capacitat, implementació i operació, però també el
-caràcter opcional de computacions costoses. La continuïtat
-explica la persistència de dades, la cooperació entre rutines
-i la separació del nucli resident respecte del frontend.
-La governança del propietari afecta tant l'accés a dades
-com l'exposició de funcionalitat i les interaccions. La
-portabilitat condiciona la manera d'accedir a funcions del
-sistema sense definir una tecnologia concreta.
-
-Aquestes decisions actuen sobre nivells diferents. El model
-\texttt{Operation}/\texttt{Routine} és l'estructura lògica
-de la funcionalitat. La informació persistent connecta
-activitats en el temps. El nucli i el frontend estableixen
-una frontera de processos. Els recursos computacionals i
-les funcions de l'ordinador són mitjans utilitzats per les
-operacions, mentre que la composició pertany a la funcionalitat.
-
-\subsection{Assignació de responsabilitats}
-
-Les responsabilitats següents defineixen el paper
-funcional dels elements del sistema i els intercanvis
-entre ells. L'activació i la interacció formen part
-de la funcionalitat del nucli; aquesta descomposició
-lògica és independent de l'organització del codi.
+El sistema disposa de dos processos amb cicles de vida
+diferenciats:
 
 \begin{description}
-  \item[Nucli resident.] Manté la funcionalitat i la
-  continuïtat de les activitats; rep invocacions i comunica
-  resultats i interaccions al frontend per IPC local.
-  \item[Funcionalitat.] Les operacions i rutines materialitzen
-  comportaments invocables utilitzant informació, funcions
-  ordinàries i contribucions computacionals.
-  \item[Activació.] Relaciona condicions establertes amb la
-  invocació de rutines; el moment d'inici és diferent de la
-  lògica interna del comportament invocat.
-  \item[Interacció.] Representa l'intercanvi que una
-  funcionalitat inicia i, si cal, la relació amb una resposta
-  posterior; el frontend el presenta.
-  \item[Informació.] Permet consulta, modificació i continuïtat
-  entre invocacions; el propietari i les activitats hi accedeixen
-  segons la funcionalitat.
-  \item[Accés al sistema.] Les operacions concretes utilitzen
-  les funcions ordinàries i les APIs disponibles a l'ordinador.
-  \item[Computació.] Les implementacions aporten capacitats
-  delimitades i poden servir diverses operacions amb recursos
-  compartits.
+  \item[Nucli resident.] Manté les operacions disponibles,
+  les definicions de rutines, l'accés a la informació
+  i la continuïtat de les activitats. Rep invocacions
+  i produeix resultats o interaccions amb el propietari.
+  \item[Frontend.] Presenta el xat i altres controls,
+  permet consultar i editar funcionalitat i informació,
+  i transmet les entrades del propietari al nucli.
 \end{description}
 
-L'activació determina quan s'invoca una funcionalitat
-establerta; la interacció en presenta el contingut i,
-si escau, en recull la resposta. La lògica de cada
-comportament resideix en les operacions i les rutines.
-Les dades, les APIs i la computació són recursos que
-aquestes operacions utilitzen segons les seves necessitats.
+La comunicació entre aquests processos utilitza
+\emph{IPC local} bidireccional. Una activitat mantinguda
+pel nucli pot continuar quan el frontend es tanca;
+una nova instància de la interfície es pot reconnectar
+per recuperar la presentació de l'estat disponible.
+El transport concret, la representació dels missatges
+i la recuperació d'incidències es determinen durant
+la implementació.
+
+La figura~\ref{fig:processos} representa la frontera
+entre processos i els recursos emprats des del nucli:
+informació, funcionalitat ordinària del sistema
+i implementacions computacionals.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[>=Stealth,font=\footnotesize,scale=.89,
+    transform shape,
+    proc/.style={draw=blue!75,very thick,rounded corners,
+      fill=blue!5,minimum width=3.5cm,minimum height=1.35cm,
+      align=center},
+    res/.style={draw,rounded corners,fill=gray!8,
+      minimum width=2.65cm,minimum height=.9cm,align=center}]
+    \node[res] (owner) at (-5.5,0) {Propietari};
+    \node[proc] (front) at (-2,0) {Frontend\\interacció i gestió};
+    \node[proc] (core) at (3,0) {Nucli resident\\funcionalitat i continuïtat};
+    \node[res] (info) at (3,-2.8) {Informació persistent};
+    \node[res] (os) at (-1.7,-2.8) {Funcions del sistema};
+    \node[res] (compute) at (6.7,-2.8) {Recursos computacionals};
+    \draw[<->] (owner) -- (front);
+    \draw[<->] (front) -- (core);
+    \node[font=\scriptsize] at (.5,.95) {IPC local};
+    \draw[<->] (core) -- (info);
+    \draw[->] (core.south west) -- (os.north east);
+    \draw[->] (core.south east) -- (compute.north west);
+  \end{tikzpicture}
+  \caption{Frontera d'execució. Només els rectangles blaus
+  designen processos establerts; els elements grisos són
+  actor o recursos accessibles des de la funcionalitat.}
+  \label{fig:processos}
+\end{figure}
+
+Les operacions poden utilitzar funcions de fitxers,
+processos, rellotge, aplicacions instal·lades i scripts
+de l'entorn del propietari. Les funcions comunes
+aprofiten mecanismes portables quan són adequats;
+les integracions que necessiten APIs pròpies d'un
+sistema operatiu ofereixen la seva funcionalitat
+sense condicionar la resta del nucli.
+
+\subsection{Responsabilitats funcionals}
+
+La separació de responsabilitats permet identificar
+els intercanvis del sistema sense predeterminar
+la distribució en classes o biblioteques.
+
+\begin{description}
+  \item[Exposició de funcionalitat.] Les operacions
+  ofereixen accions reutilitzables amb entrades
+  i resultats propis.
+  \item[Composició.] Les rutines conserven definicions
+  que relacionen operacions i altres rutines.
+  \item[Disponibilitat.] El descobriment i la indexació
+  permeten presentar i referenciar les operacions
+  existents.
+  \item[Activació.] Una petició, un esdeveniment
+  o una condició establerta pot iniciar una invocació.
+  \item[Informació.] Les funcions accedeixen a dades
+  transitòries o persistents segons les seves necessitats.
+  \item[Interacció.] Les operacions poden demanar
+  entrades al propietari o comunicar-li resultats.
+  \item[Computació.] Els algoritmes i models aporten
+  resultats acotats que les operacions poden utilitzar.
+\end{description}
+
+Aquestes responsabilitats es realitzen amb programari
+ordinari. La distinció important és el significat
+de la funcionalitat exposada i dels intercanvis,
+independentment del mecanisme concret que els executi.
 
 \section{Metamodel funcional}
 
 \subsection{Operació i rutina}
 
 Una \texttt{Operation} és una unitat de funcionalitat
-reutilitzable i invocable per l'aplicació. Pot oferir una
-funció convencional del producte o del sistema operatiu,
-una contribució computacional o un comportament compost.
-Només necessita aquesta representació la funcionalitat que
-es vol exposar i combinar; els mètodes interns de suport
-no es converteixen automàticament en operacions.
+invocable i reutilitzable. Pot oferir una acció de
+l'aplicació, accedir a un fitxer, executar un programa,
+fer un càlcul o utilitzar inferència. Un mètode de
+suport intern només esdevé una operació quan la
+funcionalitat s'exposa per a la seva invocació.
 
-Una \texttt{Routine} és una \texttt{Operation} que compon
-altres instàncies d'\texttt{Operation}, incloses altres
-rutines. Hi ha dues relacions formals: \emph{especialització}
-del tipus i \emph{composició} d'instàncies. La primera permet
-usar una rutina en una composició de nivell superior; la
-segona permet que la seva lògica invoqui altres operacions.
-La combinació d'ambdues relacions proporciona la
-composició recursiva del patró \emph{Composite}.
+Una \texttt{Routine} és una \texttt{Operation}
+constituïda estructuralment per altres instàncies
+d'\texttt{Operation}, que també poden ser rutines.
+Aquesta relació correspon al patró \emph{Composite}:
+la rutina comparteix la condició invocable de
+l'operació i pot participar en composicions recursives.
 
-Cada rutina disposa d'una definició portable, persistent,
-inspeccionable i editable que descriu la composició.
-L'aplicació pot carregar-la i executar-la sense programar
-expressament cada rutina nova. El propietari pot crear i
-modificar aquestes definicions mitjançant la interfície;
-qualsevol mecanisme de construcció automatitzada de rutines
-utilitzaria la mateixa funcionalitat. El format de la
-representació encara no està fixat.
+La composició d'una rutina es conserva en una
+\emph{definició portable, persistent, inspeccionable
+i editable}. El propietari pot crear o modificar
+aquesta definició mitjançant la interfície i tornar
+a utilitzar-la sense programar una implementació
+particular per a cada rutina. Una funcionalitat
+automatitzada que construeixi rutines pot utilitzar
+els mateixos mecanismes d'edició.
 
-La composició determina els components de la definició d'una
-rutina. En canvi, una operació pot rebre referències a altres
-operacions com a arguments d'una invocació, sense incorporar-les
-a la seva estructura. Per exemple, una operació condicional
-pot rebre una condició i dues operacions alternatives i invocar
-la que correspongui. Els arguments no la converteixen en rutina.
-
-La figura~\ref{fig:model-funcional} presenta el metamodel
-com un conjunt de relacions tipades. Les fletxes «pot» són
-possibilitats d'ús, no dependències de totes les instàncies.
-Una operació ordinària pot no emprar cap implementació
-computacional. Una rutina, pel fet de ser una operació,
-també pot llegir o escriure informació.
+La figura~\ref{fig:model-funcional} mostra la
+relació estructural i diferencia les operacions,
+la informació i les implementacions computacionals.
 
 \begin{figure}[htbp]
   \centering
@@ -161,11 +177,28 @@ també pot llegir o escriure informació.
   \label{fig:model-funcional}
 \end{figure}
 
+\subsection{Definició i arguments d'invocació}
 
-La figura~\ref{fig:relacions-definicio-invocacio} distingeix
-els components d'una definició persistent de les operacions
-rebudes temporalment com a arguments. En el segon cas,
-l'operació receptora conserva la seva estructura.
+La definició d'una rutina identifica les operacions
+que en formen part i com es combinen per produir
+el comportament establert. Durant una invocació,
+una operació rep els paràmetres corresponents a
+la seva funcionalitat. Aquests paràmetres poden
+ser valors ordinaris o referències a altres operacions.
+
+Per exemple, una operació
+\texttt{conditional(condition, ifTrue, ifFalse)}
+pot rebre una condició i les referències a dues
+operacions alternatives. La implementació de
+\texttt{conditional} selecciona i invoca la branca
+que correspongui. Les referències rebudes en la
+crida no són components estructurals de
+\texttt{conditional}; l'operació receptora conserva
+la seva identitat i definició.
+
+La figura~\ref{fig:relacions-definicio-invocacio}
+representa separadament la composició definida
+per una rutina i els arguments d'una invocació.
 
 \begin{figure}[htbp]
   \centering
@@ -196,158 +229,87 @@ l'operació receptora conserva la seva estructura.
   \label{fig:relacions-definicio-invocacio}
 \end{figure}
 
-La definició d'una rutina descriu les operacions que
-la componen i com circulen les dades i els resultats.
-Les condicions, les repeticions i altres comportaments
-de control poden ser funcionalitats exposades per
-operacions ordinàries, incloses les que reben altres
-operacions com a arguments. El nucli executa la
-composició; les entrades, els resultats i les fallades
-tenen el significat establert per cada operació.
+Una rutina pot emprar operacions que ofereixin
+selecció condicional, repetició, consulta de dades
+o altres comportaments de control. Aquests
+comportaments són funcionalitat executable
+i mantenen els mateixos mecanismes d'invocació
+que qualsevol altra operació.
 
-\subsection{Invocació i disponibilitat}
+\subsection{Contractes i disponibilitat}
 
-El descobriment i la indexació de les operacions i rutines
-disponibles es resolen mitjançant programari convencional.
-Una rutina pot referenciar funcionalitat coneguda; la
-interfície pot consultar-ne la disponibilitat i les entrades
-pertinents. El propietari i les activitats automatitzades
-utilitzen les mateixes operacions, amb independència de la
-via d'invocació.
+Les entrades, els resultats i el comportament davant
+l'absència d'un valor o una fallada corresponen
+a cada operació. Una operació de pregunta pot oferir
+una única resposta booleana; una altra pot acceptar
+un nombre de reintents o retornar una resposta
+que expressi que no s'ha pogut completar.
+La rutina utilitza els resultats d'acord amb la
+definició que els combina.
 
-La composició de tipus tampoc no determina l'execució en
-temps real. Una invocació pot produir un resultat immediat,
-desencadenar treball diferit o requerir una interacció que
-permeti continuar més tard. Aquestes diferències pertanyen
-a les necessitats de la funcionalitat i del temps d'execució,
-no a subclasses addicionals de \texttt{Routine}.
+El descobriment i la indexació de les operacions
+i rutines disponibles es resolen mitjançant
+programari convencional. Una rutina pot referenciar
+una operació coneguda i el frontend pot presentar
+les operacions disponibles amb les entrades pertinents
+per al propietari. L'índex facilita l'accés;
+l'execució correspon a la funcionalitat invocada.
 
-\subsection{Intercanvis entre responsabilitats}
+Una operació simple pot proporcionar accés a
+programari existent. Per exemple,
+\texttt{openFile(path)} o
+\texttt{execute(command, args)} poden utilitzar
+fitxers, scripts o executables disponibles al
+sistema. Les mateixes operacions poden ser
+invocades directament pel propietari o formar
+part d'activitats compostes.
 
-La vista lògica es pot expressar mitjançant els intercanvis
-entre responsabilitats sense anticipar una API uniforme.
-Cada intercanvi té les entrades i els resultats que exigeix
-la funcionalitat corresponent.
+\section{Informació i cooperació entre activitats}
 
-\begin{description}
-  \item[Invocar funcionalitat.] Un actor funcional disposa
-  d'una referència a l'operació i de l'entrada pertinent.
-  El resultat, la possible absència de valor i el tractament
-  de fallades o reintents depenen de la funcionalitat exposada,
-  sense exigir un model universal d'èxit o recuperació.
-  \item[Exposar funcionalitat.] La descoberta i la
-  indexació fan accessibles les operacions i rutines
-  disponibles, amb la informació que necessita cada forma
-  d'interacció. Una rutina pot referenciar directament
-  una operació coneguda.
-  \item[Definir rutines.] El propietari crea o modifica
-  definicions de composició mitjançant la interfície.
-  Qualsevol construcció automatitzada de rutines utilitza
-  la mateixa funcionalitat de lectura i modificació.
-  \item[Activar activitat.] Una condició d'inici relaciona
-  un moment o un esdeveniment amb una rutina establerta.
-  L'activació inicia la invocació; no defineix la lògica
-  que la rutina executarà.
-  \item[Intercanviar amb el propietari.] La funcionalitat
-  origina una interacció amb contingut i significat propis.
-  Si la continuació necessita resposta, cal relacionar
-  aquesta resposta posterior amb l'activitat que la demana.
-  \item[Consultar o conservar informació.] Les operacions
-  obtenen i modifiquen les dades que requereix el seu
-  comportament. La informació persistent continua
-  disponible fora de la invocació que la va produir.
-  \item[Utilitzar computació.] Una operació aporta a la
-  implementació les entrades que requereix la capacitat
-  i utilitza el resultat segons la seva funcionalitat.
-  No se'n dedueix una entrada serialitzada única per a
-  totes les capacitats.
-\end{description}
+\subsection{Informació transitòria i persistent}
 
-Els intercanvis descrits són relacions funcionals;
-la seva realització en classes, mòduls o crides internes
-dependrà de la tecnologia i de la funcionalitat concreta.
+Les operacions poden intercanviar resultats durant
+una mateixa invocació i conservar informació
+quan calgui recuperar-la posteriorment. Aquesta
+informació existeix fora dels contextos temporals
+dels models i pot incloure registres, fitxers,
+configuracions, llistes, associacions i definicions
+de rutines.
 
-\section{Capacitats i realitzacions computacionals}
+Les dades conserven les representacions que
+necessita la funcionalitat que les utilitza.
+Una consulta literal, una ruta de fitxer, un
+identificador o una estructura convencional
+poden resultar suficients. La informació
+relacionada amb un contingut pot registrar-se
+quan una operació concreta la requereixi.
 
-Una \emph{capacitat computacional} designa allò que una
-computació pot aportar funcionalment. Una \emph{implementació}
-és el procediment que ofereix aquesta contribució. Pot
-consistir en lògica convencional, un algoritme, estadística,
-un model especialitzat o un model generatiu. La correspondència
-és molts a molts: una implementació pot servir diverses
-capacitats i una capacitat pot tenir diverses implementacions.
-El cost i les limitacions d'aquestes implementacions poden
-ser diferents fins i tot quan comparteixen etiqueta funcional.
+El propietari té accés a la informació i a
+la funcionalitat que utilitzen les activitats
+automatitzades. Els fitxers ordinaris continuen
+essent fitxers del propietari, i una rutina
+que els utilitza no n'adquireix la propietat
+exclusiva. Les correccions i les preferències
+conservades poden ser reutilitzades com a dades
+en execucions posteriors.
 
-El catàleg inicial distingeix sis capacitats segons
-les seves entrades i contribucions funcionals. Cada
-capacitat pot tenir diferents implementacions, amb
-propietats i costos específics.
+\subsection{Composició vertical i cooperació horitzontal}
 
-\begin{description}
-  \item[Bounded Interpretation.] A partir d'una expressió o
-  un senyal, un conjunt d'alternatives conegudes i el context
-  pertinent, relaciona l'entrada amb una alternativa o deixa
-  la correspondència sense resoldre.
-  \item[Semantic Association.] A partir d'elements entre els
-  quals interessa una relació, aporta associacions o candidats
-  pertinents. El significat de la relació depèn de la
-  funcionalitat que la demana. La proximitat o pertinença
-  no demostra identitat, equivalència ni veritat.
-  \item[Information Extraction.] A partir d'una font i de
-  la informació concreta que se'n necessita, obté valors o
-  fragments. L'absència d'un valor és diferent d'un valor
-  extret de la font.
-  \item[Contextual Judgment.] A partir d'una qüestió acotada,
-  un criteri i informació pertinent, aporta una valoració
-  relativa al criteri, inclòs un resultat indeterminat.
-  \item[Conversational Expression.] A partir d'una contribució
-  comunicativa i del context d'un torn, produeix una expressió
-  adequada a la interacció. La continuïtat de la conversa és
-  una responsabilitat funcional diferent.
-  \item[Textual Reformulation.] A partir d'un contingut
-  preexistent i de condicions de transformació, produeix
-  una formulació alternativa per a l'ús corresponent.
-  Preservar-ne el significat pertinent és l'objectiu,
-  no una garantia de la transformació.
-\end{description}
+La \emph{composició vertical} relaciona una rutina
+amb les operacions que constitueixen la seva
+definició. Durant l'execució es poden invocar
+aquests components i transmetre'n resultats
+a altres operacions.
 
-Una operació pot fer servir una implementació per obtenir
-una d'aquestes contribucions. El resultat computacional pot
-constituir el valor útil de l'operació, alimentar una altra
-operació o combinar-se amb dades i funcions convencionals
-dins d'una rutina. Cap implementació individual necessita
-contenir el procediment complet de la rutina. La capacitat
-defineix la contribució; la rutina i les operacions defineixen
-el comportament del producte. Els resultats computacionals
-poden ser erronis o incerts i no tenen autoritat implícita
-per decidir accions ni canvis d'estat. L'operació que consumeix el resultat determina, segons
-la seva funcionalitat, com s'utilitza i quins efectes té.
-
-Les implementacions són recursos de l'aplicació que poden
-servir diverses operacions. La vida d'un recurs carregat pot
-ser més llarga que la invocació d'una operació. Això permet amortitzar el cost de càrrega quan diverses
-invocacions necessiten el mateix recurs. La selecció i
-coexistència dels recursos depèn de les implementacions
-i del maquinari disponibles.
-
-\section{Composició i cooperació entre activitats}
-
-La \emph{composició vertical} és la relació estructural
-entre una rutina i les operacions incloses en la seva definició.
-La rutina pot executar aquesta composició mitjançant invocacions
-i combinar resultats ordinaris i computacionals amb programari
-convencional. Una invocació que rep operacions com a arguments
-no constitueix, per si mateixa, una relació de composició.
-La \emph{cooperació horitzontal} és l'ús posterior d'informació
-que una activitat independent ha produït o modificat. La
-segona rutina no ha de ser invocada per la primera ni conèixer
-el seu procediment intern.
-
-La figura~\ref{fig:cooperacio} representa una rutina
-que invoca una operació i escriu informació persistent.
-Una altra rutina consulta aquesta informació més tard,
-sense crida directa entre les dues activitats.
+La \emph{cooperació horitzontal} relaciona
+activitats independents a través d'informació
+persistent. Una activitat pot escriure un
+resultat que una altra recuperarà més tard,
+sense una invocació directa entre les dues.
+La figura~\ref{fig:cooperacio} mostra una
+rutina que invoca funcionalitat i escriu
+informació, seguida d'una altra rutina
+que en consulta el resultat.
 
 \begin{figure}[htbp]
   \centering
@@ -375,86 +337,117 @@ sense crida directa entre les dues activitats.
   \label{fig:cooperacio}
 \end{figure}
 
-Una rutina pot ser activada pel propietari, per una altra
-rutina, per un esdeveniment disponible o per l'observació
-d'una condició, inclosa la temporal. Aquestes activacions
-permeten activitats establertes sense requerir una petició
-directa en cada execució. L'activació no altera la relació
-\texttt{Routine}/\texttt{Operation}: determina quan s'invoca
-una funcionalitat ja definida. L'execució immediata,
-repetida, diferida i eventualment concurrent són mecanismes
-ordinaris que es poden combinar segons la necessitat.
+Aquesta separació permet distribuir el treball
+en el temps. Una invocació immediata pot aprofitar
+informació ja disponible, mentre que una altra
+activitat calcula resultats en un moment posterior.
+La conveniència de fer-ho depèn de la utilitat
+del resultat i dels recursos consumits per
+l'operació que el produeix.
 
-El treball distribuït en el temps és una conseqüència de
-la persistència compartida. Una activitat pot deixar un
-resultat que una altra aprofitarà quan s'iniciï. No cal
-carregar tot el còmput d'una experiència sobre el moment
-en què el propietari espera una resposta. La utilitat
-d'aquesta separació depèn del cost de la computació, de la
-vigència de les dades i de la funcionalitat que les consumeix.
+El context immediat d'una activitat pot provenir
+d'una selecció, d'una finestra, de la ruta d'un
+fitxer, d'una aplicació, d'un esdeveniment o de
+dades ja conservades. La funcionalitat que rep
+aquest context determina les consultes i els
+càlculs que necessita.
 
-\section{Informació i context}
+\section{Capacitats i implementacions computacionals}
 
-La informació de l'aplicació existeix fora de la vida d'una
-invocació i fora de qualsevol context computacional temporal.
-Pot incloure fonts originals, registres, fitxers, configuració,
-associacions, resultats derivats i dades necessàries per
-continuar una activitat. Aquesta varietat no exigeix una
-representació semàntica comuna. Les estructures i les consultes s'estableixen segons
-l'ús de les dades en cada operació.
+Una \emph{capacitat computacional} descriu
+una contribució funcional acotada. Una
+\emph{implementació} és el procediment que
+la proporciona: un algoritme, regles,
+estadística, un model especialitzat o un model
+generatiu. Una mateixa implementació pot
+oferir contribucions diferents i una capacitat
+pot tenir diverses implementacions amb costos
+i limitacions propis.
 
-Cal distingir informació transitòria i persistent. El
-resultat d'una operació pot passar directament a una altra
-dins de la mateixa rutina. Quan un resultat, una configuració
-o una activitat han de ser consultables o continuables més
-tard, la informació pertinent ha de persistir. No se'n
-dedueix que tots els resultats intermedis s'hagin de guardar
-ni que cada rutina tingui un objecte d'estat propi. La
-continuïtat funcional determina què cal recuperar.
+El catàleg inicial conté les sis capacitats
+següents, definides per les entrades i els
+resultats que poden aportar:
 
-La informació persistent no pertany exclusivament a la
-rutina que l'ha produïda. El propietari i altres rutines
-la poden consultar o modificar quan la seva funcionalitat
-ho requereix. Les correccions, les correspondències i els
-resultats d'ús poden influir en activitats futures per
-mitjà de consultes i algoritmes ordinaris. Aquesta adaptació
-no pressuposa entrenament de models ni un subsistema de
-«memòria» separat de les dades de l'aplicació.
+\begin{description}
+  \item[Bounded Interpretation.] Rep una expressió
+  o un senyal, alternatives delimitades i context
+  pertinent. Aporta una correspondència entre
+  l'entrada i una de les alternatives, o deixa
+  la interpretació sense resoldre.
+  \item[Semantic Association.] Rep elements
+  entre els quals interessa determinar una relació.
+  Aporta candidats relacionats o pertinents,
+  eventualment ordenats. La relació concreta
+  correspon a la funcionalitat que la utilitza.
+  \item[Information Extraction.] Rep una font
+  i la informació que se'n vol obtenir. Aporta
+  valors o fragments presents a la font i pot
+  distingir aquells que no s'hi troben.
+  \item[Contextual Judgment.] Rep un criteri
+  o una pregunta acotada i la informació
+  pertinent. Aporta una valoració segons
+  el criteri, inclosa una resposta indeterminada.
+  \item[Conversational Expression.] Rep una
+  contribució comunicativa i el context del
+  torn. Aporta una expressió natural adequada
+  a la interacció.
+  \item[Textual Reformulation.] Rep un contingut
+  existent i les condicions d'una transformació
+  lingüística. Proposa una formulació alternativa
+  del contingut.
+\end{description}
 
-Una consulta pot aprofitar identificadors, noms, rutes,
-metadades, contingut textual, associacions conservades o
-computació addicional. Igualment, el context immediat pot
-venir d'una selecció, d'una finestra, d'un fitxer, d'una
-aplicació o d'un esdeveniment del sistema. Aquestes fonts
-són informació accessible mitjançant funcionalitat ordinària.
-Les tècniques de reconeixement o inferència poden complementar
-les dades disponibles quan una funció concreta ho requereix;
-no defineixen per si mateixes un subsistema global de context.
+Una operació pot consumir una d'aquestes
+contribucions, combinar-la amb dades ordinàries
+o transmetre-la a una altra operació. La capacitat
+defineix què aporta la computació; el comportament
+final correspon a les operacions i rutines que
+utilitzen el seu resultat. Els resultats
+computacionals poden ser inexactes; cada operació
+determina com els utilitza segons la seva
+funcionalitat.
 
-\section{Interacció i govern del propietari}
+\subsection{Distribució del còmput i dels recursos}
 
-La comunicació amb el propietari és bidireccional. El
-propietari pot iniciar funcionalitat per xat, veu, dreceres,
-menús contextuals o controls específics. Les rutines poden
-iniciar notificacions, preguntes, opcions o suggeriments.
-El significat de l'intercanvi pertany a la funcionalitat
-que l'origina; el frontend el presenta i recull, si escau,
-una resposta. El contingut d'una interacció no necessita
-ser text generat computacionalment.
+El nucli pot utilitzar implementacions amb
+costos diferents de memòria, càrrega, latència
+i ús de CPU o GPU. Les activitats freqüents
+poden preferir càlculs senzills, consultes
+directes o recursos ja disponibles. Les
+computacions costoses es poden executar
+quan són necessàries o aprofitar-se en
+activitats posteriors.
 
-La conversa natural i coherent és també una funcionalitat
-esperada del producte, no solament un canal per invocar
-ordres. La continuïtat conversacional és diferent de la
-interpretació de peticions executables i no pressuposa
-coneixement general ni respostes correctes a qualsevol qüestió.
+Una implementació carregada pot servir
+diverses operacions, sense haver de carregar-la
+de nou en cada invocació. Els recursos disponibles
+i les característiques de cada operació
+determinen quines implementacions s'utilitzen
+i quan s'executa el treball. Les funcions
+convencionals conserven utilitat en equips
+amb capacitat d'inferència limitada.
 
-Una interacció que requereix resposta pot deixar pendent
-la rutina sol·licitant. Una notificació o un suggeriment
-que no requereixen resposta no tenen aquest efecte. En
-cap cas la dependència d'una rutina no ha d'aturar les
-activitats que no en depenen. La figura~\ref{fig:interaccio}
-mostra la continuació de l'activitat sol·licitant després
-de la resposta del propietari.
+\section{Interacció i control del propietari}
+
+La comunicació és bidireccional. El propietari
+pot invocar una funcionalitat mitjançant xat,
+veu, dreceres, menús contextuals o controls
+específics. El nucli també pot iniciar
+notificacions, preguntes, suggeriments i
+presentacions d'opcions. La conversa natural
+i coherent és una funcionalitat pròpia, diferent
+de la identificació d'ordres executables.
+
+Les operacions estableixen el contingut i
+les entrades esperades de cada interacció.
+El frontend la representa i transmet la resposta
+del propietari al nucli. Una activitat que
+necessita aquesta resposta pot quedar pendent
+fins a rebre-la, mentre altres activitats
+continuen amb les seves pròpies invocacions.
+La figura~\ref{fig:interaccio} representa
+aquest intercanvi i la continuïtat de
+l'activitat sol·licitant.
 
 \begin{figure}[htbp]
   \centering
@@ -479,23 +472,20 @@ de la resposta del propietari.
   \label{fig:interaccio}
 \end{figure}
 
-El propietari comparteix l'accés a la funcionalitat i
-la informació que poden utilitzar les rutines. Pot crear,
-consultar, editar i executar les definicions de rutines,
-a més de configurar activitats i intervenir en dades i
-resultats. Una vista ordinària mostra allò pertinent a
-cada ús; una vista avançada o de desenvolupament permet
-inspeccionar definicions, dependències, estats i registres
-de diagnòstic amb més detall. Les vies d'accés comparteixen
-la mateixa funcionalitat subjacent, tant per a la persona
-com per als mecanismes automatitzats. 
+La interfície permet examinar activitats,
+crear i editar rutines, executar operacions
+i consultar les dades i resultats que utilitza
+l'aplicació. La vista habitual pot mostrar
+només els controls necessaris per a una
+activitat; una vista avançada pot presentar
+definicions, dependències, estats i
+informació de diagnòstic.
 
-
-La figura~\ref{fig:acces-compartit} mostra les vies
-d'accés del propietari i de les rutines a la funcionalitat
-del nucli, així com la consulta d'informació, definicions
-i índexs d'operacions. La mateixa funcionalitat serveix
-les invocacions directes i les automatitzades.
+La figura~\ref{fig:acces-compartit} mostra
+l'accés del propietari i de les rutines a
+la mateixa funcionalitat del nucli. Les
+definicions i la informació disponible
+s'utilitzen des de les dues vies d'interacció.
 
 \begin{figure}[htbp]
   \centering
@@ -532,124 +522,42 @@ les invocacions directes i les automatitzades.
   \label{fig:acces-compartit}
 \end{figure}
 
-Les operacions que executen scripts i programes utilitzen
-els permisos existents del propietari i del sistema operatiu,
-sense una jerarquia d'autorització paral·lela de l'aplicació.
-Les sortides computacionals es tracten segons el contracte
-de l'operació que les consumeix, sense autoritat implícita
-sobre l'estat o les accions del sistema.
-
-\section{Fronteres de processos i integració}
-
-L'aplicació distingeix un nucli resident i un frontend
-en processos separats. El nucli manté la funcionalitat,
-les rutines, l'accés a la informació i la continuïtat de
-les activitats. El frontend presenta la interacció i els
-controls de gestió. Tots dos es comuniquen mitjançant IPC
-local; no es requereix un backend HTTP intern per unir-los.
-
-La figura~\ref{fig:processos} separa els processos dels
-recursos emprats pel nucli. L'emmagatzematge, les funcions
-del sistema operatiu i els recursos computacionals són
-dependències funcionals, no processos addicionals imposats
-per l'arquitectura. Una implementació determinada pot
-necessitar un procés auxiliar sense que aquest esdevingui
-una unitat obligatòria del model.
-
-\begin{figure}[htbp]
-  \centering
-  \begin{tikzpicture}[>=Stealth,font=\footnotesize,scale=.89,
-    transform shape,
-    proc/.style={draw=blue!75,very thick,rounded corners,
-      fill=blue!5,minimum width=3.5cm,minimum height=1.35cm,
-      align=center},
-    res/.style={draw,rounded corners,fill=gray!8,
-      minimum width=2.65cm,minimum height=.9cm,align=center}]
-    \node[res] (owner) at (-5.5,0) {Propietari};
-    \node[proc] (front) at (-2,0) {Frontend\\interacció i gestió};
-    \node[proc] (core) at (3,0) {Nucli resident\\funcionalitat i continuïtat};
-    \node[res] (info) at (3,-2.8) {Informació persistent};
-    \node[res] (os) at (-1.7,-2.8) {Funcions del sistema};
-    \node[res] (compute) at (6.7,-2.8) {Recursos computacionals};
-    \draw[<->] (owner) -- (front);
-    \draw[<->] (front) -- (core);
-    \node[font=\scriptsize] at (.5,.95) {IPC local};
-    \draw[<->] (core) -- (info);
-    \draw[->] (core.south west) -- (os.north east);
-    \draw[->] (core.south east) -- (compute.north west);
-  \end{tikzpicture}
-  \caption{Frontera d'execució. Només els rectangles blaus
-  designen processos establerts; els elements grisos són
-  actor o recursos accessibles des de la funcionalitat.}
-  \label{fig:processos}
-\end{figure}
-
-La separació defineix una propietat de continuïtat:
-el tancament o reinici del frontend no ha de destruir
-una activitat mantinguda pel nucli. Una nova instància
-pot reconnectar-se i recuperar-ne la presentació.
-El transport IPC, la representació de les dades de
-reconnexió i la recuperació després d'una fallada del
-nucli són qüestions diferents; la frontera de processos
-no les resol automàticament.
-
-La comunicació travessa la frontera en tots dos sentits.
-El frontend invoca funcionalitat i transmet entrades del
-propietari. El nucli ofereix resultats, informació consultable
-i interaccions iniciades per activitats. Mantenir la lògica
-funcional al nucli permet que una mateixa operació sigui
-accessible des de diverses interfícies i des de rutines.
-
-
-La portabilitat entre sistemes operatius condiciona l'accés
-a les funcions de fitxers, processos, rellotge i context
-disponible. Una funcionalitat específica d'una plataforma
-pot aprofitar-ne les APIs pròpies sense redefinir el nucli
-comú ni convertir les particularitats d'aquella plataforma
-en requisits per a totes les instal·lacions.
-
-\section{Recursos i distribució del treball}
-
-Les implementacions computacionals tenen costos de càrrega,
-memòria, latència, preparació d'entrada i ús de CPU o GPU.
-Una mateixa implementació pot servir diverses operacions;
-disposar de diverses implementacions no implica mantenir-les
-totes carregades. La distribució temporal de l'execució i l'ús compartit
-d'aquests recursos s'ajusten a les necessitats de cada
-funcionalitat.
-
-L'aplicació és principalment local. La informació, la
-continuïtat i la gestió de l'activitat no depenen d'un
-proveïdor remot. Un servei extern pot aportar una
-contribució concreta, però no és la base del nucli
-resident. Les funcions convencionals i les consultes
-de dades continuen sent funcionalitat útil quan una
-implementació computacional costosa no està disponible.
-
-L'adaptació als recursos comprèn la selecció de les
-tècniques, el moment d'execució i la conservació de resultats
-reutilitzables. La càrrega i la coexistència de computacions
-es determinen en funció dels recursos disponibles i del
-comportament de les operacions que els utilitzen.
-
+Les operacions que executen scripts o
+aplicacions utilitzen els permisos existents
+del propietari i del sistema operatiu.
+La capacitat d'execució deriva de l'entorn
+que el propietari utilitza i de les
+operacions que decideix posar a disposició
+de l'assistent.
 
 \section{Recorreguts funcionals representatius}
 
-Els tres recorreguts representen la invocació d'una comanda
-disponible, l'emplenament d'un camp amb aclariment i la
-cooperació diferida sobre una carpeta gestionada. Són
-exemples funcionals per descriure els intercanvis del sistema.
+Els recorreguts següents combinen el model
+d'operacions amb situacions d'ús concretes.
+Mostren tres formes d'interacció i de
+cooperació que escorIA pot oferir.
 
 \subsection{Invocació d'una comanda disponible}
 
-Davant la petició «obre Firefox», la interfície pot permetre
-escollir directament una operació coneguda. Quan la petició
-arriba en llenguatge natural, una operació d'interpretació
-delimitada pot associar-la a una acció ja disponible.
-La invocació resultant pot aprofitar una funció del sistema
-operatiu o un script existent. Una mateixa operació pot executar programes diferents
-a partir dels arguments de la invocació. La figura~\ref{fig:flux-comanda}
-mostra ambdues vies d'accés a la mateixa funcionalitat.
+El propietari vol obrir Firefox. Pot
+seleccionar directament una funcionalitat
+disponible o expressar la petició en
+llenguatge natural. En el segon cas,
+una operació de \emph{Bounded Interpretation}
+pot relacionar la petició amb una comanda
+coneguda.
+
+La comanda seleccionada s'invoca amb els
+arguments que requereix. La implementació
+pot utilitzar una funció del sistema,
+un executable instal·lat o un script
+ordinari. El resultat es pot presentar
+al propietari mitjançant la interfície.
+
+La figura~\ref{fig:flux-comanda} diferencia
+la selecció directa de la selecció basada
+en interpretació i mostra com conflueixen
+en la invocació de la mateixa funcionalitat.
 
 \begin{figure}[htbp]
   \centering
@@ -682,20 +590,27 @@ mostra ambdues vies d'accés a la mateixa funcionalitat.
 
 \subsection{Emplenament d'un camp i aclariment}
 
-En un formulari, una operació pot proposar la correspondència
-entre un camp i informació conservada. Si ja es disposa
-d'una correspondència acceptada, la consulta del valor pot
-ser directa. Si la correspondència és dubtosa, es pot
-presentar una pregunta tipada al propietari i conservar-ne
-la resposta acceptada per a usos posteriors.
+L'assistent disposa de dades que el
+propietari ha conservat prèviament.
+Davant un camp de formulari, una
+operació intenta relacionar la descripció
+del camp amb una dada existent.
 
-La figura~\ref{fig:flux-formulari} mostra aquests dos recorreguts.
-La selecció entre alternatives pot fer-se amb una operació
-condicional que rep com a arguments la condició i les
-operacions alternatives, sense modificar la composició
-estructural de l'operació condicional.
-La consulta de la resposta del propietari només pot deixar
-pendent l'activitat que la requereix.
+Quan la correspondència ja és coneguda,
+la consulta permet recuperar el valor.
+Si l'operació necessita aclarir-la,
+pot presentar una pregunta al propietari.
+La resposta acceptada es pot conservar
+per reutilitzar l'associació en
+invocacions posteriors.
+
+La figura~\ref{fig:flux-formulari}
+representa la consulta directa i el
+recorregut que requereix aclariment.
+Les alternatives es poden executar
+mitjançant operacions de selecció
+que reben les accions pertinents
+com a arguments.
 
 \begin{figure}[htbp]
   \centering
@@ -731,22 +646,30 @@ pendent l'activitat que la requereix.
 
 \subsection{Carpeta gestionada i treball diferit}
 
-El propietari pot designar una carpeta ordinària com a
-gestionada. Una rutina consulta els fitxers disponibles
-i produeix un índex llegible, per exemple
-\texttt{INDEX.md}, sense modificar l'organització original.
-Una activitat independent pot revisar més tard els canvis
-i completar l'índex amb descripcions breus quan sigui viable.
-Quan no hi ha computació suficient, la informació literal
-del sistema de fitxers continua sent útil.
+El propietari designa una carpeta de
+treball ordinària. Una rutina consulta
+els fitxers disponibles i crea un
+índex llegible, per exemple
+\texttt{INDEX.md}, amb la relació
+dels fitxers i descripcions breus
+quan la informació disponible ho
+permeti.
 
-La figura~\ref{fig:flux-carpeta} representa la cooperació
-entre aquestes activitats per una dada persistent compartida:
-la segona rutina no és invocada per la primera i el
-propietari pot consultar o editar l'índex com qualsevol
-altre fitxer. Una rutina posterior també el pot reutilitzar
-per facilitar la navegació; les descripcions derivades són
-ajudes, no veritats certificades.
+Una activitat posterior pot revisar
+els canvis a la carpeta i actualitzar
+l'índex. Amb inferència limitada,
+la mateixa funcionalitat pot oferir
+la relació literal de fitxers.
+El propietari pot consultar i editar
+tant l'índex com els fitxers originals.
+
+La figura~\ref{fig:flux-carpeta}
+mostra dues rutines independents
+que accedeixen a la carpeta i
+al mateix índex, activades en
+moments diferents. La seva
+cooperació es produeix mitjançant
+informació persistent.
 
 \begin{figure}[htbp]
   \centering
