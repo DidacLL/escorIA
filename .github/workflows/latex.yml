@@ -1,4 +1,4 @@
-name: LaTeX PDF
+name: CI
 
 on:
   pull_request:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  pdf:
+  ci:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
