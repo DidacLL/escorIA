@@ -89,16 +89,7 @@ A routine could query stored records to obtain the most frequently used value. A
 
 Neither operation necessarily involves model training or a special learning architecture. Ordinary persistence and algorithms can already produce adaptation.
 
-Conversely, storing an observation does not automatically make the observation true, authoritative or suitable for every future context.
-
-The relevant distinctions include:
-
-- What was directly observed or supplied.
-- What was inferred or suggested.
-- What the owner subsequently accepted or corrected.
-- What remains applicable when the circumstances change.
-
-These distinctions matter when building actual functionality, but they do not imply that every stored item needs a universal confidence system or a dedicated semantic representation.
+Operations can retain inputs, outcomes, choices and corrections as ordinary records. Each operation uses the records relevant to its own functionality; this does not establish a general classification or verification mechanism for stored information.
 
 ### An illustrative progression: a personal diary
 
