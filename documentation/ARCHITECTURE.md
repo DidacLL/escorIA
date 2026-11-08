@@ -99,7 +99,7 @@ The initial, extendable catalogue is:
 
 These are **possible functional contributions**, not permanent components that must run for every activity. For example, the semantic association capability can support a particular operation that seeks related items; it does not imply a semantic representation for the filesystem or for all persistent information.
 
-Computational output is handled as an **operation result**. A probabilistic value or generated text may be useful, uncertain or incorrect; how it affects subsequent behavior is determined by the operations using it. There is no model-level authority over application state.
+Computational output is an **ordinary operation result**: a value, candidate, text or other data. The operations and routines that receive it use it according to their defined functionality.
 
 ## 5. Execution, time and resources
 
