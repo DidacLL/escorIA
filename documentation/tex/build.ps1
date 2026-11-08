@@ -39,11 +39,11 @@ $generated = @(
     '.glo', '.gls', '.glg', '.acn', '.acr', '.alg', '.ist', '.vrb', '.blx.bib'
 )
 
-foreach ($file in $selected) {
-    $source = $file.FullName
-    $directory = $file.DirectoryName
+foreach ($document in $selected) {
+    $source = $document.FullName
+    $directory = $document.DirectoryName
     $key = ($source.Substring($texRoot.Length) -replace '^[\\/]+', '') -replace '\\', '/'
-    $stem = $file.BaseName
+    $stem = $document.BaseName
     $outputDirectoryOption = '-output-directory=' + $documentationRoot
 
     if ($Clean) {
