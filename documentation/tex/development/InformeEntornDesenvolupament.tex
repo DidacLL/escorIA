@@ -10,32 +10,22 @@
 
 \begin{document}
 
-\section{Delimitació de l'entorn}
+\section{Entorn de desenvolupament}
 
-El desenvolupament d'escorIA es realitza amb un
-enginyer responsable del projecte i amb assistència
-de diferents sessions d'intel·ligència artificial.
-Aquestes sessions poden participar en l'anàlisi,
-la redacció, la programació i la revisió, però no
-constitueixen processos permanents ni components
-del producte que s'està desenvolupant.
+El desenvolupament d'escorIA combina el treball de l'enginyer responsable
+amb contribucions de sessions d'intel·ligència artificial dedicades a
+l'anàlisi, la programació, la documentació i la revisió. El projecte utilitza
+Git i GitHub com a infraestructura de treball compartit.
 
-L'entorn utilitza el repositori Git del projecte
-i els serveis de GitHub per conservar definicions,
-canvis, discussions i resultats de comprovacions.
-Aquesta infraestructura és externa a l'arquitectura
-de l'aplicació escorIA. Els mecanismes de
-col·laboració emprats per desenvolupar-la no
-s'incorporen automàticament com a requisits
-ni com a mecanismes de la seva execució.
+El repositori conserva les definicions tècniques, els documents acadèmics
+i els canvis produïts. Les branques permeten desenvolupar modificacions,
+les peticions d'integració agrupen les contribucions i GitHub Actions
+executa les comprovacions configurades.
 
-La finalitat de l'entorn és permetre que el treball
-realitzat en sessions independents es pugui
-consultar, revisar i continuar sense dependre
-exclusivament de la conversa que el va originar.
-Això no pressuposa una memòria compartida entre
-models ni un sistema que coordini agents
-de manera autònoma.
+Les sessions col·laboradores poden continuar una tasca consultant
+la informació versionada: definicions del projecte, fitxers modificats,
+commits, discussions i resultats de proves. Així, el treball es conserva
+en recursos accessibles a les diferents sessions.
 
 \subsection{Elements i responsabilitats}
 
@@ -64,11 +54,9 @@ de manera autònoma.
   esdeveniments configurats.
 \end{description}
 
-La figura~\ref{fig:harness-components}
-representa la distribució de responsabilitats.
-Les sessions poden intervenir en moments diferents
-i consultar els mateixos registres versionats;
-no es requereix comunicació directa entre elles.
+La figura~\ref{fig:harness-components} representa les relacions entre
+participants i recursos compartits. Les sessions poden consultar
+el mateix repositori i aportar-hi canvis en moments diferents.
 
 \begin{figure}[htbp]
   \centering
@@ -97,8 +85,8 @@ no es requereix comunicació directa entre elles.
     \draw[<->] (eng.south) -- (repo.north);
   \end{tikzpicture}
   \caption{Relació entre participants i recursos compartits.
-  La coordinació és una responsabilitat de treball;
-  no representa un servei autònom del producte.}
+  Els canvis i els registres del projecte es conserven
+  al repositori compartit.}
   \label{fig:harness-components}
 \end{figure}
 
@@ -138,47 +126,30 @@ document té una funció concreta:
   elaborats amb P3CTeX.
 \end{description}
 
-Aquestes fonts no tenen la mateixa funció.
-Una anotació exploratòria, una proposta dins
-d'una conversa o una versió preliminar d'un
-document acadèmic no substitueix una decisió
-d'enginyeria acceptada. Quan un col·laborador
-necessita continuar una tasca, ha de consultar
-la versió actual dels fitxers i l'estat de la
-branca o de la petició d'integració corresponent.
+Les instruccions i les definicions tècniques tenen usos complementaris.
+Per preparar una contribució, cada sessió consulta els documents
+pertinents i comprova la versió actual de la branca de treball.
+La informació exploratòria ajuda a recuperar el context de propostes,
+mentre que les definicions acceptades guien la implementació.
 
-Les sessions tampoc no pressuposen que un
-altre col·laborador hagi executat realment
-allò que declara en un missatge. La verificació
-es basa en els fitxers modificats, el
-diferencial de canvis, els commits i els
-resultats de les proves disponibles.
+L'estat d'una tasca es pot reconstruir a partir dels commits, del
+diferencial de fitxers, dels comentaris i de les comprovacions.
+Aquests registres permeten examinar les aportacions d'altres sessions
+abans de continuar o integrar la feina.
 
 \section{Organització de les contribucions}
 
 \subsection{Discussió i execució directa}
 
-El mode inicial és la discussió: analitzar
-un problema, contrastar alternatives,
-revisar una proposta o redactar contingut
-sense modificar necessàriament el repositori.
-L'existència d'una proposta no implica
-l'aprovació ni la publicació del canvi.
+La discussió permet contrastar alternatives, revisar documents
+i elaborar propostes. L'enginyer examina els resultats i determina
+quines decisions s'incorporen a les definicions del projecte.
 
-Quan s'autoritza una tasca concreta, el
-col·laborador pot executar-la directament,
-consultar les fonts necessàries, modificar
-els fitxers pertinents i comprovar-ne
-el resultat. No cal crear un procés formal
-de coordinació per a cada intervenció.
-
-La contribució ha d'identificar què s'ha
-canviat, on s'ha conservat el resultat,
-quines comprovacions s'han executat
-i què continua sense verificar. L'enginyer
-accepta la integració; la realització
-d'un commit no constitueix, per si sola,
-l'aprovació del seu contingut.
+En una execució directa, el col·laborador rep un encàrrec delimitat,
+consulta les fonts, realitza els canvis autoritzats i executa les
+comprovacions pertinents. El resultat de la contribució identifica
+els fitxers modificats, la versió registrada, les proves executades
+i els elements que encara requereixen revisió.
 
 \subsection{Plans amb diversos col·laboradors}
 
@@ -191,14 +162,10 @@ l'abast i els criteris d'acceptació.
 Les contribucions parcials s'incorporen
 a la mateixa branca.
 
-Una sessió assumeix la coordinació
-del Pla. Aquesta funció consisteix
-a delimitar encàrrecs, examinar els
-resultats dels col·laboradors i
-resoldre la integració de les seves
-contribucions. No és un nou procés
-informàtic ni una jerarquia de models
-que operi automàticament.
+Una sessió assumeix la coordinació del Pla. Distribueix encàrrecs
+concrets, examina les modificacions rebudes i integra les contribucions
+a la branca compartida. Aquest paper de coordinació es realitza
+mitjançant les operacions habituals del repositori.
 
 Els comentaris i els commits conserven
 l'estat de la feina i els traspassos
@@ -264,13 +231,9 @@ i l'estat integrat de \texttt{main}.
   \label{fig:git-integracio}
 \end{figure}
 
-Les branques són espais de treball
-temporals. El tancament d'una petició
-que ha estat substituïda no exigeix
-integrar el contingut obsolet.
-L'historial dels commits i de
-les discussions continua disponible
-després de suprimir una branca.
+Les branques de treball conserven les modificacions fins a la seva
+integració. Les peticions substituïdes es tanquen i l'historial de
+commits i discussions resta disponible a GitHub.
 
 \section{Integració contínua}
 
@@ -408,91 +371,38 @@ mínima quan no n'hi ha.
 
 \section{Protecció de la branca principal}
 
-La branca \texttt{main} està
-subjecta a un conjunt actiu
-de regles de GitHub,
-identificat com a
-\texttt{Main CI}. La integració
-requereix una petició
-d'integració i l'èxit
-de la comprovació
-\texttt{ci} de GitHub Actions.
-No s'exigeix un nombre
-positiu d'aprovacions
-externes, ja que el
-projecte té un únic
-responsable tècnic.
+La branca \texttt{main} està subjecta al conjunt de regles
+\texttt{Main CI}. La integració es fa mitjançant peticions
+d'integració i requereix que la comprovació
+\texttt{ci} de GitHub Actions finalitzi correctament.
 
-El conjunt de regles
-també impedeix les
-actualitzacions que no
-segueixen l'historial
-de la branca. Les
-decisions d'acceptació
-i de fusió continuen
-corresponent a l'enginyer.
-La comprovació automàtica
-no substitueix la revisió
-del diferencial ni
-la validació dels
-criteris de la tasca.
+El repositori té un sol responsable tècnic i la configuració
+estableix zero aprovacions externes obligatòries.
+La regla de control d'historial impedeix les actualitzacions
+\texttt{non\_fast\_forward} de la branca protegida.
 
-La protecció es configura
-al servei GitHub i no
-dins del document acadèmic.
-El fitxer del flux de CI,
-en canvi, és part
-del repositori i queda
-subjecte a revisió
-i control de versions.
+L'enginyer revisa el diferencial i accepta la integració
+de la contribució. GitHub aplica les regles de la branca
+i mostra el resultat de la comprovació automàtica.
 
-\section{Abast i límits de la col·laboració}
+\section{Funcionament del conjunt}
 
-Aquest entorn permet conservar
-evidència de treball i
-continuar contribucions
-realitzades per sessions
-independents. La persistència
-al repositori no equival,
-però, a un estat mental
-o un context compartit
-entre els models.
+L'entorn articula tres recorreguts: la consulta del context
+versionat per preparar una contribució, l'organització dels
+canvis mitjançant branques i peticions d'integració, i la
+comprovació automàtica abans d'incorporar-los a
+\texttt{main}.
 
-Cap component de la
-infraestructura executa
-un coordinador d'agents
-de manera permanent,
-ni existeix un servei
-propi de distribució
-automàtica de tasques.
-La coordinació és una
-responsabilitat assumida
-en una sessió i es
-materialitza amb els
-mecanismes ordinaris
-del repositori.
+Les sessions col·laboradores utilitzen els mateixos registres
+per consultar l'objectiu, examinar el treball realitzat i
+continuar una contribució. Git conserva el material i les
+versions; GitHub registra els encàrrecs, les discussions i
+les integracions; GitHub Actions executa les comprovacions
+corresponents a cada canvi.
 
-Un resultat declarat
-per un col·laborador
-s'ha de contrastar amb
-el canvi, la prova o
-el registre pertinent.
-El pas de discussió
-a execució, i de
-contribució a integració,
-manté una frontera
-explícita d'autorització.
-
-Els documents acadèmics
-descriuen el desenvolupament
-i les observacions
-corresponents, però
-no substitueixen les
-definicions angleses
-de producte i arquitectura.
-Les decisions adoptades
-sobre escorIA es conserven
-en els documents
-d'enginyeria del repositori.
+La combinació d'aquests mecanismes permet desenvolupar
+escorIA amb contribucions independents i un registre
+recuperable del treball. L'enginyer manté la responsabilitat
+sobre les decisions i la versió integrada.
 
 \end{document}
