@@ -1,0 +1,709 @@
+% Arquitectura conceptual d'escorIA.
+%\PassOptionsToClass{DIA,AI}{P3CTeX}
+\input{../TFGPreamble.tex}
+\LoadPreamble*[DIA,AI]{Informe}[Arquitectura del sistema escorIA]
+\PECTeXcover{text-title={Arquitectura del sistema escorIA}}
+\renewcommand{\pxDEFnoplagi}[1]{%
+  Definició de les relacions funcionals, les fronteres de processos
+  i els fluxos d'informació i execució del sistema escorIA.}
+
+\begin{document}
+
+\section{Arquitectura del sistema}
+
+escorIA és un assistent personal resident que combina
+funcionalitat reutilitzable, informació conservada i
+computacions acotades. El comportament del producte
+s'expressa mitjançant operacions invocables i rutines
+compostes. La mateixa funcionalitat és accessible
+al propietari des de la interfície i a les activitats
+que s'executen dins de l'aplicació.
+
+L'arquitectura es descriu mitjançant tres relacions
+complementàries: la composició d'operacions, l'accés
+a informació que roman disponible entre execucions
+i la comunicació entre el nucli resident i la interfície.
+Cada relació resol una responsabilitat diferent.
+Les implementacions computacionals i les funcions
+del sistema operatiu aporten recursos a les operacions
+que els necessiten.
+
+\subsection{Frontera de processos}
+
+El sistema disposa de dos processos amb cicles de vida
+diferenciats:
+
+\begin{description}
+  \item[Nucli resident.] Manté les operacions disponibles,
+  les definicions de rutines, l'accés a la informació
+  i la continuïtat de les activitats. Rep invocacions
+  i produeix resultats o interaccions amb el propietari.
+  \item[Frontend.] Presenta el xat i altres controls,
+  permet consultar i editar funcionalitat i informació,
+  i transmet les entrades del propietari al nucli.
+\end{description}
+
+La comunicació entre aquests processos utilitza
+\emph{IPC local} bidireccional. Una activitat mantinguda
+pel nucli pot continuar quan el frontend es tanca;
+una nova instància de la interfície es pot reconnectar
+per recuperar la presentació de l'estat disponible.
+El transport concret, la representació dels missatges
+i la recuperació d'incidències es determinen durant
+la implementació.
+
+La figura~\ref{fig:processos} representa la frontera
+entre processos i els recursos emprats des del nucli:
+informació, funcionalitat ordinària del sistema
+i implementacions computacionals.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[>=Stealth,font=\footnotesize,scale=.89,
+    transform shape,
+    proc/.style={draw=blue!75,very thick,rounded corners,
+      fill=blue!5,minimum width=3.5cm,minimum height=1.35cm,
+      align=center},
+    res/.style={draw,rounded corners,fill=gray!8,
+      minimum width=2.65cm,minimum height=.9cm,align=center}]
+    \node[res] (owner) at (-5.5,0) {Propietari};
+    \node[proc] (front) at (-2,0) {Frontend\\interacció i gestió};
+    \node[proc] (core) at (3,0) {Nucli resident\\funcionalitat i continuïtat};
+    \node[res] (info) at (3,-2.8) {Informació persistent};
+    \node[res] (os) at (-1.7,-2.8) {Funcions del sistema};
+    \node[res] (compute) at (6.7,-2.8) {Recursos computacionals};
+    \draw[<->] (owner) -- (front);
+    \draw[<->] (front) -- (core);
+    \node[font=\scriptsize] at (.5,.95) {IPC local};
+    \draw[<->] (core) -- (info);
+    \draw[->] (core.south west) -- (os.north east);
+    \draw[->] (core.south east) -- (compute.north west);
+  \end{tikzpicture}
+  \caption{Frontera d'execució. Només els rectangles blaus
+  designen processos establerts; els elements grisos són
+  actor o recursos accessibles des de la funcionalitat.}
+  \label{fig:processos}
+\end{figure}
+
+Les operacions poden utilitzar funcions de fitxers,
+processos, rellotge, aplicacions instal·lades i scripts
+de l'entorn del propietari. Les funcions comunes
+aprofiten mecanismes portables quan són adequats;
+les integracions que necessiten APIs pròpies d'un
+sistema operatiu ofereixen la seva funcionalitat
+sense condicionar la resta del nucli.
+
+\subsection{Responsabilitats funcionals}
+
+La separació de responsabilitats permet identificar
+els intercanvis del sistema sense predeterminar
+la distribució en classes o biblioteques.
+
+\begin{description}
+  \item[Exposició de funcionalitat.] Les operacions
+  ofereixen accions reutilitzables amb entrades
+  i resultats propis.
+  \item[Composició.] Les rutines conserven definicions
+  que relacionen operacions i altres rutines.
+  \item[Disponibilitat.] El descobriment i la indexació
+  permeten presentar i referenciar les operacions
+  existents.
+  \item[Activació.] Una petició, un esdeveniment
+  o una condició establerta pot iniciar una invocació.
+  \item[Informació.] Les funcions accedeixen a dades
+  transitòries o persistents segons les seves necessitats.
+  \item[Interacció.] Les operacions poden demanar
+  entrades al propietari o comunicar-li resultats.
+  \item[Computació.] Els algoritmes i models aporten
+  resultats acotats que les operacions poden utilitzar.
+\end{description}
+
+Aquestes responsabilitats es realitzen amb programari
+ordinari. La distinció important és el significat
+de la funcionalitat exposada i dels intercanvis,
+independentment del mecanisme concret que els executi.
+
+\section{Metamodel funcional}
+
+\subsection{Operació i rutina}
+
+Una \texttt{Operation} és una unitat de funcionalitat
+invocable i reutilitzable. Pot oferir una acció de
+l'aplicació, accedir a un fitxer, executar un programa,
+fer un càlcul o utilitzar inferència. Un mètode de
+suport intern només esdevé una operació quan la
+funcionalitat s'exposa per a la seva invocació.
+
+Una \texttt{Routine} és una \texttt{Operation}
+constituïda estructuralment per altres instàncies
+d'\texttt{Operation}, que també poden ser rutines.
+Aquesta relació correspon al patró \emph{Composite}:
+la rutina comparteix la condició invocable de
+l'operació i pot participar en composicions recursives.
+
+La composició d'una rutina es conserva en una
+\emph{definició portable, persistent, inspeccionable
+i editable}. El propietari pot crear o modificar
+aquesta definició mitjançant la interfície i tornar
+a utilitzar-la sense programar una implementació
+particular per a cada rutina. Una funcionalitat
+automatitzada que construeixi rutines pot utilitzar
+els mateixos mecanismes d'edició.
+
+La figura~\ref{fig:model-funcional} mostra la
+relació estructural i diferencia les operacions,
+la informació i les implementacions computacionals.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[>=Stealth,font=\footnotesize,
+    box/.style={draw,rounded corners,fill=blue!5,
+      minimum width=2.65cm,minimum height=.85cm,align=center}]
+    \node[box] (op) at (0,1.55) {\texttt{Operation}};
+    \node[box] (routine) at (0,-1.55) {\texttt{Routine}};
+    \node[box] (info) at (4.45,1.55) {Informació};
+    \node[box] (impl) at (4.45,-1.55) {Implementació};
+    \node[box] (cap) at (9.15,-1.55) {Capacitat};
+    \draw[->] (routine.north) -- node[right]{especialitza} (op.south);
+    \draw[->] (routine.west) .. controls (-3.15,-1.55)
+      and (-3.15,1.55) .. node[left,align=center]{compon\\operacions} (op.west);
+    \draw[->] (op) -- node[above]{llegeix o escriu} (info);
+    \draw[densely dashed,->] (op.south east) -- node[above,sloped]{pot emprar} (impl.north west);
+    \draw[->] (impl) -- node[above]{pot aportar} (cap);
+  \end{tikzpicture}
+  \caption{Relacions del metamodel funcional. La composició
+  recursiva és una relació entre operacions; la capacitat
+  i la implementació pertanyen a un altre nivell de descripció.}
+  \label{fig:model-funcional}
+\end{figure}
+
+\subsection{Definició i arguments d'invocació}
+
+La definició d'una rutina identifica les operacions
+que en formen part i com es combinen per produir
+el comportament establert. Durant una invocació,
+una operació rep els paràmetres corresponents a
+la seva funcionalitat. Aquests paràmetres poden
+ser valors ordinaris o referències a altres operacions.
+
+Per exemple, una operació
+\texttt{conditional(condition, ifTrue, ifFalse)}
+pot rebre una condició i les referències a dues
+operacions alternatives. La implementació de
+\texttt{conditional} selecciona i invoca la branca
+que correspongui. Les referències rebudes en la
+crida no són components estructurals de
+\texttt{conditional}; l'operació receptora conserva
+la seva identitat i definició.
+
+La figura~\ref{fig:relacions-definicio-invocacio}
+representa separadament la composició definida
+per una rutina i els arguments d'una invocació.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[>=Stealth,font=\scriptsize,
+    part/.style={draw,rounded corners,fill=blue!5,
+      minimum width=2.3cm,minimum height=.75cm,align=center}]
+    \node[font=\footnotesize] at (-3.25,2.35)
+      {Composició estructural};
+    \node[font=\footnotesize] at (3.25,2.35)
+      {Arguments d'invocació};
+    \node[part] (r) at (-3.25,1.35) {\texttt{Routine R}};
+    \node[part] (a) at (-4.75,-.25) {\texttt{Operation A}};
+    \node[part] (b) at (-1.75,-.25) {\texttt{Operation B}};
+    \node[part] (c) at (3.25,1.35) {\texttt{conditional(...)}};
+    \node[part] (x) at (1.75,-.25) {\texttt{Operation X}};
+    \node[part] (y) at (4.75,-.25) {\texttt{Operation Y}};
+    \draw[->] (r.south west) -- (a.north);
+    \draw[->] (r.south east) -- (b.north);
+    \draw[dashed,->] (x.north) -- (c.south west);
+    \draw[dashed,->] (y.north) -- (c.south east);
+    \node[font=\scriptsize,align=center] at (0,-1.42)
+      {Línia contínua: components de la definició.
+       \quad Línia discontínua: paràmetres d'una crida.};
+  \end{tikzpicture}
+  \caption{Diferència entre composició d'una rutina i referències
+  a operacions rebudes en una invocació. Passar operacions com a
+  arguments no converteix l'operació receptora en rutina.}
+  \label{fig:relacions-definicio-invocacio}
+\end{figure}
+
+Una rutina pot emprar operacions que ofereixin
+selecció condicional, repetició, consulta de dades
+o altres comportaments de control. Aquests
+comportaments són funcionalitat executable
+i mantenen els mateixos mecanismes d'invocació
+que qualsevol altra operació.
+
+\subsection{Contractes i disponibilitat}
+
+Les entrades, els resultats i el comportament davant
+l'absència d'un valor o una fallada corresponen
+a cada operació. Una operació de pregunta pot oferir
+una única resposta booleana; una altra pot acceptar
+un nombre de reintents o retornar una resposta
+que expressi que no s'ha pogut completar.
+La rutina utilitza els resultats d'acord amb la
+definició que els combina.
+
+El descobriment i la indexació de les operacions
+i rutines disponibles es resolen mitjançant
+programari convencional. Una rutina pot referenciar
+una operació coneguda i el frontend pot presentar
+les operacions disponibles amb les entrades pertinents
+per al propietari. L'índex facilita l'accés;
+l'execució correspon a la funcionalitat invocada.
+
+Una operació simple pot proporcionar accés a
+programari existent. Per exemple,
+\texttt{openFile(path)} o
+\texttt{execute(command, args)} poden utilitzar
+fitxers, scripts o executables disponibles al
+sistema. Les mateixes operacions poden ser
+invocades directament pel propietari o formar
+part d'activitats compostes.
+
+\section{Informació i cooperació entre activitats}
+
+\subsection{Informació transitòria i persistent}
+
+Les operacions poden intercanviar resultats durant
+una mateixa invocació i conservar informació
+quan calgui recuperar-la posteriorment. Aquesta
+informació existeix fora dels contextos temporals
+dels models i pot incloure registres, fitxers,
+configuracions, llistes, associacions i definicions
+de rutines.
+
+Les dades conserven les representacions que
+necessita la funcionalitat que les utilitza.
+Una consulta literal, una ruta de fitxer, un
+identificador o una estructura convencional
+poden resultar suficients. La informació
+relacionada amb un contingut pot registrar-se
+quan una operació concreta la requereixi.
+
+El propietari té accés a la informació i a
+la funcionalitat que utilitzen les activitats
+automatitzades. Els fitxers ordinaris continuen
+essent fitxers del propietari, i una rutina
+que els utilitza no n'adquireix la propietat
+exclusiva. Les correccions i les preferències
+conservades poden ser reutilitzades com a dades
+en execucions posteriors.
+
+\subsection{Composició vertical i cooperació horitzontal}
+
+La \emph{composició vertical} relaciona una rutina
+amb les operacions que constitueixen la seva
+definició. Durant l'execució es poden invocar
+aquests components i transmetre'n resultats
+a altres operacions.
+
+La \emph{cooperació horitzontal} relaciona
+activitats independents a través d'informació
+persistent. Una activitat pot escriure un
+resultat que una altra recuperarà més tard,
+sense una invocació directa entre les dues.
+La figura~\ref{fig:cooperacio} mostra una
+rutina que invoca funcionalitat i escriu
+informació, seguida d'una altra rutina
+que en consulta el resultat.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[>=Stealth,font=\footnotesize,
+    head/.style={draw,rounded corners,fill=blue!5,
+      minimum width=2.5cm,minimum height=.7cm,align=center}]
+    \node[head] (a) at (0,0) {\texttt{Routine} A};
+    \node[head] (op) at (3.5,0) {\texttt{Operation}};
+    \node[head] (data) at (7,0) {Informació persistent};
+    \node[head] (b) at (10.5,0) {\texttt{Routine} B};
+    \foreach \n in {a,op,data,b}
+      \draw[densely dashed,gray] (\n.south) -- ++(0,-5.2);
+    \draw[->] (0,-1) -- node[above]{invoca} (3.5,-1);
+    \draw[->] (3.5,-1.7) -- node[above]{resultat} (0,-1.7);
+    \draw[->] (0,-2.5) -- node[above]{escriu} (7,-2.5);
+    \draw[densely dotted,gray] (-.9,-3.25) -- (11.6,-3.25);
+    \node[anchor=east,font=\scriptsize] at (-.9,-3.25) {més tard};
+    \draw[->] (10.5,-4) -- node[above]{consulta} (7,-4);
+    \draw[->] (7,-4.7) -- node[above]{dades} (10.5,-4.7);
+  \end{tikzpicture}
+  \caption{Execució de la composició definida per la rutina
+  A i cooperació horitzontal mitjançant informació persistent.
+  Les fletxes cap a la dada i des de la dada no són crides
+  entre rutines.}
+  \label{fig:cooperacio}
+\end{figure}
+
+Aquesta separació permet distribuir el treball
+en el temps. Una invocació immediata pot aprofitar
+informació ja disponible, mentre que una altra
+activitat calcula resultats en un moment posterior.
+La conveniència de fer-ho depèn de la utilitat
+del resultat i dels recursos consumits per
+l'operació que el produeix.
+
+El context immediat d'una activitat pot provenir
+d'una selecció, d'una finestra, de la ruta d'un
+fitxer, d'una aplicació, d'un esdeveniment o de
+dades ja conservades. La funcionalitat que rep
+aquest context determina les consultes i els
+càlculs que necessita.
+
+\section{Capacitats i implementacions computacionals}
+
+Una \emph{capacitat computacional} descriu
+una contribució funcional acotada. Una
+\emph{implementació} és el procediment que
+la proporciona: un algoritme, regles,
+estadística, un model especialitzat o un model
+generatiu. Una mateixa implementació pot
+oferir contribucions diferents i una capacitat
+pot tenir diverses implementacions amb costos
+i limitacions propis.
+
+El catàleg inicial conté les sis capacitats
+següents, definides per les entrades i els
+resultats que poden aportar:
+
+\begin{description}
+  \item[Bounded Interpretation.] Rep una expressió
+  o un senyal, alternatives delimitades i context
+  pertinent. Aporta una correspondència entre
+  l'entrada i una de les alternatives, o deixa
+  la interpretació sense resoldre.
+  \item[Semantic Association.] Rep elements
+  entre els quals interessa determinar una relació.
+  Aporta candidats relacionats o pertinents,
+  eventualment ordenats. La relació concreta
+  correspon a la funcionalitat que la utilitza.
+  \item[Information Extraction.] Rep una font
+  i la informació que se'n vol obtenir. Aporta
+  valors o fragments presents a la font i pot
+  distingir aquells que no s'hi troben.
+  \item[Contextual Judgment.] Rep un criteri
+  o una pregunta acotada i la informació
+  pertinent. Aporta una valoració segons
+  el criteri, inclosa una resposta indeterminada.
+  \item[Conversational Expression.] Rep una
+  contribució comunicativa i el context del
+  torn. Aporta una expressió natural adequada
+  a la interacció.
+  \item[Textual Reformulation.] Rep un contingut
+  existent i les condicions d'una transformació
+  lingüística. Proposa una formulació alternativa
+  del contingut.
+\end{description}
+
+Una operació pot consumir una d'aquestes
+contribucions, combinar-la amb dades ordinàries
+o transmetre-la a una altra operació. La capacitat
+defineix què aporta la computació; el comportament
+final correspon a les operacions i rutines que
+utilitzen el seu resultat. Els resultats
+computacionals poden ser inexactes; cada operació
+determina com els utilitza segons la seva
+funcionalitat.
+
+\subsection{Distribució del còmput i dels recursos}
+
+El nucli pot utilitzar implementacions amb
+costos diferents de memòria, càrrega, latència
+i ús de CPU o GPU. Les activitats freqüents
+poden preferir càlculs senzills, consultes
+directes o recursos ja disponibles. Les
+computacions costoses es poden executar
+quan són necessàries o aprofitar-se en
+activitats posteriors.
+
+Una implementació carregada pot servir
+diverses operacions, sense haver de carregar-la
+de nou en cada invocació. Els recursos disponibles
+i les característiques de cada operació
+determinen quines implementacions s'utilitzen
+i quan s'executa el treball. Les funcions
+convencionals conserven utilitat en equips
+amb capacitat d'inferència limitada.
+
+\section{Interacció i control del propietari}
+
+La comunicació és bidireccional. El propietari
+pot invocar una funcionalitat mitjançant xat,
+veu, dreceres, menús contextuals o controls
+específics. El nucli també pot iniciar
+notificacions, preguntes, suggeriments i
+presentacions d'opcions. La conversa natural
+i coherent és una funcionalitat pròpia, diferent
+de la identificació d'ordres executables.
+
+Les operacions estableixen el contingut i
+les entrades esperades de cada interacció.
+El frontend la representa i transmet la resposta
+del propietari al nucli. Una activitat que
+necessita aquesta resposta pot quedar pendent
+fins a rebre-la, mentre altres activitats
+continuen amb les seves pròpies invocacions.
+La figura~\ref{fig:interaccio} representa
+aquest intercanvi i la continuïtat de
+l'activitat sol·licitant.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[>=Stealth,font=\footnotesize,
+    head/.style={draw,rounded corners,fill=blue!5,
+      minimum width=2.35cm,minimum height=.7cm,align=center}]
+    \node[head] (r1) at (0,0) {\texttt{Routine} A};
+    \node[head] (front) at (3.5,0) {Frontend};
+    \node[head] (owner) at (7,0) {Propietari};
+    \node[head] (r2) at (10.5,0) {\texttt{Routine} B};
+    \foreach \n in {r1,front,owner,r2}
+      \draw[densely dashed,gray] (\n.south) -- ++(0,-5.1);
+    \draw[->] (0,-1) -- node[above]{pregunta} (3.5,-1);
+    \draw[->] (3.5,-1.7) -- node[above]{presenta} (7,-1.7);
+    \node[font=\scriptsize,fill=white] at (0,-2.6) {pendent};
+    \node[font=\scriptsize,fill=white] at (10.5,-2.6) {continua};
+    \draw[->] (7,-3.8) -- node[above]{resposta} (3.5,-3.8);
+    \draw[->] (3.5,-4.5) -- node[above]{lliura} (0,-4.5);
+  \end{tikzpicture}
+  \caption{La resposta condiciona només la continuació de la
+  rutina sol·licitant. L'altra activitat és independent del torn.}
+  \label{fig:interaccio}
+\end{figure}
+
+La interfície permet examinar activitats,
+crear i editar rutines, executar operacions
+i consultar les dades i resultats que utilitza
+l'aplicació. La vista habitual pot mostrar
+només els controls necessaris per a una
+activitat; una vista avançada pot presentar
+definicions, dependències, estats i
+informació de diagnòstic.
+
+La figura~\ref{fig:acces-compartit} mostra
+l'accés del propietari i de les rutines a
+la mateixa funcionalitat del nucli. Les
+definicions i la informació disponible
+s'utilitzen des de les dues vies d'interacció.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[>=Stealth,font=\scriptsize,
+    nodebox/.style={draw,rounded corners,fill=gray!8,
+      minimum width=2.35cm,minimum height=.78cm,align=center},
+    corebox/.style={draw=blue!75,very thick,rounded corners,
+      fill=blue!5,minimum width=2.75cm,
+      minimum height=.9cm,align=center}]
+    \node[nodebox] (owner) at (-5,1.55) {Propietari};
+    \node[corebox] (ui) at (-2,1.55) {Frontend\\UI i inspecció};
+    \node[corebox] (core) at (1.25,1.55)
+      {Nucli resident\\funcionalitat comuna};
+    \node[nodebox] (routines) at (4.55,1.55)
+      {Invocacions\\des de rutines};
+    \node[nodebox] (info) at (-.55,-.35)
+      {Informació\\compartida};
+    \node[nodebox] (defs) at (3.05,-.35)
+      {Definicions i índex\\d'operacions};
+    \node[nodebox] (os) at (1.25,-2.2)
+      {Funcions del SO\\i scripts disponibles};
+    \draw[<->] (owner) -- (ui);
+    \draw[<->] (ui) -- (core);
+    \node[font=\scriptsize] at (-.35,2.38) {IPC local};
+    \draw[->] (routines) -- (core);
+    \draw[<->] (core.south west) -- (info.north);
+    \draw[<->] (core.south east) -- (defs.north);
+    \draw[->] (core.south) -- (os.north);
+  \end{tikzpicture}
+  \caption{Accés compartit a la funcionalitat del nucli.
+  Els rectangles blaus indiquen processos; la resta
+  representa actors, invocacions lògiques o recursos,
+  no serveis addicionals.}
+  \label{fig:acces-compartit}
+\end{figure}
+
+Les operacions que executen scripts o
+aplicacions utilitzen els permisos existents
+del propietari i del sistema operatiu.
+La capacitat d'execució deriva de l'entorn
+que el propietari utilitza i de les
+operacions que decideix posar a disposició
+de l'assistent.
+
+\section{Recorreguts funcionals representatius}
+
+Els recorreguts següents combinen el model
+d'operacions amb situacions d'ús concretes.
+Mostren tres formes d'interacció i de
+cooperació que escorIA pot oferir.
+
+\subsection{Invocació d'una comanda disponible}
+
+El propietari vol obrir Firefox. Pot
+seleccionar directament una funcionalitat
+disponible o expressar la petició en
+llenguatge natural. En el segon cas,
+una operació de \emph{Bounded Interpretation}
+pot relacionar la petició amb una comanda
+coneguda.
+
+La comanda seleccionada s'invoca amb els
+arguments que requereix. La implementació
+pot utilitzar una funció del sistema,
+un executable instal·lat o un script
+ordinari. El resultat es pot presentar
+al propietari mitjançant la interfície.
+
+La figura~\ref{fig:flux-comanda} diferencia
+la selecció directa de la selecció basada
+en interpretació i mostra com conflueixen
+en la invocació de la mateixa funcionalitat.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[>=Stealth,font=\scriptsize,
+    flowbox/.style={draw,rounded corners,fill=blue!5,
+      minimum width=3.05cm,minimum height=.8cm,align=center}]
+    \node[flowbox] (direct) at (-3.15,2.35)
+      {Selecció directa\\des de la UI};
+    \node[flowbox] (request) at (3.15,2.35)
+      {Petició flexible\\«obre Firefox»};
+    \node[flowbox] (assoc) at (3.15,.95)
+      {Associació amb\\una operació disponible};
+    \node[flowbox] (invoke) at (0,-.5)
+      {Invocació de\\l'operació seleccionada};
+    \node[flowbox] (system) at (0,-1.9)
+      {Funció del SO\\o script disponible};
+    \node[flowbox] (result) at (0,-3.3)
+      {Resultat consultable\\pel propietari};
+    \draw[->] (direct.south) -- (invoke.north west);
+    \draw[->] (request.south) -- (assoc.north);
+    \draw[->] (assoc.south) -- (invoke.north east);
+    \draw[->] (invoke.south) -- (system.north);
+    \draw[->] (system.south) -- (result.north);
+  \end{tikzpicture}
+  \caption{Invocació directa o mitjançant interpretació delimitada
+  d'una comanda disponible. La interpretació no és necessària
+  quan l'acció ja ha estat seleccionada explícitament.}
+  \label{fig:flux-comanda}
+\end{figure}
+
+\subsection{Emplenament d'un camp i aclariment}
+
+L'assistent disposa de dades que el
+propietari ha conservat prèviament.
+Davant un camp de formulari, una
+operació intenta relacionar la descripció
+del camp amb una dada existent.
+
+Quan la correspondència ja és coneguda,
+la consulta permet recuperar el valor.
+Si l'operació necessita aclarir-la,
+pot presentar una pregunta al propietari.
+La resposta acceptada es pot conservar
+per reutilitzar l'associació en
+invocacions posteriors.
+
+La figura~\ref{fig:flux-formulari}
+representa la consulta directa i el
+recorregut que requereix aclariment.
+Les alternatives es poden executar
+mitjançant operacions de selecció
+que reben les accions pertinents
+com a arguments.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[>=Stealth,font=\scriptsize,
+    flowbox/.style={draw,rounded corners,fill=blue!5,
+      minimum width=2.9cm,minimum height=.76cm,align=center}]
+    \node[flowbox] (field) at (0,3.1)
+      {Camp del formulari\\i context disponible};
+    \node[flowbox] (assoc) at (0,1.75)
+      {Operació d'associació\\amb dades conegudes};
+    \node[flowbox] (ask) at (3.45,.25)
+      {Pregunta al propietari\\si hi ha dubte};
+    \node[flowbox] (retain) at (3.45,-1.25)
+      {Conservació de la\\correspondència acceptada};
+    \node[flowbox] (lookup) at (-2.1,-1.25)
+      {Consulta del valor\\a les dades disponibles};
+    \node[flowbox] (proposal) at (-2.1,-2.85)
+      {Valor presentat\\per emplenar el camp};
+    \draw[->] (field.south) -- (assoc.north);
+    \draw[->] (assoc.south west) -- node[above,sloped]
+      {coneguda} (lookup.north);
+    \draw[->] (assoc.south east) -- node[above,sloped]
+      {dubtosa} (ask.north);
+    \draw[->] (ask.south) -- node[right]{resposta} (retain.north);
+    \draw[->] (retain.west) -- (lookup.east);
+    \draw[->] (lookup.south) -- (proposal.north);
+  \end{tikzpicture}
+  \caption{Reutilització d'informació per emplenar un camp.
+  L'aclariment és opcional i la correspondència acceptada
+  pot quedar disponible per a altres invocacions.}
+  \label{fig:flux-formulari}
+\end{figure}
+
+\subsection{Carpeta gestionada i treball diferit}
+
+El propietari designa una carpeta de
+treball ordinària. Una rutina consulta
+els fitxers disponibles i crea un
+índex llegible, per exemple
+\texttt{INDEX.md}, amb la relació
+dels fitxers i descripcions breus
+quan la informació disponible ho
+permeti.
+
+Una activitat posterior pot revisar
+els canvis a la carpeta i actualitzar
+l'índex. Amb inferència limitada,
+la mateixa funcionalitat pot oferir
+la relació literal de fitxers.
+El propietari pot consultar i editar
+tant l'índex com els fitxers originals.
+
+La figura~\ref{fig:flux-carpeta}
+mostra dues rutines independents
+que accedeixen a la carpeta i
+al mateix índex, activades en
+moments diferents. La seva
+cooperació es produeix mitjançant
+informació persistent.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[>=Stealth,font=\scriptsize,
+    flowbox/.style={draw,rounded corners,fill=blue!5,
+      minimum width=2.5cm,minimum height=.85cm,align=center}]
+    \node[flowbox] (owner) at (-4.45,1.75)
+      {Propietari designa\\una carpeta};
+    \node[flowbox] (routineA) at (-1.45,1.75)
+      {Rutina A\\creació de l'índex};
+    \node[flowbox] (folder) at (1.55,1.75)
+      {Carpeta i fitxers\\ordinaris};
+    \node[flowbox] (index) at (4.55,1.75)
+      {\texttt{INDEX.md}\\llegible i editable};
+    \node[flowbox] (trigger) at (-4.45,-.65)
+      {Canvi disponible\\o condició temporal};
+    \node[flowbox] (routineB) at (-1.45,-.65)
+      {Rutina B\\actualització diferida};
+    \node[flowbox] (use) at (4.55,-.65)
+      {Consulta del propietari\\o d'una altra rutina};
+    \draw[->] (owner) -- (routineA);
+    \draw[->] (routineA) -- (folder);
+    \draw[->] (folder) -- (index);
+    \draw[->] (trigger) -- (routineB);
+    \draw[->] (routineB.north east) -- (folder.south west);
+    \draw[->] (routineB.east) -- node[above]{actualitza} (index.south west);
+    \draw[->] (index.south) -- (use.north);
+    \node[anchor=west,font=\scriptsize] at (-5.7,.45)
+      {més tard};
+  \end{tikzpicture}
+  \caption{Carpeta gestionada amb dues rutines independents
+  que cooperen mitjançant el mateix índex persistent.
+  L'activació diferida no és una crida de la rutina A.}
+  \label{fig:flux-carpeta}
+\end{figure}
+
+\end{document}

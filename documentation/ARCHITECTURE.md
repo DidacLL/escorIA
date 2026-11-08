@@ -1,203 +1,138 @@
-# Assistent personal AI-native
-## Definició del producte, capacitats i arquitectura de referència
+# escorIA — System architecture
 
-**Projecte:** Treball Final de Grau — Enginyeria Informàtica, UOC  
-**Versió:** 3.0 · 1 de novembre de 2026  
-**Estat:** definició de treball consolidada; decisions arquitectòniques identificades i qüestions pendents diferenciades  
-**Àmbit:** producte i arquitectura; no substitueix el pla de treball de la PAC1 ni fixa l'abast funcional complet de la prova de concepte.
+escorIA is a resident, owner-controlled personal assistant. It exposes reusable functionality, supports owner interaction, retains information between activities, and can use ordinary computation or inference where useful. This document defines the architecture of that functionality. The product's intended experiences and illustrative use cases are described in [PRODUCT.md](PRODUCT.md).
 
----
+## 1. System view
 
-## 1. Propòsit i plantejament
+escorIA has two established runtime processes:
 
-Es proposa un **assistent personal AI-native**, principalment local, persistent, modular i sota el control del seu propietari (`Owner`). Ha d'oferir formes accessibles d'interaccionar amb l'ordinador i de realitzar activitats útils, incloses activitats autònomes, sense exigir que tota la funcionalitat depengui d'un model generalista.
+- **Resident core:** Holds the application functionality, invokes operations and routines, accesses retained information, and maintains activities across interface sessions.
+- **Frontend:** Presents conversations, controls, activity information and owner-facing management facilities. It sends inputs to the core and renders results or interactions initiated by the core.
 
-La idea central és **obtenir comportaments més elaborats mitjançant l'enginyeria i la composició de capacitats computacionals modestes amb programari convencional**. La intel·ligència no es pressuposa concentrada en una única inferència ni en un únic component. Pot resultar del treball conjunt d'operacions, rutines, dades i mecanismes computacionals diferents, distribuïts també en el temps.
+Communication between these processes is **bidirectional local IPC**. The core's lifetime is independent of a particular frontend instance; a restarted frontend can reconnect to a resident core and access its continuing activity. The concrete transport and reconnection protocol belong to implementation design.
 
-«AI-native» descriu aquesta integració de la computació en el funcionament ordinari del programari. No significa que cada operació utilitzi IA, que el producte estigui governat per un LLM ni que la seva identitat sigui la d'un xatbot.
+The core uses the owner's ordinary computing environment. Files, installed programs, OS functions, scripts, algorithms, local models and optional remote computing services are resources that operations may use. They are not a predetermined set of architectural subsystems. A given operation may call an OS function directly, run an executable, query a file, invoke a model or combine techniques.
 
-La **sobirania de l'usuari** consisteix a conservar la governança de l'aplicació, les seves dades, els comportaments establerts i els mitjans necessaris per continuar-ne l'ús. L'execució principalment local i el suport opcional de serveis externs són compatibles si els serveis externs no esdevenen indispensables per conservar aquest control.
+The core is designed to be **OS-portable**. Common functionality uses portable facilities where suitable; platform-specific functionality can expose native OS capabilities through operations. The frontend's separation permits different presentation technologies without requiring multiple initial implementations.
 
-### 1.1. Principis que guien el disseny
+### Responsibility boundaries
 
-- **`Owner Sovereignty`**: les dades, els comportaments establerts i la gestió del producte resten sota el control del propietari. Les activitats habituals no requereixen confirmació reiterada si ja estan establertes i governades per aquest control.
-- **`Capability Adaptability`**: la funcionalitat aprofita els mecanismes disponibles en cada instal·lació. Un dispositiu modest pot executar capacitats útils sense necessitar models de gran dimensió.
-- **`Composability`**: les operacions ordinàries i computacionals poden combinar-se, reutilitzar-se i complementar-se sense que una tingui el monopoli de la lògica de l'aplicació.
-- **`Incremental Utility`**: el producte ha de ser útil amb un conjunt reduït de funcionalitats i ampliar-se progressivament, sense convertir capacitats futures en requisits de les presents.
-
-## 2. Comportament esperat del producte
-
-L'assistent és una **aplicació personal resident** que pot interactuar amb el propietari, operar sobre informació i funcions accessibles de l'entorn i continuar treballant sense tenir una finestra de conversa oberta.
-
-### 2.1. Interacció en dues direccions
-
-L'`Owner` pot invocar funcionalitats mitjançant **xat, veu, dreceres, menús contextuals o interfícies específiques**. No cal que conegui els mecanismes computacionals interns ni que tota activitat comenci amb una instrucció redactada en llenguatge natural. Una mateixa operació pot ser accessible des de diverses interfícies.
-
-L'assistent pot adreçar-se a l'`Owner` mitjançant **notificacions, preguntes, opcions, confirmacions, suggeriments o presentacions d'interfície**. Les interaccions poden deixar una activitat pendent de resposta sense bloquejar la resta del producte. El significat d'una interacció pertany a l'aplicació, no al frontend que la representa.
-
-El **xat coherent i natural** és una funcionalitat esperada del producte: ha de poder mantenir un tracte conversacional amb continuïtat, no limitar-se a interpretar ordres. Això no pressuposa capacitat general per respondre correctament qualsevol pregunta, raonar sense límits o redactar documents llargs i fiables. La qualitat conversacional i les altres capacitats d'un model són propietats diferents que s'han d'avaluar separadament.
-
-### 2.2. Informació, activitats i autonomia
-
-L'assistent pot conservar registres, configuracions, decisions, resultats, preferències i altres dades útils; recuperar-los i modificar-los mitjançant operacions ordinàries; i aplicar computacions quan aportin valor. No totes les dades tenen significat semàntic ni requereixen representacions vectorials.
-
-Les activitats poden iniciar-se per una petició directa, una altra operació, un esdeveniment o l'observació d'una condició temporal o ambiental. Per tant, el sistema pot actuar per iniciativa pròpia **dins dels comportaments establerts**, amb activitat consultable i controlable pel propietari.
-
-Les funcionalitats poden ser incorporades per desenvolupament convencional, configurades per l'usuari o, eventualment, construïdes mitjançant composició automatitzada. Aquesta darrera possibilitat és compatible amb l'arquitectura, **però no és necessària per executar les rutines existents ni es considera una funció compromesa per al prototip**.
-
-## 3. Nucli arquitectònic: `Operation` i `Routine`
-
-### 3.1. Abstracció comuna
-
-Una **`Operation`** és una capacitat funcional invocable i reutilitzable per l'aplicació. Pot exposar una funció convencional, una computació o un comportament compost. Només cal representar com a operacions aquelles funcionalitats que es vulguin utilitzar explícitament en composició; això no converteix totes les funcions internes del programari en objectes especials.
-
-Una **`Routine` és una `Operation` composta per altres `Operations`, incloses altres `Routines`**. Aquesta és la relació del patró de disseny **Composite**: una rutina pot utilitzar-se allà on s'admet una operació i la composició pot ser recursiva. No constitueix un nivell paral·lel d'agents, ni un tipus de procés que necessiti un supervisor intel·ligent.
-
-En una rutina, el **programari de composició** determina com utilitzar resultats, dades, condicions i altres operacions. Els mecanismes computacionals no governen automàticament l'aplicació pel fet de produir una resposta. Una rutina pot ser implementada amb codi ordinari: la composabilitat **no exigeix** un llenguatge de fluxos, una descripció declarativa universal ni un motor específic.
-
-### 3.2. Composició vertical i cooperació horitzontal
-
-La **composició vertical** apareix quan una rutina invoca operacions o altres rutines per executar un comportament. Pot combinar funcions del sistema, consultes, càlculs, inferències i lògica convencional; els resultats poden circular com a dades ordinàries, sense convertir-se en text de conversa.
-
-La **cooperació horitzontal** apareix quan rutines independents, activades en moments diferents, utilitzen o milloren informació compartida. No és necessari que una rutina principal les invoqui o coordini. Una activitat pot beneficiar-se posteriorment del treball que una altra ha realitzat en un moment menys sensible a la latència.
-
-Aquest segon mecanisme és important per a l'objectiu del projecte: **la capacitat de l'assistent pot millorar amb treball distribuït en el temps**, sense imposar tot el cost de còmput a cada interacció. La consolidació progressiva de context conversacional és un exemple il·lustratiu d'aquesta possibilitat, **no un subsistema obligatori ni un requisit de la prova de concepte**.
-
-La cooperació no implica compartir indiscriminadament tots els registres. Les rutines operen sobre la informació que la seva funcionalitat necessita i que tenen disponible. La consistència de les lectures i escriptures concurrents es resol mitjançant mecanismes ordinaris adequats al sistema real.
-
-### 3.3. Capacitats, implementacions i comportaments
-
-Cal distingir tres conceptes:
-
-1. **Capacitat computacional:** aptitud funcional elemental i reutilitzable que pot aportar una operació, amb una entrada i un resultat recognoscibles.
-2. **Implementació:** procediment concret que intenta proporcionar aquella capacitat; pot emprar algoritmes, estadística, models especialitzats, models generatius o combinacions d'aquests mecanismes.
-3. **Comportament de producte:** resultat útil per a l'usuari, generalment format per una rutina o per la cooperació de diverses rutines, i no necessàriament identificable amb una única capacitat.
-
-Una implementació pot servir més d'una capacitat, i diverses implementacions poden oferir una mateixa capacitat amb rendiments i limitacions diferents. **Compartir una etiqueta funcional no garanteix intercanviabilitat.** La validesa depèn de la tasca concreta, dels resultats observats i del cost material de l'execució.
-
-## 4. Catàleg inicial de capacitats computacionals
-
-Es fixa el següent **catàleg inicial de treball**, derivat de les distincions funcionals identificades. És explícit per poder dissenyar i provar operacions; és **obert i revisable**, i no constitueix una jerarquia de classes ni un inventari obligatori de models. No es pressuposa que totes les capacitats s'hagin d'implementar en el TFG.
-
-| Capacitat | Entrada funcional | Contribució proporcionada | Límit essencial |
-|---|---|---|---|
-| **`Bounded Interpretation`** | Una expressió o senyal, alternatives o referències conegudes i context pertinent. | Determinar una interpretació entre possibilitats delimitades, o deixar-la sense resoldre. | No és comprensió general ni interpretació oberta de qualsevol entrada. |
-| **`Semantic Association`** | Elements o informació dels quals es vol investigar una relació de pertinència. | Produir associacions o candidats relacionats, si escau amb una ordenació. | La proximitat o rellevància no demostra identitat, equivalència ni veritat. |
-| **`Information Extraction`** | Una font i la informació concreta que se'n necessita. | Obtenir valors o fragments, amb procedència quan sigui pertinent, i distingir dades absents. | No ha d'omplir amb invencions allò que la font no aporta. |
-| **`Contextual Judgment`** | Una pregunta o criteri acotat i la informació necessària per aplicar-lo. | Proporcionar una valoració relativa al criteri; admetre un resultat indeterminat. | No equival a un raonador general ni garanteix decisions encertades fora del domini avaluat. |
-| **`Conversational Expression`** | Una contribució comunicativa i el context d'interacció necessari. | Expressar-la com una intervenció natural i adequada al torn conversacional. | No assumeix, per si sola, la gestió completa de la conversa ni la correcció factual de qualsevol afirmació. |
-| **`Textual Reformulation`** | Un contingut preexistent i les condicions de transformació lingüística. | Proposar-ne una formulació alternativa amb l'objectiu de preservar-ne el significat pertinent. | La preservació del significat és una propietat que cal comprovar, no una garantia implícita de la generació. |
-
-Aquest catàleg **no és una taxonomia de la IA**. Una capacitat és allò que volem obtenir d'una operació al nostre entorn, no una arquitectura neuronal o una denominació acadèmica de tasca. Per exemple, una interpretació delimitada pot implementar-se amb regles, un classificador o inferència generativa; no es defineix una capacitat nova per cada tècnica utilitzada.
-
-Tampoc no són primitives computacionals noves les dificultats que apareixen en una rutina complexa. La continuïtat conversacional, la selecció de context, el seguiment d'una activitat o la consolidació de dades **s'han d'examinar primer com a problemes de composició d'operacions, estat i algoritmes**. Només es justificarà revisar el catàleg si apareix una contribució elemental, realment reutilitzable, que no es pugui expressar adequadament amb els recursos existents.
-
-Les operacions ordinàries de lectura, escriptura, consulta, ordenació, temporització o actualització d'estat continuen sent operacions útils; **no necessiten una etiqueta d'intel·ligència**. El producte tampoc exclou raonament avançat, generació extensa o altres capacitats quan siguin viables: simplement no les converteix en la base obligatòria del sistema ni atribueix aquesta competència automàticament a models petits.
-
-## 5. Execució, temps i recursos
-
-### 5.1. Activació i continuïtat
-
-Les operacions poden ser invocades directament des de la interacció, des d'una rutina o per activacions derivades de l'estat del sistema. Les rutines d'observació poden consultar periòdicament dades conegudes, l'hora o altres condicions accessibles, i iniciar treball quan correspongui. Això permet autonomia sense exigir un planificador intel·ligent ni un servei d'orquestració propi.
-
-La concurrència i l'execució diferida són possibilitats del programari convencional. **No totes les rutines necessiten executar-se en paral·lel**, i la cooperació horitzontal no pressuposa simultaneïtat constant. El treball que no és urgent pot realitzar-se en altres moments i deixar resultats persistents útils per a activitats futures.
-
-### 5.2. Adaptació a recursos limitats
-
-El disseny es dirigeix a maquinari personal d'ús general, inclosos equips sense una GPU potent. Cal distingir les operacions freqüents i sensibles a latència de les computacions costoses o ajornables. L'existència de diversos models disponibles **no obliga a mantenir-los carregats simultàniament** ni a executar diferents motors d'inferència alhora.
-
-Els costos que cal considerar inclouen la memòria resident, la càrrega inicial, la latència, l'ús de CPU/GPU, la preparació d'entrades, la convivència entre components i els costos totals d'integració. Pot resultar més convenient conservar un model petit disponible, executar altres mecanismes sota demanda o evitar inferència quan una operació convencional resolgui el problema.
-
-L'adaptació és una exigència de disseny, **no un compromís de construir un gestor universal de recursos o un selector automàtic de models**. Les polítiques concretes s'han de justificar mitjançant les funcionalitats i els mesuraments reals.
-
-## 6. Informació compartida i persistència
-
-La informació de l'assistent existeix **fora de la finestra de context dels models i de la vida d'una execució concreta**. Pot incloure dades literales, registres estructurats, estat d'activitats, relacions, resultats computats i configuracions. Les rutines poden recuperar-la i utilitzar-la posteriorment sense reconstruir-la a partir del relat d'una conversa.
-
-L'organització de les dades respon al seu ús funcional. No s'imposa una «memòria semàntica» universal, una representació vectorial obligatòria ni un model únic d'objectes. Un fitxer, una consulta, un registre, un enllaç o una estructura ordinària poden ser suficients quan ofereixen les propietats requerides.
-
-La informació **no és propietat exclusiva de la rutina que l'ha produïda**. Altres rutines poden utilitzar-la si la seva activitat ho requereix. Les modificacions han de tenir resultats recuperables i inspeccionables, i la coexistència de rutines s'ha de resoldre amb criteris ordinaris de consistència.
-
-Les sortides d'inferència són dades o propostes de computació, **no ordres amb autoritat implícita**. La conversió d'una interpretació incerta en una acció potencialment irreversible ha de dependre de la lògica i les condicions establertes de l'aplicació, no de la mera producció de text per un model.
-
-## 7. Processos, interfícies i integració amb el sistema
-
-### 7.1. Nucli resident i frontend independent
-
-Es distingeixen **dos processos**:
-
-- Un **nucli resident** que manté la lògica funcional, les operacions, les rutines, la continuïtat i l'accés a les dades.
-- Un **frontend separat** que presenta les interaccions i permet controlar l'aplicació.
-
-La separació és una **decisió arquitectònica**, no només una possibilitat de futur: una incidència de la interfície no ha d'implicar necessàriament la pèrdua d'activitat del nucli, i el frontend ha de poder reconnectar-se a una instància resident. La gestió concreta dels errors i del reinici encara s'ha de definir.
-
-La comunicació entre processos serà **IPC local**, no una API HTTP ni un servei web requerit per al funcionament de l'assistent. El mecanisme concret dependrà del runtime i del sistema operatiu seleccionats. Això no impedeix connectors de xarxa per a funcionalitats opcionals, però **la connexió local entre nucli i frontend no es planteja com un backend HTTP**.
-
-### 7.2. Independència del sistema operatiu
-
-L'arquitectura ha de ser **portable entre sistemes operatius**. La prova de concepte pot desenvolupar-se i comprovar-se primer sobre Windows, però no s'ha de definir com una aplicació dependent de les API privatives de Windows.
-
-Les funcions ordinàries de fitxers, processos, rellotge, concurrència i sistema s'han d'obtenir preferentment a través de les abstraccions del runtime triat. Les integracions exclusives d'una plataforma poden existir quan aportin funcionalitats específiques, sense condicionar el nucli comú.
-
-El frontend és substituïble en el sentit arquitectònic; això **no obliga a implementar diversos frontends** en la primera versió. Tampoc no es pressuposen serveis privilegiats, contenidors o processos de servidor addicionals.
-
-## 8. Límits arquitectònics i criteris de simplicitat
-
-L'arquitectura es delimita tant pel que vol permetre com pel que **no necessita introduir per avançar**:
-
-- **Cap LLM central com a controlador universal.** Els models són recursos computacionals; la lògica i la governança pertanyen a l'aplicació.
-- **Cap framework d'agents ni sistema d'orquestració propi com a prerequisit.** Les rutines i les seves activacions s'han de poder implementar amb programari convencional.
-- **Cap llenguatge de workflows, DSL, registre universal de funcions o protocol únic per a operacions heterogènies** sense una necessitat demostrada.
-- **Cap base de coneixement semàntica obligatòria** ni necessitat de reconstruir l'estat del producte des d'un historial de conversa.
-- **Cap model d'inferència, biblioteca, llenguatge o framework gràfic fixat per anticipat.** La tecnologia ha de respondre als requisits de l'arquitectura, no redefinir-los.
-- **Cap promesa d'autogeneració de rutines, planificació oberta o competència generalista** per justificar la utilitat de la primera implementació.
-
-Aquests límits **no prohibeixen** incorporar mecanismes més sofisticats quan una necessitat funcional i l'evidència tècnica els justifiquin. Eviten convertir possibilitats futures en dependències estructurals presents.
-
-## 9. Relació amb la prova de concepte del TFG
-
-La **visió del producte** és més àmplia que el que s'ha de lliurar acadèmicament. La PAC1 estableix una **prova de concepte executable i acotada**: una entrada o necessitat realista, una contribució identificable d'inferència local, una contribució del programari convencional, un resultat comprovable, persistència quan correspongui i possibilitat de consulta o represa sota el control de l'usuari.
-
-La validació ha de contrastar, sobre una mateixa necessitat funcional, una **resolució directa mitjançant inferència local** amb una **resolució estructurada** que introdueixi només els mecanismes d'enginyeria justificats: descomposició, dades, context, eines o comprovacions. Cal mesurar la qualitat del resultat, els errors visibles, el cost d'execució i integració, els recursos, i la contribució efectiva de cada mecanisme; una arquitectura més elaborada no es considera millor per definició.
-
-L'entorn experimental de referència inclou un ordinador personal amb CPU i **NVIDIA GTX 1050 Ti de 4 GB**; aquesta és una restricció de les proves disponibles, no el límit universal del producte. La prova s'ha de poder executar essencialment amb components locals. Els treballs previs **AAAAT** i **MADRE** serveixen com a antecedents i evidència exploratòria, no com a arquitectures que calgui reproduir.
-
-L'assistent pot aspirar a conversació, interacció diversa, autonomia i cooperació entre rutines sense que **totes aquestes experiències s'hagin de demostrar íntegrament en la primera prova de concepte**. La funcionalitat concreta que permetrà avaluar la hipòtesi continua pendent de selecció.
-
-## 10. Estat de decisions i qüestions obertes
-
-### 10.1. Decisions incorporades a la base arquitectònica
-
-| Assumpte | Decisió |
+| Element | Responsibility |
 |---|---|
-| Composició | `Operation` com a abstracció comuna; `Routine` com a `Operation` composta recursivament, segons el patró Composite. |
-| Capacitats | Catàleg inicial explícit de sis capacitats funcionals, ampliable i revisable; no equival a models, classes o funcionalitats completes. |
-| Cooperació | Les rutines poden actuar independentment i beneficiar-se d'informació compartida, també mitjançant treball diferit. |
-| Governança | Estat i dades de l'aplicació fora dels models; inferència sense autoritat implícita sobre canvis. |
-| Autonomia | Activació possible per interacció, rutines, esdeveniments i observació temporal o ambiental amb mecanismes ordinaris. |
-| Processos | Nucli resident i frontend en processos separats; comunicació local per IPC, sense HTTP com a connexió interna. |
-| Portabilitat | Disseny independent del sistema operatiu; integracions específiques només on siguin útils. |
-| Recursos | Computació heterogènia i adaptada al maquinari; cap dependència d'un LLM generalista ni càrrega simultània de tots els models. |
-| Interacció | Xat coherent com a funcionalitat del producte, juntament amb mecanismes no conversacionals i interaccions iniciades per l'assistent. |
+| Core | Maintain available functionality and continuity of work; serve invocations and owner interactions |
+| Frontend | Render interactions, collect inputs, and expose inspection and management controls |
+| Operation | Perform its exposed functionality for the supplied invocation arguments |
+| Routine | Define reusable structural composition of operations and routines |
+| Retained information | Hold data and definitions that remain available across invocations |
+| Computational implementation | Produce the bounded contribution requested by a particular operation |
+| OS and installed software | Provide ordinary functionality invoked through the owner's existing environment |
 
-### 10.2. Decisions que requereixen avaluació posterior
+These are **functional responsibilities**, not a declaration of one class, process, registry or service per row.
 
-| Assumpte pendent | Què cal establir |
-|---|---|
-| Entorn principal | Elecció fonamentada entre JVM i .NET, considerant aplicació resident, interfícies, inferència especialitzada, integració nativa i consum de recursos. |
-| Contractes d'operacions | Forma mínima d'exposar capacitats, entrades, resultats i composició sense imposar infraestructura innecessària. |
-| Comunicació local | Transport IPC, gestió de connexió, reconnexió i particularitats de cada sistema operatiu. |
-| Persistència | Estructures i eines adequades a les primeres funcionalitats; garanties necessàries de consulta i consistència. |
-| Inferència | Integració concreta de mecanismes especialitzats i generatius, càrrega de models, latència i disponibilitat per al maquinari de prova. |
-| Activació i recursos | Solució convencional suficient per temporització, treball no immediat i convivència de computacions. |
-| Primer increment | Funcionalitat realista que demostri un recorregut complet, una contribució útil de la inferència i el valor o límit de la composició. |
+## 2. Functional model
 
-Aquestes decisions obertes **no anul·len les ja establertes**. Les eleccions tecnològiques posteriors hauran de respectar la definició arquitectònica i justificar explícitament qualsevol canvi que se'n proposi.
+### 2.1. Operation
 
----
+An **\`Operation\`** is an invocable, reusable piece of functionality exposed by the application. Its implementation can be an ordinary function, a system action, a calculation, an inference call or another suitable procedure. Internal helper functions need not be exposed as operations.
 
-### Documents de referència del projecte
+The operation determines its **own invocation contract**: applicable inputs, result and any behavior concerning absent results, failures, retries or continuation. These can take many forms. For instance, a question operation might return a Boolean once, accept a retry count, or offer separate variants. An unsuccessful attempt can be a meaningful result of an operation. There is no application-wide recovery rule attached to the \`Operation\` or \`Routine\` types.
 
-- **PAC0 — Proposta inicial:** plantejament, motivació, investigació prèvia i sobirania de l'usuari.
-- **PAC1 — Pla de treball (22/10/2026):** objectius, abast compromès de la prova de concepte, metodologia, criteris de verificació i restriccions experimentals.
-- **Definició del producte anterior:** antecedent per a les necessitats d'interacció, autonomia, control del propietari i utilitat incremental. Aquest text és una **reescriptura integral**, no una extensió subordinada a la seva estructura.
+**Operations may receive other operations as invocation arguments.** An ordinary conditional operation illustrates this:
+
+\`\`\`text
+conditional(condition, ifTrue: Operation, ifFalse: Operation)
+\`\`\`
+
+The conditional receives a value or condition input and references to two alternative operations, then invokes the selected argument according to its own implementation. These references are **temporary call inputs**, not constituent parts of the conditional operation's definition. The receiving operation remains an ordinary \`Operation\`. A condition can be evaluated through deterministic rules or suitable computation depending on the operation offered.
+
+A routine may call such an operation and pass its own constituent operations as arguments. **Which objects belong to a routine** and **which references a call receives** are separate relationships.
+
+### 2.2. Routine and structural composition
+
+A **\`Routine\` is an \`Operation\`** whose definition consists of other \`Operations\`, including other \`Routines\`. This is the recursive **Composite** relationship. A routine can be invoked anywhere the corresponding operation functionality is accepted.
+
+A routine's composition is held as a **portable, persistent, inspectable and editable definition**. It can be created or changed by the owner through the interface and then loaded and executed without programming a separate hardcoded routine. The precise representation has not been selected.
+
+The definition describes the constituent operations and how their inputs and results are used together. Ordinary operations can supply conditional selection, repetition, data access and other execution behavior. A routine is **not intelligent by virtue of being a routine**: its behavior is the behavior of its constituents and their composition.
+
+When automated functionality eventually constructs or modifies a routine, it uses the same underlying definition and editing mechanisms available to the owner.
+
+### 2.3. Availability and invocation
+
+Available operations and routine definitions can be **discovered and indexed through ordinary software**. The interface and other invocation mechanisms use this information to expose available functionality. A routine can also reference a known operation directly.
+
+The same functionality may be invoked from the owner's UI, a conversation, a shortcut, a contextual action or another routine. This is a shared invocation model, not separate implementations for each interface.
+
+A basic operation can expose extensive existing software functionality. Examples are \`openFile(path)\`, \`readFile(path)\` and \`execute(command, args)\`. These examples represent ordinary callable functions; they do not prescribe particular API signatures. Invoking another script or executable requires no distinct architectural provider category for each program. Additional built-in operations may be implemented when their behavior warrants it.
+
+## 3. Information and cooperation
+
+Information is retained independently of the duration of one operation call and independently of any model's transient context. It may consist of ordinary files, application records, lists, configurations, routine definitions, associations, intermediate values and saved results. A given operation uses the information and representation appropriate to its functionality.
+
+The **owner and automated operations access the same underlying information**. Files and other owner-managed resources remain ordinary, inspectable and editable resources. A routine's ability to use a record does not make that record its exclusive property.
+
+Two relationships govern how activities share work:
+
+- **Vertical composition:** A routine's definition includes operations or other routines. Invocations execute that established structural composition and pass ordinary values or operation references as required.
+- **Horizontal cooperation:** Independent activities use retained information at different times. One activity may produce or modify data that another later reads, without either routine invoking the other.
+
+For example, one routine may write an index of a managed folder and a later routine may update it using the folder's current contents. Both operate on the same ordinary file. The first does not supervise the second. When computation is expensive, a later activity can prepare results for a subsequent interaction rather than keeping the user-facing invocation open.
+
+Immediate context can also be ordinary information: selected text, a filename, accessible window or browser information, OS events and currently held records. The operation handling that context determines whether literal lookup, a rule, an association or inference is useful.
+
+## 4. Computation and functional capabilities
+
+A **computational capability** describes an elementary contribution an operation can request. An **implementation** is the specific technique used to obtain that contribution, such as an algorithm, rule system, statistical method, specialized model or generative model. **Product behavior** is the functionality exposed by operations and routines, which may combine several such contributions with conventional code.
+
+One implementation may supply multiple capabilities; different implementations may supply one capability at different costs and quality. A capability label describes intended functionality, not an execution engine, class hierarchy or mandatory inference technique.
+
+The initial, extendable catalogue is:
+
+| Capability | Input | Contribution |
+|---|---|---|
+| **Bounded Interpretation** | An expression or signal, bounded alternatives and relevant context | Relate the input to a known alternative or leave the interpretation unresolved |
+| **Semantic Association** | Items for which a particular relationship or relevance is sought | Return related candidate items, optionally ranked |
+| **Information Extraction** | A source and requested values or fragments | Obtain available information and distinguish missing values |
+| **Contextual Judgment** | A bounded criterion and relevant information | Evaluate the criterion, allowing an indeterminate result |
+| **Conversational Expression** | A communicative contribution and turn context | Express the contribution in a natural conversational form |
+| **Textual Reformulation** | Existing text and transformation conditions | Propose alternative wording for the supplied content |
+
+These are **possible functional contributions**, not permanent components that must run for every activity. For example, the semantic association capability can support a particular operation that seeks related items; it does not imply a semantic representation for the filesystem or for all persistent information.
+
+Computational output is an **ordinary operation result**: a value, candidate, text or other data. The operations and routines that receive it use it according to their defined functionality.
+
+## 5. Execution, time and resources
+
+An invocation may be initiated directly by the owner, by a constituent routine or by a pre-established condition. Available OS events, clocks, ordinary queries and operations can supply the relevant triggers.
+
+An operation may finish immediately, take longer, or interact with the owner before continuing. A deferred activity may retain whatever information its functionality needs for later execution. Other independent activities continue according to their own needs. Repetition, waiting and branching are behaviors expressible through ordinary operations.
+
+The application is designed for **general-purpose personal computers**, including machines with limited GPU resources. Operation implementations can use inexpensive conventional computation or more costly algorithms or inference. Relevant runtime costs include memory, CPU/GPU use, loading time, latency and the impact of simultaneous work.
+
+Computational resources can be reused across operations. A loaded model, for instance, may serve multiple invocations; another implementation may run only when its particular functionality needs it. An operation can remain useful with a simpler technique when sophisticated local inference is unavailable.
+
+## 6. Owner interaction and control
+
+The owner can initiate work using chat, voice, shortcuts, contextual OS interactions and dedicated controls. The assistant can initiate notifications, questions, suggested actions and other UI interactions. Natural conversation is a product function in its own right, separate from recognizing an executable command.
+
+An operation defines an interaction's content and expected answer, when any. The frontend renders it and returns the answer to the core. An activity that depends on the answer can continue when it arrives; independent activities do not depend on that exchange.
+
+**Every operation and routine accessible to automated activity is accessible and manageable by the owner through the UI.** The owner can inspect and edit routine definitions, relevant data, settings, results and ongoing activity. Everyday controls display practical information; an advanced view can expose deeper execution details and diagnostics.
+
+Execution uses the **owner's existing OS permissions**. A script or program the owner chooses to expose can act with the authority already available in that environment. The core does not introduce another security authority over those owner-selected actions.
+
+## 7. Architectural examples
+
+The scenarios below demonstrate the relationships above. They illustrate product capabilities rather than specifying a chosen first implementation.
+
+**Available command.** A direct UI action or a flexible request such as "open Firefox" reaches an existing operation. An interpretation operation may associate natural language with a known available command; selecting a command directly needs no such interpretation. The chosen operation invokes the corresponding program or script and exposes its result.
+
+**Form completion.** An operation associates a form field with information already available to the owner. If a mapping is established, the corresponding value can be retrieved directly. If the operation needs clarification, it asks the owner, and an accepted mapping can be retained for later use.
+
+**Managed folder.** The owner establishes a folder activity. One routine lists the files in a readable \`INDEX.md\`. A separate deferred routine may revisit the ordinary folder and update the index, with brief descriptions where useful. Both routines operate on files the owner can also view and edit.
+
+## 8. Technical implementation boundaries
+
+The architecture determines **responsibilities and relationships** while leaving technology-specific decisions to the implementation that needs them. The resident core/frontend boundary calls for local IPC, while transport, message format and recovery details depend on the selected runtime. Portable routine definitions need a representation adequate for the actual composition and invocation requirements. Retained information needs storage appropriate to the operations that use it. Local computation needs engines that function within the chosen hardware budget.
+
+No additional machinery is implied by those responsibilities. The implementation is free to use ordinary code and existing facilities wherever these already satisfy the intended behavior.

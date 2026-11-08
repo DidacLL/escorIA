@@ -3,27 +3,11 @@ name: LaTeX PDF
 on:
   pull_request:
     paths:
-      - 'documentation/**/*.tex'
-      - 'documentation/**/*.bib'
-      - 'documentation/**/*.sty'
-      - 'documentation/**/*.cls'
-      - 'documentation/**/*.png'
-      - 'documentation/**/*.jpg'
-      - 'documentation/**/*.jpeg'
-      - '!documentation/**/.agents/**'
-      - '!documentation/.agents/**'
+      - 'documentation/tex/**/*.tex'
   push:
     branches: [main]
     paths:
-      - 'documentation/**/*.tex'
-      - 'documentation/**/*.bib'
-      - 'documentation/**/*.sty'
-      - 'documentation/**/*.cls'
-      - 'documentation/**/*.png'
-      - 'documentation/**/*.jpg'
-      - 'documentation/**/*.jpeg'
-      - '!documentation/**/.agents/**'
-      - '!documentation/.agents/**'
+      - 'documentation/tex/**/*.tex'
 
 permissions:
   contents: read
@@ -49,35 +33,61 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -n "$BASE" && "$BASE" != "0000000000000000000000000000000000000000" ]]; then
-            git diff --name-only "$BASE" HEAD -- documentation > .changed
+            git diff --name-only --diff-filter=AM "$BASE" HEAD -- documentation/tex > .changed
           else
-            find documentation -type f > .changed
+            find documentation/tex -type f -name '*.tex' > .changed
           fi
           python3 - <<'PY'
           from pathlib import Path
-          changes = [Path(p) for p in Path(".changed").read_text().splitlines()]
-          entries = [p for p in Path("documentation").rglob("*.tex")
+          import re
+          changes = [Path(p) for p in Path(".changed").read_text().splitlines()
+                     if p.endswith(".tex")]
+          entries = [p for p in Path("documentation/tex").rglob("*.tex")
                      if ".agents" not in p.parts
                      and r"\begin{document}" in p.read_text(errors="replace")]
-          shared = any(len(p.parts) <= 2 or p.parts[1] == "common" for p in changes)
-          targets = [p for p in entries if shared or any(
-              p == c or p.parent in c.parents or p.parent == c.parent for c in changes)]
+          def sources(root):
+              seen, pending = set(), [root.resolve()]
+              while pending:
+                  current = pending.pop()
+                  if current in seen or not current.is_file():
+                      continue
+                  seen.add(current)
+                  body = re.sub(r"(?m)(?<!\\)%.*$", "", current.read_text(errors="replace"))
+                  for name in re.findall(r"\\(?:input|include)\s*\{([^}]+)\}", body):
+                      child = current.parent / name
+                      if not child.suffix:
+                          child = child.with_suffix(".tex")
+                      pending.append(child.resolve())
+              return seen
+          changes = {p.resolve() for p in changes}
+          targets = [p for p in entries if sources(p) & changes]
           Path(".targets").write_text("".join(f"{p}\n" for p in targets))
           print("PDF sources:", *targets)
           PY
           if [[ ! -s .targets ]]; then exit 0; fi
           docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work \
-            -e TEXINPUTS=".:/work/documentation//:/work/.p3ctex/tex/latex//:/work/.p3ctex/tex/code//:" \
-            -e BIBINPUTS="/work/documentation//:" \
+            -e TEXINPUTS=".:/work/documentation/tex//:/work/.p3ctex/tex/latex//:/work/.p3ctex/tex/code//:" \
+            -e BIBINPUTS="/work/documentation/tex//:" \
             ghcr.io/xu-cheng/texlive-debian:latest bash -euo pipefail -c '
               while IFS= read -r source; do
-                dir=$(dirname "$source"); name=$(basename "$source")
-                (cd "$dir" && latexmk -pdf -halt-on-error -file-line-error -interaction=nonstopmode "$name")
-                test -s "$dir/${name%.tex}.pdf"
+                dir=$(dirname "$source"); name=$(basename "$source"); stem=${name%.tex}
+                (
+                  cd "$dir"
+                  pdflatex -output-directory=/work/documentation -halt-on-error -file-line-error -interaction=nonstopmode "$name"
+                  if grep -Fq "\bibdata{" "/work/documentation/$stem.aux"; then
+                    cp "/work/documentation/$stem.aux" "$stem.aux"
+                    bibtex "$stem"
+                    mv "$stem.bbl" "$stem.blg" /work/documentation/
+                    rm "$stem.aux"
+                  fi
+                  pdflatex -output-directory=/work/documentation -halt-on-error -file-line-error -interaction=nonstopmode "$name"
+                  pdflatex -output-directory=/work/documentation -halt-on-error -file-line-error -interaction=nonstopmode "$name"
+                )
+                test -s "documentation/$stem.pdf"
               done < .targets'
 
       - uses: actions/upload-artifact@v4
         with:
           name: documentation-pdf
-          path: documentation/**/*.pdf
+          path: documentation/*.pdf
           if-no-files-found: ignore

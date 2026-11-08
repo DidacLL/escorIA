@@ -1,0 +1,50 @@
+\documentclass[PR,cat,default,TFG]{P3CTeX}
+\def\alumneNom{Dídac}
+\def\alumneCognoms{Llorens Bravo}
+\def\cursNomComplet{Enginyeria Informàtica}
+
+
+
+\NewDocumentCommand{\LoadPreamble}{s O{PR} m O{#2}}{
+	\PECTeXconfig{ %configuració de les metadades utilitzades en les capçaleres peus de pagina i la portada
+		data= {
+			student 		= {\alumneNom~\alumneCognoms},
+			grade 			= {\cursNomComplet},
+			subj-fullname	= {Aplicacions ``AI-native'' amb inferència local i sobirania de l'usuari: Una prova de concepte en maquinari d'ús general},
+			subj-shortname	= {TFG},
+			subj-code		= {05.629},
+			ca-fullname		= {#4},
+			ca-shortname	= {#3},
+			date			= {\today}
+		},
+		no-plagi,
+		bibliography={../references},
+		bibliography-all=false,
+		#2
+	}
+	\IfBooleanT{#1}{\PECTeXconfig{bibliography-auto=false}}
+	\pxTFGsetup{%
+		tutor={Dr. David Isern Alarcón},
+		pra={Friman Sánchez Castaño},
+		area={Intel·ligència artificial},
+		credits={12},
+		licence={CC BY-NC-SA 3.0},
+		keywords={Intel·ligència artificial, ``AI-native'' software, inferència local, open-weight models, small language models, agentic systems, user sovereignty, data governance, edge AI}
+	}
+}
+\NewDocumentEnvironment{pxQuote}{O{lightColor}}{
+%	\vspace*{1em}
+	\begin{quote}
+		\texttt{\Huge\hspace*{-1.5ex}\textcolor{#1}{``}}
+		\itshape
+	}{
+		\par\texttt{\Huge\hspace*{\linewidth}\raisebox{1.3em}{\textcolor{#1}{''}}}
+	\end{quote}
+}
+\NewDocumentCommand{\n}{}{
+	\bigskip\\
+}
+\NewDocumentCommand{\brb}{m}{
+	\emph{``\textcolor{primaryColor!60!}{#1''}}
+}
+\endinput

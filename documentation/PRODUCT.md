@@ -1,181 +1,178 @@
-# Definició del producte — Assistent personal AI-native
+# Product definition — escorIA personal AI-native assistant
 
-**TFG · Enginyeria Informàtica · Definició funcional consolidada**  
-**Estat:** document de treball. Recull la visió del producte i els casos d'ús plantejats; **no aprova cap arquitectura, tecnologia, MVP ni compromís d'implementació**.
+**Scope:** Functional product direction. The situations below illustrate possible behavior, not an approved backlog, chosen MVP, architecture, or implementation commitment.
 
-## 1. Producte i finalitat
+## 1. Purpose
 
-Un **assistent personal AI-native, local-first i extensible** que acompanya l'ús quotidià de l'ordinador. Permet al propietari utilitzar funcionalitats, conservar i recuperar informació, establir activitats reutilitzables i rebre assistència, tant a petició pròpia com per iniciativa del sistema.
+escorIA is a **local-first, extensible, AI-native personal assistant** for everyday computer use. It allows its owner to invoke functionality, retain and retrieve information, establish reusable activities, and receive assistance on request or through established autonomous behavior.
 
-La seva proposta no és reproduir un gran assistent generalista. Consisteix a **compondre petites contribucions computacionals amb programari convencional** per obtenir ajudes pràctiques. Una operació útil pot requerir només reconèixer una intenció entre alternatives, relacionar dos elements, recuperar un valor, seleccionar una acció existent o proposar una frase curta. No cal que un model entengui tot l'entorn de l'usuari ni produeixi respostes equiparables a les d'una persona.
+Its objective is not to reproduce a large generalist assistant. **Small computational contributions combine with conventional software** to deliver practical assistance. Recognizing an intent among alternatives, associating two items, retrieving a value, selecting an existing command, or proposing a short sentence can be sufficient. A model need not understand the entire user's environment or offer human-equivalent answers.
 
-L'assistent és una unitat des de la perspectiva del propietari, **no una intel·ligència central que ho conegui o decideixi tot**. El comportament real prové de dades, operacions, rutines, algoritmes i computacions disponibles.
+The assistant is one product from the owner's perspective, **not one central intelligence that knows or decides everything**. Behavior emerges from data, operations, routines, algorithms and available computational methods. Owners have varying technical knowledge; everyday use should not require familiarity with models, prompts, scripts or implementation internals.
 
-El producte s'adreça a persones amb diferents nivells de coneixement tècnic. Les activitats útils han de ser accessibles sense exigir coneixements sobre models, prompts, scripts o arquitectura interna.
+## 2. Product principles
 
-## 2. Principis que orienten el producte
+- **Owner sovereignty.** Data, settings and established behaviors remain under effective owner control. Remote computation may supplement the assistant but must not be indispensable for its state, continuity or governance.
+- **Incremental utility.** Small, limited functions can deliver value without waiting for more sophisticated capabilities.
+- **Composition.** Ordinary functions, retained information, routines and bounded computation combine without delegating all logic to generative inference.
+- **Adaptability.** Available hardware determines feasible methods; modest machines retain useful functionality even when advanced computation is unavailable.
+- **Model-independent information.** Persistent information need not fit into a model's context window. Retrieving the relevant subset matters more than reducing all stored information to the context capacity of a small model.
+- **Operational transparency.** The owner can inspect and modify relevant information, parameters, activities and results, including contributions from automation.
 
-- **Sobirania del propietari.** Les dades, configuracions i activitats establertes romanen sota control efectiu de l'usuari. La computació remota pot ser complementària, però no indispensable per a l'estat, la continuïtat o el govern del producte.
-- **Utilitat incremental.** Les ajudes petites tenen valor propi. Una funció limitada no ha d'esperar que existeixin capacitats més sofisticades per ser utilitzable.
-- **Composició.** Les activitats poden combinar funcions ordinàries, informació conservada, rutines i computacions modestes, sense que tota lògica hagi de delegar-se a un model generatiu.
-- **Adaptabilitat.** L'assistent aprofita les capacitats disponibles en cada ordinador; una instal·lació modesta pot oferir menys sofisticació, però mantenir funcionalitats útils.
-- **Informació independent dels models.** La persistència pot ser rica i completa. La dificultat d'un model petit és recuperar i utilitzar la informació adequada, no reduir artificialment tot el coneixement persistent a la mida del seu context.
-- **Transparència operativa.** Les dades, els paràmetres, les activitats i els resultats rellevants han de poder ser consultats i modificats pel propietari. Les aportacions automàtiques no han de quedar amagades en un estat inacessible.
+## 3. Interaction and use
 
-## 3. Experiència d'ús i interacció
+### 3.1. Owner to assistant
 
-### 3.1. Propietari → assistent
+Invocations may arrive through **chat, push-to-talk voice, keyboard shortcuts, context menus or dedicated UI controls**. Descriptions such as "ask" or "tell" refer to any suitable channel. Selecting text and pressing a shortcut, speaking a command or choosing an interface action should be able to invoke the **same underlying functionality**.
 
-Una petició pot arribar per **xat, veu amb push-to-talk, drecera de teclat, menú contextual o interfície específica**. Les referències a «dir» o «demanar» una acció en els exemples d'aquest document inclouen qualsevol d'aquestes formes.
+Ordinary immediate context—selected text, a file, active window, accessible tab, or established work topic—may be relevant. No global intelligent desktop-understanding subsystem is assumed.
 
-La mateixa funcionalitat pot estar disponible per diferents vies: seleccionar text i prémer una drecera, indicar una ordre de veu o escollir una acció a la interfície no han d'implicar tres implementacions funcionals diferents.
+### 3.2. Assistant to owner
 
-El producte ha de poder aprofitar **context immediat i ordinari**, com una selecció, el fitxer indicat, la finestra activa, la pestanya disponible o un tema de treball ja establert. No es pressuposa cap subsistema de comprensió global de l'escriptori.
+The assistant can **notify, suggest, ask questions, offer choices, request confirmations or present UI controls**. Interactions may remain pending until the owner responds. They need not be conversational messages or require continuous model execution.
 
-### 3.2. Assistent → propietari
+### 3.3. Conversation and experiments
 
-L'assistent pot **notificar, suggerir, preguntar, oferir opcions, sol·licitar confirmacions o presentar controls**. Algunes interaccions poden quedar pendents fins que el propietari decideixi respondre. La iniciativa no requereix que el sistema estigui constantment conversant.
+Chat should provide **short, natural, responsive exchanges**, with continuity where feasible. It need not answer arbitrary open questions or invent unknown facts. Recognizing an executable request and expressing a conversational response are different functions.
 
-### 3.3. Conversa i ús experimental
+Playful and experimental modes may allow speculative conversation, free-form generation and direct use of computational capabilities. These must be distinguishable from established reliable functions; successful experiments may later be incorporated into ordinary use.
 
-El xat ha de permetre **intercanvis curts, naturals i àgils**, amb continuïtat quan sigui possible. No és necessari que resolgui preguntes obertes ni que inventi respostes quan no disposa de capacitat o informació suficient. La identificació d'una petició executable pot ser independent de la generació de la resposta conversacional.
+### 3.4. Owner interface
 
-També es contemplen **modes experimentals o lúdics**, clarament diferenciats dels comportaments fiables: conversa especulativa, generació lliure i accés directe a capacitats computacionals per provar-les. Les funcions prou útils o consistents poden incorporar-se posteriorment a les funcionalitats ordinàries.
+The owner uses the **same information and actions as autonomous functionality**: inspecting and editing settings, parameters, artifacts and intermediate results; viewing ongoing and completed activities; and **creating, inspecting, editing and running routines**. Editing a routine definition should not require writing application code for each new routine.
 
-### 3.4. Interfície de gestió
+Everyday views provide relevant information without exhaustive logging. An advanced/development view can expose definitions, dependencies, activity results and diagnostic records at greater depth. A lightweight interface, possibly including a local-browser console, remains an option rather than an established UI technology.
 
-El propietari ha de poder accedir a les mateixes dades i actuacions disponibles per a l'automatització: **consultar i editar configuracions, paràmetres, artefactes i resultats intermedis; examinar activitats completades o en curs; i gestionar rutines establertes**. La interfície d'interacció pot ser lleugera; una interfície avançada, fins i tot accessible des del navegador local, és una possibilitat per a la configuració i la consola sense haver de desenvolupar una UI complexa.
+## 4. Information, operations and activities
 
-## 4. Informació, operacions i activitats
+### Information
 
-### Informació
+The assistant may retain records in any domain: lists, texts, links, files, definitions, preferences, history, configuration and computational results. The problem is often finding the relevant stored information, not storing it. Literal queries, identifiers, accepted associations, rules and ordinary database operations may suffice; probabilistic interpretation adds value where conventional mechanisms do not adequately resolve ambiguity.
 
-L'assistent pot conservar registres de qualsevol àmbit o tema, llistes, textos, enllaços, fitxers relacionats, definicions, preferències, històrics, configuracions i resultats computacionals. **El punt difícil no és emmagatzemar-ho tot, sinó recuperar el fragment pertinent** quan una funcionalitat o un model limitat el necessita.
+### Functionality
 
-Les consultes literals, els identificadors, les associacions acceptades, les regles i les operacions de base de dades són mecanismes suficients en molts casos. Una interpretació probabilística només s'afegeix si contribueix a resoldre una ambigüitat o relació que els mecanismes ordinaris no resolen.
+An `Operation` exposes reusable functionality, whether conventional or computational. It may be implemented with ordinary code; its internal helper functions need not themselves be exposed. Available operations and routines are **discovered and indexed through ordinary software**, not through any intrinsic intelligence of the assistant.
 
-### Funcionalitat
+A `Routine` is also an `Operation`, **structurally composed from other operations, including routines**. Its composition is maintained as a **lightweight, portable, persistent, inspectable and editable definition**, loadable and executable without hardcoding each new routine. The owner and eventual automated routine-construction functions use the same underlying definitions and editing facilities. A format has not been selected.
 
-Una `Operation` és una acció funcional reutilitzable, sigui convencional o computacional. Una `Routine` també és una `Operation` i pot compondre altres operacions o rutines amb lògica de programari. Les rutines poden executar-se per petició, per activació establerta o independentment les unes de les altres, aprofitant informació compartida en diferents moments.
+Composition defines a routine's constituent operations. **References to other operations passed as invocation arguments are not structural composition** and do not redefine the operation receiving them. Thus a conditional operation can accept a condition and two alternative operations as inputs without becoming a routine.
 
-La computació pot ser determinista, estadística, especialitzada o generativa. No hi ha un catàleg tancat de verbs intel·ligents ni una exigència que totes les operacions passin per un model. El sistema tampoc necessita convertir-se en una aplicació de macros completa: **reconèixer una petició i relacionar-la amb una operació, ordre o script ja disponible** pot aportar el valor suficient.
+Each operation defines its own inputs, results, unavailability and error behavior. Retry parameters or separate variants are both valid; no global routine retry policy or mandatory success/failure envelope is required. An operation can return a meaningful failure or absence as a valid result under its interface.
 
-### Autonomia i adaptació
+Routines may be activated by requests, established triggers or independent activity, reusing shared information over time. Computation may be deterministic, statistical, specialized or generative. There is no fixed catalogue of intelligent verbs and no obligation to send every action through a model.
 
-Les activitats establertes poden reaccionar a hores aproximades, esdeveniments o observacions de l'entorn; acumular resultats i interactuar amb el propietari quan convingui. És una **aspiració destacada del producte**, però la seva extensió i viabilitat s'han de comprovar progressivament.
+Recognizing a flexible request and invoking an existing operation, OS command or script already adds value. Exposing ordinary capabilities through `openFile(path)`, `execute(command, args)` or similar operations does not require a separate plugin or integration layer for each external tool.
 
-Les correccions i els resultats d'ús poden conservar-se com a dades: un àlies acceptat, una correspondència entre camps, una sugestió rebutjada o la preferència per una implementació. Això pot millorar comportaments futurs amb consultes, regles o tècniques estadístiques convencionals, **sense identificar aprenentatge amb entrenament de models**.
+### Autonomy and adaptation
 
-## 5. Catàleg de situacions d'ús
+Established activities may respond to approximate times, events or observed conditions, retain results and interact with the owner where appropriate. The extent and viability of such autonomy are to be established incrementally.
 
-Els casos següents són **idees il·lustratives, no un backlog aprovat ni requisits obligatoris del primer MVP**. Defineixen el tipus d'ajuda que el producte hauria de poder oferir progressivament i orienten la selecció de funcionalitats realistes.
+Corrections and outcomes can become ordinary retained data: accepted aliases, field correspondences, rejected suggestions or preferred implementations. Queries, rules and conventional statistics may improve future behavior **without model training or a dedicated learning subsystem**.
 
-### 5.1. Captura de material de treball o estudi
+## 5. Illustrative usage situations
 
-Mentre estudia al navegador, el propietari pot demanar **«desa això»** referint-se al text seleccionat, a la pestanya oberta o a un contingut procedent d'una aplicació coneguda, com NotebookLM. L'assistent conserva l'element original dins d'un tema de treball, amb la naturalesa que correspongui: text, marcador, material potencialment generat amb IA, etc. El títol de la finestra pot ajudar a inferir-ne la procedència, però les inferències incertes han de poder corregir-se.
+These sixteen situations illustrate possible product behavior. **They do not define mandatory MVP requirements or a committed backlog.**
 
-Més endavant, quan es reprèn el mateix tema, el propietari pot recuperar el material o rebre una proposta discreta per obrir pestanyes i referències relacionades.
+### 5.1. Capture study or work material
 
-### 5.2. Glossari personal i consulta fonamentada
+While studying in a browser, the owner asks to "save this", referring to selected text, the open tab or content from an accessible application such as NotebookLM. The assistant retains the original item under a work topic and distinguishes its nature: text, bookmark, possibly AI-generated material and so forth. The window title may suggest provenance, but uncertain inferences must remain correctable. Later, the material can be retrieved or relevant tabs and references discreetly suggested.
 
-En estudiar xarxes, el propietari selecciona sigles i conserva definicions. En una lectura posterior, **«què és això?»** recupera la definició guardada, amb el seu context o origen, en comptes d'improvisar coneixement. Si no existeix un valor identificable, l'assistent pot indicar-ho o demanar una desambiguació.
+### 5.2. Personal glossary and grounded lookup
 
-### 5.3. Detecció de possibles errors de lectura o escriptura
+A student selects networking abbreviations and stores definitions. During later reading, "what is this?" retrieves the saved definition with its context or provenance instead of inventing knowledge. If no identifiable value exists, the assistant can report the absence or ask for disambiguation.
 
-En seleccionar una frase com **«God morning to all»**, una computació modesta pot assenyalar un terme sospitós de no correspondre a la intenció. És una ajuda per revisar, no un corrector que garanteixi encertar sempre ni una reescriptura obligatòria.
+### 5.3. Possible reading or writing errors
 
-### 5.4. Respostes breus amb preferències editables
+Given selected text such as "God morning to all", modest computation may flag a term that appears inconsistent with the intended meaning. This is assistance with review, not a guaranteed corrector or compulsory rewrite.
 
-El propietari selecciona un missatge curt de WhatsApp, Telegram o correu i demana una possible resposta. L'assistent proposa un text breu, amb regles de to o contingut **visibles i modificables**. No es planteja com a generador de correspondència extensa ni com a resposta automàtica universal.
+### 5.4. Short replies with editable preferences
 
-### 5.5. Carpetes gestionades i documents en evolució
+The owner selects a brief WhatsApp, Telegram or email message and requests a suggested reply. The assistant proposes a short text with **visible, editable** tone or content preferences. It is not an extensive-document generator or a universal automatic reply engine.
 
-Una carpeta ordinària conté fitxers font d'un treball que evoluciona. El propietari pot declarar-la *gestionada*. L'assistent hi manté un fitxer llegible i editable, per exemple **`INDEX.md`**, amb la relació de fitxers i **una frase breu sobre el contingut de cadascun**. És un resultat suficient i útil: no es requereix comprendre globalment el projecte ni produir una síntesi narrativa fiable.
+### 5.5. Managed folders and evolving documents
 
-Una activitat diferida pot revisar periòdicament els fitxers i actualitzar-ne l'índex segons els canvis. Quan falti inferència, encara pot conservar la llista de fitxers i informació literal. La carpeta continua essent una carpeta normal; els fitxers originals i l'índex són accessibles i editables pel propietari.
+An ordinary folder contains the files of evolving work. The owner marks it as managed. The assistant maintains a readable, editable file such as `INDEX.md` listing the files and **a short descriptive sentence for each**. Global project comprehension or a reliable narrative summary is unnecessary.
 
-La carpeta també pot quedar associada a un tema recuperable: quan l'assistent disposa d'una pista rellevant en un navegador o una activitat, podria proposar un fitxer relacionat, i el propietari podria marcar l'associació com a incorrecta. Els índexs i descripcions són **ajudes de navegació**, no veritats certificades sobre les fonts.
+A separate deferred activity may inspect changes and update the index periodically. Without inference, literal filenames and metadata still provide value. The folder, source files and index remain ordinary owner-editable filesystem objects. The folder might also be linked to a retrievable topic, enabling later suggestions from related browsing context. Incorrect associations can be corrected. Index descriptions are **navigation aids**, not certified facts.
 
-### 5.6. Emplenament de formularis
+### 5.6. Form completion
 
-Davant d'un formulari no necessàriament ben etiquetat, l'assistent pot associar camps amb dades que el propietari ja ha conservat. Quan una correspondència sigui dubtosa, pot preguntar-la i **recordar l'assignació acceptada** per a ocasions futures. El valor es recupera de les dades disponibles; la petita contribució intel·ligent és identificar què demana un camp i quina dada hi correspon.
+For poorly labeled forms, the assistant may associate fields with already retained owner data. It can ask about uncertain mappings and **remember accepted correspondences** for reuse. The value is retrieved normally; bounded computation contributes the mapping between field meaning and known data.
 
-### 5.7. Extracció de dades i col·lectors personals
+### 5.7. Extraction and personal collectors
 
-El propietari selecciona un text o fitxer i demana extreure'n valors concrets. També pot preparar un **col·lector semblant a un formulari**, amb camps que l'assistent intenta omplir a partir de la font i conservar en una col·lecció estructurada consultable. És el recorregut invers de l'emplenament de formularis.
+The owner selects text or a file and requests specific values. A **form-like collector** may provide defined fields that the assistant tries to fill from the source and retain as queryable structured data. This is the reverse direction of form completion.
 
-### 5.8. Recordatoris aproximats i agrupats
+### 5.8. Approximate grouped reminders
 
-Una petició com **«recorda-m'ho demà al matí»** no exigeix configurar una hora exacta. Una activitat pot consultar la data, els recordatoris pendents i la presència de l'usuari; quan sigui oportú, presenta **el conjunt de recordatoris rellevants** per al matí, no necessàriament avisos independents amb precisió de minut.
+"Remind me tomorrow morning" need not mean a precise time. An activity may examine the date, pending reminders and available owner-presence information, then present the relevant **group of morning reminders** at a suitable moment rather than issuing separate minute-accurate alarms.
 
-### 5.9. Llistes i equivalències apreses
+### 5.9. Lists and learned equivalents
 
-**«Desa això a la llista de la compra»** registra un element sense exigir definir un tema nou. Posteriorment, **«envia la llista del súper al correu»** pot referir-se a la mateixa llista. Si l'equivalència entre noms és incerta, l'assistent pot preguntar i conservar la resposta per a usos posteriors. L'enviament pot aprofitar funcions, scripts o eines ja disponibles: no cal desenvolupar un client de correu ni un gestor de llistes complet.
+"Save this to the shopping list" adds an entry without creating a new topic. Later, "email the supermarket list" may refer to the same list. Ambiguous naming equivalences can be clarified and retained. Sending may use existing functions, scripts or tools; neither a dedicated mail client nor a comprehensive list manager is necessary.
 
-### 5.10. Organització flexible d'una carpeta
+### 5.10. Flexible folder organization
 
-El propietari selecciona una carpeta desordenada i demana **«ordena-la per temes»** o **«són pràctiques de la universitat; ordena-les per semestre»**. Una rutina pot proposar o aplicar una distribució en subcarpetes amb la qualitat que permetin les dades i els recursos disponibles. L'objectiu és aportar una mica d'ordre, **no garantir una classificació perfecta** de qualsevol arxiu desconegut. El grau de revisió o control concret dependrà de la funcionalitat.
+The owner selects a messy folder and asks to "organize by topic" or "these are university assignments; organize them by semester." A routine may suggest or apply subfolders based on available evidence and resources. The goal is useful partial organization, **not perfect classification of arbitrary unknown files**. Review or control depends on the actual operation.
 
-### 5.11. Suggeriments de noms
+### 5.11. Name suggestions
 
-Quan cal posar nom a un fitxer, carpeta o grup sense especial transcendència, l'assistent pot aprofitar una selecció, un títol, una imatge o altre context accessible per suggerir un nom ràpid. No necessita trobar el nom òptim: **desbloquejar una decisió trivial** ja és una utilitat.
+When naming a file, folder or trivial grouping, the assistant may use a selection, title, image or other available context to suggest a sufficiently good name quickly. Unblocking a small decision is already useful.
 
-### 5.12. Comandes per a operacions disponibles
+### 5.12. Commands through existing operations
 
-Peticions com **«obre Firefox»**, **«obre el correu»** o **«maximitza la finestra»** poden resoldre's identificant l'ordre i executant una operació o script existent. El producte no pretén competir amb eines de macros com VoiceMacro; la contribució distintiva és **relacionar peticions flexibles amb accions disponibles** i fer-les reutilitzables en altres rutines.
+Requests such as "open Firefox", "open mail" or "maximize the window" can select and invoke an existing command, operation or script. The goal is not to compete with comprehensive macro tools such as VoiceMacro, but **to connect flexible expressions with existing actions** and make them available to routines.
 
-### 5.13. Conversa breu i resposta adaptada a recursos
+### 5.13. Short conversation on limited resources
 
-El propietari pot parlar informalment amb l'assistent i rebre respostes curtes i coherents dins de les capacitats locals. L'assistent pot rebutjar preguntes que no pot resoldre. Quan els recursos no permetin generar text, pot continuar funcionant amb **respostes prèviament preparades**, recuperades o seleccionades per correspondència; rutines independents podrien preparar variants personalitzades en moments de menys càrrega.
+The owner chats informally and receives brief coherent replies within local capabilities. Unanswerable questions can be declined. If resources do not support generation, the assistant can use **prepared, retrieved or selected short responses**. Independent routines might prepare personalized alternatives at less resource-sensitive times.
 
-### 5.14. Experiments accessibles a l'usuari
+### 5.14. Accessible experiments
 
-Les capacitats en desenvolupament poden exposar-se com a eines lúdiques o experimentals: **escollir entre opcions, generar text lliure, provar variants conversacionals o explorar una operació computacional directament**. Han de distingir-se de les funcionalitats ordinàries per no crear expectatives de fiabilitat no demostrades.
+Developing capabilities may be exposed as playful or experimental functionality: choosing among alternatives, free-text generation, testing conversational variants or directly invoking a computational operation. They remain distinguishable from reliably established functions.
 
-### 5.15. Supervisió, intervenció i correcció
+### 5.15. Inspection and correction
 
-El propietari pot consultar rutines en curs o acabades, paràmetres, dades, fitxers intermedis i artefactes; també pot aportar-ne o editar-ne directament. Una mateixa informació **ha de poder intervenir en el sistema tant si l'ha introduïda una persona com si l'ha aportada una rutina**, d'acord amb el significat i les condicions de la funcionalitat.
+The owner can inspect ongoing and completed routines, parameters, data, intermediate files and artifacts, and can contribute or edit them. **The same information can participate in functionality whether supplied by the owner or produced by a routine**, subject to that functionality's actual requirements.
 
-### 5.16. Preferències derivades de l'experiència
+### 5.16. Experience-derived preferences
 
-Les associacions correctes, els errors i les correccions poden registrar-se. Si hi ha diverses rutines o implementacions aptes per a una tasca semblant, el sistema podria preferir progressivament les que han funcionat millor en situacions comparables. És **adaptació basada en evidència d'ús**, amb dades i mecanismes convencionals quan siguin suficients, no entrenament obligatori ni una garantia d'aprenentatge automàtic.
+Correct associations, mistakes and corrections may be retained. If several routines or implementations can serve a similar task, previously successful choices may progressively be preferred in comparable conditions. This is **usage-evidence-based adaptation**, using ordinary data and software where sufficient, not compulsory training or guaranteed automatic learning.
 
-## 6. Quina utilitat s'espera de les computacions modestes
+## 6. Useful contributions from modest computation
 
-| Necessitat | Contribució mínima que ja pot ser útil |
+| Need | Sufficient bounded contribution |
 |---|---|
-| Desar una selecció | Associar-la amb una destinació probable o demanar-la |
-| Recuperar informació | Trobar una entrada guardada i mostrar-la, sense inventar |
-| Executar una ordre | Escollir entre operacions conegudes |
-| Gestionar una carpeta | Enumerar fitxers i descriure cadascun amb una frase |
-| Revisar una frase | Assenyalar un possible terme anòmal |
-| Emplenar un camp | Relacionar la pregunta amb una dada existent |
-| Crear un nom | Proposar una opció acceptable ràpidament |
-| Respondre amb pocs recursos | Recuperar o seleccionar una resposta curta preparada |
+| Save a selection | Associate with a likely destination or ask for one |
+| Retrieve information | Find and show a stored entry without invention |
+| Execute a command | Select among known operations |
+| Manage a folder | List files and provide one sentence per file |
+| Review a phrase | Flag a potentially unusual word |
+| Complete a form field | Associate its meaning with existing information |
+| Suggest a name | Quickly offer an acceptable option |
+| Reply on limited hardware | Retrieve or select a prepared short answer |
 
-Aquest llindar de valor **no exigeix qualitat de model de frontera**. La utilitat es valora pel resultat concret que rep el propietari, el cost i la possibilitat de continuar treballant, no per la semblança del sistema amb una intel·ligència humana.
+Utility depends on the concrete result, cost and continuity for the owner, **not on frontier-model quality or resemblance to human intelligence**.
 
-## 7. Límits i expectatives
+## 7. Boundaries and expectations
 
-- **No és un coneixedor universal.** Les respostes basades en informació personal han d'utilitzar les fonts existents; les interaccions especulatives s'han de distingir.
-- **No és un editor documental ni un motor de macros exhaustiu.** Pot reutilitzar eines convencionals per donar accés pràctic a accions existents.
-- **La qualitat és gradual i variable.** Una funció de suggeriment o d'organització pot ser útil encara que sigui imperfecta; les funcionalitats amb conseqüències diferents poden requerir tractaments diferents.
-- **La manca d'inferència no ha de paralitzar el producte.** L'accés a registres, regles, llistes, comandes conegudes i interfícies continua tenint valor.
-- **Les activitats autònomes són un objectiu a desenvolupar amb prudència.** Els exemples indiquen l'experiència desitjada, no en certifiquen encara la viabilitat.
-- **Les diferents fonts de context no són universals.** Accedir a seleccions, pestanyes o controls de terceres aplicacions pot dependre del sistema i de les integracions disponibles.
+- **Not universal knowledge.** Personal-information answers should use existing sources; speculation should be distinguishable.
+- **Not a complete document editor or macro engine.** Conventional tools can be reused.
+- **Quality varies.** Imperfect suggestions may still help, with behavior appropriate to their consequences.
+- **Missing inference should not disable ordinary functionality.** Lists, records, rules, commands and interfaces remain usable.
+- **Autonomous activity is a developing product objective**, not a demonstrated capability simply because a scenario describes it.
+- **Context access is platform-dependent.** Selections, tabs and third-party controls may not be universally accessible.
 
-## 8. Relació amb el TFG i decisió del primer MVP
+## 8. TFG scope and candidate first increments
 
-La definició anterior descriu **el producte complet que es vol explorar progressivament**, no el treball que s'ha d'implementar íntegrament durant el TFG.
+The product vision exceeds the bounded proof of concept. PAC1 proposed a local-inference contribution combined with conventional functionality, an inspectable persistent result and comparison with a simpler direct solution; its technical path was provisional and does not fix the eventual architecture.
 
-El PAC1 compromet una **prova de concepte funcional i acotada**: una necessitat realista, una contribució local identificable d'inferència, una contribució diferenciada de programari convencional, un resultat útil i persistent sota control del propietari, i una comparació amb una resolució local més directa. La prova de concepte no requereix completar totes les funcionalitats ni demostrar autonomia general.
+Two illustrative candidate increments are **contextual capture and grounded retrieval** and **managed folders with incremental file indexing**. Neither is approved as the MVP here. Selection requires considering usefulness, feasibility, measurable computational contribution and TFG resources.
 
-A partir dels exemples hi ha, entre d'altres, dos candidats concrets a examinar: **captura contextual i recuperació fonamentada** i **carpetes gestionades amb indexació incremental de fitxers**. Cap dels dos queda aprovat com a MVP per aquest document. La decisió ha de basar-se en utilitat, viabilitat, contribució computacional mesurable i esforç compatible amb el TFG.
+## 9. Established and open scope
 
-## 9. Estat de les decisions
+**Established product direction:** Local-first owner-controlled assistant; discoverable operations and portable editable routines; shared persistent information; bidirectional interaction; resident presence; possible autonomy and progressive adaptation; utility from modest computation without a generalist-LLM dependency.
 
-**Establert com a visió del producte:** assistent local-first i governat pel propietari; composició d'operacions i rutines; informació persistent reutilitzable; interacció en dues direccions; disponibilitat resident; possibilitat de comportament autònom i adaptació progressiva; aprofitament de computacions modestes sense fer-les responsables de tot el sistema.
+**Illustrative only:** The sixteen scenarios, particular third-party integrations and possible advanced personalization.
 
-**Recollit com a ideari funcional, no com a compromís:** els setze casos d'ús de l'apartat 5, les formes concretes d'integració amb aplicacions externes i els mecanismes de personalització i aprenentatge.
-
-**Pendent:** prioritzar funcionalitats, seleccionar el primer MVP, concretar-ne el recorregut d'ús i les proves, i derivar o revisar els components arquitectònics segons les necessitats reals. No es fixa aquí cap stack, esquema universal de dades, mecanisme d'IPC, motor d'agents ni jerarquia de serveis.
+**Open engineering choices:** First implemented functionality, technology stack, data models, local IPC, concrete inference and execution mechanisms. No universal schema, special agent engine, bespoke security hierarchy, plugin system or service hierarchy is established here.
