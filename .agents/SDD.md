@@ -1,94 +1,99 @@
-# escorIA — Spec-driven development (SDD)
+# escorIA — Specification-driven implementation
 
-**Status:** Working approach for engineer review.  
-**Application scope:** [MVP.md](MVP.md).  
-**Accepted references:** [NORTHSTAR.md](../NORTHSTAR.md), [PRODUCT.md](../documentation/PRODUCT.md), [ARCHITECTURE.md](../documentation/ARCHITECTURE.md).
+**Status:** Working SDD approach, for engineer review with [MVP.md](MVP.md).  
+**Established references:** [NORTHSTAR](../NORTHSTAR.md), [PRODUCT](../documentation/PRODUCT.md), [ARCHITECTURE](../documentation/ARCHITECTURE.md).
 
-## 1. Purpose
+## 1. Why SDD here
 
-SDD ensures that independent AI contributors build **one coherent escorIA application**, following agreed behavior and interfaces instead of inventing their own product, architectural abstractions or unnecessary infrastructure.
+Several AI sessions may implement escorIA independently. They need one agreed target and compatible interfaces instead of making their own assumptions about the assistant.
 
-The application, not an Operation catalogue or an academic demonstration, is the unit of delivery. Specifications should enable implementation and verification, not become a parallel software-management framework.
+SDD means **accepted behavior → necessary design decisions and interfaces → verifiable contracts → implementation and tests**. It does not mean a new agent framework, a catalogue of mandatory primitive Operations, or engineering work devoted to producing specifications instead of software.
 
-## 2. Existing definitions are the starting point
+The [MVP specification](MVP.md) establishes a proposed **application** to deliver. Its owner-visible behaviors—not illustrative technical verbs—are the starting point for implementation.
 
-PRODUCT.md establishes the assistant's intended behavior and examples. ARCHITECTURE.md establishes the two-process system, local IPC, shared information, Operation/Routine model, interaction and computational contributions. NORTHSTAR.md states the development priorities. These references remain authoritative until the engineer accepts a change.
+## 2. Requirements and authority
 
-The working MVP identifies how those parts are combined into the first usable application. It is not yet an approved implementation requirement. The exploratory examples and PAC1 research hypotheses do not override accepted definitions or guarantee semantic reliability.
+The authoritative established references are:
 
-Maintain a distinction between **established design**, **proposed MVP behavior**, **accepted implementation decisions**, and **implemented/verified results**. Do not claim code exists because a description has been committed or an unrelated CI workflow passed.
+- **PRODUCT.md:** intended functionality and owner experience; examples are illustrative.
+- **ARCHITECTURE.md:** the resident core/frontend boundary and Operation, Routine, information, interaction and computation relationships.
+- **NORTHSTAR.md:** delivery priorities, model uncertainty and owner sovereignty.
 
-## 3. Specify application behavior first
+MVP.md is a first-release proposal until accepted by the engineer. An implementation decision becomes binding only after it is selected for that implementation. PAC1 records academic hypotheses, not demonstrated semantic competence or a compulsory software design.
 
-For the owner-facing assistant, specify the actual exchange: available context, what the owner requests, how the assistant responds, which established functionality it invokes when applicable, what it shows when the request cannot be resolved, and any persistent information involved.
+A collaborator distinguishes these states: **established**, **proposed**, **accepted for implementation**, and **implemented and verified**. Committing a Markdown draft is not approval; running CI for documents is not product verification.
 
-For the dashboard, specify how the owner can inspect, edit and directly invoke **the same** functionality, including saved Routines and pertinent information. It is not a second feature implementation.
+## 3. Close the MVP before designing its tests
 
-For the resident core/frontend, specify the processes' communication, ongoing state, owner-directed interactions and reconnection behavior.
+The first decision is whether the **whole first-release behavior** in MVP.md is correct: ordinary assistant use, advanced dashboard, retained information, computer functionality, owner-editable Routines, continuing interaction and appropriate computation. The engineer can change scope or priorities without rewriting established architectural relationships.
 
-For routines, specify how the owner creates, edits, persists and invokes compositions of Operations, including nested Routines and passing results between constituent invocations. Keep persistent composition separate from Operation references supplied to a particular call.
+Once those behaviors are accepted, specify their **observable contracts**. For an owner request, record:
 
-For information, specify the data actually retained and shared for the relevant behavior. Ordinary files remain ordinary files. Choose representations according to use; do not require one global schema or semantic-memory system.
+1. What context or input the application has.
+2. What the application does with that input, including access to existing functionality.
+3. What the owner sees or can inspect.
+4. What information or continuing work is changed.
+5. What occurs when the relevant functionality or computation cannot complete.
 
-For local computation, specify the bounded contribution used in the real functionality, what its implementation returns and how its limitations are observed. **Semantic correctness is evaluated, not assumed.**
+Specify an end-to-end outcome from the owner's perspective. Do not start by inventing Operation categories, deciding a minimum count of primitives, or selecting a random one-scenario demonstration. It is legitimate for multiple owner outcomes to reuse one Operation or Routine.
 
-These descriptions concern distinct relationships within **one application**. They do not define families of Operations, product feature silos or separate services.
+**Only after behavior is explicit** should executable acceptance cases be written. Those cases check the agreed behavior, not assumptions supplied by an AI coding agent.
 
-## 4. Elementary functions are not a blocking specification exercise
+## 4. Make the shared contracts concrete
 
-Opening or reading a file, invoking an installed command, retrieving a stored value, choosing between available alternatives and running a short inference are examples of **simple indivisible callable functionality** already discussed in the accepted architecture.
+Before agents implement two sides of a boundary, settle the contract they will share. These are **interfaces**, not mandatory software modules.
 
-An exposed function is an Operation, whatever technique it uses. A Routine composes Operations. Owner interactions can be requested by this functionality, but are not the same as a filesystem action or computational evaluation.
+**Core/frontend:** the selected platforms and process start/reconnect behavior; the bidirectional local IPC transport and message exchanges required for owner requests, results, core-initiated interactions and reconnection. Frontend code presents the information; core code retains application functionality.
 
-**Do not turn these elementary examples into a product backlog, mandatory inventory, separate architectural categories or a precondition for specifying the MVP.** Implement the needed elementary functions and give each an ordinary callable contract and a direct test when the corresponding application behavior is developed.
+**Invocable functionality:** how an exposed Operation is called, supplied arguments, returns a result and is discoverable for direct UI access and composition. Each actual function defines its own meaningful outcomes, including absence and failure. The callable interface must not classify functions by whether they touch files, consult a model or prompt a person.
 
-A new Operation becomes available to the dashboard, assistant and Routines using the established shared invocation mechanisms. That extensibility is what matters; the number or grouping of primitives is not a release-level success metric.
+**Routine definitions:** the portable persistent representation of constituent Operation references, nested Routines, arguments, results and any selected control flow; how the dashboard creates and changes it; how the core loads and executes it. Passing an Operation reference as a call argument remains different from including it in a Routine definition.
 
-## 5. Contracts AI collaborators need
+**Retained information:** storage and access appropriate to the agreed owner behavior and persistent Routine/activity data. Existing filesystem files remain ordinary files. Do not invent a universal semantic memory or a second storage subsystem for dashboard-only use.
 
-Before parallel code changes cross a shared boundary, decide the specific interface used by those changes:
+**Owner interaction:** the exchanges required to display results, present a question or choice and return the response to an activity. Continuation semantics must be sufficient for the chosen behavior, without presupposing a generalized scheduler.
 
-| Contract | Concrete information needed |
-|---|---|
-| Core/frontend startup | Runtime technologies, process lifetime, initial platform and launch path |
-| Local IPC | Owner request/result, core-initiated message, correlation and reconnection where applicable |
-| Operation invocation | How an exposed callable function receives its arguments, returns its result and is discovered for direct use/composition |
-| Routine definition/execution | Portable representation of constituent Operations, nested Routines, arguments, result use, persistence and editing |
-| Retained information | The actual records or files kept by the selected application behavior, with suitable storage access |
-| Owner interaction | How a running activity sends a question, choice, result or notification and receives a response |
-| Assistant behavior | Which shared functionality is reached and how the result is presented; how unresolved requests and ordinary conversation behave |
-| Local computation | Implementation and input/output for the useful bounded contribution actually integrated |
+**Computation:** the bounded task, actual local implementation and the input/result consumed by a function. The implementation may be an algorithm or model; correctness and usefulness are measured on real data, not presumed from output format.
 
-These are **interfaces and choices**, not proposals for eight services or subsystems. A single codebase may satisfy several contracts. The accepted architecture does not prescribe a particular language, frontend toolkit, transport or serialization.
+The core runtime, frontend toolkit, storage representation, IPC and inference integration have **not** yet been chosen. Select them against the application's actual needs and hardware constraints, recording decisions once so independent contributors cannot choose incompatible alternatives.
 
-An individual Operation contract needs its inputs, results and operation-specific unsuccessful/unavailable behavior. Do not invent universal result wrappers, retries, confidence gates, permission hierarchies or provider frameworks without a real requirement.
+A straightforward elementary function can receive an ordinary contract and unit test during implementation. It does not need a product feature document or an approval cycle merely because it is callable.
 
-## 6. Implementation and verification
+## 5. Implement a complete application, incrementally
 
-Implement the shared running application incrementally: core and frontend communicate; assistant and dashboard work against that core; real useful functionality becomes callable; owner-editable Routines combine it; information and activities persist appropriately; computational contributions are added where they help.
+Use coherent integrated increments of the **same application**, rather than separate scenario-specific prototypes.
 
-For each increment, verify:
+A sensible dependency order is:
 
-1. **Behavior:** the owner can perform the specified real action and see the actual result in the assistant or dashboard.
-2. **Integration:** the action uses shared core functionality and remains usable by other Operations or Routines where applicable.
-3. **State:** relevant information and definitions remain accessible as specified, including across reconnection/restart when required.
-4. **Failures:** unresolved requests, unavailable computations and operation-specific failures do not masquerade as success.
-5. **Regression:** a new behavior does not break existing owner functionality.
+1. Settle the MVP behavior in [MVP.md](MVP.md).
+2. Decide the initial technology and shared interfaces required to run the resident core and frontend.
+3. Establish a genuinely running assistant/dashboard connected to that core; expose and invoke real functionality.
+4. Add the retained information, composition and owner-interaction behavior specified for the MVP, reusing the same invocation mechanism.
+5. Integrate bounded local computation in real functionality and evaluate what it contributes.
+6. Complete the specified user-facing behaviors, measure limitations and verify them end to end.
 
-Tests of elementary functions support these checks but cannot substitute for a running assistant. For model experiments, record actual inputs, outputs and runtime properties and evaluate semantic accuracy separately from software correctness.
+This describes dependencies, not separate mandatory PRs, agents or subsystems. Independent implementation can proceed in parallel once its common contracts are accepted. Nothing here demands sophisticated concurrency or full implementation of the future escorIA product.
 
-## 7. Working with multiple AI sessions
+## 6. Verification follows specification
 
-An authorized implementation task states the accepted behavior or interface to deliver, the files/branch involved, and the test demonstrating success. A worker does not reopen the product design or derive new requirements from its preferred framework.
+After agreeing on behavior, verification should cover:
 
-The active PR and its commits/checks are the collaboration record, following [AGENTS.md](../AGENTS.md). Workers report what changed and what was verified. An unresolved interface decision is raised only if it materially blocks that work. The engineer accepts implementation decisions and final integration.
+- **Owner result:** actual UI interaction produces the specified useful outcome, not a simulated success or console-only demo.
+- **Shared behavior:** assistant, dashboard and Routines invoke the same functionality, rather than independently reproducing it.
+- **Persistence and continuation:** the specific information or activity survives disconnect or restart when required by its contract.
+- **Function behavior:** Operations return their declared results for representative inputs, including their operation-specific inability to complete.
+- **Model uncertainty:** factual correctness is evaluated separately from whether the application invoked inference correctly. Incorrect model contributions must not be silently counted as successful semantic decisions.
 
-If an agent introduces a new Operation family, treats conversational input as a Routine type, creates a separate backend for the dashboard, assumes perfect model interpretation or treats one illustrative example as the whole MVP, the work deviates from the accepted architecture and must be corrected before integration.
+The specification is not itself test evidence. Tests and results belong to the code changes that implement the agreed contracts.
 
-## 8. Remaining work and next handoff
+## 7. AI development handoffs
 
-The product and architecture are already defined; the MVP scope remains a reviewable proposal. The next engineering work is to settle the **small number of shared technology/interface choices** necessary to begin the actual two-process application, then implement and verify integrated owner-facing behavior.
+An AI implementation task identifies the **accepted behavior and relevant interface**, the actual files and branch it owns, the completion condition and the checks to run. Read only the necessary established references and current contracts. Follow the existing PR/branch coordination in [AGENTS.md](../AGENTS.md); do not create duplicate project-state documents or another orchestration process.
 
-This does **not** depend on defining a complete catalogue of basic operations, implementing every product example, selecting an arbitrary single-path MVP or constructing an orchestration framework. Elementary operations are introduced naturally as the running application's behavior requires them.
+When implementation reveals a genuine missing decision, identify the smallest decision that affects the agreed behavior or interface. Do not expand that into a new architectural taxonomy, a generalized recovery scheme, a redesign of the MVP or a speculative product requirement.
 
-A worker can proceed once its behavior and relevant interfaces are accepted. Claims of implementation require source code and executable evidence, not only specification updates.
+A contribution is complete only when its code is present, integrated and verified. Document proposals as proposals, and report failures accurately.
+
+## 8. Immediate handoff
+
+Review the **actual application behavior** in MVP.md. Correct it if needed, then accept it as the target for implementation. Next, settle the common technology and IPC/Routine interface decisions necessary to begin the running application. **Do not postpone this behind an arbitrary operation inventory or preemptively write tests for an undefined MVP.**
