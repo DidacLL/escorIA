@@ -1,177 +1,86 @@
 # escorIA — First usable release (MVP scope)
 
-**Status:** Working specification for engineer review; not an approved implementation baseline.  
-**Purpose:** Fix the scope of the first usable escorIA application before AI-assisted implementation.  
-**Companion:** [SDD.md](SDD.md) describes how to turn this scope into implementable contracts and acceptance tests.
+**Status:** Working proposal awaiting engineer approval; not an implementation baseline.
+**References:** [Product](../documentation/PRODUCT.md), [Architecture](../documentation/ARCHITECTURE.md), [NorthStar](../NORTHSTAR.md), [SDD](SDD.md).
 
-## 1. Definition of the release
+## Purpose and boundary
 
-The MVP is **a usable, incrementally extensible local personal assistant**, not an isolated demonstration of one scenario and not an attempt to finish every future escorIA capability.
+The MVP is the **first usable version of the escorIA assistant**, not a stand-alone demonstration of file indexing, capture, model inference or another isolated scenario. It exercises the shared architecture through multiple practical uses. An additional capability should normally be provided by adding or composing functionality, not by creating a separate application path.
 
-The owner should be able to use escorIA for several everyday functions, inspect and manage those same functions, combine them into reusable activities, and continue working with retained information. The common infrastructure makes additional functions inexpensive to add: small operations can be invoked directly or composed into routines; the assistant presents their owner-facing behavior.
+The product definition is the source of intended experiences; the architecture is the source of system relationships. The sixteen examples in PRODUCT.md are exploratory, **not a mandatory MVP backlog**. PAC1 records academic research questions and provisional plans; it does not establish reliable semantic inference or replace either engineering reference.
 
-**Release-level outcome:** A person can install/start the application, use the assistant for ordinary interactions and practical computer tasks, open an advanced dashboard to manage the same state and functionality, create a reusable routine without editing application code, and resume after an application or frontend restart.
+## What is being delivered
 
-A working assistant is the product. A file operation, command, routine, model inference or conversation input is only one contribution to the owner-visible result.
+### Resident application
 
-### Source of authority
+The **core** is a resident process that owns invocable functionality, retained information and ongoing activity. The **frontend** is a separate process that communicates with it over bidirectional local IPC. Closing or restarting the frontend does not stop the core; reopening it restores access to the current information and activity.
 
-- [NORTHSTAR.md](../NORTHSTAR.md): principles and product direction.
-- [PRODUCT.md](../documentation/PRODUCT.md): accepted functional definition, including interaction, owner sovereignty and illustrative use cases.
-- [ARCHITECTURE.md](../documentation/ARCHITECTURE.md): accepted system relationships, including core/frontend, Operation/Routine, persistence and computation.
-- [PRODUCT-EXPLORATION.md](PRODUCT-EXPLORATION.md): design context; examples are non-normative.
-- The PAC documents describe academic commitments and research hypotheses, **not verified model reliability or an authoritative software MVP**.
+The frontend presents two views of the **same underlying application**:
 
-This document selects a **proposed first-release subset**. It does not supersede accepted definitions. The engineer must accept this scope before its proposed items become implementation requirements.
+- **Assistant UI:** ordinary interaction, including short conversation, owner requests, direct access to known functionality, results, questions, suggestions and notifications. Its job is to present a useful assistant experience, not a list of internal operations.
+- **Advanced dashboard:** discover, invoke, inspect and manage available operations, routines, information, activity and settings. The owner can edit and compose routines here without writing code.
 
-## 2. Keep the domains distinct
+Natural-language interaction is part of the **owner's experience**. When a request calls for action it may result in an invocation of existing functionality; when it calls for conversation, conversational expression is useful on its own. Natural-language requests are not a kind of Routine and do not define a second implementation of business functionality.
 
-| Domain | What it defines | What it is not |
-|---|---|---|
-| **Owner experience** | What the owner can ask, do, inspect and accomplish with the assistant | A separate implementation for every utterance or scenario |
-| **Presentation** | Companion/assistant UI and advanced dashboard as views onto the same functionality | A business-function catalogue |
-| **Resident runtime** | Core process, local IPC, activity and invocation continuity | An agent supervisor or universal scheduler |
-| **Functional model** | Reusable Operations, their contracts and composable Routines | A predefined list of intelligent verbs |
-| **Information** | Ordinary files and retained data shared by operations, routines and owner | A compulsory semantic-memory model |
-| **Computation** | Algorithms or models that supply bounded contributions to operations | The application authority or the complete assistant |
-| **Execution triggers** | Requests, UI actions, other routines or established conditions | A requirement for unrestricted autonomy |
+Other access channels mentioned in PRODUCT.md (voice, shortcuts, context menus) can reuse the same functionality when implemented. Listing them in the product vision does not make every channel compulsory in the first release.
 
-**Natural-language requests belong to the owner experience.** They may lead to routine or operation invocation and may use bounded interpretation, but are not a peer feature alongside Routines. Similarly, a dashboard is a way to expose and manage functionality, not another implementation of that functionality.
+### Invocable functionality and composition
 
-## 3. Owner-facing MVP experience
+An `Operation` is **any exposed invocable functionality**, implemented by whatever ordinary software, algorithm, OS facility, script or model fits its contract. The contract belongs to that operation: its inputs, results and how it handles absence, failure and continuation. Internal helper functions are not automatically exposed.
 
-### UX-01 — Assistant / ordinary interface
+A `Routine` **is an Operation** with a portable, persistent, inspectable and owner-editable composition of constituent Operations, including other Routines. Composition is a structural relationship. Passing an Operation reference to another Operation for one invocation is not the same thing as making it a constituent of the receiving Operation.
 
-A usable assistant frontend presents natural exchanges and results from the core. It should:
+This is **one functional model, without operation families or special classes based on technique**. For clarity:
 
-- Accept ordinary text requests and allow a practical direct way to select known functionality when interpretation is unsuitable.
-- Present short conversational contributions in their own right, not only command-parsing responses.
-- Display operation and routine results, useful stored information, notices, suggestions and owner-directed questions.
-- Support follow-up interactions where the active activity or available context makes them meaningful; state when a request cannot be resolved rather than inventing a completed action.
-- Provide access to several actual functions without requiring the user to understand the operation graph or open the advanced dashboard.
+- Moving a file can be an Operation. It is not an owner interaction merely because an owner initiated it through the UI.
+- Retrieving a value is functionality: it may read an ordinary file, record or other suitable store. It does not justify a second "retained-items operation" family separate from "file operations".
+- Semantic evaluation can be an Operation if exposed for invocation, or an internal calculation within another Operation. Using a model does not create a separate "computational Operation" category.
+- Asking the owner a question is an **interaction** between the application and the owner, rendered by the frontend. An Operation or Routine can initiate that exchange and use the reply. The interaction is not the same as moving a file or evaluating a phrase, although each may be part of the same Routine.
 
-An accessible lightweight companion is the intended presentation. Floating/overlay behavior, voice, shortcuts, context menus and OS-specific integration are further interface choices, not prerequisites for the first build solely because they are listed as possible channels in PRODUCT.md.
+The owner can invoke and inspect the same underlying functionality available to autonomous activity. A direct dashboard action, an assistant request and a Routine do not need duplicate implementations.
 
-**Acceptance UX-01:** The owner uses the same running assistant to retain and retrieve personal material, launch an available action and invoke a saved routine. The results are visible without editing configuration or using a terminal.
+### Information and ongoing work
 
-### UX-02 — Advanced dashboard
+Ordinary owner-managed files and other retained information remain available across calls. Operations and Routines may share information without invoking one another. The owner can inspect and modify applicable data and routine definitions through the UI. No global semantic store or compulsory data hierarchy is assumed.
 
-A second view exposes what the assistant can use and change:
+Operations may be initiated directly, from another Routine or by an established condition. An activity may need an answer from the owner or may defer a computation; this does not justify a universal scheduler, concurrency manager, retry policy or authorization layer. Only behavior required by actual operations belongs in the implementation.
 
-- Browse the available operations and routines, inspect their inputs and invoke them directly.
-- Create, edit, inspect, save and execute a routine through ordinary UI controls.
-- Browse and edit retained information that the core uses.
-- Inspect activity state, results and relevant intermediate information.
-- Manage relevant settings, available computational implementations and diagnostics as implemented.
+### Computation
 
-The dashboard and assistant view **share the same core, invocation paths and information**. The dashboard is not a separate business backend.
+Computation is **how functionality is implemented or assisted**, not another product feature category. Conventional algorithms and local inference can contribute bounded results; the receiving Operation determines how to use them. An incorrect but well-formatted model result remains incorrect. Unavailable inference does not disable unrelated ordinary functionality.
 
-**Acceptance UX-02:** A routine defined and saved in the dashboard appears as invocable functionality in the assistant. Information created through either view is visible and editable through the other where that information is exposed.
+The TFG can integrate and measure local inference without turning its speculative semantic reliability into the acceptance criterion for basic software behavior.
 
-## 4. Runtime and functional foundation
+## Practical first-release coverage — selection pending
 
-### CORE-01 — Resident process and IPC
+The first release needs enough **actual, independent useful functionality** to behave as an assistant rather than a single scenario. Candidate owner experiences already described in PRODUCT.md include invoking known computer actions, capturing/retrieving owner information, retaining lists, working with existing files, and reusing composed activities. These are examples for choosing coverage, **not a set of invented operation families or five mandatory applications**.
 
-The accepted architecture requires two processes: a resident **core** responsible for functionality and continuity, and a **frontend** responsible for presentation. Communication is bidirectional and local. Restarting or closing the frontend does not terminate the core or erase retained state.
+Choose the actual initial functionality from these established use cases according to its usefulness and composability. Then specify the exposed Operations from the concrete behavior, **without deciding their types by storage medium, UI channel or computational technique**. An ordinary `readFile` or `execute` operation may unlock many useful activities, but it does not impose a plugin framework.
 
-**Acceptance CORE-01:** Close and reopen the frontend; reconnect to the existing core, inspect previously saved data and invoke an operation. A completed or continuing activity exposes its current state on reconnection.
+The exact initial capability selection and operation signatures are **not yet approved**. AI workers must not silently fill the gap by inventing a taxonomy, feature backlog or platform stack.
 
-### CORE-02 — Shared invocation
+## MVP acceptance — application-level evidence
 
-Owner UI actions, assistant requests, routines and established triggers ultimately invoke the **same underlying Operation**. The core makes available functions discoverable through ordinary software.
+These are proposed acceptance conditions, subject to engineer review. They describe observable properties of the **running application**, not isolated demonstrations or fixed operation categories.
 
-**Acceptance CORE-02:** A basic operation performs equivalent work for equivalent arguments when invoked from the dashboard and from a routine; the assistant can invoke that same operation through an appropriate owner-facing interaction.
-
-### FUNC-01 — Elementary Operation
-
-An `Operation` is an exposed, independently invocable piece of functionality. It can use ordinary code, the OS, scripts, algorithms or a computational implementation. Every operation owns its input/result and failure/unavailability behavior. Internal helper functions are not automatically exposed.
-
-The MVP begins with **small useful operations**, not specialized monolithic features. Implemented operations must be discoverable for UI access and composition. How discovery works is an implementation choice, not an excuse to introduce a new plugin or provider hierarchy.
-
-### FUNC-02 — Routine composition
-
-A `Routine` **is an Operation** whose persistent definition consists of other Operations (including Routines). Its definition is inspectable, portable and owner-editable without writing new application code. It specifies how constituent calls and their inputs/results are used.
-
-A reference to an Operation supplied as a temporary argument is **not** structural membership in the receiving Operation. Conditional selection can be an ordinary Operation receiving candidate Operations as arguments. Do not invent a separate "composite operation" category or require a universal retry/error wrapper.
-
-**Acceptance FUNC-02:** In the dashboard the owner creates a multi-step routine using available operations, saves it, invokes it from both interfaces, edits it and executes the changed version. Restarting the application preserves the definition. A saved routine can include another routine.
-
-### FUNC-03 — Incremental functional extension
-
-The first release must allow **another small Operation to be added** without redesigning the core, the dashboard or the assistant. Once available, it can be invoked directly and used in a routine.
-
-**Acceptance FUNC-03:** An additional ordinary Operation implemented after the first build can be discovered and used through existing invocation/inspection/composition facilities. This test does not require runtime hot-loading or a plugin framework.
-
-### DATA-01 — Shared retained information
-
-The owner and operations work with the same persistent information. It includes user records and routine definitions, and may include activity data, settings, aliases and results as needed. Ordinary files remain ordinary owner-controlled files; information is not automatically imported into a global knowledge store.
-
-**Acceptance DATA-01:** Create and edit a retained item, retrieve it from a different interaction or routine, stop and restart the application, and recover the accepted content and routine definitions.
-
-### ACT-01 — Continuing work and owner interactions
-
-A routine may be invoked by the owner, another operation or an established condition. Operations can ask, offer choices or notify the owner through the frontend. Work that needs an owner answer can retain the relevant continuation while unrelated direct work remains usable.
-
-**Acceptance ACT-01:** An activity can present a question or choice, receive the answer through the frontend and continue accordingly. The owner can inspect pending or completed activity. This does not prescribe a general-purpose concurrent-workflow platform.
-
-### COMP-01 — Bounded computation
-
-An Operation may request a contribution such as selecting among known alternatives, making an association, extracting a value, producing a short expression or revising text. Implementations can be conventional code or local models.
-
-**Inference reliability is unknown and must be measured, not assumed.** A syntactically valid model output can still be wrong. Operations decide how to treat their results; no global confidence threshold, approval gate or success envelope follows from using AI.
-
-**Acceptance COMP-01:** At least one local bounded computational Operation runs offline with inspectable input/output and records failures or unresolved results as appropriate. With that implementation unavailable, all unrelated conventional operations and routines remain functional. Semantic accuracy is an experimental measurement, not a precondition for the application's basic operation.
-
-## 5. Initial elementary operation repertoire — proposed
-
-The categories below are a **candidate smallest useful repertoire**, not seven extra software modules. Their final signatures and explicit coverage are to be fixed in the operation contracts; do not expand them into whole dedicated applications.
-
-| Family | Useful initial operations | Owner-visible value |
-|---|---|---|
-| **Files and paths** | Resolve/inspect a selected path, list directory entries, read a supported file, write a chosen file, open a file/folder through the OS | Work with existing materials without importing a private filesystem |
-| **Computer actions** | Invoke a chosen executable or established command with arguments; access relevant time/system information | Carry out practical PC actions |
-| **Retained items** | Create, retrieve, update, list and delete simple records such as text, lists and references | Keep and recover personal information |
-| **Interaction** | Present a result, ask for text/choice/confirmation, issue a notification | Exchange information with the owner during a routine |
-| **Composition/control** | Invoke an Operation, supply results to a later call, choose conditionally and repeat when the task needs it | Construct reusable behaviors from elementary functions |
-| **Activity** | Start/inspect an established activity and retain necessary continuation information | Resume work without permanent chat context |
-| **Computation** | Invoke a bounded local contribution and expose its actual result | Add assistance without making ordinary functionality model-dependent |
-
-Example owner-facing behaviors drawing on the same repertoire (not separately hardcoded apps):
-
-1. Store a short note/reference, retrieve it later and edit it through the dashboard.
-2. Maintain a list and retrieve or modify entries through direct controls or an available assistant request.
-3. Open a selected application or folder using an existing OS operation.
-4. Build a routine that obtains an item, asks the owner a choice and acts on the selected branch; reuse it without new code.
-5. Invoke bounded interpretation or a short text contribution as part of an existing operation, while handling unavailable or incorrect inference honestly.
-
-These are **examples of integrated coverage**. A managed-folder index, broad form automation, multi-application desktop control, sophisticated scheduling, universal voice integration and automatic routine invention are not necessary to define the first usable release.
-
-## 6. Acceptance evidence for a usable MVP
-
-A completed first release needs **all** of these independently verifiable results:
-
-| ID | Evidence required |
+| ID | Evidence |
 |---|---|
-| E2E-01 | Assistant view runs and gives usable interactions for at least two different practical functions plus a saved routine |
-| E2E-02 | Dashboard exposes the same available functions and retained data; user can invoke, inspect and change them as appropriate |
-| E2E-03 | Core lives independently of frontend; frontend reconnection works over local bidirectional IPC |
-| E2E-04 | Owner creates, edits, persists and invokes a Routine composed from available Operations, including a nested Routine |
-| E2E-05 | Owner-managed information survives application restart and can be accessed by different Operations |
-| E2E-06 | Ordinary OS/file functionality runs by direct invocation without interpretation or inference |
-| E2E-07 | A routine can request an owner interaction, receive the answer and continue; the result is inspectable |
-| E2E-08 | A bounded local computation runs without external services, exposes its real output and can fail without disabling unrelated functionality |
-| E2E-09 | A new elementary Operation can join the existing discovery, direct invocation and routine composition paths without rewriting the architecture |
+| MVP-01 | A running assistant UI exposes several genuinely useful behaviors through the shared core; at least one is also invocable directly without semantic interpretation. |
+| MVP-02 | The advanced dashboard can inspect and invoke the same available functionality and manage its applicable information and definitions. |
+| MVP-03 | The resident core remains active when the frontend closes; reconnection restores access to current information and activity over local bidirectional IPC. |
+| MVP-04 | The owner can create, inspect, edit, persist and execute a Routine composed of existing Operations; a Routine can include another Routine. |
+| MVP-05 | Information retained by one invocation is available to another and survives an application restart, using suitable ordinary storage. |
+| MVP-06 | An Operation or Routine can request an owner response through the frontend, receive it and continue when appropriate. |
+| MVP-07 | An additional exposed Operation becomes usable through existing invocation and composition mechanisms without building a new application or modifying the architectural model. |
+| MVP-08 | A bounded local inference contribution can be exercised and measured offline; incorrect or unavailable inference does not prevent unrelated ordinary functionality. |
 
-Tests must use the actual running app, not stand-alone demonstrations that bypass the core, shared functionality or owner interfaces. CI/unit evidence supports the app-level acceptance evidence; it cannot replace it.
+Acceptance of these structural behaviors does not imply semantic accuracy or require that the entire product vision be implemented.
 
-## 7. Scope boundaries and decisions still required
+## Decisions needed before implementation contracts
 
-**Already established:** Core/frontend separation and IPC direction; Operation/Routine relationship; owner-editable portable routine definitions; retained/shared information; owner access to the same functionality; flexible computational implementations; no dependency on reliable LLM reasoning.
+1. **Approve or adjust the MVP experience and useful initial functionality.** This document deliberately does not invent a catalogue from words such as "filesystem", "interaction" or "computation".
+2. **Select implementation technologies** for the resident core, frontend, local IPC and storage, against the accepted requirements.
+3. **Specify only the interfaces actually needed** by the first concrete functionality: exposed Operation contracts, Routine representation, frontend/core exchanges and persistence.
+4. **Implement and verify the running application** against the agreed behavior, then add functionality incrementally.
 
-**Proposed here, pending engineer acceptance:** First-release assistant/dashboard experiences; elementary operation families and exact minimum coverage; end-to-end acceptance set; first bounded computational implementation.
-
-**Still to specify before coding the affected part:** Actual operation signatures and behavior; routine definition serialization; frontend/core IPC messages and reconnection rules; retained-record representations; activity/interaction continuation semantics; technology stack and local inference runtime; exact UI flows.
-
-The MVP specification is not a commitment to a universal abstraction, arbitrary concurrency system, blanket confirmation rules or an exhaustive implementation of every scenario in PRODUCT.md.
-
-**Review outcome required:** Engineer accepts or amends the proposed MVP. Only then may implementation specifications and agent tasks treat the proposed elements as binding. See [SDD.md](SDD.md).
+See [SDD.md](SDD.md) for the rule that agents work from accepted contracts and actual tests, not conversational assumptions.
