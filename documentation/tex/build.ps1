@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('all', 'PAC0', 'PAC1', 'architecture')]
+    [ValidateSet('all', 'PAC0', 'PAC1', 'architecture', 'development')]
     [string]$Document = 'all',
     [switch]$Clean
 )
@@ -11,6 +11,7 @@ $documents = [ordered]@{
     PAC0 = 'PAC0/DidacLlorens_TFG_PAC0.tex'
     PAC1 = 'PAC1/DidacLlorens_TFG_PAC1.tex'
     architecture = 'architecture/InformeDissenyEscorIA.tex'
+    development = 'development/InformeEntornDesenvolupament.tex'
 }
 $selected = if ($Document -eq 'all') { @($documents.Keys) } else { @($Document) }
 $generated = @(
