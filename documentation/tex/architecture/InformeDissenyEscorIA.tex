@@ -400,8 +400,8 @@ invocació i fora de qualsevol context computacional temporal.
 Pot incloure fonts originals, registres, fitxers, configuració,
 associacions, resultats derivats i dades necessàries per
 continuar una activitat. Aquesta varietat no exigeix una
-representació semàntica comuna. Les estructures i les
-consultes corresponen al significat de cada funcionalitat.
+representació semàntica comuna. Les estructures i les consultes s'estableixen segons
+l'ús de les dades en cada operació.
 
 Cal distingir informació transitòria i persistent. El
 resultat d'una operació pot passar directament a una altra
@@ -430,13 +430,6 @@ són informació accessible mitjançant funcionalitat ordinària.
 Les tècniques de reconeixement o inferència poden complementar
 les dades disponibles quan una funció concreta ho requereix;
 no defineixen per si mateixes un subsistema global de context.
-
-La procedència d'una dada pot ser rellevant per a la
-funcionalitat que la recupera: el material original i un
-resultat derivat són elements diferents. La conservació de la procedència s'ajusta al significat
-d'aquesta informació. Les lectures i escriptures concurrents
-requereixen mecanismes de consistència adequats a les
-operacions i a les dades que comparteixen les rutines.
 
 \section{Interacció i govern del propietari}
 

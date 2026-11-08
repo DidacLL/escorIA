@@ -65,7 +65,7 @@ Simple operations can already expose existing applications, files, commands and 
 
 **Horizontal cooperation** occurs when independent routines, at potentially different times, use information that another activity created or improved. Neither needs to invoke or coordinate the other. This can distribute expensive work over time: an immediate response may use available material while other work prepares information for later use.
 
-A speculative example is later consolidation of conversational context; this is **not a mandatory conversation-memory subsystem**. Shared information does not mean indiscriminately sharing every record. Ordinary data consistency mechanisms should suit the particular operations.
+A speculative example is later consolidation of conversational context; this is **not a mandatory conversation-memory subsystem**. Each operation accesses the information it needs through the available functionality; no shared-data coordination mechanism follows from the composition model.
 
 ### 3.4. Computational capabilities, implementations and product behavior
 
@@ -85,7 +85,7 @@ This is an **open, revisable working set**, not a complete AI taxonomy, mandator
 |---|---|---|---|
 | **Bounded Interpretation** | An expression/signal, known alternatives or references, pertinent context | Choose an interpretation among bounded alternatives, or leave it unresolved | Not unrestricted understanding or open-ended interpretation |
 | **Semantic Association** | Elements whose relevance or relationship is to be examined | Associated or ranked candidate items | Relevance/proximity does not establish identity, equivalence or truth |
-| **Information Extraction** | A source and the particular information sought | Values/fragments, provenance where appropriate, and recognition of absence | Missing information must not be fabricated |
+| **Information Extraction** | A source and the particular information sought | Values/fragments and recognition of absence | Missing information must not be fabricated |
 | **Contextual Judgment** | A bounded criterion/question and relevant information | Assessment against the criterion, possibly indeterminate | Not a general reasoner or guaranteed judgment outside the evaluated domain |
 | **Conversational Expression** | A communication contribution and turn context | Natural, context-appropriate wording | Does not by itself manage full conversation or ensure factual accuracy |
 | **Textual Reformulation** | Existing content and linguistic transformation conditions | Alternative wording intended to preserve pertinent meaning | Meaning preservation must be evaluated, not assumed |
@@ -118,13 +118,13 @@ Application information exists **outside model context windows and individual ex
 
 Information storage and retrieval follow functional needs, not one universal semantic memory, obligatory vector database or object representation. Ordinary files, queries, records, links and structures may be sufficient.
 
-An item does not belong exclusively to the routine that produced it. Other relevant routines and the owner may inspect and modify it. Relevant results must remain recoverable; concurrent updates should use ordinary consistency mechanisms appropriate to actual data.
+An item does not belong exclusively to the routine that produced it. Other relevant routines and the owner may inspect and modify it. What is retained and how it is modified depend on the operations that use it.
 
 Computational output is **data or a proposal, not an instruction with inherent authority**. Whether an uncertain interpretation affects a consequential action is decided by the applicable functionality and established conditions; it is not decided by an LLM merely emitting text.
 
 Useful context may come directly from selections, file paths, application/window titles, metadata, OS events, stored records, available text, or additional computation. OCR or image recognition may help identify information when appropriate; neither technique is globally required or prohibited. There is no mandatory intelligent `ContextOS` layer.
 
-Ordinary retained corrections and correspondences may improve later routines without training a model or introducing a separate learning system. Source data, derived observations and owner-accepted changes remain distinguishable where functionally important, without mandating universal confidence metadata.
+Ordinary retained corrections and correspondences may improve later routines without training a model or introducing a separate learning system.
 
 ## 7. Processes, interfaces and platform integration
 
@@ -198,7 +198,7 @@ Reference hardware includes a CPU and **NVIDIA GTX 1050 Ti 4 GB**; this limits p
 | Exposed contracts | Operation identifiers, usable descriptions, discovery/indexing, per-operation inputs/results and portable routine definition format |
 | Execution continuity | Actual mechanisms for pending exchanges, deferred work and interruption where required |
 | IPC | Transport, message representation, reconnection and failure handling |
-| Persistence | Appropriate storage structures, access and consistency guarantees |
+| Persistence | Storage and access mechanisms required by the selected functionality |
 | Computation | Local inference integration, engine choice, loading and availability on test hardware |
 | Initial implementation | Specific bounded owner-facing feature and evidence required to evaluate it |
 
