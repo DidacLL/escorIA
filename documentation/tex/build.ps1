@@ -1,5 +1,4 @@
 param(
-    [ValidateSet('all', 'PAC0', 'PAC1', 'architecture', 'development')]
     [string]$Document = 'all',
     [switch]$Clean
 )
@@ -7,13 +6,32 @@ param(
 $ErrorActionPreference = 'Stop'
 $texRoot = [System.IO.Path]::GetFullPath($PSScriptRoot)
 $documentationRoot = [System.IO.Path]::GetFullPath((Join-Path $texRoot '..'))
-$documents = [ordered]@{
-    PAC0 = 'PAC0/DidacLlorens_TFG_PAC0.tex'
-    PAC1 = 'PAC1/DidacLlorens_TFG_PAC1.tex'
-    architecture = 'architecture/InformeDissenyEscorIA.tex'
-    development = 'development/InformeEntornDesenvolupament.tex'
+$documents = @(
+    Get-ChildItem -LiteralPath $texRoot -Recurse -File -Filter '*.tex' |
+        Where-Object {
+            $relative = $_.FullName.Substring($texRoot.Length) -replace '^[\\/]+', ''
+            $relative -notmatch '(^|[\\/])\.agents[\\/]' -and
+                [System.IO.File]::ReadAllText($_.FullName).Contains('\begin{document}')
+        } |
+        Sort-Object FullName
+)
+if ($documents.Count -eq 0) { throw "No standalone TeX documents found in $texRoot" }
+
+$selected = @($documents)
+if ($Document -ne 'all') {
+    $requested = ($Document -replace '\\', '/') -replace '^\./', ''
+    $selected = @($documents | Where-Object {
+        $relative = ($_.FullName.Substring($texRoot.Length) -replace '^[\\/]+', '') -replace '\\', '/'
+        $relative -eq $requested -or
+            $relative -eq "$requested.tex" -or
+            $_.Name -eq $requested -or
+            $_.BaseName -eq $requested -or
+            $_.Directory.Name -eq $requested
+    })
+    if ($selected.Count -ne 1) {
+        throw "Expected one standalone TeX document for '$Document'; found $($selected.Count). Use a relative .tex path."
+    }
 }
-$selected = if ($Document -eq 'all') { @($documents.Keys) } else { @($Document) }
 $generated = @(
     '.pdf', '.aux', '.bbl', '.bcf', '.blg', '.dvi', '.fdb_latexmk',
     '.fls', '.log', '.out', '.ps', '.run.xml', '.synctex.gz', '.toc',
@@ -21,14 +39,11 @@ $generated = @(
     '.glo', '.gls', '.glg', '.acn', '.acr', '.alg', '.ist', '.vrb', '.blx.bib'
 )
 
-foreach ($key in $selected) {
-    $source = [System.IO.Path]::GetFullPath((Join-Path $texRoot $documents[$key]))
-    $directory = [System.IO.Path]::GetDirectoryName($source)
-    if (-not $source.StartsWith($texRoot + [System.IO.Path]::DirectorySeparatorChar,
-            [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $source)) {
-        throw "Invalid TeX source: $source"
-    }
-    $stem = [System.IO.Path]::GetFileNameWithoutExtension($source)
+foreach ($file in $selected) {
+    $source = $file.FullName
+    $directory = $file.DirectoryName
+    $key = ($source.Substring($texRoot.Length) -replace '^[\\/]+', '') -replace '\\', '/'
+    $stem = $file.BaseName
     $outputDirectoryOption = '-output-directory=' + $documentationRoot
 
     if ($Clean) {
