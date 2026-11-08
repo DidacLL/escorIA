@@ -33,6 +33,8 @@ L'assistent és una **aplicació personal resident** que pot interactuar amb el 
 
 L'`Owner` pot invocar funcionalitats mitjançant **xat, veu, dreceres, menús contextuals o interfícies específiques**. No cal que conegui els mecanismes computacionals interns ni que tota activitat comenci amb una instrucció redactada en llenguatge natural. Una mateixa operació pot ser accessible des de diverses interfícies.
 
+La interfície també permet crear, examinar, modificar i executar definicions de rutines. Les funcionalitats per fer-ho són les mateixes que podran emprar els mecanismes automatitzats del sistema, si s'hi incorporen. L'ús ordinari no exigeix presentar tot el detall intern: una vista avançada o de desenvolupament pot exposar les definicions, dependències, estats, resultats i registres de diagnòstic en la profunditat que calgui.
+
 L'assistent pot adreçar-se a l'`Owner` mitjançant **notificacions, preguntes, opcions, confirmacions, suggeriments o presentacions d'interfície**. Les interaccions poden deixar una activitat pendent de resposta sense bloquejar la resta del producte. El significat d'una interacció pertany a l'aplicació, no al frontend que la representa.
 
 El **xat coherent i natural** és una funcionalitat esperada del producte: ha de poder mantenir un tracte conversacional amb continuïtat, no limitar-se a interpretar ordres. Això no pressuposa capacitat general per respondre correctament qualsevol pregunta, raonar sense límits o redactar documents llargs i fiables. La qualitat conversacional i les altres capacitats d'un model són propietats diferents que s'han d'avaluar separadament.
@@ -49,11 +51,13 @@ Les funcionalitats poden ser incorporades per desenvolupament convencional, conf
 
 ### 3.1. Abstracció comuna
 
-Una **`Operation`** és una capacitat funcional invocable i reutilitzable per l'aplicació. Pot exposar una funció convencional, una computació o un comportament compost. Només cal representar com a operacions aquelles funcionalitats que es vulguin utilitzar explícitament en composició; això no converteix totes les funcions internes del programari en objectes especials.
+Una **`Operation`** és una funcionalitat invocable i reutilitzable per l'aplicació. Pot exposar una funció convencional, una computació o un comportament compost. La distinció respecte del codi intern no és tecnològica: una operació és funcionalitat exposada per al seu ús, i els mètodes auxiliars no necessiten una identitat pròpia al catàleg.
 
-Una **`Routine` és una `Operation` composta per altres `Operations`, incloses altres `Routines`**. Aquesta és la relació del patró de disseny **Composite**: una rutina pot utilitzar-se allà on s'admet una operació i la composició pot ser recursiva. No constitueix un nivell paral·lel d'agents, ni un tipus de procés que necessiti un supervisor intel·ligent.
+Una **`Routine` és una `Operation` composta per altres `Operations`, incloses altres `Routines`**. Aquesta és la relació del patró de disseny **Composite**: una rutina pot utilitzar-se allà on s'admet una operació i la composició pot ser recursiva. La composició de cada rutina es conserva com una **definició portable, persistent, inspeccionable i editable**, que pot ser creada o modificada des de la interfície sense programar expressament una nova rutina. No constitueix un nivell paral·lel d'agents ni requereix un supervisor intel·ligent.
 
-En una rutina, el **programari de composició** determina com utilitzar resultats, dades, condicions i altres operacions. Els mecanismes computacionals no governen automàticament l'aplicació pel fet de produir una resposta. Una rutina pot ser implementada amb codi ordinari: la composabilitat **no exigeix** un llenguatge de fluxos, una descripció declarativa universal ni un motor específic.
+La definició expressa com combinar les operacions disponibles; el programari ordinari executa aquesta composició i determina l'ús de resultats, dades i condicions. Les entrades i els resultats corresponen a cada operació, sense imposar una signatura genèrica universal. El format concret de la definició encara s'ha de seleccionar; disposar d'una representació editable no implica construir un llenguatge general de workflows ni un editor de programació complex.
+
+Les operacions i rutines disponibles es **descobreixen i indexen** a partir de la funcionalitat existent i de les seves definicions. Aquesta disponibilitat no és coneixement intrínsec de l'assistent ni pressuposa inferència intel·ligent. La composició pot referenciar directament funcionalitat coneguda, i la indexació facilita l'accés des de la interfície i altres mecanismes d'interacció.
 
 ### 3.2. Composició vertical i cooperació horitzontal
 
@@ -147,7 +151,7 @@ L'arquitectura es delimita tant pel que vol permetre com pel que **no necessita 
 
 - **Cap LLM central com a controlador universal.** Els models són recursos computacionals; la lògica i la governança pertanyen a l'aplicació.
 - **Cap framework d'agents ni sistema d'orquestració propi com a prerequisit.** Les rutines i les seves activacions s'han de poder implementar amb programari convencional.
-- **Cap llenguatge de workflows, DSL, registre universal de funcions o protocol únic per a operacions heterogènies** sense una necessitat demostrada.
+- **Cap motor universal de workflows, llenguatge de programació propi o protocol únic per a operacions heterogènies** sense una necessitat demostrada. Les definicions portables de rutines només han d'expressar la composició que requereix la funcionalitat.
 - **Cap base de coneixement semàntica obligatòria** ni necessitat de reconstruir l'estat del producte des d'un historial de conversa.
 - **Cap model d'inferència, biblioteca, llenguatge o framework gràfic fixat per anticipat.** La tecnologia ha de respondre als requisits de l'arquitectura, no redefinir-los.
 - **Cap promesa d'autogeneració de rutines, planificació oberta o competència generalista** per justificar la utilitat de la primera implementació.
@@ -171,6 +175,9 @@ L'assistent pot aspirar a conversació, interacció diversa, autonomia i coopera
 | Assumpte | Decisió |
 |---|---|
 | Composició | `Operation` com a abstracció comuna; `Routine` com a `Operation` composta recursivament, segons el patró Composite. |
+| Definició de rutines | Composicions portables, persistents, inspeccionables i editables des de la UI, sense codificar cada rutina nova. |
+| Disponibilitat | Descobriment i indexació de funcionalitat; accés compartit per a rutines, propietari i possibles mecanismes automatitzats. |
+| Inspecció | Funcionalitat i informació accessibles al propietari, amb detall avançat en una vista de desenvolupament quan calgui. |
 | Capacitats | Catàleg inicial explícit de sis capacitats funcionals, ampliable i revisable; no equival a models, classes o funcionalitats completes. |
 | Cooperació | Les rutines poden actuar independentment i beneficiar-se d'informació compartida, també mitjançant treball diferit. |
 | Governança | Estat i dades de l'aplicació fora dels models; inferència sense autoritat implícita sobre canvis. |
@@ -185,7 +192,8 @@ L'assistent pot aspirar a conversació, interacció diversa, autonomia i coopera
 | Assumpte pendent | Què cal establir |
 |---|---|
 | Entorn principal | Elecció fonamentada entre JVM i .NET, considerant aplicació resident, interfícies, inferència especialitzada, integració nativa i consum de recursos. |
-| Contractes d'operacions | Forma mínima d'exposar capacitats, entrades, resultats i composició sense imposar infraestructura innecessària. |
+| Contractes d'operacions | Descripció mínima de funcionalitat disponible, descobriment i indexació, entrades i resultats propis de cada operació i format portable de les definicions de rutina. |
+| Fallades i continuació | Tractament de fallades, indisponibilitat, absència de resultat i execucions que s'allarguen, segons la necessitat de cada rutina. |
 | Comunicació local | Transport IPC, gestió de connexió, reconnexió i particularitats de cada sistema operatiu. |
 | Persistència | Estructures i eines adequades a les primeres funcionalitats; garanties necessàries de consulta i consistència. |
 | Inferència | Integració concreta de mecanismes especialitzats i generatius, càrrega de models, latència i disponibilitat per al maquinari de prova. |

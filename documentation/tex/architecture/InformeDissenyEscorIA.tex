@@ -122,6 +122,15 @@ La recursivitat prové de combinar aquestes dues relacions,
 tal com expressa el patró \emph{Composite}; no introdueix
 un segon tipus de rutina.
 
+Cada rutina disposa d'una definició portable, persistent,
+inspeccionable i editable que descriu la composició.
+L'aplicació pot carregar-la i executar-la sense programar
+expressament cada rutina nova. El propietari pot crear i
+modificar aquestes definicions mitjançant la interfície;
+qualsevol mecanisme de construcció automatitzada de rutines
+utilitzaria la mateixa funcionalitat. El format de la
+representació encara no està fixat.
+
 La figura~\ref{fig:model-funcional} presenta el metamodel
 com un conjunt de relacions tipades. Les fletxes «pot» són
 possibilitats d'ús, no dependències de totes les instàncies.
@@ -152,29 +161,28 @@ també pot llegir o escriure informació.
   \label{fig:model-funcional}
 \end{figure}
 
-La rutina conserva la lògica del comportament que ofereix:
-invoca operacions, utilitza els resultats, consulta o modifica
-informació i aplica les condicions de la seva funcionalitat.
-Pot implementar-se amb programari ordinari. El metamodel no
-necessita un llenguatge de fluxos, un motor d'agents ni una
-signatura genèrica idèntica per a totes les operacions.
-L'entrada, el resultat i les fallades d'una operació s'han
-de definir d'acord amb la funció que exposi.
+La definició de la rutina expressa com invocar operacions,
+utilitzar resultats, consultar o modificar informació i
+aplicar les condicions de la seva funcionalitat. El nucli
+executa aquesta composició amb programari ordinari; les
+operacions poden exposar codi convencional o computació.
+El metamodel no necessita un llenguatge general de workflows,
+un motor d'agents ni una signatura genèrica idèntica per a
+totes les operacions. Les entrades, els resultats i les
+fallades depenen de la funcionalitat exposada.
 
 \subsection{Invocació i disponibilitat}
 
-Invocar i descobrir funcionalitat són problemes relacionats
-però diferents. Una rutina pot invocar directament una
-operació que coneix. La interfície del propietari necessita
-conèixer quina funcionalitat pot presentar i amb quines
-entrades. L'arquitectura exigeix la reutilització de la
-funcionalitat subjacent: les diverses formes d'accés no
-han de mantenir implementacions divergents del mateix
-comportament. Aquesta propietat no fixa un registre universal
-d'operacions ni un format serialitzat únic. La disponibilitat
-d'operacions reutilitzables també ha de permetre considerar
-una eventual composició automatitzada de rutines, sense que
-aquesta possibilitat esdevingui un requisit d'implementació.
+La disponibilitat de funcionalitat es determina mitjançant
+descobriment i indexació d'operacions i rutines. No pressuposa
+cap coneixement intel·ligent del sistema. Invocar una operació
+i descobrir-la són qüestions diferents: una rutina pot
+referenciar funcionalitat coneguda, mentre que la interfície
+del propietari necessita exposar allò que pot utilitzar i
+les entrades pertinents. Totes les formes d'accés utilitzen
+la mateixa funcionalitat subjacent, sense implementacions
+divergents. Això no imposa un registre universal, un format
+serialitzat únic ni una composició automatitzada de rutines.
 
 La composició de tipus tampoc no determina l'execució en
 temps real. Una invocació pot produir un resultat immediat,
@@ -196,11 +204,15 @@ la funcionalitat corresponent.
   L'operació produeix el seu resultat o comunica que no
   ha pogut completar aquella invocació. El tipus concret
   d'entrada i de resultat pertany a la funció.
-  \item[Exposar funcionalitat.] Les formes d'accés del
-  propietari necessiten informació suficient per presentar
-  les operacions disponibles i rebre les entrades que
-  requereixen. Una rutina que coneix una operació pot
-  invocar-la directament, sense descobrir-la de nou.
+  \item[Exposar funcionalitat.] La descoberta i la
+  indexació fan accessibles les operacions i rutines
+  disponibles, amb la informació que necessita cada forma
+  d'interacció. Una rutina pot referenciar directament
+  una operació coneguda.
+  \item[Definir rutines.] El propietari crea o modifica
+  definicions de composició mitjançant la interfície.
+  Qualsevol construcció automatitzada de rutines utilitza
+  la mateixa funcionalitat de lectura i modificació.
   \item[Activar activitat.] Una condició d'inici relaciona
   un moment o un esdeveniment amb una rutina establerta.
   L'activació inicia la invocació; no defineix la lògica
@@ -451,13 +463,16 @@ de supervisió de resultats computacionals.
 \end{figure}
 
 El propietari comparteix l'accés a la funcionalitat i
-la informació que poden utilitzar les rutines. Pot consultar
-activitats, configurar-les i intervenir en dades i resultats
-rellevants mitjançant les interfícies del producte. Això
-exigeix que les funcionalitats exposades no tinguin una
-implementació separada per a les rutines i una altra per
-a la persona. La gestió de l'autonomia és una capacitat
-ordinària del producte, no un pas afegit a cada invocació.
+la informació que poden utilitzar les rutines. Pot crear,
+consultar, editar i executar les definicions de rutines,
+a més de configurar activitats i intervenir en dades i
+resultats. Una vista ordinària mostra allò pertinent a
+cada ús; una vista avançada o de desenvolupament permet
+inspeccionar definicions, dependències, estats i registres
+de diagnòstic amb més detall. Les vies d'accés comparteixen
+la mateixa funcionalitat subjacent, tant per a la persona
+com per als mecanismes automatitzats. La gestió de
+l'autonomia no és un pas afegit a cada invocació.
 
 \section{Fronteres de processos i integració}
 

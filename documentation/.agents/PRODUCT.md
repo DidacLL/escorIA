@@ -44,7 +44,9 @@ També es contemplen **modes experimentals o lúdics**, clarament diferenciats d
 
 ### 3.4. Interfície de gestió
 
-El propietari ha de poder accedir a les mateixes dades i actuacions disponibles per a l'automatització: **consultar i editar configuracions, paràmetres, artefactes i resultats intermedis; examinar activitats completades o en curs; i gestionar rutines establertes**. La interfície d'interacció pot ser lleugera; una interfície avançada, fins i tot accessible des del navegador local, és una possibilitat per a la configuració i la consola sense haver de desenvolupar una UI complexa.
+El propietari ha de poder accedir a les mateixes dades i actuacions disponibles per a l'automatització: **consultar i editar configuracions, paràmetres, artefactes i resultats intermedis; examinar activitats completades o en curs; i crear, editar, consultar i executar rutines**. La definició d'una rutina és accessible i modificable mitjançant la interfície, sense haver d'escriure codi nou per a cada rutina.
+
+La interfície habitual pot mostrar només la informació necessària per a cada activitat. Una vista avançada o de desenvolupament permet inspeccionar amb més profunditat les definicions, dependències, resultats i registres de diagnòstic, sense traslladar tot aquest detall a les pantalles d'ús quotidià. La interfície pot ser lleugera; una consola avançada accessible des del navegador local és una possibilitat, no una arquitectura de presentació obligatòria.
 
 ## 4. Informació, operacions i activitats
 
@@ -56,7 +58,11 @@ Les consultes literals, els identificadors, les associacions acceptades, les reg
 
 ### Funcionalitat
 
-Una `Operation` és una acció funcional reutilitzable, sigui convencional o computacional. Una `Routine` també és una `Operation` i pot compondre altres operacions o rutines amb lògica de programari. Les rutines poden executar-se per petició, per activació establerta o independentment les unes de les altres, aprofitant informació compartida en diferents moments.
+Una `Operation` és una acció funcional reutilitzable, sigui convencional o computacional. Exposa funcionalitat que pot tenir una implementació ordinària; no cal exposar separadament totes les funcions internes que la fan possible. Les operacions i rutines disponibles es poden descobrir i indexar mitjançant programari convencional: el sistema no necessita comprendre-les de manera intel·ligent per conèixer-ne la disponibilitat.
+
+Una `Routine` també és una `Operation` i defineix una composició d'operacions i altres rutines. **La composició es conserva en una definició lleugera, portable, inspeccionable i editable**, que l'aplicació pot carregar i executar sense haver de programar expressament cada rutina nova. Tant el propietari com les funcionalitats automatitzades que eventualment puguin construir rutines han de treballar sobre aquestes mateixes definicions. El format concret de representació continua obert.
+
+Les entrades i els resultats corresponen a cada operació i al comportament de la rutina que els utilitza. Les rutines poden executar-se per petició, per activació establerta o independentment les unes de les altres, aprofitant informació compartida en diferents moments.
 
 La computació pot ser determinista, estadística, especialitzada o generativa. No hi ha un catàleg tancat de verbs intel·ligents ni una exigència que totes les operacions passin per un model. El sistema tampoc necessita convertir-se en una aplicació de macros completa: **reconèixer una petició i relacionar-la amb una operació, ordre o script ja disponible** pot aportar el valor suficient.
 
