@@ -1,86 +1,89 @@
-# Development environment and agentic harness
+# AI-assisted development and collaboration environment
 
-**Scope:** The engineering environment used to develop escorIA. It is external to the escorIA application and its runtime architecture. Repository settings and CI are documented separately in [Git and GitHub configuration](GITHUB-CONFIGURATION.md).
+This document describes the **existing development collaboration environment** used to build escorIA. Its AI collaborators and coordination mechanisms are **not components of the escorIA product runtime**.
 
-## 1. Components
+## 1. Motivation
 
-| Component | Responsibility | Implementation |
-|---|---|---|
-| Engineer | Defines scope, accepts technical decisions, authorizes publication, reviews integration | Human maintainer |
-| AI collaborators | Discuss, draft, execute authorized work, review and report evidence | Independent chat or tool sessions |
-| Git repository | Stores project definitions, source files, instructions, changes and their history | `DidacLL/escorIA` |
-| GitHub | Coordinates branches, PRs, comments, issues, reviews and checks | Existing hosted repository facilities |
-| GitHub Actions | Runs configured repository checks | `.github/workflows/` |
-| Local development environment | Editing, tests, builds and inspections appropriate to an assignment | Engineer's machine and available tools; no prescribed IDE or agent runtime |
+escorIA is developed by one engineer with AI assistance for analysis, architecture, programming, review and documentation. Independent conversations can contribute bounded work, but each has its own context; decisions do not automatically propagate and generated reports may contain mistakes or unverified completion claims.
 
-A coordinating conversation is a **role**, not a service or process deployed alongside the product. Sessions do not automatically share their chat history, state or execution context. GitHub commits, PRs and versioned files provide the common record; they are not an autonomous coordination engine.
+Depending exclusively on conversational history would make project continuity fragile. Building a separate agent-coordination framework would divert resources from the product. Instead, the environment reuses GitHub, versioned project instructions and reference documents.
 
-## 2. Project context
+## 2. Goals and design criteria
 
-| File or location | Role |
+The environment should support contributions from independent AI collaborators while keeping decisions and final acceptance with the engineer.
+
+- **Recoverable shared state:** essential work context exists outside the conversation that created it.
+- **Explicit authority:** the engineer determines scope, accepts decisions and validates integrated outcomes.
+- **Delegable execution:** bounded assignments can be completed independently without constant supervision.
+- **Evidence-based verification:** claims are checked against actual files, changes and tests.
+- **Proportional context:** collaborators read relevant instructions and files rather than loading the entire project.
+- **Minimal infrastructure:** rely on existing development mechanisms instead of introducing bespoke coordinating services.
+
+These are **development-harness properties**, not functional requirements for escorIA.
+
+## 3. Implemented collaboration structure
+
+Independent AI conversations operate against a GitHub repository containing recoverable shared state, versioned instructions and reference documents. Coordination is a role undertaken by a conversation, **not a permanently running software process**.
+
+### 3.1. Interaction and work
+
+The engineer uses conversations to discuss designs, authorize direct execution or coordinate delegated work. Conversations do not automatically share history or internal model state. Continuity depends on repository evidence and explicit handoffs.
+
+### 3.2. Project context
+
+| Source | Purpose |
 |---|---|
-| `AGENTS.md` | Repository-wide instructions for AI collaborators |
-| `NORTHSTAR.md` | Project direction and decision criteria |
-| `documentation/PRODUCT.md` | Accepted product definition and illustrative use cases |
-| `documentation/ARCHITECTURE.md` | Accepted system architecture and open engineering choices |
-| `documentation/AGENTS.md` | Additional instructions for documentation work |
-| `documentation/DEVELOPMENT-ENVIRONMENT.md` | This engineering-harness description |
-| `documentation/GITHUB-CONFIGURATION.md` | Versioned Git workflow, actual hosted settings and configuration boundaries |
-| `.agents/PRODUCT-EXPLORATION.md` | Non-normative product exploration; not an implementation mandate |
-| `.agents/DRIFT.md` | Recorded AI assumptions that have caused architectural drift |
-| Other `.agents/` directories | Local drafts, investigations and unfinished work |
-| `documentation/tex/` | Catalan academic sources using P3CTeX |
+| `AGENTS.md` | General instructions for AI collaborators |
+| `NORTHSTAR.md` | Decision compass; not a replacement for technical definitions |
+| `documentation/PRODUCT.md` | English canonical product definition and illustrative scenarios |
+| `documentation/ARCHITECTURE.md` | English canonical accepted architecture and unresolved choices |
+| `documentation/AGENTS.md` | Documentation-area instructions |
+| `.agents/PRODUCT-EXPLORATION.md` | English, **non-normative** exploratory design context |
+| `.agents/DRIFT.md` | Observations about AI-imported assumptions that caused genuine project drift |
+| `documentation/tex/` | **Catalan academic P3CTeX artifacts**; not the primary runtime engineering context for agents |
 
-Read the relevant instructions and project definitions before doing work. Check the current repository and PR state rather than treating a previous agent's completion message as evidence. Academic submissions record what was submitted; speculative choices within them do not silently supersede later accepted engineering decisions.
+Instructions do not replace engineering definitions. Each collaborator reads only what is needed for the authorized task. Formal academic documents may restate and explain the design in Catalan, but do not silently supersede accepted English technical references.
 
-The English product and architecture references are the working technical definitions for collaborators. Editing either requires the engineer's acceptance; producing a draft or a PR does not itself establish a decision.
+### 3.3. Version control and coordination
 
-## 3. Work modes
+GitHub provides branches, commits, issues, pull requests, comments and checks. These preserve changes and make them inspectable by later conversations.
 
-### Discussion
+For coordinated Plans, one PR represents the Plan. Its description holds the objective, scope and acceptance criteria; progress is recorded in commits and comments, not by continuously rewriting the description. Workers contribute bounded outcomes to the Plan branch. A coordinating conversation inspects and integrates contributions, and the engineer approves the resulting PR.
 
-Default mode. Research, comparison, design review and drafting can take place without modifying the repository. A request to discuss or revise content does not by itself authorize publication. Identified decisions remain proposals until accepted by the engineer.
+### 3.4. Checks and documentation
+
+Verification depends on the work: inspecting diffs, running software, functional tests or relevant integration checks. The repository contains a path-filtered LaTeX GitHub Actions workflow using P3CTeX and a TeX Live environment for affected academic documents. This checks builds, **not the semantic correctness of documentation or an agent's claims**.
+
+## 4. Working modes
+
+### Discussion (default)
+
+Research, compare, draft and review within chat or locally. A proposal or draft does not become a repository decision merely because an AI generated it. Publication requires explicit authorization, engineer approval or the scope of an already authorized execution task.
 
 ### Direct execution
 
-An explicitly authorized task can be implemented without creating a separate Plan. Inspect existing files and prior changes, work on an appropriate branch, verify the result, and report the commit or PR together with tests and remaining limitations. Do not claim successful integration from a commit alone.
+An explicitly authorized task does not need a Plan. The collaborator reads the relevant references, completes the work, inspects results and reports verified changes and what remains.
 
 ### Coordinated Plan
 
-For a task divided among independent collaborators, **one PR represents the Plan**:
+A coordinating conversation maintains the broader work objective, delegates bounded outcomes, and reviews real changes for consistency and completeness. It does more than repeat worker reports. Contributions use the same Plan PR and are presented for engineer approval after integration.
 
-- The PR description records its objective, scope and acceptance criteria.
-- The coordinating conversation delegates bounded work with sufficient context.
-- Workers contribute to the Plan branch rather than opening competing PRs for portions of the same Plan.
-- Progress and handoffs are recorded in commits or PR comments, not by repeatedly rewriting the PR objective.
-- The coordinator checks actual diffs, tests and consistency before presenting the PR for the engineer's final review.
+## 5. Reliability and limits
 
-The coordinator's claims require the same verification as a worker's claims. There is no automatic arbitration, conflict resolution or guaranteed cross-session synchronization.
+Models may be incorrect. A completion statement is never sufficient evidence of a successful action. External persistence makes continuity possible after conversational context loss, but does not prove that all work was saved or correctly interpreted.
 
-## 4. Change and decision boundaries
+This environment does not provide continual execution, automatic context synchronization between conversations or transactional coordination of concurrent changes. Such mechanisms are not part of the implemented harness.
 
-`main` contains integrated project material. A working branch carries a proposed change until the engineer accepts its integration. Git history and the PR discussion retain review evidence; neither branch names nor agent messages confer approval.
+The distinction between provisional content and accepted material is essential. Drafting or revising content does not itself authorize publication; authorized execution permits changes within the granted scope.
 
-The engineer decides the accepted scope. An AI collaborator may discover ambiguities or propose alternatives, but must not convert common software patterns, speculative examples or its own preferences into escorIA requirements without agreement. In particular, the engineering harness must not be mistaken for a product-level agent orchestration architecture.
+## 6. Implementation evidence
 
-The repository uses ordinary Git/GitHub operations. It has no custom Plan database, agent scheduler, universal task protocol, background coordinator or semantic memory service.
+The versioned instructions, technical references and auxiliary repository mechanisms were integrated through the GitHub foundation work, including PR #2. Subsequent adjustments clarified the drift register and the discussion-versus-publication boundary.
 
-## 5. Validation
+This demonstrates use of the repository as recoverable collaboration infrastructure. It is **not evidence of measured productivity, reliability or coordination performance during completed product implementation**.
 
-Verification is specific to the change:
+## 7. Relationship to escorIA
 
-- Inspect the final diff, affected files and integration state.
-- Execute relevant local tests or builds where possible; state when they were not run.
-- Inspect the actual GitHub Actions job result rather than assuming a workflow succeeded.
-- For academic LaTeX, use the existing P3CTeX setup and PDF build.
-- Distinguish a compiled PDF from verification of its engineering claims or academic correctness.
+The collaboration harness is an engineering tool external to the product. High-capability models assisting development are not equivalent to the local inference resources escorIA will execute. Their capabilities must not be imported into the product architecture.
 
-CI configuration changes require engineer authorization. The accepted direction is to start CI for every PR and push to `main`, while each workflow decides whether expensive tasks are necessary. Its implementation and current merge status are tracked in [Git and GitHub configuration](GITHUB-CONFIGURATION.md).
-
-## 6. Known limits
-
-There is no continuously running collaboration service or automatic propagation of decisions between AI sessions. Repository records make work recoverable, but an incomplete, incorrect or conflicting contribution still requires inspection. The harness does not validate AI-produced reasoning and does not guarantee that a reported task was performed.
-
-Local workstation, authentication and individual assistant integrations are not specified here: the repository does not contain a reproducible machine setup or evidence sufficient to document them as shared infrastructure.
-
-A standalone harness repository has **not** been established. The present instructions and records remain project-local; a possible extraction would need a separately accepted scope and must not break the in-repository entrypoints.
+The academic description of the environment belongs to the development methodology. Claims about product functionality and experimental results must rest on implemented software and actual observations.
