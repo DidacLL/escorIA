@@ -1,32 +1,23 @@
-name: LaTeX PDF
+name: CI
 
 on:
   pull_request:
-    paths:
-      - 'documentation/tex/**/*.tex'
   push:
     branches: [main]
-    paths:
-      - 'documentation/tex/**/*.tex'
 
 permissions:
   contents: read
 
 jobs:
-  pdf:
+  ci:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/checkout@v4
-        with:
-          repository: DidacLL/P3CTeX
-          ref: main
-          path: .p3ctex
-
-      - name: Build affected documents
+      - name: Select affected documents
+        id: targets
         shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -64,7 +55,25 @@ jobs:
           Path(".targets").write_text("".join(f"{p}\n" for p in targets))
           print("PDF sources:", *targets)
           PY
-          if [[ ! -s .targets ]]; then exit 0; fi
+          if [[ -s .targets ]]; then
+            echo "build_pdf=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build_pdf=false" >> "$GITHUB_OUTPUT"
+            echo "No affected TeX documents; PDF build not needed."
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.targets.outputs.build_pdf == 'true'
+        with:
+          repository: DidacLL/P3CTeX
+          ref: main
+          path: .p3ctex
+
+      - name: Build affected documents
+        if: steps.targets.outputs.build_pdf == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
           docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work \
             -e TEXINPUTS=".:/work/documentation/tex//:/work/.p3ctex/tex/latex//:/work/.p3ctex/tex/code//:" \
             -e BIBINPUTS="/work/documentation/tex//:" \
@@ -87,6 +96,7 @@ jobs:
               done < .targets'
 
       - uses: actions/upload-artifact@v4
+        if: steps.targets.outputs.build_pdf == 'true'
         with:
           name: documentation-pdf
           path: documentation/*.pdf
