@@ -57,11 +57,13 @@ Una **`Routine` és una `Operation` composta per altres `Operations`, incloses a
 
 La definició expressa com combinar les operacions disponibles; el programari ordinari executa aquesta composició i determina l'ús de resultats, dades i condicions. Les entrades i els resultats corresponen a cada operació, sense imposar una signatura genèrica universal. El format concret de la definició encara s'ha de seleccionar; disposar d'una representació editable no implica construir un llenguatge general de workflows ni un editor de programació complex.
 
+La **composició estructural** d'una rutina queda definida pels elements que la constitueixen. En canvi, una **invocació** pot passar referències a altres operacions com a arguments, sense modificar la definició de l'operació receptora. Una operació condicional, per exemple, pot rebre una condició i dues operacions alternatives, i invocar-ne una segons la seva funcionalitat. Aquestes operacions rebudes com a paràmetres no passen a ser-ne components ni la converteixen en una `Routine`.
+
 Les operacions i rutines disponibles es **descobreixen i indexen** a partir de la funcionalitat existent i de les seves definicions. Aquesta disponibilitat no és coneixement intrínsec de l'assistent ni pressuposa inferència intel·ligent. La composició pot referenciar directament funcionalitat coneguda, i la indexació facilita l'accés des de la interfície i altres mecanismes d'interacció.
 
 ### 3.2. Composició vertical i cooperació horitzontal
 
-La **composició vertical** apareix quan una rutina invoca operacions o altres rutines per executar un comportament. Pot combinar funcions del sistema, consultes, càlculs, inferències i lògica convencional; els resultats poden circular com a dades ordinàries, sense convertir-se en text de conversa.
+La **composició vertical** és la relació entre una rutina i les operacions o altres rutines que formen part de la seva definició. En executar-la, pot invocar aquests components i combinar funcions del sistema, consultes, càlculs, inferències i lògica convencional. Els resultats poden circular com a dades ordinàries, sense convertir-se en text de conversa. Una invocació a una operació passada com a argument no estableix per si mateixa aquesta relació estructural.
 
 La **cooperació horitzontal** apareix quan rutines independents, activades en moments diferents, utilitzen o milloren informació compartida. No és necessari que una rutina principal les invoqui o coordini. Una activitat pot beneficiar-se posteriorment del treball que una altra ha realitzat en un moment menys sensible a la latència.
 

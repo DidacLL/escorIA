@@ -131,6 +131,13 @@ qualsevol mecanisme de construcció automatitzada de rutines
 utilitzaria la mateixa funcionalitat. El format de la
 representació encara no està fixat.
 
+La composició determina els components de la definició d'una
+rutina. En canvi, una operació pot rebre referències a altres
+operacions com a arguments d'una invocació, sense incorporar-les
+a la seva estructura. Per exemple, una operació condicional
+pot rebre una condició i dues operacions alternatives i invocar
+la que correspongui. Els arguments no la converteixen en rutina.
+
 La figura~\ref{fig:model-funcional} presenta el metamodel
 com un conjunt de relacions tipades. Les fletxes «pot» són
 possibilitats d'ús, no dependències de totes les instàncies.
@@ -307,11 +314,13 @@ i al maquinari disponibles.
 
 \section{Composició i cooperació entre activitats}
 
-La \emph{composició vertical} és la invocació d'operacions
-per part d'una rutina. La rutina coneix les dependències
-funcionals que utilitza i pot combinar resultats ordinaris
-i computacionals mitjançant lògica convencional. La
-\emph{cooperació horitzontal} és l'ús posterior d'informació
+La \emph{composició vertical} és la relació estructural
+entre una rutina i les operacions incloses en la seva definició.
+La rutina pot executar aquesta composició mitjançant invocacions
+i combinar resultats ordinaris i computacionals amb programari
+convencional. Una invocació que rep operacions com a arguments
+no constitueix, per si mateixa, una relació de composició.
+La \emph{cooperació horitzontal} és l'ús posterior d'informació
 que una activitat independent ha produït o modificat. La
 segona rutina no ha de ser invocada per la primera ni conèixer
 el seu procediment intern.
@@ -342,9 +351,10 @@ entre elles.
     \draw[->] (10.5,-4) -- node[above]{consulta} (7,-4);
     \draw[->] (7,-4.7) -- node[above]{dades} (10.5,-4.7);
   \end{tikzpicture}
-  \caption{Composició vertical per invocació i cooperació
-  horitzontal per informació persistent. Les fletxes cap a
-  la dada i des de la dada no són crides entre rutines.}
+  \caption{Execució de la composició definida per la rutina
+  A i cooperació horitzontal mitjançant informació persistent.
+  Les fletxes cap a la dada i des de la dada no són crides
+  entre rutines.}
   \label{fig:cooperacio}
 \end{figure}
 
