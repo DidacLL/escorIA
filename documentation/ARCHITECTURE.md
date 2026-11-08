@@ -1,205 +1,138 @@
 # escorIA — System architecture
 
-**Scope:** Established product architecture, its rationale and the engineering choices that remain open. See [PRODUCT.md](PRODUCT.md) for functional intent and examples. This is a design reference, not an implementation report or a list of mandatory product scenarios.
+escorIA is a resident, owner-controlled personal assistant. It exposes reusable functionality, supports owner interaction, retains information between activities, and can use ordinary computation or inference where useful. This document defines the architecture of that functionality. The product's intended experiences and illustrative use cases are described in [PRODUCT.md](PRODUCT.md).
 
-## 1. Purpose and design principles
+## 1. System view
 
-escorIA is an **owner-controlled, primarily local, persistent, modular AI-native personal assistant**. It makes ordinary computer functionality and useful activities accessible to the owner, including established autonomous work, without concentrating all application logic in a generalist model.
+escorIA has two established runtime processes:
 
-The design derives **elaborate product behavior from modest computational contributions combined with conventional software**. Operations, routines, retained data and computational implementations cooperate, including across different times. AI-native refers to ordinary integration of computation into functionality, not the requirement that every operation uses AI or that an LLM governs the system.
+- **Resident core:** Holds the application functionality, invokes operations and routines, accesses retained information, and maintains activities across interface sessions.
+- **Frontend:** Presents conversations, controls, activity information and owner-facing management facilities. It sends inputs to the core and renders results or interactions initiated by the core.
 
-**Owner sovereignty** preserves control of the application, information, established behaviors and means of continued use. Optional external computational services must not become dependencies for local continuity or governance.
+Communication between these processes is **bidirectional local IPC**. The core's lifetime is independent of a particular frontend instance; a restarted frontend can reconnect to a resident core and access its continuing activity. The concrete transport and reconnection protocol belong to implementation design.
 
-The guiding principles are:
+The core uses the owner's ordinary computing environment. Files, installed programs, OS functions, scripts, algorithms, local models and optional remote computing services are resources that operations may use. They are not a predetermined set of architectural subsystems. A given operation may call an OS function directly, run an executable, query a file, invoke a model or combine techniques.
 
-- **Owner Sovereignty:** Established activities, data and available functionality remain under owner control. Routine work should not require repeated confirmations simply because computation contributed.
-- **Capability Adaptability:** Use available mechanisms on each installation, including useful functionality on machines with little or no GPU capacity.
-- **Composability:** Ordinary operations, computational contributions and reusable routines may work together without any component monopolizing application logic.
-- **Incremental Utility:** Small, practical functions should be useful without requiring the entire future product to exist.
+The core is designed to be **OS-portable**. Common functionality uses portable facilities where suitable; platform-specific functionality can expose native OS capabilities through operations. The frontend's separation permits different presentation technologies without requiring multiple initial implementations.
 
-## 2. Product behavior
+### Responsibility boundaries
 
-### 2.1. Bidirectional interaction
-
-The owner can invoke functionality using **chat, push-to-talk voice, keyboard shortcuts, context menus and dedicated interfaces**, without understanding the computational machinery. The same underlying operation can serve multiple access channels.
-
-The owner can also **create, inspect, edit and execute routine definitions**. Operations exposed to autonomous activity remain accessible through the UI. Ordinary views display what is useful for the activity; advanced/development views make definitions, dependencies, activity state, results and diagnostic records inspectable to the required depth.
-
-The application may initiate **notifications, questions, alternatives, confirmations, suggestions and UI interactions**. Some require an answer before their requesting activity continues; others do not. A pending interaction must not suspend unrelated activities. The meaning of the exchange belongs to application functionality, not the frontend rendering it.
-
-**Natural, coherent conversation is intended product functionality**, not merely a way of invoking commands. It need not imply accurate general-purpose knowledge, unlimited reasoning or reliable long-form document generation. Conversational expression, continuity and the interpretation of an executable request are distinct concerns.
-
-### 2.2. Information, activity and autonomy
-
-The assistant retains records, configurations, decisions, results, preferences and other useful information, independently of model context and individual executions. Ordinary access and algorithms operate on it; inference is used when it contributes to functionality. Not all information is semantic or requires a vector representation.
-
-Activities may begin through owner requests, other operations, observed events or temporal/environmental conditions. Established behavior can proceed autonomously, with its activity inspectable and manageable by the owner.
-
-Routines may be conventionally defined, configured through the UI and eventually assembled through computational assistance. **Automated routine construction is compatible with the common editing mechanism but is not a prerequisite for running ordinary routines.**
-
-## 3. Functional core: Operation and Routine
-
-### 3.1. Exposed functionality and composition
-
-An **`Operation`** is invocable, reusable functionality. It may expose an ordinary application/OS function, a bounded computation or a composed behavior. This is an exposure boundary, **not a different kind of programming**: internal helper methods do not each need to become operations.
-
-A **`Routine` is an `Operation` structurally composed of other `Operations`, including `Routines`**. This is the **Composite** relationship: a routine is usable where an operation is accepted, and composition may be recursive. It is not a separate agent type, process or supervising intelligence.
-
-A routine's **structural composition** is held in a **portable, persistent, inspectable, editable definition**, which the owner can create or modify through the UI and the application can load and execute. A new routine need not require handwritten application code. The concrete serialized representation is not yet selected. This does not establish a general-purpose workflow programming language, IDE or runtime framework.
-
-**Composition is not invocation.** At call time, any operation may receive ordinary values or references to other operations as parameters. Those parameters **do not become structural constituents of the receiving operation** and do not make it a routine. For example, `conditional(condition, ifTrue, ifFalse)` may be an ordinary operation that evaluates a condition and invokes one of two operation-valued arguments. Other condition evaluations may be implemented deterministically, by assigned-value comparison or with an appropriate computational capability; their implementation is operation-specific.
-
-Input, output and outcome semantics are determined by each operation. A failure may itself be a valid result where the exposed function defines it that way. Retry parameters, operation variants or no retry mechanism at all are equally valid. **There is no universal routine failure policy or generic recovery intelligence.** An operation need not expose an identical serialized argument/result signature merely to participate in composition.
-
-### 3.2. Discovery, indexing and invocation
-
-The available **operations and routine definitions are discoverable and indexable using ordinary software**. escorIA does not intrinsically "know" installed functionality through intelligence. A known operation may be invoked directly; discovery supplies access to available functionality through the UI and other interaction paths.
-
-A minimal exposed description must be useful to its callers and to owner inspection, but that does **not** require a global function registry, plugin subsystem or single format for every heterogeneous operation.
-
-Simple operations can already expose existing applications, files, commands and scripts (for example `openFile(path)` or `execute(command, args)`). External behavior can come from ordinary OS functionality; there is no architectural need to classify integration into several mandatory provider layers. Specialized built-in operations remain possible when justified.
-
-### 3.3. Vertical composition and horizontal cooperation
-
-**Vertical composition** is the structural relationship between a routine and the operations/routines included in its definition. During execution it invokes these components and uses ordinary logic to combine data, computations, conditions and results. Passing an operation as a temporary parameter to another operation is not, by itself, this structural relationship.
-
-**Horizontal cooperation** occurs when independent routines, at potentially different times, use information that another activity created or improved. Neither needs to invoke or coordinate the other. This can distribute expensive work over time: an immediate response may use available material while other work prepares information for later use.
-
-A speculative example is later consolidation of conversational context; this is **not a mandatory conversation-memory subsystem**. Each operation accesses the information it needs through the available functionality; no shared-data coordination mechanism follows from the composition model.
-
-### 3.4. Computational capabilities, implementations and product behavior
-
-Three concepts remain distinct:
-
-1. **Computational capability:** A bounded reusable functional contribution, with intelligible inputs and results.
-2. **Implementation:** A particular algorithm, statistical technique, rule system, specialized model, generative model or combination used to attempt that contribution.
-3. **Product behavior:** Useful owner-facing functionality, generally produced through operations, routines and sometimes independent cooperating activities.
-
-One implementation may provide several capabilities; several implementations may serve one capability with different quality, cost or limitations. A shared functional label does **not** prove interchangeability. Judge suitability from the concrete task, observed results and resource/integration cost.
-
-## 4. Initial computational capability catalogue
-
-This is an **open, revisable working set**, not a complete AI taxonomy, mandatory class hierarchy or model inventory. No TFG implementation is obliged to provide all six.
-
-| Capability | Functional input | Useful contribution | Essential limitation |
-|---|---|---|---|
-| **Bounded Interpretation** | An expression/signal, known alternatives or references, pertinent context | Choose an interpretation among bounded alternatives, or leave it unresolved | Not unrestricted understanding or open-ended interpretation |
-| **Semantic Association** | Elements whose relevance or relationship is to be examined | Associated or ranked candidate items | Relevance/proximity does not establish identity, equivalence or truth |
-| **Information Extraction** | A source and the particular information sought | Values/fragments and recognition of absence | Missing information must not be fabricated |
-| **Contextual Judgment** | A bounded criterion/question and relevant information | Assessment against the criterion, possibly indeterminate | Not a general reasoner or guaranteed judgment outside the evaluated domain |
-| **Conversational Expression** | A communication contribution and turn context | Natural, context-appropriate wording | Does not by itself manage full conversation or ensure factual accuracy |
-| **Textual Reformulation** | Existing content and linguistic transformation conditions | Alternative wording intended to preserve pertinent meaning | Meaning preservation must be evaluated, not assumed |
-
-A capability names the **contribution required by an operation**, not a neural architecture or a standard AI benchmark category. Bounded interpretation may use rules, classifiers or generative inference. Complexity within a routine (conversation continuity, context selection, state tracking, consolidation of data) should first be addressed through composition, ordinary state and algorithms. Only a genuinely reusable new elementary contribution justifies modifying the catalogue.
-
-Ordinary file reads/writes, queries, sorting, clocks, state updates and command invocation remain useful operations **without an intelligence label**. More advanced reasoning or generation is not forbidden where feasible; it simply is not a structural dependency or an ability attributed automatically to small models.
-
-## 5. Activation, time and resources
-
-### 5.1. Execution and continuity
-
-Operations can be invoked from interfaces, other routines or triggers based on available system state. Ordinary observation routines may check known information, time or conditions and initiate work. No intelligent scheduler or bespoke orchestration framework is required.
-
-Deferred, repeated and concurrent execution are conventional programming options. Not every routine needs parallel execution, and horizontal cooperation does not imply simultaneous processes. Less urgent computation may run at other times and retain results.
-
-Operation-specific error, absence and retry semantics remain with the exposed operation; pending owner interactions affect the requesting activity, not unrelated operations.
-
-### 5.2. Constrained hardware
-
-escorIA should work on general-purpose computers, including machines with little GPU capability. Distinguish frequent latency-sensitive work from costly or deferrable computation. Multiple available models **do not need to stay loaded or execute concurrently**.
-
-Relevant costs include resident memory, cold loading, latency, CPU/GPU use, input preparation, interference between components and total integration cost. A small loaded model, occasional larger computation or an ordinary lookup may be preferable depending on the function.
-
-Resource adaptation is a **design constraint**, not a commitment to a universal resource manager or automatic model selector.
-
-## 6. Shared information and context
-
-Application information exists **outside model context windows and individual executions**: literal data, structured records, files, settings, associations, activity-related state and computational results.
-
-Information storage and retrieval follow functional needs, not one universal semantic memory, obligatory vector database or object representation. Ordinary files, queries, records, links and structures may be sufficient.
-
-An item does not belong exclusively to the routine that produced it. Other relevant routines and the owner may inspect and modify it. What is retained and how it is modified depend on the operations that use it.
-
-Computational output is **data or a proposal, not an instruction with inherent authority**. Whether an uncertain interpretation affects a consequential action is decided by the applicable functionality and established conditions; it is not decided by an LLM merely emitting text.
-
-Useful context may come directly from selections, file paths, application/window titles, metadata, OS events, stored records, available text, or additional computation. OCR or image recognition may help identify information when appropriate; neither technique is globally required or prohibited. There is no mandatory intelligent `ContextOS` layer.
-
-Ordinary retained corrections and correspondences may improve later routines without training a model or introducing a separate learning system.
-
-## 7. Processes, interfaces and platform integration
-
-### 7.1. Resident core and independent frontend
-
-The architecture specifies **two processes**:
-
-- **Resident core:** functionality, operation/routine execution, continuity and access to shared information.
-- **Separate frontend:** owner interaction, inspection and management of functionality.
-
-Frontend termination should not itself destroy core-held activity, and a new frontend may reconnect. Exact fault-recovery and reconnect handling remain implementation choices.
-
-Communication between these processes uses **local IPC**, not a required internal HTTP backend. Optional network integrations may exist for individual functions; they do not change the resident core/frontend boundary.
-
-### 7.2. OS portability and owner authority
-
-The common architecture is **OS-portable**. Initial Windows testing is acceptable, but the core must not depend on proprietary Windows APIs. Prefer the chosen runtime's normal abstractions for files, processes, time and concurrency; platform-specific adapters are legitimate when they provide useful platform-dependent capabilities.
-
-The owner can expose scripts and installed programs through operations. Execution uses the **owner's existing OS authority and configured permissions**. escorIA does not add an independent permission hierarchy, adversarial-owner threat model or sandbox to protect the owner from deliberately supplied scripts. This is separate from uncertainty or errors produced by computation.
-
-The frontend may eventually be replaced without requiring multiple first-version frontends. No privileged service, container or extra server process is automatically required.
-
-## 8. Design boundaries
-
-The following are not prerequisites:
-
-- A central LLM controller or general-purpose agent.
-- A bespoke agent framework or orchestration layer.
-- An application-specific security hierarchy over the owner's OS permissions.
-- A universal workflow execution engine, proprietary programming language or single protocol for heterogeneous operations.
-- A universal function registry or plugin/service system when simple operations already expose functionality.
-- Mandatory semantic memory, embeddings or reconstruction of application state from conversational history.
-- A preselected inference engine, language, UI framework or additional long-running process.
-- Automatically invented routines, open-ended planning or general intelligence as a condition for initial usefulness.
-
-These boundaries do not prohibit future techniques when a concrete functional need justifies them.
-
-## 9. TFG implementation relationship
-
-The product vision is broader than the bounded academic deliverable. An initial proof of concept should demonstrate useful functionality with identifiable computational and conventional software contributions, an observable owner-controlled result, and persistence/continuity where the selected function needs it.
-
-PAC1 proposed comparing a direct local-inference route against a solution with only justified engineering mechanisms: decomposition, data, context, tools or checks. That plan was provisional; it is not authority for freezing architecture or choosing the product's first feature. Evaluation should examine outcome quality, visible errors, integration/execution cost and resource usage rather than assuming a more elaborate solution is better.
-
-Reference hardware includes a CPU and **NVIDIA GTX 1050 Ti 4 GB**; this limits particular experiments, not the whole product. Earlier AAAAT and MADRE investigations are exploratory precedents, not architectures to reproduce. The first bounded behavior remains to be selected.
-
-## 10. Accepted architecture and open engineering decisions
-
-### Established
-
-| Concern | Architecture |
+| Element | Responsibility |
 |---|---|
-| Functional model | `Operation` as callable functionality; `Routine` as a recursive composite `Operation` |
-| Routine representation | Portable, persistent, editable and inspectable composition definitions accessible through the UI |
-| Invocation | Input/output and error semantics belong to each operation; operation-valued arguments do not imply composition |
-| Availability | Ordinary discovery and indexing of operations and routine definitions |
-| Owner access | Shared underlying functionality for owner and routines, with advanced inspection |
-| Capabilities | Six bounded, revisable computational contributions distinct from implementations |
-| Cooperation | Independent routines may use shared persistent information and deferred results |
-| Governance | Model-independent data; computational outputs lack implicit authority; existing owner/OS permissions |
-| Autonomy | Ordinary triggers through interaction, routines, events and observations |
-| Processes | Resident core and independent frontend, linked by local non-HTTP IPC |
-| Portability | OS-independent core with optional specific integrations |
-| Resources | Heterogeneous, hardware-aware computation without universal-LMM or concurrent-model requirements |
-| Interaction | Natural conversation plus typed bidirectional exchanges, including pending replies |
+| Core | Maintain available functionality and continuity of work; serve invocations and owner interactions |
+| Frontend | Render interactions, collect inputs, and expose inspection and management controls |
+| Operation | Perform its exposed functionality for the supplied invocation arguments |
+| Routine | Define reusable structural composition of operations and routines |
+| Retained information | Hold data and definitions that remain available across invocations |
+| Computational implementation | Produce the bounded contribution requested by a particular operation |
+| OS and installed software | Provide ordinary functionality invoked through the owner's existing environment |
 
-### Open for concrete design
+These are **functional responsibilities**, not a declaration of one class, process, registry or service per row.
 
-| Concern | Remaining decision |
-|---|---|
-| Main runtime | JVM versus .NET, considering resident service behavior, OS integration, resource cost and local inference |
-| Exposed contracts | Operation identifiers, usable descriptions, discovery/indexing, per-operation inputs/results and portable routine definition format |
-| Execution continuity | Actual mechanisms for pending exchanges, deferred work and interruption where required |
-| IPC | Transport, message representation, reconnection and failure handling |
-| Persistence | Storage and access mechanisms required by the selected functionality |
-| Computation | Local inference integration, engine choice, loading and availability on test hardware |
-| Initial implementation | Specific bounded owner-facing feature and evidence required to evaluate it |
+## 2. Functional model
 
-Technology decisions should respect the established relationships. Open details are not a reason to reopen settled architectural intent.
+### 2.1. Operation
+
+An **\`Operation\`** is an invocable, reusable piece of functionality exposed by the application. Its implementation can be an ordinary function, a system action, a calculation, an inference call or another suitable procedure. Internal helper functions need not be exposed as operations.
+
+The operation determines its **own invocation contract**: applicable inputs, result and any behavior concerning absent results, failures, retries or continuation. These can take many forms. For instance, a question operation might return a Boolean once, accept a retry count, or offer separate variants. An unsuccessful attempt can be a meaningful result of an operation. There is no application-wide recovery rule attached to the \`Operation\` or \`Routine\` types.
+
+**Operations may receive other operations as invocation arguments.** An ordinary conditional operation illustrates this:
+
+\`\`\`text
+conditional(condition, ifTrue: Operation, ifFalse: Operation)
+\`\`\`
+
+The conditional receives a value or condition input and references to two alternative operations, then invokes the selected argument according to its own implementation. These references are **temporary call inputs**, not constituent parts of the conditional operation's definition. The receiving operation remains an ordinary \`Operation\`. A condition can be evaluated through deterministic rules or suitable computation depending on the operation offered.
+
+A routine may call such an operation and pass its own constituent operations as arguments. **Which objects belong to a routine** and **which references a call receives** are separate relationships.
+
+### 2.2. Routine and structural composition
+
+A **\`Routine\` is an \`Operation\`** whose definition consists of other \`Operations\`, including other \`Routines\`. This is the recursive **Composite** relationship. A routine can be invoked anywhere the corresponding operation functionality is accepted.
+
+A routine's composition is held as a **portable, persistent, inspectable and editable definition**. It can be created or changed by the owner through the interface and then loaded and executed without programming a separate hardcoded routine. The precise representation has not been selected.
+
+The definition describes the constituent operations and how their inputs and results are used together. Ordinary operations can supply conditional selection, repetition, data access and other execution behavior. A routine is **not intelligent by virtue of being a routine**: its behavior is the behavior of its constituents and their composition.
+
+When automated functionality eventually constructs or modifies a routine, it uses the same underlying definition and editing mechanisms available to the owner.
+
+### 2.3. Availability and invocation
+
+Available operations and routine definitions can be **discovered and indexed through ordinary software**. The interface and other invocation mechanisms use this information to expose available functionality. A routine can also reference a known operation directly.
+
+The same functionality may be invoked from the owner's UI, a conversation, a shortcut, a contextual action or another routine. This is a shared invocation model, not separate implementations for each interface.
+
+A basic operation can expose extensive existing software functionality. Examples are \`openFile(path)\`, \`readFile(path)\` and \`execute(command, args)\`. These examples represent ordinary callable functions; they do not prescribe particular API signatures. Invoking another script or executable requires no distinct architectural provider category for each program. Additional built-in operations may be implemented when their behavior warrants it.
+
+## 3. Information and cooperation
+
+Information is retained independently of the duration of one operation call and independently of any model's transient context. It may consist of ordinary files, application records, lists, configurations, routine definitions, associations, intermediate values and saved results. A given operation uses the information and representation appropriate to its functionality.
+
+The **owner and automated operations access the same underlying information**. Files and other owner-managed resources remain ordinary, inspectable and editable resources. A routine's ability to use a record does not make that record its exclusive property.
+
+Two relationships govern how activities share work:
+
+- **Vertical composition:** A routine's definition includes operations or other routines. Invocations execute that established structural composition and pass ordinary values or operation references as required.
+- **Horizontal cooperation:** Independent activities use retained information at different times. One activity may produce or modify data that another later reads, without either routine invoking the other.
+
+For example, one routine may write an index of a managed folder and a later routine may update it using the folder's current contents. Both operate on the same ordinary file. The first does not supervise the second. When computation is expensive, a later activity can prepare results for a subsequent interaction rather than keeping the user-facing invocation open.
+
+Immediate context can also be ordinary information: selected text, a filename, accessible window or browser information, OS events and currently held records. The operation handling that context determines whether literal lookup, a rule, an association or inference is useful.
+
+## 4. Computation and functional capabilities
+
+A **computational capability** describes an elementary contribution an operation can request. An **implementation** is the specific technique used to obtain that contribution, such as an algorithm, rule system, statistical method, specialized model or generative model. **Product behavior** is the functionality exposed by operations and routines, which may combine several such contributions with conventional code.
+
+One implementation may supply multiple capabilities; different implementations may supply one capability at different costs and quality. A capability label describes intended functionality, not an execution engine, class hierarchy or mandatory inference technique.
+
+The initial, extendable catalogue is:
+
+| Capability | Input | Contribution |
+|---|---|---|
+| **Bounded Interpretation** | An expression or signal, bounded alternatives and relevant context | Relate the input to a known alternative or leave the interpretation unresolved |
+| **Semantic Association** | Items for which a particular relationship or relevance is sought | Return related candidate items, optionally ranked |
+| **Information Extraction** | A source and requested values or fragments | Obtain available information and distinguish missing values |
+| **Contextual Judgment** | A bounded criterion and relevant information | Evaluate the criterion, allowing an indeterminate result |
+| **Conversational Expression** | A communicative contribution and turn context | Express the contribution in a natural conversational form |
+| **Textual Reformulation** | Existing text and transformation conditions | Propose alternative wording for the supplied content |
+
+These are **possible functional contributions**, not permanent components that must run for every activity. For example, the semantic association capability can support a particular operation that seeks related items; it does not imply a semantic representation for the filesystem or for all persistent information.
+
+Computational output is handled as an **operation result**. A probabilistic value or generated text may be useful, uncertain or incorrect; how it affects subsequent behavior is determined by the operations using it. There is no model-level authority over application state.
+
+## 5. Execution, time and resources
+
+An invocation may be initiated directly by the owner, by a constituent routine or by a pre-established condition. Available OS events, clocks, ordinary queries and operations can supply the relevant triggers.
+
+An operation may finish immediately, take longer, or interact with the owner before continuing. A deferred activity may retain whatever information its functionality needs for later execution. Other independent activities continue according to their own needs. Repetition, waiting and branching are behaviors expressible through ordinary operations.
+
+The application is designed for **general-purpose personal computers**, including machines with limited GPU resources. Operation implementations can use inexpensive conventional computation or more costly algorithms or inference. Relevant runtime costs include memory, CPU/GPU use, loading time, latency and the impact of simultaneous work.
+
+Computational resources can be reused across operations. A loaded model, for instance, may serve multiple invocations; another implementation may run only when its particular functionality needs it. An operation can remain useful with a simpler technique when sophisticated local inference is unavailable.
+
+## 6. Owner interaction and control
+
+The owner can initiate work using chat, voice, shortcuts, contextual OS interactions and dedicated controls. The assistant can initiate notifications, questions, suggested actions and other UI interactions. Natural conversation is a product function in its own right, separate from recognizing an executable command.
+
+An operation defines an interaction's content and expected answer, when any. The frontend renders it and returns the answer to the core. An activity that depends on the answer can continue when it arrives; independent activities do not depend on that exchange.
+
+**Every operation and routine accessible to automated activity is accessible and manageable by the owner through the UI.** The owner can inspect and edit routine definitions, relevant data, settings, results and ongoing activity. Everyday controls display practical information; an advanced view can expose deeper execution details and diagnostics.
+
+Execution uses the **owner's existing OS permissions**. A script or program the owner chooses to expose can act with the authority already available in that environment. The core does not introduce another security authority over those owner-selected actions.
+
+## 7. Architectural examples
+
+The scenarios below demonstrate the relationships above. They illustrate product capabilities rather than specifying a chosen first implementation.
+
+**Available command.** A direct UI action or a flexible request such as "open Firefox" reaches an existing operation. An interpretation operation may associate natural language with a known available command; selecting a command directly needs no such interpretation. The chosen operation invokes the corresponding program or script and exposes its result.
+
+**Form completion.** An operation associates a form field with information already available to the owner. If a mapping is established, the corresponding value can be retrieved directly. If the operation needs clarification, it asks the owner, and an accepted mapping can be retained for later use.
+
+**Managed folder.** The owner establishes a folder activity. One routine lists the files in a readable \`INDEX.md\`. A separate deferred routine may revisit the ordinary folder and update the index, with brief descriptions where useful. Both routines operate on files the owner can also view and edit.
+
+## 8. Technical implementation boundaries
+
+The architecture determines **responsibilities and relationships** while leaving technology-specific decisions to the implementation that needs them. The resident core/frontend boundary calls for local IPC, while transport, message format and recovery details depend on the selected runtime. Portable routine definitions need a representation adequate for the actual composition and invocation requirements. Retained information needs storage appropriate to the operations that use it. Local computation needs engines that function within the chosen hardware budget.
+
+No additional machinery is implied by those responsibilities. The implementation is free to use ordinary code and existing facilities wherever these already satisfy the intended behavior.
