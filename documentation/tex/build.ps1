@@ -65,15 +65,16 @@ foreach ($key in $selected) {
         $aux = Join-Path $documentationRoot ($stem + '.aux')
         if ((Test-Path -LiteralPath $aux) -and
             [System.IO.File]::ReadAllText($aux).Contains('\bibdata{')) {
-            Push-Location -LiteralPath $documentationRoot
+            $sourceAux = Join-Path $directory ($stem + '.aux')
+            Copy-Item -LiteralPath $aux -Destination $sourceAux -Force
             try {
-                $previousBibInputs = $env:BIBINPUTS
-                $env:BIBINPUTS = "$directory$([System.IO.Path]::PathSeparator)$texRoot//$([System.IO.Path]::PathSeparator)"
-                try { $output = & bibtex $stem 2>&1 }
-                finally { $env:BIBINPUTS = $previousBibInputs }
+                $output = & bibtex $stem 2>&1
+                if ($LASTEXITCODE -ne 0) { throw "BibTeX failed for $key`n$($output | Select-Object -Last 20 | Out-String)" }
+                foreach ($extension in @('.bbl', '.blg')) {
+                    Move-Item -LiteralPath (Join-Path $directory ($stem + $extension)) -Destination $documentationRoot -Force
+                }
             }
-            finally { Pop-Location }
-            if ($LASTEXITCODE -ne 0) { throw "BibTeX failed for $key`n$($output | Select-Object -Last 20 | Out-String)" }
+            finally { Remove-Item -LiteralPath $sourceAux -Force -ErrorAction SilentlyContinue }
         }
         for ($pass = 0; $pass -lt 2; $pass++) {
             $output = & pdflatex $outputDirectoryOption -halt-on-error -file-line-error -interaction=nonstopmode $name 2>&1
