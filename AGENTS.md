@@ -8,6 +8,8 @@ One engineer owns the TFG, its decisions and final acceptance. Independent AI ch
 
 Read `NORTHSTAR.md`, relevant folder instructions and only necessary files. For project status or continuation, inspect relevant GitHub activity and existing handoffs; distinguish evidence, claims and unknowns.
 
+For first-release scope or AI-assisted implementation, consult `.agents/MVP-SCOPE.md` and `.agents/SDD.md` alongside `documentation/PRODUCT.md` and `documentation/ARCHITECTURE.md`. The `.agents/` files are **working proposals**, not accepted requirements; preserve this status until engineer approval.
+
 ## Workflow
 
 **Discussion (default):** Discuss, research, review and develop drafts in chat or locally. Requests to develop or revise content do not, by themselves, authorize repository changes. Publish changes to the repository only when explicitly requested, when the engineer approves a draft for publication, or as part of an authorized execution task.
