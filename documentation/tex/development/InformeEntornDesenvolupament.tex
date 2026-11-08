@@ -1,0 +1,497 @@
+% Informe academic sobre l'entorn de desenvolupament del TFG escorIA.
+\input{../TFGPreamble.tex}
+\LoadPreamble*[DIA,AI]{Informe}[Entorn de desenvolupament i col·laboració]
+\PECTeXcover{text-title={Entorn de desenvolupament i col·laboració}}
+\renewcommand{\pxDEFnoplagi}[1]{%
+  Descripció de l'entorn de desenvolupament,
+  el control de versions, la coordinació de
+  contribucions i les comprovacions utilitzades
+  en el projecte escorIA.}
+
+\begin{document}
+
+\section{Delimitació de l'entorn}
+
+El desenvolupament d'escorIA es realitza amb un
+enginyer responsable del projecte i amb assistència
+de diferents sessions d'intel·ligència artificial.
+Aquestes sessions poden participar en l'anàlisi,
+la redacció, la programació i la revisió, però no
+constitueixen processos permanents ni components
+del producte que s'està desenvolupant.
+
+L'entorn utilitza el repositori Git del projecte
+i els serveis de GitHub per conservar definicions,
+canvis, discussions i resultats de comprovacions.
+Aquesta infraestructura és externa a l'arquitectura
+de l'aplicació escorIA. Els mecanismes de
+col·laboració emprats per desenvolupar-la no
+s'incorporen automàticament com a requisits
+ni com a mecanismes de la seva execució.
+
+La finalitat de l'entorn és permetre que el treball
+realitzat en sessions independents es pugui
+consultar, revisar i continuar sense dependre
+exclusivament de la conversa que el va originar.
+Això no pressuposa una memòria compartida entre
+models ni un sistema que coordini agents
+de manera autònoma.
+
+\subsection{Elements i responsabilitats}
+
+\begin{description}
+  \item[Enginyer.]
+  Delimita l'encàrrec, accepta decisions
+  tècniques, autoritza canvis i revisa
+  la seva integració al projecte.
+  \item[Col·laboradors.]
+  Consulten les fonts pertinents,
+  elaboren propostes o executen tasques
+  autoritzades i comuniquen els
+  resultats obtinguts i verificats.
+  \item[Repositori Git.]
+  Conté els fitxers del projecte,
+  les instruccions de col·laboració,
+  les definicions tècniques i l'historial
+  dels canvis.
+  \item[GitHub.]
+  Proporciona branques remotes,
+  peticions d'integració (\emph{pull requests}),
+  comentaris, revisions i comprovacions.
+  \item[GitHub Actions.]
+  Executa les comprovacions definides
+  al repositori a partir dels
+  esdeveniments configurats.
+\end{description}
+
+La figura~\ref{fig:harness-components}
+representa la distribució de responsabilitats.
+Les sessions poden intervenir en moments diferents
+i consultar els mateixos registres versionats;
+no es requereix comunicació directa entre elles.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[>=Stealth,font=\footnotesize,
+    actor/.style={draw,rounded corners,fill=blue!5,
+      minimum width=3.35cm,minimum height=.85cm,align=center},
+    rec/.style={draw,rounded corners,fill=gray!8,
+      minimum width=4cm,minimum height=.9cm,align=center}]
+    \node[actor] (eng) at (0,2.8)
+      {Enginyer responsable};
+    \node[actor] (a) at (-4.15,.25)
+      {Sessió A\\contribució};
+    \node[actor] (b) at (4.15,.25)
+      {Sessió B\\revisió};
+    \node[rec] (repo) at (0,-2.6)
+      {Git i GitHub\\
+       fitxers, commits i PR};
+    \draw[<->] (eng.south west) --
+      node[above,sloped]{encàrrec i resultat} (a.north);
+    \draw[<->] (eng.south east) --
+      node[above,sloped]{encàrrec i resultat} (b.north);
+    \draw[<->] (a.south) --
+      node[below,sloped]{consulta i canvis} (repo.north west);
+    \draw[<->] (b.south) --
+      node[below,sloped]{consulta i canvis} (repo.north east);
+    \draw[<->] (eng.south) -- (repo.north);
+  \end{tikzpicture}
+  \caption{Relació entre participants i recursos compartits.
+  La coordinació és una responsabilitat de treball;
+  no representa un servei autònom del producte.}
+  \label{fig:harness-components}
+\end{figure}
+
+\section{Context de treball versionat}
+
+Els col·laboradors utilitzen fitxers del repositori
+per recuperar les definicions establertes i les
+instruccions aplicables a una contribució. Cada
+document té una funció concreta:
+
+\begin{description}
+  \item[\texttt{AGENTS.md}.]
+  Defineix les instruccions comunes,
+  l'autorització dels canvis, els modes
+  de treball i els criteris de verificació.
+  \item[\texttt{NORTHSTAR.md}.]
+  Estableix la finalitat i els criteris
+  generals de decisió del projecte.
+  \item[\texttt{documentation/PRODUCT.md}.]
+  Conté la definició funcional del producte
+  i les situacions d'ús il·lustratives.
+  \item[\texttt{documentation/ARCHITECTURE.md}.]
+  Recull les relacions i decisions
+  acceptades de l'arquitectura d'escorIA.
+  \item[\texttt{documentation/DEVELOPMENT-ENVIRONMENT.md}.]
+  Descriu els mecanismes de col·laboració
+  i les responsabilitats de desenvolupament.
+  \item[\texttt{.agents/PRODUCT-EXPLORATION.md}.]
+  Conserva exploració funcional
+  sense establir nous requisits.
+  \item[\texttt{.agents/DRIFT.md}.]
+  Registra supòsits introduïts
+  per col·laboradors que han desviat
+  el treball de les decisions vigents.
+  \item[\texttt{documentation/tex/}.]
+  Conté els documents acadèmics en català,
+  elaborats amb P3CTeX.
+\end{description}
+
+Aquestes fonts no tenen la mateixa funció.
+Una anotació exploratòria, una proposta dins
+d'una conversa o una versió preliminar d'un
+document acadèmic no substitueix una decisió
+d'enginyeria acceptada. Quan un col·laborador
+necessita continuar una tasca, ha de consultar
+la versió actual dels fitxers i l'estat de la
+branca o de la petició d'integració corresponent.
+
+Les sessions tampoc no pressuposen que un
+altre col·laborador hagi executat realment
+allò que declara en un missatge. La verificació
+es basa en els fitxers modificats, el
+diferencial de canvis, els commits i els
+resultats de les proves disponibles.
+
+\section{Organització de les contribucions}
+
+\subsection{Discussió i execució directa}
+
+El mode inicial és la discussió: analitzar
+un problema, contrastar alternatives,
+revisar una proposta o redactar contingut
+sense modificar necessàriament el repositori.
+L'existència d'una proposta no implica
+l'aprovació ni la publicació del canvi.
+
+Quan s'autoritza una tasca concreta, el
+col·laborador pot executar-la directament,
+consultar les fonts necessàries, modificar
+els fitxers pertinents i comprovar-ne
+el resultat. No cal crear un procés formal
+de coordinació per a cada intervenció.
+
+La contribució ha d'identificar què s'ha
+canviat, on s'ha conservat el resultat,
+quines comprovacions s'han executat
+i què continua sense verificar. L'enginyer
+accepta la integració; la realització
+d'un commit no constitueix, per si sola,
+l'aprovació del seu contingut.
+
+\subsection{Plans amb diversos col·laboradors}
+
+Quan una feina es distribueix entre
+sessions independents, el repositori
+utilitza una sola petició d'integració
+per representar el Pla. La descripció
+d'aquesta petició conserva l'objectiu,
+l'abast i els criteris d'acceptació.
+Les contribucions parcials s'incorporen
+a la mateixa branca.
+
+Una sessió assumeix la coordinació
+del Pla. Aquesta funció consisteix
+a delimitar encàrrecs, examinar els
+resultats dels col·laboradors i
+resoldre la integració de les seves
+contribucions. No és un nou procés
+informàtic ni una jerarquia de models
+que operi automàticament.
+
+Els comentaris i els commits conserven
+l'estat de la feina i els traspassos
+entre sessions. La descripció principal
+de la petició no es reescriu com a
+registre cronològic de cada pas.
+La coordinació ha de comprovar els
+canvis reals abans de presentar
+el conjunt a l'enginyer.
+
+\subsection{Recorregut d'integració}
+
+El procés de contribució es basa
+en els mecanismes ordinaris de Git:
+
+\begin{enumerate}
+  \item Consultar les instruccions i
+  les definicions vigents.
+  \item Treballar sobre una branca
+  vinculada a la tasca.
+  \item Registrar els canvis amb commits
+  i obrir o actualitzar la petició
+  d'integració corresponent.
+  \item Executar i revisar les
+  comprovacions pertinents.
+  \item Examinar el diferencial i
+  resoldre les incidències observades.
+  \item Integrar el treball després
+  de l'acceptació de l'enginyer.
+\end{enumerate}
+
+La figura~\ref{fig:git-integracio}
+mostra les relacions entre el
+treball proposat, la verificació
+i l'estat integrat de \texttt{main}.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[>=Stealth,font=\footnotesize,
+    node/.style={draw,rounded corners,fill=blue!5,
+      minimum width=2.55cm,minimum height=.85cm,align=center}]
+    \node[node] (branch) at (-4.5,1.5)
+      {Branca de treball};
+    \node[node] (pr) at (0,1.5)
+      {Pull request};
+    \node[node] (review) at (4.5,1.5)
+      {Revisió i CI};
+    \node[node] (main) at (4.5,-1.15)
+      {\texttt{main}\\integració};
+    \node[node] (fix) at (-.2,-1.15)
+      {Correcció a la branca};
+    \draw[->] (branch) -- node[above]{commits} (pr);
+    \draw[->] (pr) -- node[above]{canvis} (review);
+    \draw[->] (review) --
+      node[right]{acceptat} (main);
+    \draw[->] (review.south west) --
+      node[above,sloped]{incidència} (fix.north east);
+    \draw[->] (fix.north) -- (pr.south);
+  \end{tikzpicture}
+  \caption{Integració mitjançant GitHub.
+  Les comprovacions tècniques i la revisió
+  precedeixen l'acceptació del canvi.}
+  \label{fig:git-integracio}
+\end{figure}
+
+Les branques són espais de treball
+temporals. El tancament d'una petició
+que ha estat substituïda no exigeix
+integrar el contingut obsolet.
+L'historial dels commits i de
+les discussions continua disponible
+després de suprimir una branca.
+
+\section{Integració contínua}
+
+\subsection{Activació i selecció de feina}
+
+El repositori disposa d'un flux de
+GitHub Actions definit a
+\texttt{.github/workflows/latex.yml}.
+El flux s'identifica com a
+\texttt{CI} i conté una feina
+estable anomenada \texttt{ci}.
+
+Aquesta feina s'activa per a totes
+les peticions d'integració i per
+als canvis incorporats a
+\texttt{main}. L'activació no
+depèn que s'hagi modificat
+un document acadèmic: la decisió
+de compilar PDFs es pren dins
+de la mateixa feina.
+
+En primer lloc, la feina consulta
+els fitxers modificats i determina
+si hi ha documents \LaTeX{}
+afectats. El selector identifica
+fitxers \texttt{.tex} dins de
+\texttt{documentation/tex/},
+localitza els documents principals
+i segueix les inclusions fetes
+amb \verb|\input| i
+\verb|\include|.
+
+Quan la selecció és buida,
+la feina finalitza correctament
+sense descarregar P3CTeX ni
+executar la compilació.
+Quan existeix un document afectat,
+es prepara l'entorn de TeX Live,
+es compila el document i
+es publica el PDF resultant
+com a artefacte del flux.
+
+La figura~\ref{fig:ci-seleccio}
+mostra la distinció entre
+l'activació general de CI
+i l'execució condicional
+de les operacions costoses.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[>=Stealth,font=\footnotesize,
+    step/.style={draw,rounded corners,fill=blue!5,
+      minimum width=3.4cm,minimum height=.85cm,align=center},
+    choice/.style={draw,diamond,aspect=2.2,
+      inner sep=1pt,fill=gray!8,align=center}]
+    \node[step] (event) at (0,4.5)
+      {PR o canvi a \texttt{main}};
+    \node[step] (scan) at (0,2.85)
+      {Anàlisi de fitxers\\i dependències};
+    \node[choice] (decision) at (0,.8)
+      {PDF afectat?};
+    \node[step] (no) at (-3.75,-1.5)
+      {Finalització\\sense compilació};
+    \node[step] (yes) at (3.75,-1.5)
+      {P3CTeX i TeX Live\\compilació PDF};
+    \node[step] (result) at (0,-3.65)
+      {\texttt{ci}: comprovació final};
+    \draw[->] (event) -- (scan);
+    \draw[->] (scan) -- (decision);
+    \draw[->] (decision.south west) --
+      node[above,sloped]{no} (no.north);
+    \draw[->] (decision.south east) --
+      node[above,sloped]{sí} (yes.north);
+    \draw[->] (no.south) -- (result.north west);
+    \draw[->] (yes.south) -- (result.north east);
+  \end{tikzpicture}
+  \caption{La comprovació \texttt{ci} s'executa sempre;
+  la compilació acadèmica és condicional.}
+  \label{fig:ci-seleccio}
+\end{figure}
+
+\subsection{Compilació acadèmica}
+
+La compilació utilitza els fitxers
+del repositori públic P3CTeX i
+una imatge de TeX Live. La feina
+executa pdfLaTeX i, quan el
+document ho requereix, BibTeX.
+Els fitxers PDF generats es
+publiquen com a artefacte
+\texttt{documentation-pdf}.
+
+L'informe d'arquitectura i
+les PAC acadèmiques tenen
+fonts separades sota
+\texttt{documentation/tex/}.
+La comprovació de compilació
+detecta errors de construcció
+dels documents seleccionats.
+No avalua la correcció tècnica
+de les afirmacions que contenen.
+
+La selecció actual considera
+els canvis als fitxers
+\texttt{.tex}. Una modificació
+exclusiva de bibliografia,
+imatges o estils no selecciona
+necessàriament cap PDF.
+Aquest és el comportament
+implementat del selector.
+
+\subsection{Comprovacions observades}
+
+La integració de l'informe
+d'arquitectura es va verificar
+mitjançant una execució de CI
+que va generar correctament
+el PDF de l'arquitectura i
+els documents PAC0 i PAC1.
+Posteriorment, la modificació
+de l'activació de CI, integrada
+a la petició d'integració
+núm.~6, es va comprovar
+amb una execució que va
+finalitzar correctament sense
+necessitar la compilació PDF.
+
+Aquests resultats mostren els
+dos recorreguts previstos
+del flux: compilació de fonts
+acadèmiques afectades i
+finalització amb comprovació
+mínima quan no n'hi ha.
+
+\section{Protecció de la branca principal}
+
+La branca \texttt{main} està
+subjecta a un conjunt actiu
+de regles de GitHub,
+identificat com a
+\texttt{Main CI}. La integració
+requereix una petició
+d'integració i l'èxit
+de la comprovació
+\texttt{ci} de GitHub Actions.
+No s'exigeix un nombre
+positiu d'aprovacions
+externes, ja que el
+projecte té un únic
+responsable tècnic.
+
+El conjunt de regles
+també impedeix les
+actualitzacions que no
+segueixen l'historial
+de la branca. Les
+decisions d'acceptació
+i de fusió continuen
+corresponent a l'enginyer.
+La comprovació automàtica
+no substitueix la revisió
+del diferencial ni
+la validació dels
+criteris de la tasca.
+
+La protecció es configura
+al servei GitHub i no
+dins del document acadèmic.
+El fitxer del flux de CI,
+en canvi, és part
+del repositori i queda
+subjecte a revisió
+i control de versions.
+
+\section{Abast i límits de la col·laboració}
+
+Aquest entorn permet conservar
+evidència de treball i
+continuar contribucions
+realitzades per sessions
+independents. La persistència
+al repositori no equival,
+però, a un estat mental
+o un context compartit
+entre els models.
+
+Cap component de la
+infraestructura executa
+un coordinador d'agents
+de manera permanent,
+ni existeix un servei
+propi de distribució
+automàtica de tasques.
+La coordinació és una
+responsabilitat assumida
+en una sessió i es
+materialitza amb els
+mecanismes ordinaris
+del repositori.
+
+Un resultat declarat
+per un col·laborador
+s'ha de contrastar amb
+el canvi, la prova o
+el registre pertinent.
+El pas de discussió
+a execució, i de
+contribució a integració,
+manté una frontera
+explícita d'autorització.
+
+Els documents acadèmics
+descriuen el desenvolupament
+i les observacions
+corresponents, però
+no substitueixen les
+definicions angleses
+de producte i arquitectura.
+Les decisions adoptades
+sobre escorIA es conserven
+en els documents
+d'enginyeria del repositori.
+
+\end{document}
