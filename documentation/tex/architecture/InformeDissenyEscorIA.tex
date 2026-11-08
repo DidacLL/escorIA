@@ -550,7 +550,8 @@ les definicions i als detalls de diagnòstic.
     \node[nodebox] (os) at (1.25,-2.2)
       {Funcions del SO\\i scripts disponibles};
     \draw[<->] (owner) -- (ui);
-    \draw[<->] (ui) -- node[above]{IPC local} (core);
+    \draw[<->] (ui) -- (core);
+    \node[font=\scriptsize] at (-.35,2.38) {IPC local};
     \draw[->] (routines) -- (core);
     \draw[<->] (core.south west) -- (info.north);
     \draw[<->] (core.south east) -- (defs.north);
