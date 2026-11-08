@@ -65,7 +65,14 @@ foreach ($key in $selected) {
         $aux = Join-Path $documentationRoot ($stem + '.aux')
         if ((Test-Path -LiteralPath $aux) -and
             [System.IO.File]::ReadAllText($aux).Contains('\bibdata{')) {
-            $output = & bibtex (Join-Path $documentationRoot $stem) 2>&1
+            Push-Location -LiteralPath $documentationRoot
+            try {
+                $previousBibInputs = $env:BIBINPUTS
+                $env:BIBINPUTS = "$directory$([System.IO.Path]::PathSeparator)$texRoot//$([System.IO.Path]::PathSeparator)"
+                try { $output = & bibtex $stem 2>&1 }
+                finally { $env:BIBINPUTS = $previousBibInputs }
+            }
+            finally { Pop-Location }
             if ($LASTEXITCODE -ne 0) { throw "BibTeX failed for $key`n$($output | Select-Object -Last 20 | Out-String)" }
         }
         for ($pass = 0; $pass -lt 2; $pass++) {
