@@ -59,6 +59,8 @@ La definició expressa com combinar les operacions disponibles; el programari or
 
 La **composició estructural** d'una rutina queda definida pels elements que la constitueixen. En canvi, una **invocació** pot passar referències a altres operacions com a arguments, sense modificar la definició de l'operació receptora. Una operació condicional, per exemple, pot rebre una condició i dues operacions alternatives, i invocar-ne una segons la seva funcionalitat. Aquestes operacions rebudes com a paràmetres no passen a ser-ne components ni la converteixen en una `Routine`.
 
+Les operacions poden oferir una semàntica pròpia de resultat, absència de valor, error i reintent, ja sigui mitjançant paràmetres o funcionalitats diferents. No cal imposar una política universal de recuperació a les rutines: una sortida que representa una fallada en una operació pot ser un resultat vàlid per a una altra.
+
 Les operacions i rutines disponibles es **descobreixen i indexen** a partir de la funcionalitat existent i de les seves definicions. Aquesta disponibilitat no és coneixement intrínsec de l'assistent ni pressuposa inferència intel·ligent. La composició pot referenciar directament funcionalitat coneguda, i la indexació facilita l'accés des de la interfície i altres mecanismes d'interacció.
 
 ### 3.2. Composició vertical i cooperació horitzontal
@@ -153,6 +155,7 @@ L'arquitectura es delimita tant pel que vol permetre com pel que **no necessita 
 
 - **Cap LLM central com a controlador universal.** Els models són recursos computacionals; la lògica i la governança pertanyen a l'aplicació.
 - **Cap framework d'agents ni sistema d'orquestració propi com a prerequisit.** Les rutines i les seves activacions s'han de poder implementar amb programari convencional.
+- **Cap jerarquia addicional de permisos per protegir el propietari de les seves pròpies operacions.** L'execució d'scripts i programes disponibles respecta els permisos existents del sistema operatiu i la configuració del propietari; no requereix una infraestructura de sandbox o autoritzacions paral·leles. La incertesa d'una inferència continua sent una qüestió diferent de l'autoritat de l'usuari.
 - **Cap motor universal de workflows, llenguatge de programació propi o protocol únic per a operacions heterogènies** sense una necessitat demostrada. Les definicions portables de rutines només han d'expressar la composició que requereix la funcionalitat.
 - **Cap base de coneixement semàntica obligatòria** ni necessitat de reconstruir l'estat del producte des d'un historial de conversa.
 - **Cap model d'inferència, biblioteca, llenguatge o framework gràfic fixat per anticipat.** La tecnologia ha de respondre als requisits de l'arquitectura, no redefinir-los.
@@ -195,7 +198,7 @@ L'assistent pot aspirar a conversació, interacció diversa, autonomia i coopera
 |---|---|
 | Entorn principal | Elecció fonamentada entre JVM i .NET, considerant aplicació resident, interfícies, inferència especialitzada, integració nativa i consum de recursos. |
 | Contractes d'operacions | Descripció mínima de funcionalitat disponible, descobriment i indexació, entrades i resultats propis de cada operació i format portable de les definicions de rutina. |
-| Fallades i continuació | Tractament de fallades, indisponibilitat, absència de resultat i execucions que s'allarguen, segons la necessitat de cada rutina. |
+| Fallades i continuació | Com expressa cada operació els seus resultats, les fallades, la indisponibilitat o els reintents, i com es conserva la continuïtat quan la funcionalitat ho requereix. No s'imposa una política global de reintents. |
 | Comunicació local | Transport IPC, gestió de connexió, reconnexió i particularitats de cada sistema operatiu. |
 | Persistència | Estructures i eines adequades a les primeres funcionalitats; garanties necessàries de consulta i consistència. |
 | Inferència | Integració concreta de mecanismes especialitzats i generatius, càrrega de models, latència i disponibilitat per al maquinari de prova. |
