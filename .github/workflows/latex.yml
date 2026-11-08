@@ -75,7 +75,7 @@ jobs:
                   cd "$dir"
                   pdflatex -output-directory=/work/documentation -halt-on-error -file-line-error -interaction=nonstopmode "$name"
                   if grep -Fq "\bibdata{" "/work/documentation/$stem.aux"; then
-                    bibtex "/work/documentation/$stem"
+                    (cd /work/documentation && BIBINPUTS="/work/$dir:/work/documentation/tex//:" bibtex "$stem")
                   fi
                   pdflatex -output-directory=/work/documentation -halt-on-error -file-line-error -interaction=nonstopmode "$name"
                   pdflatex -output-directory=/work/documentation -halt-on-error -file-line-error -interaction=nonstopmode "$name"
