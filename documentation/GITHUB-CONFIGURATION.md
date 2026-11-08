@@ -37,7 +37,7 @@ File: `.github/workflows/latex.yml`.
 | Costly PDF steps | Conditional on affected `.tex` sources |
 | Artifact | `documentation-pdf`, only when a PDF build ran |
 
-The job compares changed `.tex` files under `documentation/tex/` with standalone documents and their recursively included `\\input` / `\\include` files. If no document is affected, it reports success without checking out P3CTeX or starting the TeX Live container. Otherwise it compiles the selected documents with P3CTeX, pdfLaTeX and BibTeX and uploads generated PDFs.
+The job compares changed `.tex` files under `documentation/tex/` with standalone documents and their recursively included `\input` / `\include` files. If no document is affected, it reports success without checking out P3CTeX or starting the TeX Live container. Otherwise it compiles the selected documents with P3CTeX, pdfLaTeX and BibTeX and uploads generated PDFs.
 
 Changes exclusively to bibliography files, images or style/class files do not currently select a PDF rebuild. This is an intentional limit of the existing selector, not proof that those changes cannot affect the PDF.
 
