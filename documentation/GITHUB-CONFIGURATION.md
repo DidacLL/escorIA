@@ -1,85 +1,73 @@
 # Git and GitHub configuration
 
-**Scope:** Repository workflow, hosted settings and checks for `DidacLL/escorIA`. GitHub-hosted settings are not defined by this document and must be configured in the repository UI or API. This document distinguishes settings **observed on 8 November 2026** from agreed configuration still awaiting application.
+**Scope:** Version control and development-harness settings for `DidacLL/escorIA`. GitHub-hosted rules are configured in GitHub, not by this document. **Observed state: 8 November 2026.** Recheck live settings after changes.
 
-## 1. Repository
+## Repository
 
 | Setting | Observed value |
 |---|---|
-| Repository | `DidacLL/escorIA` |
 | Visibility | Private |
 | Default branch | `main` |
-| Merge commits | Allowed |
-| Squash merges | Allowed |
-| Rebase merges | Allowed |
-| Automatic head-branch deletion | Disabled |
-| Auto-merge | Disabled |
-| Allow updating PR branch via GitHub | Disabled |
-| `main` protected | No |
-| Repository rulesets | None |
+| Repository merge methods | Merge commit, squash and rebase enabled |
+| Automatically delete merged head branches | Disabled |
+| Automatic PR merge | Disabled |
+| Allow updating PR branches via GitHub | Disabled |
+| `main` protected | Yes, by ruleset `Main CI` |
 
-These are observed GitHub settings, not a claim that the desired protection is already active. Local Git configuration, credential storage, editor setup and workstation tooling are not captured in the repository and are not defined here.
+The documented environment does not specify a developer's local Git settings, credentials, editor or workstation setup.
 
-## 2. Branches, pull requests and integration
+## Branch and PR workflow
 
-- `main`: integrated project state.
-- Task branches: temporary changes, reviewed and integrated through PRs; no fixed branch-prefix taxonomy is required.
-- Ordinary authorized work can use one PR. Coordinated multi-worker Plans use **one PR per Plan**; workers contribute to the same branch. Do not create separate PRs for partial tasks of that Plan.
-- The engineer approves integration. A successful check indicates only that the configured checks passed; it is not acceptance of design decisions or an AI report.
-- PR descriptions hold objective, scope and acceptance criteria; commits and PR comments retain progress and handoffs. Integration history remains available when a branch is deleted.
-- Close superseded PRs without merging obsolete changes. Delete obsolete branches after verifying their content is already integrated or no longer needed.
+- `main` holds integrated work. Task branches hold proposed changes.
+- Use a PR for integration. For coordinated work, one PR represents one Plan; contributing workers use that Plan branch rather than opening separate PRs.
+- The engineer accepts changes. A passing status check verifies the configured check, not the correctness of engineering decisions.
+- Preserve objective, scope and acceptance criteria in the PR description; record progress and handoffs in commits and PR comments.
+- Close obsolete PRs without merging their outdated content. Delete short-lived branches after integration or verified supersession; GitHub currently does **not** delete merged branches automatically.
 
-As observed: PR #5 has been merged; PR #4 was closed as superseded; PR #6 is open with the CI event/check changes. The old branches `agentic/academic-engineering-docs` and `docs/product-exploration` still exist, although their relevant content is already in `main`. This is a recorded state, not a maintenance process.
+## CI — implemented on `main`
 
-## 3. CI
+File: `.github/workflows/latex.yml`.
 
-Workflow source: `.github/workflows/latex.yml`.
-
-### In `main` at the time of inspection
-
-- Workflow name: `LaTeX PDF`; job ID: `pdf`.
-- A workflow run is triggered by PR or `main` push **only when** a file matching `documentation/tex/**/*.tex` changes.
-- The job identifies affected standalone TeX documents through source-file changes and `\\input`/`\\include` dependencies.
-- Affected documents are compiled with P3CTeX, TeX Live, pdfLaTeX and BibTeX. Generated PDFs are uploaded as the `documentation-pdf` artifact.
-- Supporting files alone (for example `.bib`, images or styles) do not cause a run; avoiding unnecessary compilation is deliberate.
-
-### Accepted change in PR #6 (not yet merged)
-
-- Workflow name: `CI`; stable job/check ID: **`ci`**.
-- GitHub triggers the workflow on **every PR and every push to `main`**, without event-level path filters.
-- The job's lightweight change/dependency scan decides whether a PDF build is needed.
-- P3CTeX checkout, TeX Live compilation and artifact upload run only when affected TeX sources are found; otherwise the job completes successfully without the expensive steps.
-- The PDF build and BibTeX behavior are unchanged by this CI-trigger update.
-
-The proposed `ci` check passed on [PR #6 run #13](https://github.com/DidacLL/escorIA/actions/runs/42508185245). It is not a required branch check until the change is merged and the hosted protection rule is configured.
-
-## 4. `main` protection — configuration awaiting the engineer
-
-At the time of inspection there is **no active ruleset and `main` is unprotected**.
-
-Proposed minimal protection, to apply **after PR #6 is merged**:
-
-| Rule | Desired configuration |
+| Property | Configuration |
 |---|---|
-| Target | Default branch / `main` |
-| Prevent deletion | Enabled |
-| Block force pushes | Enabled |
-| Require PR before merging | Enabled |
-| Required approving reviews | 0 (single maintainer) |
-| Require successful status check | **`ci`**, source GitHub Actions |
-| Require branch up to date | Disabled; avoid redundant checks |
-| Merge queue and deployment gates | Not required |
-| Administrator bypass | Do not grant an unconditional bypass if self-enforcement is desired |
+| Workflow | `CI` |
+| Required job/check | `ci` (GitHub Actions) |
+| Events | Every pull request and every push to `main` |
+| Check behavior | Runs on all applicable events, even without TeX changes |
+| Costly PDF steps | Conditional on affected `.tex` sources |
+| Artifact | `documentation-pdf`, only when a PDF build ran |
 
-Do not require the old `pdf` check: it is absent for unrelated changes in `main`, and PR #6 replaces it with the consistently present `ci` job. Avoid adding other checks before they exist and run reliably.
+The job compares changed `.tex` files under `documentation/tex/` with standalone documents and their recursively included `\\input` / `\\include` files. If no document is affected, it reports success without checking out P3CTeX or starting the TeX Live container. Otherwise it compiles the selected documents with P3CTeX, pdfLaTeX and BibTeX and uploads generated PDFs.
 
-Repository settings also support enabling **automatic deletion of merged PR head branches**. This is a separate General → Pull Requests option, presently disabled. Deleting a branch does not remove its PR or commit history.
+Changes exclusively to bibliography files, images or style/class files do not currently select a PDF rebuild. This is an intentional limit of the existing selector, not proof that those changes cannot affect the PDF.
 
-Hosted branch protection can depend on the repository's GitHub plan and settings. No protection has been enabled by this documentation change.
+The `ci` job was verified successful on [PR #6, run #13](https://github.com/DidacLL/escorIA/actions/runs/42508185245). PR #6 is merged. A successful build does not verify the technical meaning of a document.
 
-## 5. Changes to the environment
+## Main branch ruleset — observed
 
-- Changes to workflows, GitHub rules or harness instructions require engineer authorization.
-- Any configuration claim should be checked against the live repository rather than inferred from this file.
-- Version the parts that can be expressed as repository files. Record hosted settings here when established; do not describe planned settings as active.
-- Keep the harness separate from escorIA's product architecture: GitHub checks and AI collaboration are development mechanisms, not product runtime components.
+[Ruleset `Main CI`](https://github.com/DidacLL/escorIA/rules/26807070) (ID `26807070`) is **active**, targets the default branch and has **no bypass actors**.
+
+| Rule | Observed setting |
+|---|---|
+| Restrict deletions | Enabled |
+| Block force pushes (`non_fast_forward`) | Enabled |
+| Restrict creations | Enabled |
+| Restrict updates | Enabled |
+| Require linear history | Enabled |
+| Require deployments | Enabled; zero deployment environments specified |
+| Require pull request | Enabled; 0 approvals |
+| PR merge methods in ruleset | `merge` only |
+| Required status check | `ci` from GitHub Actions |
+| Require branches up to date | Disabled (`strict_required_status_checks_policy: false`) |
+
+**Configuration conflicts requiring engineer correction:**
+
+- **Linear history versus merge-only:** linear history prevents merge commits, but the ruleset permits only merge commits. Permit squash or rebase, or disable the linear-history requirement.
+- **Restrict updates without bypass:** this restricts updates to the protected branch to bypass actors, but none are configured. It can prevent normal PR integration. Keep the PR requirement and required check; remove the update restriction unless deliberately using a bypass-based workflow.
+- Restrict creations is unnecessary for an existing default branch. The required-deployments rule has no named target; remove it unless there is an actual deployment gate.
+
+These are **observed settings and identified conflicts**, not claims that they have been corrected. This documentation PR does not change hosted GitHub rules.
+
+## Configuration changes
+
+Repository configuration and CI changes require engineer authorization. After changing hosted settings, verify them against GitHub and update the observed values here. Keep development-harness rules separate from escorIA's runtime architecture.
