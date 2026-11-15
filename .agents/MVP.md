@@ -1,6 +1,6 @@
 # escorIA — MVP functional specification
 
-**Status:** Proposed scope for owner review; not an accepted product or architectural amendment.
+**Status:** First-release functional scope remains a candidate for owner acceptance. The implementation staging and narrow interpretation decisions below are owner-approved; they do not independently approve every proposed release requirement or the SDD.
 **Source of this proposal:** The owner-retained Product MVP draft from the current discussion, reconciled against the accepted references on main.
 **References:** NORTHSTAR.md; documentation/PRODUCT.md; documentation/ARCHITECTURE.md.
 **Scope:** One integrated, first usable escorIA product. Not an academic demonstration scenario, a catalogue of applications or an implementation plan.
@@ -14,6 +14,15 @@ The proposed first release brings together seven functional areas: a resident ap
 These are **parts of one product**, not independent applications, a development sequence or seven autonomous services. They share a resident core, its available functionality and relevant information.
 
 No universal conversation, language generation or inference capacity is presumed. A function may cause an effect, return data, retain state, initiate an interaction or complete without any generated response. The particular application an owner constructs from available functionality is not part of escorIA's predefined product catalogue.
+
+### Owner-approved implementation staging
+
+The implementation is organized into two stages. These are **development priorities within one escorIA product**, not separate products, mandatory internal modules or an additional feature catalogue.
+
+- **Stage 1 — Experimental foundation:** Establish a working resident assistant foundation and an **advanced dashboard** through which the owner can discover, invoke, inspect, create, compose, save, reopen and edit Operations and Routines, examine relevant information, results and activities, and experiment with the available execution, interaction and computational facilities. The outcome must be genuinely usable for experimentation, not merely headless primitives or an isolated technology demonstration. A polished everyday companion interface and predetermined useful domain features are **not** prerequisites for this stage.
+- **Stage 2 — Useful functionality and companion experience:** Using the Stage 1 environment, the engineer explores different Routine compositions and selects useful owner-facing behaviors based on what actually works. During that feature exploration, independently triggered AI development work can advance the **companion UI, UX, integration and hardening** against the same established core and interfaces. The eventual feature selection is deliberately open; illustrative situations in PRODUCT.md and the PAC1 scenario are not an imposed backlog.
+
+Owner control and advanced inspection/editing are **Stage 1 foundations**, not later UX enhancements. Stage 2 does not require the engineer's experimental work and the AI team's UI/hardening work to be serialized. The SDD and bounded GitHub Plans must define testable increments and dependencies; the integrated MVP verification remains the product-level target, not a claim that every case must pass before initial experimentation.
 
 ## 2. MVP-01 — Resident assistant application
 
@@ -82,7 +91,7 @@ An **Operation** exposes invocable, reusable functionality and defines its own i
 | --- | --- |
 | FUNC-01 | Expose available Operations through ordinary discovery and indexing. |
 | FUNC-02 | Permit invocation through direct UI controls, other Operations and supported assistant interaction channels. |
-| FUNC-03 | Support Operations receiving other Operations as invocation arguments independently of Routine structural composition. |
+| FUNC-03 | Distinguish Routine structural composition from Operation references passed as invocation arguments, when such arguments are used; an illustrative conditional Operation does not mandate a particular branching implementation. |
 | FUNC-04 | Represent Routine composition in persistent, portable, inspectable and editable definitions. |
 | FUNC-05 | Allow the owner to assemble and modify Routine definitions through the advanced interface without writing application code for each new Routine. |
 | FUNC-06 | Support recursive composition: an existing Routine can be a constituent of another Routine. |
@@ -92,6 +101,8 @@ An **Operation** exposes invocable, reusable functionality and defines its own i
 | FUNC-10 | Permit ordinary OS functionality, installed programs and scripts to be exposed as reusable Operations without a mandatory provider or plugin framework. |
 
 The first release must contain functioning Operations sufficient to exercise direct invocation, composition, information access and applicable use of the owner's environment. Their number and domain are **not a prescribed catalogue**. An illustrative use case does not become a mandatory built-in application.
+
+A portable Routine is a **loadable, editable definition of composition kept as ordinary data**, rather than functionality hardcoded afresh for every Routine. This does not mandate a cross-runtime interchange standard, universal serialization infrastructure or workflow language. Operation-valued invocation arguments remain distinct from structural membership, but the conditional example in the architecture is not a compulsory Operation implementation.
 
 **Acceptance:** The owner creates a Routine through the interface, saves and invokes it as ordinary assistant functionality, incorporates it into another Routine and modifies it without changing application source code.
 
@@ -131,7 +142,7 @@ Established activities can act without a permanent interface session or an immed
 | ACT-07 | Allow unrelated activities to continue while an interaction awaits owner input. |
 | ACT-08 | Make established activity inspectable and manageable through the owner interface. |
 
-An interaction's meaning, applicable response and continuation belong to the originating functionality. A notification need not be answered. A pending question need not block unrelated work. An activity is not an autonomous goal-forming agent.
+An interaction's meaning, applicable response and continuation belong to the originating functionality. A notification need not be answered. A pending question need not block unrelated work. When an answer is required, presenting and retaining an interaction is distinct from delivering the answer and allowing the originating Operation to continue according to its contract. Frontend reconnection does **not** imply arbitrary in-flight computation recovery after a core restart. An activity is not an autonomous goal-forming agent.
 
 **Acceptance:** An established activity can be activated independently, retain applicable information, interact with the owner when required and remain manageable through the UI.
 
@@ -153,7 +164,7 @@ Available computational implementations are resources Operations may use, not an
 
 The initial capabilities described in ARCHITECTURE.md §4 form an extendable vocabulary, **not an implementation checklist**. Natural language, generated expression and conversational continuity are dependent capabilities, not completion conditions for the assistant on every device.
 
-**Acceptance:** An Operation can consume a real bounded computational contribution when such an implementation is available; removing that implementation does not disable unrelated Operations, Routines or owner management.
+**Acceptance:** An Operation can consume a real bounded computational contribution when such an implementation is available; removing that implementation does not disable unrelated Operations, Routines or owner management. Appropriate contributions may be supplied by conventional algorithms, rules, statistics or inference; a particular model is not compulsory. Evaluate the effect on real functionality and distinguish dependent unavailability from failures of the resident foundation.
 
 **Basis:** NORTHSTAR.md, AI and computation; PRODUCT.md §§1–2, 4, 6–7; ARCHITECTURE.md §§4–5.
 
@@ -183,10 +194,10 @@ The cases below define evidence for the **proposed** integrated MVP. Test fixtur
 | INT-02 | Invoke the same functionality through the ordinary and advanced UIs. | Both entry points reach the same implementation. |
 | INT-03 | Create, save, reopen and modify a Routine through the UI. | The definition remains executable, editable and persistent. |
 | INT-04 | Compose a second Routine using the first. | Recursive structural composition executes according to saved definitions. |
-| INT-05 | Supply an Operation reference as another Operation's invocation argument. | The receiving Operation is not redefined as a Routine. |
+| INT-05 | Inspect a saved Routine's constituents and an ordinary Operation's transient invocation arguments, including Operation-valued arguments if supported. | Only the saved structural composition defines Routine membership; invocation parameters do not redefine the receiving Operation. |
 | INT-06 | Retain information through one invocation and access it in another independent activity. | Applicable information is reusable without shared execution. |
 | INT-07 | Establish an activation condition and close the frontend. | The resident core maintains the activity independently. |
-| INT-08 | Initiate an owner interaction, leave it pending, then reconnect the frontend. | The interaction remains associated with its originating functionality and accepts applicable input. |
+| INT-08 | Initiate a response-dependent owner interaction, reconnect the frontend while it remains pending, answer it, and exercise another independent activity during the wait. | The interaction remains linked to its origin; its answer reaches the originating functionality and enables its defined continuation without blocking unrelated work. |
 | INT-09 | Inspect and modify an established activity through the owner UI. | Changes affect the activity used by the core. |
 | INT-10 | Invoke functionality using available bounded computation. | Its contribution is used under the Operation's contract. |
 | INT-11 | Make a computational implementation unavailable. | Unrelated functionality, information and owner management remain usable. |
