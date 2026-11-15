@@ -21,6 +21,76 @@ This document develops the implementation design for that scope. It does not ass
 
 These are relationships and constraints, **not a required list of classes, modules or services**.
 
+
+## Operation and Routine functional contracts — Stage 1 design proposal
+
+**Status and authority.** The established contracts are the `Operation⟧/`Routine⟧ relationship, operation-specific inputs and outcomes, owner-accessible discovery and editing, persistent structural composition and shared functionality (`PRODUCT.md⟧ §4; `ARCHITECTURE.md⟧ §§2, 6). Stage 1 owner authoring through the advanced dashboard is approved (`MVP.md⟧ §1). The particular identifiers, definition fields, bindings, validation and execution order below are **proposed detailed-design choices**, not additional accepted product requirements or a selected file/API format. The `FUNC⟧ and `MGMT⟧ identifiers cited below belong to the *candidate* MVP.
+
+### Available Operations and their invocation
+
+1. The core exposes an ordinary, inspectable index of callable Operations, including saved Routines. Each entry identifies the **same callable functionality** regardless of caller, by an identity stable enough for subsequent invocation and saved Routine references. It presents an owner-readable purpose, the inputs the Operation actually accepts (names or other applicable input descriptions, required/optional values and constraints), and the applicable outcomes or effects, including operation-specific absence, errors and unavailability. An Operation with no input or no returned value is valid. These descriptions need only be detailed enough for an owner-facing control or another Operation to supply valid arguments and understand relevant outcomes; this is **not** a mandatory universal schema for every value.
+2. An invocation identifies the available Operation and supplies the arguments it declares. The core checks that it can identify the target and supply its required inputs before calling it; the Operation remains responsible for its own semantic validation, processing and outcome. Contextual information is passed as an applicable input when the Operation needs it, not inferred by a universal implicit context service. Where a call continues or initiates an owner interaction, the core can associate subsequent outcomes/interactions with the originating invocation; the interaction details and reply correlation are designed in the adjacent companion/activity contracts.
+3. Results retain the **originating Operation's meaning**: returned data, an effect with no returned value, a meaningful absence or unsuccessful result, an operation-specific error/unavailability, or continued work/interaction when applicable. The shared invocation path transports or makes relevant outcomes inspectable, but does not impose a success/error envelope, a generated acknowledgment, automatic retry, rollback or a global failure policy. A saved Routine exposes its own input/outcome contract in this same index.
+
+**Operation-valued arguments are separate.** An Operation that explicitly accepts another Operation as an input can receive its identity/reference for that invocation; receiving it does **not** add a member to the receiver's persistent definition or turn the receiver into a Routine. The initial executable foundation need not include such an argument-taking Operation. When one is provided, its own input contract must explain how it uses those references (`ARCHITECTURE.md⟧ §2.1; candidate `FUNC-03⟧/`INT-05⟧).
+
+### Minimal Routine definition and execution
+
+A saved Routine is **data describing an Operation**, not a distinct implementation class generated for each owner-authored behavior. The proposed minimum definition contains:
+
+| Definition content | Meaning |
+| --- | --- |
+| Routine identity and owner-facing description | A persistent identity usable for invocation and as a constituent of another Routine; its editable purpose/name. |
+| Exposed inputs and outcome | The Routine's own callable contract; what its caller supplies and what applicable result or effect the Routine exposes. |
+| Constituent occurrences | An ordered set of local member identities, each referring to an available Operation identity (which may denote a Routine). Separate occurrences can invoke the same Operation with different arguments. |
+| Arguments for each occurrence | Explicit mappings from a literal value, one of the Routine's inputs, or a declared result (or declared part of it) of an earlier occurrence to the constituent's accepted inputs. |
+| Routine result mapping | The applicable result or part of a constituent result exposed to the caller; a Routine may instead expose an effect without a return value. |
+
+**Proposed minimum execution semantics:** on invocation, the core resolves the saved definition and constituent references and invokes occurrences in their declared order. Each receives the values defined by its bindings, not an implicit collection of all earlier results. The declared result mapping determines what the Routine exposes. A nested Routine is invoked as an ordinary constituent Operation; its internal members are determined by its own definition. A member's result can feed a later member, including a nested Routine, or the enclosing Routine's result. To obtain retained information, a constituent can invoke a suitable information-reading Operation; the definition does not invent a second generic data-access language.
+
+For illustration only (not a chosen serialization syntax): a Routine with input `source⟧ has member `a⟧ invoking Operation A with `value ← source⟧, followed by member `b⟧ invoking saved Routine B with `item ← a.result⟧; the enclosing Routine exposes `b.result⟧. Both member identities and their argument mappings are inspectable and editable. Real input and result fields must follow A's and B's own declared contracts.
+
+This is intentionally **not a workflow language**. The definition does not introduce generic expressions, loops, conditions, scheduling, retries or error handlers. If a composition needs selection, repetition or transformation, an applicable ordinary Operation supplies that behavior under its own contract. The first implementation need not offer every such Operation. Sequential evaluation and simple value/declared-field forwarding are a proposed sufficient starting realization, not a restriction on future capabilities.
+
+If a constituent returns an operation-defined absence or unsuccessful **value**, it remains a result usable wherever the next constituent's input contract accepts it. If a required binding cannot be resolved, the dependent constituent must not be invoked with fabricated data; the Routine's invocation remains visibly incomplete or unavailable as applicable. Any error, continuation or retry behavior beyond this follows the participating Operations' declared contracts, not an automatic Routine policy. Previously performed effects are not implicitly rolled back.
+
+### Saving, loading, inspection and modification
+
+The core provides the same definition-management behavior to the advanced dashboard and any future authorized automated authoring mechanism. The owner can create a definition, see and modify its input/outcome contract, member identities, references, order and argument/result mappings, save it, reopen it, and invoke it or use it as a constituent without writing application code. The saved form is readable/editable ordinary data; its actual format, storage location and IPC encoding are not selected here.
+
+**Proposed save/load rules:**
+
+- Saving a runnable definition checks that constituent targets can be resolved, references and bindings are structurally valid, required constituent inputs have sources, output references exist, and direct or indirect cycles in structural Routine membership are absent. Repeated use of the same Operation is valid; recursive *nesting* is not a self-referential execution cycle. Dynamic input validity still belongs to the invoked Operation.
+- A rejected save reports the relevant defective member or binding and leaves the previous saved runnable definition intact. A saved valid definition is rediscoverable after loading/restarting the core and remains executable as an Operation. Reopening preserves its inspectable composition, rather than merely restoring a compiled procedure.
+- Updating a Routine modifies the saved definition associated with its identity; subsequent invocations use the updated definition. An already-running invocation should retain the definition it started with, so an edit cannot silently alter its current execution. This last rule is a **proposed invocation-consistency choice**, not a requirement for version history or a particular persistence mechanism.
+- If a referenced Operation later becomes unavailable or a saved dependency cannot be resolved, the affected Routine remains available for owner inspection/correction but must not claim to execute successfully. No silent deletion, substitution or migration of constituents is implied. Definition deletion/dependency policy is outside this contribution and cannot be inferred from the proposed `MGMT-04⟧ removal capability.
+
+### One functional path for all callers
+
+The resident core owns the available-operation index, invocation, and Routine definition loading/validation/execution. The advanced dashboard requests descriptions, presents input and edit controls, invokes Operations and inspects applicable outcomes **through the core**. A provisional companion CLI uses that same core functionality and the same logical invocation/result and owner-interaction exchanges across local IPC; the later companion UI replaces its presentation, not the Operation or Routine implementation. An Operation or Routine invoked internally uses the **same core invocation semantics** without needing to loop through frontend IPC.
+
+At the logical boundary, discovery identifies the target and its applicable contract; invocation carries that target and its arguments; results or continuing interactions are associated with the originating call; definition management reads and writes the same saved Routine definitions the core executes. The precise request shapes, IPC transport, result presentation, pending-interaction lifecycle and persistent storage technology belong to their respective SDD work areas. The CLI must not depend on diagnostic stdout produced inside an Operation to obtain a meaningful result.
+
+### Observable invariants and minimum integration evidence
+
+These are **proposed design checks**, mapped to existing candidate MVP requirements and integration cases, not new product requirements or reports of executed tests.
+
+| Check | Observable requirement for independent implementations | Trace |
+| --- | --- | --- |
+| OR-01 — Discovery/direct call | The dashboard lists an available Operation with its actual inputs/outcomes, accepts a valid argument set and invokes the identified functionality; missing required input does not result in a fabricated call or success. | `FUNC-01/02/09⟧, `MGMT-01/02/03⟧ |
+| OR-02 — Durable owner editing | Create, save, reopen and invoke a Routine; edit one member binding, save, reload and show that a later invocation uses the changed definition without a new compiled class. | `FUNC-04/05/08⟧, `DATA-02⟧, `INT-03⟧ |
+| OR-03 — Composition/results | A Routine forwards an input to one constituent and its returned value into another; its exposed result matches its declared mapping. Reusing the same constituent target twice remains two distinct occurrences. | `FUNC-06/07⟧, `INT-04⟧ |
+| OR-04 — Nested reuse | A saved Routine is discoverable as an Operation and is called as a constituent of another Routine; the outer input/result bindings work across the nested boundary. | `FUNC-06/08⟧, `INT-04⟧ |
+| OR-05 — Structural distinction | Inspecting a definition shows only its saved constituent occurrences as membership. If an Operation-valued argument is implemented, passing it to an ordinary Operation leaves that receiver's membership/type unchanged. | `FUNC-03⟧, `INT-05⟧ |
+| OR-06 — Invalid/unavailable dependency | A dangling reference, membership cycle or missing required binding is reported with enough detail to fix it; a previous valid saved definition is not overwritten by a rejected edit. Operation-specific unsuccessful values are not silently converted into a global retry. | `FUNC-04/09⟧, `MGMT-04⟧, `INT-03/05⟧ |
+| OR-07 — Shared behavior | Direct dashboard, provisional CLI and internal invocation of the same Operation with the same applicable arguments reach the same core behavior and operation-specific outcome; only presentation differs. | `FUNC-02⟧, `INT-02⟧; Stage 1 companion draft |
+
+`INT-06⟧ (cross-activity information), `INT-08⟧ (pending owner interactions) and `INT-12⟧ (real OS use) are related integration cases but require the separate information, interaction and resource contracts; this section does not claim to complete them. No executable application or integration tests are present for these checks at the SDD-only stage.
+
+### Consequential open decision for the engineer
+
+**Editing a shared nested Routine.** The accepted sources require persistent editable nesting, but do not say whether a parent uses the **current child definition** on each new invocation (changes propagate to all parents) or retains a **pinned child revision/snapshot** until the parent is explicitly updated (reproducibility at the cost of revision handling). This affects observable owner behavior, dependency inspection and the OR-04 regression case. **Neither policy is approved here.** The implementation worker should not silently choose one; the engineer must decide before finalizing nested reference resolution. The proposed rule that in-flight invocations do not change mid-execution is separate from this unresolved *subsequent-invocation* behavior.
+
 ## Companion interaction draft: CLI first, UI later
 
 Stage 1 must **design** the ordinary companion interaction alongside the advanced dashboard. The first runnable skeleton can render that interaction through CLI messages and prompts; the later companion UI may provide richer presentation. The CLI is a provisional **frontend/presentation**, not a console-output dependency of the resident core, an additional runtime authority or a separate execution engine.
@@ -68,4 +138,4 @@ Design contributions must specify **observable outcomes, minimum necessary data/
 
 The candidate MVP's integration cases `INT-01`–`INT-12` are the product-level verification reference. Relevant Stage 1 evidence includes frontend reconnection, owner invocation and editing of saved nested Routines, information reuse, independent activities and interactions, and optional computation without loss of unrelated functionality. The provisional CLI path should exercise the same result and interaction exchanges intended for a later companion UI; merely printing core diagnostic logs does not demonstrate this contract. The SDD must relate proposed design decisions to these behaviors without copying their entire table or inventing domain-specific applications.
 
-**Current state:** Design work is not yet completed in this draft. There is no claimed product implementation or executable verification.
+**Current state:** Operation/Routine functional contracts are proposed above; the remaining connected design work is not yet complete. There is no claimed product implementation or executable verification.
