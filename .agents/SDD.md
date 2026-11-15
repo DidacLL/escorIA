@@ -98,7 +98,7 @@ If no other Routine uses it, the edited definition can be saved normally. This i
 
 ## Resident core/frontend communication and owner interaction — Stage 1 design proposal
 
-**Status and authority.** The separate resident core/frontend processes, bidirectional local IPC, shared Operation/Routine functionality, owner access and response-dependent interactions are established (``1, 2 and 6 of `ARCHITECTURE.md`; `PRODUCT.md` ``3–4). Stage 1 requires an experimental advanced dashboard and a *drafted, exercised* ordinary companion path, which may initially use CLI (`MVP.md` `1; PR #13). The exchanges, identifiers and lifecycle rules below are **proposed detailed design**, not a choice of IPC transport, frontend toolkit, runtime, permanent wire schema or a new execution framework. Candidate MVP identifiers are used for traceability, not treated as independently approved release scope.
+**Status and authority.** The separate resident core/frontend processes, bidirectional local IPC, shared Operation/Routine functionality, owner access and response-dependent interactions are established (`ARCHITECTURE.md` §§1, 2, 6; `PRODUCT.md` §§3–4). Stage 1 requires an experimental advanced dashboard and a *drafted, exercised* ordinary companion path, which may initially use CLI (`MVP.md` §1; PR #13). The exchanges, identifiers and lifecycle rules below are **proposed detailed design**, not a choice of IPC transport, frontend toolkit, runtime, permanent wire schema or a new execution framework. Candidate MVP identifiers are used for traceability, not treated as independently approved release scope.
 
 ### Process ownership, attachment and reconnection
 
