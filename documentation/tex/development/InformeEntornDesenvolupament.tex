@@ -114,6 +114,9 @@ document té una funció concreta:
   \item[\texttt{documentation/DEVELOPMENT-ENVIRONMENT.md}.]
   Descriu els mecanismes de col·laboració
   i les responsabilitats de desenvolupament.
+  \item[\texttt{.agents/MVP.md}.]
+  Conté una proposta d'abast per al primer producte
+  utilitzable, pendent de l'acceptació del responsable.
   \item[\texttt{.agents/PRODUCT-EXPLORATION.md}.]
   Conserva exploració funcional
   sense establir nous requisits.
@@ -175,6 +178,55 @@ registre cronològic de cada pas.
 La coordinació ha de comprovar els
 canvis reals abans de presentar
 el conjunt a l'enginyer.
+
+\subsection{Sessions guiades amb escorIAdev}
+
+El complement privat \texttt{escoria-dev} aporta cinc habilitats
+per a les sessions col·laboradores: introducció a l'estat del
+projecte, discussió del producte, coordinació de Plans,
+execució de contribucions i documentació de l'entorn.
+Aquestes instruccions complementen les del repositori;
+no les substitueixen ni constitueixen un servei
+que s'executi permanentment.
+
+El funcionament previst diferencia tres papers,
+que assumeixen converses independents:
+
+\begin{description}
+  \item[Discussió.]
+  Revisa decisions, requisits o possibles malentesos
+  a partir de les fonts vigents. No publica canvis
+  per defecte i retorna les qüestions pendents
+  al responsable.
+  \item[Orquestració.]
+  S'activa quan l'enginyer la demana expressament.
+  Proposa un Pla acotat amb objectiu, abast,
+  criteris d'acceptació i comprovacions.
+  Només després de l'acceptació crea la branca
+  i la petició d'integració corresponents.
+  \item[Execució.]
+  L'enginyer activa manualment cada sessió
+  amb un encàrrec concret. La sessió treballa
+  sobre la branca del Pla existent i deixa
+  commits, evidències de prova i un traspàs.
+\end{description}
+
+En rebre un traspàs, la sessió coordinadora no considera
+suficient el relat del col·laborador: consulta l'estat
+real de la petició, els commits, el diferencial i les
+comprovacions aplicables. Segons les evidències, proposa
+una correcció, un nou encàrrec o el tancament del Pla.
+Si detecta un desacord sobre el producte, pot proposar
+una revisió de discussió abans de continuar.
+La integració final correspon a l'enginyer.
+
+El complement defineix aquesta manera de treballar,
+però la seva disponibilitat no demostra que s'hagi
+validat un cicle complet amb diversos col·laboradors.
+Les sessions no s'inicien mútuament, no comparteixen
+automàticament el context i no executen feina
+en segon pla. Els registres recuperables continuen
+essent els del repositori GitHub.
 
 \subsection{Recorregut d'integració}
 
