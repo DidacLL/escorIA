@@ -23,7 +23,7 @@ These are relationships and constraints, **not a required list of classes, modul
 
 ## Operation and Routine functional contracts — Stage 1 design proposal
 
-**Status and authority.** The established contracts are the `Operation`/`Routine` relationship, operation-specific inputs and outcomes, owner-accessible discovery and editing, persistent structural composition and shared functionality (`PRODUCT.md` `4; `ARCHITECTURE.md` ``2, 6). Stage 1 owner authoring through the advanced dashboard is approved (`MVP.md` `1). The particular identifiers, definition fields, bindings, validation and execution order below are **proposed detailed-design choices**, not additional accepted product requirements or a selected file/API format. The `FUNC` and `MGMT` identifiers cited below belong to the *candidate* MVP.
+**Status and authority.** The established contracts are the `Operation`/`Routine` relationship, operation-specific inputs and outcomes, owner-accessible discovery and editing, persistent structural composition and shared functionality (`PRODUCT.md` §4; `ARCHITECTURE.md` §§2, 6). Stage 1 owner authoring through the advanced dashboard is approved (`MVP.md` §1). The particular identifiers, definition fields, bindings, validation and execution order below are **proposed detailed-design choices**, not additional accepted product requirements or a selected file/API format. The `FUNC` and `MGMT` identifiers cited below belong to the *candidate* MVP.
 
 ### Available Operations and their invocation
 
@@ -31,7 +31,7 @@ These are relationships and constraints, **not a required list of classes, modul
 2. An invocation identifies the available Operation and supplies the arguments it declares. The core checks that it can identify the target and supply its required inputs before calling it; the Operation remains responsible for its own semantic validation, processing and outcome. Contextual information is passed as an applicable input when the Operation needs it, not inferred by a universal implicit context service. Where a call continues or initiates an owner interaction, the core can associate subsequent outcomes/interactions with the originating invocation; the interaction details and reply correlation are designed in the adjacent companion/activity contracts.
 3. Results retain the **originating Operation's meaning**: returned data, an effect with no returned value, a meaningful absence or unsuccessful result, an operation-specific error/unavailability, or continued work/interaction when applicable. The shared invocation path transports or makes relevant outcomes inspectable, but does not impose a success/error envelope, a generated acknowledgment, automatic retry, rollback or a global failure policy. A saved Routine exposes its own input/outcome contract in this same index.
 
-**Operation-valued arguments are separate.** An Operation that explicitly accepts another Operation as an input can receive its identity/reference for that invocation; receiving it does **not** add a member to the receiver's persistent definition or turn the receiver into a Routine. The initial executable foundation need not include such an argument-taking Operation. When one is provided, its own input contract must explain how it uses those references (`ARCHITECTURE.md` `2.1; candidate `FUNC-03`/`INT-05`).
+**Operation-valued arguments are separate.** An Operation that explicitly accepts another Operation as an input can receive its identity/reference for that invocation; receiving it does **not** add a member to the receiver's persistent definition or turn the receiver into a Routine. The initial executable foundation need not include such an argument-taking Operation. When one is provided, its own input contract must explain how it uses those references (`ARCHITECTURE.md` §2.1; candidate `FUNC-03`/`INT-05`).
 
 ### Minimal Routine definition and execution
 
@@ -98,7 +98,7 @@ If no other Routine uses it, the edited definition can be saved normally. This i
 
 ## Resident core/frontend communication and owner interaction — Stage 1 design proposal
 
-**Status and authority.** The separate resident core/frontend processes, bidirectional local IPC, shared Operation/Routine functionality, owner access and response-dependent interactions are established (`ARCHITECTURE.md` ``1, 2, 6; `PRODUCT.md` ``3–4). Stage 1 requires an experimental advanced dashboard and a *drafted, exercised* ordinary companion path, which may initially use CLI (`MVP.md` `1; PR #13). The exchanges, identifiers and lifecycle rules below are **proposed detailed design**, not a choice of IPC transport, frontend toolkit, runtime, permanent wire schema or a new execution framework. Candidate MVP identifiers are used for traceability, not treated as independently approved release scope.
+**Status and authority.** The separate resident core/frontend processes, bidirectional local IPC, shared Operation/Routine functionality, owner access and response-dependent interactions are established (`ARCHITECTURE.md` §§1, 2, 6; `PRODUCT.md` §§3–4). Stage 1 requires an experimental advanced dashboard and a *drafted, exercised* ordinary companion path, which may initially use CLI (`MVP.md` §1; PR #13). The exchanges, identifiers and lifecycle rules below are **proposed detailed design**, not a choice of IPC transport, frontend toolkit, runtime, permanent wire schema or a new execution framework. Candidate MVP identifiers are used for traceability, not treated as independently approved release scope.
 
 ### Process ownership, attachment and reconnection
 
@@ -233,7 +233,7 @@ For retained data, the IPC `retained information` exchange identifies the **actu
 
 ## Computational resource contention and model residency — Stage 1 design proposal
 
-**Status and decision boundary.** Shared, bounded computational implementations are established by `ARCHITECTURE.md` ``4–5; model residency, access serialization, and the specific policy below are **proposed implementation choices awaiting engineer approval**. The resource policy governs *implementations*, not categories of Operations. An Operation or Routine still defines its own inputs, results, absence, errors, waiting, retries and continuation; no shared inference result becomes an instruction or authority. This section specifies a conservative Stage 1 baseline that can be built without selecting a language, inference engine, IPC transport, model or target hardware.
+**Status and decision boundary.** Shared, bounded computational implementations are established by `ARCHITECTURE.md` §§4–5; model residency, access serialization, and the specific policy below are **proposed implementation choices awaiting engineer approval**. The resource policy governs *implementations*, not categories of Operations. An Operation or Routine still defines its own inputs, results, absence, errors, waiting, retries and continuation; no shared inference result becomes an instruction or authority. This section specifies a conservative Stage 1 baseline that can be built without selecting a language, inference engine, IPC transport, model or target hardware.
 
 ### Ownership, identity and lifetime
 
