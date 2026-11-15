@@ -61,7 +61,7 @@ The core provides the same definition-management behavior to the advanced dashbo
 
 - Saving a runnable definition checks that constituent targets can be resolved, references and bindings are structurally valid, required constituent inputs have sources, output references exist, and direct or indirect cycles in structural Routine membership are absent. Repeated use of the same Operation is valid; recursive *nesting* is not a self-referential execution cycle. Dynamic input validity still belongs to the invoked Operation.
 - A rejected save reports the relevant defective member or binding and leaves the previous saved runnable definition intact. A saved valid definition is rediscoverable after loading/restarting the core and remains executable as an Operation. Reopening preserves its inspectable composition, rather than merely restoring a compiled procedure.
-- Updating a Routine modifies the saved definition associated with its identity; subsequent invocations use the updated definition. An already-running invocation should retain the definition it started with, so an edit cannot silently alter its current execution. This last rule is a **proposed invocation-consistency choice**, not a requirement for version history or a particular persistence mechanism.
+- Updating a Routine normally replaces the saved definition under the same identity; subsequent invocations use the update. When other Routines use it, the owner first sees the affected Routines and chooses **Update**, **Save as new version** or **Cancel**, as specified below. Keeping an already-running invocation on the definition it started with remains a **proposed invocation-consistency choice**.
 - If a referenced Operation later becomes unavailable or a saved dependency cannot be resolved, the affected Routine remains available for owner inspection/correction but must not claim to execute successfully. No silent deletion, substitution or migration of constituents is implied. Definition deletion/dependency policy is outside this contribution and cannot be inferred from the proposed `MGMT-04` removal capability.
 
 ### One functional path for all callers
@@ -79,16 +79,22 @@ These are **proposed design checks**, mapped to existing candidate MVP requireme
 | OR-01 — Discovery/direct call | The dashboard lists an available Operation with its actual inputs/outcomes, accepts a valid argument set and invokes the identified functionality; missing required input does not result in a fabricated call or success. | `FUNC-01/02/09`, `MGMT-01/02/03` |
 | OR-02 — Durable owner editing | Create, save, reopen and invoke a Routine; edit one member binding, save, reload and show that a later invocation uses the changed definition without a new compiled class. | `FUNC-04/05/08`, `DATA-02`, `INT-03` |
 | OR-03 — Composition/results | A Routine forwards an input to one constituent and its returned value into another; its exposed result matches its declared mapping. Reusing the same constituent target twice remains two distinct occurrences. | `FUNC-06/07`, `INT-04` |
-| OR-04 — Nested reuse | A saved Routine is discoverable as an Operation and is called as a constituent of another Routine; the outer input/result bindings work across the nested boundary. | `FUNC-06/08`, `INT-04` |
+| OR-04 — Nested reuse | A saved Routine is discoverable as an Operation and is called as a constituent of another Routine; the outer input/result bindings work across the nested boundary. When that child is edited, the owner sees affected Routines: **Update** changes what they invoke next time, **Save as new version** leaves their references unchanged, and **Cancel** makes no change. | `FUNC-06/08`, `INT-04` |
 | OR-05 — Structural distinction | Inspecting a definition shows only its saved constituent occurrences as membership. If an Operation-valued argument is implemented, passing it to an ordinary Operation leaves that receiver's membership/type unchanged. | `FUNC-03`, `INT-05` |
 | OR-06 — Invalid/unavailable dependency | A dangling reference, membership cycle or missing required binding is reported with enough detail to fix it; a previous valid saved definition is not overwritten by a rejected edit. Operation-specific unsuccessful values are not silently converted into a global retry. | `FUNC-04/09`, `MGMT-04`, `INT-03/05` |
 | OR-07 — Shared behavior | Direct dashboard, provisional CLI and internal invocation of the same Operation with the same applicable arguments reach the same core behavior and operation-specific outcome; only presentation differs. | `FUNC-02`, `INT-02`; Stage 1 companion draft |
 
 `INT-06` (cross-activity information), `INT-08` (pending owner interactions) and `INT-12` (real OS use) are related integration cases but require the separate information, interaction and resource contracts; this section does not claim to complete them. No executable application or integration tests are present for these checks at the SDD-only stage.
 
-### Consequential open decision for the engineer
+### Owner decision — editing a reused Routine
 
-**Editing a shared nested Routine.** The accepted sources require persistent editable nesting, but do not say whether a parent uses the **current child definition** on each new invocation (changes propagate to all parents) or retains a **pinned child revision/snapshot** until the parent is explicitly updated (reproducibility at the cost of revision handling). This affects observable owner behavior, dependency inspection and the OR-04 regression case. **Neither policy is approved here.** The implementation worker should not silently choose one; the engineer must decide before finalizing nested reference resolution. The proposed rule that in-flight invocations do not change mid-execution is separate from this unresolved *subsequent-invocation* behavior.
+When the owner saves changes to a Routine used by other Routines, the advanced dashboard lists the affected Routines and offers **Update / Save as new version / Cancel**:
+
+- **Update:** replace the existing definition; affected Routines use that change on their next invocation.
+- **Save as new version:** save the edited definition as another reusable Routine; the original definition and existing references remain unchanged.
+- **Cancel:** make no changes.
+
+If no other Routine uses it, the edited definition can be saved normally. This is the **owner-selected behavior for reused Routines**, resolving the earlier open decision. It requires inspecting existing Routine references, not an automatic version-history system or a new class per version. The separate question of changes during an already-running invocation remains the proposed invocation-consistency choice above.
 
 ## Companion interaction draft: CLI first, UI later
 
