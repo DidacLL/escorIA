@@ -28,6 +28,11 @@ Read what the assignment needs. Treat drafts, archives, older PR descriptions an
 | Review repository changes for drift and file evidenced findings | `documentation/workflows/REPOSITORY-MAINTENANCE.md` |
 | Write or revise final TFG documents | `documentation/workflows/LATEX-EXPERT.md` |
 
+## PR conversations
+
+- Start with the Plan description, current diff and checks. Read individual comments when a decision, blocker or handoff needs them. If a tool returns the full thread, select the relevant items before loading the rest into context.
+- Post new coordination information. A handoff gives the result, commit or diff, checks run and what the next session needs. Use scoped working notes for longer analysis. Skip duplicate progress reports, verification summaries and logs.
+
 ## Stable documents and working notes
 
 Treat accepted definitions, architecture, workflow instructions and Plans as stable inputs to ordinary work. When a run uncovers a possible change, add a scoped note under the relevant `.agents/<role>/` folder or in the existing issue or PR. Record evidence, open questions and options. A note is material for a later discussion or assignment. It does not authorize another run or revision.
