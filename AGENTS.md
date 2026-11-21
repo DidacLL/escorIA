@@ -30,7 +30,7 @@ Read what the assignment needs. Treat drafts, archives, older PR descriptions an
 
 ## PR conversations
 
-- Start with the Plan description, current diff and checks. Read individual comments when a decision, blocker or handoff needs them. If a tool returns the full thread, select the relevant items before loading the rest into context.
+- Start with the Plan description, current diff and checks. Read individual comments when a decision, blocker or handoff needs them. If a tool returns the full thread, bring only those comments into context.
 - Post new coordination information. A handoff gives the result, commit or diff, checks run and what the next session needs. Use scoped working notes for longer analysis. Skip duplicate progress reports, verification summaries and logs.
 
 ## Stable documents and working notes
