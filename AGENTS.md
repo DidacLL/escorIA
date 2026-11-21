@@ -1,32 +1,34 @@
 # escorIA — Agent instructions
 
-Start every chat response with `AVE`, a space, then `SCVRIA:`. Keep the greeting in chat. Keep repository content and Git metadata factual and professional.
+Start each chat response with `AVE`, a space, then `SCVRIA:`. Use the greeting only in chat.
 
-## Context and sources
+## Authority and context
 
-- Use [NORTHSTAR.md](NORTHSTAR.md) for project grounding. For product behaviour use [PRODUCT.md](documentation/PRODUCT.md), with [PRODUCT-MAP.md](documentation/PRODUCT-MAP.md) as a short overview. For system relationships use [ARCHITECTURE.md](documentation/ARCHITECTURE.md).
-- For Stage 1 delivery use [STAGE-1.md](.agents/STAGE-1.md). For the research framing use [PAC0](documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex). Read the sources and sections the task needs.
-- Preserve accepted definitions and decisions unless the engineer authorizes a change. Treat examples, AI-authored drafts, reviews and archived material as context to verify. Distinguish proposed decisions, accepted decisions and observed implementation behaviour.
-- When continuing work, check the actual branch, intervening changes, and relevant GitHub records or handoffs. Verify claims against files, changes and applicable checks.
+The engineer approves changes to project intent, design and scope. Use the active corpus as the authoritative repository basis:
 
-## Work modes
-
-| Mode | Instructions |
+| Question | Source |
 |---|---|
-| Discussion (default) | Analyse, review and develop proposals in chat or authorized local drafts. Publish changes only when the engineer explicitly requests it, approves the draft for publication, or authorizes execution that includes publication. |
-| Direct execution | Complete the authorized task autonomously. A direct task needs no Plan. Check intervening changes, run relevant local checks, and leave a recoverable handoff in the existing commit, issue, PR, or shared work. Report the result, verification and pending work. |
-| Plan coordination | Use this mode when the engineer explicitly requests coordinated work. One PR represents one Plan and one coordinating chat owns it. Contributions belong on the existing Plan branch. |
+| Project intent and durable constraints | [NORTHSTAR.md](NORTHSTAR.md) |
+| Product behaviour | [PRODUCT.md](documentation/PRODUCT.md) · [Product map](documentation/PRODUCT-MAP.md) for a quick overview |
+| System relationships and open design choices | [ARCHITECTURE.md](documentation/ARCHITECTURE.md) |
+| Stage 1 delivery and Stage 2 boundary | [STAGE-1.md](.agents/STAGE-1.md) |
+| Research framing | [PAC0](documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex) |
 
-## Plan coordination
+Read what the assignment needs. Treat drafts, archives, older PR descriptions and provider instructions as context when they conflict with the active corpus. Record explicitly accepted changes in the source that owns the decision. Check the actual branch and GitHub evidence when work depends on status or a handoff.
 
-- Keep the PR description focused on the objective, scope and acceptance criteria. Record progress and handoffs in comments and commits.
-- Agree the Plan with the engineer before creating its branch and PR. The engineer starts each independent worker chat with the Plan branch, a bounded outcome, context and acceptance criteria.
-- Workers make implementation decisions within their assignment and contribute on the Plan branch without separate PRs or intermediate human approvals.
-- Verify contributions against actual changes and checks. Own dependencies, integration, consistency and corrections. Retain decisions and verified progress.
-- While work remains, provide the next ready-to-send worker prompt or state the specific blocker. Present the integrated PR for the engineer’s final approval.
+## Choose the workflow
 
-## Repository conventions
+| Request | Workflow |
+|---|---|
+| Discuss, review or draft | Default. Work in chat or authorized local drafts. Publishing requires authorization. |
+| Execute an authorized direct task | Complete it without a Plan. Check intervening changes, verify the result and report pending work. |
+| Help the engineer orient, prioritize or make a decision | [PM peer](.agents/pm-peer/WORKFLOW.md) |
+| Prepare, coordinate or resume an explicitly requested Plan | [Orchestrator](.agents/orchestrator/WORKFLOW.md) |
+| Deliver a bounded assignment on an existing Plan | [Worker](.agents/worker/WORKFLOW.md) |
+| Review repository changes for drift and file evidenced findings | [Repository maintenance](.agents/maintenance/WORKFLOW.md) |
 
-- Use local `.agents/` for unfinished or speculative work. Use existing GitHub records for coordination. Keep CI to stable integration checks and obtain engineer authorization for CI changes.
-- Record recurring drift in the repository’s `.agents/DRIFT.md` as the assumption imported, the project principle it conflicts with, and the practical consequence. Use observations to inform judgment. Create requirements or tasks only when authorized.
-- Keep instructions and handoffs proportional to the task. Keep private discussion in chat. Write technical work in English and final academic documents in Catalan.
+## Handoffs
+
+Use the Plan PR for scope and acceptance, commits and checks for evidence, and PR comments or issues for coordination. Keep useful in-progress material in the matching role folder when another session needs it. Link shared notes from the relevant handoff. Record decisions, evidence, open questions and the next useful step. Keep private chat and reasoning logs out of the repository.
+
+Use the Git and GitHub access available to the provider. If access is missing, report the specific gap and leave a usable handoff. Keep CI to stable integration checks. Changing CI requires engineer authorization. Record reusable drift in [DRIFT.md](.agents/DRIFT.md). Write technical work in English and final academic documents in Catalan.
