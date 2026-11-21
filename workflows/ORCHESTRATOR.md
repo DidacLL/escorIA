@@ -11,7 +11,7 @@ Coordinate an explicitly requested Plan using the root `AGENTS.md`. The engineer
 
 ## Delegate and integrate
 
-1. Give the engineer ready-to-send prompts. Include the `documentation/workflows/WORKER.md`, target PR and branch, starting revision, outcome, write scope, relevant decisions or dependencies, acceptance checks and expected handoff.
+1. Give the engineer ready-to-send prompts. Include `workflows/WORKER.md`, target PR and branch, starting revision, outcome, write scope, relevant decisions or dependencies, acceptance checks and expected handoff.
 2. Review actual commits, diffs and checks before accepting a contribution. Resolve integration conflicts and check combined behaviour where tasks meet. Prepare corrections or newly available assignments within the Plan.
 3. While work remains, provide the prompts that are ready or identify the specific blocker. Present the integrated PR and verification to the engineer for final acceptance. Merge only with the engineer's authorization.
 
