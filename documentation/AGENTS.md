@@ -1,4 +1,3 @@
 # Documentation
 
-- Follow the [repository instructions](../AGENTS.md). Use its active corpus for engineering guidance and preserve the status of decisions and proposals.
-- For academic work, use the applicable UOC assignment and primary sources. Keep final academic documents in Catalan and LaTeX. Verify affected PDFs with P3CTeX when revising TeX.
+Follow the root `AGENTS.md` and the workflow relevant to the task. Preserve the source and status of accepted decisions. For final TFG writing, use `documentation/workflows/LATEX-EXPERT.md`.
