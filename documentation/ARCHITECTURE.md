@@ -7,54 +7,59 @@ flowchart LR
     Owner[Owner]
     subgraph PC["Owner's computer"]
         subgraph App["escorIA"]
-            UI[Frontend process]
+            subgraph Surfaces["Owner-facing presentation"]
+                Companion["Companion: selected everyday functionality (Stage 2)"]
+                Dashboard["Dashboard: author, run and inspect (Stage 1)"]
+            end
             Core[Resident core process]
-            Saved[Saved definitions, activity configuration and information]
-            UI <-->|"Bidirectional local IPC"| Core
-            Core <-->|"Read and write"| Saved
+            Operations["Operations, including Routines"]
+            Companion <-->|"Local IPC"| Core
+            Dashboard <-->|"Local IPC"| Core
+            Core -->|"Executes"| Operations
         end
-        Env[OS facilities, owner files, applications and scripts]
-        Compute[Computational implementations]
-        Core <-->|"Access, actions and events"| Env
-        Core <-->|"Inputs and results"| Compute
+        Env["OS facilities, files, applications and scripts"]
+        Information["Retained information"]
+        Compute["Ordinary software and optional computational techniques"]
+        Operations <-->|"Access and effects"| Env
+        Operations <-->|"Read and write"| Information
+        Operations <-->|"Inputs and results"| Compute
     end
-    Owner <-->|"Controls and interactions"| UI
+    Owner <-->|"Everyday interactions"| Companion
+    Owner <-->|"Construction and inspection"| Dashboard
 ```
 
-The **resident core** executes functionality, maintains activity, and accesses retained information. A **frontend** presents functionality and state, forwards requests to run functionality, edits and replies, and renders results and interactions from the core. Closing a frontend leaves the running core and its work in place. A frontend can attach again or offer to launch the core if it has stopped.
+The **resident core** executes functionality, including work continuing without an attached frontend, and accesses retained information. A **frontend** presents functionality and state, forwards requests to run functionality, edits and replies, and renders results and interactions from the core. Closing a frontend leaves the running core and its work in place. A frontend can attach again or offer to launch the core if it has stopped.
 
-The boxes outside escorIA are resources. An Operation can use an ordinary file, a system API, an executable, a script, or a particular computational implementation. Common functionality has the same semantics across supported operating systems. Individual Operations can expose platform-specific facilities.
+The companion presents selected everyday functionality and outcomes. The dashboard provides direct access to author, run and inspect Operations and Routines. They are different views of the same application, not two identical catalogues of functionality. The diagram describes their roles without requiring separate frontend processes or a particular companion UI design.
+
+The boxes outside escorIA are resources. An Operation can use an ordinary file, a system API, an executable, a script, or a particular computational implementation. Common functionality has the same semantics across supported operating systems. Individual Operations can expose platform-specific facilities. An OS facility can itself be exposed as an Operation or used by one.
 
 ### Callable functionality
 
 ```mermaid
 flowchart LR
-    Definition[Saved Routine definition]
     Routine[Routine]
     Operation["Operation, including Routine"]
-    Definition -->|Defines| Routine
-    Definition -->|Body calls| Operation
     Routine -->|Is an| Operation
+    Routine -->|"Code calls as needed"| Operation
 ```
 
 | Concept | Definition |
 |---|---|
 | **Operation** | Callable functionality exposed by escorIA. Each Operation defines the inputs and outcomes its caller needs. Built-in Operations come with the application. They can use ordinary software, existing programs or computational techniques. |
-| **Routine** | An Operation composed of Operations, including other Routines. The owner can author, save, reopen and edit its definition through the dashboard. A saved Routine can be called directly or used in another Routine without rebuilding escorIA. |
-| **Composition** | The Routine body uses ordinary code in the selected language. It uses the language's calls, variables, branching and repetition to decide what runs and how results are used. escorIA makes Operations available to the code and exposes the saved Routine as an Operation. |
-| **Direct call** | Run a chosen built-in Operation or Routine with the inputs it needs. The owner, another Routine or independently activated work can use the same functionality. An ordinary function or method call can implement it. |
+| **Routine** | An Operation composed of Operations, including other Routines. The owner can author, save, reopen and edit its ordinary host-language code through the dashboard. Its class is imported into escorIA; once installed, the Routine is available like a shipped Operation. |
+| **Composition** | A Routine uses ordinary host-language code, including calls, variables, branching and repetition, to invoke other Operations as needed and use their results. |
+| **Call** | Invoking an Operation is a call, whether initiated by the owner or from Routine code. The mechanism for accessing Operations and passing inputs and results remains open. |
 
-An Operation can report a single outcome when its caller needs only one distinction. For a chooser, an explicit unknown, an out-of-range choice and a malformed response can all yield `unknown`. The Routine decides what to do with that result. An Operation can supply fixed configuration or resolve inputs before delegating to shared functionality where compatible contracts make that useful.
+**Stack-specific choices.** The Routine language, how its code accesses Operations, how parameters and results are passed, how classes are loaded, and when edits take effect. A reload or restart is acceptable for applying edits.
 
-**Stack-specific choices.** The Routine language, how its code accesses Operations, how saved code is loaded, and when edits take effect. A reload or restart is acceptable for applying edits.
+### Execution, information and interaction
 
-### Activity, information and interaction
+Results retained from one execution can be used by later Operations. Earlier computation can therefore improve a later outcome without placing all of its cost in the interaction that needs it.
 
-An **established activity** specifies what functionality is to run and under what condition. Its configuration can be inspected and changed by the owner. When the condition is met, the core invokes the target Operation or Routine with the applicable inputs. The saved establishment and an execution started from it have different lifetimes.
+The core can continue executing Operations while the frontend is closed. How execution starts beyond direct calls remains open.
 
-- **Within a Routine**, its code can use one constituent's result as input to another.
-- **Between independent activities**, one activity can save a result and finish. Another activity, activated separately, can retrieve that result later. The retained information is their connection. This allows preparation and later use to happen at different times.
-- **Between an activity and the owner**, the originating functionality defines what is presented and how any answer is used. Obtaining an answer can itself be an Operation, called when the work needs owner input. The frontend presents the interaction and returns the reply to its origin. Unrelated work can continue while an answer is pending.
+When a Routine needs owner input, its editable code calls an Operation to request it and uses the returned answer. The frontend presents the request and relays the answer to that call. Unrelated work can continue while an answer is pending.
 
 Retained information is ordinary application or owner-managed data. Files can remain ordinary files. A producer and consumer use representations appropriate to their functionality. A later Operation can use relevant data without reconstructing an earlier conversation or computation. Reattaching to a running core and restarting a stopped core are different cases. Recovery of interrupted execution is a distinct design question.
 
@@ -62,7 +67,7 @@ Retained information is ordinary application or owner-managed data. Files can re
 
 ### Computation and resource availability
 
-A **computational capability** is a contribution with a particular meaning. A chooser selects from supplied options. An extractor supplies items from a source. A reformulation supplies alternative wording. An **implementation** is how the contribution is obtained. An **Operation** is the callable functionality that exposes or uses it.
+Operations can use ordinary software and specific computational techniques for comparing, selecting, extracting, judging against a criterion or reformulating. A technique can be implemented with rules, algorithms, statistics or models. A Routine can compose these contributions through Operations.
 
 Different implementations can serve the same role where their contracts fit. Different Routines can also reach the same purpose through different compositions. Narrowing a set of options and selecting from the resulting set are distinct contributions. Replacing the technique used to select and changing how a Routine obtains the options are distinct experiments.
 
@@ -70,6 +75,6 @@ A supported GPU can be used by implementations that benefit from it and fit the 
 
 ### Authority, security and correctness
 
-- **Authority.** Each Operation defines the meaning of its outcomes. The calling functionality determines how it uses a result. The owner governs the available functionality and established behaviour.
+- **Authority.** Each Operation defines the meaning of its outcomes. The calling functionality determines how it uses a result. The owner governs the available functionality and the behaviour it runs.
 - **Security.** Execution uses the owner's existing OS permissions. Owner-authored code and programs, scripts or Routines the owner chooses to run are trusted on that choice. Optional external computation can supply results while execution, persistent state and governance remain under the owner’s control.
 - **Correctness.** escorIA itself does not certify the semantic correctness, authority or integrity of information. Particular Operations or compositions may check or interpret information as part of their functionality. Successful execution can produce an incorrect answer. The actual result is inspectable. Each Operation decides how to handle unusable results and failed attempts.

@@ -2,21 +2,23 @@
 
 ### Product
 
-escorIA is an open-source, AI-native personal assistant for the owner’s computer. It provides direct access to useful functionality, lets the owner assemble new behaviour from functionality the application already exposes, and supports established activities that can act between interactions. Built-in Operations can use the owner’s files, retained information, OS facilities, installed applications and scripts. A **Routine is an Operation composed of Operations**, including other Routines.
+escorIA is an open-source, AI-native personal companion for the owner’s computer. It provides direct access to useful functionality, lets the owner assemble new behaviour from functionality the application already exposes, and supports work that can continue between interactions. Built-in Operations can use the owner’s files, retained information, OS facilities, installed applications and scripts. A **Routine is an Operation composed of Operations**, including other Routines.
 
 **AI-native means combining specific AI contributions with ordinary software, existing tools and retained information.** Ordinary software can retrieve relevant information, narrow the alternatives, use existing tools, retain results, and combine several contributions. An AI technique can then perform the specific work it is suited to, such as comparing, choosing, extracting, judging against a criterion, or reformulating. A complete escorIA installation can run without any LLM.
+
+Relevant information from the owner’s environment, earlier results and owner corrections can narrow what a particular computation needs to solve. Doing work before it is needed can improve a later result while reducing waiting.
 
 ### Everyday assistance
 
 - **Use functionality directly.** The owner can choose a built-in action or a saved Routine. Where relevant, a control can supply the current selection, file, or other available context. Shortcuts, menus, voice and text are ways to reach functionality. The owner can use an action without understanding its composition, its computational technique, or how to phrase a prompt.
 - **Receive the actual outcome.** An action can take effect directly, return information, present a suggestion or choice, or ask a question. The interaction fits the work. Conversational expression is a capability of its own, separate from interpreting an executable request.
-- **Leave work running.** The owner can establish behaviour that starts under a time, event, or observed condition. Work can continue while the interface is closed. A later interaction can use a result prepared earlier. This gives the assistant time to do work that would be too slow, or less useful, if it all had to happen while the owner waited.
-- **Work without routine supervision.** Established behaviour runs autonomously. Ask for input when the work genuinely needs it. Early use can establish reusable information and preferences so later activity needs fewer questions. Prompting the owner is not the general fallback for work the system should handle itself.
-- **Build on experience.** Information supplied by the owner and information produced by an activity can be used by later functionality. A saved association, a correction or a preference can change a later outcome through ordinary data access. The owner can see and change the information being reused.
+- **Benefit from earlier computation.** Work can continue while the interface is closed. A later interaction can use results prepared earlier. Computation performed in advance can improve the result as well as reduce the time the owner spends waiting.
+- **Work without routine supervision.** Normal operation is autonomous. Ask for input when the work genuinely needs it. Early use can establish reusable information and preferences so later activity needs fewer questions. Prompting the owner is not the general fallback for work the system should handle itself.
+- **Build on experience.** Information supplied by the owner and results produced by Operations can be used by later functionality. A saved association, a correction or a preference can change a later outcome through ordinary data access. The owner can see and change the information being reused.
 
 ### Control and experimentation
 
-The **ordinary interface** gives the owner access to useful actions and their outcomes. The **advanced interface** gives the owner access to the underlying Operations, Routine definitions, data, activity, intermediate results and measurements. Both use the same application. A Routine created in the advanced interface can become an ordinary action or a constituent of a further Routine. The owner can change or disable established behaviour.
+The **companion** presents selected everyday functionality and its outcomes. The **dashboard** lets the owner discover, run and inspect Operations, and author, save, reopen, edit, run and inspect Routines. It also exposes the actual inputs, outputs, effects and execution measurements needed for experimentation. The two surfaces use the same application without necessarily exposing the same functionality. A Routine created in the dashboard can become a selected companion action or a constituent of another Routine. Expressive or playful presentation is secondary and belongs to Stage 2.
 
 The owner is the authority over the application, its information, its behaviour and the resources it uses. The design treats experimentation, mistakes and personal ways of organising information as normal use. The owner can select an available computational implementation or express a preference and let the application choose.
 
