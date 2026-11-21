@@ -1,52 +1,24 @@
-# NorthStar — escorIA
+# escorIA — North Star
 
-## Mission
+## Project
 
-Build escorIA into a practical, owner-controlled personal assistant that makes everyday computer use easier through reusable functionality, persistent information and accessible interaction.
+| Dimension | Grounding |
+|---|---|
+| Purpose | Build a practical personal assistant for the owner’s computer. Use reusable functionality, retained information and work performed at the right time to improve everyday use. |
+| Development | One engineer develops and maintains escorIA with AI assistance. The engineer decides technical scope and accepts changes. AI collaborators contribute through discussion, execution and review. |
+| Product and project | The owner is the product user and may have any level of technical expertise. The engineer is the project decision-maker. Git, GitHub and AI collaborators support development outside the application. |
+| TFG | The computer engineering TFG investigates a bounded part of escorIA. [PAC0](documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex) frames useful local assistance under owner control and investigates how far system engineering can compensate for limited computation. Academic deliverables follow the UOC assignment and report the actual implementation and evidence. |
 
-The product direction and its technical foundations have already been investigated. The priority is to **turn those ideas into working software**, not continually revisit their justification.
+## Design compass
 
-The product and architectural definitions are maintained in `documentation/`. This NorthStar guides decisions; it does not replace those definitions.
+- **Owner sovereignty.** The owner governs behaviour, information and computational resources. Use the owner’s computing environment and existing permissions. Treat mistakes, experiments and personal ways of organising information as ordinary use. Functionality used by automation must be accessible, inspectable and manageable by the owner.
+- **Autonomous normal use.** Design established behaviour to run without routine supervision or recurring approval. Ask for input when the work genuinely needs it. Early use can establish reusable information and preferences so later work needs fewer questions. Prompting the owner is not the general fallback for a design that cannot handle ordinary conditions.
+- **Useful functionality on ordinary hardware.** Target commodity computers, including CPU-only and resource-constrained machines. Combine ordinary software, retained information and specific computational contributions. The complete application can run without an LLM. Imperfect answers and execution failures are design conditions. The application exposes what happened so it can be inspected and evaluated.
+- **Boundaries.** escorIA is a local personal application that runs established behaviour. Agentic development workflows belong to the people and tools building it. A chatbot, autonomous LLM controller, mandatory human-in-the-loop review, hosted service, universal workflow engine, or generic semantic store supplies no default architecture for escorIA.
+- **Proportional engineering.** Choose the simplest design that meets the specific product behaviour and can be maintained by one engineer. Reuse existing software where it fits. A familiar pattern, abstraction or infrastructure choice needs a concrete project benefit before it belongs in the design.
 
-## Decision compass
+## Evidence and drift
 
-**Product value**
-
-- Does this deliver a useful escorIA capability or directly enable one?
-- Does it improve the owner's experience rather than merely demonstrate a technology?
-- Can it provide value incrementally, without requiring the entire product to exist first?
-
-**Owner sovereignty**
-
-- Owners have different technical abilities, make mistakes, experiment and organize information unpredictably. This is normal product usage, not adversarial behavior.
-- The owner must understand what the assistant can see, access and do.
-- **Everything the assistant can perform autonomously must also be accessible, inspectable and manageable by the owner through the UI.** Human and automated interaction should use the same underlying functionality.
-- Keep safeguards proportional to actual consequences. Avoid unnecessary permission systems, confirmations and restrictions.
-
-**AI and computation**
-
-- **LLMs will eventually be wrong.** Treat incorrect interpretations, hallucinations and failures as expected operating conditions, not exceptional events. Design useful behavior around this uncertainty rather than assuming models will become sufficiently reliable.
-- Never make correctness depend on an LLM fully understanding the user's intentions, maintaining perfect context or consistently producing valid results.
-- AI-native does not imply an LLM-centered architecture, agent orchestration or generative reasoning for every operation.
-- Combine modest computation with ordinary software capabilities. Choose techniques for the contribution they provide, not their apparent sophistication.
-- Treat ordinary hardware and limited inference resources as practical design conditions. Avoid assuming expensive models, large context windows, continuous inference or substantial infrastructure.
-
-**Engineering**
-
-- One engineer develops and maintains escorIA, with AI assistance. Derive solutions from escorIA's requirements, not from conventional design patterns. Familiarity alone does not justify a design choice.
-- **Favor simple, understandable interfaces and operations.** They should be usable by the owner and understandable to computational components even when a task is only partially specified.
-- Build what the functionality requires. Reuse suitable existing facilities without inheriting assumptions that conflict with the product.
-- Preserve established decisions and separate them from proposals. Additional complexity requires a concrete benefit.
-
-**TFG delivery**
-
-- The TFG implements a bounded part of escorIA; it does not define the limits of the product.
-- Prioritize working functionality within the available time, resources and UOC requirements.
-- Testing and evaluation establish the behavior and limitations of the implementation. They are not a reason to reopen completed research or expand the project into a general computational study.
-- Academic documentation follows the actual assignment and supports the implemented work.
-
-## Guiding criterion
-
-**Does this decision make escorIA more useful, achievable and sustainable for its owner and its single developer?**
-
-If not, reconsider its necessity.
+- Much of the documentation is AI-generated. It can carry imported assumptions, misreadings and proposals phrased as decisions. Repetition, polish and detail are insufficient evidence of acceptance.
+- Trace a disputed claim to an explicit engineer decision or relevant primary source. Use files, diffs and checks to verify what the implementation does. A merged suggestion, successful document build or confident handoff does not prove runtime behaviour.
+- Preserve the distinction between product requirements, architecture relationships, delivery scope and implementation choices. Keep open choices open outside assignments that cover them. Surface a consequential conflict with its source and practical effect.

@@ -1,33 +1,32 @@
-# escorIA — Agent Instructions
+# escorIA — Agent instructions
 
-Start every chat response with `AVE SCVRIA:`. Never include the prefix in artifacts or Git metadata.
+Start every chat response with `AVE`, a space, then `SCVRIA:`. Keep the greeting in chat. Keep repository content and Git metadata factual and professional.
 
-## Context
+## Context and sources
 
-One engineer owns the TFG, its decisions and final acceptance. Independent AI chats assist with discussion and execution.
+- Use [NORTHSTAR.md](NORTHSTAR.md) for project grounding. For product behaviour use [PRODUCT.md](documentation/PRODUCT.md), with [PRODUCT-MAP.md](documentation/PRODUCT-MAP.md) as a short overview. For system relationships use [ARCHITECTURE.md](documentation/ARCHITECTURE.md).
+- For Stage 1 delivery use [STAGE-1.md](.agents/STAGE-1.md). For the research framing use [PAC0](documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex). Read the sources and sections the task needs.
+- Preserve accepted definitions and decisions unless the engineer authorizes a change. Treat examples, AI-authored drafts, reviews and archived material as context to verify. Distinguish proposed decisions, accepted decisions and observed implementation behaviour.
+- When continuing work, check the actual branch, intervening changes, and relevant GitHub records or handoffs. Verify claims against files, changes and applicable checks.
 
-Read `NORTHSTAR.md`, relevant folder instructions and only necessary files. For project status or continuation, inspect relevant GitHub activity and existing handoffs; distinguish evidence, claims and unknowns.
+## Work modes
 
-## Workflow
+| Mode | Instructions |
+|---|---|
+| Discussion (default) | Analyse, review and develop proposals in chat or authorized local drafts. Publish changes only when the engineer explicitly requests it, approves the draft for publication, or authorizes execution that includes publication. |
+| Direct execution | Complete the authorized task autonomously. A direct task needs no Plan. Check intervening changes, run relevant local checks, and leave a recoverable handoff in the existing commit, issue, PR, or shared work. Report the result, verification and pending work. |
+| Plan coordination | Use this mode when the engineer explicitly requests coordinated work. One PR represents one Plan and one coordinating chat owns it. Contributions belong on the existing Plan branch. |
 
-**Discussion (default):** Discuss, research, review and develop drafts in chat or locally. Requests to develop or revise content do not, by themselves, authorize repository changes. Publish changes to the repository only when explicitly requested, when the engineer approves a draft for publication, or as part of an authorized execution task.
+## Plan coordination
 
-**Execution:** Complete authorized work autonomously, using ordinary files and Git. A direct task needs no Plan; a Plan contribution belongs to its existing PR branch. Test locally and inspect intervening changes. End each execution turn with the result, verification and explicit pending work; leave a recoverable handoff in the existing commit, issue, PR or shared work.
+- Keep the PR description focused on the objective, scope and acceptance criteria. Record progress and handoffs in comments and commits.
+- Agree the Plan with the engineer before creating its branch and PR. The engineer starts each independent worker chat with the Plan branch, a bounded outcome, context and acceptance criteria.
+- Workers make implementation decisions within their assignment and contribute on the Plan branch without separate PRs or intermediate human approvals.
+- Verify contributions against actual changes and checks. Own dependencies, integration, consistency and corrections. Retain decisions and verified progress.
+- While work remains, provide the next ready-to-send worker prompt or state the specific blocker. Present the integrated PR for the engineer’s final approval.
 
-**Plan coordination:** One PR represents one Plan, owned by its coordinating chat.
-- Keep the PR description as the Plan's objective, scope and acceptance criteria; record progress and handoffs in comments and commits.
-- Delegate bounded outcomes to independent worker chats with sufficient context and acceptance criteria, not implementation scripts.
-- Workers contribute to the Plan branch without separate PRs or intermediate human approval.
-- Verify worker claims against actual changes and tests. Own integration, consistency, dependencies, corrections and completion.
-- Retain decisions and verified progress, not implementation detail. While work remains, end with the next ready-to-send worker prompt; state blockers when no work is ready.
-- Present the integrated PR for the engineer's final approval.
+## Repository conventions
 
-## Conventions
-
-- Established project definitions remain references until accepted changes are approved. Use local `.agents/` folders for unfinished or speculative work when needed.
-- Reuse GitHub records for coordination. Avoid duplicate status files, unnecessary issues and administrative artifacts.
-- Keep CI to stable integration checks. Experiment locally; changes to CI require engineer authorization.
-- Use `.agents/DRIFT.md` to capture observed AI assumptions that have diverted work from escorIA's established direction. Record the underlying assumption, its conflict with project principles and its practical consequence—not a chronology of mistakes or corrections. Keep observations useful for preventing future misdirection; do not automatically create rules or tasks from them.
-- Be concise and proportional. Avoid verbose narration, excessive context and unnecessary abstractions.
-- Keep repository content and Git metadata factual and professional; private conversation stays in chat.
-- Technical work in English; final academic documents in Catalan.
+- Use local `.agents/` for unfinished or speculative work. Use existing GitHub records for coordination. Keep CI to stable integration checks and obtain engineer authorization for CI changes.
+- Record recurring drift in the repository’s `.agents/DRIFT.md` as the assumption imported, the project principle it conflicts with, and the practical consequence. Use observations to inform judgment. Create requirements or tasks only when authorized.
+- Keep instructions and handoffs proportional to the task. Keep private discussion in chat. Write technical work in English and final academic documents in Catalan.

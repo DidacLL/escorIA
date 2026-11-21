@@ -2,7 +2,7 @@
 
 escorIA is a local-first AI-native personal assistant developed as a Computer Engineering final degree project. It combines conventional software, persistent owner-controlled information and modest computational capabilities.
 
-The repository is a conventional software project. The **English engineering references** are `documentation/PRODUCT.md` and `documentation/ARCHITECTURE.md`; the development-harness description is `documentation/DEVELOPMENT-ENVIRONMENT.md`. Approved exploratory context is in `.agents/PRODUCT-EXPLORATION.md` and remains non-normative. Formal **Catalan academic P3CTeX documents** are in `documentation/tex/`. Other `.agents/` folders are for drafts, investigations and unfinished work.
+The engineering references are [Product](documentation/PRODUCT.md), [Architecture](documentation/ARCHITECTURE.md) and [Stage 1](.agents/STAGE-1.md). The [product map](documentation/PRODUCT-MAP.md) is a short overview. See the [development environment](documentation/DEVELOPMENT-ENVIRONMENT.md) for collaboration and [documentation/tex](documentation/tex/) for academic sources. Superseded drafts and definitions are in the [archive](.agents/archive/previous-agent-basis/).
 
 AI collaborators start from `AGENTS.md`. Conversation is the default for discussion and proposals; accepted changes and authorized tasks are recorded in the repository. GitHub issues, PRs, commits and checks provide the collaboration record without a separate status system.
 

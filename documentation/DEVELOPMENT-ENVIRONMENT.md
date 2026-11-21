@@ -33,15 +33,16 @@ The engineer uses conversations to discuss designs, authorize direct execution o
 
 | Source | Purpose |
 |---|---|
-| `AGENTS.md` | General instructions for AI collaborators |
-| `NORTHSTAR.md` | Decision compass; not a replacement for technical definitions |
-| `documentation/PRODUCT.md` | English canonical product definition and illustrative scenarios |
-| `documentation/ARCHITECTURE.md` | English canonical accepted architecture and unresolved choices |
+| `AGENTS.md` | Collaboration and task-specific reading paths |
+| `NORTHSTAR.md` | Durable project grounding |
+| `documentation/PRODUCT.md` | Product definition |
+| `documentation/PRODUCT-MAP.md` | Condensed product reference |
+| `documentation/ARCHITECTURE.md` | System relationships and design boundaries |
 | `documentation/AGENTS.md` | Documentation-area instructions |
-| `.agents/MVP.md` | Proposed first-release specification; not an accepted product amendment until reviewed by the engineer |
-| `.agents/PRODUCT-EXPLORATION.md` | English, **non-normative** exploratory design context |
-| `.agents/DRIFT.md` | Observations about AI-imported assumptions that caused genuine project drift |
-| `documentation/tex/` | **Catalan academic P3CTeX artifacts**; not the primary runtime engineering context for agents |
+| `.agents/STAGE-1.md` | Stage 1 delivery scope |
+| `.agents/DRIFT.md` | Observations about imported assumptions and their effects |
+| `.agents/archive/previous-agent-basis/` | Superseded definitions and design drafts |
+| `documentation/tex/` | Catalan academic P3CTeX sources |
 
 Instructions do not replace engineering definitions. Each collaborator reads only what is needed for the authorized task. Formal academic documents may restate and explain the design in Catalan, but do not silently supersede accepted English technical references.
 
@@ -53,7 +54,7 @@ For coordinated Plans, one PR represents the Plan. Its description holds the obj
 
 ### 3.4. escorIAdev skill guidance
 
-The private **escorIAdev** plugin supplies project-specific instructions for five activities: project orientation, product discussion, orchestration, bounded worker execution and development-environment documentation. It is an optional aid to independent AI conversations, not a service running in the escorIA product or a substitute for the repository's versioned instructions. Each session must consult the current GitHub state; plugin reference material may become stale.
+The private **escorIAdev** plugin supplies project-specific instructions for five activities: project orientation, product discussion, orchestration, bounded worker execution and development-environment documentation. It is an optional aid to independent AI conversations, not a service running in the escorIA product or a substitute for the repository's versioned instructions. When a task depends on status or a handoff, verify the current repository and relevant GitHub records. Plugin reference material may become stale.
 
 The roles are **ways to use a conversation**, not separate deployed agents:
 
