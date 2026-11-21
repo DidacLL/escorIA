@@ -20,27 +20,26 @@ Quick reference for [PRODUCT.md](PRODUCT.md). See [ARCHITECTURE.md](ARCHITECTURE
 | Operation | Callable functionality exposed by escorIA. Built-in Operations can use owner files, retained information, OS facilities, installed applications and scripts. |
 | Routine | An Operation composed of Operations, including other Routines. Owner-authored, saved, editable, directly callable and reusable in further Routines. |
 | Direct action | Run a chosen built-in Operation or saved Routine with the applicable inputs. |
-| Established activity | Run chosen functionality under a time, event or observed condition. The owner can change or disable it. |
 
 ## Owner experience
 
 | Dimension | Definition |
 |---|---|
-| Ordinary interface | Use actions and receive their outcomes. Composition, computational technique and prompting are optional knowledge. |
+| Companion | Selected functionality and outcomes for everyday use. Stage 2 determines its behaviour, interaction and presentation. |
 | Entry points | Controls, shortcuts, menus, voice and text. Inputs may include the current selection, file or other available context. |
 | Outcomes | An effect on the computer, information, a suggestion, a choice or a question. |
-| Normal use | Established behaviour runs autonomously. The owner is not a routine participant in execution. |
+| Normal use | Autonomous execution. Ask for owner input when particular functionality needs an answer. |
 | Owner input | Ask when the work genuinely needs input. Early interactions can establish reusable information and preferences so later activity needs fewer questions. Prompting is not the default response to an inadequate design. |
 | Conversation | Conversational expression and interpretation of executable requests are distinct capabilities. |
-| Advanced interface | Access the same Operations and data. Author and edit Routine code, inspect activity, intermediate results and execution measurements. |
+| Advanced dashboard | Discover, run and inspect Operations. Write and edit Routines, and inspect actual values, effects and measurements. |
 | Reuse | A Routine built in the advanced interface can become an ordinary action or a constituent of another Routine. |
 
 ## Work over time
 
 | Dimension | Definition |
 |---|---|
-| Resident work | Activity can continue while the interface is closed and without continuous owner supervision. |
-| Preparation | Earlier work can prepare a retained result for a later interaction or independent activity. |
+| Resident execution | The core can continue executing Operations with the frontend closed. |
+| Preparation | Computation outside an immediate interaction can improve results that later execution or interaction can use. |
 | Adaptation | Later functionality can reuse owner-supplied or activity-produced information, including editable associations, corrections and preferences. |
 
 ## Computation and authority
