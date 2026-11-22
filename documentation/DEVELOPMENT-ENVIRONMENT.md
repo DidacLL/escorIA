@@ -16,11 +16,11 @@ One engineer develops escorIA with independent, human-triggered AI sessions, pot
 
 ## Plans, parallel work and continuity
 
-A coordinated Plan begins with engineer approval. Its PR description holds the outcome, scope, major milestones and acceptance criteria—not a task-by-task script. The orchestrator dispatches tasks when their dependencies are ready, through prompts supplied to the engineer or focused GitHub issues. The engineer instantiates independent worker sessions; stable contracts and disjoint write scopes allow parallel execution toward one Plan branch.
+A coordinated Plan begins with engineer approval. Its PR description holds the outcome, scope, major milestones and acceptance criteria—not a task-by-task script. The approved text remains unchanged except for marking milestones complete; other changes require direct agreement with the engineer. The orchestrator dispatches tasks when their dependencies are ready, through prompts supplied to the engineer or focused GitHub issues. The engineer instantiates independent worker sessions; stable contracts and disjoint write scopes allow parallel execution toward one Plan branch.
 
 The orchestrator checks the actual code, documents, diffs and relevant tests before accepting contributions or requesting correction. It updates meaningful Plan progress and dispatches subsequent tasks. When verified work satisfies acceptance, the engineer decides whether to merge.
 
-Git commits already record changes; checks record their own results. Handoffs communicate only additional context required for continuation: decisions, blockers, dependencies, limitations and next action, with accessible pointers to evidence. Use existing PR comments or issues first. Role-scoped `.agents/` notes hold longer unfinished material only when needed. Avoid duplicate status trackers, repeated diff summaries and session diaries.
+Git commits and checks provide verifiable evidence. Prefer brief handoffs with decisions, blockers, dependencies and next actions, but accept imperfect or duplicated records across providers and reconcile them using the underlying revisions. Role-scoped `.agents/` folders hold speculative drafts, intermediate analysis and verbose notes away from accepted definitions and Plans. Maintainer findings return to the engineer in chat or a dedicated report, not as unapproved worker issues.
 
 ## Verification and limits
 
