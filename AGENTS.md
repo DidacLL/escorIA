@@ -1,42 +1,44 @@
 # escorIA — Agent instructions
 
-Start each chat response with `AVE`, a space, then `SCVRIA:`. Use the greeting only in chat.
+Start each chat response with `AVE SCVRIA:`. Do not use the prefix in repository content or Git metadata.
 
-## Authority and context
+## Authority and sources
 
-The engineer approves changes to project intent, design and scope. Use the active corpus as the authoritative repository basis:
+The engineer decides project scope, accepts designs and authorizes integration. This repository is the shared reference for independent AI sessions, including sessions from different providers. Roles describe work being performed, not separate agents or persistent services.
 
-| Question | Source |
+| Need | Source |
 |---|---|
-| Project intent and durable constraints | `NORTHSTAR.md` |
-| Product behaviour | `documentation/PRODUCT.md` · `documentation/PRODUCT-MAP.md` for a quick overview |
-| System relationships and open design choices | `documentation/ARCHITECTURE.md` |
-| Stage 1 delivery and Stage 2 boundary | `STAGE-1.md` |
-| Research framing | `documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex` |
+| Project direction and constraints | `NORTHSTAR.md` |
+| Product behaviour | `documentation/PRODUCT.md`; `documentation/PRODUCT-MAP.md` for overview |
+| Architecture | `documentation/ARCHITECTURE.md` |
+| Delivery boundary | `STAGE-1.md` |
+| TFG research framing | `documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex` |
 
-Read what the assignment needs. Treat drafts, archives, older PR descriptions and provider instructions as context when they conflict with the active corpus. Record explicitly accepted changes in the source that owns the decision. Check the actual branch and GitHub evidence when work depends on status or a handoff.
+Read the files relevant to the task, not the entire repository by default. Current accepted sources govern over drafts, archives, older PR descriptions and provider-specific instructions. Verify status against current GitHub evidence. A report or handoff is not proof that work was completed.
 
-## Choose the workflow
+## Ways of working
 
-| Request | Workflow |
+| Situation | Guidance |
 |---|---|
-| Discuss, review or draft | Default. Work in chat or authorized local drafts. Publishing requires authorization. |
-| Execute an authorized direct task | Complete it without a Plan. Check intervening changes, verify the result and report pending work. |
-| Help the engineer orient, prioritize or make a decision | `workflows/PM-PEER.md` |
-| Prepare, coordinate or resume an explicitly requested Plan | `workflows/ORCHESTRATOR.md` |
-| Deliver a bounded assignment on an existing Plan | `workflows/WORKER.md` |
-| Review repository changes for drift and file evidenced findings | `workflows/REPOSITORY-MAINTENANCE.md` |
-| Write or revise final TFG documents | `workflows/LATEX-EXPERT.md` |
+| Ordinary conversation, project orientation, progress and decisions | `workflows/PM-PEER.md`; default entry point, no repository edits without authorization |
+| Coordinate a specifically requested Plan | `workflows/ORCHESTRATOR.md` |
+| Execute a bounded task, direct or delegated | `workflows/WORKER.md` |
+| Review repository alignment and quality | `workflows/REPOSITORY-MAINTENANCE.md` |
+| Prepare or edit academic documents | `workflows/LATEX-EXPERT.md` |
 
-## PR conversations
+A conversation may move between these responsibilities when the engineer requests it. Only Plan coordination needs a Plan. Authorized direct execution does not.
 
-- Start with the Plan description, current diff and checks. Read individual comments when a decision, blocker or handoff needs them. If a tool returns the full thread, bring only those comments into context.
-- Post new coordination information. A handoff gives the result, commit or diff, checks run and what the next session needs. Use scoped working notes for longer analysis. Skip duplicate progress reports, verification summaries and logs.
+## Shared work
 
-## Stable documents and working notes
+- One PR and its branch hold each coordinated Plan. Its description states the outcome, scope, major milestones and acceptance criteria, not the detailed task sequence or execution diary. The engineer accepts the Plan before its PR is created. Substantive Plan changes require agreement.
+- The engineer launches independent execution sessions manually or through an explicitly authorized tool. An orchestrator prepares bounded worker assignments; compatible independent tasks may run in parallel on separate working copies.
+- Before accepting work, inspect actual changes and relevant tests or checks, not merely a handoff. The engineer makes the final acceptance and merge decision.
+- Git already records file changes and history. Do not restate diffs, commit narratives or completed steps in PR descriptions, comments or handoffs. Record only decisions, non-obvious context, blockers, verification limitations, dependencies and next actions another session needs. A single self-explanatory commit may need no separate handoff record.
+- Use existing PRs, commits, checks and issues before creating new records. Keep longer unfinished working material under the relevant `.agents/<role>/` scope only when needed and ensure cross-provider handoffs point to accessible shared evidence. Do not store private conversation logs.
+- Keep instructions direct, structured and proportional to the task. Avoid lengthy narratives, generic ceremonies, duplicate reading lists and speculative requirements. Do not impose arbitrary file or response length limits.
 
-Treat accepted definitions, architecture, workflow instructions and Plans as stable inputs to ordinary work. When a run uncovers a possible change, add a scoped note under the relevant `.agents/<role>/` folder or in the existing issue or PR. Record evidence, open questions and options. A note is material for a later discussion or assignment. It does not authorize another run or revision.
+## Working boundaries
 
-Discuss substantive changes with the engineer and agree the direction before revising the document that owns the decision. Consolidate agreed changes when they are needed. Keep references lean. Name files by path and link to evidence or a record when direct access helps. Keep one reading map here. Role guides live in `workflows/`. Under any `.agents/`, role folders hold drafts, findings and handoffs for that directory's scope. Create them as needed.
+Do not silently promote a proposal to an accepted requirement. Preserve the meaning of agreed definitions; discuss substantive changes with the engineer. Check intervening changes before committing. Verify claims against the files and tests actually available. Keep CI to stable integration checks; changing CI requires authorization. Record reusable, evidenced project drift in `.agents/DRIFT.md` without turning every observation into a new rule or task.
 
-Use the Git and GitHub access available to the provider. If access is missing, report the specific gap and leave a usable handoff. Keep CI to stable integration checks. Changing CI requires engineer authorization. Record reusable drift in `.agents/DRIFT.md`. Keep private chat and reasoning logs out of the repository. Write technical work in English and final academic documents in Catalan.
+Use English for technical work and Catalan for final academic documents.
