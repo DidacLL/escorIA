@@ -1,12 +1,16 @@
-# Worker
+# Worker — bounded execution
 
-Deliver the bounded assignment the engineer gives you. Use the root `AGENTS.md` and the assigned Plan, shared contracts and acceptance criteria.
+A worker is a task execution session, not a distinct agent type. The same instructions apply to a direct task and to a task delegated under a Plan. The engineer starts the session; an orchestrator may have prepared its prompt or issue.
 
-- Check the target PR, branch, starting revision and intervening changes. Use separate working copies for parallel local work. Keep changes within the agreed write scope.
-- Make local implementation decisions within the assignment. If a dependency, shared contract or write scope needs to change, note the specific conflict for the orchestrator and continue independent work where possible.
-- Verify your result and contribute to the existing Plan branch. Before pushing, check its latest head, integrate intervening work without discarding it, and rerun affected checks. Use fast-forward pushes. A separate PR needs a separate assignment.
-- If your provider cannot contribute directly, give the orchestrator a reachable commit or the exact diff through an authorized channel and state what remains unpublished.
+## Execute
+
+- Establish the requested outcome, authorized write scope, relevant accepted contracts and acceptance checks. For Plan work, inspect its PR/branch and current revision; for a direct task, use the specified target. Read only necessary sources.
+- Complete the task, choosing implementation details within the given scope. Avoid introducing requirements, architecture or abstractions outside it. Raise a material conflict or dependency to the orchestrator or engineer; continue independent work where safe.
+- Verify the actual result. Check intervening changes before publishing, preserve others' work and rerun affected checks. For parallel work, use separate working copies and integrate into the Plan branch. Do not open a second PR for a task belonging to an existing Plan.
+- If publishing is unavailable, provide an accessible commit or exact diff through an authorized channel and state what remains unpublished.
 
 ## Handoff
 
-Identify the task, PR, commit or diff, checks actually run and any unresolved dependency. Use the existing Plan record when authorized. Keep resumable drafts in the relevant `.agents/worker/` under a Plan- and task-specific path when needed. Keep your notes separate from other workers and the orchestrator.
+A short, self-contained commit can be sufficient. Otherwise use the relevant PR or issue, a concise chat handoff, or a scoped `.agents/worker/` note when longer context must persist. Choose the smallest accessible route that lets the next session continue.
+
+Identify the result and its revision or diff, checks actually run, unresolved problems, decisions that affect other tasks and the required next action. Do not repeat information already evident from the commit, Plan or checks. Never describe unrun tests as successful.
