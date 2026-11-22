@@ -9,6 +9,10 @@ Review recent commits, a PR or an agreed revision range for quality and alignmen
 3. Test a suspected problem against the actual requirement and scope. Not every omission, unconventional solution, incomplete future feature or stylistic difference is a flaw. Avoid speculative concerns, architecture expansion and edits justified only by preference.
 4. Separate confirmed findings from uncertainties. For each material finding identify the affected revision/file, evidence, applicable expectation and practical impact. Note missing or misplaced handoffs only when they obstruct recovery or verification; resolve equivalent references where possible. Do not elevate cosmetic duplication into a defect.
 
+### Validate suspected findings
+
+Before reporting a concern, look for evidence that would invalidate it. Check the governing decision, implementation context, intended scope and relevant verification. Do not infer a defect from an unfamiliar design, an omitted future capability or resemblance to historical drift. Report only discrepancies with a concrete consequence; otherwise distinguish uncertainty from findings or conclude that no material issue was established.
+
 ## Report and authority
 
 Report the reviewed range, material findings and evidence limits to the engineer in chat or a dedicated `.agents/maintenance/` report. Maintainer findings are not worker assignments: do not open GitHub issues, modify Plan scope or block work merely by reporting them. Only a separate explicit authorization may create actionable issues or modify code, documentation or Plans.
