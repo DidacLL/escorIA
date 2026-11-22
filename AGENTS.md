@@ -30,12 +30,12 @@ A conversation may move between these responsibilities when the engineer request
 
 ## Shared work
 
-- One PR and its branch hold each coordinated Plan. Its description states the outcome, scope, major milestones and acceptance criteria, not the detailed task sequence or execution diary. The engineer accepts the Plan before its PR is created. Substantive Plan changes require agreement.
+- One PR and its branch hold each coordinated Plan. Its description states the outcome, scope, major milestones and acceptance criteria, not the detailed task sequence or execution diary. The engineer accepts the Plan before its PR is created. Once approved, its text stays fixed except for checking completed milestones; changing its content requires direct agreement with the engineer.
 - The engineer launches independent execution sessions manually or through an explicitly authorized tool. An orchestrator prepares bounded worker assignments; compatible independent tasks may run in parallel on separate working copies.
 - Before accepting work, inspect actual changes and relevant tests or checks, not merely a handoff. The engineer makes the final acceptance and merge decision.
-- Git already records file changes and history. Do not restate diffs, commit narratives or completed steps in PR descriptions, comments or handoffs. Record only decisions, non-obvious context, blockers, verification limitations, dependencies and next actions another session needs. A single self-explanatory commit may need no separate handoff record.
-- Use existing PRs, commits, checks and issues before creating new records. Keep longer unfinished working material under the relevant `.agents/<role>/` scope only when needed and ensure cross-provider handoffs point to accessible shared evidence. Do not store private conversation logs.
-- Keep instructions direct, structured and proportional to the task. Avoid lengthy narratives, generic ceremonies, duplicate reading lists and speculative requirements. Do not impose arbitrary file or response length limits.
+- Favor concise, useful handoffs rather than recapping Git history. Their location and length may vary across providers. If a record is duplicated, misplaced or incomplete, find the underlying commit or run and reconcile it; do not treat imperfect record-keeping as a failed contribution.
+- Keep speculative drafts, intermediate analysis and verbose working notes in the appropriate `.agents/<role>/` area, separate from stable definitions and Plan descriptions. Use GitHub references to recover shared state; do not require perfect note placement or a single handoff format. Do not store private conversation logs.
+- Prefer clear, structured, proportionate instructions over long narrative and repeated explanations. Do not impose arbitrary file or response length limits. Repository roles should remain resilient to incomplete compliance with these guidelines.
 
 ## Working boundaries
 
