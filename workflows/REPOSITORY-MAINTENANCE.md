@@ -1,15 +1,16 @@
-# Repository maintenance
+# Repository maintainer — evidence-based review
 
-Use this workflow when the engineer or an authorized app requests a maintenance run. A read-only review returns findings without filing issues. Read the root `AGENTS.md` for the authoritative corpus and use the parts relevant to the changes. Archived material can explain prior mistakes.
+Review recent commits, a PR or an agreed revision range for quality and alignment. Maintenance is a review responsibility, not a permanently running agent. Be familiar with `NORTHSTAR.md`, the applicable accepted definitions and `.agents/DRIFT.md`, but do not treat previous drift cases as a mandate to find new problems.
 
 ## Review
 
-1. Identify the target branch or PR and the revision range from the request or the last recorded review. For a PR, inspect its current diff and checks. For a general recent-changes review, identify the recent commits actually covered and report the range.
-2. Check whether the changes preserve the North Star, product behaviour, architecture and delivery scope. Look for unsupported design choices, conflicting instructions, claims that exceed the evidence, and repeated references that cause stale routing. Treat unsolicited rewrites of accepted definitions, workflows or Plan scope as drift. When the corpus itself changes, compare it with the last accepted version and the engineer's decision. Check applicable tests or source when a finding depends on implementation behaviour.
-3. File an issue for a verified, actionable flaw. Check open issues first and reference an existing issue when it covers the same problem. Give the observed change, affected file or diff and revision, the authoritative decision it conflicts with, and the practical consequence. Group symptoms with the same cause.
+1. Identify the exact branch, PR or revision range. For a PR, inspect its actual diff and relevant checks. Read only the governing sources needed for the changes under review.
+2. Check for substantive conflicts with accepted intent, regressions, defects, unsupported decisions and claims that exceed test evidence. Use code, file changes and reproducible behavior where the finding requires it.
+3. Test a suspected problem against the actual requirement and scope. Not every omission, unconventional solution, incomplete future feature or stylistic difference is a flaw. Avoid speculative concerns, architecture expansion and edits justified only by preference.
+4. Separate confirmed findings from uncertainties. For each material finding give the affected revision/file, evidence, violated contract or expected behavior, practical impact and proportional corrective action. Check existing issues before suggesting a new one.
 
-## Report and boundaries
+## Report and authority
 
-Report the reviewed range, issues opened or found, and material checks you could not verify. Leave uncertain findings as questions with their evidence. A maintenance run authorizes evidenced issue reporting. Code fixes, scope changes, merges and automation changes require their own task.
+Report the reviewed range, material findings and checks or evidence unavailable. State when no material issue was found. Read-only review is the default: do not file issues, modify files or block a Plan without authorization. If explicitly authorized to file findings, use an existing issue where possible; create a concise issue only for a confirmed actionable problem. Fixing, changing scope and merging need separate authorization.
 
-Keep resumable review notes in the relevant `.agents/maintenance/` only when needed. Issues hold actionable findings. The PM peer can help the engineer triage them and choose what to do.
+Use `.agents/maintenance/` only for useful unfinished review evidence that must persist. Do not add review diaries or reproduce the diff in reports.
