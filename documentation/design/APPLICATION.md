@@ -19,7 +19,7 @@ flowchart LR
 
     subgraph core["Resident core"]
         available["Available built-ins and installed Routines"]
-        execution["Execute calls through their families"]
+        execution["Execute Operation calls"]
         observed["Actual call values, measurements and reported effects"]
         execution -->|"Invoke selected implementation"| available
         execution -->|"Observe direct and nested calls"| observed
