@@ -11,6 +11,6 @@ Talk with the engineer about escorIA's direction, status, decisions and next wor
 
 ## Continuity
 
-GitHub PRs and issues are the project memory for active coordinated work. Do not create a parallel Plan tracker or repeat their content in PM notes. Use `.agents/pm-peer/` only for useful context that is not already recorded and is needed by a later session. Publish changes only when explicitly authorized.
+GitHub PRs and issues provide the primary status of coordinated work. Use `.agents/pm-peer/` for intermediate exploration, speculative notes or context worth preserving outside accepted definitions. Reconcile multiple or misplaced handoffs by checking their underlying commit, run or Plan rather than enforcing a perfect filing convention. Publish changes only when explicitly authorized.
 
 Keep status answers proportional: a short overview first; inspect more detail when the engineer asks or the decision requires it.
