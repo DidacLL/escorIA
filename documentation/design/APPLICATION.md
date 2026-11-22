@@ -2,22 +2,19 @@
 
 ## Components and responsibilities
 
-escorIA has a resident core and two frontend roles, the advanced dashboard and the companion. The core owns execution. Both frontend roles use the same core through local interprocess communication.
+The resident core owns execution. Frontends can attach independently to the same running core through local interprocess communication. The core can have zero, one, or several attached frontend clients.
 
 ```mermaid
 flowchart LR
     owner(("Owner"))
 
-    subgraph dashboard["Advanced dashboard"]
-        edit["Routine authoring"]
-        run["Discover and run"]
-        inspect["Execution inspection"]
-        prompt["Owner interaction"]
-    end
-
-    subgraph companion["Companion"]
-        everyday["Selected everyday functionality"]
-        companionPrompt["Owner interaction"]
+    subgraph frontends["Frontend clients — zero or more"]
+        subgraph client["Capabilities an attached client may expose"]
+            edit["Routine authoring"]
+            run["Discover and run available functionality"]
+            inspect["Execution inspection"]
+            prompt["Owner interaction"]
+        end
     end
 
     subgraph core["Resident core"]
@@ -36,23 +33,17 @@ flowchart LR
     owner --> run
     inspect --> owner
     owner <-->|"Request and reply"| prompt
-    owner <-->|"Use actions and receive outcomes"| everyday
-    owner <-->|"Request and reply"| companionPrompt
     owner <-->|"Request and reply"| native
     edit -->|"Submit Routine edits"| available
     run <-->|"Discovery, invocation and outcome"| execution
     observed -->|"Execution details"| inspect
-    everyday <-->|"Invocation and outcome"| execution
     execution <-->|"Request and reply for the originating call"| prompt
-    execution <-->|"Request and reply for the originating call"| companionPrompt
     execution <-->|"Request and reply for the originating call"| native
     execution <-->|"Operations save and reuse data"| retained
     execution <-->|"Implementations use facilities as needed"| resources
 ```
 
-The arrows between the frontends and core cross the local IPC boundary. The boxes show logical responsibilities. The dashboard and companion are frontend roles of the same application. A Routine edit concerns the callable definition. A run uses an available implementation and produces observations under the core's execution boundary. Interaction replies return to the requesting call. The sequences below show how these responsibilities behave when a frontend disconnects or a call waits for an answer.
-
-The dashboard lets the owner discover and call Operations, author and edit Routine bodies, inspect execution, and respond to interactions presented there. It forwards requests and edits and displays the data returned by the core. The companion presents selected everyday functionality and its outcomes, and relays owner replies to interactions presented there. The core executes built-in Operations and installed Routines, including calls made inside a Routine, and provides the resulting information for inspection.
+The diagram shows the paths available over a frontend connection. Each client uses the paths relevant to its surface. The dashboard exposes Routine authoring and execution inspection as well as direct invocation. A companion can expose selected everyday functionality and its outcomes. A frontend can relay replies to interactions presented through it. The core executes built-in Operations and installed Routines, including nested calls, and supplies the resulting information for inspection.
 
 Shared behavior keeps its meaning across operating systems. Platform-specific implementation code belongs at the point where an OS facility is used. An Operation may use a system API, file, installed program or script directly.
 
