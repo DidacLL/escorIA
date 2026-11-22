@@ -2,7 +2,7 @@
 
 ## Operations, families and Routines
 
-An **Operation** is a function that escorIA exposes for direct invocation or selection as a reference in a Routine. Every Operation implements an explicitly declared **Operation family**, including when it is the only implementation. The family defines the callable function, its inputs, and the meaning of its result through a native-language callable contract.
+An **Operation** is a function that escorIA exposes for direct invocation or selection as a reference in a Routine. Every Operation implements an explicitly declared **Operation family**, including when it is the only implementation. The family defines the callable function, its inputs, and the meaning of its result through an interface or abstract class in the host language.
 
 A **Routine** is an Operation whose execution-method body composes Operations, including other Routines. It can implement the same family as a built-in Operation and call another implementation of that family. Once installed, it can be called directly or from another Routine.
 

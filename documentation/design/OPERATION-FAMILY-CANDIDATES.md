@@ -7,7 +7,7 @@ This catalogue records the 2a discussion’s proposed building blocks and the re
 - [Product](../PRODUCT.md) establishes direct use and composition of functionality, specific computational contributions, owner interaction, and reuse of earlier work.
 - [Architecture](../ARCHITECTURE.md) establishes interchangeable family implementations, native-code Routines, ordinary retained information, and the use of rules, algorithms, statistics and models where appropriate.
 - [North Star](../../NORTHSTAR.md) establishes the target of useful assistance on ordinary hardware, including CPU-only machines, under owner control.
-- [Stage 1](../../STAGE-1.md) establishes the working playground with real built-ins, editable Routines, inspectable calls, persistent results and owner interaction.
+- [Stage 1](../../STAGE-1.md) establishes the working playground with real built-ins, editable Routines, inspectable calls, reuse of results retained by earlier executions, and owner interaction.
 - [PR #15, milestone 2a](https://github.com/DidacLL/escorIA/pull/15) calls for the logical callable model. [Callable model](CALLABLES.md) records the agreed relationships. The names and examples below come from the design discussion and are proposals derived from the repository’s broader requirements.
 
 A candidate earns its place by supplying a distinct result that a Routine can use independently or combine with other calls. A family contract must be specific enough for real substitution. Two implementations can share a family when callers can use the same input types and assign the same meaning to the result. A common operation name can describe related jobs that still need different contracts.
