@@ -7,10 +7,10 @@ Review recent commits, a PR or an agreed revision range for quality and alignmen
 1. Identify the exact branch, PR or revision range. For a PR, inspect its actual diff and relevant checks. Read only the governing sources needed for the changes under review.
 2. Check for substantive conflicts with accepted intent, regressions, defects, unsupported decisions and claims that exceed test evidence. Use code, file changes and reproducible behavior where the finding requires it.
 3. Test a suspected problem against the actual requirement and scope. Not every omission, unconventional solution, incomplete future feature or stylistic difference is a flaw. Avoid speculative concerns, architecture expansion and edits justified only by preference.
-4. Separate confirmed findings from uncertainties. For each material finding give the affected revision/file, evidence, violated contract or expected behavior, practical impact and proportional corrective action. Check existing issues before suggesting a new one.
+4. Separate confirmed findings from uncertainties. For each material finding identify the affected revision/file, evidence, applicable expectation and practical impact. Note missing or misplaced handoffs only when they obstruct recovery or verification; resolve equivalent references where possible. Do not elevate cosmetic duplication into a defect.
 
 ## Report and authority
 
-Report the reviewed range, material findings and checks or evidence unavailable. State when no material issue was found. Read-only review is the default: do not file issues, modify files or block a Plan without authorization. If explicitly authorized to file findings, use an existing issue where possible; create a concise issue only for a confirmed actionable problem. Fixing, changing scope and merging need separate authorization.
+Report the reviewed range, material findings and evidence limits to the engineer in chat or a dedicated `.agents/maintenance/` report. Maintainer findings are not worker assignments: do not open GitHub issues, modify Plan scope or block work merely by reporting them. Only a separate explicit authorization may create actionable issues or modify code, documentation or Plans.
 
-Use `.agents/maintenance/` only for useful unfinished review evidence that must persist. Do not add review diaries or reproduce the diff in reports.
+Use `.agents/maintenance/` for reports, supporting evidence and unfinished review notes when persistence is useful. Keep reports navigable; detailed working analysis may stay in that scoped area without being copied into PR descriptions.
