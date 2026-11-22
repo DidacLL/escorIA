@@ -30,11 +30,11 @@ inclosa una sessió d'un proveïdor diferent. El repositori comparteix
 les decisions, els canvis i les comprovacions necessaris per fer-ho.
 
 L'enginyer decideix l'abast del projecte, accepta els canvis
-de disseny i autoritza la integració. Una discussió pot produir
-una proposta o un esborrany. Una tasca autoritzada es pot resoldre
-directament. Quan el treball exigeix coordinar contribucions,
-l'enginyer pot acordar un \gls{pla}. L'entorn descriu el
-desenvolupament del TFG i s'utilitza fora de l'aplicació escorIA.
+de disseny i autoritza la integració. El PM peer és el punt
+habitual de conversa i seguiment. Un encàrrec delimitat es pot
+executar directament o formar part d'un \gls{pla} coordinat.
+Els rols descriuen responsabilitats de sessions, no agents
+separats. L'entorn s'utilitza fora de l'aplicació escorIA.
 
 \section{Decisions sobre el mètode de treball}
 \label{sec:dev-metode}
@@ -61,14 +61,13 @@ no n'estableix l'acceptació.
 \subsection{Una branca i una petició per pla}
 \label{sec:dev-pla}
 
-La descripció de la \gls{peticio} conserva l'objectiu, l'abast i
-els criteris d'acceptació del pla. La branca reuneix les
-contribucions que s'han de verificar conjuntament. Mantenir el
-pla en un sol lloc permet comparar el resultat integrat amb
-l'acord que el va originar. Els commits i els comentaris
-pertinents registren el progrés i els traspassos. Els canvis
-substantius del pla es discuteixen amb l'enginyer abans de
-reformular-ne la descripció.
+La descripció de la \gls{peticio} conserva l'objectiu, l'abast,
+unes poques fites i els criteris d'acceptació del pla, sense
+desglossar tots els encàrrecs d'execució. La branca reuneix les
+contribucions verificables. Els commits ja documenten els canvis;
+els comentaris només afegeixen decisions, dependències o
+traspassos necessaris per reprendre la feina. Els canvis
+substantius del pla requereixen acord amb l'enginyer.
 
 \subsection{Paral·lelisme segons les dependències}
 
@@ -110,9 +109,11 @@ a l'orquestració i, si alteren el pla, a l'enginyer.
     P3CTeX. Contrasta el contingut amb les fonts i revisa la
     compilació, les referències i la composició de pàgina.}}
 
-Els rols de la taula~\ref{tab:dev-rols} defineixen responsabilitats
-de les sessions. L'enginyer inicia les sessions del pla. Una
-aplicació autoritzada pot iniciar una revisió de manteniment.
+Els rols de la taula~\ref{tab:dev-rols} són maneres de treballar
+d'una sessió, no instàncies d'agents diferents. Sessions de
+proveïdors diferents poden continuar una mateixa responsabilitat
+amb els registres compartits. L'enginyer inicia els encàrrecs;
+una aplicació autoritzada també pot iniciar una revisió.
 
 \begin{figure}[H]
   \centering
@@ -157,8 +158,9 @@ Git permet identificar una revisió i examinar què ha canviat
 respecte d'una altra. GitHub reuneix al voltant de la petició
 els canvis de la branca, els comentaris de coordinació i els
 resultats de les comprovacions. En un \gls{traspas}, la sessió
-identifica el treball, la revisió o el diferencial, allò que
-ha comprovat i qualsevol bloqueig rellevant.
+identifica la revisió i només el context que no es dedueix
+dels canvis i les comprovacions: decisions, bloquejos,
+dependències i la propera acció, quan cal.
 
 \pxTable[caption={Fonts per reprendre i comprovar la feina},
   label=tab:dev-registres]
