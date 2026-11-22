@@ -47,11 +47,11 @@ flowchart LR
 | Concept | Definition |
 |---|---|
 | **Operation** | Callable functionality exposed by escorIA. Each Operation defines the inputs and outcomes its caller needs. Built-in Operations come with the application. They can use ordinary software, existing programs or computational techniques. |
-| **Routine** | An Operation composed of Operations, including other Routines. The owner can author, save, reopen and edit its ordinary host-language code through the dashboard. Its class is imported into escorIA; once installed, the Routine is available like a shipped Operation. |
+| **Routine** | A Routine is a specialization of Operation composed of Operations, including other Routines. The dashboard provides the surrounding class structure so the owner can write and edit the body of its execution method in the ordinary host language, without writing the complete class. The Routine's code can be saved, reopened and edited. Its class is imported into escorIA; once installed, the Routine is available like a shipped Operation. |
 | **Composition** | A Routine uses ordinary host-language code, including calls, variables, branching and repetition, to invoke other Operations as needed and use their results. |
 | **Call** | Invoking an Operation is a call, whether initiated by the owner or from Routine code. The mechanism for accessing Operations and passing inputs and results remains open. |
 
-**Stack-specific choices.** The Routine language, how its code accesses Operations, how parameters and results are passed, how classes are loaded, and when edits take effect. A reload or restart is acceptable for applying edits.
+**Stack-specific choices.** The Routine host language, concrete class and method signatures, how Operation references are made available to Routine code, and how Routine classes are loaded. Calls, arguments, returned values and control flow follow the selected language's ordinary programming semantics. Applying edits may require reloading classes or restarting the application.
 
 ### Execution, information and interaction
 
