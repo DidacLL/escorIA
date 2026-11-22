@@ -4,8 +4,6 @@
 
 escorIA has a resident core and two frontend roles, the advanced dashboard and the companion. The core owns execution. Both frontend roles use the same core through local interprocess communication.
 
-Stage 1 implements the core and dashboard and verifies them on Windows. Stage 2 implements the companion experience and refines the product UI on the same application architecture.
-
 ```mermaid
 flowchart LR
     owner(("Owner"))
@@ -52,11 +50,11 @@ flowchart LR
     execution <-->|"Implementations use facilities as needed"| resources
 ```
 
-The arrows between the frontends and core cross the local IPC boundary. The boxes show logical responsibilities. The dashboard and companion are frontend roles of the same application. A Routine edit concerns the callable definition. A run uses an available implementation and produces observations under the core's execution boundary. Interaction replies return to the requesting call. The sequences below show how these responsibilities behave when the dashboard disconnects or a call waits for an answer.
+The arrows between the frontends and core cross the local IPC boundary. The boxes show logical responsibilities. The dashboard and companion are frontend roles of the same application. A Routine edit concerns the callable definition. A run uses an available implementation and produces observations under the core's execution boundary. Interaction replies return to the requesting call. The sequences below show how these responsibilities behave when a frontend disconnects or a call waits for an answer.
 
 The dashboard lets the owner discover and call Operations, author and edit Routine bodies, inspect execution, and respond to interactions presented there. It forwards requests and edits and displays the data returned by the core. The companion presents selected everyday functionality and its outcomes, and relays owner replies to interactions presented there. The core executes built-in Operations and installed Routines, including calls made inside a Routine, and provides the resulting information for inspection.
 
-Shared behavior keeps its meaning across operating systems. Platform-specific implementation code belongs at the point where an OS facility is used. An Operation may use a system API, file, installed program or script directly. The Windows implementation can use Windows facilities while the shared application and callable behavior remain portable.
+Shared behavior keeps its meaning across operating systems. Platform-specific implementation code belongs at the point where an OS facility is used. An Operation may use a system API, file, installed program or script directly.
 
 ## Detached execution and retained results
 
@@ -64,17 +62,17 @@ Closing an attached frontend ends its connection. The core and its running work 
 
 ```mermaid
 sequenceDiagram
-    participant D as Dashboard
+    participant F as Frontend
     participant C as Resident core
     participant S as Retained data
-    D->>C: Start a Routine
-    Note over D,C: Dashboard closes while the Routine runs
+    F->>C: Start a Routine
+    Note over F,C: Frontend closes while the Routine runs
     C->>S: Running Routine saves its result
     Note over C: First run completes
-    D->>C: Reconnect and start a separate run
+    F->>C: Reconnect and start a separate run
     C->>S: Later run reads the retained result
     S-->>C: Return the saved data
-    C-->>D: Return the later run's outcome
+    C-->>F: Return the later run's outcome
 ```
 
 ## Owner interaction
