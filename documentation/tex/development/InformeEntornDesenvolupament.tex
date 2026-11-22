@@ -93,19 +93,19 @@ a l'orquestració i, si alteren el pla, a l'enginyer.
 \pxTable[caption={Responsabilitats en la col·laboració},
   label=tab:dev-rols]
   {Rol, Responsabilitat}
-  {PM peer, {Examina els canvis, les dependències i les incidències
-    rellevants i n'explica les conseqüències a l'enginyer. Pot
-    preparar un encàrrec perquè l'enginyer iniciï una sessió.}}
+  {PM peer, {És el punt de conversa habitual: situa el projecte,
+    consulta plans i canvis rellevants i ajuda l'enginyer a decidir
+    el següent pas, sense generar feina innecessària.}}
   {Orchestrator, {Prepara i manté la coordinació del pla. Delimita
     els encàrrecs, n'ordena les dependències, revisa els canvis
     aportats i presenta el resultat integrat a l'enginyer.}}
-  {Worker, {Resol un encàrrec delimitat a partir de la revisió
-    acordada. Comprova el canvi, l'aporta a la branca del pla
-    i en deixa un traspàs.}}
-  {Repository maintenance, {Revisa un interval de revisions
-    respecte de les decisions del projecte. En un encàrrec de
-    manteniment autoritzat pot registrar una incidència
-    verificable amb l'evidència i la conseqüència.}}
+  {Worker, {Resol i verifica un encàrrec delimitat, directe o
+    delegat. Si pertany a un pla, aporta el canvi a la branca
+    corresponent i deixa només el traspàs necessari.}}
+  {Repository maintenance, {Revisa canvis concrets segons les
+    decisions del projecte i l'evidència disponible, sense
+    pressuposar defectes. Només registra incidències si està
+    autoritzat a fer-ho.}}
   {LaTeX expert, {Edició dels documents del TFG en català amb
     P3CTeX. Contrasta el contingut amb les fonts i revisa la
     compilació, les referències i la composició de pàgina.}}
@@ -187,10 +187,10 @@ el material que s'ha de lliurar per un canal autoritzat.
 Les converses privades es mantenen a la sessió d'origen.
 
 El diferencial i el resultat d'una comprovació permeten verificar
-afirmacions concretes. Un comentari de traspàs indica què cal
-consultar i què queda pendent. Conservar els comentaris útils per
-a la represa permet entendre l'estat del pla sense haver de
-reconstruir la conversa completa.
+afirmacions concretes. Un comentari de traspàs indica què cal consultar o resoldre,
+sense repetir el diferencial ni convertir la petició en un
+diari de sessions. Un commit prou explícit pot no requerir
+cap traspàs addicional.
 
 \section{Verificació tècnica i construcció acadèmica}
 \label{sec:dev-verificacio}
