@@ -6,20 +6,42 @@ Stage 1 runs a resident core and an advanced dashboard on Windows. The core owns
 
 ```mermaid
 flowchart LR
-    Owner["Owner"]
-    Dashboard["Dashboard"]
-    subgraph Core["Resident core process"]
-        Execution["Execute Operations and Routines"]
-        Calls["Operation inputs, outcomes and measurements"]
-        Execution --> Calls
+    owner(("Owner"))
+
+    subgraph front["Stage 1 dashboard"]
+        edit["Routine authoring"]
+        run["Discover and run"]
+        inspect["Execution inspection"]
+        prompt["Owner interaction"]
     end
-    Data["Ordinary retained information"]
-    Resources["OS facilities and computational resources"]
-    Owner <-->|"Author, run, inspect and answer"| Dashboard
-    Dashboard <-->|"Local IPC"| Core
-    Execution <-->|"Read and retain"| Data
-    Execution <-->|"Use as required by the Operation"| Resources
+
+    subgraph core["Resident core"]
+        available["Available built-ins and installed Routines"]
+        execution["Execute calls through their families"]
+        observed["Actual call values, measurements and reported effects"]
+        execution -->|"Invoke selected implementation"| available
+        execution -->|"Observe direct and nested calls"| observed
+    end
+
+    retained["Retained information"]
+    resources["OS and computational facilities"]
+    native["Native interaction channel, where supported"]
+
+    owner --> edit
+    owner --> run
+    inspect --> owner
+    owner <-->|"Request and reply"| prompt
+    owner <-->|"Request and reply"| native
+    edit -->|"Submit Routine edits"| available
+    run <-->|"Discovery, invocation and outcome"| execution
+    observed -->|"Execution details"| inspect
+    execution <-->|"Request and reply for the originating call"| prompt
+    execution <-->|"Request and reply for the originating call"| native
+    execution <-->|"Operations save and reuse data"| retained
+    execution <-->|"Implementations use facilities as needed"| resources
 ```
+
+The arrows between the dashboard and core cross the local IPC boundary. The boxes inside each process show responsibilities. A Routine edit concerns the callable definition. A run uses an available implementation and produces observations under the core's execution boundary. Interaction replies return to the requesting call. The sequences below show how these responsibilities behave when the dashboard disconnects or a call waits for an answer.
 
 The dashboard lets the owner discover and call Operations, author and edit Routine bodies, inspect execution, and respond to interactions presented there. It forwards requests and edits and displays the data returned by the core. The core executes built-in Operations and installed Routines, including calls made inside a Routine, and provides the resulting information for inspection.
 
