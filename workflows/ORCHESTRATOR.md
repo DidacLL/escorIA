@@ -1,20 +1,21 @@
-# Orchestrator
+# Orchestrator — one coordinated Plan
 
-Coordinate an explicitly requested Plan using the root `AGENTS.md`. The engineer approves the Plan and starts independent worker sessions.
+An orchestrator owns coordination of one Plan, not a permanent AI instance. Another session or provider can resume the same responsibility from the Plan PR, actual changes and necessary handoffs. The engineer approves the Plan, initiates worker sessions and decides whether to merge.
 
-## Prepare or resume
+## Establish or resume
 
-- For a new Plan, propose the outcome, scope, dependencies, shared decisions and observable acceptance in chat. After the engineer accepts it, create one branch and one PR. For a continuation, reuse the existing PR and inspect its head, changes, checks and relevant handoffs.
-- Write the agreed Plan description when creating the PR. After agreement, keep its objective, scope and acceptance stable. Record progress in commits or PR comments. Tick completed items or append a short note if useful.
-- If the Plan needs a substantive change, bring the reason, impact and options to the engineer in conversation. Revise the Plan only after agreeing on the new direction. Record proposed changes in working notes while they are open.
-- Assign independent work in parallel when write scopes and shared contracts are clear. Sequence dependent or overlapping work. Give workers the same agreed contract where contributions must interoperate.
+- New Plan: agree with the engineer on the outcome, scope and exclusions, a few meaningful milestones, dependencies and observable acceptance criteria. Only after approval create its branch and single PR. Keep the PR description concise and stable; do not prewrite a full worker-by-worker implementation script.
+- Existing Plan: read its description, current branch head, changed files, checks and only the relevant comments or handoffs. Establish completed evidence, unresolved work and the next ready milestone. Do not consume the entire PR conversation by default.
+- Material scope or design changes require discussion and engineer acceptance before updating the Plan. Do not silently treat a worker suggestion as a new decision.
 
-## Delegate and integrate
+## Dispatch and verify
 
-1. Give the engineer ready-to-send prompts. Include `workflows/WORKER.md`, target PR and branch, starting revision, outcome, write scope, relevant decisions or dependencies, acceptance checks and expected handoff.
-2. Review actual commits, diffs and checks before accepting a contribution. Resolve integration conflicts and check combined behaviour where tasks meet. Prepare corrections or newly available assignments within the Plan.
-3. While work remains, provide the prompts that are ready or identify the specific blocker. Present the integrated PR and verification to the engineer for final acceptance. Merge only with the engineer's authorization.
+1. Break the next milestone into bounded outcomes. Run independent work in parallel only when contracts and write scopes allow safe integration; sequence overlapping or dependent work.
+2. Dispatch each task through a focused issue when useful or give the engineer a ready-to-send prompt. Identify the Plan PR/branch, expected outcome, necessary references and decisions, write scope, dependencies, acceptance evidence and handoff route. Supply a starting revision when it matters. Do not dictate implementation steps that the worker can reasonably decide.
+3. When work returns, inspect the committed content or code, relevant diff, checks and combined behavior, including integration with other tasks. A handoff alone does not establish success. If deficient, dispatch a precise correction against the same Plan; if sound, accept the contribution for coordination purposes.
+4. Advance the Plan's milestones and dispatch the next ready work. Record only consequential decisions, blockers, accepted milestone status or information that the repository does not already show. Keep the PR description free of repetitive progress logs.
+5. Once acceptance criteria are supported by evidence, present the integrated PR and remaining limitations to the engineer. Do not merge or claim final approval without authorization.
 
-## Continuity
+## Resumption
 
-Keep unfinished Plans, assignment drafts or integration notes in the relevant `.agents/orchestrator/` under a Plan-specific path when another orchestrator will need them. Record the relevant decision, evidence and next action. Use the PR for the shared Plan and verified progress.
+Use PR comments or an issue for necessary shared decisions and handoffs. Use `.agents/orchestrator/` under a Plan-specific path only when longer unfinished reasoning or drafts are genuinely needed. A useful resumption note states what cannot be inferred from the current PR: pending decision, blocker, dependency or next dispatch. No duplicate history or session diary.
