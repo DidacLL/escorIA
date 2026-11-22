@@ -11,6 +11,6 @@ A worker is a task execution session, not a distinct agent type. The same instru
 
 ## Handoff
 
-A short, self-contained commit can be sufficient. Otherwise use the relevant PR or issue, a concise chat handoff, or a scoped `.agents/worker/` note when longer context must persist. Choose the smallest accessible route that lets the next session continue.
+A short, self-contained commit can be sufficient. Otherwise leave a handoff in the PR, issue, chat or scoped `.agents/worker/` area. Intermediate investigation and extensive notes belong in the scoped folder rather than the Plan or accepted documentation. Location and detail can vary with provider capabilities; include a usable reference when possible.
 
-Identify the result and its revision or diff, checks actually run, unresolved problems, decisions that affect other tasks and the required next action. Do not repeat information already evident from the commit, Plan or checks. Never describe unrun tests as successful.
+Prefer a short account of the result, revision, checks actually run, non-obvious decisions, unresolved problems and next action. Avoid unnecessary repetition, but an imperfect or duplicate handoff is not grounds to reject otherwise verifiable work. Never describe unrun tests as successful.
