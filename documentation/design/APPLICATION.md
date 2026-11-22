@@ -2,17 +2,24 @@
 
 ## Components and responsibilities
 
-Stage 1 runs a resident core and an advanced dashboard on Windows. The core owns execution and the dashboard attaches to it through local interprocess communication. The companion is a frontend of the same application whose behavior is developed in Stage 2.
+escorIA has a resident core and two frontend roles, the advanced dashboard and the companion. The core owns execution. Both frontend roles use the same core through local interprocess communication.
+
+Stage 1 implements the core and dashboard and verifies them on Windows. Stage 2 implements the companion experience and refines the product UI on the same application architecture.
 
 ```mermaid
 flowchart LR
     owner(("Owner"))
 
-    subgraph front["Stage 1 dashboard"]
+    subgraph dashboard["Advanced dashboard"]
         edit["Routine authoring"]
         run["Discover and run"]
         inspect["Execution inspection"]
         prompt["Owner interaction"]
+    end
+
+    subgraph companion["Companion"]
+        everyday["Selected everyday functionality"]
+        companionPrompt["Owner interaction"]
     end
 
     subgraph core["Resident core"]
@@ -31,25 +38,29 @@ flowchart LR
     owner --> run
     inspect --> owner
     owner <-->|"Request and reply"| prompt
+    owner <-->|"Use actions and receive outcomes"| everyday
+    owner <-->|"Request and reply"| companionPrompt
     owner <-->|"Request and reply"| native
     edit -->|"Submit Routine edits"| available
     run <-->|"Discovery, invocation and outcome"| execution
     observed -->|"Execution details"| inspect
+    everyday <-->|"Invocation and outcome"| execution
     execution <-->|"Request and reply for the originating call"| prompt
+    execution <-->|"Request and reply for the originating call"| companionPrompt
     execution <-->|"Request and reply for the originating call"| native
     execution <-->|"Operations save and reuse data"| retained
     execution <-->|"Implementations use facilities as needed"| resources
 ```
 
-The arrows between the dashboard and core cross the local IPC boundary. The boxes inside each process show responsibilities. A Routine edit concerns the callable definition. A run uses an available implementation and produces observations under the core's execution boundary. Interaction replies return to the requesting call. The sequences below show how these responsibilities behave when the dashboard disconnects or a call waits for an answer.
+The arrows between the frontends and core cross the local IPC boundary. The boxes show logical responsibilities. The dashboard and companion are frontend roles of the same application. A Routine edit concerns the callable definition. A run uses an available implementation and produces observations under the core's execution boundary. Interaction replies return to the requesting call. The sequences below show how these responsibilities behave when the dashboard disconnects or a call waits for an answer.
 
-The dashboard lets the owner discover and call Operations, author and edit Routine bodies, inspect execution, and respond to interactions presented there. It forwards requests and edits and displays the data returned by the core. The core executes built-in Operations and installed Routines, including calls made inside a Routine, and provides the resulting information for inspection.
+The dashboard lets the owner discover and call Operations, author and edit Routine bodies, inspect execution, and respond to interactions presented there. It forwards requests and edits and displays the data returned by the core. The companion presents selected everyday functionality and its outcomes, and relays owner replies to interactions presented there. The core executes built-in Operations and installed Routines, including calls made inside a Routine, and provides the resulting information for inspection.
 
 Shared behavior keeps its meaning across operating systems. Platform-specific implementation code belongs at the point where an OS facility is used. An Operation may use a system API, file, installed program or script directly. The Windows implementation can use Windows facilities while the shared application and callable behavior remain portable.
 
 ## Detached execution and retained results
 
-Closing the dashboard ends its connection. The core and its running work continue. One run can retain a result as ordinary application or owner-managed data, and a separate run can use it later. The producer and consumer use a representation appropriate to their work.
+Closing an attached frontend ends its connection. The core and its running work continue. One run can retain a result as ordinary application or owner-managed data, and a separate run can use it later. The producer and consumer use a representation appropriate to their work.
 
 ```mermaid
 sequenceDiagram
@@ -68,7 +79,7 @@ sequenceDiagram
 
 ## Owner interaction
 
-An Operation that needs owner input presents its request through the channel used by its implementation. The dashboard can present a request and relay the reply to the core. A native notification can serve as a channel when it supports the needed interaction. The answer returns to the call that requested it. Other work can continue while that call is waiting.
+An Operation that needs owner input presents its request through the channel used by its implementation. A frontend can present a request and relay the reply to the core. A native notification can serve as a channel when it supports the needed interaction. The answer returns to the call that requested it. Other work can continue while that call is waiting.
 
 ```mermaid
 sequenceDiagram
