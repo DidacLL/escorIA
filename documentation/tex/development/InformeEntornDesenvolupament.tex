@@ -66,8 +66,8 @@ unes poques fites i els criteris d'acceptació del pla, sense
 desglossar tots els encàrrecs d'execució. La branca reuneix les
 contribucions verificables. Els commits ja documenten els canvis;
 els comentaris només afegeixen decisions, dependències o
-traspassos necessaris per reprendre la feina. Els canvis
-substantius del pla requereixen acord amb l'enginyer.
+traspassos necessaris per reprendre la feina. El text del pla només es modifica per marcar fites completades.
+Qualsevol altra modificació requereix acord directe amb l'enginyer.
 
 \subsection{Paral·lelisme segons les dependències}
 
@@ -103,8 +103,8 @@ a l'orquestració i, si alteren el pla, a l'enginyer.
     corresponent i deixa només el traspàs necessari.}}
   {Repository maintenance, {Revisa canvis concrets segons les
     decisions del projecte i l'evidència disponible, sense
-    pressuposar defectes. Només registra incidències si està
-    autoritzat a fer-ho.}}
+    pressuposar defectes. Retorna un informe a l'enginyer;
+    no genera encàrrecs ni incidències sense autorització.}}
   {LaTeX expert, {Edició dels documents del TFG en català amb
     P3CTeX. Contrasta el contingut amb les fonts i revisa la
     compilació, les referències i la composició de pàgina.}}
@@ -174,8 +174,9 @@ dependències i la propera acció, quan cal.
   {Incidència, {Problema verificat i seguiment. La revisió
     identifica el canvi afectat, la decisió amb què entra
     en conflicte i la conseqüència observable.}}
-  {Notes de treball, {Esborranys, observacions i preguntes
-    conservats per rol i, quan cal, per pla o encàrrec.}}
+  {Notes de treball, {Esborranys, anàlisis intermèdies,
+    observacions i informes, separats de les definicions
+    acceptades i organitzats per rol i encàrrec.}}
 
 Les notes locals es guarden a \texttt{.agents/}, en l'àmbit
 del rol i de l'encàrrec corresponents. Així, una altra sessió
@@ -192,7 +193,9 @@ El diferencial i el resultat d'una comprovació permeten verificar
 afirmacions concretes. Un comentari de traspàs indica què cal consultar o resoldre,
 sense repetir el diferencial ni convertir la petició en un
 diari de sessions. Un commit prou explícit pot no requerir
-cap traspàs addicional.
+cap traspàs addicional. Els registres duplicats o mal ubicats
+es poden reconciliar amb els commits i les comprovacions;
+no invaliden per si sols una contribució.
 
 \section{Verificació tècnica i construcció acadèmica}
 \label{sec:dev-verificacio}
