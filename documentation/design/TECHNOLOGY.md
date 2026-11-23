@@ -1,6 +1,6 @@
 # Stage 1 technology evaluation — complete application
 
-**Decision: NOT MADE.** This document researches technical alternatives and coherent stack combinations for the engineer's selection. It does not approve a host language, UI toolkit, inference engine, datastore or protocol. The dependent callable and application technical designs remain blocked until the engineer accepts a stack.
+**Decision: selected by the engineer (23 November 2026).** The comparison in sections 1–10 records the evidence and alternatives assessed before selection; **section 11 is the accepted technology conclusion**. Selection of the base stack does not make every optional computational library a dependency, and it does not count unperformed compatibility or performance checks as verified.
 
 **Basis:** [NORTHSTAR](../../NORTHSTAR.md), [PRODUCT](../PRODUCT.md), [PRODUCT-MAP](../PRODUCT-MAP.md), [ARCHITECTURE](../ARCHITECTURE.md), [STAGE-1](../../STAGE-1.md), accepted [CALLABLES](CALLABLES.md), [APPLICATION](APPLICATION.md), and [DRIFT](../../.agents/DRIFT.md). The engineer has also confirmed that the **companion is transparent**, with **configurable transparency and always-on-top behavior**. Stage 2 designs the companion presentation; technology selected for the whole application must accommodate those requirements from the outset. Windows is the first implementation and verification target, not the definition of the portable product.
 
@@ -42,7 +42,7 @@ escorIA is a local personal assistant with **a continuously usable resident exec
 
 **JVM execution mode** is another decision. HotSpot/JIT allows bytecode classes to be compiled and loaded during use. [GraalVM Native Image's closed-world assumption](https://docs.oracle.com/en/graalvm/jdk/25/docs/reference-manual/native-image/metadata/) prevents normal loading of previously unknown classes into the same native image. It should not be sold as an easy low-memory substitute for a host that compiles owner Routines dynamically. It may serve a separately deployed component with different contracts, but that requires its own justification.
 
-**JDK baseline** affects APIs, portability and dependencies. JDK 25 is a supported LTS candidate and provides FFM and virtual threads, but the version is not selected. Library baselines matter: for example, recent Smile releases require newer Java versions. [JDK support roadmap](https://www.oracle.com/java/technologies/java-se-support-roadmap.html); [Smile compatibility](https://github.com/haifengl/smile).
+**JDK baseline** affects APIs, portability and dependencies. JDK 25 LTS is the selected baseline; it provides FFM and virtual threads. Library baselines matter: for example, recent Smile releases require newer Java versions. [JDK support roadmap](https://www.oracle.com/java/technologies/java-se-support-roadmap.html); [Smile compatibility](https://github.com/haifengl/smile).
 
 **C# is viable for core callables but not automatically viable as a *complete* desktop stack.** Avalonia has been rejected as an unsuitable frontend by the engineer; repeating it as the default would ignore that direction. MAUI does not supply ordinary Linux desktop support, and WPF/WinUI are Windows-only. C# plus a separate native cross-platform UI via IPC remains possible, but adds technology/tooling duplication to evaluate; it is not eliminated solely for being .NET. [.NET AOT constraints](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/), [assembly unloadability](https://learn.microsoft.com/en-us/dotnet/standard/assembly/unloadability).
 
@@ -176,7 +176,7 @@ Packaging is not merely generating an installer: the owner must be able to start
 
 ## 9. Coherent stack combinations to evaluate
 
-This is the essential test missing from a component-only survey: every row traces a compatible path across **Routine language, core, dashboard/companion, OS integration, native computation and deployment**. Combinations are **candidates**, not selections.
+This comparison records the candidate combinations preceding the decision in section 11. Every row traces a compatible path across **Routine language, core, dashboard/companion, OS integration, native computation and deployment**.
 
 | Configuration | Routine/core | Desktop surfaces | OS/IPC/computation/data/build path | Distinct trade-off |
 |---|---|---|---|---|
@@ -191,7 +191,7 @@ This is the essential test missing from a component-only survey: every row trace
 | **P1 — Python + Qt** | Python import/ABC source for Routines. | PySide6/PyQt6 dashboard and companion. | Python/native OS libraries, optional inference, package bundling. | Easy Routine import but weak static contracts and default CPU-thread limitations; prior selection was rejected and must not be revived without compelling comparative evidence. |
 | **W1 — JS/TypeScript + desktop shell** | JS source executes dynamically; TS requires compilation. OOP/family contracts and native Routine semantics need close analysis. | Electron/Tauri-type shell for dashboard/companion. | Node/Rust/native APIs and additional frontend toolchain. | Browser-centered footprint and Wayland topmost limits; no established advantage for escorIA's accepted native-class callable model. |
 
-**Engineering reading:** J1/J2/J3 share the core/runtime but genuinely differ on UI native dependencies and companion capability. K1/K2 alter Routine authoring/compiler costs as well as UI. D1, N1 and N2 introduce different dynamic-loading and frontend problems. The rejected frontend is not reinstated. The engineer is **not** being asked to accept a default row.
+**Engineering reading:** J1/J2/J3 share the core/runtime but genuinely differ on UI native dependencies and companion capability. K1/K2 alter Routine authoring/compiler costs as well as UI. D1, N1 and N2 introduce different dynamic-loading and frontend problems. The rejected frontend is not reinstated. **J2 is the selected core/frontend direction; section 11 records its full stack.**
 
 **Inference is deliberately orthogonal:** Each viable host may use *plain code*, *Java numerical/classical ML libraries*, *native model inference*, or *external tools* for particular compatible Operations. A claim that a core stack "supports AI" is meaningless until a named technique/model and its CPU-platform binary are demonstrated. The report therefore compares **engine families separately** instead of forcing every J1/J2/etc. row to depend on ONNX, DJL, TensorFlow or any LLM.
 
@@ -220,8 +220,42 @@ This is the essential test missing from a component-only survey: every row trace
 
 **No T1–T7 executions have been reported as complete.** API/source research justifies narrowing comparisons, not performance certification. Actual benchmark values and OS outcomes are required before confident performance/compatibility rankings.
 
-### What remains for the engineer
+### Status of the research
 
-The relevant consequential decisions are (1) the **host and Routine language/runtime**; (2) the **desktop frontend strategy** adequate for both dashboard and transparent companion; (3) which **concrete computational libraries** earn inclusion for initial real Operations, with other engines optional; and (4) packaging/native-platform constraints that materially affect those choices. IPC format, data-store implementation, logs and build tools may be selected with these when evidence shows a meaningful trade-off, or resolved downstream if they do not change the accepted architecture. This report does not select any of them.
+The alternatives above informed the engineer's selection recorded below. The implementation proofs and benchmarks remain outstanding: in particular, the companion's transparent/topmost behavior across window systems and the resident application's measured memory footprint. These are verification concerns for the selected stack, not grounds for claiming results that have not been measured.
 
-The product remains **cross-platform**, **CPU-only capable**, **owner controlled**, **native-code OOP**, and **not tied to any model or provider** regardless of the final choices.
+## 11. Final technology selection — accepted
+
+**Selected direction: Java 25 LTS (OpenJDK HotSpot) + JavaFX for the dashboard and transparent companion + selective native computation.** This is the **J2** combination from section 9. It was recommended on the balance of native-language OOP Routine authoring, dynamic class loading, genuine concurrent execution, practical OS integration, coherent cross-platform desktop development and maintenance by one engineer.
+
+| Layer | Selected technology or policy | Decision rationale and boundary |
+|---|---|---|
+| **Core and owner Routine language** | **Java 25 LTS** | Native Java classes/interfaces, optional family contracts and generic types; ordinary Java Routine method bodies and direct calls between Operations. |
+| **Runtime** | **OpenJDK HotSpot JVM (JIT)** | Supports dynamic class compilation/loading and real parallel OS threads. Do not substitute a closed-world native image for a host that must load new owner code. |
+| **Routine compilation and loading** | **Java Compiler API (`jdk.compiler`) and class loaders** | Supply the class around the editable method body, compile and load as an Operation. Include compiler capability in the installed application. Reload or core restart may be used for edits. |
+| **Dashboard** | **JavaFX** | Desktop controls, authoring and inspection capabilities within the chosen Java ecosystem. |
+| **Companion** | **JavaFX** | Transparent stage/scene composition and configurable always-on-top behavior are supported at the API level; actual behavior remains dependent on the OS/window manager. Stage 2 owns presentation design. |
+| **Execution/concurrency** | **Standard Java executors/platform threads; virtual threads for suitable waiting work** | Let unrelated work proceed while a call waits. CPU-intensive work uses actual parallel execution and appropriate thread budgeting, including native computation threads. No generic scheduler introduced. |
+| **OS integration** | **JDK standard APIs; JNA for specific native facilities when required** | Prefer standard cross-platform APIs for common behavior, direct OS calls only when relevant; do not construct a universal OS wrapper. Other native integration mechanisms remain available when a particular library requires them. |
+| **Core/frontend IPC** | **Local TCP sockets with JSON messages** | Language-independent, portable local exchanges without a full RPC stack. Correlation, reconnect behavior and message structure are resolved by the dependent technical design. |
+| **Numerical computation** | **Java standard facilities; EJML or other focused libraries where a concrete Operation needs them** | No mandatory heavyweight numerical suite for ordinary functionality. |
+| **Classical ML** | **Smile as an initial candidate, added only if justified by an actual Operation** | Avoid selecting a general ML library independently of the concrete algorithms and model artifacts it must serve. |
+| **Neural-model inference** | **ONNX Runtime Java as the first general-purpose candidate for compatible models, not a mandatory baseline dependency** | Native CPU execution is available through the Java API, subject to model-format, platform-binary, memory and thread-pool checks. Other runtimes may serve different implementations. |
+| **Optional language-model inference** | **llama.cpp integration when a specific Operation needs it** | Allows specialized CPU-capable quantized local models without making an LLM or its native library required for escorIA. |
+| **Retained information** | **Ordinary files; SQLite via JDBC for structured application data when needed** | Match storage to producer/consumer access rather than imposing a universal representation or data schema. |
+| **Observation** | **`java.util.logging` and direct measurements** | Capture actual nested Operation calls, inputs, outputs, timings and reported effects; no automatic semantic interpretation of arbitrary side effects. |
+| **Build and distribution** | **Maven; `jlink` and `jpackage`** | Simple Java build with platform-specific bundles, including Java compiler and required UI/native libraries. Avoid assuming cross-compilation of native installers. |
+
+### Why this combination
+
+The decisive advantage is **coherence of the complete application**: the same language/runtime can host built-in Operations and owner Routines, execute them concurrently, call native OS/computational facilities and support both desktop interfaces. Compared with a compiled native host, Java avoids requiring a per-platform C++/Rust toolchain and ABI solution for installing owner-authored classes. Compared with Kotlin, Java avoids distributing a second compiler for editing native Routine code. Compared with a .NET core plus a separate cross-platform frontend, it avoids an additional language/toolchain boundary. Compared with Swing, JavaFX is preferred for the transparent, visually expressive companion as well as the advanced dashboard, without committing to Stage 2's visual design.
+
+### Meaningful trade-offs and verification
+
+- **Memory/CPU footprint:** JVM heap and non-heap memory, JavaFX native resources, two process lifetimes, dynamic compiler capability, loaded model memory and native inference threads must be measured together. No measured resource superiority is claimed.
+- **Companion compatibility:** JavaFX exposes transparent window and always-on-top APIs, but Linux Wayland does not universally grant arbitrary topmost stacking. Test Windows first, then macOS and Linux X11/Wayland; record real platform limits rather than promise equivalence.
+- **Installed Routine authoring:** Confirm generated Java source can be compiled, loaded, invoked, edited and reloaded/restarted in a packaged build without a separately installed developer JDK.
+- **Computation:** Do not bundle all candidate ML engines. Choose concrete libraries/models for actual Operation contributions, check their OS/CPU binaries and avoid oversubscribing constrained CPUs.
+- **Cross-platform distribution:** Bundle compatible JDK/JavaFX/native artifacts and build installers for each target OS. Application-level portability is not proof of platform-specific OS or model-binary availability.
+
+**Scope of acceptance:** The host/runtime, JavaFX frontend direction, straightforward IPC/OS/storage/logging/build choices above are selected as the implementation basis. **Smile, ONNX Runtime and llama.cpp are evaluated preferred candidates for relevant optional computations, not required components of the base installation.** The accepted logical architecture remains unchanged. This document closes technology selection; the dependent technical design may now define concrete interfaces and IPC behavior, while tests validate the outstanding platform and resource assumptions.
