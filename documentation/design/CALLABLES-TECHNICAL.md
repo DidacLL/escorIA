@@ -29,6 +29,7 @@ public interface RuntimeBindings {
             Operation<I, O> operation, I input, CheckedWork<O> body)
             throws Exception;
     void reportEffect(String description);
+    <A> A requestOwner(String prompt, Class<A> answerType) throws Exception;
 }
 
 public abstract class Operation<I, O> implements OperationCall<I, O> {
@@ -52,6 +53,11 @@ public abstract class Operation<I, O> implements OperationCall<I, O> {
     protected final void reportEffect(String description) {
         bindings.reportEffect(description);
     }
+
+    protected final <A> A requestOwner(String prompt, Class<A> answerType)
+            throws Exception {
+        return bindings.requestOwner(prompt, answerType);
+    }
 }
 
 public abstract class Routine<I, O> extends Operation<I, O> {
@@ -59,7 +65,7 @@ public abstract class Routine<I, O> extends Operation<I, O> {
 }
 ~~~
 
-The core supplies `RuntimeBindings` when constructing Operations. Its observer records completion or failure and propagates the original returned value or thrown exception/error. `execute` uses normal Java control flow, types, exceptions, collections, libraries and methods. It may retain information explicitly or report an effect; these are not automatically part of its return value. `RuntimeBindings` is a narrow dependency for existing callable needs, not a workflow engine or sandbox. All installed Operation implementations use the base class, so the `final call` method cannot be bypassed by an alternative implementation of an installed family.
+The core supplies `RuntimeBindings` when constructing Operations. `requestOwner` is the minimal Java-to-core path used by a built-in owner-input Operation: it presents a text question, expects a response of the declared reifiable Java type (Stage 1 can use `String`), and returns that answer to the same call. The core owns pending interaction and IPC correlation; Routines request input by calling the owner-input Operation. Richer presentations or non-reifiable answer types require their own explicit conversion contract. Its observer records completion or failure and propagates the original returned value or thrown exception/error. `execute` uses normal Java control flow, types, exceptions, collections, libraries and methods. It may retain information explicitly or report an effect; these are not automatically part of its return value. `RuntimeBindings` is a narrow dependency for existing callable needs, not a workflow engine or sandbox. All installed Operation implementations use the base class, so the `final call` method cannot be bypassed by an alternative implementation of an installed family.
 
 For illustration only:
 
@@ -124,9 +130,9 @@ At startup, load the last successfully activated revision, rebuilding it from it
 
 ## Invocation, observation and owner interaction
 
-The core resolves a top-level Operation, supplies typed input and runs its `call` method in an execution task. Nested calls from `execute` directly invoke other bound `OperationCall` references. The common final method records **every installed Operation call**, not just the top-level IPC request. This does not require bytecode instrumentation or claiming to observe ordinary Java statements.
+The core assigns an execution ID and binds that execution context to the task before invoking the top-level Operation. Its IPC-facing registration converts the frontend `arguments.input` value to the declared Java input contract; failed conversion does not start execution. The core resolves a top-level Operation, supplies typed input and runs its `call` method in an execution task. Nested calls from `execute` directly invoke other bound `OperationCall` references. The common final method records **every installed Operation call**, not just the top-level IPC request. This does not require bytecode instrumentation or claiming to observe ordinary Java statements.
 
-`RuntimeBindings.observe` captures Operation/implementation identity, input at entry, returned value or thrown failure at exit, elapsed time from `System.nanoTime()`, call ID and parent-call ID. The application side assigns session/execution identifiers and defines retained records and `execution.inspect`. A thread-local call scope relates synchronous nested calls; any core-managed transfer to another thread must carry that context explicitly. Concurrent top-level work has independent call trees. Code creating its own Java threads does not imply an automatically inferred parent for their calls.
+`RuntimeBindings.observe` captures Operation/implementation identity, input at entry, returned value or thrown failure at exit, elapsed time from `System.nanoTime()`, call ID and parent-call ID. The application side assigns session/execution identifiers and defines retained records and `execution.inspect`. A thread-local call scope relates synchronous nested calls; root calls have no parent and nested calls identify their immediate parent. The core supplies the execution ID to the observer, and any core-managed transfer to another thread must carry that context explicitly. Concurrent top-level work has independent call trees. Code creating its own Java threads does not imply an automatically inferred parent for their calls.
 
 Use `java.util.logging` with the application-side observation records. Preserve actual Java values and types in the live call boundary. For persisted display, preserve JSON-native values with their types; for other Java objects use an explicit contract/Operation-provided representation and label partial/textual views honestly. Capture representations before later mutation changes them. `reportEffect` associates only explicitly reported effects with the current call; owner-authored logging can provide more detail. No arbitrary side-effect inference is promised.
 
