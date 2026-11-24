@@ -54,3 +54,14 @@ The `TECHNOLOGY.md` survey is research, not a dependency inventory or implementa
 Stage 1 execution still requires real packaged-Windows proof of Routine compilation/loading, core/UI independence, owner replies, actual OS and CPU computations, nested observation and resource behavior. Do not describe this design audit as those tests having passed.
 
 All Plan milestone boxes can remain complete as delivery of the documents; audit follow-up is a post-milestone quality correction, not a rewrite of the approved Plan. Engineer retains final acceptance and merge. All audit records remain in files; no new PR comments.
+
+## Correction verification and final disposition — 24 November 2026
+
+Independently verified correction commit `cc9038d` against this verdict and the accepted architecture. Exactly the three scoped technical/readiness documents changed; commit `26f6e94` subsequently added only the worker's file handoff. The PR-head GitHub Actions run `45299026502` passed (document checks, **not** application tests).
+
+- **F1 — resolved:** The inherited Routine/Operation `requestOwner` shortcut is gone. The built-in owner-input Operation alone receives its core delivery dependency; callers invoke its observed Operation boundary. The application and readiness documents agree.
+- **F2 — resolved for design scope:** Saving owner-authored Java source is independent of compilation/activation. The design requires only one actual activation mechanism, allows reload or restart, and no longer mandates live replacement, revision lifecycle management or retention of an old installed version. The dashboard must identify what is callable and whether it matches saved source. Choosing the adequate activation mechanism during implementation is a bounded technical implementation choice, **not** authority to introduce a generic deployment manager or change Routine semantics.
+- **F3 — resolved:** A live but incompatible core produces a diagnostic and owner-controlled stop/restart path rather than a competing launch; absent/stale endpoints and the exclusive instance lock have separate handling.
+- **A1 — incorporated as a nonbinding example:** `READINESS.md` now illustrates one practical Routine combining real OS and computational Operations, without making a specific feature part of Stage 1 scope.
+
+**Final orchestrator disposition: ready for engineer acceptance and merge as an architecture Plan.** The three confirmed design objections no longer block the PR. The accepted logical model, selected Java 25/JavaFX stack, provisional family decisions and Stage 1 boundary remain intact. This is an audited specification, **not** evidence that the Java application works: installed Windows compilation/loading, process detach/reconnect, owner replies, actual computational/OS Operations, nested inspection and resource budgets require implementation checks. No PR comments, merge or application code were produced by this verification.
