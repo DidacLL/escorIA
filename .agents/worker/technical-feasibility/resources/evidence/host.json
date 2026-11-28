@@ -1,0 +1,23 @@
+{
+  "RecordedUtc": "2026-11-28T15:39:08.0538384+00:00",
+  "Manufacturer": "Micro-Star International Co., Ltd.",
+  "Model": "P65 Creator 8RD",
+  "Cpu": [
+    {
+      "Name": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
+      "NumberOfCores": 6,
+      "NumberOfLogicalProcessors": 12
+    }
+  ],
+  "InstalledRamBytes": 25769803776.0,
+  "OsVisibleRamKiB": 25005556,
+  "FreePhysicalMemoryKiBAtSetup": 14222460,
+  "Os": "Microsoft Windows 10 Pro",
+  "OsVersion": "10.0.19045",
+  "OsBuild": "19045.7846",
+  "OsArchitecture": "64-bit",
+  "WindowsDisplayVersion": "22H2",
+  "PowerScheme": "Power Scheme GUID: 19f2b2ba-1b7a-4dec-a8ea-d2708521a2a5  (Ultimate Performance)",
+  "PowerShell": "7.6.9",
+  "Javac": "javac 25.0.5.1"
+}
