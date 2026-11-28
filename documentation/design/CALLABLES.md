@@ -38,7 +38,7 @@ classDiagram
     ChooserRoutine ..> AskForChoice : calls when needed
 ```
 
-The diagram shows logical roles and callable relationships, not mandatory inheritance or interface declarations. The standalone Operation illustrates that family conformance is optional. The example families come from the [proposed playground catalogue](OPERATION-FAMILY-CANDIDATES.md).
+The diagram shows logical roles and callable relationships, not mandatory inheritance or interface declarations. The standalone Operation illustrates that family conformance is optional. The example families illustrate choosing an alternative and requesting an owner choice; the [accepted initial repertoire](INITIAL-REPERTOIRE.md) does not prescribe family boundaries.
 
 ## Family contracts and interchangeability
 
