@@ -1,6 +1,6 @@
 # Initial repertoire proposal — compositional versatility
 
-Issue [#29](https://github.com/DidacLL/escorIA/issues/29), Plan [#18](https://github.com/DidacLL/escorIA/pull/18). Basis: Plan revision `e49c009f06036e249c31acb67b805ec3fdad785e`, AGENTS, NORTHSTAR, STAGE-1, ARCHITECTURE, CALLABLES, the [brief](../../orchestrator/functional-repertoire/BRIEF.md), exploratory [catalogue](../../../documentation/design/OPERATION-FAMILY-CANDIDATES.md) and four independent research reports: [classical](classic.md), [specialized neural](specialized-neural.md), [generative](generative.md), [computer integration](computer-integration.md). No other repertoire proposal consulted.
+Issue [#29](https://github.com/DidacLL/escorIA/issues/29), Plan [#18](https://github.com/DidacLL/escorIA/pull/18). Basis: Plan revision `e49c009f06036e249c31acb67b805ec3fdad785e`, AGENTS, NORTHSTAR, STAGE-1, ARCHITECTURE, CALLABLES, the [brief](../../orchestrator/functional-repertoire/BRIEF.md), exploratory [catalogue](https://github.com/DidacLL/escorIA/blob/2110d072575d85daed57531bc27b882cac9443e8/documentation/design/OPERATION-FAMILY-CANDIDATES.md) and four independent research reports: [classical](classic.md), [specialized neural](specialized-neural.md), [generative](generative.md), [computer integration](computer-integration.md). No other repertoire proposal consulted.
 
 ## Recommendation
 
