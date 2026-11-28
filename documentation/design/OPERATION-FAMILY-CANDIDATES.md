@@ -1,6 +1,6 @@
 # Proposed Operation families for the playground
 
-This catalogue records the 2a discussion’s proposed building blocks and the reason each might be useful. It is a design basis for deciding which families to implement. Individual names, family boundaries and implementation choices remain open.
+This catalogue records the 2a discussion’s proposed building blocks and the reason each might be useful. It is historical exploratory input, not the accepted Stage 1 selection. See [INITIAL-REPERTOIRE.md](INITIAL-REPERTOIRE.md) for the accepted repertoire; exact family boundaries and implementation choices belong to detailed design.
 
 ## Source basis
 
