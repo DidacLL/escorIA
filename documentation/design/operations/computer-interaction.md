@@ -1,5 +1,7 @@
 # Computer and owner interaction — Operation design
 
+Shell activation and device-relative captures passed on the reference desktop. A physical mixed-DPI pair and clipboard mutation on a disposable interactive desktop remain open. [Windows proof](../../../.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
+
 Issue [#40](https://github.com/DidacLL/escorIA/issues/40) · Plan [#38](https://github.com/DidacLL/escorIA/pull/38). Based on the [accepted repertoire](../INITIAL-REPERTOIRE.md), [callable technical design](../CALLABLES-TECHNICAL.md), [application technical design](../APPLICATION-TECHNICAL.md) and [accepted technology](../TECHNOLOGY.md#11-final-technology-selection--accepted). Proposed contracts for integration, not implemented or independently accepted.
 
 ## Callable surface
@@ -22,7 +24,7 @@ Register the following built-ins explicitly using the existing Operation base cl
 | owner.ask | OwnerQuestion | String | Existing requestOwner bridge |
 | owner.choose | OwnerChoiceRequest | OwnerChoice | Routine using owner.ask |
 
-NoInput is a provisional empty record; reuse the equivalent type agreed in integration. Copy collection inputs/outputs at record construction. Optional fields are not null in Java. Preserve empty strings. Path, URI, Instant, Duration, Optional and image representations are explicit direct-invocation/observation conversions; nested calls use Java values. Invalid input fails before side effects; invalid JSON is rejected before invocation wherever validation can be performed at conversion. IOException, unsupported platform/action, security/permission and interruption failures propagate. An ordinary absence or observed exit status is returned where defined below. No automatic fallback/retry after effects or universal result envelope.
+Use the shared NoInput empty record for these no-argument calls. Copy collection inputs/outputs at record construction. Optional fields are not null in Java. Preserve empty strings. Path, URI, Instant, Duration, Optional and image representations are explicit direct-invocation/observation conversions; nested calls use Java values. Invalid input fails before side effects; invalid JSON is rejected before invocation wherever validation can be performed at conversion. IOException, unsupported platform/action, security/permission and interruption failures propagate. An ordinary absence or observed exit status is returned where defined below. No automatic fallback/retry after effects or universal result envelope.
 
 ## Application discovery and launch
 
@@ -196,14 +198,14 @@ The following are verification cases, not test results. Unit-test parsing/valida
 | Processes/system | Start controlled process, observe PID while running and exit race; compare optional start/CPU fields when available. Compare memory and selected test volume with native observations allowing changing values; unavailable paths and units. Verify screen indices/bounds agree with capture. |
 | Owner | Invoke from Routine, detach/reconnect dashboard, finish unrelated call, reply to same interaction and inspect nested answer. Empty text, duplicate labels (select second), explicit 0, malformed/out-of-range input, rejected stale/wrong-type IPC reply; no automatic retry or incorrect selection. |
 
-**Bounded Windows proof needed before accepting Shell activation and screen-coordinate implementation choices:** on interactive Windows 10 x64 reference host with Java 25, execute fixed PowerShell 5.1 STA helper enumerating AppsFolder Name/Path, serialize UTF-8 JSON, re-resolve and InvokeVerb for one actual Win32 Start item and one packaged app; record exact identities, helper status, independent target observation, duration and failure behavior. Run Java 25 AWT fixture against known screen target at available 100% and non-100% DPI (second monitor where available), verifying relative-to-device coordinates, native pixel dimensions and capture with dashboard detached; exercise Unicode clipboard read/write from core-like JVM. Record unavailable cases, not assume pass. If AppsFolder resolution/default verb fails for selected class, investigate Get-StartApps plus appropriate documented Windows activation or narrow catalogue to demonstrated identities. No broad OS abstraction proof. Program capture fixtures and actual packaged desktop integration remain normal implementation verification.
+The Windows proof exercised actual Win32 and packaged Shell activation, absent identity lookup and AWT capture on two 100% displays, with a supplemental 150% JVM-scale run. Physical mixed DPI and an authorized test clipboard round trip remain implementation checks. Program capture and installed application behavior retain the fixtures above.
 
 ## Integration items
 
 - Reconcile NoInput and proposed stable IDs/public records with common callable API. Path, URI, Instant, Duration and optionals require explicit direct conversion, not unchecked runtime casts.
 - BufferedImage proposal aligns with files/documents group's page-rendering design. Reconcile decoded image production with recognition; preserve source association in caller or recognition-specific request. Direct OCR input should support explicit path or bounded image encoding with documented conversion; no mandatory image database or media abstraction. Confirm full/partial image inspection policy with application integration.
 - Align selection-index semantics with semantic selection (preserve original identity, not display labels); owner choice distinct from computational choice unless a Routine intentionally satisfies latter contract.
-- Windows Shell/Robot assumptions need bounded proof above. Existing interaction bridge unchanged; no additional architecture, frontend or Stage 2 feature decisions.
+- The Windows Shell and Robot proof above covers the tested application identities and scale settings. Existing interaction bridge unchanged; no additional architecture, frontend or Stage 2 feature decisions.
 
 ## Technical evidence
 
