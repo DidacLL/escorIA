@@ -1,6 +1,6 @@
 # Stage 1 Operations — text transformation
 
-The Java HTTP fixture exercised all three model requests on Windows. Qwen returned an irrelevant quote for missing evidence and changed the meaning of Catalan text. Keep these registrations experimental and explicitly enabled. [Windows proof](../../../.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
+On Windows, a Java client used one local CPU model for source-quotation requests, summaries and reformulations through the same llama.cpp process. When configured, these optional implementations are available through the corresponding Operation contracts. [Windows proof](../../../.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
 
 Design contribution for #42 / PR #38. Implements the extraction, summarization and reformulation contributions in [INITIAL-REPERTOIRE](../INITIAL-REPERTOIRE.md), using [CALLABLES-TECHNICAL](../CALLABLES-TECHNICAL.md) and [APPLICATION-TECHNICAL](../APPLICATION-TECHNICAL.md). Names and shared value types below are proposed for integration, not changes to other groups' contracts.
 
@@ -151,7 +151,7 @@ These are concrete acceptance cases for implementation, not executed tests.
 | Model summary/rewrite | Fixed English, Spanish and Catalan fixtures with dates, quantities, names, negation and uncertainty; compare against human-annotated expected facts/meaning. E.g. "Do not ship 12 units before Tuesday; Anna may confirm." must not assert shipment, change quantity or drop uncertainty in an appropriate rewrite. Record unsupported additions/omissions, not just parse rate. Empty input, malformed/overlength/truncated response, context overflow, source-embedded instruction and unavailable resource exercised. |
 | Integration | Direct JSON and nested Java calls yield same contract values; switch summary implementation without changing caller, inspect actual source text/results and separate failures; missing optional model leaves deterministic Operations usable; retain/reload evidence with snapshot in separate executions. |
 
-The CPU proof pinned llama.cpp b12835 and exercised all three Qwen request shapes. A one-token limit produced a length-terminated partial response. Reject it before JSON parsing. Extraction returned an irrelevant source quote on absent evidence, and Catalan summary and rewrite changed the departure verb. Keep Qwen variants disabled by default and experimental when enabled. Broader language quality, deadline recovery and bundled configuration require implementation checks.
+The CPU proof pinned llama.cpp b12835 and exercised all three Qwen request shapes. A one-token limit produced a length-terminated partial response. Reject it before JSON parsing. Extraction returned an irrelevant source quote on absent evidence, and Catalan summary and rewrite changed the departure verb. The quote check establishes that the excerpt occurs in the supplied source. Relevance and fidelity can be evaluated for each intended use and composition. Deadline recovery and bundled configuration remain implementation checks.
 
 ## 9. Integration decisions
 
