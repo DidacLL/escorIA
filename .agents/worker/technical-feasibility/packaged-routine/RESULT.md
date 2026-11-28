@@ -17,6 +17,14 @@ An edit calling nonexistent `String.missingMethod()` produced an `ERROR` diagnos
 
 A second run used the installed JDK at `C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot` (the same Temurin 25.0.5.1+2 build). It also exited 0 with `ALL CHECKS PASSED`; its packaged launcher reported its own image runtime and host JAR, and produced the expected invalid-edit diagnostic.
 
+## Supplementary WSL 2 evaluation
+
+On 2026-11-28, Ubuntu 26.04 LTS x86_64 under WSL 2 (kernel 6.18.58.1-microsoft-standard-WSL2) ran the same Java proof using a temporary Adoptium Temurin Linux JDK 25.0.5.1+2. Reproduce from this directory with `sh run-linux.sh /absolute/path/to/linux-jdk-25`. The script retains a unique build directory in `${TMPDIR:-/tmp}` and prints its path. It uses Linux `javac`, `jar`, `jlink` and `jpackage --type app-image`, with the same runtime modules as the Windows script; the packaged launcher runs with Java environment variables unset and PATH limited to `/usr/bin:/bin`.
+
+The launcher exited 0 with `ALL CHECKS PASSED`; `java.home` pointed inside the generated Linux app image, its classpath pointed to the packaged host JAR, and `jdk.compiler=true`. The valid body and shared typed call, expected invalid-edit diagnostic and retained body, previous callable, and fresh-loader activation all passed. Java was absent from the WSL PATH before the temporary JDK was supplied.
+
+This is an app-image run in WSL, not a native Linux installation, clean-machine, package-manager, GUI, or cross-platform installer test. The existing proof limitations still apply; this does not change the Windows result or establish Linux application support.
+
 ## Implications and limits
 
 The selected compiler/class-loader approach is feasible for this narrow classpath-based Windows app image, with compiler capability and JAR-reading support included in the image. Explicitly supplying the host JAR classpath and delegating to the host loader permits compiler and loaded class to use the same API. This does not determine the eventual application module layout, dependency policy or generated-source diagnostic-to-editor line mapping. The example maps no diagnostics back to body lines and uses simplified representative contracts; it does not test family validation, generic metadata, nested observation, lifecycle/unloading, concurrent compilation, hostile code, or application UI.
