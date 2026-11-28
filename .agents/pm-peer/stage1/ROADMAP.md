@@ -2,19 +2,20 @@
 
 **Outcome:** an implementable Stage 1 design with a useful experimental repertoire, ready for Stage 2 after implementation. The design contains enough knowledge to derive architecture, UML, sequence diagrams and a manual; producing those artifacts is not the objective.
 
-**Basis:** [AGENTS](../../../AGENTS.md), [NORTHSTAR](../../../NORTHSTAR.md), [STAGE-1](../../../STAGE-1.md), [PRODUCT](../../../documentation/PRODUCT.md), [ARCHITECTURE](../../../documentation/ARCHITECTURE.md), [engineer decisions](DECISIONS.md). Architecture Plans [#13](https://github.com/DidacLL/escorIA/pull/13) and [#15](https://github.com/DidacLL/escorIA/pull/15) provide the current design basis. Their integration remains the engineer's decision.
+**Basis:** [AGENTS](../../../AGENTS.md), [NORTHSTAR](../../../NORTHSTAR.md), [STAGE-1](../../../STAGE-1.md), [PRODUCT](../../../documentation/PRODUCT.md), [ARCHITECTURE](../../../documentation/ARCHITECTURE.md), [engineer decisions](DECISIONS.md). Architecture Plans [#13](https://github.com/DidacLL/escorIA/pull/13) and [#15](https://github.com/DidacLL/escorIA/pull/15) and design preparation [#17](https://github.com/DidacLL/escorIA/pull/17) are integrated. The [callable](../../../documentation/design/CALLABLES.md) and [application](../../../documentation/design/APPLICATION.md) models, their [callable](../../../documentation/design/CALLABLES-TECHNICAL.md) and [application](../../../documentation/design/APPLICATION-TECHNICAL.md) technical designs, [selected technology](../../../documentation/design/TECHNOLOGY.md#11-final-technology-selection--accepted) and [readiness checks](../../../documentation/design/READINESS.md) provide the design basis.
 
 ## Plan relationships
 
 | Plan | Inputs | Outcome | Environment |
 |---|---|---|---|
-| [Functional repertoire](../../orchestrator/functional-repertoire/BRIEF.md) | Shared basis | Accepted initial Operations and plausible implementations | Research + GitHub |
-| [Technical feasibility](../../orchestrator/technical-feasibility/BRIEF.md) | Existing technical design | Targeted proof results and bounded design implications | Shell; Windows for target-specific proofs |
-| [Operation detailed design](../../orchestrator/operation-design/BRIEF.md) | Accepted repertoire; relevant proofs | Concrete contracts, techniques and integration details | GitHub; shell for necessary experiments |
+| [Functional repertoire](../../orchestrator/functional-repertoire/BRIEF.md) | Shared basis | Integrated [#18](https://github.com/DidacLL/escorIA/pull/18): initial selection and rationale, consolidated with #33 | Research + GitHub |
+| [Technical feasibility](../../orchestrator/technical-feasibility/BRIEF.md) | Existing technical design | Integrated [#19](https://github.com/DidacLL/escorIA/pull/19): [isolated proof evidence and bounded design implications](https://github.com/DidacLL/escorIA/pull/19#issuecomment-7241719962) | Shell; Windows for target-specific proofs |
+| [Computational discovery](../../orchestrator/computational-discovery/BRIEF.md) | Shared purpose and technical context; #18 for subsequent comparison | Integrated [#33](https://github.com/DidacLL/escorIA/pull/33): source-led discovery and consolidated [accepted initial repertoire](../../../documentation/design/INITIAL-REPERTOIRE.md) | Research + GitHub; shell for necessary experiments |
+| [Operation detailed design](../../orchestrator/operation-design/BRIEF.md) | [Accepted repertoire](../../../documentation/design/INITIAL-REPERTOIRE.md); relevant #19 proofs | Concrete contracts, techniques and integration details ([#38](https://github.com/DidacLL/escorIA/pull/38)) | GitHub; shell for necessary experiments |
 | [Dashboard functional design](../../orchestrator/dashboard-design/BRIEF.md) | Callable design and selected Operations | Functional owner interactions and concrete data/IPC paths | GitHub; shell for necessary proofs |
 | [Integrated SDD](../../orchestrator/stage1-sdd/BRIEF.md) | Accepted preceding results | Coherent design, independent audit and engineer acceptance | GitHub; shell where verification demands |
 
-The first two Plans can proceed independently from this prepared basis. Later Plans consume accepted outcomes, not all preceding reports. A dependency may be satisfied for a bounded investigation before the corresponding Plan finishes. Use one PR per Plan, the existing workflows, and scoped working folders. Activate subsequent Plans when their inputs are ready; reconcile bases with actual accepted commits. Do not merge on behalf of the engineer.
+Functional repertoire and technical feasibility proceeded independently from the prepared basis. Computational discovery complemented repertoire research, comparing its findings with #18 after independent discovery. Later Plans consume accepted outcomes, not all preceding reports. A dependency may be satisfied for a bounded investigation before the corresponding Plan finishes. Use one PR per Plan, the existing workflows, and scoped working folders. Activate subsequent Plans when their inputs are ready; reconcile bases with actual accepted commits. Do not merge on behalf of the engineer.
 
 ## Continuation
 

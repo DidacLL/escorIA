@@ -20,6 +20,8 @@ Observed AI assumptions that caused incorrect decisions or unnecessary complexit
 
 - **Semantic rewriting:** Lost accepted definitions or introduced unsupported relationships while simplifying, reorganizing or rewriting documents.
 - **Rejected-source reuse:** Recycled rejected MVP/SDD drafts as specification baselines instead of deriving requirements from accepted sources.
+- **Anchored investigations:** Independent repertoire investigations shared an exploratory capability catalogue, biasing discovery toward already proposed contributions. [PR #18's brief](orchestrator/functional-repertoire/BRIEF.md) included the catalogue; [PR #33's brief](orchestrator/computational-discovery/BRIEF.md) reserved it for comparison after source-led discovery.
+- **Benchmark context loss:** Reused figures without preserving the measured task, metric, language or execution conditions. [PR #33's synthesis](orchestrator/computational-discovery/SYNTHESIS.md#evidence-limits-and-decision) distinguishes BGE's English aggregate and retrieval scores and removes incompatible Piper throughput figures without a common benchmark.
 - **Authority confusion:** Mixed historical notes, academic material, proposals and accepted definitions; failed to propagate accepted decisions into current agent-facing references.
 - **Documentation drift:** Duplicated reading paths, repeatedly rewrote accepted Plans or introduced administrative requirements without practical benefit.
 - **P3CTeX misuse:** Reintroduced obsolete helpers, duplicated preamble functionality or treated project-specific tooling as generic LaTeX.

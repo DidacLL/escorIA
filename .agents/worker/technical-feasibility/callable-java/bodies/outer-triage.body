@@ -1,0 +1,12 @@
+Optional<String> chosen = operations()
+        .preferred(ChooseText.class)
+        .call(new TextChoiceRequest(input.candidates(), input.criterion()));
+if (chosen.isEmpty()) {
+    return new TriageResult("", 0.0, "no candidate chosen");
+}
+
+ComparisonScore score = operations()
+        .require("routine-compare-text", CompareText.class)
+        .call(new ComparisonPair<>(chosen.get(), input.referenceText()));
+reportEffect("triaged candidate '" + chosen.get() + "'");
+return new TriageResult(chosen.get(), score.score(), score.rationale());
