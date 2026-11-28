@@ -1,7 +1,62 @@
 # escorIA
 
-escorIA is a local-first AI-native personal assistant developed as a Computer Engineering final degree project. It combines conventional software, persistent owner-controlled information and modest computational capabilities.
+**A personal assistant that makes computational intelligence useful on your own computer.**
 
-Start from [AGENTS.md](AGENTS.md) for the authoritative corpus, collaboration workflows and handoffs. Academic sources live in `documentation/tex/`.
+escorIA is an open-source personal assistant in development as a Computer Engineering final degree project (TFG) at the Universitat Oberta de Catalunya (UOC).
 
-The LaTeX workflow uses the public P3CTeX repository to compile affected documents when their sources change.
+Its central question is how much useful assistance can be achieved on ordinary computers by combining specific computational techniques, conventional software, existing applications and retained information, rather than relying on a single powerful AI model.
+
+The owner controls the application's behaviour, information and computational resources. CPU-only operation is a design target; a large language model is optional.
+
+## What makes escorIA different?
+
+escorIA is designed to combine three aspects of personal computing:
+
+- **Everyday assistance:** a desktop companion gives the owner convenient access to useful functionality and its outcomes.
+- **Programmable behaviour:** reusable functions, called **Operations**, can perform ordinary computer actions or computational tasks. Owners can combine them into **Routines** using Java and expose the resulting functionality as another Operation.
+- **Experimentation:** an advanced dashboard makes it possible to run, compose and inspect Operations, compare compatible implementations and examine their actual results and execution measurements.
+
+Different algorithms and models can provide the same functional contribution. For example, a Routine could resolve an application mentioned in a request using an alias, a lexical comparison or a suitable semantic model, then launch the chosen application through ordinary OS functionality.
+
+A resident core can continue work independently of the visible interface. Information prepared in one execution can be retained and reused in another, improving later results or reducing waiting. Intelligence is therefore a property we seek through the combination of computational contributions, software and work performed at appropriate times.
+
+These are design objectives, not claims about features already available.
+
+## Development status
+
+**Stage 1 is in design and technical verification. There is not yet a complete application to install or run.**
+
+| Stage | Objective |
+| --- | --- |
+| [Stage 1](STAGE-1.md) | Build a working resident core and functional dashboard, with a versatile initial repertoire of real Operations, editable Java Routines and inspectable execution. |
+| Stage 2 | Develop the everyday companion experience and explore, evaluate and select useful behaviours using the Stage 1 application. |
+
+The initial repertoire and base architecture have been selected. Isolated feasibility experiments have verified important mechanisms, including runtime Java compilation and loading, local process communication and desktop interaction. Detailed Operation design and further verification are underway. The integrated application and its computational performance remain to be demonstrated.
+
+The selected foundation is Java 25, JavaFX, local TCP/JSON communication and ordinary Java concurrency and runtime tooling. Windows is the initial implementation and verification platform; the common application design is intended to remain independent of platform-specific implementations.
+
+Follow the [Stage 1 roadmap](.agents/pm-peer/stage1/ROADMAP.md) and [open pull requests](https://github.com/DidacLL/escorIA/pulls) for current progress.
+
+## Explore the project
+
+| Document | What it explains |
+| --- | --- |
+| [Product](documentation/PRODUCT.md) | Intended functionality and owner experience |
+| [Project direction](NORTHSTAR.md) | Research motivation, design principles and constraints |
+| [Architecture](documentation/ARCHITECTURE.md) | Resident core, interfaces, callable functionality and composition |
+| [Initial repertoire](documentation/design/INITIAL-REPERTOIRE.md) | Selected ordinary and computational contributions |
+| [Technology selection](documentation/design/TECHNOLOGY.md#11-final-technology-selection--accepted) | Accepted stack and rationale |
+| [Verification](documentation/design/READINESS.md) | Stage 1 completion checks and their relationship to the design |
+| [Technical feasibility](https://github.com/DidacLL/escorIA/pull/19) | Executable experiments, results and limitations |
+
+## Research and development
+
+escorIA is developed by one engineer with the assistance of independent AI sessions. Git, GitHub, versioned decisions, bounded assignments, technical experiments and independent reviews coordinate the work. The engineer retains authority over scope and integration.
+
+This development environment is itself an example of applying system engineering to the use of AI. It is separate from the architecture of the personal assistant.
+
+- [Development environment](documentation/DEVELOPMENT-ENVIRONMENT.md): how collaboration and verification are organized.
+- [AGENTS.md](AGENTS.md): repository instructions and authoritative reading paths for AI collaborators.
+- [Academic documents](documentation/tex/): TFG sources in Catalan, including the [original research framing](documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex), [work plan](documentation/tex/PAC1/DidacLlorens_TFG_PAC1.tex), [architecture report](documentation/tex/architecture/InformeDissenyEscorIA.tex) and [development-environment report](documentation/tex/development/InformeEntornDesenvolupament.tex).
+
+Academic documents use [P3CTeX](https://github.com/DidacLL/P3CTeX). GitHub Actions compiles affected LaTeX documents; successful compilation is not verification of application behaviour.
