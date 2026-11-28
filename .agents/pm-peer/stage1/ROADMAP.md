@@ -11,11 +11,15 @@
 | [Functional repertoire](../../orchestrator/functional-repertoire/BRIEF.md) | Shared basis | Integrated [#18](https://github.com/DidacLL/escorIA/pull/18): initial selection and rationale, consolidated with #33 | Research + GitHub |
 | [Technical feasibility](../../orchestrator/technical-feasibility/BRIEF.md) | Existing technical design | Integrated [#19](https://github.com/DidacLL/escorIA/pull/19): [isolated proof evidence and bounded design implications](https://github.com/DidacLL/escorIA/pull/19#issuecomment-7241719962) | Shell; Windows for target-specific proofs |
 | [Computational discovery](../../orchestrator/computational-discovery/BRIEF.md) | Shared purpose and technical context; #18 for subsequent comparison | Integrated [#33](https://github.com/DidacLL/escorIA/pull/33): source-led discovery and consolidated [accepted initial repertoire](../../../documentation/design/INITIAL-REPERTOIRE.md) | Research + GitHub; shell for necessary experiments |
-| [Operation detailed design](../../orchestrator/operation-design/BRIEF.md) | [Accepted repertoire](../../../documentation/design/INITIAL-REPERTOIRE.md); relevant #19 proofs | Concrete contracts, techniques and integration details ([#38](https://github.com/DidacLL/escorIA/pull/38)) | GitHub; shell for necessary experiments |
-| [Dashboard functional design](../../orchestrator/dashboard-design/BRIEF.md) | Callable design and selected Operations | Functional owner interactions and concrete data/IPC paths | GitHub; shell for necessary proofs |
+| [Operation detailed design](../../orchestrator/operation-design/BRIEF.md) | [Accepted repertoire](../../../documentation/design/INITIAL-REPERTOIRE.md); relevant #19 proofs | Integrated [#38](https://github.com/DidacLL/escorIA/pull/38): concrete contracts, techniques and integration details | GitHub; shell for necessary experiments |
+| [Dashboard design](../../orchestrator/dashboard-design/BRIEF.md) | Accepted product direction, callable and application designs, selected Operations | Complete functional GUI design, modular presentation and concrete data/IPC paths | GitHub + research; shell for necessary proofs, Windows for actual desktop checks |
 | [Integrated SDD](../../orchestrator/stage1-sdd/BRIEF.md) | Accepted preceding results | Coherent design, independent audit and engineer acceptance | GitHub; shell where verification demands |
 
 Functional repertoire and technical feasibility proceeded independently from the prepared basis. Computational discovery complemented repertoire research, comparing its findings with #18 after independent discovery. Later Plans consume accepted outcomes, not all preceding reports. A dependency may be satisfied for a bounded investigation before the corresponding Plan finishes. Use one PR per Plan, the existing workflows, and scoped working folders. Activate subsequent Plans when their inputs are ready; reconcile bases with actual accepted commits. Do not merge on behalf of the engineer.
+
+## Remaining design effort
+
+The engineer approved two remaining Plans. Activate dashboard design on `plan/stage1-dashboard-design` from the integrated preparation; then integrated SDD on `plan/stage1-sdd` from the accepted dashboard result. The respective briefs contain the approved PR wording. Link actual PRs when created. The dashboard brief identifies independent investigations, synthesis and candidate proofs; the SDD brief retains the independent review arrangement. Implementation decomposition follows the accepted SDD, rather than a speculative module layout.
 
 ## Continuation
 
