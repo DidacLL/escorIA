@@ -9,7 +9,7 @@ flowchart LR
         subgraph App["escorIA"]
             subgraph Surfaces["Owner-facing presentation"]
                 Companion["Companion: selected everyday functionality (Stage 2)"]
-                Dashboard["Dashboard: author, run and inspect (Stage 1)"]
+                Dashboard["Dashboard: complete application GUI (Stage 1)"]
             end
             Core[Resident core process]
             Operations["Operations, including Routines"]
@@ -25,12 +25,12 @@ flowchart LR
         Operations <-->|"Inputs and results"| Compute
     end
     Owner <-->|"Everyday interactions"| Companion
-    Owner <-->|"Construction and inspection"| Dashboard
+    Owner <-->|"Use, configure and inspect"| Dashboard
 ```
 
 The **resident core** executes functionality, including work continuing without an attached frontend, and accesses retained information. A **frontend** presents functionality and state, forwards requests to run functionality, edits and replies, and renders results and interactions from the core. Closing a frontend leaves the running core and its work in place. A frontend can attach again or offer to launch the core if it has stopped.
 
-The companion presents selected everyday functionality and outcomes. The dashboard provides direct access to author, run and inspect Operations and Routines. They are different views of the same application, not two identical catalogues of functionality. The diagram describes their roles without requiring separate frontend processes or a particular companion UI design.
+The dashboard provides access to the complete application: available functionality, activity, outcomes, owner interactions, information, configuration, Routine authoring and experimentation. The companion provides selected functionality and outcomes through a lighter, more immediate experience. Both use the same core. Presentation components should remain modular and replaceable, independent of execution and particular computational implementations. The diagram describes their roles without requiring separate frontend processes or a particular companion UI design.
 
 The boxes outside escorIA are resources. An Operation can use an ordinary file, a system API, an executable, a script, or a particular computational implementation. Common functionality has the same semantics across supported operating systems. Individual Operations can expose platform-specific facilities. An OS facility can itself be exposed as an Operation or used by one. escorIA is cross-platform by design; Windows is the first implementation and verification platform for OS-specific functionality, not a dependency of the common application. Keep particular platform facilities and computational implementations in their respective Operations or focused dependencies; the common application works with the implementations available on the installation.
 
