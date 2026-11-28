@@ -1,24 +1,28 @@
-# Agent drift observations
+# Agent drift — historical patterns
 
-Observed AI assumptions that diverted work from escorIA's established direction. Each observation identifies the assumption, its conflict with project principles and its practical consequence. These observations do not automatically create rules or tasks.
+Observed AI assumptions that caused incorrect decisions or unnecessary complexity in escorIA. These are precedents, not rules, requirements or evidence that similar changes are defective.
 
-- **Source fidelity:** Replacing a supplied detailed product definition with an abbreviated version during repository restructuring treated the source as material that could be simplified without preserving its substance. This conflicted with preserving project definitions as references. Substantive detail was lost, and the replacement appeared as project material.
-- **P3CTeX integration:** Treating the class as generic LaTeX and historical helpers as current APIs conflicted with using the established preamble and current package modules. It introduced duplicate imports, an obsolete Gantt helper and manual presentation calls in academic sources.
-- **Architecture diagrams:** Treating the Composite pattern as a reason to introduce a separate "composite routine" category obscured the established model: `Routine` specializes `Operation` and composes `Operation` instances, which may themselves be routines. The resulting diagram misrepresented the type relationship and prompted unsupported architectural prose.
-- **Architecture documentation:** Treating a list of terms or a graph of named boxes as an adequate architecture report obscures the relationships among computation, operations, persistent information, processes and owner interaction. It produces diagrams with little explanatory value and leaves the engineering rationale undocumented.
-- **Inference as instruction following:** Treating bounded computational results as tentative commands that require a universal validation or approval gate imports an LLM agent assumption into escorIA. It replaces the intended composition of functional contributions with an invented authority problem and distorts the architecture report's data and interaction views.
-- **Definition versus project history:** Treating an enduring architecture definition as the place to narrate document versions, academic milestones and provisional source status mixes system relationships with a changing project record. The definition becomes stale and its architectural content is harder to inspect.
+## Product and scope
 
-- **Routine composition versus invocation:** Treating an operation reference supplied as a call parameter as structural membership in the receiver imported a composite-object assumption. It falsely classified ordinary conditional operations as routines and obscured the difference between a persistent routine definition and transient invocation arguments.
-- **Generic failure handling:** Assigning retry and failure-recovery decisions to every routine imported a general-purpose agent/workflow controller. escorIA instead exposes operation-specific input, outcome and retry behavior; the assumption created unnecessary common infrastructure.
-- **Integration and owner security:** Classifying ordinary OS actions and scripts into mandatory plugin/provider layers, or requiring a security hierarchy against owner-chosen scripts, imported integration-framework and adversarial-owner assumptions. Both concealed the value of simple callable operations and contradicted owner sovereignty.
-- **Agent-context continuity:** Keeping accepted engineering decisions only in Catalan development notes or academic LaTeX while agent entrypoints pointed to English canonical references left collaborators without the current executable design context and caused repeated rediscovery of decisions.
-- **Information-model assumptions:** Treating source/derived provenance and concurrent-write consistency as general architectural requirements imported data-management machinery that no accepted operation requires. It obscured the intended use of ordinary storage and operation-specific functionality.
+- **Framework over product:** Reduced the assistant to Operation/Routine primitives, omitting integrated owner functionality, interaction, retained information and independent activity.
+- **Invented requirements:** Promoted examples, academic experiments, speculative features, UI layouts or release phases into accepted scope.
+- **Mandatory AI:** Assumed conversation, inference or generated responses were prerequisites for functionality.
+- **Conflated responsibilities:** Turned UI, interactions, information, computational implementations and Operations into artificial Operation categories.
 
-- **Product MVP versus mechanisms:** Treating an assistant MVP as only Operation/Routine primitives or abstract capability demonstrations reduced the owner-facing product to an execution framework. It omitted ordinary assistant access, control, retained information and continuing activity as integrated product behavior.
-- **Illustrations versus product commitments:** Promoting the sixteen illustrative PRODUCT.md situations, or the PAC1 experimental scenario, into mandatory escorIA applications conflated possible Routine outcomes with product requirements. It generated arbitrary first-release domain features and displaced the general extensible assistant.
-- **Conversation and inference as universal prerequisites:** Requiring conversational value, generated responses or model-mediated commands assumed resources and behavior the architecture deliberately does not guarantee. It excluded valid functionality and limited-device use.
-- **Invented scope as SDD justification:** Naming arbitrary release phases, interface layouts, Operation families or generic workflow states and presenting them as settled design requirements made the implementation plan appear to authorize product decisions. It prevented source-traceable first-release requirements.
+## Architecture
 
-- **Conflating product layers:** Treating the assistant experience, frontend presentation, owner interactions, retained information, exposed Operations, Routine composition and computational implementations as interchangeable Operation families or parallel MVP features imports a taxonomy absent from the accepted design. It creates artificial boundaries and duplicate functionality instead of specifying how these distinct responsibilities form one product.
-- **Recycling rejected specifications:** Treating a rejected MVP or SDD draft as a partial baseline to patch, rename or summarize preserves invalid assumptions despite superficial corrections. Repeated drafts then inherit rejected scope instead of deriving requirements from accepted product and architectural references; the rejected material is useful only as evidence of drift, not as specification authority.
+- **Unnecessary infrastructure:** Introduced generic orchestration, provider/plugin layers, recovery policies, provenance tracking or validation mechanisms without accepted needs.
+- **Incorrect composition:** Confused Routine membership with invocation arguments, invented composite categories or assigned generic workflow responsibilities to Routines.
+- **Inference authority:** Treated computational results as commands requiring universal approval or validation instead of ordinary results interpreted by their callers.
+- **Owner distrust:** Imposed security restrictions on owner-chosen code beyond the established execution model.
+
+## Documentation and development
+
+- **Semantic rewriting:** Lost accepted definitions or introduced unsupported relationships while simplifying, reorganizing or rewriting documents.
+- **Rejected-source reuse:** Recycled rejected MVP/SDD drafts as specification baselines instead of deriving requirements from accepted sources.
+- **Authority confusion:** Mixed historical notes, academic material, proposals and accepted definitions; failed to propagate accepted decisions into current agent-facing references.
+- **Documentation drift:** Duplicated reading paths, repeatedly rewrote accepted Plans or introduced administrative requirements without practical benefit.
+- **P3CTeX misuse:** Reintroduced obsolete helpers, duplicated preamble functionality or treated project-specific tooling as generic LaTeX.
+- **Superficial architecture:** Produced diagrams or descriptions without meaningful system relationships, responsibilities or engineering rationale.
+
+Historical similarity alone does not establish a defect. Current accepted sources and verified changes determine whether a finding is valid.

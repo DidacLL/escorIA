@@ -1,460 +1,266 @@
-% Informe academic sobre l'entorn de desenvolupament del TFG escorIA.
 \input{../TFGPreamble.tex}
-\LoadPreamble*[DIA,AI]{Informe}[Entorn de desenvolupament i col·laboració]
+\LoadPreamble*[]{Informe}[Entorn de desenvolupament i col·laboració]
 \PECTeXcover{text-title={Entorn de desenvolupament i col·laboració}}
 \renewcommand{\pxDEFnoplagi}[1]{%
-  Descripció de l'entorn de desenvolupament,
-  el control de versions, la coordinació de
-  contribucions i les comprovacions utilitzades
-  en el projecte escorIA.}
+  Mètode de desenvolupament, col·laboració i verificació del projecte escorIA.}
+
+\pxTerm{pla}{pla de treball}
+  {Acord sobre el resultat, l'abast i els criteris d'acceptació
+   d'un treball coordinat. Es registra en una petició d'integració}
+\pxTerm{peticio}{petició d'integració}
+  {Pull request de GitHub que reuneix els canvis d'una branca i
+   permet examinar-los abans d'incorporar-los}
+\pxTerm{traspas}{traspàs}
+  {Registre que identifica una contribució, la revisió o el diferencial,
+   les comprovacions executades i les dependències pendents}
+\pxAcronym{ci}{CI}{integració contínua}
+
+\pxTABsetup{preset=p3c-data,paragraphcoltype=p,align=l,
+  width={\dimexpr\linewidth-4\tabcolsep\relax},float=H}
 
 \begin{document}
 
-\section{Entorn de desenvolupament}
+\section{Objecte i autoritat}
 
-El desenvolupament d'escorIA combina el treball de l'enginyer responsable
-amb contribucions de sessions d'intel·ligència artificial dedicades a
-l'anàlisi, la programació, la documentació i la revisió. El projecte utilitza
-Git i GitHub com a infraestructura de treball compartit.
+Un sol enginyer desenvolupa i manté escorIA amb la col·laboració
+de sessions independents d'intel·ligència artificial. L'entorn de
+desenvolupament ha de permetre revisar cada aportació sobre una
+versió identificable i reprendre la feina des d'una altra sessió,
+inclosa una sessió d'un proveïdor diferent. El repositori comparteix
+les decisions, els canvis i les comprovacions necessaris per fer-ho.
 
-El repositori conserva les definicions tècniques, els documents acadèmics
-i els canvis produïts. Les branques permeten desenvolupar modificacions,
-les peticions d'integració agrupen les contribucions i GitHub Actions
-executa les comprovacions configurades.
+L'enginyer decideix l'abast del projecte, accepta els canvis
+de disseny i autoritza la integració. El PM peer és el punt
+habitual de conversa i seguiment. Un encàrrec delimitat es pot
+executar directament o formar part d'un \gls{pla} coordinat.
+Els rols descriuen responsabilitats de sessions, no agents
+separats. L'entorn s'utilitza fora de l'aplicació escorIA.
 
-Les sessions col·laboradores poden continuar una tasca consultant
-la informació versionada: definicions del projecte, fitxers modificats,
-commits, discussions i resultats de proves. Així, el treball es conserva
-en recursos accessibles a les diferents sessions.
+\section{Decisions sobre el mètode de treball}
+\label{sec:dev-metode}
 
-\subsection{Elements i responsabilitats}
+\subsection{Conservar les decisions amb les fonts}
 
-\begin{description}
-  \item[Enginyer.]
-  Delimita l'encàrrec, accepta decisions
-  tècniques, autoritza canvis i revisa
-  la seva integració al projecte.
-  \item[Col·laboradors.]
-  Consulten les fonts pertinents,
-  elaboren propostes o executen tasques
-  autoritzades i comuniquen els
-  resultats obtinguts i verificats.
-  \item[Repositori Git.]
-  Conté els fitxers del projecte,
-  les instruccions de col·laboració,
-  les definicions tècniques i l'historial
-  dels canvis.
-  \item[GitHub.]
-  Proporciona branques remotes,
-  peticions d'integració (\emph{pull requests}),
-  comentaris, revisions i comprovacions.
-  \item[GitHub Actions.]
-  Executa les comprovacions definides
-  al repositori a partir dels
-  esdeveniments configurats.
-\end{description}
+Les definicions acordades es versionen amb el projecte. Les
+instruccions del repositori indiquen quina font correspon a la
+qüestió que s'ha de resoldre, com ara el comportament del producte,
+les relacions arquitectòniques o l'abast d'un lliurament. Les
+sessions consulten les fonts rellevants per a l'encàrrec.
+D'aquesta manera, dues sessions poden començar amb les mateixes
+decisions de projecte encara que tinguin historials de conversa
+diferents.
 
-La figura~\ref{fig:harness-components} representa les relacions entre
-participants i recursos compartits. Les sessions poden consultar
-el mateix repositori i aportar-hi canvis en moments diferents.
+Un esborrany, una observació o una proposta es pot conservar en
+notes de treball. Canviar una definició acceptada requereix
+acordar-ne el contingut amb l'enginyer i incorporar-lo a la font
+que fixa la decisió. Quan hi ha una discrepància, es contrasta
+l'afirmació amb la decisió corresponent o amb l'evidència
+disponible. La repetició d'una afirmació en diversos documents
+no n'estableix l'acceptació.
 
-\begin{figure}[htbp]
+\subsection{Una branca i una petició per pla}
+\label{sec:dev-pla}
+
+La descripció de la \gls{peticio} conserva l'objectiu, l'abast,
+unes poques fites i els criteris d'acceptació del pla, sense
+desglossar tots els encàrrecs d'execució. La branca reuneix les
+contribucions verificables. Els commits ja documenten els canvis;
+els comentaris només afegeixen decisions, dependències o
+traspassos necessaris per reprendre la feina. El text del pla només es modifica per marcar fites completades.
+Qualsevol altra modificació requereix acord directe amb l'enginyer.
+
+\subsection{Paral·lelisme segons les dependències}
+
+Dos encàrrecs poden avançar en paral·lel quan els àmbits
+d'escriptura són disjunts i les decisions que comparteixen
+estan fixades. En aquest cas, cada contribució es desenvolupa
+en una còpia de treball separada i s'incorpora a la mateixa
+branca del pla.
+Els encàrrecs dependents o amb edicions superposades s'ordenen.
+Això limita les interferències i permet examinar l'efecte de
+cada canvi sobre una revisió concreta.
+
+L'encàrrec identifica la petició i la branca, la revisió de
+partida, el resultat, l'àmbit d'escriptura, les dependències,
+els criteris de comprovació i el traspàs esperat. La sessió
+d'execució decideix els detalls que cauen dins d'aquest abast.
+Els conflictes que afecten un contracte compartit corresponen
+a l'orquestració i, si alteren el pla, a l'enginyer.
+
+\section{Responsabilitats i recorregut d'una contribució}
+
+\pxTable[caption={Responsabilitats en la col·laboració},
+  label=tab:dev-rols]
+  {Rol, Responsabilitat}
+  {PM peer, {És el punt de conversa habitual: situa el projecte,
+    consulta plans i canvis rellevants i ajuda l'enginyer a decidir
+    el següent pas, sense generar feina innecessària.}}
+  {Orchestrator, {Prepara i manté la coordinació del pla. Delimita
+    els encàrrecs, n'ordena les dependències, revisa els canvis
+    aportats i presenta el resultat integrat a l'enginyer.}}
+  {Worker, {Resol i verifica un encàrrec delimitat, directe o
+    delegat. Si pertany a un pla, aporta el canvi a la branca
+    corresponent i deixa només el traspàs necessari.}}
+  {Repository maintenance, {Revisa canvis concrets segons les
+    decisions del projecte i l'evidència disponible, sense
+    pressuposar defectes. Retorna un informe a l'enginyer;
+    no genera encàrrecs ni incidències sense autorització.}}
+  {LaTeX expert, {Edició dels documents del TFG en català amb
+    P3CTeX. Contrasta el contingut amb les fonts i revisa la
+    compilació, les referències i la composició de pàgina.}}
+
+Els rols de la taula~\ref{tab:dev-rols} són maneres de treballar
+d'una sessió, no instàncies d'agents diferents. Sessions de
+proveïdors diferents poden continuar una mateixa responsabilitat
+amb els registres compartits. L'enginyer inicia els encàrrecs;
+una aplicació autoritzada també pot iniciar una revisió.
+
+\begin{figure}[H]
   \centering
-  \begin{tikzpicture}[>=Stealth,font=\footnotesize,
-    actor/.style={draw,rounded corners,fill=blue!5,
-      minimum width=3.35cm,minimum height=.85cm,align=center},
-    rec/.style={draw,rounded corners,fill=gray!8,
-      minimum width=4cm,minimum height=.9cm,align=center}]
-    \node[actor] (eng) at (0,2.8)
-      {Enginyer responsable};
-    \node[actor] (a) at (-4.15,.25)
-      {Sessió A\\contribució};
-    \node[actor] (b) at (4.15,.25)
-      {Sessió B\\revisió};
-    \node[rec] (repo) at (0,-2.6)
-      {Git i GitHub\\
-       fitxers, commits i PR};
-    \draw[<->] (eng.south west) --
-      node[above,sloped]{encàrrec i resultat} (a.north);
-    \draw[<->] (eng.south east) --
-      node[above,sloped]{encàrrec i resultat} (b.north);
-    \draw[<->] (a.south) --
-      node[below,sloped]{consulta i canvis} (repo.north west);
-    \draw[<->] (b.south) --
-      node[below,sloped]{consulta i canvis} (repo.north east);
-    \draw[<->] (eng.south) -- (repo.north);
-  \end{tikzpicture}
-  \caption{Relació entre participants i recursos compartits.
-  Els canvis i els registres del projecte es conserven
-  al repositori compartit.}
-  \label{fig:harness-components}
+  \begin{sequencediagram}
+    \newinst{engineer}{Enginyer}
+    \newinst[2.08]{coord}{Orchestrator}
+    \newinst[2.05]{worker}{Worker}
+    \newinst[2.00]{repo}{\shortstack{Branca i\\petició}}
+    \mess{engineer}{acorda el pla}{coord}
+    \mess{coord}{prepara l'encàrrec}{engineer}
+    \mess{engineer}{inicia la sessió amb l'encàrrec}{worker}
+    \mess{worker}{canvi i traspàs}{repo}
+    \mess{coord}{consulta el canvi i les comprovacions}{repo}
+    \mess{coord}{presenta la revisió}{engineer}
+  \end{sequencediagram}
+  \caption{Recorregut d'una contribució a un pla. La branca i la
+    petició són els registres que consulta l'orquestració. L'enginyer
+    decideix l'acceptació i autoritza la integració final.}
+  \label{fig:dev-contribucio}
 \end{figure}
 
-\section{Context de treball versionat}
+En la figura~\ref{fig:dev-contribucio}, el Worker aporta el canvi
+a la branca. Abans de publicar, comprova si la branca ha
+avançat, incorpora els canvis intervinguts i repeteix les
+comprovacions afectades. Si la sessió no pot publicar, lliura
+un commit accessible o el diferencial complet per un canal
+autoritzat i precisa què queda pendent.
 
-Els col·laboradors utilitzen fitxers del repositori
-per recuperar les definicions establertes i les
-instruccions aplicables a una contribució. Cada
-document té una funció concreta:
+\begin{samepage}
+L'Orchestrator revisa els commits i els diferencials, contrasta
+les comprovacions amb el canvi efectiu i comprova el comportament
+conjunt quan hi ha dependències entre encàrrecs. Si el resultat
+encara és incomplet, lliura a l'enginyer els encàrrecs que ja es
+poden iniciar o identifica la dependència que els bloqueja.
+L'enginyer autoritza la integració final del pla.\par
+\end{samepage}
 
-\begin{description}
-  \item[\texttt{AGENTS.md}.]
-  Defineix les instruccions comunes,
-  l'autorització dels canvis, els modes
-  de treball i els criteris de verificació.
-  \item[\texttt{NORTHSTAR.md}.]
-  Estableix la finalitat i els criteris
-  generals de decisió del projecte.
-  \item[\texttt{documentation/PRODUCT.md}.]
-  Conté la definició funcional del producte
-  i les situacions d'ús il·lustratives.
-  \item[\texttt{documentation/ARCHITECTURE.md}.]
-  Recull les relacions i decisions
-  acceptades de l'arquitectura d'escorIA.
-  \item[\texttt{documentation/DEVELOPMENT-ENVIRONMENT.md}.]
-  Descriu els mecanismes de col·laboració
-  i les responsabilitats de desenvolupament.
-  \item[\texttt{.agents/MVP.md}.]
-  Conté una proposta d'abast per al primer producte
-  utilitzable, pendent de l'acceptació del responsable.
-  \item[\texttt{.agents/PRODUCT-EXPLORATION.md}.]
-  Conserva exploració funcional
-  sense establir nous requisits.
-  \item[\texttt{.agents/DRIFT.md}.]
-  Registra supòsits introduïts
-  per col·laboradors que han desviat
-  el treball de les decisions vigents.
-  \item[\texttt{documentation/tex/}.]
-  Conté els documents acadèmics en català,
-  elaborats amb P3CTeX.
-\end{description}
+\section{Registres i continuïtat entre sessions}
+\label{sec:dev-registres}
 
-Les instruccions i les definicions tècniques tenen usos complementaris.
-Per preparar una contribució, cada sessió consulta els documents
-pertinents i comprova la versió actual de la branca de treball.
-La informació exploratòria ajuda a recuperar el context de propostes,
-mentre que les definicions acceptades guien la implementació.
+Git permet identificar una revisió i examinar què ha canviat
+respecte d'una altra. GitHub reuneix al voltant de la petició
+els canvis de la branca, els comentaris de coordinació i els
+resultats de les comprovacions. En un \gls{traspas}, la sessió
+identifica la revisió i només el context que no es dedueix
+dels canvis i les comprovacions: decisions, bloquejos,
+dependències i la propera acció, quan cal.
 
-L'estat d'una tasca es pot reconstruir a partir dels commits, del
-diferencial de fitxers, dels comentaris i de les comprovacions.
-Aquests registres permeten examinar les aportacions d'altres sessions
-abans de continuar o integrar la feina.
+\pxTable[caption={Fonts per reprendre i comprovar la feina},
+  label=tab:dev-registres]
+  {Registre, Informació que aporta}
+  {Definicions versionades, {Decisions acceptades i criteris
+    aplicables a l'encàrrec.}}
+  {Commit i diferencial, {Revisió i contingut efectiu del canvi.
+    Permeten contrastar allò que la sessió afirma haver fet.}}
+  {Petició d'integració, {Pla acordat, revisió conjunta, resultats
+    de comprovacions i traspassos pertinents.}}
+  {Incidència, {Problema verificat i seguiment. La revisió
+    identifica el canvi afectat, la decisió amb què entra
+    en conflicte i la conseqüència observable.}}
+  {Notes de treball, {Esborranys, anàlisis intermèdies,
+    observacions i informes, separats de les definicions
+    acceptades i organitzats per rol i encàrrec.}}
 
-\section{Organització de les contribucions}
+Les notes locals es guarden a \texttt{.agents/}, en l'àmbit
+del rol i de l'encàrrec corresponents. Així, una altra sessió
+del mateix rol pot reprendre els esborranys o les observacions
+pendents. La sessió que reprèn el treball ha
+de poder accedir als registres que el traspàs referencia. Les
+notes locals ajuden quan les dues sessions comparteixen l'accés
+a la còpia de treball. Per reprendre un encàrrec entre entorns
+diferents, el traspàs identifica els registres compartits o
+el material que s'ha de lliurar per un canal autoritzat.
+Les converses privades es mantenen a la sessió d'origen.
 
-\subsection{Discussió i execució directa}
+El diferencial i el resultat d'una comprovació permeten verificar
+afirmacions concretes. Un comentari de traspàs indica què cal consultar o resoldre,
+sense repetir el diferencial ni convertir la petició en un
+diari de sessions. Un commit prou explícit pot no requerir
+cap traspàs addicional. Els registres duplicats o mal ubicats
+es poden reconciliar amb els commits i les comprovacions;
+no invaliden per si sols una contribució.
 
-La discussió permet contrastar alternatives, revisar documents
-i elaborar propostes. L'enginyer examina els resultats i determina
-quines decisions s'incorporen a les definicions del projecte.
+\section{Verificació tècnica i construcció acadèmica}
+\label{sec:dev-verificacio}
 
-En una execució directa, el col·laborador rep un encàrrec delimitat,
-consulta les fonts, realitza els canvis autoritzats i executa les
-comprovacions pertinents. El resultat de la contribució identifica
-els fitxers modificats, la versió registrada, les proves executades
-i els elements que encara requereixen revisió.
+Una comprovació s'interpreta en relació amb la contribució,
+la versió examinada i el criteri que s'ha d'observar. La
+sessió verifica el treball localment. La \gls{ci} executa les
+comprovacions configurades sobre la revisió que rep.
 
-\subsection{Plans amb diversos col·laboradors}
+\subsection{Flux de compilació}
 
-Quan una feina es distribueix entre
-sessions independents, el repositori
-utilitza una sola petició d'integració
-per representar el Pla. La descripció
-d'aquesta petició conserva l'objectiu,
-l'abast i els criteris d'acceptació.
-Les contribucions parcials s'incorporen
-a la mateixa branca.
+La configuració de GitHub Actions activa la compilació acadèmica
+en peticions d'integració i en enviaments a la branca \texttt{main}.
+El flux examina els fitxers \texttt{.tex} afegits o modificats entre
+la base de l'esdeveniment i la revisió que construeix. Si la base
+és buida o nul·la, considera les fonts TeX de l'arbre acadèmic.
 
-Una sessió assumeix la coordinació del Pla. Distribueix encàrrecs
-concrets, examina les modificacions rebudes i integra les contribucions
-a la branca compartida. Aquest paper de coordinació es realitza
-mitjançant les operacions habituals del repositori.
+Un document es selecciona quan ha canviat la seva font principal
+o una font que importa transitivament mitjançant \verb|\input|
+o \verb|\include| literals. Així, un canvi al preàmbul compartit
+selecciona els documents que en depenen. La selecció opera sobre
+fitxers TeX. Per exemple, un canvi limitat a un fitxer
+\texttt{.bib} queda fora d'aquest criteri de selecció. La
+taula~\ref{tab:dev-ci} descriu què es comprova un cop seleccionat
+un document.
 
-Els comentaris i els commits conserven
-l'estat de la feina i els traspassos
-entre sessions. La descripció principal
-de la petició no es reescriu com a
-registre cronològic de cada pas.
-La coordinació ha de comprovar els
-canvis reals abans de presentar
-el conjunt a l'enginyer.
+\pxTable[caption={Operacions de la compilació acadèmica en CI},
+  label=tab:dev-ci]
+  {Operació, Comportament del flux}
+  {Entorn, {Obté P3CTeX i compila amb pdfLaTeX en un
+    contenidor TeX Live.}}
+  {Passades, {Executa pdfLaTeX tres vegades. Si el fitxer
+    auxiliar declara dades bibliogràfiques, executa
+    BibTeX entre la primera i la segona passada.}}
+  {Comprovació de la sortida, {Exigeix que el PDF de cada
+    document seleccionat existeixi i contingui dades.
+    Publica els PDF com a artefactes de l'execució.}}
 
-\subsection{Sessions guiades amb escorIAdev}
+El flux identifica la revisió de les fonts acadèmiques. El paquet
+P3CTeX s'obté de la seva branca \texttt{main} i la imatge TeX Live
+es resol mitjançant una etiqueta que pot canviar. Per reproduir el
+resultat d'una execució concreta, també cal identificar la versió
+del paquet i de la imatge utilitzades.
 
-El complement privat \texttt{escoria-dev} aporta cinc habilitats
-per a les sessions col·laboradores: introducció a l'estat del
-projecte, discussió del producte, coordinació de Plans,
-execució de contribucions i documentació de l'entorn.
-Aquestes instruccions complementen les del repositori;
-no les substitueixen ni constitueixen un servei
-que s'executi permanentment.
+\subsection{Què permet establir cada comprovació}
 
-El funcionament previst diferencia tres papers,
-que assumeixen converses independents:
+\pxTable[caption={Evidència adequada a l'objecte de la comprovació},
+  label=tab:dev-evidencia]
+  {Objecte, Evidència}
+  {Compilació del document, {Registre del compilador i PDF
+    generat a partir de la revisió examinada.}}
+  {Qualitat del document, {Correspondència amb les fonts
+    acceptades i inspecció de les figures, les referències
+    i la composició de pàgina.}}
+  {Comportament del producte, {Execució observable de la
+    funcionalitat i resultats contrastats amb els criteris
+    aplicables.}}
+  {Col·laboració entre sessions, {Aportacions i traspassos
+    que una altra sessió ha pogut reprendre, juntament amb
+    la revisió del resultat integrat.}}
 
-\begin{description}
-  \item[Discussió.]
-  Revisa decisions, requisits o possibles malentesos
-  a partir de les fonts vigents. No publica canvis
-  per defecte i retorna les qüestions pendents
-  al responsable.
-  \item[Orquestració.]
-  S'activa quan l'enginyer la demana expressament.
-  Proposa un Pla acotat amb objectiu, abast,
-  criteris d'acceptació i comprovacions.
-  Només després de l'acceptació crea la branca
-  i la petició d'integració corresponents.
-  \item[Execució.]
-  L'enginyer activa manualment cada sessió
-  amb un encàrrec concret. La sessió treballa
-  sobre la branca del Pla existent i deixa
-  commits, evidències de prova i un traspàs.
-\end{description}
-
-En rebre un traspàs, la sessió coordinadora no considera
-suficient el relat del col·laborador: consulta l'estat
-real de la petició, els commits, el diferencial i les
-comprovacions aplicables. Segons les evidències, proposa
-una correcció, un nou encàrrec o el tancament del Pla.
-Si detecta un desacord sobre el producte, pot proposar
-una revisió de discussió abans de continuar.
-La integració final correspon a l'enginyer.
-
-El complement defineix aquesta manera de treballar,
-però la seva disponibilitat no demostra que s'hagi
-validat un cicle complet amb diversos col·laboradors.
-Les sessions no s'inicien mútuament, no comparteixen
-automàticament el context i no executen feina
-en segon pla. Els registres recuperables continuen
-essent els del repositori GitHub.
-
-\subsection{Recorregut d'integració}
-
-El procés de contribució es basa
-en els mecanismes ordinaris de Git:
-
-\begin{enumerate}
-  \item Consultar les instruccions i
-  les definicions vigents.
-  \item Treballar sobre una branca
-  vinculada a la tasca.
-  \item Registrar els canvis amb commits
-  i obrir o actualitzar la petició
-  d'integració corresponent.
-  \item Executar i revisar les
-  comprovacions pertinents.
-  \item Examinar el diferencial i
-  resoldre les incidències observades.
-  \item Integrar el treball després
-  de l'acceptació de l'enginyer.
-\end{enumerate}
-
-La figura~\ref{fig:git-integracio}
-mostra les relacions entre el
-treball proposat, la verificació
-i l'estat integrat de \texttt{main}.
-
-\begin{figure}[htbp]
-  \centering
-  \begin{tikzpicture}[>=Stealth,font=\footnotesize,
-    node/.style={draw,rounded corners,fill=blue!5,
-      minimum width=2.55cm,minimum height=.85cm,align=center}]
-    \node[node] (branch) at (-4.5,1.5)
-      {Branca de treball};
-    \node[node] (pr) at (0,1.5)
-      {Pull request};
-    \node[node] (review) at (4.5,1.5)
-      {Revisió i CI};
-    \node[node] (main) at (4.5,-1.15)
-      {\texttt{main}\\integració};
-    \node[node] (fix) at (-.2,-1.15)
-      {Correcció a la branca};
-    \draw[->] (branch) -- node[above]{commits} (pr);
-    \draw[->] (pr) -- node[above]{canvis} (review);
-    \draw[->] (review) --
-      node[right]{acceptat} (main);
-    \draw[->] (review.south west) --
-      node[above,sloped]{incidència} (fix.north east);
-    \draw[->] (fix.north) -- (pr.south);
-  \end{tikzpicture}
-  \caption{Integració mitjançant GitHub.
-  Les comprovacions tècniques i la revisió
-  precedeixen l'acceptació del canvi.}
-  \label{fig:git-integracio}
-\end{figure}
-
-Les branques de treball conserven les modificacions fins a la seva
-integració. Les peticions substituïdes es tanquen i l'historial de
-commits i discussions resta disponible a GitHub.
-
-\section{Integració contínua}
-
-\subsection{Activació i selecció de feina}
-
-El repositori disposa d'un flux de
-GitHub Actions definit a
-\texttt{.github/workflows/latex.yml}.
-El flux s'identifica com a
-\texttt{CI} i conté una feina
-estable anomenada \texttt{ci}.
-
-Aquesta feina s'activa per a totes
-les peticions d'integració i per
-als canvis incorporats a
-\texttt{main}. L'activació no
-depèn que s'hagi modificat
-un document acadèmic: la decisió
-de compilar PDFs es pren dins
-de la mateixa feina.
-
-En primer lloc, la feina consulta
-els fitxers modificats i determina
-si hi ha documents \LaTeX{}
-afectats. El selector identifica
-fitxers \texttt{.tex} dins de
-\texttt{documentation/tex/},
-localitza els documents principals
-i segueix les inclusions fetes
-amb \verb|\input| i
-\verb|\include|.
-
-Quan la selecció és buida,
-la feina finalitza correctament
-sense descarregar P3CTeX ni
-executar la compilació.
-Quan existeix un document afectat,
-es prepara l'entorn de TeX Live,
-es compila el document i
-es publica el PDF resultant
-com a artefacte del flux.
-
-La figura~\ref{fig:ci-seleccio}
-mostra la distinció entre
-l'activació general de CI
-i l'execució condicional
-de les operacions costoses.
-
-\begin{figure}[htbp]
-  \centering
-  \begin{tikzpicture}[>=Stealth,font=\footnotesize,
-    flowblock/.style={draw,rounded corners,fill=blue!5,
-      minimum width=3.4cm,minimum height=.85cm,align=center},
-    choice/.style={draw,diamond,aspect=2.2,
-      inner sep=1pt,fill=gray!8,align=center}]
-    \node[flowblock] (event) at (0,4.5)
-      {PR o canvi a \texttt{main}};
-    \node[flowblock] (scan) at (0,2.85)
-      {Anàlisi de fitxers\\i dependències};
-    \node[choice] (decision) at (0,.8)
-      {PDF afectat?};
-    \node[flowblock] (no) at (-3.75,-1.5)
-      {Finalització\\sense compilació};
-    \node[flowblock] (yes) at (3.75,-1.5)
-      {P3CTeX i TeX Live\\compilació PDF};
-    \node[flowblock] (result) at (0,-3.65)
-      {\texttt{ci}: comprovació final};
-    \draw[->] (event) -- (scan);
-    \draw[->] (scan) -- (decision);
-    \draw[->] (decision.south west) --
-      node[above,sloped]{no} (no.north);
-    \draw[->] (decision.south east) --
-      node[above,sloped]{sí} (yes.north);
-    \draw[->] (no.south) -- (result.north west);
-    \draw[->] (yes.south) -- (result.north east);
-  \end{tikzpicture}
-  \caption{La comprovació \texttt{ci} s'executa sempre;
-  la compilació acadèmica és condicional.}
-  \label{fig:ci-seleccio}
-\end{figure}
-
-\subsection{Compilació acadèmica}
-
-La compilació utilitza els fitxers
-del repositori públic P3CTeX i
-una imatge de TeX Live. La feina
-executa pdfLaTeX i, quan el
-document ho requereix, BibTeX.
-Els fitxers PDF generats es
-publiquen com a artefacte
-\texttt{documentation-pdf}.
-
-L'informe d'arquitectura i
-les PAC acadèmiques són
-documents independents
-amb fonts separades dins
-la documentació del projecte.
-La comprovació de compilació
-detecta errors de construcció
-dels documents seleccionats.
-No avalua la correcció tècnica
-de les afirmacions que contenen.
-
-La selecció actual considera
-els canvis als fitxers
-\texttt{.tex}. Una modificació
-exclusiva de bibliografia,
-imatges o estils no selecciona
-necessàriament cap PDF.
-Aquest és el comportament
-implementat del selector.
-
-\subsection{Comprovacions observades}
-
-La integració de l'informe
-d'arquitectura es va verificar
-mitjançant una execució de CI
-que va generar correctament
-el PDF de l'arquitectura i
-els documents PAC0 i PAC1.
-Posteriorment, la modificació
-de l'activació de CI, integrada
-a la petició d'integració
-núm.~6, es va comprovar
-amb una execució que va
-finalitzar correctament sense
-necessitar la compilació PDF.
-
-Aquests resultats mostren els
-dos recorreguts previstos
-del flux: compilació de fonts
-acadèmiques afectades i
-finalització amb comprovació
-mínima quan no n'hi ha.
-
-\section{Protecció de la branca principal}
-
-La branca \texttt{main} està subjecta al conjunt de regles
-\texttt{Main CI}. La integració es fa mitjançant peticions
-d'integració i requereix que la comprovació
-\texttt{ci} de GitHub Actions finalitzi correctament.
-
-El repositori té un sol responsable tècnic i la configuració
-estableix zero aprovacions externes obligatòries.
-La protecció impedeix les actualitzacions
-que reescriuen l'historial de commits de \texttt{main}.
-
-L'enginyer revisa el diferencial i accepta la integració
-de la contribució. GitHub aplica les regles de la branca
-i mostra el resultat de la comprovació automàtica.
-
-\section{Funcionament del conjunt}
-
-L'entorn articula tres recorreguts: la consulta del context
-versionat per preparar una contribució, l'organització dels
-canvis mitjançant branques i peticions d'integració, i la
-comprovació automàtica abans d'incorporar-los a
-\texttt{main}.
-
-Les sessions col·laboradores utilitzen els mateixos registres
-per consultar l'objectiu, examinar el treball realitzat i
-continuar una contribució. Git conserva el material i les
-versions; GitHub registra els encàrrecs, les discussions i
-les integracions; GitHub Actions executa les comprovacions
-corresponents a cada canvi.
-
-La combinació d'aquests mecanismes permet desenvolupar
-escorIA amb contribucions independents i un registre
-recuperable del treball. L'enginyer manté la responsabilitat
-sobre les decisions i la versió integrada.
+La taula~\ref{tab:dev-evidencia} delimita les conclusions que
+es poden extreure. Una compilació correcta acredita la
+construcció del document en aquell entorn. L'ús del mètode
+de col·laboració es comprova en els treballs que s'hi executen
+i en la capacitat de revisar-ne i reprendre'n les aportacions.
 
 \end{document}

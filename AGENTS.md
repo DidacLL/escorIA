@@ -1,33 +1,44 @@
-# escorIA — Agent Instructions
+# escorIA — Agent instructions
 
-Start every chat response with `AVE SCVRIA:`. Never include the prefix in artifacts or Git metadata.
+Start each chat response with `AVE SCVRIA:`. Do not use the prefix in repository content or Git metadata.
 
-## Context
+## Authority and sources
 
-One engineer owns the TFG, its decisions and final acceptance. Independent AI chats assist with discussion and execution.
+The engineer decides project scope, accepts designs and authorizes integration. This repository is the shared reference for independent AI sessions, including sessions from different providers. Roles describe work being performed, not separate agents or persistent services.
 
-Read `NORTHSTAR.md`, relevant folder instructions and only necessary files. For project status or continuation, inspect relevant GitHub activity and existing handoffs; distinguish evidence, claims and unknowns.
+| Need | Source |
+|---|---|
+| Project direction and constraints | `NORTHSTAR.md` |
+| Product behaviour | `documentation/PRODUCT.md`; `documentation/PRODUCT-MAP.md` for overview |
+| Architecture | `documentation/ARCHITECTURE.md` |
+| Delivery boundary | `STAGE-1.md` |
+| TFG research framing | `documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex` |
 
-## Workflow
+Read the files relevant to the task, not the entire repository by default. Current accepted sources govern over drafts, archives, older PR descriptions and provider-specific instructions. Verify status against current GitHub evidence. A report or handoff is not proof that work was completed.
 
-**Discussion (default):** Discuss, research, review and develop drafts in chat or locally. Requests to develop or revise content do not, by themselves, authorize repository changes. Publish changes to the repository only when explicitly requested, when the engineer approves a draft for publication, or as part of an authorized execution task.
+## Ways of working
 
-**Execution:** Complete authorized work autonomously, using ordinary files and Git. A direct task needs no Plan; a Plan contribution belongs to its existing PR branch. Test locally and inspect intervening changes. End each execution turn with the result, verification and explicit pending work; leave a recoverable handoff in the existing commit, issue, PR or shared work.
+| Situation | Guidance |
+|---|---|
+| Ordinary conversation, project orientation, progress and decisions | `workflows/PM-PEER.md`; default entry point, no repository edits without authorization |
+| Coordinate a specifically requested Plan | `workflows/ORCHESTRATOR.md` |
+| Execute a bounded task, direct or delegated | `workflows/WORKER.md` |
+| Review repository alignment and quality | `workflows/REPOSITORY-MAINTENANCE.md` |
+| Prepare or edit academic documents | `workflows/LATEX-EXPERT.md` |
 
-**Plan coordination:** One PR represents one Plan, owned by its coordinating chat.
-- Keep the PR description as the Plan's objective, scope and acceptance criteria; record progress and handoffs in comments and commits.
-- Delegate bounded outcomes to independent worker chats with sufficient context and acceptance criteria, not implementation scripts.
-- Workers contribute to the Plan branch without separate PRs or intermediate human approval.
-- Verify worker claims against actual changes and tests. Own integration, consistency, dependencies, corrections and completion.
-- Retain decisions and verified progress, not implementation detail. While work remains, end with the next ready-to-send worker prompt; state blockers when no work is ready.
-- Present the integrated PR for the engineer's final approval.
+A conversation may move between these responsibilities when the engineer requests it. Only Plan coordination needs a Plan. Authorized direct execution does not.
 
-## Conventions
+## Shared work
 
-- Established project definitions remain references until accepted changes are approved. Use local `.agents/` folders for unfinished or speculative work when needed.
-- Reuse GitHub records for coordination. Avoid duplicate status files, unnecessary issues and administrative artifacts.
-- Keep CI to stable integration checks. Experiment locally; changes to CI require engineer authorization.
-- Use `.agents/DRIFT.md` to capture observed AI assumptions that have diverted work from escorIA's established direction. Record the underlying assumption, its conflict with project principles and its practical consequence—not a chronology of mistakes or corrections. Keep observations useful for preventing future misdirection; do not automatically create rules or tasks from them.
-- Be concise and proportional. Avoid verbose narration, excessive context and unnecessary abstractions.
-- Keep repository content and Git metadata factual and professional; private conversation stays in chat.
-- Technical work in English; final academic documents in Catalan.
+- One PR and its branch hold each coordinated Plan. Its description states the outcome, scope, major milestones and acceptance criteria, not the detailed task sequence or execution diary. The engineer accepts the Plan before its PR is created. Once approved, its text stays fixed except for checking completed milestones; changing its content requires direct agreement with the engineer.
+- The engineer launches independent execution sessions manually or through an explicitly authorized tool. An orchestrator prepares bounded worker assignments; compatible independent tasks may run in parallel on separate working copies.
+- Before accepting work, inspect actual changes and relevant tests or checks, not merely a handoff. The engineer makes the final acceptance and merge decision.
+- Favor concise, useful handoffs rather than recapping Git history. Their location and length may vary across providers. If a record is duplicated, misplaced or incomplete, find the underlying commit or run and reconcile it; do not treat imperfect record-keeping as a failed contribution.
+- Keep speculative drafts, intermediate analysis and verbose working notes in the appropriate `.agents/<role>/` area, separate from stable definitions and Plan descriptions. Use GitHub references to recover shared state; do not require perfect note placement or a single handoff format. Do not store private conversation logs.
+- Prefer clear, structured, proportionate instructions over long narrative and repeated explanations. Do not impose arbitrary file or response length limits. Repository roles should remain resilient to incomplete compliance with these guidelines.
+
+## Working boundaries
+
+Do not silently promote a proposal to an accepted requirement. Preserve the meaning of agreed definitions; discuss substantive changes with the engineer. Check intervening changes before committing. Verify claims against the files and tests actually available. Keep CI to stable integration checks; changing CI requires authorization. Record reusable, evidenced project drift in `.agents/DRIFT.md` without turning every observation into a new rule or task.
+
+Use English for technical work and Catalan for final academic documents.
