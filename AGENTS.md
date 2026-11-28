@@ -12,6 +12,9 @@ The engineer decides project scope, accepts designs and authorizes integration. 
 | Product behaviour | `documentation/PRODUCT.md`; `documentation/PRODUCT-MAP.md` for overview |
 | Architecture | `documentation/ARCHITECTURE.md` |
 | Delivery boundary | `STAGE-1.md` |
+| Accepted initial Stage 1 repertoire | `documentation/design/INITIAL-REPERTOIRE.md` |
+| Stage 1 logical and technical design | `documentation/design/CALLABLES.md`, `APPLICATION.md`, `CALLABLES-TECHNICAL.md`, `APPLICATION-TECHNICAL.md` (all under `documentation/design/`) |
+| Selected stack and verification | `documentation/design/TECHNOLOGY.md` (section 11), `documentation/design/READINESS.md`; relevant isolated proofs from [PR #19](https://github.com/DidacLL/escorIA/pull/19) |
 | Stage 1 design effort (PM peer / Plan coordination) | `.agents/pm-peer/stage1/ROADMAP.md` |
 | TFG research framing | `documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex` |
 
