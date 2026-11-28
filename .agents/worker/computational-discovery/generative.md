@@ -83,7 +83,7 @@ Audio-to-text and text-to-audio sequence models run comfortably on commodity CPU
   - TTS: `(text + voice ID)` → `(PCM/WAV audio)`.
 - **Execution & resource constraints:**
   - `whisper.cpp` on desktop/laptop CPU: `tiny` ~200–300 MB RAM (>15–20x real-time); `base` ~400–500 MB RAM (~8–12x real-time); `small` ~1.0–1.2 GB RAM (~0.15–0.3 RTF, i.e., 3–6x real-time) **[Documented/Estimate]**.
-  - `Piper` ONNX: ~100–200 MB RAM, >2,000x real-time on CPU for short snippets **[Documented]**.
+  - Piper can run locally with a selected voice. Runtime memory and synthesis time on the target CPU are unmeasured.
   - `Kokoro-82M` ONNX: ~400–600 MB RAM, ~3–5x real-time on desktop CPU (near 1x on constrained dual-core ARM) **[Documented]**.
 - **Compositional leverage:** Asynchronous transcription of voice notes/recordings (DRE) into retained text for downstream indexing or extraction; offline spoken notifications/briefings.
 - **Why Priority 4:** Mature C++/ONNX artifacts with low RAM; high practical value if audio I/O is desired, though secondary to core text/structured operations.

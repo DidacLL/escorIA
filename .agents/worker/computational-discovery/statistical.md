@@ -17,7 +17,7 @@ Statistical learning and signal processing turn raw observations, prior examples
 
 | Input / Problem | Computational Contribution | Incremental / Deferred Preparation (DRE) |
 |---|---|---|
-| **Continuous observations** (latencies, file sizes, usage counts, sensor/telemetry values) | Streaming quantiles, heavy hitters, and distribution baselines with bounded memory | Continuously update mergeable sketches in background; interactive calls read O(1) quantiles/ranks |
+| **Continuous observations** (latencies, file sizes, usage counts, sensor/telemetry values) | Compact streaming estimates of quantiles, heavy hitters and distributions | Continuously update mergeable sketches in background; interactive calls query the prepared sketch |
 | **Prior owner examples** (labeled notes, routing/triage decisions, tabular records) | Fast CPU classification/regression with feature weights and provenance | Fit or incrementally update small local models during idle windows; serialize compact model artifacts |
 | **Unlabeled collections** (embeddings, feature vectors, event logs) | Clustering, dimensionality reduction (SVD/PCA), and density/novelty scoring | Precompute cluster centroids, projection matrices, or cut-forest state before interaction |
 | **Ambiguity & risk** (routing confidence, noisy predictions, exploration) | Calibrated probabilities, distribution-free conformal intervals/sets, abstention thresholds | Calibrate non-conformity quantiles offline on held-out owner examples; expose interval width to callers |
@@ -47,8 +47,8 @@ Statistical learning and signal processing turn raw observations, prior examples
 - **Source & License:** [datasketches.apache.org](https://datasketches.apache.org) · **Apache-2.0** (Documented).
 - **Capabilities:** Streaming quantile sketches (KLL, REQ, `TDigestDouble`), distinct-count sketches (HLL, Theta), and frequent-items sketches (Documented).
 - **Inputs / Outputs:** Streaming primitive values (`double`, `long`, `String`) -> quantile/rank queries, heavy-hitter lists, mergeable `byte[]` serialized sketches (Documented).
-- **Constraints & Resources:** Pure Java, strictly bounded memory independent of stream length $N$, amortized fast updates, off-heap friendly via `Memory` (Documented). KLL/REQ provide mathematical error bounds; t-digest is empirical with high tail accuracy (Documented).
-- **Compositional Leverage:** High for deferred preparation: sketches computed over local logs, latencies, or feature distributions can be persisted, merged across time windows, and queried in O(1) to normalize features or detect tail anomalies.
+- **Constraints & Resources:** Java implementations support compact state. Space and query costs depend on the sketch, its configuration and input. Apache documents [KLL size and accuracy](https://datasketches.apache.org/docs/KLL/KLLSketch.html) separately. KLL/REQ provide mathematical error bounds; t-digest is empirical with high tail accuracy (Documented).
+- **Compositional Leverage:** High for deferred preparation: sketches computed over local logs, latencies, or feature distributions can be persisted, merged across time windows, and queried to normalize features or detect tail anomalies.
 
 #### 4. Hipparchus (`org.hipparchus:*`)
 - **Source & License:** [hipparchus.org](https://hipparchus.org) · **Apache-2.0** (Documented).
@@ -99,7 +99,7 @@ These offer broad capabilities in Java/Java 25, but carry **GPLv3** copyleft obl
 
 | Priority | Technique / Artifact | Primary Role | Feasibility & Why |
 |---|---|---|---|
-| **1 (Immediate)** | **Apache DataSketches** (`KLL`, `TDigestDouble`, `FrequentItems`) | Streaming baselines, quantiles, heavy hitters, tail normalization | Pure Java, Apache-2.0, O(1) bounded memory, mergeable across DRE runs (Documented) |
+| **1 (Immediate)** | **Apache DataSketches** (`KLL`, `TDigestDouble`, `FrequentItems`) | Streaming baselines, quantiles, heavy hitters, tail normalization | Pure Java, Apache-2.0, compact summaries with sketch-specific size and accuracy, mergeable across runs (Documented) |
 | **1 (Immediate)** | **Amazon Random Cut Forest** (`randomcutforest-core`) | Streaming anomaly detection, imputation, shingled forecasting | Pure Java, Apache-2.0, single incremental state handles 4 tasks (Documented) |
 | **1 (Immediate)** | **Tribuo** (`tribuo-*`) | Local tabular classification, regression, K-Means/HDBSCAN, One-Class SVM | Pure Java core, Apache-2.0, strong typing + provenance + ONNX/XGBoost bridge (Documented) |
 | **1 (Immediate)** | **Hipparchus + EJML** | Kalman/EKF/UKF tracking, OLS/curve fitting, SVD/PCA, linear solvers | Pure Java, Apache-2.0, deterministic, zero-GC procedural option (Documented) |

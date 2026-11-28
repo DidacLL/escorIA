@@ -40,7 +40,7 @@ Ordered by plausible usefulness and CPU feasibility on commodity Windows hardwar
   - Bi-encoders: [`BAAI/bge-small-en-v1.5`](https://huggingface.co/BAAI/bge-small-en-v1.5) (33.4M params, 384d; requires query prefix) and [`sentence-transformers/all-MiniLM-L6-v2`](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) (22.7M params, 384d).
   - Cross-encoder: [`BAAI/bge-reranker-base`](https://huggingface.co/BAAI/bge-reranker-base).
 - **Actual I/O:** Bi-encoder: text -> L2-normalized 384d float vector. Cross-encoder: `(query, passage)` pair -> scalar relevance score.
-- **Resource & Benchmark:** **Documented** MTEB retrieval: `bge-small-en-v1.5` (~62+ English retrieval) substantially outperforms `all-MiniLM-L6-v2` (~42.9 English retrieval, ~56.3 overall). INT8 ONNX shrinks `bge-small-en-v1.5` from ~130 MB to **~35–45 MB** with a **documented** 2–3× CPU speedup via AVX2/VNNI; **estimated** ~5–15 ms per chunk on multi-core CPU.
+- **Resource & Benchmark:** The [BGE-small-en-v1.5 model card](https://huggingface.co/BAAI/bge-small-en-v1.5) reports 51.68 for English retrieval and 62.17 overall on its MTEB table. These measurements apply to the evaluated model and dataset. Quantized ONNX size, latency and retrieval quality depend on the export, processor, input length and workload.
 - **Compositional Leverage:** Two-stage retrieval: pre-compute and retain bi-encoder vectors in background/ingestion, then run cross-encoder reranking only on top-$K$ (e.g., $K=20\text{–}50$) candidates at query time.
 
 #### 2.4 Fast Language Identification: fastText `lid.176.ftz`
@@ -54,7 +54,7 @@ Ordered by plausible usefulness and CPU feasibility on commodity Windows hardwar
 - **Artifacts:** [`rhasspy/piper`](https://github.com/rhasspy/piper) (VITS) and [`hexgrad/kokoro`](https://github.com/hexgrad/kokoro) / [`yakhyo/kokoro-onnx`](https://github.com/yakhyo/kokoro-onnx) (StyleTTS2-based), both supported in `sherpa-onnx` Java.
 - **Actual I/O:** Input: text string + voice/speaker ID. Output: PCM/WAV audio.
 - **Resource & Benchmark:**
-  - Piper: **documented** ~15–28M params, ~64–114 MB ONNX per voice, **documented** CPU Real-Time Factor (RTF) **~0.03–0.05** on standard CPUs (~20–30× faster than real-time).
+  - Piper uses a voice-specific model. CPU throughput depends on the voice, host, utterance and whether loading is included. Comparable throughput on the reference Windows machine is unmeasured.
   - Kokoro-82M: **documented** ~82M params, ~310–330 MB FP32 ONNX (+ ~30 MB voice embeddings) or ~80–169 MB quantized; **documented** CPU RTF **~0.50–0.58** on standard multi-core CPUs (~1.7–2× faster than real-time).
 - **Compositional Leverage:** Enables non-visual / audio output from retained summaries or notifications without external cloud TTS.
 
