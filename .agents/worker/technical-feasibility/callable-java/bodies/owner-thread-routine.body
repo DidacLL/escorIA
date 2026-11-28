@@ -1,0 +1,21 @@
+java.util.concurrent.atomic.AtomicReference<WordStatsResult> ref =
+        new java.util.concurrent.atomic.AtomicReference<>();
+java.util.concurrent.atomic.AtomicReference<Throwable> err =
+        new java.util.concurrent.atomic.AtomicReference<>();
+
+Thread ownerThread = new Thread(() -> {
+    try {
+        WordStatsResult r = operations()
+                .require("word-stats", WordStatsRequest.class, WordStatsResult.class)
+                .call(input);
+        ref.set(r);
+    } catch (Throwable t) {
+        err.set(t);
+    }
+}, "owner-spawned-worker");
+ownerThread.start();
+ownerThread.join();
+if (err.get() != null) {
+    throw new RuntimeException(err.get());
+}
+return ref.get();
