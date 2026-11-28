@@ -12,9 +12,9 @@ The owner controls the application's behaviour, information and computational re
 
 escorIA is designed to combine three aspects of personal computing:
 
-- **Everyday assistance:** the dashboard provides the complete application GUI, while a lighter desktop companion gives the owner immediate access to selected functionality and its outcomes.
+- **Everyday assistance:** a desktop companion gives the owner convenient access to useful functionality and its outcomes.
 - **Programmable behaviour:** reusable functions, called **Operations**, can perform ordinary computer actions or computational tasks. Owners can combine them into **Routines** using Java and expose the resulting functionality as another Operation.
-- **Experimentation:** the dashboard includes a Playground to run and inspect Operations, compare executions and examine actual results and measurements.
+- **Experimentation:** an advanced dashboard makes it possible to run, compose and inspect Operations, compare compatible implementations and examine their actual results and execution measurements.
 
 Different algorithms and models can provide the same functional contribution. For example, a Routine could resolve an application mentioned in a request using an alias, a lexical comparison or a suitable semantic model, then launch the chosen application through ordinary OS functionality.
 
@@ -31,7 +31,7 @@ These are design objectives, not claims about features already available.
 | [Stage 1](STAGE-1.md) | Build a working resident core and functional dashboard, with a versatile initial repertoire of real Operations, editable Java Routines and inspectable execution. |
 | Stage 2 | Develop the everyday companion experience and explore, evaluate and select useful behaviours using the Stage 1 application. |
 
-The initial repertoire and base architecture have been selected. Isolated feasibility experiments have verified important mechanisms, including runtime Java compilation and loading, local process communication and desktop interaction. The detailed Operation designs are accepted; dashboard design and integration remain. The integrated application and its computational performance remain to be demonstrated.
+The initial repertoire and base architecture have been selected. Isolated feasibility experiments have verified important mechanisms, including runtime Java compilation and loading, local process communication and desktop interaction. Detailed Operation design and further verification are underway. The integrated application and its computational performance remain to be demonstrated.
 
 The selected foundation is Java 25, JavaFX, local TCP/JSON communication and ordinary Java concurrency and runtime tooling. Windows is the initial implementation and verification platform; the common application design is intended to remain independent of platform-specific implementations.
 

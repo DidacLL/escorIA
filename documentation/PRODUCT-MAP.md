@@ -25,14 +25,13 @@ Quick reference for [PRODUCT.md](PRODUCT.md). See [ARCHITECTURE.md](ARCHITECTURE
 
 | Dimension | Definition |
 |---|---|
-| Companion | Lighter, immediate access to selected functionality and outcomes. Stage 2 determines its behaviour, interaction and distinctive presentation. |
+| Companion | Present selected everyday functionality and outcomes. Stage 2 determines its behaviour, interaction and presentation. |
 | Entry points | Controls, shortcuts, menus, voice and text. Inputs may include the current selection, file or other available context. |
 | Outcomes | An effect on the computer, information, a suggestion, a choice or a question. |
 | Normal use | Normal operation is autonomous. Owner input is needed only when particular functionality requires an answer. |
 | Owner input | Ask when the work genuinely needs input. Early interactions can establish reusable information and preferences so later activity needs fewer questions. Prompting is not the default response to an inadequate design. |
 | Conversation | Conversational expression and interpretation of executable requests are distinct capabilities. |
-| Dashboard | Complete application GUI: preferred and all available functionality, useful information, current activity, recent results and problems, interactions, configuration and Routine authoring. |
-| Playground | Experiment with Operations, compare executions and inspect actual inputs, outputs, reported effects and measurements through useful representations. Reuse ordinary invocation and inspection capabilities. |
+| Dashboard | Discover, run and inspect Operations; author, save, reopen, edit, run and inspect Routines. Examine actual inputs, outputs, effects and execution measurements. |
 | Reuse | A Routine built in the dashboard can be selected for the companion or used as a constituent of another Routine. |
 
 ## Work over time

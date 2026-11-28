@@ -7,7 +7,7 @@ This design implements the accepted [application model](APPLICATION.md) with the
 The installed application has two independently started JVM processes:
 
 - **Resident core:** owns available Operations and Routines, their execution, pending owner interactions, retained application data and inspection records. It provides the local TCP endpoint. Operations and their Java objects execute here, not inside the dashboard.
-- **JavaFX dashboard:** the complete application GUI. Presents available functionality, application information, activity, outcomes and owner interactions; supports configuration, Routine authoring and experimentation. Presentation components are modular and reusable. It communicates with the core only through IPC. Closing its window ends its connection and process, not the resident core or calls running there. Concrete GUI and additional data/IPC decisions belong to the dashboard design.
+- **JavaFX dashboard:** discovers and invokes functionality, edits Routine source, displays execution observations and presents owner interactions. It communicates only through IPC. Closing its window ends its connection and process, not the resident core or calls running there.
 
 A JavaFX companion can later use the same core protocol without defining its Stage 2 presentation here. Several frontend connections may coexist; none owns the lifetime of a call. The core can also run without any connected frontend. No service manager, broker, generic workflow runtime or Windows service is necessary.
 
