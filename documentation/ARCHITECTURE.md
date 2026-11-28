@@ -32,7 +32,7 @@ The **resident core** executes functionality, including work continuing without 
 
 The companion presents selected everyday functionality and outcomes. The dashboard provides direct access to author, run and inspect Operations and Routines. They are different views of the same application, not two identical catalogues of functionality. The diagram describes their roles without requiring separate frontend processes or a particular companion UI design.
 
-The boxes outside escorIA are resources. An Operation can use an ordinary file, a system API, an executable, a script, or a particular computational implementation. Common functionality has the same semantics across supported operating systems. Individual Operations can expose platform-specific facilities. An OS facility can itself be exposed as an Operation or used by one. escorIA is cross-platform by design; Windows is the first implementation and verification platform for OS-specific functionality, not a dependency of the common application.
+The boxes outside escorIA are resources. An Operation can use an ordinary file, a system API, an executable, a script, or a particular computational implementation. Common functionality has the same semantics across supported operating systems. Individual Operations can expose platform-specific facilities. An OS facility can itself be exposed as an Operation or used by one. escorIA is cross-platform by design; Windows is the first implementation and verification platform for OS-specific functionality, not a dependency of the common application. Keep particular platform facilities and computational implementations in their respective Operations or focused dependencies; the common application works with the implementations available on the installation.
 
 ### Callable functionality
 
@@ -52,7 +52,7 @@ flowchart LR
 
 | Concept | Definition |
 |---|---|
-| **Operation** | Callable functionality exposed by escorIA. Each Operation defines the inputs and outcomes its caller needs. Built-in Operations come with the application. They can use ordinary software, existing programs or computational techniques. |
+| **Operation** | Callable functionality exposed by escorIA. Each Operation defines the inputs and outcomes its caller needs, at the granularity appropriate to its purpose. Built-in Operations come with the application. They can use ordinary software, existing programs or computational techniques. |
 | **Operation family** | A common callable contract for Operations providing the same kind of contribution, defining applicable inputs and the form and meaning of outcomes. Different implementations can coexist and satisfy the same family contract using different techniques. A family does not prescribe its implementations. |
 | **Routine** | A Routine is a specialization of Operation composed of Operations, including other Routines. The dashboard provides the surrounding class structure so the owner can write and edit the body of its execution method in the ordinary host language, without writing the complete class. The Routine's code can be saved, reopened and edited. Its class is imported into escorIA; once installed, the Routine is available like a shipped Operation. |
 | **Composition** | A Routine uses ordinary host-language code, including calls, variables, branching and repetition, to invoke other Operations as needed and use their results. |
@@ -64,7 +64,7 @@ flowchart LR
 
 Results retained from one execution can be used by later Operations. Earlier computation can therefore improve a later outcome without placing all of its cost in the interaction that needs it.
 
-The core can continue executing Operations while the frontend is closed. How execution starts beyond direct calls remains open; no general scheduling or orchestration framework is implied.
+The core can continue executing Operations while the frontend is closed. Use ordinary programming, runtime and OS facilities to establish the required execution behaviour. Activation beyond direct calls remains a choice driven by concrete functionality.
 
 When a Routine needs owner input, its editable code calls an Operation to request it and uses the returned answer. The frontend presents the request and relays the answer to that call. Unrelated work can continue while an answer is pending.
 
