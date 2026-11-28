@@ -2,7 +2,7 @@
 
 **Basis:** [STAGE-1.md](../../STAGE-1.md), [architecture](../ARCHITECTURE.md), [callable design](CALLABLES.md), [application design](APPLICATION.md), [selected technology](TECHNOLOGY.md), [callable technical design](CALLABLES-TECHNICAL.md) and [application technical design](APPLICATION-TECHNICAL.md).
 
-This maps the accepted delivery boundary to implementation and **observable checks**, not completed tests. Windows is the first verification platform; Java 25, JavaFX and local IPC/runtime tooling are selected. No particular built-in Operation catalogue, computational engine or UI styling is prescribed here.
+This maps the accepted delivery boundary to implementation and **observable checks**, not completed tests. Windows is the first verification platform; Java 25, JavaFX and local IPC/runtime tooling are selected. The initial repertoire is selected and designed in the subsequent functional design effort; the checks below establish the architectural baseline, not the full repertoire acceptance. UI visual refinement belongs to Stage 2.
 
 ## Requirement-to-verification map
 

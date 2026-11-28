@@ -12,6 +12,7 @@ The engineer decides project scope, accepts designs and authorizes integration. 
 | Product behaviour | `documentation/PRODUCT.md`; `documentation/PRODUCT-MAP.md` for overview |
 | Architecture | `documentation/ARCHITECTURE.md` |
 | Delivery boundary | `STAGE-1.md` |
+| Stage 1 design effort (PM peer / Plan coordination) | `.agents/pm-peer/stage1/ROADMAP.md` |
 | TFG research framing | `documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex` |
 
 Read the files relevant to the task, not the entire repository by default. Current accepted sources govern over drafts, archives, older PR descriptions and provider-specific instructions. Verify status against current GitHub evidence. A report or handoff is not proof that work was completed.
