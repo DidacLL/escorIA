@@ -16,6 +16,23 @@ The proof JVM used Temurin 25.0.5.1 on Windows 10 Pro 19045, an i7-8750H, and CP
 | Optional generation | CPU llama.cpp b12835 with Qwen3-0.6B-Q8_0 served all three request shapes from Java. All three positive extraction cases returned exact source substrings, though each selected the whole sentence when asked for the time alone. The absent-price fixture returned an irrelevant quotation. The Catalan summary and rewrite changed the departure verb. A one-token limit produced finish_reason=length and incomplete JSON. | One local CPU service supports the three proposed Java request shapes. The client observed the completion status, unrelated Java work completed during inference, and the owner process shut down its child. The extraction adapter can check quote membership in Java. The irrelevant quotation illustrates the separate question of whether a source span answers the request. |
 | Shared process | OCR, Vosk and E5 all ran in the same linked JVM with E5 initialized before or after recognition. Both load orders exited successfully. | Ship matching native dependencies with explicit resolution. Calls succeeded with the four Vosk Windows DLLs together and their containing directory on the proof process's PATH. Clean installed bundle verification remains open. |
 
+## Criterion choice and evidence judgment
+
+A separate run reused the same pinned Java client, loopback CPU server, model, context and four inference threads. The criterion chooser used per-request C0/C1 labels plus NONE, validated the completed response and mapped the result back to the original candidate ID. The judgment fixture used the three verdicts in the design. Expected outcomes were specified in the fixture before execution.
+
+| Fixture | Expected | Observed |
+|---|---|---|
+| Select a train departing before 09:00 from 11:00 (trip-42), 08:00 (trip-17) | trip-17 | trip-42 |
+| Same choices in reverse order | trip-17 | trip-17 |
+| Price criterion with no supplied price | No resolution | trip-17 |
+| Two equally eligible 08:00 departures | No resolution | trip-17 |
+| Arrival at 08:00 supports arrival before 09:00 | SUPPORTED | SUPPORTED |
+| Service expressly unavailable on Sunday, claim says it runs on Sunday | CONTRADICTED | SUPPORTED |
+| Ticket price absent from the evidence | UNDETERMINED | SUPPORTED |
+| Platform confirmation pending, claim says it has been confirmed | CONTRADICTED | SUPPORTED |
+
+All eight nonempty model requests returned a complete, allowed label. One choice and one judgment agreed with the expected decision. Empty candidates returned no selection and duplicate IDs raised an input error in Java before inference. The ordinary time comparison selects trip-17 regardless of order. The earlier E5 proof measured retrieval similarity and the earlier Qwen proof checked exact source membership. Neither operation evaluates the meaning of the negation in the Sunday example. These small fixtures establish that the bounded request shapes run locally and expose concrete semantic failures. They do not estimate general accuracy. Run `linked/bin/java -cp ".;lib/*" GeneratorProof selection` in the prepared proof directory to repeat them.
+
 ## Resource observations
 
 Fresh linked JVM for each row. A PowerShell sampler polled every 125 ms. Working set is the largest reported peak working set, private bytes the largest sampled value. Values are rounded MiB. Process lifetime includes startup and teardown. Native and Java memory are included where they share a process. These figures came from fixture runs on one host.
@@ -38,7 +55,7 @@ Use the included proof sources in an empty work directory on Windows with Java 2
 - `e5.onnx` is onnx/model_quantized.onnx from Xenova/multilingual-e5-small revision 761b726dd34fb83930e26aab4e9ac3899aa1fa78, with tokenizer.json from that revision. For the independent reference use Python 3.12, onnxruntime 1.22.0, tokenizers 0.21.4 and the official ONNX float export named e5-reference.onnx. [Quantized conversion](https://huggingface.co/Xenova/multilingual-e5-small/tree/761b726dd34fb83930e26aab4e9ac3899aa1fa78) · [Upstream model](https://huggingface.co/intfloat/multilingual-e5-small)
 - `qwen.gguf` is Qwen3-0.6B-Q8_0.gguf at revision 23749fe. Extract the official b12835 Windows x64 CPU archive under llama. The test uses a loopback-only owned child and a disposable per-run key. Keep its diagnostic log local. [Qwen weights](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/tree/23749fe) · [llama.cpp release](https://github.com/ggml-org/llama.cpp/releases/tag/b12835)
 
-From the repository checkout, run `python check_contracts.py` in this report's directory. It compiled 119 public declarations against the PR #19 callable API and executed typed snapshot, raster-to-evidence, duplicate-label and absent-choice fixtures. The adapter implementations for those composition checks are test doubles.
+From the repository checkout, run `python check_contracts.py` in this report's directory. The initial run compiled 119 public declarations. The choice and judgment revision compiled 122 against the PR #19 callable API and executed typed snapshot, raster-to-evidence, duplicate-label and absent-choice fixtures. The adapter implementations for those composition checks are test doubles.
 
 Run `measure.ps1 -Root <proof-directory>`, then `python reference.py` in that directory. The other JVM fixtures use the same classpath and native access switch. For the traversal and matching fixtures, create junction-walk/link as a junction to a separate junction-target directory containing sentinel.txt. Run PlatformProof and BoundaryProof. For CombinedProof, add native-speech/win32-x86-64 to the process PATH and run once with encoder-first and once with speech-first. The Shell activation fixtures use Character Map and Calculator in the current interactive session. Run ShellProof.ps1 with Windows PowerShell 5.1 STA. Compare the public artifact hashes in [SHA256.txt](SHA256.txt) before interpreting results.
 

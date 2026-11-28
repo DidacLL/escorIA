@@ -55,6 +55,14 @@ class Composition {
         return chooser.call(new SelectionRequest(query, candidates)).selectedId()
                 .map(id -> entries.get(Integer.parseInt(id)).ref());
     }
+    static ChoiceResult chooseByCriterion(escoria.proof.callable.api.OperationLookup ops,
+                                          CriterionChoiceRequest input) throws Exception {
+        return ops.require("choose.criterion.qwen", CriterionChoiceRequest.class, ChoiceResult.class).call(input);
+    }
+    static EvidenceVerdict judgeEvidence(escoria.proof.callable.api.OperationLookup ops,
+                                         EvidenceClaim input) throws Exception {
+        return ops.require("judge.support.qwen", EvidenceClaim.class, EvidenceVerdict.class).call(input);
+    }
     static WeightedMatch match(escoria.proof.callable.api.OperationLookup ops,
                                WeightedMatchRequest request) throws Exception {
         return ops.require("match.weighted", WeightedMatchRequest.class, WeightedMatch.class).call(request);

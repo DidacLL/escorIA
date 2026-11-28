@@ -47,6 +47,7 @@ class GeneratorProof {
             }
             if(!ready)throw new IllegalStateException("server failed readiness; alive="+child.isAlive());
             System.out.println("ready_ms="+(System.nanoTime()-start)/1000000);
+            if (args.length == 1 && args[0].equals("selection")) { SelectionCases.run(); return; }
             var textSchema=object(Map.of("text",string));
             var extract=object(Map.of("matches",Map.of("type","array","items",object(Map.of("candidateId",integer,"quote",string)))));
             String[] source={"The train leaves at 09:15. The platform is unconfirmed.","El tren sale a las 09:15. El andén está por confirmar.","El tren surt a les 09:15. L'andana està per confirmar."};
