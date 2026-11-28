@@ -15,8 +15,11 @@ Executed on 2026-11-28 with the above JDK. The generated `RoutineProof.exe` exit
 
 An edit calling nonexistent `String.missingMethod()` produced an `ERROR` diagnostic (generated source line 6, `cannot find symbol`); the invalid body remained readable, no invalid class was activated, and the earlier callable still returned `HELLO!`. A valid edit was compiled and activated using a new child loader; it returned `HELLO?`, with a distinct generated class identity. The test deliberately uses the same generated class name for both successful versions.
 
+A second run used the installed JDK at `C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot` (the same Temurin 25.0.5.1+2 build). It also exited 0 with `ALL CHECKS PASSED`; its packaged launcher reported its own image runtime and host JAR, and produced the expected invalid-edit diagnostic.
+
 ## Implications and limits
 
 The selected compiler/class-loader approach is feasible for this narrow classpath-based Windows app image, with compiler capability and JAR-reading support included in the image. Explicitly supplying the host JAR classpath and delegating to the host loader permits compiler and loaded class to use the same API. This does not determine the eventual application module layout, dependency policy or generated-source diagnostic-to-editor line mapping. The example maps no diagnostics back to body lines and uses simplified representative contracts; it does not test family validation, generic metadata, nested observation, lifecycle/unloading, concurrent compilation, hostile code, or application UI.
 
 The previous callable remains active after an invalid edit as an experiment; retention is optional in the accepted design. The proof uses `jpackage --type app-image`, not an MSI/EXE installer, and does not test installation, upgrades, signing, other OSes, JavaFX, external dependencies, or a clean Windows account. Compiler output and saved source are local writable files; generated files are not production persistence. This establishes no full installed-application result: repeat the relevant workflow in the packaged Stage 1 application, including its actual API/dependency layout and owner-facing status and diagnostics.
+
