@@ -1,6 +1,6 @@
 # Dashboard — owner experience and activity
 
-Contribution to [Plan #51](https://github.com/DidacLL/escorIA/pull/51), [issue #52](https://github.com/DidacLL/escorIA/issues/52). Design at `0d6adcc`; integration with the invocation/inspection and configuration contributions remains for the Plan. Sources: [Product](../../../../documentation/PRODUCT.md), [Product map](../../../../documentation/PRODUCT-MAP.md), [Architecture](../../../../documentation/ARCHITECTURE.md), [Stage 1](../../../../STAGE-1.md), [application technical design](../../../../documentation/design/APPLICATION-TECHNICAL.md), [callable technical design](../../../../documentation/design/CALLABLES-TECHNICAL.md) and [Operation designs](../../../../documentation/design/operations/README.md).
+Contribution to [Plan #51](https://github.com/DidacLL/escorIA/pull/51), [issue #52](https://github.com/DidacLL/escorIA/issues/52). Design at `0d6adcc`; integration with the invocation/inspection and configuration contributions remains for the Plan. Sources: [Product](../../../documentation/PRODUCT.md), [Product map](../../../documentation/PRODUCT-MAP.md), [Architecture](../../../documentation/ARCHITECTURE.md), [Stage 1](../../../STAGE-1.md), [application technical design](../../../documentation/design/APPLICATION-TECHNICAL.md), [callable technical design](../../../documentation/design/CALLABLES-TECHNICAL.md) and [Operation designs](../../../documentation/design/operations/README.md).
 
 ## 1. Application experience
 
