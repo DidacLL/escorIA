@@ -133,16 +133,33 @@ public final class ProofRunner {
             assertTrue(expectedPid == client.corePid,
                     "Reattached corePid mismatch: " + client.corePid + " vs " + expectedPid);
 
-            // Out-of-order IPC test: send slow-delay(250) BEFORE fast-echo, expect fast-echo to resolve first.
-            CompletableFuture<Map<String, Object>> slowFuture = client.requestAsync("operation.invoke", Map.of(
-                    "operationId", "slow-delay",
-                    "arguments", Map.of("input", 250)));
+            // Out-of-order IPC response correlation test:
+            // Send a slow IPC request (300ms) first, then a fast IPC request (0ms) second.
+            // Assert the second response arrives first and each response correlates to its own request ID and tag.
+            List<String> arrivalOrder = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+            CompletableFuture<Map<String, Object>> slowIpc = client.requestAsync("proof.delay",
+                    Map.of("delayMs", 300, "tag", "slow"))
+                    .whenComplete((resp, err) -> {
+                        if (resp != null) arrivalOrder.add(String.valueOf(((Map<String, Object>) resp.get("result")).get("tag")));
+                    });
+            CompletableFuture<Map<String, Object>> fastIpc = client.requestAsync("proof.delay",
+                    Map.of("delayMs", 0, "tag", "fast"))
+                    .whenComplete((resp, err) -> {
+                        if (resp != null) arrivalOrder.add(String.valueOf(((Map<String, Object>) resp.get("result")).get("tag")));
+                    });
+            CompletableFuture.allOf(slowIpc, fastIpc).get();
+            assertTrue(List.of("fast", "slow").equals(arrivalOrder),
+                    "Expected out-of-order arrival [fast, slow], got " + arrivalOrder);
+            assertTrue("slow".equals(((Map<String, Object>) slowIpc.get().get("result")).get("tag")),
+                    "Slow request future must correlate to tag=slow");
+            assertTrue("fast".equals(((Map<String, Object>) fastIpc.get().get("result")).get("tag")),
+                    "Fast request future must correlate to tag=fast");
+
+            // Concurrent unrelated operation test while ask-and-compute is waiting on owner.ask
             Map<String, Object> fastRes = client.request("operation.invoke", Map.of(
                     "operationId", "fast-echo",
                     "arguments", Map.of("input", "hello-concurrent")));
             String fastExecId = String.valueOf(fastRes.get("executionId"));
-            Map<String, Object> slowRes = slowFuture.get();
-            assertTrue(slowRes.get("result") != null, "slow-delay invoke should succeed");
 
             // Wait briefly for fast-echo to complete while ask-and-compute is STILL waiting on owner.ask
             Thread.sleep(150);

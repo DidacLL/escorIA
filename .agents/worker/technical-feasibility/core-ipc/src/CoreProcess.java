@@ -414,6 +414,18 @@ public final class CoreProcess {
             }
 
             switch (method) {
+                case "proof.delay" -> {
+                    long delayMs = params.get("delayMs") instanceof Number n ? n.longValue() : 0L;
+                    String tag = String.valueOf(params.get("tag"));
+                    if (delayMs > 0) {
+                        try {
+                            Thread.sleep(delayMs);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }
+                    sendOk(reqId, Map.of("tag", tag));
+                }
                 case "operation.invoke" -> handleInvoke(reqId, params);
                 case "execution.list" -> {
                     List<Map<String, Object>> list = executions.values().stream()

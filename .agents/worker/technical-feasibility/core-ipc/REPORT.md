@@ -21,13 +21,13 @@
   ```powershell
   powershell -ExecutionPolicy Bypass -File ".agents/worker/technical-feasibility/core-ipc/run-proof.ps1"
   ```
-  Exited `0` (`ALL PROOFS PASSED.`). Verified `core.json Windows ACL entries=1`, `CoreProcess` survival after Client 1 exit (`pid=19220`), `FileLock` duplicate rejection (`exit=2`), Client 2 reattachment to the same `sessionId`, out-of-order IPC and concurrent `fast-echo` completion while `ask-and-compute` waited on `owner.ask`, invalid/valid/duplicate `interaction.reply`, nested `CallObservation` tree, `observations.jsonl` persistence (3 records), and live incompatible core rejection (`INCOMPATIBLE_PROTOCOL: Core protocolVersion=99, client=1`).
+  Exited `0` (`ALL PROOFS PASSED.`). Verified `core.json Windows ACL entries=1`, `CoreProcess` survival after Client 1 exit, `FileLock` duplicate rejection (`exit=2`), Client 2 reattachment to the same `sessionId`, deterministic out-of-order IPC response correlation (`proof.delay` 300 ms sent first, 0 ms sent second, arrival order `[fast, slow]` matched by request ID), concurrent `fast-echo` completion while `ask-and-compute` waited on `owner.ask`, invalid/valid/duplicate `interaction.reply`, nested `CallObservation` tree, `observations.jsonl` persistence (3 records), and live incompatible core rejection (`INCOMPATIBLE_PROTOCOL: Core protocolVersion=99, client=1`).
 
 - **Linux (WSL2):**
   ```bash
   .agents/worker/technical-feasibility/core-ipc/run-proof.sh
   ```
-  Exited `0` (`ALL PROOFS PASSED.`). Verified `core.json POSIX permissions=rw-------`, `CoreProcess` survival after Client 1 exit (`pid=990`), `FileLock` duplicate rejection (`exit=2`), Client 2 reattachment to the same `sessionId`, out-of-order IPC and concurrent `fast-echo` completion while `ask-and-compute` waited on `owner.ask`, invalid/valid/duplicate `interaction.reply`, nested `CallObservation` tree, `observations.jsonl` persistence (3 records), and live incompatible core rejection (`INCOMPATIBLE_PROTOCOL: Core protocolVersion=99, client=1`).
+  Exited `0` (`ALL PROOFS PASSED.`). Verified `core.json POSIX permissions=rw-------`, `CoreProcess` survival after Client 1 exit, `FileLock` duplicate rejection (`exit=2`), Client 2 reattachment to the same `sessionId`, deterministic out-of-order IPC response correlation (`proof.delay` arrival order `[fast, slow]` matched by request ID), concurrent `fast-echo` completion while `ask-and-compute` waited on `owner.ask`, invalid/valid/duplicate `interaction.reply`, nested `CallObservation` tree, `observations.jsonl` persistence (3 records), and live incompatible core rejection (`INCOMPATIBLE_PROTOCOL: Core protocolVersion=99, client=1`).
 
 ## Evidence limits and design implications
 
