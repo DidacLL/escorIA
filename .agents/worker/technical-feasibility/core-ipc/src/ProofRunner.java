@@ -57,6 +57,21 @@ public final class ProofRunner {
                 "CoreProcess PID " + corePid + " must stay alive after Client 1 JVM exits");
         System.out.println("Verified: CoreProcess pid=" + corePid + " survived Client 1 exit.");
 
+        // Verify descriptor permissions are restricted to current user (POSIX 0600 or Windows ACL)
+        Path descPath = dataDir.resolve("core.json");
+        var posixView = Files.getFileAttributeView(descPath, java.nio.file.attribute.PosixFileAttributeView.class);
+        if (posixView != null) {
+            String perms = java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(descPath));
+            assertTrue("rw-------".equals(perms), "Expected rw------- on core.json, got " + perms);
+            System.out.println("Verified: core.json POSIX permissions=" + perms);
+        } else {
+            var aclView = Files.getFileAttributeView(descPath, java.nio.file.attribute.AclFileAttributeView.class);
+            if (aclView != null) {
+                assertTrue(aclView.getAcl().size() == 1, "Expected single owner ACL on core.json");
+                System.out.println("Verified: core.json Windows ACL entries=" + aclView.getAcl().size());
+            }
+        }
+
         // 3. Attempt a duplicate CoreProcess launch on the same dataDir: must exit with code 2 (lock held).
         int dupExit = runDuplicateCoreAttempt(classesDir, dataDir);
         assertTrue(dupExit == 2, "Duplicate CoreProcess must fail lock acquisition with exit=2, got " + dupExit);

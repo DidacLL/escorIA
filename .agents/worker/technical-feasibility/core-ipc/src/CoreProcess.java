@@ -19,6 +19,8 @@ import java.nio.file.attribute.AclEntry;
 import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.file.attribute.UserPrincipal;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -216,6 +218,11 @@ public final class CoreProcess {
 
     private static void restrictToCurrentUser(Path path) {
         try {
+            PosixFileAttributeView posixView = Files.getFileAttributeView(path, PosixFileAttributeView.class);
+            if (posixView != null) {
+                Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rw-------"));
+                return;
+            }
             AclFileAttributeView aclView = Files.getFileAttributeView(path, AclFileAttributeView.class);
             if (aclView != null) {
                 UserPrincipal owner = Files.getOwner(path);
@@ -227,7 +234,7 @@ public final class CoreProcess {
                 aclView.setAcl(List.of(entry));
             }
         } catch (Exception ignored) {
-            // Best-effort per-user ACL restriction on supported filesystems.
+            // Best-effort per-user permission restriction on supported filesystems.
         }
     }
 
