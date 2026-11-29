@@ -1,71 +1,71 @@
-# Files and documents — initial Operation design
+# Files and documents — Stage 1 Operation specification
 
 The Windows proof confirmed PDFBox raster handoff to OCR and showed why the Windows discovery adapter needs a reparse-point check. [Windows proof](../../../.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
 
-Scope: [initial repertoire](../INITIAL-REPERTOIRE.md), issue [#39](https://github.com/DidacLL/escorIA/issues/39), Plan #38. This is a proposed implementation design for integration, not implemented functionality. It follows [CALLABLES-TECHNICAL](../CALLABLES-TECHNICAL.md) and [APPLICATION-TECHNICAL](../APPLICATION-TECHNICAL.md).
+Scope: [initial repertoire](../INITIAL-REPERTOIRE.md), [CALLABLES-TECHNICAL](../CALLABLES-TECHNICAL.md) and [APPLICATION-TECHNICAL](../APPLICATION-TECHNICAL.md). Public types below belong to package `escoria.callable.files` on the shared callable API classpath. This specifies Stage 1 contracts for implementation, not already implemented runtime code.
 
 ## Shared values and identity
 
-Use the default filesystem's java.nio.file.Path for actual local file identities. Inputs must be absolute paths on the core's OS (including supported UNC paths on Windows); reject relative paths and invalid syntax. Do not silently resolve relative to the process directory, case-fold, normalize away '..' across links, infer paths from display names, or require toRealPath for a destination that does not exist. Paths designate locations, not persistent file IDs or immutable content: aliases, renames, replacement and concurrent edits are possible. Files.isSameFile is useful when comparing existing locations; it is not a permanent identity. Discovery returns actual Paths, including the names found, not candidate strings requiring another search.
+Use the default filesystem's `java.nio.file.Path` for actual local file identities. Inputs must be absolute paths on the core's OS (including supported UNC paths on Windows); reject relative paths and invalid syntax. Do not silently resolve relative to the process directory, case-fold, normalize away `'..'` across links, infer paths from display names, or require `toRealPath` for a destination that does not exist. Paths designate locations, not persistent file IDs or immutable content: aliases, renames, replacement and concurrent edits are possible. `Files.isSameFile` is useful when comparing existing locations; it is not a permanent identity. Discovery returns actual `Path`s, including the names found, not candidate strings requiring another search.
 
-Proposed Java value declarations (imports from java.nio.file, java.time, java.util and java.awt.image; each public type in its own file):
+Public Java 25 declarations in `escoria.callable.files` (imports from `java.nio.file`, `java.time`, `java.util`, `java.awt.image` and `escoria.callable.OperationCall`; each public type in its own file):
 
 ~~~java
-enum EntryKind { REGULAR_FILE, DIRECTORY, SYMBOLIC_LINK, OTHER }
-enum Collision { FAIL_IF_EXISTS, REPLACE }
-record FileInfo(Path path, EntryKind kind, Long sizeBytes,
-                Instant lastModified, Instant lastAccess,
-                Instant creationTime) {}
-record FileProblem(Path path, String message) {}
-record DiscoverFilesInput(Path root, int maxDepth, int maxEntries) {}
-record DiscoverFilesResult(List<FileInfo> entries,
-                           List<FileProblem> problems, boolean limitReached) {}
-record ReadTextInput(Path path, String charset, int maxBytes) {}
-record ReadBytesInput(Path path, int maxBytes) {}
-record WriteTextInput(Path path, String text, String charset,
-                      Collision collision) {}
-record WriteBytesInput(Path path, byte[] bytes, Collision collision) {}
-record TransferFileInput(Path source, Path destination,
-                         Collision collision) {}
-record SourceRef(Path path, Integer pageNumber) {}
-record DocumentPart(SourceRef source, String text) {}
-enum DocumentFormat { PLAIN_TEXT, PDF, DOCX }
-record DocumentTextInput(Path path, DocumentFormat format,
-                         String charset, int maxChars) {}
-record DocumentTextResult(List<DocumentPart> parts) {}
-record RenderPdfPageInput(Path path, int pageNumber, int dpi,
-                          long maxPixels) {}
-record PageImage(SourceRef source, int dpi, BufferedImage image) {}
-record TextVersions(List<String> before, List<String> after) {}
-record LineRange(int startInclusive, int endExclusive) {}
-record LineEdit(LineRange before, LineRange after) {}
-record TextEdits(List<LineEdit> edits) {}
+public enum EntryKind { REGULAR_FILE, DIRECTORY, SYMBOLIC_LINK, OTHER }
+public enum Collision { FAIL_IF_EXISTS, REPLACE }
+public record FileInfo(Path path, EntryKind kind, Long sizeBytes,
+                       Instant lastModified, Instant lastAccess,
+                       Instant creationTime) {}
+public record FileProblem(Path path, String message) {}
+public record DiscoverFilesInput(Path root, int maxDepth, int maxEntries) {}
+public record DiscoverFilesResult(List<FileInfo> entries,
+                                  List<FileProblem> problems, boolean limitReached) {}
+public record ReadTextInput(Path path, String charset, int maxBytes) {}
+public record ReadBytesInput(Path path, int maxBytes) {}
+public record WriteTextInput(Path path, String text, String charset,
+                             Collision collision) {}
+public record WriteBytesInput(Path path, byte[] bytes, Collision collision) {}
+public record TransferFileInput(Path source, Path destination,
+                                Collision collision) {}
+public record SourceRef(Path path, Integer pageNumber) {}
+public record DocumentPart(SourceRef source, String text) {}
+public enum DocumentFormat { PLAIN_TEXT, PDF, DOCX }
+public record DocumentTextInput(Path path, DocumentFormat format,
+                                String charset, int maxChars) {}
+public record DocumentTextResult(List<DocumentPart> parts) {}
+public record RenderPdfPageInput(Path path, int pageNumber, int dpi,
+                                 long maxPixels) {}
+public record PageImage(SourceRef source, int dpi, BufferedImage image) {}
+public record TextVersions(List<String> before, List<String> after) {}
+public record LineRange(int startInclusive, int endExclusive) {}
+public record LineEdit(LineRange before, LineRange after) {}
+public record TextEdits(List<LineEdit> edits) {}
 ~~~
 
-Use non-null values except where explicitly stated: sizeBytes is null for non-regular entries; pageNumber is null for unpaginated sources; charset is null for PDF/DOCX. Lists are immutable snapshots; copy mutable byte arrays on entry/return where needed for value observation. A BufferedImage is the actual raster returned to the caller, treated as read-only by consumers unless deliberately copied. Timestamps are provider-reported basic attributes, including provider fallback values where unsupported; not guaranteed historical facts. The path is not a content version. A retained text part should retain its actual text together with the reference; if validating against later file contents matters, the producing Routine can retain a digest of those contents or of the exact extracted text. File size and timestamp alone do not prove equality.
+Use non-null values except where explicitly stated: `sizeBytes` is null for non-regular entries; `pageNumber` is null for unpaginated sources; `charset` is null for `PDF`/`DOCX`. Lists are immutable snapshots; copy mutable byte arrays on entry/return where needed for value observation. A `BufferedImage` is the actual raster returned to the caller, treated as read-only by consumers unless deliberately copied. Timestamps are provider-reported basic attributes, including provider fallback values where unsupported; not guaranteed historical facts. The path is not a content version. A retained text part should retain its actual text together with the reference; if validating against later file contents matters, the producing Routine can retain a digest of those contents or of the exact extracted text. File size and timestamp alone do not prove equality.
 
-SourceRef and PageImage are proposals for integration with semantic, transform and recognition workers, not new global requirements. A semantic item may refer to a DocumentPart or use a caller-chosen stable candidate ID mapped to that part. Offsets into extracted text refer to that exact Java String, not to bytes, PDF coordinates or a subsequently read file. For text spans prefer zero-based half-open UTF-16 indices (String.substring semantics); line edits below have their own distinct unit. No universal source hierarchy or automatic retained-data association.
+`SourceRef` and `PageImage` supply document-acquisition provenance and in-process rasters without imposing a global source hierarchy or automatic retained-data association. A Routine calling [semantic selection](semantic-selection.md) or [text transformation](text-transformation.md) assigns caller-scoped candidate or `TextPart` IDs and keeps its own mapping back to `SourceRef` and the exact text snapshot. Offsets into extracted text refer to that exact Java `String` in zero-based half-open UTF-16 code units (`String.substring` semantics), never to file bytes, PDF coordinates or a subsequently reread file; `LineEdit` below uses zero-based half-open line indices.
 
 ## Registration and concrete callable contracts
 
-Each row registers one initial built-in, extending Operation<I,O> with its specified types and ordinary final call boundary. IDs are proposed stable IDs. Standalone contracts are sufficient for file actions with distinct effects. Document text and page rendering each have one format-aware or format-specific implementation; introduce a family only when another implementation can satisfy the same supported-input and outcome semantics. Text edits has a concrete family interface to support interchangeable line-diff implementations, including a future Routine. Do not register a library helper or each file extension as a separate Operation.
+Each row registers one built-in extending `Operation<I, O>` with its specified types, direct-input key and `final call` boundary. All eleven registrations are available in the base installation without startup settings. Standalone contracts cover file and document actions with distinct effects. `IdentifyLineEdits` is the concrete family interface for interchangeable line-diff implementations, including owner Routines. Do not register a library helper or each file extension as a separate Operation.
 
-| ID | Input | Output | Implementation |
-|---|---|---|---|
-| files.discover | DiscoverFilesInput | DiscoverFilesResult | NIO walkFileTree |
-| files.properties | Path | FileInfo | NIO readAttributes |
-| files.read-text | ReadTextInput | String | NIO + CharsetDecoder |
-| files.read-bytes | ReadBytesInput | byte[] | NIO bounded stream |
-| files.write-text | WriteTextInput | Path | NIO + CharsetEncoder |
-| files.write-bytes | WriteBytesInput | Path | NIO write |
-| files.copy | TransferFileInput | Path | Files.copy |
-| files.move | TransferFileInput | Path | Files.move |
-| documents.text | DocumentTextInput | DocumentTextResult | JDK, PDFBox, POI |
-| documents.render-pdf-page | RenderPdfPageInput | PageImage | PDFBox PDFRenderer |
-| text.line-edits.myers | TextVersions | TextEdits | java-diff-utils Myers |
+| ID | Input | Output | Family | Direct input key | Implementation |
+|---|---|---|---|---|---|
+| `files.discover` | `DiscoverFilesInput` | `DiscoverFilesResult` | — | `DiscoverFilesInput.v1` | NIO `walkFileTree` + Windows reparse check |
+| `files.properties` | `Path` | `FileInfo` | — | `Path.v1` | NIO `readAttributes` (`NOFOLLOW_LINKS`) |
+| `files.read-text` | `ReadTextInput` | `String` | — | `ReadTextInput.v1` | NIO + strict `CharsetDecoder` |
+| `files.read-bytes` | `ReadBytesInput` | `byte[]` | — | `ReadBytesInput.v1` | NIO bounded stream |
+| `files.write-text` | `WriteTextInput` | `Path` | — | `WriteTextInput.v1` | NIO + strict `CharsetEncoder` |
+| `files.write-bytes` | `WriteBytesInput` | `Path` | — | `WriteBytesInput.v1` | NIO write |
+| `files.copy` | `TransferFileInput` | `Path` | — | `TransferFileInput.v1` | `Files.copy` |
+| `files.move` | `TransferFileInput` | `Path` | — | `TransferFileInput.v1` | `Files.move` |
+| `documents.text` | `DocumentTextInput` | `DocumentTextResult` | — | `DocumentTextInput.v1` | JDK, PDFBox 3.0.x, POI OOXML |
+| `documents.render-pdf-page` | `RenderPdfPageInput` | `PageImage` | — | `RenderPdfPageInput.v1` | PDFBox `PDFRenderer` |
+| `text.line-edits.myers` | `TextVersions` | `TextEdits` | `IdentifyLineEdits` | `TextVersions.v1` | `java-diff-utils` Myers |
 
 ~~~java
-interface IdentifyLineEdits extends OperationCall<TextVersions, TextEdits> {}
+public interface IdentifyLineEdits extends OperationCall<TextVersions, TextEdits> {}
 ~~~
 
 Read/write text and bytes are separate so arbitrary retained bytes are not silently decoded, while a text Routine can use an ordinary String directly. Copy and move share an input shape, not semantics. No family for them. The lookup overload for standalone Operations uses the actual reifiable input/output classes (including Path.class and byte[].class). The diff implementation implements IdentifyLineEdits and extends Operation<TextVersions,TextEdits>. There is no generic outcome envelope. Invalid inputs fail with IllegalArgumentException; inaccessible, missing, malformed, unsupported or unsuccessful file/parse work throws an informative exception (normally IOException or a library exception with context). A successfully read empty file, empty page or identical text pair is a valid result, not a failure. No implicit alternative implementation, owner prompt or retry.
@@ -99,7 +99,7 @@ No initial parsing for legacy .doc, .xlsx, .pptx, .odt, HTML as structured marku
 
 documents.render-pdf-page supports PDF only. pageNumber is one-based (1..PDDocument.getNumberOfPages), dpi is a positive integer; a practical explicit starting value is 150 or 200, with 300 for small text when resources permit. maxPixels is a positive caller limit. Use PDFBox PDFRenderer.renderImageWithDPI(pageNumber - 1, dpi, ImageType.RGB); honor effective crop box and rotation. Estimate dimensions using the renderer's points-to-pixels conversion, conservatively round up, account for rotation, check dimension and pixel-product overflow and reject above maxPixels before rendering. Check actual raster dimensions too. The cap bounds requested raster size, not all PDFBox internals. Respect applicable document permissions, reject password-required input, propagate rendering failures (including unsupported image codecs). Return the actual BufferedImage and the source path/page/dpi, not merely a filename or the original embedded image. A whole page raster includes vector text, drawn objects and rendered image content. Only one page at a time; no requirement to keep all pages in memory or write temporary PNGs for in-process calls. Do not render DOCX pages using POI; it is not a layout engine.
 
-Recognition integration: propose accepting BufferedImage (or a small request record carrying it and recognition settings) for the in-process OCR callable. Source association can be preserved by the calling Routine via PageImage.source; if OCR returns spans, distinguish their coordinates from textual UTF-16 offsets. For an OCR implementation requiring a file or encoded bytes, use ImageIO PNG in its adapter (a private temporary file when required by an external executable, cleaned up after use). No new conversion Operation is necessary. Computer acquisition can return the same raster type if it fits that group's contract. If a recognizer instead accepts an image path only, coordinate the explicit conversion using ordinary Java; do not force a global image store.
+Recognition integration: `PageImage.image()` passes directly to `OcrInput` (`RecognizeImageText` in [recognition.md](recognition.md)) as a read-only in-process `BufferedImage`, with `PageImage.source()` retained by the calling Routine; OCR word boxes are integer raster pixels, distinct from UTF-16 offsets into `OcrResult.text()`. `computer.screen.capture` and `computer.image.read` ([computer-interaction.md](computer-interaction.md)) produce the same `BufferedImage` type, so no conversion Operation or shared file-backed image store is needed.
 
 ## Text version edits
 
@@ -111,22 +111,22 @@ Example: before=["A","B","C","D"], after=["A","X","C","D","E"] yields before[1,2
 
 ## Direct invocation and inspection
 
-The application already converts arguments.input for a registered Operation. Use JSON field names matching the records, with the following explicit conversions; no arbitrary class selection by frontend. Use absolute local path strings as the Path representation and ISO-8601 Instant strings. A standalone Path input is a JSON string, not an object. Enums use exact names. Lists are arrays, ranges are objects, null has the limited meanings above. Examples of arguments.input (Windows JSON escaping):
+Direct invocation decodes `arguments.input` according to each registration's advertised `directInputKey` ([CALLABLES-TECHNICAL](../CALLABLES-TECHNICAL.md), [APPLICATION-TECHNICAL](../APPLICATION-TECHNICAL.md)). Record keys require exact JSON object field names with no unknown properties; all fields are required (`charset` is `null` for `PDF`/`DOCX`). `Path.v1` decodes a JSON string containing an absolute local path on the core's default filesystem (rejecting relative paths and invalid syntax; filesystem existence and kind checks belong to the Operation). `Instant` fields serialize as ISO-8601 strings; `byte[]` fields and `BytesBase64.v1` values use RFC 4648 standard Base64 strings; enums use exact constant names. Examples of `arguments.input` and observed exit values (Windows JSON escaping):
 
-| Operation | Input | Result representation |
-|---|---|---|
-| files.discover | {"root":"C:\\Notes","maxDepth":2,"maxEntries":1000} | entries with path, kind, size and timestamps; problems and limitReached |
-| files.properties | "C:\\Notes\\index.txt" | FileInfo object |
-| files.read-text | {"path":"C:\\Notes\\index.txt","charset":"UTF-8","maxBytes":1048576} | JSON string |
-| files.read-bytes | {"path":"C:\\Notes\\index.txt","maxBytes":1048576} | RFC 4648 standard Base64 string |
-| files.write-text | {"path":"C:\\Notes\\index.txt","text":"Hello","charset":"UTF-8","collision":"FAIL_IF_EXISTS"} | path string |
-| files.write-bytes | {"path":"C:\\Notes\\sample.bin","bytes":"AAEC","collision":"FAIL_IF_EXISTS"} | path string |
-| files.copy / files.move | {"source":"C:\\Notes\\index.txt","destination":"C:\\Notes\\saved.txt","collision":"FAIL_IF_EXISTS"} | destination path string |
-| documents.text | {"path":"C:\\Notes\\sample.pdf","format":"PDF","charset":null,"maxChars":1000000} | {"parts":[{"source":{"path":"C:\\Notes\\sample.pdf","pageNumber":1},"text":"..."}]} |
-| documents.render-pdf-page | {"path":"C:\\Notes\\sample.pdf","pageNumber":1,"dpi":200,"maxPixels":10000000} | source, dpi, width/height and PNG Base64 raster when within representation limits |
-| text.line-edits.myers | {"before":["a","b"],"after":["a","c"]} | {"edits":[{"before":{"startInclusive":1,"endExclusive":2},"after":{"startInclusive":1,"endExclusive":2}}]} |
+| Operation | Direct key | Input | Observed exit representation |
+|---|---|---|---|
+| `files.discover` | `DiscoverFilesInput.v1` | `{"root":"C:\\Notes","maxDepth":2,"maxEntries":1000}` | `DiscoverFilesResult.v1` (`entries`, `problems`, `limitReached`) |
+| `files.properties` | `Path.v1` | `"C:\\Notes\\index.txt"` | `FileInfo.v1` object |
+| `files.read-text` | `ReadTextInput.v1` | `{"path":"C:\\Notes\\index.txt","charset":"UTF-8","maxBytes":1048576}` | `String.v1` JSON string |
+| `files.read-bytes` | `ReadBytesInput.v1` | `{"path":"C:\\Notes\\index.txt","maxBytes":1048576}` | `BytesBase64.v1` RFC 4648 Base64 string |
+| `files.write-text` | `WriteTextInput.v1` | `{"path":"C:\\Notes\\index.txt","text":"Hello","charset":"UTF-8","collision":"FAIL_IF_EXISTS"}` | `Path.v1` destination string |
+| `files.write-bytes` | `WriteBytesInput.v1` | `{"path":"C:\\Notes\\sample.bin","bytes":"AAEC","collision":"FAIL_IF_EXISTS"}` | `Path.v1` destination string |
+| `files.copy` / `files.move` | `TransferFileInput.v1` | `{"source":"C:\\Notes\\index.txt","destination":"C:\\Notes\\saved.txt","collision":"FAIL_IF_EXISTS"}` | `Path.v1` destination string |
+| `documents.text` | `DocumentTextInput.v1` | `{"path":"C:\\Notes\\sample.pdf","format":"PDF","charset":null,"maxChars":1000000}` | `DocumentTextResult.v1` (`{"parts":[{"source":{"path":"C:\\Notes\\sample.pdf","pageNumber":1},"text":"..."}]}`) |
+| `documents.render-pdf-page` | `RenderPdfPageInput.v1` | `{"path":"C:\\Notes\\sample.pdf","pageNumber":1,"dpi":200,"maxPixels":10000000}` | `{"source":{"path":"C:\\Notes\\sample.pdf","pageNumber":1},"dpi":200,"image":<RasterSnapshot>}` (no `directInputKey`) |
+| `text.line-edits.myers` | `TextVersions.v1` | `{"before":["a","b"],"after":["a","c"]}` | `TextEdits.v1` (`{"edits":[{"before":{"startInclusive":1,"endExclusive":2},"after":{"startInclusive":1,"endExclusive":2}}]}`) |
 
-Result display is inspection through the application protocol, not a second invocation mechanism. For a raster too large for IPC/log representation, show the actual dimensions/source/dpi plus a bounded PNG preview labelled downscaled/partial; do not claim the preview is the returned raster. For oversized text, bytes or result collections, use an explicitly labelled partial representation with actual length/count and available prefix if transport/observation limits require it. Never silently truncate the Java outcome. Reject unsupported/oversized incoming JSON before invocation according to the existing IPC checks. A direct invocation needing a complete image or long output retained for a later call can use a Routine to save it explicitly; no automatic object handle, artifact registry or binary IPC protocol. Snapshot observed representations before later mutation. Report file effects separately from outcomes.
+Complete non-raster observations carry their designated `<Type>.v1` key (for example, a complete `Path` returned by `files.copy` carries `directInputKey: "Path.v1"` and can be reused directly in `files.properties`, `computer.file.open` or a `Path` Routine). `PageImage` uses the shared `RasterSnapshot` structure defined in [README.md](README.md) (`{width, height, imageType, pngBase64}` when `fidelity: "complete"`, or adding `previewWidth`/`previewHeight` with a downscaled or null preview when `fidelity: "partial"`) and never carries a `directInputKey`; `PageImage` has no direct-input decoder (`directInput: null` if declared as a standalone Routine input). Oversized text, byte arrays or entry collections record `fidelity: "partial"` with actual length/count and bounded prefix, omitting `directInputKey`, without truncating the in-process Java value. Snapshot observed representations before later mutation and report file effects via `reportEffect` separately from return values.
 
 ## Implementation resources and evidence
 
@@ -143,26 +143,29 @@ All settings needed by the initial Operations are ordinary request fields (depth
 
 ## Representative compositions and retained information
 
-1. Discover files under a chosen root, filter regular PDF candidates, obtain their DocumentParts and retain selected text/paths as ordinary JSON or UTF-8 files. Later load those records with files.read-text and parse them in Java; construct semantic retrieval candidates with their original Path/page identities. Selection must preserve the identity rather than return an invented filename. The later call can inspect the chosen file or pass the Path to the application-opening Operation (coordinate its input). Retained text is an earlier observation, not an assertion that the current file is unchanged.
-2. Extract PDF text; for a page with empty/insufficient text, render its one-based page number and pass the actual image to the selected OCR implementation. Associate the returned text with PageImage.source in ordinary Java; feed the resulting text into retrieval, extraction or summarization according to their contracts. Do not equate recognized text with embedded text or silently mix versions if the file changed during separate calls.
-3. Read a text file and a saved earlier copy using files.read-text; use String.lines().toList() for each, call IdentifyLineEdits, then compute which retained results are safe to reuse according to their own context. Write revised retained information through files.write-text, or use ordinary application-managed atomic replacement if appropriate.
-4. Choose a discovered FileInfo from actual alternatives, create a destination with directory.resolve(info.path().getFileName()), and invoke files.copy or files.move with an explicit collision policy. Report the returned Path and actual effect; do not assert that a later document open or downstream action succeeded.
+1. Discover files under a chosen root, filter regular PDF candidates, obtain their `DocumentPart`s and retain selected text/paths as ordinary JSON or UTF-8 files. Later load those records with `files.read-text` and parse them in Java; construct semantic retrieval candidates with their original `Path`/page identities. Selection must preserve the identity rather than return an invented filename. The later call can inspect the chosen file with `files.properties` or pass the `Path` directly to `computer.file.open` (`Path -> DispatchReceipt`). Retained text is an earlier observation, not an assertion that the current file is unchanged.
+2. Extract PDF text; for a page with empty/insufficient text, render its one-based page number and pass the actual image to `RecognizeImageText` (`recognition.ocr.tesseract`). Associate the returned text with `PageImage.source()` in ordinary Java; feed the resulting text into retrieval, extraction or summarization according to their contracts. Do not equate recognized text with embedded text or silently mix versions if the file changed during separate calls.
+3. Read a text file and a saved earlier copy using `files.read-text`; use `String.lines().toList()` for each, call `IdentifyLineEdits`, then compute which retained results are safe to reuse according to their own context. Write revised retained information through `files.write-text`, or use ordinary application-managed atomic replacement if appropriate.
+4. Choose a discovered `FileInfo` from actual alternatives, create a destination with `directory.resolve(info.path().getFileName())`, and invoke `files.copy` or `files.move` with an explicit collision policy. Report the returned `Path` and actual effect; do not assert that a later document open or downstream action succeeded.
 
-Example Routine body fragment (input.path() is an absolute PDF Path; usual imports or fully qualified names supplied by the Routine generator):
+Example Routine body fragment (`input.path()` is an absolute PDF `Path`; imports from `escoria.callable.*` supplied by the Routine generator):
 
 ~~~java
 var text = operations().require("documents.text",
         DocumentTextInput.class, DocumentTextResult.class)
         .call(new DocumentTextInput(input.path(), DocumentFormat.PDF,
                 null, 1_000_000));
+var ocr = operations().require("recognition.ocr.tesseract",
+        RecognizeImageText.class);
 for (var part : text.parts()) {
     if (part.text().isBlank()) {
         var page = operations().require("documents.render-pdf-page",
                 RenderPdfPageInput.class, PageImage.class)
                 .call(new RenderPdfPageInput(part.source().path(),
                         part.source().pageNumber(), 200, 10_000_000L));
-        // page.image() is the actual BufferedImage for a recognition call;
-        // the recognition interface and ID are subject to integration.
+        var recognized = ocr.call(new OcrInput(
+                page.image(), List.of("ca"), OcrLayout.AUTO, 10_000_000L));
+        // Keep page.source() with recognized.text() for downstream TextPart creation.
     }
 }
 ~~~
@@ -171,7 +174,7 @@ No separate resource, source or execution-management service is needed. Adding a
 
 ## Verification to execute during implementation
 
-Use disposable fixture directories and files, actual Windows Java 25, and the packaged application where direct invocation and observation are involved. These are proposed checks, not results.
+Use disposable fixture directories and files, actual Windows Java 25, and the packaged application where direct invocation and observation are involved. These are implementation checks, not already executed tests.
 
 | Area | Concrete cases and expected evidence |
 |---|---|
@@ -183,12 +186,11 @@ Use disposable fixture directories and files, actual Windows Java 25, and the pa
 | Line edits | Identical, empty-to-nonempty, nonempty-to-empty, start/end insertion/deletion, replacement, repeated lines, blank and Unicode lines, alternating/disjoint edits. Assert range bounds, unchanged gap equality, exact reconstruction, and minimal edit cost on small cases using an independent dynamic-programming oracle. Compare String.lines behavior with CR/LF/CRLF and terminal newline. Measure larger near-identical and dissimilar inputs. |
 | Integration | Invoke every ID from dashboard-compatible JSON, reject malformed path/charset/enum/Base64, inspect real result and errors; invoke from a Routine and inspect nested calls and effects. Persist chosen result, restart and read it again. Package with dependencies and invoke on CPU-only Windows without Office/model downloads. Measure wall time and heap/working set for representative PDF/DOCX/raster/diff inputs, including concurrent ordinary work. |
 
-The Windows proof covers junction traversal and PDF-to-OCR raster compatibility. File effects under locks or concurrent changes, document format coverage and installed resource limits remain implementation checks.
+The `#38` Windows proof exercised Windows junction reparse detection (`GetFileAttributesW` via JNA `5.17.0`) and `org.apache.pdfbox:pdfbox:3.0.8` page rendering into Tess4J OCR. `org.apache.poi:poi-ooxml:5.5.1` (DOCX extraction) and `io.github.java-diff-utils:java-diff-utils:4.12` (Myers diff) were not in the `#38` proof POM and must be verified alongside file-lock/transfer cases and `jpackage` bundling (`jdk.charsets` and `jdk.zipfs` included in the linked runtime; exclude Tess4J's transitive PDFBox `3.0.5` artifacts so `pdfbox:3.0.8` stays unsplit).
 
-## Integration decisions to reconcile
+## Cross-contract boundaries
 
-- Path, nullable one-based page and exact extracted text as the provisional source association; semantic/retrieval and transformation contracts must preserve actual source identity or caller-owned mapping, not adopt a universal storage scheme.
-- BufferedImage as in-process raster proposal for recognition and computer acquisition; explicit conversion if their selected implementation needs encoded bytes or a file. Agree direct input and inspection representations across groups; no mandatory shared file-backed image handle.
-- Half-open UTF-16 text spans versus half-open line-index edit ranges and pixel coordinates: do not conflate.
-- File transfer Path results and application-open Path input, and JSON conversions for Path/Instant/byte[]/raster. Integrate with existing callable descriptors and observation; no changes to common architecture assumed.
-- Dependency versions, supported formats, Windows junction behavior and resource limits need implementation verification. No other group or Plan acceptance is implied by this proposal.
+- **Source identity:** `SourceRef(Path, Integer)` pairs an absolute path with a nullable one-based page number; callers map `DocumentPart` snapshots to `TextCandidate` or `TextPart(sourceId, text)` IDs explicitly without a shared document repository.
+- **Rasters (`A3`):** `PageImage.image()` is an in-process read-only `BufferedImage` compatible with `OcrInput`; observed `PageImage` values use the shared `RasterSnapshot` envelope and omit `directInputKey`.
+- **Coordinate units:** `TextSpan` and `TextRange` use zero-based half-open UTF-16 code units, `LineRange` uses zero-based half-open line indices, and `OcrWord` uses integer raster pixels.
+- **Path codecs:** `Path.v1` (absolute local `Path` JSON string) is shared across `files.properties`, `files.write-*`, `files.copy`, `files.move`, `computer.file.open` and `Path`-accepting Routines.

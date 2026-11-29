@@ -1,44 +1,44 @@
-# Learning and quantitative/structural computation
+# Learning and quantitative/structural computation — Stage 1 Operation specification
 
 The tagged JGraphT adapter passed both design fixtures and 512 small graph oracles in a linked Java 25 runtime. [Windows proof](../../../.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
 
-Issue [#43](https://github.com/DidacLL/escorIA/issues/43), Plan [#38](https://github.com/DidacLL/escorIA/pull/38). Implementation design for integration, not implemented functionality. Basis: [initial repertoire](../INITIAL-REPERTOIRE.md), [callable model](../CALLABLES.md), [callable technical design](../CALLABLES-TECHNICAL.md), [application technical design](../APPLICATION-TECHNICAL.md), [accepted technology](../TECHNOLOGY.md#11-final-technology-selection--accepted). Coordinate with [semantic selection](semantic-selection.md) and [files/documents](files-documents.md).
+Scope: [initial repertoire](../INITIAL-REPERTOIRE.md), [callable model](../CALLABLES.md), [callable technical design](../CALLABLES-TECHNICAL.md), [application technical design](../APPLICATION-TECHNICAL.md) and [accepted technology](../TECHNOLOGY.md#11-final-technology-selection--accepted), coordinated with [semantic selection](semantic-selection.md) and [files/documents](files-documents.md). Public types below belong to package `escoria.callable.learning` on the shared callable API classpath. This specifies Stage 1 contracts for implementation, not already implemented runtime code.
 
 ## 1. Callable boundary
 
-The following declarations are Java 25 API designs (public records/interfaces in separate files; java.util and java.math imports omitted). Each installed implementation extends the existing Operation<I,O> and is registered explicitly by stable ID. A family uses a concrete reifiable interface token; standalone signatures use reifiable request/result record classes. No generic runtime, model registry, solver language or training service.
+Public Java 25 declarations in `escoria.callable.learning` (public records/interfaces in separate files; `java.util`, `java.math` and `escoria.callable.OperationCall` imports omitted). Each installed implementation extends `Operation<I, O>` and is registered explicitly by stable ID and direct-input key; all eleven registrations are available in the base installation. A family uses a concrete reifiable interface token; standalone signatures use reifiable request/result record classes. No generic runtime, model registry, solver language or training service.
 
 All record fields are non-null, including Optional values and collections; collection contents are non-null and defensively copied, including nested collections. Identifiers are opaque nonblank strings, compared exactly, scoped to the supplied collection; the caller retains original objects and maps their IDs back to them. Duplicate IDs within an identity collection are invalid. Lists retain order except where an explicit output order is specified. Labels are exact strings, not generated descriptions. Validate both direct-input conversion and the typed call boundary. Invalid domain values or incompatible artifacts fail with informative argument errors; I/O, interruption, unavailable resources and computation failures propagate through the existing observed call boundary. No implicit retries, prompts or substitution.
 
 ## 2. Classification from examples
 
 ~~~java
-record LabeledText(String label, String text) {}
-record ClassifyExamplesRequest(String text, List<LabeledText> examples) {}
-record Classification(Optional<String> label) {}
-interface ClassifyExamples
+public record LabeledText(String label, String text) {}
+public record ClassifyExamplesRequest(String text, List<LabeledText> examples) {}
+public record Classification(Optional<String> label) {}
+public interface ClassifyExamples
         extends OperationCall<ClassifyExamplesRequest, Classification> {}
 
-record FitNbRequest(List<LabeledText> examples) {}
-record NbLabel(String label, long documentCount, Map<String, Long> termCounts) {}
-record NbModel(String profile, List<NbLabel> labels) {}
-record ClassifyNbRequest(String text, NbModel model) {}
+public record FitNbRequest(List<LabeledText> examples) {}
+public record NbLabel(String label, long documentCount, Map<String, Long> termCounts) {}
+public record NbModel(String profile, List<NbLabel> labels) {}
+public record ClassifyNbRequest(String text, NbModel model) {}
 ~~~
 
-The classification target is one of the labels in the supplied examples (or fitted artifact), rather than a candidate description chosen for a criterion. Examples can repeat: their frequency contributes to fitted statistics. Labels must be nonblank; example text must be nonblank. A query may be empty; a query without known lexical evidence gives no resolution. No examples, ambiguity under the implementation's decision policy, or insufficient evidence yields Optional.empty(), not a fabricated new label or an execution failure. A single supported label is a legitimate result where evidence exists. No claim of calibrated confidence or correctness.
+The classification target is one of the labels in the supplied examples (or fitted artifact), rather than a candidate description chosen for a criterion. Examples can repeat: their frequency contributes to fitted statistics. Labels must be nonblank; example text must be nonblank. A query may be empty; a query without known lexical evidence gives no resolution. No examples, ambiguity under the implementation's decision policy, or insufficient evidence yields `Optional.empty()`, not a fabricated new label or an execution failure. A single supported label is a legitimate result where evidence exists. No claim of calibrated confidence or correctness.
 
-| ID | Input → output | Initial implementation |
-|---|---|---|
-| classify.examples.nearest | ClassifyExamplesRequest → Classification | ClassifyExamples; nearest lexical labeled example, aggregated by label. |
-| classify.examples.nb | ClassifyExamplesRequest → Classification | ClassifyExamples; fit multinomial naive Bayes in memory and classify. |
-| classify.nb.fit | FitNbRequest → NbModel | Standalone; produce reusable fitted sufficient statistics. |
-| classify.nb.fitted | ClassifyNbRequest → Classification | Standalone; classify with supplied fitted statistics, without rereading the examples. |
+| ID | Input → output | Direct input key | Initial implementation |
+|---|---|---|---|
+| `classify.examples.nearest` | `ClassifyExamplesRequest → Classification` | `ClassifyExamplesRequest.v1` | `ClassifyExamples`; nearest lexical labeled example, aggregated by label. |
+| `classify.examples.nb` | `ClassifyExamplesRequest → Classification` | `ClassifyExamplesRequest.v1` | `ClassifyExamples`; fit multinomial naive Bayes in memory and classify. |
+| `classify.nb.fit` | `FitNbRequest → NbModel` | `FitNbRequest.v1` | Standalone; produce reusable fitted sufficient statistics. |
+| `classify.nb.fitted` | `ClassifyNbRequest → Classification` | `ClassifyNbRequest.v1` | Standalone; classify with supplied fitted statistics, without rereading the examples. |
 
-The two raw-example implementations are interchangeable at the ClassifyExamples boundary: they estimate the same kind of label using the same evidence set, not necessarily the same answer. The fitted input is intentionally a different signature; no artificial universal model class or requirement that all classifiers expose fitting.
+The two raw-example implementations are interchangeable at the `ClassifyExamples` boundary: they estimate the same kind of label using the same evidence set, not necessarily the same answer. The fitted input is intentionally a different signature; no artificial universal model class or requirement that all classifiers expose fitting.
 
 ### Nearest lexical example
 
-Use the semantic-selection lexical token policy: NFC, lower-case Locale.ROOT, NFC, strip boundary whitespace; maximal runs of Unicode letters, marks or digits. Keep accents. Use ordinary shared Java helper if reconciled in integration. The token policy must be identical for producer and consumer; lexical limitations include morphology, unspaced languages and synonyms.
+Share the [semantic-selection](semantic-selection.md) lexical token helper unchanged: NFC, lower-case `Locale.ROOT`, NFC, strip boundary whitespace; maximal runs of Unicode letters, marks or digits. Keep accents. The token policy must be identical for producer and consumer; lexical limitations include morphology, unspaced languages and synonyms.
 
 Compute Jaccard similarity between distinct token sets of query and each example. Empty token set on either side scores zero for classification. Each label's evidence is the maximum score of its examples; multiple identical examples of one label do not create extra votes, and duplicate labels are not candidate collisions. Select the unique highest label if its score is positive and reaches the configured minimum; when there are competitors, the lead must reach the configured margin and be strictly positive. Otherwise return empty. Compare double scores with a fixed 1e-12 tie tolerance (differences within that tolerance are unresolved). Initial editable minimum 0 and margin 0 are conservative only about zero evidence and ties, not about weak positive matches; these are uncalibrated experimental defaults. Minimum and margin are finite in [0,1]. Expose the actual settings in the implementation descriptor/configuration; no score is presented as a probability.
 
@@ -73,18 +73,18 @@ Classify text "invoice" with either raw-example implementation on the correspond
 Select a sample arithmetic mean (estimate of expected level for a comparable population) and a sample median (robust estimate of its central level). Neither predicts a trend or establishes future observations' distribution. Caller selects a meaningful sample with common units and comparable conditions. Empty sample is ordinary absence. No automatic time window, anomaly detector, forecasting or unit conversion.
 
 ~~~java
-record Observations(List<BigDecimal> values) {}
-record Estimate(Optional<BigDecimal> value, long count) {}
-record MeanState(long count, BigDecimal sum) {}
-record UpdateMeanRequest(MeanState previous, List<BigDecimal> added) {}
+public record Observations(List<BigDecimal> values) {}
+public record Estimate(Optional<BigDecimal> value, long count) {}
+public record MeanState(long count, BigDecimal sum) {}
+public record UpdateMeanRequest(MeanState previous, List<BigDecimal> added) {}
 ~~~
 
-| ID | Input → output | Initial implementation |
-|---|---|---|
-| estimate.mean | Observations → Estimate | Standalone; sum exact decimal observations; divide by count. |
-| estimate.median | Observations → Estimate | Standalone; sort a copy numerically; odd central value or average of the two central values. |
-| estimate.mean.update | UpdateMeanRequest → MeanState | Standalone; add a batch to explicitly supplied sufficient statistics. |
-| estimate.mean.prepared | MeanState → Estimate | Standalone; derive mean from the supplied state, no raw observations. |
+| ID | Input → output | Direct input key | Initial implementation |
+|---|---|---|---|
+| `estimate.mean` | `Observations → Estimate` | `Observations.v1` | Standalone; sum exact decimal observations; divide by count. |
+| `estimate.median` | `Observations → Estimate` | `Observations.v1` | Standalone; sort a copy numerically; odd central value or average of the two central values. |
+| `estimate.mean.update` | `UpdateMeanRequest → MeanState` | `UpdateMeanRequest.v1` | Standalone; add a batch to explicitly supplied sufficient statistics. |
+| `estimate.mean.prepared` | `MeanState → Estimate` | `MeanState.v1` | Standalone; derive mean from the supplied state, no raw observations. |
 
 Mean and median answer different statistical questions and do not form a family merely because both return Estimate. Raw/prepared mean use the same arithmetic but different inputs. For count=0 return Estimate(empty,0); empty mean state must have numerical sum zero. Count is nonnegative, cannot overflow (Math.addExact); sum uses exact BigDecimal addition, never a recursively rounded mean. MeanState(0,BigDecimal.ZERO) starts a new accumulation; an empty added batch leaves it unchanged. Final divide uses MathContext.DECIMAL128 (34 significant digits, HALF_EVEN). Median uses BigDecimal.compareTo rather than equals, sorts a copy, and computes even midpoint by exact addition followed by exact division by 2 (terminating decimal); round final value to DECIMAL128 for the same exposed precision as mean. Odd median rounded likewise. Numerical equality in tests is compareTo==0, not scale equality. Negative and zero values are legitimate, not missing.
 
@@ -99,21 +99,21 @@ Retain e.g. {"count":3,"sum":"30"} plus caller-chosen ordinary metadata (unit, s
 One-to-one correspondence between two supplied collections. Unmatched items are valid outcomes. Preserve original IDs, never reconstruct an item from text. Initial Operations cover exact unambiguous keys and joint maximization of supplied pair evidence. They have different evidence contracts and therefore no shared family yet.
 
 ~~~java
-record KeyedItem(String id, String key) {}
-record MatchKeysRequest(List<KeyedItem> left, List<KeyedItem> right) {}
-record PairEvidence(String leftId, String rightId, int weight) {}
-record WeightedMatchRequest(List<String> leftIds, List<String> rightIds,
-                            List<PairEvidence> evidence) {}
-record MatchedPair(String leftId, String rightId) {}
-record Correspondences(List<MatchedPair> pairs, List<String> unmatchedLeft,
-                       List<String> unmatchedRight) {}
-record WeightedMatch(Correspondences matches, long totalWeight) {}
+public record KeyedItem(String id, String key) {}
+public record MatchKeysRequest(List<KeyedItem> left, List<KeyedItem> right) {}
+public record PairEvidence(String leftId, String rightId, int weight) {}
+public record WeightedMatchRequest(List<String> leftIds, List<String> rightIds,
+                                   List<PairEvidence> evidence) {}
+public record MatchedPair(String leftId, String rightId) {}
+public record Correspondences(List<MatchedPair> pairs, List<String> unmatchedLeft,
+                              List<String> unmatchedRight) {}
+public record WeightedMatch(Correspondences matches, long totalWeight) {}
 ~~~
 
-| ID | Input → output | Initial implementation |
-|---|---|---|
-| match.keys | MatchKeysRequest → Correspondences | Standalone; group exact keys in each collection; pair keys that occur exactly once on both sides. |
-| match.weighted | WeightedMatchRequest → WeightedMatch | Standalone; maximum-total-weight bipartite matching over explicitly supplied eligible edges. |
+| ID | Input → output | Direct input key | Initial implementation |
+|---|---|---|---|
+| `match.keys` | `MatchKeysRequest → Correspondences` | `MatchKeysRequest.v1` | Standalone; group exact keys in each collection; pair keys that occur exactly once on both sides. |
+| `match.weighted` | `WeightedMatchRequest → WeightedMatch` | `WeightedMatchRequest.v1` | Standalone; maximum-total-weight bipartite matching over explicitly supplied eligible edges. |
 
 Exact keys must be nonblank; use exact String equality, no normalization or fuzzy equality. Callers may normalize explicitly. Repeated keys on either side remain unmatched on both sides for that key, not arbitrary occurrence pairing. Group by key in maps, iterate left input order. Expected O(n+m) map work. Empty collection yields empty pairs and all members of the other side unmatched.
 
@@ -132,18 +132,18 @@ Conflicting fixture: left A,B; right X,Y; A-X=9, A-Y=8, B-X=8, B-Y omitted. Gree
 Allocate all supplied indivisible items to eligible destinations subject to one shared scalar capacity per destination. Demands and capacities are exact integers in a common caller-defined unit. No objective to minimize costs, balance loads, maximize fulfilled items or solve arbitrary constraints. A successful result is a complete feasible witness, not a preference ranking. A caller needing multiple resource dimensions or fractional assignment has a different contract.
 
 ~~~java
-record AllocationItem(String id, long demand, List<String> eligibleDestinations) {}
-record AllocationDestination(String id, long capacity) {}
-record AllocationRequest(List<AllocationItem> items,
-                         List<AllocationDestination> destinations,
-                         long maxNodes, long maxMillis) {}
-record Placement(String itemId, String destinationId) {}
-enum AllocationStatus { FEASIBLE, INFEASIBLE, NODE_LIMIT, TIME_LIMIT }
-record AllocationResult(AllocationStatus status, List<Placement> placements,
-                        long visitedNodes) {}
+public record AllocationItem(String id, long demand, List<String> eligibleDestinations) {}
+public record AllocationDestination(String id, long capacity) {}
+public record AllocationRequest(List<AllocationItem> items,
+                                List<AllocationDestination> destinations,
+                                long maxNodes, long maxMillis) {}
+public record Placement(String itemId, String destinationId) {}
+public enum AllocationStatus { FEASIBLE, INFEASIBLE, NODE_LIMIT, TIME_LIMIT }
+public record AllocationResult(AllocationStatus status, List<Placement> placements,
+                               long visitedNodes) {}
 ~~~
 
-Register allocate.feasible.search as standalone Operation<AllocationRequest,AllocationResult>. Demands strictly positive, capacities nonnegative, unique IDs per side, eligible IDs known and nonduplicated within each item; empty eligibility is valid evidence of infeasibility. Empty items are feasible with an empty witness, including no destinations. Positive budgets required. Unknown IDs, negative capacity, malformed data or resource failure throw; infeasibility is not exception. NODE_LIMIT/TIME_LIMIT mean search stopped without a witness and without a proof of infeasibility, never an approximate infeasible result. Non-FEASIBLE outcomes carry empty placements. Return feasible placements in original item order. The caller owns any later file moves or other effects; this Operation applies none.
+Register `allocate.feasible.search` (`AllocationRequest.v1`) as standalone `Operation<AllocationRequest, AllocationResult>`. Demands strictly positive, capacities nonnegative, unique IDs per side, eligible IDs known and nonduplicated within each item; empty eligibility is valid evidence of infeasibility. Empty items are feasible with an empty witness, including no destinations. Positive budgets required. Unknown IDs, negative capacity, malformed data or resource failure throw; infeasibility is not exception. `NODE_LIMIT`/`TIME_LIMIT` mean search stopped without a witness and without a proof of infeasibility, never an approximate infeasible result. Non-`FEASIBLE` outcomes carry empty placements. Return feasible placements in original item order. The caller owns any later file moves or other effects; this Operation applies none.
 
 Initial direct Java depth-first backtracking, using an explicit stack and a remaining-capacity array, per-item eligible index list and current placement array:
 
@@ -159,23 +159,30 @@ Example: destinations X=5,Y=4, items a=4,b=3,c=2, all eligible for both. The fir
 
 ## 6. Direct invocation and configuration
 
-All registered contracts are reifiable record classes or ClassifyExamples.class, compatible with the existing lookup design. Expose actual inputs and outputs via operation descriptors and arguments.input conversion; nested callers pass Java values. Use record field names, JSON arrays for lists, objects for maps with String keys, exact integer numbers for counts/weights/demands/budgets (lossless parse to long/int, no double intermediary), enums as names, Optional.empty as null. BigDecimal values use explicit plain decimal strings to preserve decimal precision through IPC and retained JSON; this is a contract-specific conversion, not a universal numeric representation. For classification and matching results the returned label/ID is the exact input label/ID. Required fields must be present; no arbitrary class instantiation. Existing IPC payload checks apply. Direct sample JSON (outer request envelope omitted):
+All registered contracts are reifiable record classes or `ClassifyExamples.class`. Direct decoders require exact JSON object keys (no unknown properties) and all fields present, arrays for lists, objects for `Map<String, Long>`, lossless exact integer parsing for counts/weights/demands/budgets (no `double` intermediary), enum constant names, and `null` for `Optional.empty()`. `BigDecimal` values use plain decimal strings (`toPlainString()`) to preserve scale through IPC and retained JSON, checked against `decimal-limits` before `BigDecimal` allocation. Complete observations carry their designated `<Type>.v1` key (`Classification.v1`, `NbModel.v1`, `Estimate.v1`, `MeanState.v1`, `Correspondences.v1`, `WeightedMatch.v1`, `AllocationResult.v1`); in particular, a complete `MeanState` returned by `estimate.mean.update` carries `directInputKey: "MeanState.v1"` and can be reused directly in `estimate.mean.prepared`. Direct sample JSON:
 
-| Operation | Input | Result |
-|---|---|---|
-| classify.examples.nearest / nb | {"text":"invoice","examples":[{"label":"invoice","text":"invoice invoice"},{"label":"meeting","text":"meeting meeting"}]} | {"label":"invoice"} |
-| classify.nb.fit | {"examples":[{"label":"invoice","text":"invoice invoice"}]} | {"profile":"nb-multinomial-lexical-v1","labels":[{"label":"invoice","documentCount":1,"termCounts":{"invoice":2}}]} |
-| classify.nb.fitted | {"text":"invoice","model":{"profile":"nb-multinomial-lexical-v1","labels":[{"label":"invoice","documentCount":1,"termCounts":{"invoice":2}}]}} | {"label":"invoice"} |
-| estimate.mean / median | {"values":["10","12","8"]} | {"value":"10","count":3} |
-| estimate.mean.update | {"previous":{"count":3,"sum":"30"},"added":["20"]} | {"count":4,"sum":"50"} |
-| estimate.mean.prepared | {"count":4,"sum":"50"} | {"value":"12.5","count":4} |
-| match.keys | {"left":[{"id":"a","key":"k"}],"right":[{"id":"x","key":"k"}]} | {"pairs":[{"leftId":"a","rightId":"x"}],"unmatchedLeft":[],"unmatchedRight":[]} |
-| match.weighted | {"leftIds":["A","B"],"rightIds":["X","Y"],"evidence":[{"leftId":"A","rightId":"X","weight":9},{"leftId":"A","rightId":"Y","weight":8},{"leftId":"B","rightId":"X","weight":8}]} | {"matches":{"pairs":[{"leftId":"A","rightId":"Y"},{"leftId":"B","rightId":"X"}],"unmatchedLeft":[],"unmatchedRight":[]},"totalWeight":16} |
-| allocate.feasible.search | {"items":[{"id":"a","demand":2,"eligibleDestinations":["x"]}],"destinations":[{"id":"x","capacity":2}],"maxNodes":10,"maxMillis":1000} | {"status":"FEASIBLE","placements":[{"itemId":"a","destinationId":"x"}],"visitedNodes":2} (assuming budget not elapsed) |
+| Operation | Direct key | Input | Observed exit |
+|---|---|---|---|
+| `classify.examples.nearest` / `nb` | `ClassifyExamplesRequest.v1` | `{"text":"invoice","examples":[{"label":"invoice","text":"invoice invoice"},{"label":"meeting","text":"meeting meeting"}]}` | `{"label":"invoice"}` |
+| `classify.nb.fit` | `FitNbRequest.v1` | `{"examples":[{"label":"invoice","text":"invoice invoice"}]}` | `{"profile":"nb-multinomial-lexical-v1","labels":[{"label":"invoice","documentCount":1,"termCounts":{"invoice":2}}]}` |
+| `classify.nb.fitted` | `ClassifyNbRequest.v1` | `{"text":"invoice","model":{"profile":"nb-multinomial-lexical-v1","labels":[{"label":"invoice","documentCount":1,"termCounts":{"invoice":2}}]}}` | `{"label":"invoice"}` |
+| `estimate.mean` / `median` | `Observations.v1` | `{"values":["10","12","8"]}` | `{"value":"10","count":3}` |
+| `estimate.mean.update` | `UpdateMeanRequest.v1` | `{"previous":{"count":3,"sum":"30"},"added":["20"]}` | `{"count":4,"sum":"50"}` (`MeanState.v1`) |
+| `estimate.mean.prepared` | `MeanState.v1` | `{"count":4,"sum":"50"}` | `{"value":"12.5","count":4}` |
+| `match.keys` | `MatchKeysRequest.v1` | `{"left":[{"id":"a","key":"k"}],"right":[{"id":"x","key":"k"}]}` | `{"pairs":[{"leftId":"a","rightId":"x"}],"unmatchedLeft":[],"unmatchedRight":[]}` |
+| `match.weighted` | `WeightedMatchRequest.v1` | `{"leftIds":["A","B"],"rightIds":["X","Y"],"evidence":[{"leftId":"A","rightId":"X","weight":9},{"leftId":"A","rightId":"Y","weight":8},{"leftId":"B","rightId":"X","weight":8}]}` | `{"matches":{"pairs":[{"leftId":"A","rightId":"Y"},{"leftId":"B","rightId":"X"}],"unmatchedLeft":[],"unmatchedRight":[]},"totalWeight":16}` |
+| `allocate.feasible.search` | `AllocationRequest.v1` | `{"items":[{"id":"a","demand":2,"eligibleDestinations":["x"]}],"destinations":[{"id":"x","capacity":2}],"maxNodes":10,"maxMillis":1000}` | `{"status":"FEASIBLE","placements":[{"itemId":"a","destinationId":"x"}],"visitedNodes":2}` |
 
-Use ordinary owner-editable per-implementation settings in the existing application-data directory (JSON or existing settings codec), read/validate at startup/reload; no configuration framework. Classifier thresholds are algorithm-specific, decimal and graph limits and allocation ceilings are resource controls. Classifier settings invalid or dependency absent leaves corresponding implementation unavailable or throws on invocation as appropriate to the existing callable design; do not silently substitute. Apart from JGraphT, everything uses java.base and the application's existing JSON support. CPU-only, platform-independent Java algorithms, no model weights, OS-specific API, native runtime or persistent worker thread. Verify Java 25 packaged Windows first; other platforms are not verified merely by this choice. Classifier sample/model sizes and observation payloads remain bounded by available resources; avoid preloading all retained artifacts. Process sequentially on the calling CPU task, using ordinary existing execution facilities.
+This group owns five startup-effective (`requiresRestart: true`) settings pages under [APPLICATION-TECHNICAL](../APPLICATION-TECHNICAL.md#settings-and-preferences):
+- `classify.examples.nearest`: `{"minimum":0.0,"margin":0.0}` (both finite in `[0,1]`).
+- `classify.examples.nb`: `{"minimumLogLead":0.0}` (finite `>= 0.0`), shared by both `classify.examples.nb` and `classify.nb.fitted`.
+- `decimal-limits`: `{"maxPrecision":1024,"maxAbsScale":1024}` (positive integers), shared by all four `estimate.*` Operations.
+- `matching-limits`: `{"maxVertices":512,"maxEdges":16384}` (positive integers), owned by `match.weighted`.
+- `allocation-limits`: `{"maxItems":256,"maxDestinations":128,"maxEdges":32768,"maxNodes":1000000,"maxMillis":10000}` (positive integers/longs), owned by `allocate.feasible.search`.
 
-Observe actual input/result values including the fitted profile/counts, state and pair IDs, allocation status/visited count, and elapsed time under the existing call observer. For large model/example/graph payloads use the existing honestly labelled partial observation path if transport limits require it; do not silently truncate the Java input/result, pretend a partial model is reusable, or introduce object handles. All Operations here are pure with respect to external state; explicit file retention in a Routine is separate observed functionality. Reopening stored artifacts does not create cross-execution call links.
+Invalid submitted settings are rejected with `INVALID_SETTINGS` before writing (`APPLICATION-TECHNICAL` §3.3); malformed external JSON leaves the saved bytes intact and reports a problem. Apart from `org.jgrapht:jgrapht-core:1.5.3` (and its transitive `org.jheaps:jheaps:0.14` and `org.apfloat:apfloat:1.14.0`), everything uses `java.base` and the application's JSON codec. CPU-only, platform-independent Java algorithms, no model weights, OS-specific API, native runtime or persistent worker thread. Process sequentially on the calling CPU task.
+
+Observe actual input/result values including fitted profile/counts, state and pair IDs, allocation status/visited count, and elapsed time under the existing call observer. For large model/example/graph payloads use `fidelity: "partial"` without `directInputKey` when exceeding the single-detail frame budget; never silently truncate the Java input/result or pretend a partial `NbModel` is reusable. All Operations here are pure with respect to external state; explicit file retention in a Routine is separate observed functionality.
 
 ## 7. Representative Routine compositions
 
@@ -224,9 +231,9 @@ The following are planned tests, not executed results. Small numerical/algorithm
 
 The Windows proof resolved and exercised JGraphT 1.5.3 against an independent oracle. The JDK arithmetic, retained-model and bounded allocation fixtures above remain implementation verification.
 
-## 9. Integration decisions
+## 9. Cross-contract boundaries
 
-- Use semantic-selection lexical normalization/token boundaries unchanged; counts and token sets are distinct representations. Reconcile helper visibility and names, not a universal text representation. No encoder-specific model dependency added; future compatible encoder classification can reuse that group's profile and role checks.
-- Align caller-scoped IDs with semantic selection and explicit Path/page mappings with files/documents; pair evidence is quantized caller policy, not a global Score conversion or source identity. Classification labels are distinct from selection candidate IDs.
-- Confirm record/Optional/BigDecimal/long JSON conversion and observation support in the existing registration mechanism; decimal strings are explicit for these contracts only. Retained artifacts are ordinary caller-owned JSON and require no shared storage schema. Shared Java types should be reconciled in the existing callable API; all other records are group-specific.
-- Integrate JGraphT candidate version and transitive dependencies once, with license notices and bounded adapter verification. All other selected implementations use the JDK. Initial thresholds, limits, numerical precision, exact-key ambiguity semantics, matching objective and scalar indivisible allocation are scoped design choices for engineer acceptance; they establish no new requirement on other groups.
+- **Shared lexical tokenization:** `classify.examples.nearest`, `classify.examples.nb`, `classify.nb.fit` and `classify.nb.fitted` share the internal NFC + `Locale.ROOT` lower-case + Unicode letter/mark/digit run tokenizer with [semantic-selection.md](semantic-selection.md); token sets (`SparseText`) and per-label occurrence maps (`NbModel`) remain distinct types in their owning packages.
+- **Caller-scoped IDs and labels:** classification labels (`Classification.label`) are exact strings from supplied examples, distinct from selection/matching candidate IDs; callers map matched or allocated IDs back to `SourceRef`, `FileInfo` or `VolumeObservation` values ([files-documents.md](files-documents.md), [computer-interaction.md](computer-interaction.md)) in ordinary Java.
+- **Direct and observed codecs:** `escoria.callable.learning` owns the public types and `<Type>.v1` codecs above, using plain decimal strings for `BigDecimal` fields and lossless integer parsing for `long`/`int` fields; retained `NbModel` and `MeanState` files are ordinary caller-managed JSON.
+- **Dependencies:** `org.jgrapht:jgrapht-core:1.5.3` (`jheaps:0.14`, `apfloat:1.14.0`) was verified against 514 matching oracles in the `#38` Windows proof; classifiers, exact decimal estimation and bounded allocation require implementation verification on the packaged Windows runtime.

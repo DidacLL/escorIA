@@ -1,28 +1,28 @@
-# Semantic selection — initial Operation design
+# Semantic selection — Stage 1 Operation specification
 
 The linked Java runtime ran the pinned E5 export and tokenizer. Six reference inputs matched the Python tokenizer IDs, and the minimum cosine to the official float export was 0.99484. [Windows proof](../../../.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
 
-Issue [#41](https://github.com/DidacLL/escorIA/issues/41), Plan [#38](https://github.com/DidacLL/escorIA/pull/38). Implementation design for integration, not implemented functionality. Basis: [initial repertoire](../INITIAL-REPERTOIRE.md), [callable design](../CALLABLES-TECHNICAL.md), [application design](../APPLICATION-TECHNICAL.md), [technology](../TECHNOLOGY.md#11-final-technology-selection--accepted).
+Scope: [initial repertoire](../INITIAL-REPERTOIRE.md), [callable design](../CALLABLES-TECHNICAL.md), [application design](../APPLICATION-TECHNICAL.md), [technology](../TECHNOLOGY.md#11-final-technology-selection--accepted). Public types below belong to package `escoria.callable.semantic` on the shared callable API classpath. This specifies Stage 1 contracts for implementation, not already implemented runtime code.
 
 ## Callable values and semantics
 
-Java 25 declarations (java.util imports; each exposed type in its own file):
+Public Java 25 declarations in `escoria.callable.semantic` (`java.util` and `escoria.callable.OperationCall` imports; each public type in its own file):
 
 ~~~java
-record TextPair(String left, String right) {}
-record TextInput(String text) {}
-record TextCandidate(String id, String text, List<String> aliases) {}
-record SelectionRequest(String query, List<TextCandidate> candidates) {}
-record RetrievalRequest(String query, List<TextCandidate> collection, int limit) {}
-record Score(String measure, double value) {}
-record ScoredId(String id, Score score) {}
-record RankedResult(List<ScoredId> items) {}
-record RetrievedResult(List<ScoredId> hits) {}
-record ChoiceResult(Optional<String> selectedId) {}
+public record TextPair(String left, String right) {}
+public record TextInput(String text) {}
+public record TextCandidate(String id, String text, List<String> aliases) {}
+public record SelectionRequest(String query, List<TextCandidate> candidates) {}
+public record RetrievalRequest(String query, List<TextCandidate> collection, int limit) {}
+public record Score(String measure, double value) {}
+public record ScoredId(String id, Score score) {}
+public record RankedResult(List<ScoredId> items) {}
+public record RetrievedResult(List<ScoredId> hits) {}
+public record ChoiceResult(Optional<String> selectedId) {}
 
-interface RankText extends OperationCall<SelectionRequest, RankedResult> {}
-interface RetrieveText extends OperationCall<RetrievalRequest, RetrievedResult> {}
-interface ChooseText extends OperationCall<SelectionRequest, ChoiceResult> {}
+public interface RankText extends OperationCall<SelectionRequest, RankedResult> {}
+public interface RetrieveText extends OperationCall<RetrievalRequest, RetrievedResult> {}
+public interface ChooseText extends OperationCall<SelectionRequest, ChoiceResult> {}
 ~~~
 
 Public records/interfaces in the callable API; built-ins extend Operation<I,O> and implement the indicated family, if any. Standalone contracts use the existing typed lookup overload. Candidate IDs are opaque caller-assigned strings, unique within a supplied collection; no global identity service. A decimal index can be an ID. Duplicate descriptions/aliases are valid and do not collapse candidate identity. The caller retains the original objects and maps IDs back to them. All fields are non-null, lists/maps contain no nulls, IDs and queries are nonblank, candidate text is nonblank, aliases are nonblank (list may be empty). Immutable collection snapshots and defensive array copies prevent later mutation changing observed values.
@@ -49,16 +49,16 @@ Lexical normalization: Unicode NFC, lower-case Locale.ROOT, NFC again, strip bou
 ## Represent text
 
 ~~~java
-record SparseText(String profile, String textSha256, List<String> terms) {}
-enum E5Role { QUERY, PASSAGE }
-record EncodeTextRequest(String text, E5Role role) {}
-record DenseText(String profile, String textSha256, E5Role role, float[] values) {}
+public record SparseText(String profile, String textSha256, List<String> terms) {}
+public enum E5Role { QUERY, PASSAGE }
+public record EncodeTextRequest(String text, E5Role role) {}
+public record DenseText(String profile, String textSha256, E5Role role, float[] values) {}
 ~~~
 
-| ID | Input → output | Initial implementation |
-|---|---|---|
-| represent.lexical | TextInput → SparseText | Sorted distinct tokens, a binary sparse vector with implicit value 1 for every term; profile lexical-set-v1. Empty input yields empty terms. |
-| represent.e5 | EncodeTextRequest → DenseText | 384-dimensional finite, L2-normalized float32 vector; encoder/profile/role defined below. Blank or overlength text rejected. |
+| ID | Input → output | Direct input key | Initial implementation |
+|---|---|---|---|
+| `represent.lexical` | `TextInput → SparseText` | `TextInput.v1` | Sorted distinct tokens, a binary sparse vector with implicit value 1 for every term; profile `lexical-set-v1`. Empty input yields empty terms. |
+| `represent.e5` | `EncodeTextRequest → DenseText` | `EncodeTextRequest.v1` | 384-dimensional finite, L2-normalized float32 vector; encoder/profile/role defined below. Blank or overlength text rejected. |
 
 Standalone contracts: representation spaces are not interchangeable. textSha256 is the SHA-256 hex of the exact source's UTF-8 bytes, not its source identity. Use strict UTF-8 encoding (reject malformed surrogate sequences). Validate hash format and recompute where source text is available. Sparse terms sorted, distinct and valid under the token policy; dense arrays copied on construction/access, 384 finite components and nonzero norm within 1e-4 of unity. Do not equate array reference equality with vector equality.
 
@@ -70,104 +70,104 @@ Initial proof artifact: [Xenova/multilingual-e5-small revision 761b726](https://
 
 Use CPU Maven artifact com.microsoft.onnxruntime:onnxruntime (MIT) and ai.djl.huggingface:tokenizers (Apache-2.0 plus native tokenizer dependencies). Initial proof versions 1.22.0 and 0.34.0 respectively; pin verified versions and native binaries after integration/license checks. No Python, GPU, DJL inference engine or hosted API is needed by the installed encoder. Sources: [ORT Java](https://onnxruntime.ai/docs/get-started/with-java.html), [DJL tokenizer](https://docs.djl.ai/master/extensions/tokenizers/index.html), [tokenizer Java API](https://github.com/deepjavalibrary/djl/blob/master/extensions/tokenizers/src/main/java/ai/djl/huggingface/tokenizers/HuggingFaceTokenizer.java).
 
-1. Load matching local tokenizer.json via HuggingFaceTokenizer.newInstance(Path). Prefix the original text with the literal English "query: " or "passage: " according to role, even for non-English text. Add special tokens. Disable truncation or detect overflow; reject >512 encoded tokens including prefix/special tokens, so callers can split text explicitly and retain passage IDs. Do not apply lexical normalization to model input.
-2. Open one CPU OrtSession. Inspect graph input/output names, element types and shapes. Expected inputs int64 input_ids, attention_mask and token_type_ids if required; use corresponding Encoding arrays, not invented segment IDs. Expected float last_hidden_state [1, sequence, 384]. Sum only mask=1 vectors, divide by mask count, then L2-normalize. Reject invalid graph/output/zero norm; establish tokenization/pooling parity with upstream reference before enabling. Close tensors/results with try-with-resources and close session/tokenizer on controlled reload or core shutdown.
-3. Share one lazily initialized encoder helper among semantic Operations. Process one text at a time initially; serialize model inference to avoid concurrent heavy native work. Explicit intra-op threads (initial 2, editable), inter-op threads 1, sequential execution, disable idle spinning where supported ([ORT threading](https://onnxruntime.ai/docs/performance/tune-performance/threading.html)). Unrelated work can proceed through existing core execution facilities. No inference service or general model manager. Measure native/resident footprint and post-call idle behavior.
-4. Dense profile identifies actual model and tokenizer hashes and prefix/pooling/normalization/encoding policy version, e.g. e5-small:<model-sha256>:<tokenizer-sha256>:masked-mean-l2-v1. QUERY/QUERY for symmetric comparisons or example features, QUERY/PASSAGE for asymmetric relevance. Only matching profiles with appropriate roles can be scored together. Changing model, tokenizer, quantization or encoding policy requires re-encoding affected data; do not assume alternate native runtimes are numerically identical.
+1. Load matching local `tokenizer.json` via `HuggingFaceTokenizer.builder().optTokenizerPath(tokenizerPath).optTruncation(false).optPadding(false).optAddSpecialTokens(true).build()` (`optTruncation(false)` is required because `tokenizer.json` otherwise silently truncates at 512 tokens). Prefix the original text with the literal English `"query: "` or `"passage: "` according to role, even for non-English text. Reject `>512` encoded tokens including prefix/special tokens so callers can split text explicitly and retain passage IDs. Do not apply lexical normalization to model input.
+2. Open one CPU `OrtSession` with `setIntraOpNumThreads(threads)`, `setInterOpNumThreads(1)` and `addConfigEntry("session.intra_op.allow_spinning", "0")`. Inspect graph input/output names, element types and shapes. Expected inputs int64 `input_ids`, `attention_mask` and `token_type_ids` if required; use corresponding `Encoding` arrays, not invented segment IDs. Expected float `last_hidden_state` `[1, sequence, 384]`. Sum only `mask=1` vectors, divide by mask count, then L2-normalize. Reject invalid graph/output/zero norm; establish tokenization/pooling parity with upstream reference before enabling. Close tensors/results with try-with-resources and close session/tokenizer on controlled reload or core shutdown.
+3. Share one lazily initialized encoder helper among semantic Operations. Process one text at a time initially; serialize model inference to avoid concurrent heavy native work. Explicit intra-op threads (initial 2, editable), inter-op threads 1, sequential execution, idle spinning disabled ([ORT threading](https://onnxruntime.ai/docs/performance/tune-performance/threading.html)). Unrelated work can proceed through existing core execution facilities. No inference service or general model manager. Measure native/resident footprint and post-call idle behavior.
+4. Dense profile identifies actual model and tokenizer hashes and prefix/pooling/normalization/encoding policy version, e.g. `e5-small:<model-sha256>:<tokenizer-sha256>:masked-mean-l2-v1`. `QUERY`/`QUERY` for symmetric comparisons or example features, `QUERY`/`PASSAGE` for asymmetric relevance. Only matching profiles with appropriate roles can be scored together. Changing model, tokenizer, quantization or encoding policy requires re-encoding affected data; do not assume alternate native runtimes are numerically identical.
 
-Owner-editable settings: model directory, explicit enablement, positive thread count; read at startup/reload. Keep verified artifact hashes and upstream licenses/notices. Package matching CPU tokenizer native binary/cache explicitly; DJL can otherwise download native libraries automatically. Verify fully offline operation and supported OS/CPU binaries (Windows x64 first, separately verify other platforms). Missing weights/native library leave encoder-dependent Operations unavailable, not the JDK baseline. Failures after lookup throw; no automatic downloads or algorithm substitution. No need to keep an optional model loaded before use.
+Settings page `encoder.e5` ([APPLICATION-TECHNICAL](../APPLICATION-TECHNICAL.md#settings-and-preferences), `requiresRestart: true`): `{enabled, modelDirectory, threads}`, defaulting when absent to `{"enabled":false,"modelDirectory":null,"threads":2}`; verified `profile` and SHA-256 digests are read-only status fields. When `enabled` is `false`, `modelDirectory` may be `null` (`APPLICATION-TECHNICAL` §3.3); when `enabled` is `true`, `modelDirectory` must be an existing directory containing verified `model_quantized.onnx` and `tokenizer.json`, and `threads` must be a positive integer. Set `ai.djl.offline=true` and extract `tokenizers-0.34.0`'s embedded `native/lib/win-x86_64/cpu/` binaries into a dedicated directory separate from Vosk's MinGW DLLs, unifying JNA on `net.java.dev.jna:jna:5.17.0`. When `encoder.e5` is disabled or fails startup verification, `compare.e5`, `represent.e5`, `retrieve.e5`, `rank.e5` and `choose.ranked.e5` remain in `operation.list` with `available: false` and `unavailableReason`, while the JDK baseline and `retrieve.prepared.e5` stay `available: true`. Failures after lookup throw; no automatic downloads or algorithm substitution. No need to keep an optional model loaded before use.
 
 ## Retrieve and rank
 
-| ID | Family | Calculation |
-|---|---|---|
-| retrieve.lexical / rank.lexical | RetrieveText / RankText | Token-set Jaccard, empty token set on either side scores 0 for relevance. Measure lexical-relevance-jaccard-v1. |
-| retrieve.e5 / rank.e5 | RetrieveText / RankText | Encode query as QUERY, candidates as PASSAGE, normalized dot product in double precision (cosine, [-1,1] up to rounding). Measure e5-qp-cosine:<profile>. |
+| ID | Family | Direct input key | Calculation |
+|---|---|---|---|
+| `retrieve.lexical` / `rank.lexical` | `RetrieveText` / `RankText` | `RetrievalRequest.v1` / `SelectionRequest.v1` | Token-set Jaccard, empty token set on either side scores 0 for relevance. Measure `lexical-relevance-jaccard-v1`. |
+| `retrieve.e5` / `rank.e5` | `RetrieveText` / `RankText` | `RetrievalRequest.v1` / `SelectionRequest.v1` | Encode query as `QUERY`, candidates as `PASSAGE`, normalized dot product in double precision (cosine, `[-1,1]` up to rounding). Measure `e5-qp-cosine:<profile>`. |
 
-Scan supplied alternatives; sort descending stably; retrieve returns first min(limit,n) including low/zero scores, not a relevance guarantee. No universal cutoff or mixing of scores. E5 length limit is an explicit implementation limitation/failure, discoverable in its description. Blank candidate/query rejected consistently across raw family members. The lexical score's empty-set handling and E5's asymmetric objective differ from corresponding comparison measures. The E5 model card notes concentration of cosine scores; absolute values are not calibrated confidence.
+Scan supplied alternatives; sort descending stably; retrieve returns first `min(limit,n)` including low/zero scores, not a relevance guarantee. No universal cutoff or mixing of scores. E5 length limit is an explicit implementation limitation/failure, discoverable in its description. Blank candidate/query rejected consistently across raw family members. The lexical score's empty-set handling and E5's asymmetric objective differ from corresponding comparison measures. The E5 model card notes concentration of cosine scores; absolute values are not calibrated confidence.
 
 ### Prepared retrieval
 
 ~~~java
-record PreparedCandidate<V>(String id, V representation) {}
-record SparseRetrievalRequest(SparseText query,
+public record PreparedCandidate<V>(String id, V representation) {}
+public record SparseRetrievalRequest(SparseText query,
     List<PreparedCandidate<SparseText>> collection, int limit) {}
-record DenseRetrievalRequest(DenseText query,
+public record DenseRetrievalRequest(DenseText query,
     List<PreparedCandidate<DenseText>> collection, int limit) {}
 ~~~
 
-- retrieve.prepared.lexical: SparseRetrievalRequest → RetrievedResult; validate lexical-set-v1 and matching profiles, use same lexical relevance score as raw lexical retrieval.
-- retrieve.prepared.e5: DenseRetrievalRequest → RetrievedResult; validate matching recognized E5 profile, query role QUERY and candidate role PASSAGE, compute the same dot product as raw retrieval for the same vectors. Prepared scoring requires no loaded model/native dependency; earlier results can remain useful offline. Accept matching older profiles with the same supported encoding/metric semantics and label the actual profile, not whichever model is installed.
-- Both standalone; their concrete request records avoid erased generic class-token lookup. Validate supplied IDs/shapes/profiles even for zero limit; scan and return the same bounded stable ordering. Relevance computation remains separate from the source-text association.
+- `retrieve.prepared.lexical` (`SparseRetrievalRequest.v1`): `SparseRetrievalRequest → RetrievedResult`; validate `lexical-set-v1` and matching profiles, use same lexical relevance score as raw lexical retrieval.
+- `retrieve.prepared.e5` (`DenseRetrievalRequest.v1`): `DenseRetrievalRequest → RetrievedResult`; validate matching recognized E5 profile, query role `QUERY` and candidate role `PASSAGE`, compute the same dot product as raw retrieval for the same vectors. Prepared scoring requires no loaded model/native dependency; `retrieve.prepared.e5` stays `available: true` even when `encoder.e5` is disabled. Accept matching older profiles with the same supported encoding/metric semantics and label the actual profile, not whichever model is installed.
+- Both standalone; their concrete request records avoid erased generic class-token lookup (`PreparedCandidate<V>` itself has no unparameterized standalone direct decoder). Validate supplied IDs/shapes/profiles even for zero limit; scan and return the same bounded stable ordering. Relevance computation remains separate from the source-text association.
 
-Caller retains ordinary JSON/JSONL rows containing original ID, source identity (e.g. Path and page number), exact source text hash and representation. Producer chooses passage boundaries/IDs; consumer maps results back to source metadata/text. Compare stored hash to current source text and replace affected rows explicitly when needed. No semantic store, automatic invalidation or index subsystem. Simple lexical and O(n*d) dense scans are sufficient initial methods; bounded heap or index only if repeated-search evidence justifies it. 10,000 dense vectors contain 15,360,000 bytes (~14.65 MiB) of raw floats; Java overhead, JSON, IDs, sorting and model memory are additional. Prepared passages avoid n model evaluations per later query, not query encoding unless it was also retained.
+Caller retains ordinary JSON/JSONL rows containing original ID, source identity (e.g. `SourceRef` path and page number), exact source text hash and representation. Producer chooses passage boundaries/IDs; consumer maps results back to source metadata/text. Compare stored hash to current source text and replace affected rows explicitly when needed. No semantic store, automatic invalidation or index subsystem. Simple lexical and `O(n*d)` dense scans are sufficient initial methods; bounded heap or index only if repeated-search evidence justifies it. 10,000 dense vectors contain 15,360,000 bytes (~14.65 MiB) of raw floats; Java overhead, JSON, IDs, sorting and model memory are additional. Prepared passages avoid `n` model evaluations per later query, not query encoding unless it was also retained.
 
 ## Choose
 
-The three referent choosers implement ChooseText. Return one original candidate ID or Optional.empty(), never generated text.
+The three referent choosers implement `ChooseText` and share `SelectionRequest.v1`. Return one original candidate ID or `Optional.empty()`, never generated text.
 
-- choose.alias: normalize query, candidate text and supplied aliases using lexical normalization, compare complete normalized strings. Exactly one distinct matching candidate resolves; no matches or multiple matching IDs yield empty. Repeated matching aliases of the same ID count once. Aliases are caller-supplied information, not a global learned dictionary.
-- choose.ranked.lexical: first apply exact-alias logic; if multiple exact matches, return empty. If none, call rank.lexical and apply an explicit policy: top score >= configured minimum and lead over runner-up >= configured positive margin. With only one candidate, minimum applies and lead is unnecessary. No candidate, tie or policy failure yields empty. Use ordinary observed nested rank call for a chooser Routine.
-- choose.ranked.e5: same logic with rank.e5, separately configured minimum/margin tied to its exact profile and score measure. Enable only with verified encoder and explicit policy. No lexical cutoff reused as a semantic cutoff, no hidden fallback.
+- `choose.alias`: available out of the box without configuration. Normalize query, candidate text and supplied aliases using lexical normalization, compare complete normalized strings. Exactly one distinct matching candidate resolves; no matches or multiple matching IDs yield empty. Repeated matching aliases of the same ID count once. Aliases are caller-supplied information, not a global learned dictionary.
+- `choose.ranked.lexical`: built-in `Routine<SelectionRequest, ChoiceResult>` implementing `ChooseText`. First apply exact-alias logic; if multiple exact matches, return empty. If none, invoke `operations().require("rank.lexical", RankText.class)` (recorded as an observed nested call) and apply its configured policy: top score `>= minimum` and lead over runner-up `>= lead`. With only one candidate, `minimum` applies and `lead` is unnecessary. No candidate, tie or policy failure yields empty.
+- `choose.ranked.e5`: built-in `Routine<SelectionRequest, ChoiceResult>` implementing `ChooseText`, invoking `operations().require("rank.e5", RankText.class)` with its separately configured `minimum`/`lead` bound to the active E5 `profile` and score measure. No lexical cutoff reused as a semantic cutoff, no hidden fallback.
 
-Editable policy per ranked implementation: expected measure/profile, finite minimum and positive finite lead (lexical minimum in (0,1], E5 minimum in [-1,1], lead no larger than score span). Check returned measure before using numeric thresholds, fail on mismatch. No universal default threshold: alias chooser works unconfigured, ranked alternatives require a supplied policy. Example lexical min 0.5/lead 0.2 is a test fixture, not a calibrated default. Tune against representative cases with absent referents and ambiguities; evaluate false selections and resolved coverage on held-out examples. Exact-match uniqueness and thresholds are heuristics, not correctness certification. A Routine may implement its own composition at the same choice boundary. For a decision such as “choose the train departing before 09:00”, comparing the instruction with the names of trains does not evaluate their departure times. A Routine with structured times can compare them directly and return the ID of the sole eligible train or no selection. For criteria expressed in prose, the following bounded alternative uses the existing text-generation adapter.
+Settings pages `choose.ranked.lexical` and `choose.ranked.e5` ([APPLICATION-TECHNICAL](../APPLICATION-TECHNICAL.md#settings-and-preferences), `requiresRestart: true`): initial value when unconfigured is `null`. When a ranked chooser's policy is `null`, its registration appears in `operation.list` with `available: false` and `unavailableReason` (`choose.alias` is then the sole available built-in `ChooseText` implementation on a fresh installation). A configured `choose.ranked.lexical` policy has `{measure:"lexical-relevance-jaccard-v1", minimum, lead}` with finite `minimum` in `(0,1]` and `lead` in `(0,1]`. A configured `choose.ranked.e5` policy has `{measure:"e5-qp-cosine:<profile>", profile, minimum, lead}` with finite `minimum` in `[-1,1]` and `lead` in `(0,2]`, and additionally requires `encoder.e5` active with matching `profile`. Check returned `Score.measure` before applying numeric thresholds and fail on mismatch. Example lexical `minimum: 0.5, lead: 0.2` is a test fixture, not a calibrated default. Tune against representative cases with absent referents and ambiguities; evaluate false selections and resolved coverage on held-out examples. Exact-match uniqueness and thresholds are heuristics, not correctness certification. A Routine may implement its own composition at the same choice boundary. For a decision such as “choose the train departing before 09:00”, comparing the instruction with the names of trains does not evaluate their departure times. A Routine with structured times can compare them directly and return the ID of the sole eligible train or no selection. For criteria expressed in prose, the following bounded alternative uses the shared text-generation adapter.
 
 ~~~java
-record CriterionChoiceRequest(String criterion, List<TextCandidate> candidates) {}
+public record CriterionChoiceRequest(String criterion, List<TextCandidate> candidates) {}
 ~~~
 
-**choose.criterion.qwen** is a standalone CriterionChoiceRequest → ChoiceResult implementation. The criterion is nonblank and states the requested condition or preference. The descriptions supply the evidence for the decision. Apply the existing candidate validation, then return empty immediately for an empty list. Number the remaining candidates in input order as C0, C1, … and keep their original IDs in Java. Send the criterion and the numbered descriptions as data. Request a single label from that finite set plus NONE, meaning that the evidence does not distinguish a single justified choice. The model sees neither the original IDs nor a means to dispatch an action. Map a valid label back to the original ID, including when that ID happens to be “NONE”. Treat malformed or incomplete output as a failed call. The aliases field remains available to referent choosers and is unused by this implementation.
+**`choose.criterion.qwen`** (`CriterionChoiceRequest.v1`) is a standalone `CriterionChoiceRequest → ChoiceResult` implementation. The criterion is nonblank and states the requested condition or preference. The descriptions supply the evidence for the decision. Apply the existing candidate validation, then return empty immediately for an empty list. Number the remaining candidates in input order as `C0`, `C1`, … and keep their original IDs in Java. Send the criterion and the numbered descriptions as data. Request a single `{"label": "<option>"}` JSON object from that finite set plus `NONE`, meaning that the evidence does not distinguish a single justified choice. The model sees neither the original IDs nor a means to dispatch an action. Map a valid label back to the original ID, including when that ID happens to be `"NONE"`. Treat non-`stop` completion, malformed JSON or out-of-set output as a failed call. The `aliases` field remains available to referent choosers and is unused by this implementation.
 
 For example, direct input `{"criterion":"Which train departs before 09:00?","candidates":[{"id":"trip-42","text":"11:00 departure","aliases":[]},{"id":"trip-17","text":"08:00 departure","aliases":[]}]}` has intended result `{"selectedId":"trip-17"}`. The reference CPU produced an in-set label on every nonempty fixture. Reversing the same two candidates changed the selected train, and the model also picked candidates on tied and insufficient evidence. A caller can check a structured departure time independently. The finite label set enforces candidate identity, while decision accuracy remains measurable for each implementation.
 
 ## Judge evidence against a criterion
 
 ~~~java
-enum TextCriterionMode { CONTAINS_LITERAL, CONTAINS_REGEX, MATCHES_REGEX }
-record TextCriterion(TextCriterionMode mode, String expression,
-                     boolean ignoreCase) {}
-record JudgeRequest(String evidence, TextCriterion criterion) {}
-record TextRange(int startInclusive, int endExclusive) {}
-record Judgment(boolean satisfied, Optional<TextRange> match) {}
+public enum TextCriterionMode { CONTAINS_LITERAL, CONTAINS_REGEX, MATCHES_REGEX }
+public record TextCriterion(TextCriterionMode mode, String expression,
+                            boolean ignoreCase) {}
+public record JudgeRequest(String evidence, TextCriterion criterion) {}
+public record TextRange(int startInclusive, int endExclusive) {}
+public record Judgment(boolean satisfied, Optional<TextRange> match) {}
 ~~~
 
-judge.text-condition: JudgeRequest → Judgment, standalone JDK Operation. Unlike similarity, evaluate an explicitly specified condition. Pattern.quote for literal containment; Java Pattern for regex; CASE_INSENSITIVE | UNICODE_CASE for ignoreCase, otherwise case sensitive. Use find() for containment, matches() for whole-input condition. No implicit normalization; return first actual match range in original UTF-16 indices, including zero-length match; false with no range when no match. Reject empty literal or invalid regex; valid empty regex and empty evidence are allowed. Owner-authored regex may have pathological runtime; do not claim a timeout from Java Pattern. Use literal mode for untrusted/generated expressions. Numeric threshold checks on known measures are ordinary Java, not extra Operations.
+`judge.text-condition` (`JudgeRequest.v1`): `JudgeRequest → Judgment`, standalone JDK Operation (`available: true` in base installation). Unlike similarity, evaluate an explicitly specified condition. `Pattern.quote` for literal containment; Java `Pattern` for regex; `CASE_INSENSITIVE | UNICODE_CASE` for `ignoreCase`, otherwise case sensitive. Use `find()` for containment, `matches()` for whole-input condition. No implicit normalization; return first actual match range in original UTF-16 indices, including zero-length match; `false` with no range when no match. Reject empty literal or invalid regex; valid empty regex and empty evidence are allowed. Owner-authored regex may have pathological runtime; do not claim a timeout from Java `Pattern`. Use literal mode for untrusted/generated expressions. Numeric threshold checks on known measures are ordinary Java, not extra Operations.
 
-A regex can establish whether a passage contains “Sunday”. Both “runs on Sunday” and “does not run on Sunday” contain that word. Retrieval relevance likewise cannot settle which claim the passage supports. Keep judge.text-condition for its exact, inspectable result. For a claim expressed in prose, evaluate its relationship to the supplied evidence:
+A regex can establish whether a passage contains “Sunday”. Both “runs on Sunday” and “does not run on Sunday” contain that word. Retrieval relevance likewise cannot settle which claim the passage supports. Keep `judge.text-condition` for its exact, inspectable result. For a claim expressed in prose, evaluate its relationship to the supplied evidence:
 
 ~~~java
-record EvidenceClaim(String evidence, String claim) {}
-enum EvidenceVerdict { SUPPORTED, CONTRADICTED, UNDETERMINED }
+public record EvidenceClaim(String evidence, String claim) {}
+public enum EvidenceVerdict { SUPPORTED, CONTRADICTED, UNDETERMINED }
 ~~~
 
-**judge.support.qwen** is a standalone EvidenceClaim → EvidenceVerdict implementation. Require a non-null evidence string and a nonblank declarative claim. Return UNDETERMINED for blank evidence. Otherwise ask the existing adapter for one enum label: SUPPORTED when the material supports the claim, CONTRADICTED when it supports the opposite, and UNDETERMINED when evidence is insufficient or conflicting. The label is the implementation's assessment of that material. Direct input `{"evidence":"Service A does not run on Sunday.","claim":"Service A runs on Sunday."}` has intended JSON output `"CONTRADICTED"`. The observed model returned SUPPORTED on a negated-service fixture. Keep the evidence and claim available to the calling Routine, which can use a domain rule when a structured condition is available. An undetermined verdict can remain unresolved in a subsequent choice.
+**`judge.support.qwen`** (`EvidenceClaim.v1`) is a standalone `EvidenceClaim → EvidenceVerdict` implementation. Require a non-null `evidence` string and a nonblank declarative `claim`. Return `UNDETERMINED` for blank evidence. Otherwise ask the shared adapter for `{"label": "<verdict>"}` constrained to `SUPPORTED` when the material supports the claim, `CONTRADICTED` when it supports the opposite, and `UNDETERMINED` when evidence is insufficient or conflicting. The label is the implementation's assessment of that material. Direct input `{"evidence":"Service A does not run on Sunday.","claim":"Service A runs on Sunday."}` has intended JSON output `"CONTRADICTED"` (`EvidenceVerdict.v1`). The observed model returned `SUPPORTED` on a negated-service fixture. Keep the evidence and claim available to the calling Routine, which can use a domain rule when a structured condition is available. An undetermined verdict can remain unresolved in a subsequent choice.
 
-Both optional Operations reuse the [text transformation adapter](text-transformation.md) with the same pinned model, CPU process, single slot, deadlines and context limits. Serialize input as data, constrain the response to a one-field JSON object with an enumerated label, and validate completion, shape, type and membership before mapping it. Reject an over-budget request in full. Unavailability, inference failure and invalid output follow the existing callable failure path. The [selection fixtures](../../../.agents/worker/operation-design/windows-proof/REPORT.md#criterion-choice-and-evidence-judgment) distinguish validated output shape from agreement with the supplied expected decisions.
+Both optional Operations reuse the [text transformation adapter](text-transformation.md#5-optional-local-generation--shared-implementation-detail) and its `generator.qwen` settings page (same pinned model, CPU process, single slot, deadlines and context limits); when `generator.qwen` is disabled or unverified at startup, both appear in `operation.list` with `available: false` and `unavailableReason`. Require `finish_reason == "stop"`, constrain the response to `{"label": string}` over the enumerated labels, and validate shape, type and membership before mapping it. Reject an over-budget request in full. Unavailability, inference failure and invalid output follow the existing callable failure path. The [selection fixtures](../../../.agents/worker/operation-design/windows-proof/REPORT.md#criterion-choice-and-evidence-judgment) distinguish validated output shape from agreement with the supplied expected decisions.
 
 ## Registration, direct invocation and observation
 
-Register the IDs above explicitly; only raw rank, raw retrieve and choose use families. Built-in chooser can compose observed rank calls; other implementations can use ordinary shared helpers. No new callable infrastructure. All records have JSON-compatible explicit representations under the application design; nested callers use actual Java values. Examples:
+Register all eighteen IDs explicitly; only raw rank (`RankText`), raw retrieve (`RetrieveText`) and referent choice (`ChooseText`) use families. All `compare.*` registrations share `TextPair.v1`. Record direct decoders require exact JSON object keys (no unknown properties) and all fields present (`aliases` may be `[]`, absent `Optional` values serialize as `null`); complete observations carry their designated `<Type>.v1` key (`Score.v1`, `SparseText.v1`, `DenseText.v1`, `RankedResult.v1`, `RetrievedResult.v1`, `ChoiceResult.v1`, `Judgment.v1`, `EvidenceVerdict.v1`), while oversized collections or vectors record `fidelity: "partial"` without `directInputKey`. Examples:
 
-| Input contract | Input JSON | Result JSON |
+| Direct input key | Input JSON | Observed exit JSON |
 |---|---|---|
-| TextPair | {"left":"Firefox","right":"firefox"} | {"measure":"unicode-exact-v1","value":0} |
-| TextInput | {"text":"Cafè cafè"} | {"profile":"lexical-set-v1","textSha256":"<64 hex digits>","terms":["cafè"]} |
-| EncodeTextRequest | {"text":"obrir navegador","role":"QUERY"} | profile, textSha256, role, values (384 numbers) |
-| SelectionRequest | {"query":"firefox","candidates":[{"id":"app-17","text":"Mozilla Firefox","aliases":["Firefox"]}]} | {"items":[{"id":"app-17","score":{"measure":"lexical-relevance-jaccard-v1","value":0.5}}]} or {"selectedId":"app-17"} |
-| RetrievalRequest | query, same candidate objects under collection, integer limit | {"hits":[{"id":"app-17","score":{"measure":"lexical-relevance-jaccard-v1","value":0.5}}]} |
-| Prepared retrieval | query representation record, collection of {id,representation}, limit | Same hits shape |
-| JudgeRequest | {"evidence":"ABC-123","criterion":{"mode":"MATCHES_REGEX","expression":"[A-Z]{3}-[0-9]{3}","ignoreCase":false}} | {"satisfied":true,"match":{"startInclusive":0,"endExclusive":7}} |
+| `TextPair.v1` | `{"left":"Firefox","right":"firefox"}` | `{"measure":"unicode-exact-v1","value":0}` |
+| `TextInput.v1` | `{"text":"Cafè cafè"}` | `{"profile":"lexical-set-v1","textSha256":"<64 hex digits>","terms":["cafè"]}` |
+| `EncodeTextRequest.v1` | `{"text":"obrir navegador","role":"QUERY"}` | `profile`, `textSha256`, `role`, `values` (384 numbers) |
+| `SelectionRequest.v1` | `{"query":"firefox","candidates":[{"id":"app-17","text":"Mozilla Firefox","aliases":["Firefox"]}]}` | `{"items":[{"id":"app-17","score":{"measure":"lexical-relevance-jaccard-v1","value":0.5}}]}` or `{"selectedId":"app-17"}` |
+| `RetrievalRequest.v1` | `query`, `collection` of `TextCandidate`, integer `limit` | `{"hits":[{"id":"app-17","score":{"measure":"lexical-relevance-jaccard-v1","value":0.5}}]}` |
+| `SparseRetrievalRequest.v1` / `DenseRetrievalRequest.v1` | `query` representation record, `collection` of `{id,representation}`, `limit` | Same `hits` shape |
+| `CriterionChoiceRequest.v1` | `{"criterion":"Which train departs before 09:00?","candidates":[...]}` | `{"selectedId":"trip-17"}` or `{"selectedId":null}` |
+| `JudgeRequest.v1` | `{"evidence":"ABC-123","criterion":{"mode":"MATCHES_REGEX","expression":"[A-Z]{3}-[0-9]{3}","ignoreCase":false}}` | `{"satisfied":true,"match":{"startInclusive":0,"endExclusive":7}}` |
+| `EvidenceClaim.v1` | `{"evidence":"Service A does not run on Sunday.","claim":"Service A runs on Sunday."}` | `"CONTRADICTED"` |
 
-Absent Optional selectedId/match → JSON null; aliases may be []; all fields required. Placeholder hash above is illustrative, not valid input. Preserve actual measure/profile, vector values, identities and scores in observation. Existing IPC payload limits apply; Routines can load larger retained collections directly in process. Any partial inspection representation must be labeled as such.
+Placeholder hash above is illustrative, not valid input. Preserve actual measure/profile, vector values, identities and scores in observation, along with entry candidate lists so inspection viewers join returned `id` values to recorded candidate text. Existing IPC payload limits apply; Routines can load larger retained collections directly in process.
 
-## Representative compositions and integration
+## Representative compositions and cross-contract boundaries
 
-- Discover actual application records; map local IDs to their original launch identity and create TextCandidates with descriptions/aliases. choose.alias("firefox", candidates) returns e.g. app-17; use that ID to obtain the original object for launch. An empty result is handled by the Routine. No reconstruction from a display string.
-- Earlier, acquire DocumentParts (file/document design proposes SourceRef(Path,pageNumber)), assign passage IDs and retain actual text and source association. Call represent.e5(PASSAGE) for each. Later represent.e5(QUERY) for "termini de lliurament" and pass the retained DenseText records directly to retrieve.prepared.e5; map hit IDs to exact text/source for extraction or opening. The lexical counterpart uses SparseText, not vector coercion. Raw retrieval on the same passages is an experimental control.
-- Retrieve excerpts, map the hit ID to its exact text, judge.text-condition for an explicit literal/format, then use satisfied to filter candidates before choice. Rank does not establish the criterion.
-- Learning may reuse QUERY-role DenseText for example features or SparseText for lexical features, checking profiles. Matching may use a comparator's declared measure as pair evidence under its own objective. Neither group is required to adopt these records.
-
-Integration: reconcile local candidate IDs with actual file/application/owner-choice contracts; confirm exposed Java API package and naming (TextRange aligns with proposed half-open UTF-16 offsets; SourceRef remains with the producer); agree IPC converters for concrete records, float arrays and Optional. Coordinate shared encoder and native CPU usage only where objectives/roles agree. No universal source representation, score, model resource service or required dependency for other groups.
+- **Application choice → launch:** discover `ApplicationCatalog` ([computer-interaction.md](computer-interaction.md)); map local string IDs to each entry's `ApplicationRef` and create `TextCandidate`s with display names/aliases. `choose.alias` (`SelectionRequest -> ChoiceResult`) returns e.g. `"app-17"`; look up its `ApplicationRef` in Java for `computer.apps.launch`. Never reconstruct a Shell identity from display text.
+- **Prepared document retrieval → extraction:** acquire `DocumentPart`s (`SourceRef(Path, pageNumber)` in [files-documents.md](files-documents.md)), assign passage IDs and retain exact text and `SourceRef`. Call `represent.e5` (`PASSAGE`) for each. Later encode `"termini de lliurament"` as `QUERY` and pass the retained `DenseText` records to `retrieve.prepared.e5`; map hit IDs back to exact text/`SourceRef` for `ExtractEvidence` or `computer.file.open`. The lexical counterpart uses `SparseText`.
+- **Filter before choice:** retrieve excerpts, map hit IDs to exact text, apply `judge.text-condition` for an explicit literal/format, and filter candidates before `ChooseText`.
+- **Shared helpers and boundaries:** `escoria.callable.semantic` owns the public types above; the lexical normalization/tokenization helper (`unicode-exact-v1` / `lexical-set-v1`) is shared as an internal core helper with [learning-structural.md](learning-structural.md). `TextRange(startInclusive, endExclusive)` uses zero-based half-open UTF-16 offsets in `JudgeRequest.evidence` (including zero-length regex matches), while `TextSpan(sourceId, start, end, text)` in [text-transformation.md](text-transformation.md) carries a nonempty excerpt attributed to `sourceId`. `choose.criterion.qwen` and `judge.support.qwen` consume `generator.qwen` without adding a second LLM process.
 
 ## Verification
 
