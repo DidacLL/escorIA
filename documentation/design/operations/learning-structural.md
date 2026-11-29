@@ -198,10 +198,10 @@ return model;
 var inferred = operations().require("classify.nb.fitted",
         ClassifyNbRequest.class, Classification.class)
         .call(new ClassifyNbRequest(newText, model));
-return inferred.label(); // caller maps to existing label; no inferred action
+return inferred; // caller uses its label to select an existing action
 ~~~
 
-If a Routine exposing this Optional dynamically is registered, use a reifiable result record (e.g. return inferred) or the accepted full generic-type metadata approach. To compare raw approaches use operations().require("classify.examples.nearest",ClassifyExamples.class).call(request) and the same request with classify.examples.nb; both return Classification. No unchecked generic class token.
+The second Routine returns the existing Classification record; its optional label is an ordinary field. To compare raw approaches use operations().require("classify.examples.nearest",ClassifyExamples.class).call(request) and the same request with classify.examples.nb; both return Classification. No unchecked generic class token.
 
 ~~~java
 var state = operations().require("estimate.mean.update",

@@ -2,11 +2,11 @@
 
 ## Operations, families and Routines
 
-An **Operation** is callable functionality that escorIA exposes for direct invocation or selection as a reference in a Routine. Each Operation defines the inputs and outcomes its caller needs. An Operation can have its own callable contract without implementing an **Operation family**.
+[Product — Functionality](../PRODUCT.md#functionality) defines Operation, family and Routine. These relationships are implemented by the ordinary Java classes and interfaces in [CALLABLES-TECHNICAL.md](CALLABLES-TECHNICAL.md). Standalone Operations have their own input and outcome types; a family is optional.
 
-A **family** defines a shared functional contribution: the applicable inputs and the form and meaning of outcomes. Compatible Operations can satisfy the same family contract using different implementations. Matching signatures alone do not establish that two Operations provide the same contribution. Families may be expressed through host-language interfaces or abstract classes where appropriate; conformance is not mandatory for every Operation.
+A **family** defines a shared functional contribution: the applicable inputs and the form and meaning of outcomes. Compatible Operations can satisfy the same family contract using different implementations. Matching signatures alone do not establish that two Operations provide the same contribution. A family is expressed by a Java interface.
 
-A **Routine** is an Operation whose execution-method body composes Operations, including other Routines. It can satisfy an existing family contract just as a built-in Operation can, or declare its input and result using available Java types. Built-in implementations and new public API types and families are developed as application source and shipped with the application. Once installed, it can be called directly or from another Routine.
+A Routine uses the same callable relationship as a built-in. It may implement an existing family or have standalone Java input and result types. The owner edits only the overridden execute method body; the application generates the class and loads it. Built-ins and new public family/type declarations are normal product source.
 
 ```mermaid
 classDiagram
@@ -38,22 +38,22 @@ classDiagram
     ChooserRoutine ..> AskForChoice : calls when needed
 ```
 
-The diagram shows logical roles and callable relationships, not mandatory inheritance or interface declarations. The standalone Operation illustrates that family conformance is optional. The example families illustrate choosing an alternative and requesting an owner choice; the [accepted initial repertoire](INITIAL-REPERTOIRE.md) does not prescribe family boundaries.
+The diagram shows logical relationships. The actual Java inheritance and selected family interfaces are in the [technical callable design](CALLABLES-TECHNICAL.md) and [Operation specifications](operations/README.md).
 
 ## Family contracts and interchangeability
 
 A caller supplies the inputs defined by a family and interprets the result according to its functional contract. Implementations, including Routines, can use different techniques or compositions and return different answers while remaining substitutable for the same contribution. When a function completes and finds no answer, that is an ordinary outcome of the call.
 
-A family can use native generic types. For example, `Compare<T>` can cover text or waveforms when the comparison has the same meaning across those types. At a reference typed as `Compare<Text>`, implementations are interchangeable if they provide that functional contract for text.
+Ordinary Java generics can express shared types; the current repertoire uses the concrete family interfaces defined in its specifications.
 
 ## Implementation selection
 
-Multiple compatible implementations can coexist. The owner can select an available implementation or express a preference and let the application choose. No automatic ranking or selection policy is prescribed here.
+Multiple compatible implementations can coexist. The owner can select an available implementation or express a preference and let the application choose. The [shared resolver](CALLABLES-TECHNICAL.md#registration-references-and-selection) defines the concrete selection behaviour for Stage 1.
 
 A reference to an implementation that has been removed can no longer resolve. An installed implementation can encounter a temporary resource problem when it is called.
 
 ## Routine authoring and caller responsibilities
 
-The dashboard supplies the surrounding class structure and a simple text editor. The owner edits the execution-method body in the host language, with accessible callable reference information. The body can call Operation references and use ordinary host-language functions, methods, and libraries available in its scope. Internal helpers and standard-library functions need not be Operations.
+A Routine body uses ordinary Java statements, calls and libraries in the core's Java environment. The editor accepts only those statements; the generated class, compilation and loading are internal implementation mechanics. Helpers and standard-library calls remain ordinary Java code.
 
 The Routine author decides how to produce its callable outcome, respecting a family contract when the Routine satisfies one. A `Choose` Routine can call another chooser and ask the owner for a choice when its own logic calls for it. The outer caller uses the same `Choose` contract throughout and decides how to use the returned outcome. Retained information and internal effects are not automatically part of that returned outcome.

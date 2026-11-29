@@ -5,7 +5,7 @@ A worker is a task execution session, not a distinct agent type. The same instru
 ## Execute
 
 - Establish the requested outcome, authorized write scope, relevant accepted contracts and acceptance checks. For Plan work, inspect its PR/branch and current revision; for a direct task, use the specified target. Read only necessary sources.
-- Complete the task, choosing implementation details within the given scope. Avoid introducing requirements, architecture or abstractions outside it. Raise a material conflict or dependency to the orchestrator or engineer; continue independent work where safe.
+- Complete the task within the given scope. For design work settle the concrete decisions and establish their feasibility; for implementation work realize the agreed design using ordinary coding choices. Avoid introducing requirements, architecture or abstractions outside it. Raise a material conflict or dependency to the orchestrator or engineer; continue independent work where safe.
 - Verify the actual result. Check intervening changes before publishing, preserve others' work and rerun affected checks. For parallel work, use separate working copies and integrate into the Plan branch. Do not open a second PR for a task belonging to an existing Plan.
 - If publishing is unavailable, provide an accessible commit or exact diff through an authorized channel and state what remains unpublished.
 

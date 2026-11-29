@@ -2,23 +2,22 @@
 
 Start each chat response with `AVE SCVRIA:`. Do not use the prefix in repository content or Git metadata.
 
-## Authority and sources
+## Authority and entry point
 
-The engineer decides project scope, accepts designs and authorizes integration. This repository is the shared reference for independent AI sessions, including sessions from different providers. Roles describe work being performed, not separate agents or persistent services.
+The engineer decides project scope, accepts designs and authorizes integration. Read [NORTHSTAR.md](NORTHSTAR.md), [PRODUCT.md](documentation/PRODUCT.md) and [STAGE-1.md](STAGE-1.md) before working on escorIA. Together they establish the engineering purpose, actual application and delivery. A task assignment narrows the work, not the product. This repository is the shared reference for independent AI sessions; roles describe work being performed.
 
 | Need | Source |
 |---|---|
-| Project direction and constraints | `NORTHSTAR.md` |
-| Product behaviour | `documentation/PRODUCT.md`; `documentation/PRODUCT-MAP.md` for overview |
-| Architecture | `documentation/ARCHITECTURE.md` |
-| Delivery boundary | `STAGE-1.md` |
-| Accepted initial Stage 1 repertoire | `documentation/design/INITIAL-REPERTOIRE.md` |
-| Stage 1 logical and technical design | `documentation/design/CALLABLES.md`, `APPLICATION.md`, `CALLABLES-TECHNICAL.md`, `APPLICATION-TECHNICAL.md` (all under `documentation/design/`) |
-| Selected stack and verification | `documentation/design/TECHNOLOGY.md` (section 11), `documentation/design/READINESS.md`; relevant isolated proofs from [PR #19](https://github.com/DidacLL/escorIA/pull/19) |
+| System relationships | `documentation/ARCHITECTURE.md` |
+| Java classes, calls and Routine implementation | `documentation/design/CALLABLES-TECHNICAL.md` (logical relationships in `CALLABLES.md`) |
+| Resident core, IPC, logging and installed application | `documentation/design/APPLICATION-TECHNICAL.md` (logical paths in `APPLICATION.md`) |
+| Selected Operation contracts and concrete implementations | `documentation/design/operations/README.md` and the relevant domain specification |
+| Dashboard | `documentation/design/DASHBOARD.md` |
+| Implementation and verification | `documentation/design/READINESS.md`; selected stack in `TECHNOLOGY.md` §11 and relevant linked proofs |
 | Stage 1 design effort (PM peer / Plan coordination) | `.agents/pm-peer/stage1/ROADMAP.md` |
 | TFG research framing | `documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex` |
 
-Read the files relevant to the task, not the entire repository by default. Current accepted sources govern over drafts, archives, older PR descriptions and provider-specific instructions. Verify status against current GitHub evidence. A report or handoff is not proof that work was completed.
+After the entry point, read the owning specification on the assigned revision. During a Plan use its branch and approved scope; on main use the accepted design. The selected technical specifications resolve the choices left open in earlier logical designs, repertoire selection and technology studies. Review reports and historical research provide evidence, not competing specifications. Verify status against actual changes and checks.
 
 ## Ways of working
 
@@ -43,6 +42,6 @@ A conversation may move between these responsibilities when the engineer request
 
 ## Working boundaries
 
-Do not silently promote a proposal to an accepted requirement. Preserve the meaning of agreed definitions; discuss substantive changes with the engineer. Check intervening changes before committing. Verify claims against the files and tests actually available. Keep CI to stable integration checks; changing CI requires authorization. Record reusable, evidenced project drift in `.agents/DRIFT.md` without turning every observation into a new rule or task.
+Preserve the meaning of agreed definitions; discuss substantive changes with the engineer. Design assignments settle concrete choices within scope; implementation assignments realize the settled design. Check intervening changes before committing. Verify claims against the files and tests actually available. Keep CI to stable integration checks; changing CI requires authorization. Record reusable, evidenced project drift in `.agents/DRIFT.md` without turning every observation into a new rule or task.
 
 Use English for technical work and Catalan for final academic documents.

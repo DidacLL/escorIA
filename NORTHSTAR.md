@@ -2,24 +2,20 @@
 
 ## Project
 
-| Dimension | Grounding |
-|---|---|
-| Purpose | Build a practical personal assistant for the owner’s computer. Use reusable functionality, retained information and work performed at the right time to improve everyday use. |
-| Development | One engineer develops and maintains escorIA with AI assistance. The engineer decides technical scope and accepts changes. AI collaborators contribute through discussion, execution and review. |
-| Product and project | The owner is the product user and may have any level of technical expertise. The engineer is the project decision-maker. Git, GitHub and AI collaborators support development outside the application. |
-| TFG | The computer engineering TFG investigates a bounded part of escorIA. [PAC0](documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex) frames useful local assistance under owner control and investigates how far system engineering can compensate for limited computation. Academic deliverables follow the UOC assignment and report the actual implementation and evidence. |
+escorIA is an experimental open-source personal assistant for the owner's computer, developed and maintained by one engineer with AI assistance. The engineer decides scope and accepts designs and changes. The owner is the application user; GitHub and AI-assisted development are outside the product.
+
+The TFG investigates how software engineering can compensate for limited computation in useful local assistance under owner control ([PAC0](documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex)). Academic deliverables report the actual design, implementation and evidence; the TFG does not define the ultimate product boundary.
 
 ## Design compass
 
-- **Owner sovereignty.** The owner governs behaviour, information and computational resources. Use the owner’s computing environment and existing permissions. Treat mistakes, experiments and personal ways of organising information as ordinary use. Functionality used by automation must be accessible, inspectable and manageable by the owner.
-- **Autonomous normal use.** Design established behaviour to run without routine supervision or recurring approval. Ask for input when the work genuinely needs it. Early use can establish reusable information and preferences so later work needs fewer questions. Prompting the owner is not the general fallback for a design that cannot handle ordinary conditions.
-- **Useful functionality on ordinary hardware.** Target commodity computers, including CPU-only and resource-constrained machines. Combine ordinary software, retained information and specific computational contributions. The complete application can run without an LLM. Imperfect answers and execution failures are design conditions. The application exposes what happened so it can be inspected and evaluated.
-- **Boundaries.** escorIA is a local personal application that runs established behaviour. Agentic development workflows belong to the people and tools building it. A chatbot, autonomous LLM controller, mandatory human-in-the-loop review, hosted service, universal workflow engine, or generic semantic store supplies no default architecture for escorIA.
-- **Owner-editable information.** Prefer editable information and configuration to hardcoded values where this can be provided straightforwardly.
-- **Proportional engineering.** Choose the simplest design that meets the specific product behaviour and can be maintained by one engineer. Reuse existing software where it fits. A familiar pattern, abstraction or infrastructure choice needs a concrete project benefit before it belongs in the design.
+- **Useful assistance on ordinary hardware.** Combine ordinary software, existing computer facilities, retained information and specific computational contributions. CPU-only use matters; an LLM is optional. Work done earlier can improve later results and reduce waiting.
+- **Owner sovereignty.** The owner governs behaviour, information and resources. Use the owner's computing environment and ordinary OS permissions. Make functionality and its actual outcomes accessible and inspectable. Experiments, mistakes, imperfect computations and personal organisation are normal use.
+- **Autonomous use.** Established behaviour runs without routine supervision. Ask the owner when the particular task needs an answer; earlier information and choices can reduce later questions.
+- **Ordinary software engineering.** Choose simple concrete implementations that meet the actual purpose and can be maintained by one engineer. Use the language, existing libraries and OS directly where appropriate. Modularity means changing an implementation locally while preserving the functional contracts that still apply. The selected implementation is today's solution, not a reason to create a general infrastructure for hypothetical alternatives. Established behaviour is application code; computational models contribute through the functionality that calls them.
+- **Owner-editable information.** Prefer editable information and configuration to hardcoded values where straightforward.
 
 ## Evidence and drift
 
-- Much of the documentation is AI-generated. It can carry imported assumptions, misreadings and proposals phrased as decisions. Repetition, polish and detail are insufficient evidence of acceptance.
-- Trace a disputed claim to an explicit engineer decision or relevant primary source. Use files, diffs and checks to verify what the implementation does. A merged suggestion, successful document build or confident handoff does not prove runtime behaviour.
-- Preserve the distinction between product requirements, architecture relationships, delivery scope and implementation choices. Keep open choices open outside assignments that cover them. Surface a consequential conflict with its source and practical effect.
+Use [PRODUCT.md](documentation/PRODUCT.md) for what escorIA does and [STAGE-1.md](STAGE-1.md) for the current delivery. Settle the necessary design decisions and substantiate material technical feasibility before autonomous implementation. The SDD must let independent implementation sessions build the same application without inventing its behaviour or architecture. Concrete coding details within that design remain ordinary engineering.
+
+Current governing definitions and verified evidence take precedence over research alternatives, draft reviews, handoffs and AI-generated precedents. A proposed mechanism needs a concrete purpose in escorIA. A successful isolated proof supports only what was tested. Preserve established decisions, inspect actual changes and surface consequential discrepancies.

@@ -226,13 +226,15 @@ The alternatives above informed the engineer's selection recorded below. The imp
 
 ## 11. Final technology selection — accepted
 
+Sections 1–10 record the comparative investigation. This section establishes the chosen foundation; the integrated [callable](CALLABLES-TECHNICAL.md), [application](APPLICATION-TECHNICAL.md) and [Operation](operations/README.md) specifications select the concrete implementation. Earlier options are not alternative instructions for implementation.
+
 **Selected direction: Java 25 LTS (OpenJDK HotSpot) + JavaFX for the dashboard and transparent companion + selective native computation.** This is the **J2** combination from section 9. It was recommended on the balance of native-language OOP Routine authoring, dynamic class loading, genuine concurrent execution, practical OS integration, coherent cross-platform desktop development and maintenance by one engineer.
 
 | Layer | Selected technology or policy | Decision rationale and boundary |
 |---|---|---|
 | **Core and owner Routine language** | **Java 25 LTS** | Native Java classes/interfaces, optional family contracts and generic types; ordinary Java Routine method bodies and direct calls between Operations. |
 | **Runtime** | **OpenJDK HotSpot JVM (JIT)** | Supports dynamic class compilation/loading and real parallel OS threads. Do not substitute a closed-world native image for a host that must load new owner code. |
-| **Routine compilation and loading** | **Java Compiler API (`jdk.compiler`) and class loaders** | Supply the class around the editable method body, compile and load as an Operation. Include compiler capability in the installed application. Reload or core restart may be used for edits. |
+| **Routine compilation and loading** | **Java Compiler API (`jdk.compiler`) and class loaders** | Supply the class around the editable method body, compile and load as an Operation. Include compiler capability in the installed application. Stage 1 applies edits through core restart. |
 | **Dashboard** | **JavaFX** | Desktop controls, authoring and inspection capabilities within the chosen Java ecosystem. |
 | **Companion** | **JavaFX** | Transparent stage/scene composition and configurable always-on-top behavior are supported at the API level; actual behavior remains dependent on the OS/window manager. Stage 2 owns presentation design. |
 | **Execution/concurrency** | **Standard Java executors/platform threads; virtual threads for suitable waiting work** | Let unrelated work proceed while a call waits. CPU-intensive work uses actual parallel execution and appropriate thread budgeting, including native computation threads. No generic scheduler introduced. |
@@ -242,7 +244,7 @@ The alternatives above informed the engineer's selection recorded below. The imp
 | **Classical ML** | **Smile as an initial candidate, added only if justified by an actual Operation** | Avoid selecting a general ML library independently of the concrete algorithms and model artifacts it must serve. |
 | **Neural-model inference** | **ONNX Runtime Java as the first general-purpose candidate for compatible models, not a mandatory baseline dependency** | Native CPU execution is available through the Java API, subject to model-format, platform-binary, memory and thread-pool checks. Other runtimes may serve different implementations. |
 | **Optional language-model inference** | **llama.cpp integration when a specific Operation needs it** | Allows specialized CPU-capable quantized local models without making an LLM or its native library required for escorIA. |
-| **Retained information** | **Ordinary files; SQLite via JDBC for structured application data when needed** | Match storage to producer/consumer access rather than imposing a universal representation or data schema. |
+| **Retained information** | **Ordinary files** | Match storage to producer/consumer access rather than imposing a universal representation or data schema. |
 | **Observation** | **`java.util.logging` and direct measurements** | Capture actual nested Operation calls, inputs, outputs, timings and reported effects; no automatic semantic interpretation of arbitrary side effects. |
 | **Build and distribution** | **Maven; `jlink` and `jpackage`** | Simple Java build with platform-specific bundles, including Java compiler and required UI/native libraries. Avoid assuming cross-compilation of native installers. |
 
@@ -258,4 +260,4 @@ The decisive advantage is **coherence of the complete application**: the same la
 - **Computation:** Do not bundle all candidate ML engines. Choose concrete libraries/models for actual Operation contributions, check their OS/CPU binaries and avoid oversubscribing constrained CPUs.
 - **Cross-platform distribution:** Bundle compatible JDK/JavaFX/native artifacts and build installers for each target OS. Application-level portability is not proof of platform-specific OS or model-binary availability.
 
-**Scope of acceptance:** The host/runtime, JavaFX frontend direction, straightforward IPC/OS/storage/logging/build choices above are selected as the implementation basis. **Smile, ONNX Runtime and llama.cpp are evaluated preferred candidates for relevant optional computations, not required components of the base installation.** The accepted logical architecture remains unchanged. This document closes technology selection; the dependent technical design may now define concrete interfaces and IPC behavior, while tests validate the outstanding platform and resource assumptions.
+**Scope of acceptance:** The selected host/runtime, frontend, IPC, OS/storage/logging and build choices are the foundation. The [actual Operation implementations](operations/README.md) establish which computational libraries and models are used today. The design is complete through those owning specifications, not through further selection among this study's alternatives.

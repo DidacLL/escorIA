@@ -153,20 +153,20 @@ Illustrative Routine method bodies using existing typed lookup, imports omitted.
 var catalog = operations().require("computer.apps.discover",
         NoInput.class, ApplicationCatalog.class).call(new NoInput());
 var entries = catalog.entries();
-if (entries.isEmpty()) return Optional.empty();
+if (entries.isEmpty()) return null;
 var labels = entries.stream()
         .map(e -> e.displayName() + " [" + e.ref().identity() + "]")
         .toList();
 var choice = operations().require("owner.choose",
         OwnerChoiceRequest.class, OwnerChoice.class)
         .call(new OwnerChoiceRequest("Open which application?", labels));
-if (choice.selectedIndex().isEmpty()) return Optional.empty();
-return Optional.of(operations().require("computer.apps.launch",
+if (choice.selectedIndex().isEmpty()) return null;
+return operations().require("computer.apps.launch",
         ApplicationRef.class, LaunchReceipt.class)
-        .call(entries.get(choice.selectedIndex().getAsInt()).ref()));
+        .call(entries.get(choice.selectedIndex().getAsInt()).ref());
 ~~~
 
-A computational chooser can replace owner-choice step when integrated contract yields selection corresponding to original alternatives. Map position to original ApplicationRef; never construct Shell identity from generated text. Illustrative outer result Optional<LaunchReceipt>; if dynamically registered, use accepted reifiable result-record or full-type-metadata approach.
+A computational chooser can replace owner-choice step when integrated contract yields selection corresponding to original alternatives. Map position to original ApplicationRef; never construct Shell identity from generated text. This Routine returns LaunchReceipt, or null when no application is selected; Optional remains ordinary Java functionality inside its body.
 
 ~~~java
 var image = operations().require("computer.screen.capture",
@@ -194,7 +194,7 @@ The following are verification cases, not test results. Unit-test parsing/valida
 | File/URI | Open temporary text file, directory, explicit URI with known handler (local HTTP fixture). Check dispatch plus actual handler observation separately. Missing path/unsupported action, malformed URI or unregistered scheme does not fabricate success. |
 | Program | Fixture emits both streams beyond maxBytesPerStream while accepting stdin, includes empty/spaced/Unicode args and exits nonzero; verify exact prefix, flags, status/PID. Bad executable, unsupported charset, malformed output, timeout, interruption, inherited-pipe descendant and immediate exit. Bound return after deadline/cleanup; no claim descendant termination without observation. |
 | Clipboard | Write/read Unicode, multiline and empty string in core; verify from another app. Replace with non-text and observe absence. Contention/access failure distinct from absence. Verify after dashboard detach while interactive desktop remains available. |
-| Images/screen | Known PNG/JPEG dimensions and pixels (JPEG lossy), unsupported/corrupt/oversized image fails. Capture known visible colored/text test target, compare dimensions/pixels, test secondary monitor offsets and mixed DPI, invalid bounds and headless/locked conditions. Test PNG direct representation and labeled partial representation over limit; confirm later file decode and OCR consumer compatibility. |
+| Images/screen | Known PNG/JPEG dimensions and pixels (JPEG lossy), unsupported/corrupt/oversized image fails. Capture known visible colored/text test target, compare dimensions/pixels, test secondary monitor offsets and mixed DPI, invalid bounds and headless/locked conditions. Inspect the actual recorded raster and any labelled preview; confirm later file decode and OCR consumer compatibility. |
 | Processes/system | Start controlled process, observe PID while running and exit race; compare optional start/CPU fields when available. Compare memory and selected test volume with native observations allowing changing values; unavailable paths and units. Verify screen indices/bounds agree with capture. |
 | Owner | Invoke from Routine, detach/reconnect dashboard, finish unrelated call, reply to same interaction and inspect nested answer. Empty text, duplicate labels (select second), explicit 0, malformed/out-of-range input, rejected stale/wrong-type IPC reply; no automatic retry or incorrect selection. |
 

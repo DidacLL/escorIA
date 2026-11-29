@@ -29,7 +29,11 @@ This maps the accepted delivery boundary to implementation and **observable chec
 - **Execution → nested observation:** execution context is bound before `call`; the final call boundary records each installed Operation's argument, outcome and immediate parent. Only reported effects and deliberate logs represent effects.
 - **Owner input → original call:** a Routine calls the built-in owner-input Operation, which alone uses the core's `requestOwner` bridge; the core correlates a type-checked reply with that live call even if the dashboard detaches and reconnects, without blocking unrelated work.
 
-**Implementation gate:** run and record the scenarios above on the packaged Windows application. The current repository contains designs, not an implemented Stage 1 system; no runtime verification is claimed. OS-dependent behavior and resource use require actual tests.
+**Stage 1 acceptance:** run and record the scenarios above on the packaged Windows application. The current repository contains designs, not an implemented Stage 1 system; no runtime verification is claimed. OS-dependent behavior and resource use require actual tests.
+
+## Remaining design feasibility
+
+The existing compiler, JavaFX, IPC and recognition proofs do not establish the combined installed-image mechanism selected in [application technical design](APPLICATION-TECHNICAL.md#windows-build-and-installation). Before SDD acceptance, use the existing proof sources in a small Windows x64 packaged witness: link the selected JavaFX JMODs, start two launchers from one image, detach/reattach the core, compile and load an ordinary Java body using the image's actual classpath (including Jackson), and exercise OCR, Vosk and E5 in both native load orders without a development PATH or warm native cache. Check the per-user installation directory is distinct from application data. This tests the chosen mechanism, not the complete Stage 1 application or the computational quality of its Operations. Record the observed results and reconcile any material incompatibility in the owning specification.
 
 ## Implementation and verification order
 
@@ -38,6 +42,7 @@ This maps the accepted delivery boundary to implementation and **observable chec
 | Public API, core bindings and registrations | Run a real built-in and a typed Routine in process. Check that Java lookup and direct admission select the same family member, an explicit override stays local to its call, and an unavailable preference remains visible. Inspect a child call, an ordinary empty return and a thrown failure. |
 | Core launcher, local protocol and first dashboard action | From Home, open a chosen file, follow the returned execution address to the dispatch receipt, and corroborate the OS effect independently. Exercise incompatible attachment and simultaneous launches. Two clients attached to the same core should see the same pending work. |
 | Source, configuration and retained files | Save a new method body, reopen it, optionally check it and deliberately restart. Invoke the loaded definition both directly and from a second Routine. Save a broken edit while its previous definition is active. After restart the invalid definition remains editable and other functions still work. Change an immediate preference and a startup setting and verify when each takes effect. |
+| Early packaged build | Build the real application image with the two launchers and initial Operations; repeat the established packaging and Routine loading mechanism with actual application code before expanding the repertoire. |
 | Full repertoire, observation and owner experience | Run the per-domain fixtures against the selected registrations. Complete the [four dashboard journeys](DASHBOARD.md#6-representative-journeys), including answers delivered after detach, historical comparisons, and actual inputs, outputs and effects from nested calls. |
 | Installed distribution | Repeat the owner paths from the packaged launchers with the shipped compiler, native libraries and the owner’s configured assets. Use the clean-host checks below. |
 
@@ -47,7 +52,7 @@ Author a Routine that discovers the actual files in a chosen directory, keeps th
 
 ### A retained result across two executions
 
-Use the numeric fixture from [learning and structural computation](operations/learning-structural.md). In a preparation Routine, call `estimate.mean.update` with count 3, sum `"30"` and one added observation `"20"`. Write the returned count 4 and sum `"50"` to an owner-chosen JSON file using `files.write-text`. Close the dashboard. In a separate execution, read that file through `files.read-text`, construct the typed `MeanState`, and call `estimate.mean.prepared`. Expect count 4 and value `"12.5"`. Verify the file and each run’s own tree. Repeat after core restart and inspect the earlier run by its original session/execution IDs. This tests retention independently of both the live process and the observation log.
+Use the numeric fixture from [learning and structural computation](operations/learning-structural.md), with the ordinary Jackson library available in the core. In a preparation Routine, call `estimate.mean.update` with count 3, sum `"30"` and one added observation `"20"`. Write the returned count 4 and sum `"50"` to an owner-chosen JSON file using `files.write-text`. Close the dashboard. In a separate execution, read that file through `files.read-text`, construct the typed `MeanState`, and call `estimate.mean.prepared`. Expect count 4 and value `"12.5"`. Verify the file and each run’s own tree. Repeat after core restart and inspect the earlier run by its original session/execution IDs. This tests retention independently of both the live process and the observation log.
 
 ### Practical extension checks
 

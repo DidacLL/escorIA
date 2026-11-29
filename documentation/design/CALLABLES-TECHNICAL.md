@@ -1,6 +1,6 @@
 # Stage 1 callable technical architecture
 
-This document implements [CALLABLES.md](CALLABLES.md) with **Java 25 / OpenJDK HotSpot** and the compiler/class-loading choices accepted in [TECHNOLOGY.md](TECHNOLOGY.md). It owns the Java callable contracts, Routine generation and installation, reference selection, and nested-call observation. [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md) owns IPC, processes, owner-reply delivery, and the inspection transport and storage. The examples below define an implementation direction, not existing code or an obligatory family catalogue.
+This document implements [CALLABLES.md](CALLABLES.md) with **Java 25 / OpenJDK HotSpot** and the compiler/class-loading choices accepted in [TECHNOLOGY.md](TECHNOLOGY.md). It owns the Java callable contracts, Routine generation and installation, reference selection, and nested-call observation. [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md) owns IPC, processes, owner-reply delivery, and the inspection transport and storage. The Java declarations below and the selected domain specifications define the implementation. They are design source, not a claim that the application is already built.
 
 ## Java callable model
 
@@ -65,7 +65,7 @@ The actual [referent chooser](operations/semantic-selection.md) declares `Choose
 
 ## Registration, references and selection
 
-The core explicitly registers each built-in and each successfully installed Routine under a stable unique ID. Each entry supplies the callable instance, declared types, optional family, a readable name/description and any applicable availability information. Use the same registration for discovery and lookup. Concrete public family interfaces and their Java types belong to the shipped API, even when no member is currently available. Map their names to class tokens explicitly. Reject duplicate IDs and incompatible declared types. Use a concrete typed subinterface where generic erasure would make class-token lookup ambiguous; the standalone overload is for reifiable types.
+The core explicitly registers each built-in and each successfully installed Routine under a stable unique ID. Each entry supplies the callable instance, declared types, optional family, a readable name/description and any applicable availability information. Use the same registration for discovery and lookup. Concrete public family interfaces and their Java types belong to the shipped API, even when no member is currently available. Map their names to class tokens explicitly. Reject duplicate IDs and incompatible declared types. The selected family interfaces have concrete signatures. The standalone overload uses Java class tokens; standalone input/result declarations are ordinary reifiable reference types available to the core (including records, String, Path, URI, arrays and boxed values). Generic values and helpers can be used freely inside the body.
 
 Both IPC dispatch and `OperationLookup` use the same core resolver against one snapshot of registrations, availability and current family preferences:
 
@@ -85,7 +85,15 @@ Developing another built-in is ordinary application development: implement its c
 
 ## Routine authoring and saved source
 
-A Routine's editable body is the Java body of `execute`, not a whole class. The supplied class declaration uses the Routine's stable ID, declared input/output Java types, optional family, and a generated constructor accepting `RuntimeBindings`. The dashboard presents the body and declarations; its editing UI is owned by the application worker. For example:
+The owner writes only the raw Java statements inside the overridden `execute` method. For an owner Routine implementing the existing ChooseText family, the entire editable code can be:
+
+~~~java
+return operations()
+        .require("choose.alias", ChooseText.class)
+        .call(input);
+~~~
+
+The name and an existing family or standalone Java input/result types determine the signature. The application supplies the class, imports, constructor, annotation and method declaration. The preceding example becomes the following Java class internally (imports omitted here):
 
 ~~~java
 public final class Routine_42
@@ -105,16 +113,15 @@ public final class Routine_42
 }
 ~~~
 
-Only the statements inside `execute` are owner-authored. They may use loops, branches, variables, available libraries, explicit file access, and other Operations. To call another installed Routine without depending on a generated class name, use `operations().require("other-routine", Input.class, Result.class).call(value)`. Ordinary Java helpers are called normally, without an Operation wrapper. Java imports and the surrounding generated source are supplied by the class generator; fully qualified references remain usable from the method body. No arbitrary code inspection, permission scheme or execution sandbox is added.
+The body has the same Java language and library access as a shipped Routine in the core. It may use normal code, helpers, files, programs and Operation calls. Ordinary compiler checks and the owner's OS permissions apply. The generated source supplies common JDK and public callable API imports; fully qualified names can refer to other available classes. The owner does not write boilerplate or maintain a separate classpath, permission manifest or code schema.
 
-Store one definition per Routine ID under the user's application data, containing display name, declaration and the verbatim body string. JSON escaping preserves submitted Java text. Use ordinary file replacement and report write failures. Saving source does not replace the loaded instance; compare the saved definition with the source of the installed class when reporting its status.
+Store one ordinary JSON definition per Routine ID in the user's application data: display name, declaration and verbatim body. Saving changes the file, not the loaded Java instance. A stable ID identifies the Routine for lookup and saved actions.
 
 ## Compilation, loading and edits
 
-1. Generate a complete Java compilation unit in a separate package (e.g. `escoria.routines`) using the saved declaration, available public API imports and exact body. A family fixes the signature; a standalone Routine uses the declared Java types.
-2. Use `JavaCompiler`, a standard file manager and `DiagnosticCollector` on activation. A separate Check source action can compile the current saved body before restart using the same compiler, when the owner wants diagnostics without activating it. Present compiler messages; when a valid diagnostic range lies wholly inside the body, use its body-relative UTF-16 offsets. Associate diagnostics with the source they describe.
-3. Restart is the initial activation path. At startup compile/load each saved definition through a child `URLClassLoader` whose parent supplies the same public API classes. Check superclass, signature and family conformance; construct with core bindings and register the successful instance. A broken or unloadable definition remains editable and is not registered, while other functionality stays available.
-4. Saved edits do not affect a currently loaded definition until activation. Indicate whether the active definition matches saved source, and retain relevant compiler/load messages. The installed runtime supplies `jdk.compiler` and the same callable API and dependencies for compilation and loading. Callers use stable IDs and typed contracts, not generated class names.
+At core startup, generate the class in `escoria.routines` from its saved declaration and body. Use the bundled JDK's `JavaCompiler` with the core's actual application classpath (`System.getProperty("java.class.path")`) and linked Java modules. Write the compiled class to user-writable storage. Load it through a child `URLClassLoader` parented to the core's loader, construct it with the existing RuntimeBindings and register it like a shipped Routine. Java compilation establishes its inheritance and signature. Each Routine uses the same API classes as the other Operations. The compiler and loader operate on the same core environment, not a second set of supported libraries.
+
+A saved edit becomes active on restart. A source or loading error leaves that definition saved and editable; other valid Operations still load. The optional Check source action runs the same compiler without installing the class. Display ordinary compiler messages and body-relative UTF-16 locations when available. Show whether saved code matches the loaded class. Callers use the stable ID and typed lookup rather than the generated class name.
 
 ## Invocation, observation and owner interaction
 
@@ -122,7 +129,7 @@ The core assigns an execution ID and binds that execution context to the task be
 
 `RuntimeBindings.observe` captures Operation identity, actual entry and exit values or thrown failure, elapsed time from `System.nanoTime()`, call ID and immediate parent-call ID. The core assigns the session/execution identities and binds a call scope to the execution task. Ordinary synchronous nested calls inherit that scope; core-managed transfers carry it explicitly. Observe an installed Operation called by owner-created code without a scope as its own root execution. Restore the previous scope on return or failure.
 
-Use `java.util.logging` with the application-side observation records. Preserve actual Java values and types in the live call boundary. For persisted display, preserve JSON-native values with their types; for other Java objects use an explicit contract/Operation-provided representation and label partial/textual views honestly. Capture representations before later mutation changes them. `reportEffect` associates only explicitly reported effects with the current call; owner-authored logging can provide more detail. No arbitrary side-effect inference is promised.
+Use `java.util.logging` with the application-side observation records. Preserve actual Java values and types in the live call boundary. For persisted display, use ordinary JSON serialization of the actual values with their Java types, with focused representations for other values such as images. Label partial or textual views honestly. Capture representations before later mutation changes them. `reportEffect` associates only explicitly reported effects with the current call; owner-authored logging can provide more detail. No arbitrary side-effect inference is promised.
 
 An owner-input Operation is a normal callable implementation: it requests input through the core-owned interaction facility, waits for its own answer and returns it to its Routine caller. The resident core owns pending `CompletableFuture` correlation, IPC requests/replies and detached frontend behavior. Other calls can continue during the wait. Calls do not receive automatic context from earlier executions; retaining and reading information is ordinary explicit data access.
 
