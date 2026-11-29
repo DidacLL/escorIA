@@ -1,0 +1,30 @@
+# Stage 1 SDD — product fidelity and owner experience review
+
+**Review target:** [Plan #57 fixed revision `76c5231`](https://github.com/DidacLL/escorIA/tree/76c523134fcd9cb3c6c1de46218620bed440acf2)  
+**Assignment:** [Issue #61](https://github.com/DidacLL/escorIA/issues/61)  
+**Result:** No material product-fidelity defect established in the reviewed design. This is a specification review, not an installed-application test.
+
+## Basis and approach
+
+Independently compared the fixed revision against `AGENTS.md`, `workflows/REPOSITORY-MAINTENANCE.md`, [Plan #57](https://github.com/DidacLL/escorIA/pull/57), `NORTHSTAR.md`, `STAGE-1.md`, `documentation/PRODUCT.md`, `documentation/PRODUCT-MAP.md`, the accepted `documentation/design/INITIAL-REPERTOIRE.md`, and the owning callable, application, dashboard, readiness and relevant Operation specifications. Traced the four journeys in `documentation/design/DASHBOARD.md` §6 against their underlying contracts. Other reviewers' reports and proposed fixes were not inputs.
+
+## Verified design paths
+
+| Owner path | Fixed-revision evidence and consequence |
+|---|---|
+| **Ordinary action from Home** | `DASHBOARD.md` §§2, 3.1, 5.1, 6(1), 7.2; `operations/computer-interaction.md` §§Callable surface, Application discovery and launch, Open file and URI; `APPLICATION-TECHNICAL.md` §Discovery and direct invocation. Browse/search, applicable input forms and direct IDs/families lead to an actual execution address and a contract-specific outcome. A file-open receipt reports dispatch, not successful opening in another application; program exit status remains distinct from an escorIA call failure. The illustrated Home pins are examples: a fresh installation starts without preset preferred actions. |
+| **Work while detached and subsequent owner reply** | `DASHBOARD.md` §§3.2–3.3, 6(2); `APPLICATION-TECHNICAL.md` §§Startup, detachment and reattachment, Replies to the originating call, Execution inspection; `operations/computer-interaction.md` §Owner answer and choice. Closing the dashboard neither stops a live core nor loses its pending interaction. Reattachment queries authoritative pending state. `owner.choose` preserves duplicate labels by list position, maps a reply to the original `ApplicationRef` and does not launch on no selection; independent calls can progress. Restart is explicitly different from detach and terminates pending waits. |
+| **Configuration and retained information** | `DASHBOARD.md` §§4.1–4.2, 6(3); `APPLICATION-TECHNICAL.md` §§Settings and preferences, Retained information and OS integration; `operations/learning-structural.md` §Retention and use. Configured apps, family preferences and optional compute settings have owned validation and activation timing. The Information page gives paths, previews and an external-editor route for ordinary owner files. Reading changed examples and re-fitting a retained model are deliberately different actions; no automatic memory or hidden retraining is implied. |
+| **Java Routine construction and editing** | `DASHBOARD.md` §§4.3, 6(3); `CALLABLES.md` §Routine authoring and caller responsibilities; `CALLABLES-TECHNICAL.md` §§Routine authoring and saved source, Compilation/loading and edits; `READINESS.md` §Requirement-to-verification map. The owner edits only the execution-method body, with declarations, supplied wrapper and callable reference. Saved source, compiler diagnostics and the currently loaded definition remain distinguishable; invalid source stays editable and does not replace a loaded class. A Routine can be called directly or by another Routine through the ordinary Java API. |
+| **Experimentation and truthful inspection** | `DASHBOARD.md` §§5.1–5.2, 6(4), 7; `CALLABLES-TECHNICAL.md` §Invocation, observation and owner interaction; `APPLICATION-TECHNICAL.md` §Execution inspection. Playground compares recorded inputs, outcomes, IDs, timings and nested calls, aligns ranked candidates by original identity, distinguishes unlike score measures, and does not infer a winner or semantic truth. It separates call duration, preparation and owner-visible waiting; partial or unavailable observed representations are labelled, not silently reused as direct inputs. |
+| **Repertoire and delivery boundary** | `INITIAL-REPERTOIRE.md` and `operations/README.md` §Settings ownership and initial availability; `STAGE-1.md`; `READINESS.md` §§Shared integration checks, Installed Windows acceptance. The design covers ordinary OS and computational work, owner input, independent preparation and reuse. It specifies 62 built-in registrations, of which 49 are initially intended to be available without optional assets, plus ten discoverable families. It does not make an LLM a prerequisite. Stage 1 supplies an advanced working dashboard; the companion's presentation and everyday behaviour selection remain Stage 2 work. |
+
+## Material findings
+
+**None confirmed.** The paths above preserve the accepted owner authority, no-routine-supervision principle, callable composition model and Stage 1/Stage 2 boundary. No contradictory product requirement or concrete missing implementation path was established by this document review. This does **not** certify usability or correctness of an application that has not been integrated.
+
+## Evidence limits and implementation checks
+
+The recorded Java, IPC, Operation and JavaFX proofs support isolated feasibility; `READINESS.md` explicitly does not claim that they demonstrate the installed Stage 1 product. In particular, the four `DASHBOARD.md` §6 journeys must run from the packaged Windows launchers, including a real file/application dispatch, persistence and history after core restart, concurrent work during an owner wait, duplicate app names, saved/broken/activated Routine code, preference changes, and later comparison of originally recorded values. Check resource use and CPU-only usefulness on actual installed configurations; record only measurements actually taken.
+
+No specification edits or new scope are proposed here. This independent review should be considered alongside the other reports before Plan adjudication.
