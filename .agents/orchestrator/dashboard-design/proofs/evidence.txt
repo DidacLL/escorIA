@@ -1,4 +1,4 @@
-work dir C:\Users\SCVRI\AppData\Local\Temp\escoria-dashboard-proof12750107331992650636 ; java 25.0.5.1+2-LTS ; javafx null
+work dir C:\Users\SCVRI\AppData\Local\Temp\escoria-dashboard-proof7788480958885784050 ; java 25.0.5.1+2-LTS ; javafx null
 
 === A: TextArea fidelity ===
   LF only                            setText exact replaceText exact paste exact
@@ -23,7 +23,7 @@ work dir C:\Users\SCVRI\AppData\Local\Temp\escoria-dashboard-proof12750107331992
       in : a\u{C}b\u{0}c\u{7}d
       set: abcd
       ins: abcd
-      pst: abcd
+      pst: ab
   trailing spaces + no final newline setText exact replaceText exact paste exact
 PASS A1 LF/tab/Unicode/non-BMP body round-trips exactly through TextArea
 PASS A2 selectRange/getLength use UTF-16 offsets (selected "y", length 5 = String.length)
@@ -66,7 +66,7 @@ PASS C2 call already running during reload completes with the old definition (v1
 PASS C3 same generated class name loaded by two loaders gives distinct classes
 PASS C4 invalid body yields an ERROR diagnostic and no class output
 PASS C5 failed edit leaves previously loaded definition callable (registry untouched until a load succeeds)
-  timings (single routine, includes javac warm-up on first): compile+load v1 76 ms, compile+load v2 60 ms
+  timings (single routine, includes javac warm-up on first): compile+load v1 79 ms, compile+load v2 47 ms
 
 === D: TableView sort vs submitted order ===
   plain items after sort: abc ; with SortedList: backing=cab displayed=abc
@@ -81,4 +81,16 @@ PASS E4 selecting the exact UTF-16 range of a character after CR, NUL, DEL and a
 PASS E5 escaped form survives TextArea unchanged and unescapes to the exact original for CRLF, lone CR, NUL/BEL/FF, backslashes and empty text
 PASS E6 exact-to-escaped offset map points at the same character (exact 11 -> escaped 23), so highlights can be mapped into the escaped view
 PASS E7 CRLF text shown without the CR of each pair: exact spans mapped by removed-CR count select '2026' and 'y' correctly after two CRLFs, a lone CR and NUL (display line1\nline2: due 2026\nline3\u{240D}x\u{2400}y)
+
+=== F: virtualized TreeTableView call-tree & off-FX coalescing ===
+  1200 concurrent off-FX updates -> 2 FX batch(es), 71,35 ms total FX apply, 1220 total nodes, 24 missing-parent nodes
+PASS F1 all 1200 concurrent background call updates applied cleanly off-FX
+PASS F2 AtomicBoolean drain coalesced 1200 updates into 2 FX batch(es) (71.35 ms total FX time)
+PASS F3 TreeTableView holds all 1220 call nodes and isolates 24 unloaded/missing-parent calls without fabricating parents
+
+=== G: ImageView OCR overlay geometry & BigDecimal TextFormatter ===
+  naive centering snapToPixel drift=0,50 px ; getBoundsInParent() max error=0,000000 px ; partial-preview err=0,000000 px
+PASS G1 StackPane snapToPixel shifts analytical centering by 0.5 px on 500x700 -> overlay must read imageView.getBoundsInParent()
+PASS G2 OCR box mapping via getBoundsInParent() and true source dimensions aligns within <1e-6 px across letterboxing and partial previews
+PASS G3 TextFormatter<BigDecimal>.setText normalizes '12.'->'12', whereas a regex-filtered String TextFormatter preserves trailing zeros ('0.0050'), intermediate typing ('12.'), and exact 26-digit scale ('12345678901234567890.00010')
 ALL CHECKS PASSED

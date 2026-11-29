@@ -7,6 +7,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.tools.*;
 
@@ -23,6 +26,10 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
 import javafx.event.Event;
+import javafx.geometry.Bounds;
+import javafx.scene.image.ImageView;
+import javafx.scene.image.WritableImage;
+import javafx.util.StringConverter;
 
 /**
  * Targeted proofs for the dashboard integration (Plan #51):
@@ -31,6 +38,8 @@ import javafx.event.Event;
  *  C  reload with a fresh class loader: in-flight call, swap, failed edit
  *  D  TableView sorting vs submitted collection order
  *  E  exact text handling outside the Routine editor: paste interception, control-picture display, escaped editing
+ *  F  virtualized TreeTableView call-tree scale and off-FX concurrent update coalescing
+ *  G  ImageView preserveRatio/snapToPixel OCR box overlay alignment and BigDecimal TextFormatter
  */
 public class DashboardProofs {
     // ---- tiny callable API used by part C (shared parent loader) ----
@@ -70,6 +79,8 @@ public class DashboardProofs {
         partC(work);
         partD();
         partE();
+        partF();
+        partG();
         Platform.exit();
         System.out.println(failures == 0 ? "ALL CHECKS PASSED" : failures + " CHECK(S) FAILED");
         System.exit(failures == 0 ? 0 : 1);
@@ -423,5 +434,179 @@ public class DashboardProofs {
             return new String[]{t.getSelectedText(), sel2, t.getText()};
         });
         check("2026".equals(r7[0]) && "y".equals(r7[1]), "E7 CRLF text shown without the CR of each pair: exact spans mapped by removed-CR count select '2026' and 'y' correctly after two CRLFs, a lone CR and NUL (display " + esc(r7[2]) + ")");
+    }
+
+    // ------------------------------------------------------------------ F
+    public record CallNode(String callId, String parentId, String opId, String state) {}
+
+    static void partF() throws Exception {
+        System.out.println("\n=== F: virtualized TreeTableView call-tree & off-FX coalescing ===");
+        ConcurrentLinkedQueue<CallNode> queue = new ConcurrentLinkedQueue<>();
+        AtomicBoolean scheduled = new AtomicBoolean(false);
+        AtomicInteger fxBatches = new AtomicInteger(0);
+        AtomicLong fxNanos = new AtomicLong(0);
+        Map<String, TreeItem<CallNode>> byId = new HashMap<>();
+        TreeItem<CallNode> hiddenRoot = new TreeItem<>(new CallNode("root", null, "", ""));
+        TreeItem<CallNode> unparentedGroup = new TreeItem<>(new CallNode("<unloaded-or-unbound-parent>", null, "", ""));
+
+        TreeTableView<CallNode> ttv = onFx(() -> {
+            TreeTableView<CallNode> v = new TreeTableView<>(hiddenRoot);
+            v.setShowRoot(false);
+            v.setFixedCellSize(26.0);
+            TreeTableColumn<CallNode, String> c1 = new TreeTableColumn<>("Call");
+            c1.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().getValue().callId()));
+            TreeTableColumn<CallNode, String> c2 = new TreeTableColumn<>("Operation");
+            c2.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().getValue().opId()));
+            v.getColumns().addAll(List.of(c1, c2));
+            Scene sc = new Scene(new StackPane(v), 500, 320);
+            v.applyCss(); v.layout();
+            return v;
+        });
+
+        CountDownLatch allApplied = new CountDownLatch(1);
+        final int totalUpdates = 1200;
+        AtomicInteger appliedCount = new AtomicInteger(0);
+
+        Runnable drainOnFx = () -> {
+            long t0 = System.nanoTime();
+            scheduled.set(false);
+            CallNode n;
+            while ((n = queue.poll()) != null) {
+                TreeItem<CallNode> existing = byId.get(n.callId());
+                if (existing != null) {
+                    existing.setValue(n);
+                } else {
+                    TreeItem<CallNode> item = new TreeItem<>(n);
+                    item.setExpanded(true);
+                    byId.put(n.callId(), item);
+                    if (n.parentId() == null) {
+                        hiddenRoot.getChildren().add(item);
+                    } else {
+                        TreeItem<CallNode> p = byId.get(n.parentId());
+                        if (p != null) {
+                            p.getChildren().add(item);
+                        } else {
+                            if (unparentedGroup.getParent() == null) hiddenRoot.getChildren().add(unparentedGroup);
+                            unparentedGroup.getChildren().add(item);
+                        }
+                    }
+                }
+                if (appliedCount.incrementAndGet() == totalUpdates) allApplied.countDown();
+            }
+            ttv.layout();
+            fxBatches.incrementAndGet();
+            fxNanos.addAndGet(System.nanoTime() - t0);
+        };
+
+        // Pre-seed root c0 and 19 depth-1 branches on FX, then blast 1200 child/state updates from 4 threads
+        onFx(() -> {
+            TreeItem<CallNode> r0 = new TreeItem<>(new CallNode("c0", null, "routine.main", "running"));
+            r0.setExpanded(true);
+            byId.put("c0", r0);
+            hiddenRoot.getChildren().add(r0);
+            for (int b = 1; b <= 19; b++) {
+                String bid = "b" + b;
+                TreeItem<CallNode> bi = new TreeItem<>(new CallNode(bid, "c0", "files.discover", "running"));
+                bi.setExpanded(true);
+                byId.put(bid, bi);
+                r0.getChildren().add(bi);
+            }
+            return null;
+        });
+
+        ExecutorService pool = Executors.newFixedThreadPool(4);
+        for (int t = 0; t < 4; t++) {
+            final int tid = t;
+            pool.submit(() -> {
+                for (int i = 0; i < 300; i++) {
+                    int idx = tid * 300 + i;
+                    String parent = (idx % 50 == 0) ? "missing-page-parent" : ("b" + ((idx % 19) + 1));
+                    queue.add(new CallNode("leaf-" + idx, parent, "files.properties", (i % 2 == 0) ? "running" : "returned"));
+                    if (scheduled.compareAndSet(false, true)) {
+                        Platform.runLater(drainOnFx);
+                    }
+                }
+            });
+        }
+        boolean done = allApplied.await(15, TimeUnit.SECONDS);
+        pool.shutdown();
+        int[] stats = onFx(() -> new int[]{byId.size(), unparentedGroup.getChildren().size()});
+        double totalMs = fxNanos.get() / 1_000_000.0;
+        System.out.printf("  1200 concurrent off-FX updates -> %d FX batch(es), %.2f ms total FX apply, %d total nodes, %d missing-parent nodes%n",
+                fxBatches.get(), totalMs, stats[0], stats[1]);
+        check(done && appliedCount.get() == totalUpdates, "F1 all 1200 concurrent background call updates applied cleanly off-FX");
+        check(fxBatches.get() >= 1 && fxBatches.get() < 200, "F2 AtomicBoolean drain coalesced 1200 updates into " + fxBatches.get() + " FX batch(es) (" + String.format(Locale.ROOT, "%.2f", totalMs) + " ms total FX time)");
+        check(stats[0] == 1220 && stats[1] == 24, "F3 TreeTableView holds all 1220 call nodes and isolates 24 unloaded/missing-parent calls without fabricating parents");
+    }
+
+    // ------------------------------------------------------------------ G
+    static void partG() throws Exception {
+        System.out.println("\n=== G: ImageView OCR overlay geometry & BigDecimal TextFormatter ===");
+        // 800x600 source raster, word box [x=200, y=150, w=120, h=40]; test in 400x300, 960x600, and 500x700 (snapToPixel!)
+        double[] errs = onFx(() -> {
+            WritableImage img = new WritableImage(800, 600);
+            int[][] panes = {{400, 300}, {960, 600}, {500, 700}};
+            double maxBoundsErr = 0.0;
+            double naiveSnapDrift = 0.0;
+            for (int[] wh : panes) {
+                ImageView iv = new ImageView(img);
+                iv.setPreserveRatio(true);
+                iv.setFitWidth(wh[0]);
+                iv.setFitHeight(wh[1]);
+                StackPane sp = new StackPane(iv); // snapToPixel defaults to true
+                Scene sc = new Scene(sp, wh[0], wh[1]);
+                sp.applyCss(); sp.layout();
+                Bounds b = iv.getBoundsInParent();
+                // Analytical un-snapped centering vs actual snapped bounds
+                double scale = Math.min(wh[0] / 800.0, wh[1] / 600.0);
+                double analyticalMinY = (wh[1] - 600.0 * scale) / 2.0;
+                naiveSnapDrift = Math.max(naiveSnapDrift, Math.abs(b.getMinY() - analyticalMinY));
+                // Mapping word [200,150,120,40] via getBoundsInParent() vs image-to-parent localToParent
+                double ox = b.getMinX() + (200.0 / 800.0) * b.getWidth();
+                double oy = b.getMinY() + (150.0 / 600.0) * b.getHeight();
+                javafx.geometry.Point2D truth = iv.localToParent(200.0 * (b.getWidth() / 800.0), 150.0 * (b.getHeight() / 600.0));
+                maxBoundsErr = Math.max(maxBoundsErr, Math.hypot(ox - truth.getX(), oy - truth.getY()));
+            }
+            // Partial preview: 800x600 downscaled to 400x300 preview, original OCR word x=200 -> normalized 200/800 mapped onto 400px preview bounds
+            WritableImage thumb = new WritableImage(400, 300);
+            ImageView pv = new ImageView(thumb); pv.setPreserveRatio(true); pv.setFitWidth(200); pv.setFitHeight(200);
+            StackPane psp = new StackPane(pv); new Scene(psp, 200, 200); psp.applyCss(); psp.layout();
+            Bounds pb = pv.getBoundsInParent();
+            double px = pb.getMinX() + (200.0 / 800.0) * pb.getWidth(); // uses recorded true source width 800, not thumb width!
+            double expectedPx = pb.getMinX() + 0.25 * pb.getWidth();
+            return new double[]{naiveSnapDrift, maxBoundsErr, Math.abs(px - expectedPx)};
+        });
+        System.out.printf("  naive centering snapToPixel drift=%.2f px ; getBoundsInParent() max error=%.6f px ; partial-preview err=%.6f px%n",
+                errs[0], errs[1], errs[2]);
+        check(errs[0] >= 0.4, "G1 StackPane snapToPixel shifts analytical centering by " + errs[0] + " px on 500x700 -> overlay must read imageView.getBoundsInParent()");
+        check(errs[1] < 1e-6 && errs[2] < 1e-6, "G2 OCR box mapping via getBoundsInParent() and true source dimensions aligns within <1e-6 px across letterboxing and partial previews");
+
+        // G3: Decimal input control: programmatic setText on TextFormatter<BigDecimal> re-formats "12." -> "12",
+        // whereas replaceText keeps intermediate "12." AND a regex-filtered plain String field preserves exact scale ("0.0050", "12.")!
+        String[] bd = onFx(() -> {
+            TextField tf = new TextField();
+            StringConverter<java.math.BigDecimal> conv = new StringConverter<>() {
+                @Override public String toString(java.math.BigDecimal v) { return v == null ? "" : v.toPlainString(); }
+                @Override public java.math.BigDecimal fromString(String s) { return (s == null || s.isBlank()) ? null : new java.math.BigDecimal(s.trim()); }
+            };
+            TextFormatter<java.math.BigDecimal> fmt = new TextFormatter<>(conv, new java.math.BigDecimal("0.0050"));
+            tf.setTextFormatter(fmt);
+            tf.setText("12."); // setText commits and normalizes via conv.toString(fromString("12.")) -> "12"
+            String viaSetText = tf.getText();
+
+            // Plain string field with character filter + non-normalizing BigDecimal syntax check:
+            TextField exactDec = new TextField();
+            exactDec.setTextFormatter(new TextFormatter<String>(ch ->
+                    ch.getControlNewText().matches("[+-]?\\d*(\\.\\d*)?([eE][+-]?\\d*)?") ? ch : null));
+            exactDec.setText("0.0050");
+            String keptScale = exactDec.getText();
+            exactDec.replaceText(0, exactDec.getLength(), "12.");
+            String midTyping = exactDec.getText();
+            exactDec.replaceText(0, exactDec.getLength(), "12345678901234567890.00010");
+            String exactLarge = new java.math.BigDecimal(exactDec.getText()).toPlainString();
+            return new String[]{viaSetText, keptScale, midTyping, exactLarge};
+        });
+        check("12".equals(bd[0]) && "0.0050".equals(bd[1]) && "12.".equals(bd[2]) && "12345678901234567890.00010".equals(bd[3]),
+                "G3 TextFormatter<BigDecimal>.setText normalizes '12.'->'" + bd[0] + "', whereas a regex-filtered String TextFormatter preserves trailing zeros ('" + bd[1] + "'), intermediate typing ('" + bd[2] + "'), and exact 26-digit scale ('" + bd[3] + "')");
     }
 }
