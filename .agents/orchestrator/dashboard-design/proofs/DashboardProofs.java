@@ -18,6 +18,11 @@ import javafx.collections.transformation.SortedList;
 import javafx.scene.control.*;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.Scene;
+import javafx.scene.layout.StackPane;
+import javafx.event.Event;
 
 /**
  * Targeted proofs for the dashboard integration (Plan #51):
@@ -25,6 +30,7 @@ import javafx.scene.input.ClipboardContent;
  *  B  javac diagnostic positions -> offsets inside the saved body (CRLF, tabs, non-BMP)
  *  C  reload with a fresh class loader: in-flight call, swap, failed edit
  *  D  TableView sorting vs submitted collection order
+ *  E  exact text handling outside the Routine editor: paste interception, control-picture display, escaped editing
  */
 public class DashboardProofs {
     // ---- tiny callable API used by part C (shared parent loader) ----
@@ -57,11 +63,13 @@ public class DashboardProofs {
         System.out.println("work dir " + work + " ; java " + Runtime.version() + " ; javafx " + System.getProperty("javafx.runtime.version"));
         CountDownLatch up = new CountDownLatch(1);
         Platform.startup(up::countDown);
+        Platform.setImplicitExit(false);
         up.await();
         partA();
         partB(work);
         partC(work);
         partD();
+        partE();
         Platform.exit();
         System.out.println(failures == 0 ? "ALL CHECKS PASSED" : failures + " CHECK(S) FAILED");
         System.exit(failures == 0 ? 0 : 1);
@@ -283,5 +291,137 @@ public class DashboardProofs {
         check(!r[0].equals("cab"), "D1 default TableView sort reorders the backing list in place (" + r[0] + ")");
         check(r[1].equals("cab") && r[2].equals("abc"), "D2 SortedList wrapper keeps the submitted order (backing " + r[1] + ") while displaying sorted (" + r[2] + ")");
     }
-}
 
+    // ------------------------------------------------------------------ E
+    static final class PasteProbe extends TextArea {
+        volatile String intercepted;
+        @Override public void paste() {
+            Clipboard cb = Clipboard.getSystemClipboard();
+            if (cb.hasString()) {
+                String s = cb.getString();
+                if (s.chars().anyMatch(c -> c == '\r' || (c < 0x20 && c != '\n' && c != '\t'))) { intercepted = s; return; }
+            }
+            super.paste();
+        }
+    }
+
+    /** Offset-preserving display: every control character except TAB and LF becomes its Control Pictures symbol. */
+    static String display(String exact) {
+        StringBuilder b = new StringBuilder(exact.length());
+        for (int i = 0; i < exact.length(); i++) {
+            char c = exact.charAt(i);
+            if (c == 0x7f) b.append('\u2421');
+            else if (c < 0x20 && c != '\n' && c != '\t') b.append((char) (0x2400 + c));
+            else b.append(c);
+        }
+        return b.toString();
+    }
+
+    /** Escaped editing form: backslash and control characters (not LF/TAB) as JSON-style escapes. Returns escaped text and offset map exact->escaped. */
+    static String escape(String exact, int[] map) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < exact.length(); i++) {
+            map[i] = b.length();
+            char c = exact.charAt(i);
+            if (c == '\\') b.append("\\\\");
+            else if (c == '\r') b.append("\\r");
+            else if (c == 0x7f || (c < 0x20 && c != '\n' && c != '\t')) b.append(String.format("\\u%04x", (int) c));
+            else b.append(c);
+        }
+        map[exact.length()] = b.length();
+        return b.toString();
+    }
+    static String unescape(String s) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c != '\\') { b.append(c); continue; }
+            char n = s.charAt(++i);
+            switch (n) {
+                case '\\' -> b.append('\\');
+                case 'r' -> b.append('\r');
+                case 'u' -> { b.append((char) Integer.parseInt(s.substring(i + 1, i + 5), 16)); i += 4; }
+                default -> throw new IllegalArgumentException("bad escape \\" + n);
+            }
+        }
+        return b.toString();
+    }
+
+    static void partE() throws Exception {
+        System.out.println("\n=== E: exact text outside the Routine editor ===");
+        // E1: Ctrl+V reaches an overridden paste(), so CR/control content can be diverted before TextArea drops it
+        String crlf = "a\r\nb\u0000c";
+        Object[] r1 = onFx(() -> {
+            ClipboardContent cc = new ClipboardContent(); cc.putString(crlf);
+            Clipboard.getSystemClipboard().setContent(cc);
+            PasteProbe t = new PasteProbe();
+            Scene sc = new Scene(new StackPane(t), 200, 100);
+            javafx.stage.Stage st = new javafx.stage.Stage(); st.setScene(sc); st.show(); t.requestFocus();
+            Event.fireEvent(t, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.V, false, true, false, false));
+            Object[] out = {t.intercepted, t.getText()};
+            st.close();
+            return out;
+        });
+        check(crlf.equals(r1[0]) && "".equals(r1[1]), "E1 Ctrl+V on a TextArea subclass reaches paste(); CRLF/NUL clipboard text was intercepted exactly and not inserted (text now \"" + esc((String) r1[1]) + "\")");
+        // plain text still pastes normally through the same path
+        String plain = onFx(() -> {
+            ClipboardContent cc = new ClipboardContent(); cc.putString("plain\tline\nnext");
+            Clipboard.getSystemClipboard().setContent(cc);
+            PasteProbe t = new PasteProbe();
+            Scene sc = new Scene(new StackPane(t), 200, 100);
+            javafx.stage.Stage st = new javafx.stage.Stage(); st.setScene(sc); st.show(); t.requestFocus();
+            Event.fireEvent(t, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.V, false, true, false, false));
+            String s = t.getText(); st.close(); return s;
+        });
+        check("plain\tline\nnext".equals(plain), "E2 plain LF/tab clipboard text still pastes unchanged through the same override");
+
+        // E3: display substitution is one-to-one, so exact UTF-16 offsets apply unchanged to the displayed text
+        String exact = "a\r\nb\rc\u0000d\u007f\uD83D\uDE00e";
+        String disp = display(exact);
+        String[] r3 = onFx(() -> {
+            TextArea t = new TextArea(); t.setText(disp);
+            int idx = exact.indexOf('e');
+            t.selectRange(idx, idx + 1);
+            return new String[]{t.getText(), t.getSelectedText()};
+        });
+        check(disp.length() == exact.length() && disp.equals(r3[0]), "E3 control-picture display is length-preserving and TextArea holds it exactly (" + esc(r3[0]) + ")");
+        check("e".equals(r3[1]), "E4 selecting the exact UTF-16 range of a character after CR, NUL, DEL and a non-BMP pair selects that character in the display");
+
+        // E5: escaped editing form is lossless through TextArea and round-trips to the exact string
+        String[] cases = {exact, "a\r\nb", "back\\slash \\r literal", "\r", "\u0000\u0007\f", ""};
+        boolean allOk = true;
+        for (String c : cases) {
+            int[] map = new int[c.length() + 1];
+            String esc = escape(c, map);
+            String viaTa = onFx(() -> { TextArea t = new TextArea(); t.setText(esc); return t.getText(); });
+            allOk &= viaTa.equals(esc) && unescape(viaTa).equals(c);
+        }
+        check(allOk, "E5 escaped form survives TextArea unchanged and unescapes to the exact original for CRLF, lone CR, NUL/BEL/FF, backslashes and empty text");
+        int[] m = new int[exact.length() + 1];
+        String esc = escape(exact, m);
+        int ei = exact.indexOf('e');
+        check(esc.charAt(m[ei]) == 'e', "E6 exact-to-escaped offset map points at the same character (exact " + ei + " -> escaped " + m[ei] + "), so highlights can be mapped into the escaped view");
+
+        // E7: viewer display for ordinary Windows text: CR of a CRLF pair is not shown; offsets are mapped by counting removed CRs
+        String win = "line1\r\nline2: due 2026\r\nline3\rx\u0000y";
+        StringBuilder vb = new StringBuilder(); int[] toDisp = new int[win.length() + 1]; int removed = 0;
+        for (int i = 0; i < win.length(); i++) {
+            char c = win.charAt(i);
+            boolean crOfPair = c == '\r' && i + 1 < win.length() && win.charAt(i + 1) == '\n';
+            toDisp[i] = i - removed;
+            if (crOfPair) { removed++; continue; }
+            if (c == 0x7f) vb.append('\u2421'); else if (c < 0x20 && c != '\n' && c != '\t') vb.append((char) (0x2400 + c)); else vb.append(c);
+        }
+        toDisp[win.length()] = win.length() - removed;
+        String shown = vb.toString();
+        int s0 = win.indexOf("2026"), e0 = s0 + 4;
+        String[] r7 = onFx(() -> {
+            TextArea t = new TextArea(); t.setText(shown);
+            t.selectRange(toDisp[s0], toDisp[e0]);
+            int x = win.indexOf('y'); String sel2; t.selectRange(toDisp[x], toDisp[x + 1]); sel2 = t.getSelectedText();
+            t.selectRange(toDisp[s0], toDisp[e0]);
+            return new String[]{t.getSelectedText(), sel2, t.getText()};
+        });
+        check("2026".equals(r7[0]) && "y".equals(r7[1]), "E7 CRLF text shown without the CR of each pair: exact spans mapped by removed-CR count select '2026' and 'y' correctly after two CRLFs, a lone CR and NUL (display " + esc(r7[2]) + ")");
+    }
+}

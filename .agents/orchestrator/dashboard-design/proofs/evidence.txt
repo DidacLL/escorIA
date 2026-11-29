@@ -1,4 +1,4 @@
-﻿work dir C:\Users\SCVRI\AppData\Local\Temp\escoria-dashboard-proof1746368422108219695 ; java 25.0.5.1+2-LTS ; javafx null
+work dir C:\Users\SCVRI\AppData\Local\Temp\escoria-dashboard-proof12750107331992650636 ; java 25.0.5.1+2-LTS ; javafx null
 
 === A: TextArea fidelity ===
   LF only                            setText exact replaceText exact paste exact
@@ -66,10 +66,19 @@ PASS C2 call already running during reload completes with the old definition (v1
 PASS C3 same generated class name loaded by two loaders gives distinct classes
 PASS C4 invalid body yields an ERROR diagnostic and no class output
 PASS C5 failed edit leaves previously loaded definition callable (registry untouched until a load succeeds)
-  timings (single routine, includes javac warm-up on first): compile+load v1 112 ms, compile+load v2 79 ms
+  timings (single routine, includes javac warm-up on first): compile+load v1 76 ms, compile+load v2 60 ms
 
 === D: TableView sort vs submitted order ===
   plain items after sort: abc ; with SortedList: backing=cab displayed=abc
 PASS D1 default TableView sort reorders the backing list in place (abc)
 PASS D2 SortedList wrapper keeps the submitted order (backing cab) while displaying sorted (abc)
+
+=== E: exact text outside the Routine editor ===
+PASS E1 Ctrl+V on a TextArea subclass reaches paste(); CRLF/NUL clipboard text was intercepted exactly and not inserted (text now "")
+PASS E2 plain LF/tab clipboard text still pastes unchanged through the same override
+PASS E3 control-picture display is length-preserving and TextArea holds it exactly (a\u{240D}\nb\u{240D}c\u{2400}d\u{2421}\u{1F600}e)
+PASS E4 selecting the exact UTF-16 range of a character after CR, NUL, DEL and a non-BMP pair selects that character in the display
+PASS E5 escaped form survives TextArea unchanged and unescapes to the exact original for CRLF, lone CR, NUL/BEL/FF, backslashes and empty text
+PASS E6 exact-to-escaped offset map points at the same character (exact 11 -> escaped 23), so highlights can be mapped into the escaped view
+PASS E7 CRLF text shown without the CR of each pair: exact spans mapped by removed-CR count select '2026' and 'y' correctly after two CRLFs, a lone CR and NUL (display line1\nline2: due 2026\nline3\u{240D}x\u{2400}y)
 ALL CHECKS PASSED
