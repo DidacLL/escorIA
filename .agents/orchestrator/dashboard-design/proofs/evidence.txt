@@ -1,0 +1,96 @@
+work dir C:\Users\SCVRI\AppData\Local\Temp\escoria-dashboard-proof7788480958885784050 ; java 25.0.5.1+2-LTS ; javafx null
+
+=== A: TextArea fidelity ===
+  LF only                            setText exact replaceText exact paste exact
+  CRLF                               setText DIFF  replaceText DIFF  paste DIFF 
+      in : int a = 1;\r\n\treturn "x";\r\n
+      set: int a = 1;\n\treturn "x";\n
+      ins: int a = 1;\n\treturn "x";\n
+      pst: int a = 1;\n\treturn "x";\n
+  lone CR                            setText DIFF  replaceText DIFF  paste DIFF 
+      in : int a = 1;\rreturn "x";\r
+      set: int a = 1;return "x";
+      ins: int a = 1;return "x";
+      pst: int a = 1;return "x";
+  mixed                              setText DIFF  replaceText DIFF  paste DIFF 
+      in : a\r\nb\nc\rd
+      set: a\nb\ncd
+      ins: a\nb\ncd
+      pst: a\nb\ncd
+  tabs + non-ASCII + emoji           setText exact replaceText exact paste exact
+  U+2028/U+0085                      setText exact replaceText exact paste exact
+  form feed / NUL / BEL              setText DIFF  replaceText DIFF  paste DIFF 
+      in : a\u{C}b\u{0}c\u{7}d
+      set: abcd
+      ins: abcd
+      pst: ab
+  trailing spaces + no final newline setText exact replaceText exact paste exact
+PASS A1 LF/tab/Unicode/non-BMP body round-trips exactly through TextArea
+PASS A2 selectRange/getLength use UTF-16 offsets (selected "y", length 5 = String.length)
+  undo after appendText -> one
+
+=== B: diagnostic position mapping ===
+  LF, ASCII                            msg='cannot find symbol
+  symbol:   variable undefinedSymbol
+  location: class gen.Routine_42'
+      offsets start=160 end=175 pos=160 (unit) -> body 9..24 'undefinedSymbol'; derived line:col=1:10 ; javac line(body-relative)=1 javac col=17
+PASS B LF, ASCII: [start,end) maps to exact offending token in saved body
+PASS B LF, ASCII: javac line number minus header lines equals line derived from offsets
+  CRLF + tabs + non-BMP before error   msg='cannot find symbol
+  symbol:   variable undefinedSymbol
+  location: class gen.Routine_42'
+      offsets start=183 end=198 pos=183 (unit) -> body 32..47 'undefinedSymbol'; derived line:col=2:11 ; javac line(body-relative)=2 javac col=25
+PASS B CRLF + tabs + non-BMP before error: [start,end) maps to exact offending token in saved body
+PASS B CRLF + tabs + non-BMP before error: javac line number minus header lines equals line derived from offsets
+  lone CR separators                   msg='cannot find symbol
+  symbol:   variable unknown2
+  location: class gen.Routine_42'
+      offsets start=177 end=185 pos=177 (unit) -> body 26..34 'unknown2'; derived line:col=2:10 ; javac line(body-relative)=2 javac col=17
+PASS B lone CR separators: [start,end) maps to exact offending token in saved body
+PASS B lone CR separators: javac line number minus header lines equals line derived from offsets
+  missing semicolon                    msg='';' expected'
+      offsets start=166 end=166 pos=166 (unit) -> body 15..15 ''; derived line:col=1:16 ; javac line(body-relative)=1 javac col=23
+PASS B missing semicolon: diagnostic position lies inside the body (pos 15)
+PASS B missing semicolon: javac line number minus header lines equals line derived from offsets
+  tab case: char column in body line = 12 ; javac getColumnNumber = 33
+PASS B5 javac getColumnNumber expands tabs (33 != char column 12): offsets, not javac columns, must drive editor navigation
+  B7 unclosed brace: 'reached end of file while parsing' pos-in-body=45 body length 37
+PASS B7 unclosed brace: error position falls outside the body range -> report as 'generated wrapper' origin, no body highlight
+  B8 extra closing brace: 'class, interface, enum, or record expected' pos-in-body=24 body length 19
+PASS B8 extra closing brace: error position falls outside the body range -> report as 'generated wrapper' origin, no body highlight
+PASS B6 a body that closes execute() and declares another member compiles with no ERROR diagnostics: the generated wrapper is not enforced (owner-trust model); only genuinely unbalanced bodies produce wrapper-origin errors
+
+=== C: reload with fresh class loader ===
+PASS C1 call started after reload resolves the new definition (v2:b) while the old call is still blocked
+PASS C2 call already running during reload completes with the old definition (v1:a)
+PASS C3 same generated class name loaded by two loaders gives distinct classes
+PASS C4 invalid body yields an ERROR diagnostic and no class output
+PASS C5 failed edit leaves previously loaded definition callable (registry untouched until a load succeeds)
+  timings (single routine, includes javac warm-up on first): compile+load v1 79 ms, compile+load v2 47 ms
+
+=== D: TableView sort vs submitted order ===
+  plain items after sort: abc ; with SortedList: backing=cab displayed=abc
+PASS D1 default TableView sort reorders the backing list in place (abc)
+PASS D2 SortedList wrapper keeps the submitted order (backing cab) while displaying sorted (abc)
+
+=== E: exact text outside the Routine editor ===
+PASS E1 Ctrl+V on a TextArea subclass reaches paste(); CRLF/NUL clipboard text was intercepted exactly and not inserted (text now "")
+PASS E2 plain LF/tab clipboard text still pastes unchanged through the same override
+PASS E3 control-picture display is length-preserving and TextArea holds it exactly (a\u{240D}\nb\u{240D}c\u{2400}d\u{2421}\u{1F600}e)
+PASS E4 selecting the exact UTF-16 range of a character after CR, NUL, DEL and a non-BMP pair selects that character in the display
+PASS E5 escaped form survives TextArea unchanged and unescapes to the exact original for CRLF, lone CR, NUL/BEL/FF, backslashes and empty text
+PASS E6 exact-to-escaped offset map points at the same character (exact 11 -> escaped 23), so highlights can be mapped into the escaped view
+PASS E7 CRLF text shown without the CR of each pair: exact spans mapped by removed-CR count select '2026' and 'y' correctly after two CRLFs, a lone CR and NUL (display line1\nline2: due 2026\nline3\u{240D}x\u{2400}y)
+
+=== F: virtualized TreeTableView call-tree & off-FX coalescing ===
+  1200 concurrent off-FX updates -> 2 FX batch(es), 71,35 ms total FX apply, 1220 total nodes, 24 missing-parent nodes
+PASS F1 all 1200 concurrent background call updates applied cleanly off-FX
+PASS F2 AtomicBoolean drain coalesced 1200 updates into 2 FX batch(es) (71.35 ms total FX time)
+PASS F3 TreeTableView holds all 1220 call nodes and isolates 24 unloaded/missing-parent calls without fabricating parents
+
+=== G: ImageView OCR overlay geometry & BigDecimal TextFormatter ===
+  naive centering snapToPixel drift=0,50 px ; getBoundsInParent() max error=0,000000 px ; partial-preview err=0,000000 px
+PASS G1 StackPane snapToPixel shifts analytical centering by 0.5 px on 500x700 -> overlay must read imageView.getBoundsInParent()
+PASS G2 OCR box mapping via getBoundsInParent() and true source dimensions aligns within <1e-6 px across letterboxing and partial previews
+PASS G3 TextFormatter<BigDecimal>.setText normalizes '12.'->'12', whereas a regex-filtered String TextFormatter preserves trailing zeros ('0.0050'), intermediate typing ('12.'), and exact 26-digit scale ('12345678901234567890.00010')
+ALL CHECKS PASSED
