@@ -1,302 +1,230 @@
 # Stage 1 dashboard functional design
 
-**Status: integrated frontend design for engineer acceptance** ([Plan #51](https://github.com/DidacLL/escorIA/pull/51)). This document specifies escorIA's complete Stage 1 JavaFX GUI: how an owner of any technical background finds and uses functionality by purpose or material, understands ongoing and past work, answers pending questions, edits configuration and Java Routines, and compares executions in the Playground. Visual polish and the Stage 2 companion belong to later work.
+**Status: integrated frontend design for engineer acceptance** ([Plan #51](https://github.com/DidacLL/escorIA/pull/51)). This document specifies escorIA's complete Stage 1 JavaFX interface: an application through which the owner uses, understands and configures escorIA, authors Java Routines, and develops and evaluates functionality in the Playground. Visual refinement and the Stage 2 companion belong to later work.
 
-## 1. Role, boundaries and UX principles
+## 1. Foundation and design principles
 
-escorIA's functionality, configuration, callable contracts and core IPC are defined by [NORTHSTAR.md](../../NORTHSTAR.md), [STAGE-1.md](../../STAGE-1.md), [PRODUCT.md](../PRODUCT.md), [ARCHITECTURE.md](../ARCHITECTURE.md), [CALLABLES.md](CALLABLES.md), [APPLICATION.md](APPLICATION.md), [CALLABLES-TECHNICAL.md](CALLABLES-TECHNICAL.md), [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md) and the accepted [Operation designs](operations/README.md). **The dashboard is a JavaFX frontend that consumes and presents those interfaces; it never redefines core or callable behaviour.**
+The accepted product and architecture ([NORTHSTAR.md](../../NORTHSTAR.md), [PRODUCT.md](../PRODUCT.md), [ARCHITECTURE.md](../ARCHITECTURE.md), [STAGE-1.md](../../STAGE-1.md), [CALLABLES.md](CALLABLES.md), [APPLICATION.md](APPLICATION.md), [CALLABLES-TECHNICAL.md](CALLABLES-TECHNICAL.md), [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md)) establish the foundation this GUI makes usable:
 
-- **Human-first presentation over technical contracts.** An owner should be able to open escorIA, act on a file, folder, document, image, recording or text by its everyday name or by the material at hand, and understand what happened without knowing Operation IDs or Java record names. Technical identifiers, Java signatures, nested call trees and raw JSON remain one click away when authoring Routines or experimenting.
-- **One shared invocation and inspection pipeline.** Ordinary use from Home, re-inspection from Activity, test runs from Configuration and experiments in the Playground reuse the same callable browser, task-fit input editors, result viewers and execution inspector. The Playground adds a session-local comparison tray, not a separate execution engine or benchmark runner.
-- **One-way architectural dependency.** The resident core owns Operations, Routines, execution, pending questions, settings validation/persistence, Routine compilation/loading and observation logs. The dashboard communicates with the core exclusively over IPC and shares only the pure Java callable API types (public request/result `record`s, `enum`s and `OperationCall` family interfaces—no core runtime or native engine classes).
-- **Report facts, never invent outcomes.** Present returned values, contract flags, reported effects, thrown failures and measured wall durations honestly. Do not invent progress percentages, quality scores, winners, inferred OS side effects or silent fallbacks to another implementation.
-- **Safe detachment.** Closing the window detaches only the dashboard process; running executions and pending questions continue in the core. Disconnected or ambiguous requests and replies are never resent automatically.
-- **Economical, modular JavaFX.** Standard JavaFX 25 controls only—no WebView, external charting library or third-party code editor. Task-specific forms and visualizers live in replaceable frontend presentation adapters with clean generic fallbacks for newly authored Routines.
+- **One callable model (`Operation`, including `Routine`).** An **Operation** is any callable functionality escorIA exposes, at whatever granularity fits its purpose—from an immediate computer action or complete task to a focused computational step. A **Routine** is an Operation written in Java that composes Operations (including other Routines). Built-in Operations and installed Routines are equally usable directly by the owner and from Routine code.
+- **Not organized around initial-repertoire techniques.** The dashboard is the complete interface to escorIA itself, independent of which Operations or computational techniques are currently installed. Adding an Operation or installing a new Routine makes it discoverable, invocable and inspectable without redesigning navigation or adding bespoke pages. Conversation, if present, is simply another Operation or Routine.
+- **Functionality determines interaction.** Each Operation's declared contract defines what inputs it needs and what outcome it produces—a direct effect on the computer, returned information, a choice or proposal, or an owner question (`owner.ask`) when running work genuinely needs input. The dashboard derives controls and outcome views from those contracts rather than inventing shadow Operations, hidden background probes or artificial interaction workflows.
+- **One-way architectural dependency.** The resident core owns available Operations, execution lifetime, pending interaction handles, core-managed settings, Routine compilation/loading and observation logs. The dashboard communicates with the core exclusively over local TCP/JSON IPC and shares only the pure Java callable API types (public request/result `record`s, `enum`s and `OperationCall` family interfaces—no core runtime or native engine classes). Closing the dashboard detaches its process while core work continues; ambiguous or disconnected requests are never automatically resent.
+- **Economical, modular JavaFX.** Standard JavaFX 25 controls (`SplitPane`, `ListView`, `TableView`, `TreeView`, `TextField`, `TextArea`, `ComboBox`, `CheckBox`, native `FileChooser`/`DirectoryChooser`, `ImageView`, `BarChart`) suffice without WebView, external charting libraries or third-party code editors. Reusable invocation and inspection components serve ordinary use, configuration testing and the Playground alike.
 
-## 2. Application organization and navigation
+## 2. Application structure and navigation
 
-Use one JavaFX window with a compact top bar (persistent navigation, core connection menu and nonmodal **Questions** indicator) and a `SplitPane` working area:
+Use one JavaFX window with a persistent top bar (navigation destinations and resident-core connection status/menu) and a master/detail `SplitPane` working area:
 
-| Destination | Owner's goal | Working area |
+| Destination | Owner's purpose | Working area |
 |---|---|---|
-| **Home** | Do something useful right away, start from material at hand, answer a question or check recent work | Search and material quick-starts, owner-curated **Pinned actions**, **Needs an answer**, **Ongoing work** and **Recent outcomes**, opening `InvocationPane`, `QuestionPane` or `ExecutionInspector` in the detail pane. |
-| **Activity** | Find and understand live or past work from any frontend or earlier core session | Current executions and paged historical records with filters, opening `ResultView` / `ExecutionInspector` or sending a run to the Playground tray. |
-| **Configuration** | Adjust preferred techniques, configured apps, engine/algorithm settings, Routine code or retained files | Task-organized configuration pages, Routine authoring workspace (`RoutineEditor` + `ApiReferencePane`) and retained-file access. |
-| **Playground** | Try inputs and compatible implementations side by side and inspect how results and timings differ | Shared `CallableBrowser`, `InvocationPane` and `ExecutionInspector` paired with a **Selected runs** comparison tray and `ComparisonView`. |
+| **Home** | Use preferred functionality, reach any available Operation by name or applicable input, see application state, active work, pending questions and recent outcomes/failures | Search/browse bar, owner-curated **Preferred functionality**, **Application status**, **Ongoing work & pending interactions**, and **Recent outcomes & failures**; selecting an Operation or outcome opens the shared invocation or result/inspection pane in the detail region. |
+| **Activity** | Understand ongoing and recorded executions across frontends and core sessions | Live executions and paged historical records (`execution.list`), inline reply to waiting questions, and the shared result/execution inspector (`execution.inspect`). |
+| **Configuration** | View and edit application settings, implementation preferences, retained information and Java Routine definitions according to their nature | Searchable configuration navigation paired with concrete settings editors, **Implementation preferences**, **Retained information** access, and the **Routines** authoring workspace. |
+| **Playground** | Invoke Operations, inspect nested calls, intermediate values and execution measurements, and compare executions to develop and evaluate functionality | Shared discovery, invocation (with explicit implementation selector) and call-tree inspection paired with a session-local **Comparison tray** and side-by-side `ComparisonView`. |
 
-Each destination preserves its own selection, filters and unsaved drafts while the owner visits another destination. Background completions and newly arrived questions update badges and rows without stealing focus or navigating away. Cross-destination links (such as *Configure…* on an Operation, *Edit Routine* on a Routine, *Inspect* on a question, or *Add to comparison* on an Activity row) pass only stable identifiers (`operationId`, `routineId`, `(sessionId, executionId)`, `interactionId`).
+Each destination preserves its current selection, filters and unsaved drafts when the owner switches views. Background completions and arriving owner questions update state indicators and lists in place without stealing focus or navigating the owner away from Configuration or Playground. Cross-view actions (*Inspect execution*, *Configure…*, *Edit Routine*, *Open in Playground*) pass only stable identifiers (`operationId`, `routineId`, `(sessionId, executionId)`, `interactionId`).
 
-## 3. Finding functionality by name, purpose or material
+## 3. Using and understanding escorIA: Home, discovery and Activity
 
-An owner reaches functionality through two complementary paths—**by intent** (plain-language name or purpose) and **by applicable material or context** ("what can I do with what I have?")—backed by a frontend-owned `PresentationCatalog`:
-
-### 3.1 Human-facing names vs technical identifiers
-
-`PresentationCatalog` maps every shipped Stage 1 Operation ID and concrete family interface to an everyday title, a one-sentence purpose, plain-language search keywords, its accepted/produced **material kinds**, and its task-fit input/output adapters. Registered Routines display their saved owner-chosen display name (falling back to their stable `routineId`) alongside a *Routine* badge and derive their material kind automatically from their declared family or Java input/output types (`Path`, `String`, `DocumentTextInput`, `SelectionRequest`, etc.). Exact Operation IDs and Java types are always visible in a collapsible *Details* strip and remain searchable for technical users.
-
-### 3.2 Starting from applicable material or context ("Use with…")
-
-Both Home and `CallableBrowser` let the owner start from material instead of naming an Operation first, and every compatible result value in `ResultView` / `ExecutionInspector` offers a contextual **Use with…** menu:
-
-| Material / context selected by owner | How the owner supplies or picks it | Compatible functionality surfaced & prefilled |
-|---|---|---|
-| **A folder** | Pick folder on Home/Browser, or select a directory row in *Find files* | *Find files* (`files.discover`), *Check file or folder properties* (`files.properties`), *Open in system file manager* (`computer.file.open`), *Observe system & disk space* (`computer.system.observe` volume path), plus any Routine accepting `Path` |
-| **A document or text file** (`.pdf`, `.docx`, `.txt`, `.md`, `.json`, `.csv`, …) | Pick file, or click **Use with…** on any returned/discovered `Path` | *Extract document text* (`documents.text`, preselecting `PDF`, `DOCX` or `PLAIN_TEXT` when recognized while keeping format editable—never claiming usability from extension alone), *Render PDF page as image* (`documents.render-pdf-page`), *Read text file* (`files.read-text`), *Read raw bytes* (`files.read-bytes`), *Copy* / *Move file* (`files.copy`, `files.move`), *File properties* (`files.properties`), *Open in default application* (`computer.file.open`), plus any Routine accepting `Path` |
-| **An image file** (`.png`, `.jpg`, …) | Pick image file, or select a `Path` | *Extract text from image (OCR)* (`recognition.ocr.tesseract`), *Decode image* (`computer.image.read`), *File properties*, *Open in default application*, plus any `Path` Routine |
-| **An audio recording** (`.wav`, …) | Pick audio file, or select a `Path` | *Transcribe speech recording* (`recognition.speech.vosk`), *File properties*, *Open in default application*, plus any `Path` Routine |
-| **Text or passages** | Paste/type text, click *Use current clipboard* (runs `computer.clipboard.read` explicitly when clicked), or click **Use with…** on returned text / `DocumentPart` / OCR / speech transcript | *Summarize text* (`SummarizeText`), *Extract matching spans (regex)* (`text.extract.regex`), *Extract supporting evidence* (`ExtractEvidence`), *Format or rewrite text* (`text.reformulate.lines`, `ReformulateText`), *Compare two texts* (`compare.*`), *Compare line edits* (`text.line-edits.myers`), *Judge text condition or claim* (`judge.*`), *Classify text* (`ClassifyExamples`, `classify.nb.fitted`), *Build text representation* (`represent.*`), *Write text to file* (`files.write-text`), *Copy to clipboard* (`computer.clipboard.write`), plus any `String` Routine |
-| **Candidates or items to rank, choose, match or allocate** | Structured paste/table, discovered `ApplicationEntry` rows, or `FileInfo` rows | *Choose best match* (`ChooseText`, `choose.criterion.qwen`), *Rank candidates* (`RankText`), *Retrieve top passages* (`RetrieveText`), *Ask owner to choose* (`owner.choose`), *Match pairs by key or weight* (`match.keys`, `match.weighted`), *Find feasible capacity allocation* (`allocate.feasible.search`) |
-| **Numbers / observations** | Paste newline/comma-separated decimals or select a `MeanState` result | *Calculate exact mean* (`estimate.mean`), *Calculate exact median* (`estimate.median`), *Update running mean* (`estimate.mean.update`), *Mean from running state* (`estimate.mean.prepared`) |
-| **System / no input required** | *System & apps* quick-start | *Discover installed & configured apps* (`computer.apps.discover`), *Read clipboard text* (`computer.clipboard.read`), *Capture screen region* (`computer.screen.capture`), *List running processes* (`computer.processes.list`), *Observe system, screens & disks* (`computer.system.observe`), *Open web link (URI)* (`computer.uri.open`), *Run external program* (`computer.program.run`), plus any `NoInput` Routine |
-
-Choosing a target action from **Use with…** opens `InvocationPane` with the value explicitly placed in the target field (for example, turning a selected `DocumentPart` into a `TextPart(sourceId, text)` row, or placing a discovered `FileInfo.path` into `files.read-text`), leaving any remaining parameters (such as `charset` or `focus`) visible for the owner to review before clicking **Run**. Nothing executes implicitly on selection.
-
-## 4. Home, Activity, pending questions and lifecycle
-
-### 4.1 Home welcome view
+### 3.1 Welcome screen (Home)
 
 ```text
-escorIA                                             Core: Connected v   Questions (1)
-Home | Activity | Configuration | Playground
+escorIA   Home | Activity | Configuration | Playground             Core: Connected v
+------------------------------------------------------------------------------------
+[ Find functionality by name or purpose ...            ] [Compatible with input... v]
 
-What would you like to do?
-[ Search by action name, purpose or keyword ...                     ] [Browse all]
-Start with:  [File or folder...]  [Text or clipboard...]  [Image / audio...]  [System & apps]
+Preferred functionality                                                       [Edit]
+  [Launch application]   [Open file or folder]   [Prepare project notes (Routine)]
+                                                                   [+ Add preferred]
+Application
+  Connected to core (session s7) • 44 built-in Operations, 3 installed Routines
 
-Pinned actions                                                           [Edit pins]
-  Open a file or folder     Extract document text     My triage Routine   [+ Pin action]
-
-Needs an answer (1)
-  My triage Routine • Which target folder should receive the summary?     [Answer]
+Pending input (1)
+  Prepare project notes • Which target folder should be used?
+  [ C:/Notes/Summary                              ] [Send reply]           [Inspect]
 
 Ongoing work (2)                             Work continues if you close this window
-  My triage Routine         Waiting for owner                             [Inspect]
-  Extract document text     Running since 14:05                           [Inspect]
+  Prepare project notes    Waiting for owner input                         [Inspect]
+  Discover files           Running since 14:05                             [Inspect]
 
-Recent outcomes                                                       [All activity]
-  Open a file or folder     Dispatch reported: C:/Notes/a.pdf             [Result]
-  Read clipboard text       Returned 184 chars                            [Use with...] [Result]
-  Extract document text     Call failed: file not accessible              [Inspect]
+Recent outcomes & failures                                            [All activity]
+  Launch application       Dispatch reported: My editor (PID 8412)          [Result]
+  Discover files           Returned 42 entries in C:/Projects   [Use...]    [Result]
+  Copy file                Failed: destination already exists              [Inspect]
 ```
 
-- **Pinned actions** are an ordered list of stable Operation IDs (built-ins or Routines) persisted atomically in per-user `dashboard.json` (`{"version":1,"pinned":[...]}`), re-read at startup and before editing. First use shows an empty section with a prompt to browse and pin—no invented default favourites or onboarding wizard. Home pins are presentation shortcuts, distinct from core family preferences. If a pinned Routine or optional built-in is currently absent from `operation.list`, the pin remains visible as *Unavailable* with **Remove** and **Open in Configuration** rather than silently invoking another callable.
-- **No background polling.** Home displays connection state, pending questions, live executions and the five newest recorded outcomes from `ExecutionProjection`; it never polls `computer.system.observe` or `computer.processes.list` behind the owner's back.
+- **Preferred functionality:** an ordered list of stable `operationId` references (built-in Operations or installed Routines) stored atomically in a small frontend-local file (`dashboard.json` in the user's application-data directory), re-read at startup and before editing. First launch displays an empty preferred section with a clear link to browse and pin functionality rather than inventing default favourites. Home pins are presentation shortcuts, independent of implementation preferences. If a pinned Routine or optional Operation is absent from `operation.list`, its pin stays visible as *Unavailable* with **Remove** and (for a saved Routine) **Edit in Configuration**—never executing a similarly named substitute.
+- **Finding functionality by name or applicable context:**
+  - *By name or purpose:* literal case-insensitive filtering over `operation.list` descriptors (display name, concise description, family name and stable ID; frontend metadata supplies readable names/descriptions for built-ins when descriptors carry technical IDs, and Routines use their saved display name with ID fallback). Search is a filter, not a natural-language command interpreter.
+  - *By applicable input or existing context:* the owner can filter available Operations to those whose declared Java input type accepts a selected kind of input (no input, a file/directory `Path`, `String` text, an `ApplicationRef`, or a specific record type), or invoke **Use…** on any compatible value already present in a result or Activity record to list callable Operations accepting that type and prefill the target input explicitly before **Run**. No background clipboard watcher, selection hook or hidden Operation call is run simply to render Home or search.
+- **Application information:** shows authoritative attachment status, active `sessionId`, counts of callable built-ins and installed Routines, and whether saved startup-loaded settings await a core restart—without polling system Operations for CPU/memory charts (the owner runs `computer.system.observe` or `computer.processes.list` explicitly when wanted).
 
-### 4.2 Activity and the three kinds of information
+### 3.2 Ordinary invocation and receiving outcomes
 
-`ActivityView` lists top-level executions across all frontends and sessions in two sections—**Current work** and **Recorded work** (newest first, paged on demand via *Load older*, with text search and a *Root call failures* filter). Nested calls belong inside `ExecutionInspector`, not as top-level clutter.
+Selecting an Operation on Home (or through **Use…**) opens the shared `InvocationPane` in the detail area:
+- For a `NoInput` Operation, a concise purpose statement and **Run** suffice. For Operations requiring inputs, only the fields required by that Operation's contract are presented; technical IDs, Java types and explicit per-run implementation overrides stay available under *Details* (or upfront in Playground).
+- **Outcomes fit the Operation's contract:**
+  - *Direct OS/file dispatch or effect* (`computer.file.open`, `computer.apps.launch`, `files.copy`, `files.write-text`): concisely reports what the Operation actually observed and reported via its return receipt and `reportEffect` (for example, *Dispatch reported for `C:/Notes/a.pdf`* or *Started PID 8412*—never claiming downstream target-application success).
+  - *Returned information* (text, `FileInfo` / `ApplicationEntry` / process tables, numeric estimates, classifications, spans, images): rendered directly in `ResultView` with appropriate structured controls, copy/prefill actions and an `[Inspect]` link.
+  - *Adverse contract outcomes vs call failures:* normal return values representing non-zero program exits (`ProgramResult` with `exitCode != 0` or `TIMED_OUT`), unresolved searches (`NODE_LIMIT` / `TIME_LIMIT` or `INFEASIBLE`), empty choices (`Optional.empty()`) or partial discovery (`incompleteSources`) are displayed as **returned results** with their contract flags—never mislabelled as thrown Java/IPC failures. Pre-execution request rejections (invalid input conversion, unknown ID) stay inline beside the input controls without creating a fake Activity row.
 
-| Core evidence | Activity state & summary |
+### 3.3 Activity across sessions and three distinct kinds of state
+
+`ActivityView` displays top-level executions from `execution.list` in **Current work** and **Recorded work** (newest first, paged via *Load older*, with name/ID search and a *Root call failures* filter). Nested calls inside a Routine belong to `ExecutionInspector`, not separate top-level rows.
+
+| Core evidence | Presentation |
 |---|---|
-| Accepted by `operation.invoke`; live in current session | **Starting** / **Running** (with start time; never a guessed percentage or ETA) |
-| Live execution has >=1 pending question in `interaction.pending` | **Waiting for owner (n)** with `[Answer]` (other branches in the Routine may still proceed) |
-| Root call returned a value | **Returned** + concise frontend-rendered outcome (even if a nested call failed and was handled by the Routine) |
-| Root call threw an exception/error | **Call failed** + exception type/message and `[Inspect]` |
-| Recorded entry from an earlier `sessionId` with no recorded exit | **No recorded end (previous session)**—never shown as running or guessed failed |
-| Socket disconnected | **Last observed at HH:MM (disconnected)**—missing events never imply completion |
+| Accepted by `operation.invoke`, active in current `sessionId` | **Starting** / **Running** (start time; never a guessed percentage or remaining time) |
+| Live execution has >=1 pending entry in `interaction.pending` | **Waiting for owner input (n)** + inline prompt & reply (other branches in the Routine may still run) |
+| Root call returned | **Completed** + concise contract-appropriate outcome (caught nested failures remain visible in `ExecutionInspector`) |
+| Root call threw an exception/error | **Failed** + recorded exception type/message and `[Inspect]` |
+| Entry from an earlier `sessionId` with no recorded completion | **No recorded end (previous session)**—never shown as running, resumed or a guessed exception |
+| Socket disconnected | **Last observed at HH:MM (disconnected)**—silence never implies completion |
 
-The UI keeps three concepts strictly distinct for the owner:
-1. **Live execution / pending question:** active only in the current core `sessionId`; can be observed or answered now, and ends without automatic resumption if the core stops.
-2. **Retained inspection record:** immutable historical boundary observation (`execution.inspect`), which may carry bounded `partial` previews and does not change if external files are later edited.
-3. **Explicitly retained information:** ordinary files written by an Operation or Routine (e.g. an index or JSONL examples), opened or edited by actual path in Configuration or read by later executions via `files.read-text`—with no fabricated cross-execution linkage in Activity.
+The UI keeps three concepts distinct: (1) **live executions and pending questions** (bound to the live core process; ended without resumption if the core stops), (2) **retained inspection records** (immutable boundary snapshots in core logs, which may hold bounded `partial` previews and do not update if external files later change), and (3) **explicitly retained information** (ordinary files written by Operations/Routines and read independently by later runs).
 
-### 4.3 Nonmodal owner questions (`QuestionPane`)
+### 3.4 Answering pending interactions (`interaction.pending` / `interaction.reply`)
 
-Clicking `Questions (n)`, a Home prompt row or `[Answer]` in Activity opens the nonmodal `QuestionPane` without interrupting drafts elsewhere:
+Normal execution is autonomous; a prompt appears only when running code invokes `owner.ask` (directly or through `owner.choose`, which formats numbered alternatives `1..n` and `0` for none into `owner.ask`'s `String` prompt):
+- Pending interactions surface inline under *Pending input* on Home, on the corresponding live row in Activity, and inside the open execution view, plus a subtle count badge in navigation when working in Configuration or Playground—requiring no modal dialog or separate chat screen. Multiple concurrent questions are independently selectable without a FIFO queue.
+- Each prompt shows the requesting Operation/Routine, a link to its execution, the exact multiline `prompt` text verbatim (preserving numbering and duplicate labels without parsing them into a synthetic dropdown), a text input (`""` is valid) and **Send reply**.
+- Submission sends `interaction.reply {interactionId, answer}` correlated to `(sessionId, interactionId)`, disabling duplicate Send for that interaction while in flight and refreshing `interaction.pending` and execution state on acknowledgement. Invalid replies preserve the typed text with the core error; already-answered (`stale`) questions refresh and notify the owner; uncertain deliveries across a disconnect refresh on reattach and are never automatically resent.
+
+### 3.5 Core startup, attachment, detachment and shutdown
+
+Attachment follows [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md) off the JavaFX thread: attach to a responsive compatible descriptor; launch the independent core process only when no endpoint responds and the per-user `FileLock` is free; wait briefly if the lock is held; on version mismatch or handshake rejection, show the actual error, **Retry** and owner-controlled stop/restart guidance without killing processes or launching a duplicate core. Closing the window detaches only (warning first only for unsaved local Configuration/Routine edits). An explicit **Stop core** action in the connection menu displays current active-call and pending-question counts, confirms they will end without automatic resumption while saved files and logs remain, and requests clean core shutdown (falling back to OS termination guidance if handshake is impossible).
+
+## 4. Configuration: settings, preferences, retained information and Routines
+
+Configuration makes everything the owner governs in escorIA accessible and editable **according to its nature**, reachable from the top bar and from `[Configure…]` / `[Edit Routine]` links on Operations:
+
+### 4.1 Implementation preferences and settings
+
+- **Implementation preferences:** lists each concrete Operation family interface (`ChooseText`, `RankText`, `RetrieveText`, `ExtractEvidence`, `SummarizeText`, `ReformulateText`, `ClassifyExamples`, `RecognizeImageText`, `TranscribeSpeech`, line-diff), showing its functional contract and all currently compatible registered Operations (both built-ins and family-conforming Routines) alongside an explicit **No preference** choice. Selecting a preference governs `operations().preferred(Family.class)`; explicit `require(id, ...)` calls and per-run overrides in Playground are unaffected. A saved preference whose target is currently unavailable stays visible with its unavailable status rather than being silently overwritten or substituted. Standalone Operations sharing similar Java types (`compare.exact` vs `compare.tokens`, or `choose.criterion.qwen` vs `ChooseText`) are not conflated into fake families.
+- **Core and Operation settings:** concrete forms backed by the core's validation and atomic file persistence in per-user application data (edited as local drafts with **Save** and **Revert**, preserving drafts on validation errors and offering **Reload** or **Overwrite** if externally modified):
+  - *Configured launchable applications* (`computer-applications.json` from [computer-interaction.md](operations/computer-interaction.md)): table + row detail editor for unique non-empty `id`, independent non-empty display `name`, absolute regular `executable` picker, ordered literal `arguments` list, and optional `workingDirectory`. Malformed external rows show validation errors without discarding valid entries. Re-read immediately on `computer.apps.discover` / `computer.apps.launch` without restart.
+  - *Algorithm policies & resource ceilings* ([semantic-selection.md](operations/semantic-selection.md), [learning-structural.md](operations/learning-structural.md)): separate uncalibrated thresholds for `choose.ranked.lexical` and `choose.ranked.e5` (`null` when unconfigured, or expected measure/profile, finite `minimum` in `(0,1]` / `[-1,1]` and positive `lead` no larger than score span: `<= 1` lexical, `<= 2` E5); classification thresholds (`classify.examples.nearest` `minimum`/`margin` in `[0,1]`, `classify.nb` `minimumLogLead >= 0`); decimal precision/scale (`1024`), weighted-matching vertex/edge ceilings (`512`/`16384`), and allocation item/destination/edge and max budget ceilings (`256`/`128`/`32768`, `1,000,000` nodes / `10,000` ms). Loaded at core startup/restart; over-ceiling calls fail cleanly rather than truncating inputs.
+  - *Optional local models & recognition engines* ([semantic-selection.md](operations/semantic-selection.md), [text-transformation.md](operations/text-transformation.md), [recognition.md](operations/recognition.md)): one shared *Local generator* page linked from all optional `llama.cpp`/Qwen Operations (enable, server executable, GGUF model path, port, context size, CPU threads, completion token cap, deadlines); *E5 encoder* page (enable, ONNX directory, intra-op threads, verified artifact/profile status); *OCR & speech* page (Tesseract `traineddata` directory, language map, pixel/concurrency ceilings; Vosk language-to-model-directory map, duration ceiling). Loaded at startup/restart (engines load lazily on use; scoring existing compatible E5 vectors does not require the encoder).
+- **Applying startup-loaded settings:** saving marks affected startup-loaded settings as *Saved — takes effect after core restart* and shows a nonmodal **Restart core…** banner that checks active executions and pending questions, warns with current counts before stopping, and executes clean shutdown → launcher start → reattachment and state refresh.
+
+### 4.2 Retained information
+
+Information retained across executions—owner-curated associations/aliases, JSONL `LabeledText` examples, prepared representations or fitted `NbModel` files, Routine-written notes/indexes, or optional per-language extractive-summary stopword files—stays in the ordinary files and formats chosen by the Operations and Routines that produce and consume it ([APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md)). No global retained-entity database is invented:
+- **Retained information** in Configuration lets the owner pick a file/directory path (or follow a known `Path` from an Operation output or setting) to **Preview text** (via `files.read-text` with explicit charset and `maxBytes`), **Open in OS default editor** (via `computer.file.open` for plain text, JSON, JSONL or CSV), or **Copy path**.
+- Structured/statistical artifacts (`NbModel`, dense vectors) are inspected through the shared value viewers and regenerated explicitly by running their producing Operation or Routine (for example `classify.nb.fit`), keeping live file contents clearly distinct from historical inspection snapshots.
+
+### 4.3 Routine authoring (`RoutineEditor` + `ApiReferencePane`)
 
 ```text
-Question from My triage Routine > owner.ask
-Select an application (enter 1..2, or 0 for none):
-  1. SumatraPDF (windows-shell)
-  2. My editor (configured-executable)
-Answer: [ 2                                       ]
-[Send answer]                               [Inspect requesting call]
+Saved Routines               | Display name: [ Launch app by query ]   ID: routine-4 (read-only)
+  Launch app by query  active| Contract: ( ) Family [ ChooseText v ]
+> Check path summary   edited|           (o) Standalone  In: [java.nio.file.Path] Out: [FileInfo]
+  + New Routine              | ------------------------------------------------------------------
+                             | protected FileInfo execute(java.nio.file.Path input) throws Exception {
+                             |   return operations().require("files.properties",
+                             |       java.nio.file.Path.class, FileInfo.class).call(input);
+                             | }
+                             | [Save] [Revert] [Apply] [Run active definition]       Ln 2, Col 10
+                             | Status: Saved source differs from active definition
+                             | Diagnostics (0) | Callable API & Operations [Search: apps        ]
+                             |                 |  computer.apps.discover  NoInput -> ... [Copy]
 ```
 
-- Multiple pending questions from concurrent executions are independently selectable—no FIFO queue blocking unrelated work.
-- Displays the requesting callable, originating execution link, and exact multiline `prompt` from `interaction.pending`. Because `owner.choose` is a built-in Routine that formats numbered options (including `0` for none and preserved duplicate labels) and delegates to `owner.ask` (`String` answer), `QuestionPane` displays the prompt verbatim without scraping it into a guessed dropdown and accepts any `String` (including `""`).
-- Submits `interaction.reply {interactionId, answer}` correlated strictly to `(sessionId, interactionId)`, disabling duplicate Send for that question only while in flight. Invalid replies retain the typed text and show the core message; stale/already-answered questions refresh `QuestionProjection` and notify the owner; uncertain sends across a disconnect refresh on reattach and never auto-resend. Dismissing the pane or closing the window never submits an answer.
+- **Saved Routines list:** displays all saved Routine definitions (including uncompiled or invalid drafts absent from `operation.list`) with display name, read-only `routineId` (assigned by `routine.save` on first save), declared contract and explicit status (*Active & matches saved*, *Saved edits unapplied*, *Not loaded*, *Compilation failed*).
+- **Declaration & Java `TextArea` editor:** sets optional display name and either a concrete family interface (fixing input/output types) or standalone reifiable Java input/output class names (`Path`, `String`, `NoInput`, `BigDecimal`, public callable-API records/enums), warning that signature changes can affect callers. Edits statements inside `execute(...)` ([CALLABLES-TECHNICAL.md](CALLABLES-TECHNICAL.md)) in a monospaced JavaFX `TextArea` (`LF` newlines for typed text, wrap off, undo/redo, `Ctrl+S`, caret line/column). On open, compares `TextArea.getText()` against the verbatim saved body from `routine.get`: if only `CRLF`/`CR` endings differ, shows an `LF`-on-save notice without modifying disk until Save; if control characters would be stripped, opens **read-only** with an explicit *Remove control characters* action or external-editor path (proof A).
+- **Accessible callable documentation (`ApiReferencePane`):** searchable reference beside the editor built locally from the shared Java callable API module (listing every concrete family interface even when zero implementations are active, public `record` components, `enum` constants and `RuntimeBindings` helpers) plus live `operation.list` registrations, providing copyable `operations().require(...)` and `operations().preferred(...)` snippets.
+- **Save, Apply, diagnostics & Run:** **Save** (`routine.save`) persists source and updates active-definition status without claiming unapplied code is callable. **Apply** triggers the core's supported activation path (in-process child-classloader reload or confirmed core restart) and refreshes `routine.get` and `operation.list`. Body compiler diagnostics select exact offending tokens via body-relative UTF-16 offsets (`selectRange`, deriving line/column in the UI so tabs never skew columns—proof B), while wrapper/declaration/load diagnostics show their origin without fake body highlights. Once active, the Routine is an ordinary Operation—invocable from Home, `CallableBrowser`, Playground and other Routines.
 
-### 4.4 Startup, attachment, detachment and core stop/restart
+## 5. Invoking, inspecting and experimenting: shared components and Playground
 
-Attachment follows [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md) off the JavaFX thread:
-- **Connecting / Starting core / Waiting for existing core:** attaches to a responsive compatible descriptor; launches the independent core process only when no endpoint responds and the per-user `FileLock` is free; waits briefly if the lock is held; on version mismatch or handshake rejection, shows the error, **Retry** and owner-controlled stop/restart guidance without killing processes or starting a second core.
-- **Connected:** loads `operation.list`, preferences, `execution.list` and `interaction.pending` independently so one failed query shows a local **Retry** rather than a fake empty state.
-- **Disconnected:** marks live views *last observed*, disables core-mutating actions while preserving local form/code drafts, and offers **Reconnect** (which re-queries snapshots rather than replaying missed events).
-- **Window close vs Stop core:** closing the window detaches only (prompting first only if local Configuration or Routine drafts have unsaved edits). The connection menu's explicit **Stop core** action displays live active-call and pending-question counts, warns that stopping ends them without resumption while preserving saved files and logs, and on confirmation triggers clean core shutdown (falling back to OS termination guidance when handshake is impossible).
+### 5.1 Contract-driven input editors and value viewers
 
-## 5. Task-fit invocation, value viewers and execution inspection
+To stay extensible across any future Operation or Routine while giving clear usability for the initial repertoire, `InvocationPane` and `ValueViewers` combine a **general Java-contract layer** with **optional pluggable contract adapters** (`PresentationCatalog`):
 
-### 5.1 Invocation pane and implementation choice
+1. **General contract-driven layer (works automatically for any Operation or standalone Routine using supported types):**
+   - Inspects the declared Java `inputType` / `outputType` on the shared callable API module: `NoInput` (Run button only, `{}`), `String` (exact-string field/area), `Path` (text field + native file/directory chooser submitting absolute local path string), `URI` / `Charset` / `Instant` / `Duration` (validated string input), `boolean`, `int`/`long`, `double`, `BigDecimal` (exact decimal string), `byte[]` (RFC 4648 Base64 or bounded file read, rendered as byte count + bounded hex view without auto-decoding as text), `Enum` (`ComboBox`), `Optional`/`OptionalInt`/`OptionalLong`/`OptionalDouble` (explicit **Absent (`null`)** toggle distinct from `""` or `0`), `List<T>` and `Map<String,V>` (ordered editable `TableView` with Add/Remove/Move Up/Move Down wrapped in `SortedList` so display sorting never mutates submitted order—proof D), and public `record`s (labelled form in component order, or structured tree/table viewer).
+   - **Form | Raw JSON switch:** available on every Operation reporting direct JSON invocation support (so complex inputs, `NbModel` records or custom test fixtures can always be pasted/inspected losslessly). Operations taking non-JSON in-process Java objects (e.g. a Routine accepting `BufferedImage`) disable direct Run and state they are callable in Java from other Routines.
+   - **Exact string & UTF-16 offset preservation (proof E):** draft and viewer models retain the authoritative Java `String`. Overriding `paste()` on string inputs intercepts `CR` or control characters (`< 0x20` except `LF`/`TAB`, or `DEL`) before JavaFX strips them and switches that field into lossless JSON-style **Escaped mode** (`\\`, `\r`, `\uXXXX`) with an explicit *Normalize to LF* option; **Copy exact text** and **Use…** transfer the authoritative `String` directly. Read-only text viewers map `CRLF` (omitting `\r` with a removed-`CR` offset table) and render lone `CR`/control characters as 1-char Unicode Control Pictures (`U+2400`+code, `U+2421`) with a **Raw escaped** toggle so UTF-16 ranges select exact characters across `CRLF`, lone `CR`, control characters and supplementary code points.
+
+2. **Pluggable contract enhancers for initial-repertoire types (replaceable without changing core or shell):**
+   - *Files & documents:* `FileInfo` table with filter, `problems`/`limitReached` banner and path prefill; `documents.text` shows `Charset` only when `DocumentFormat` is `PLAIN_TEXT` (sending `null` automatically for `PDF`/`DOCX`) and lists `DocumentPart`s preserving empty pages; `documents.render-pdf-page` and image/screen Operations provide a zoomable `ImageView` with `dpi`, pixel dimensions and full/partial badge (keeping logical screen coordinates distinct from raster pixels); `text.line-edits.myers` adds multiline paste-and-split preview and a side-by-side `INSERT`/`DELETE`/`REPLACE` line-range table.
+   - *Computer & system:* `ApplicationCatalog` table preserving duplicate display names via `ApplicationRef(kind, identity)` with `incompleteSources` notice and picker for `computer.apps.launch`; `ProgramRequest` literal argument list (preserving spaces and `""` without a shell string) and separate `stdout`/`stderr` panes displaying `truncated` and `decodingReplacement` flags; process and system/volume/screen tables with explicit units.
+   - *Selection, text & evidence:* `Candidate` / `DescribedCandidate` / `TextPart` editors; ordered ranking/retrieval hit tables joining returned `id` back to original candidate text and displaying exact score + measure/profile; `TextSpan` and `Judgment` UTF-16 `[start, end)` highlighting on the recorded `TextPart` snapshot by `sourceId`; summary text separated from supporting `excerpts` (`EvidenceVerdict` labelled model assessment, not verified truth); sparse term tables and indexed float vector views.
+   - *Classification, quantitative, matching, allocation & recognition:* `LabeledText` table and `NbModel` label/term-count inspector; exact `BigDecimal` outputs; `match.keys` / `match.weighted` paired tables with weights, unmatched lists and `totalWeight`; `allocate.feasible.search` status (`FEASIBLE`, `INFEASIBLE`, `NODE_LIMIT`, `TIME_LIMIT`), placements, `visitedNodes` and overflow-safe per-destination demand/capacity bars; `recognition.ocr.tesseract` word table + pixel-box overlay transformed via `imageView.getBoundsInParent()` over the **observed** entry raster (scaling with a *Partial preview* badge when downscaled, or table-only when absent—never reading `imagePath` from disk as if it were the historical raster); `recognition.speech.vosk` transcript + word second intervals.
+
+### 5.2 Execution inspection (`ExecutionInspector`)
+
+Every execution opens in the same `ExecutionInspector` keyed by `(sessionId, executionId)`:
+- **Call tree:** groups observed calls by `parentCallId` in execution order (preserving repeated calls, branches and inclusive `System.nanoTime()` durations without summing overlapping parent/child times). Supports bounded page continuation (*Load more calls*) for Routines making hundreds of nested calls, and loads full single-call detail on selection when a batch summary omitted bulky call values to respect IPC payload limits.
+- **Call boundary detail:** displays entry arguments, exit return value or thrown exception, explicit `reportEffect` entries (including partial effects before a failure), deliberate Routine logs and representation fidelity badges (`complete`, recording-bounded `partial` with true size/dimensions, `textual`, and contract stream flags).
+
+### 5.3 Playground: evaluating technique, composition and preparation
 
 ```text
-Extract supporting evidence                    Implementation: [Lexical literal (preferred) v]
-Find source passages matching a criterion.     Mode: [Form | Raw JSON]     [Details v] [Configure...]
-  Sources (2 rows): [ + Add text part ] [ Paste text ] [ From previous result... ]
-    1. note-1   "Due: 2026-12-01. Cost: EUR 50."
-  Criterion:    [ Due                                                          ]
-  Max matches:  [ 4        ]
-[Run]                                          Last outcome: 1 span found   [Inspect execution]
++---------------------+---------------------------------+------------------------+
+| CallableBrowser     | InvocationPane                  | Comparison tray (2)    |
+| [Search / filter  ] | ChooseText                      | A  choose.ranked.lex   |
+| > ChooseText        | Impl: [choose.ranked.e5      v] | B  choose.ranked.e5    |
+|   RankText          | Query + 4 candidates (kept)     | [+ Add from Activity]  |
+|   Launch by query   | [Run]                           | [Compare selected]     |
++---------------------+---------------------------------+------------------------+
+| ComparisonView: shared input, per-run call trees, aligned outputs & wall times |
++--------------------------------------------------------------------------------+
 ```
 
-- **Compatible implementation selector:** shown whenever a concrete family has registered implementations (including loaded family Routines). Preselects the single available implementation or the owner's saved preference; if multiple eligible implementations exist with no preference, asks the owner to pick one before enabling **Run**—never ranking or substituting silently. One-off selection here never mutates saved preferences. Unregistered optional implementations (e.g. unconfigured `rank.e5` or `*.qwen`) are not listed as runnable; `[Configure…]` opens their settings page to show what is disabled or missing.
-- **Form and Raw JSON modes:** every directly invocable callable (`directInputSupported: true`) offers both a task-fit **Form** and lossless **Raw JSON** (`directInputSupported: false` Routines, such as an in-process `BufferedImage` helper, disable Run and state clearly that they are callable in Java from other Routines). Switching Form ↔ Raw JSON preserves exact values; effectful Operations name the action on the button (`Write text file`, `Move file`, `Run program`) without modal approval gates.
-- **Draft safety and Run lifecycle:** drafts stay per-callable across compatible implementation switches, incoming events and navigation. On **Run**, duplicate submission of that form is disabled until `operation.invoke` returns `executionId`; pre-execution rejections (`INVALID_INPUT`, etc.) appear beside the form without creating an Activity row; dropped connections before `executionId` mark submission **outcome unknown** and refresh `execution.list` on reattach without auto-resending.
+The Playground uses ordinary core executions (`operation.invoke` + `ExecutionProjection`) and a session-local **Comparison tray**—no separate workflow engine or automated benchmark suite—to support escorIA's three core experimental evaluations ([ARCHITECTURE.md](../ARCHITECTURE.md)):
+1. **Technique comparison:** hold the family contract and input draft fixed, switch among compatible registered implementations (e.g. `rank.lexical` vs `rank.e5`, `choose.alias` vs `choose.ranked.lexical`, `text.summarize.extractive` vs `text.summarize.qwen`), and compare aligned outputs, separate measure-labelled scores (never averaging incompatible scales) and wall-clock durations.
+2. **Composition comparison:** compare a direct Operation call against a Routine (or two Routines with different candidate-narrowing or validation logic) on the same goal, inspecting each run's nested call tree, intermediate values and total wall time side by side.
+3. **Prepared vs on-demand work:** place both a preparation run (e.g. `classify.nb.fit`, `represent.e5`, or a background indexing Routine) and the subsequent fast consumption run (`classify.nb.fitted`, `retrieve.prepared.e5`, or a Routine reading the retained file) alongside an all-at-once run (`classify.examples.nb`, `retrieve.e5`), keeping **preparation duration** and **interaction wait time** visible as distinct measurements rather than collapsing them.
 
-### 5.2 Exact text and table fidelity in JavaFX
+## 6. Representative end-to-end journeys
 
-Proven JavaFX control quirks (section 10.1) are handled uniformly across all forms and viewers:
-- **Exact strings (`paste()` interception & Escaped mode):** draft and viewer models store the authoritative Java `String`, never trusting `TextInputControl.getText()` blindly. Overriding `paste()` on string inputs detects `CR` or control characters (`< 0x20` except `LF`/`TAB`, or `DEL`) before JavaFX strips them and switches that field to **Escaped mode** (`\\`, `\r`, `\uXXXX`, plus `\n`/`\t` in single-line inputs) with a badge (*Preserves CRLF / control characters*) and an explicit *Normalize to LF* button; owners can also toggle Escaped mode manually. **Copy exact text** and **Use input** read/write the authoritative `String` directly.
-- **UTF-16 span highlights on exact snapshots:** read-only text viewers omit the `\r` of `CRLF` pairs while keeping an exact-to-display offset map and render lone `\r` or control characters (`< 0x20` except `LF`/`TAB`, plus `DEL`) as 1-char Unicode Control Pictures (`U+2400`+code, `U+2421` for `DEL`) with a notice and a **Raw escaped** toggle. `TextSpan` and `Judgment` half-open UTF-16 `[start, end)` ranges are validated against the authoritative recorded `TextPart` by `sourceId` and mapped through the active view's offset table before `selectRange`.
-- **Preserved collection order:** editable row tables (`Candidate`, `TextPart`, program `arguments`, matching `edges`, allocation `items`) provide explicit Add/Remove/Move Up/Move Down controls and wrap any sortable view in a `SortedList` so display sorting never reorders the submitted JSON list.
+1. **Everyday use & preferred actions:** Attach on launch → run `computer.apps.discover`, launch an `ApplicationRef` via `computer.apps.launch` and observe *Dispatch reported* in Home; pin an everyday Operation and an installed Routine to **Preferred functionality** (`dashboard.json`). Run `files.discover` on `C:/Projects`, select a returned `FileInfo` row → **Use… → `files.read-text`** (`UTF-8`) → **Use… → `files.copy`** (`FAIL_IF_EXISTS`), verifying `reportEffect` on success and inline failure reporting when destination exists.
+2. **Detached execution & correlated owner reply:** Start a Routine that discovers apps, narrows candidates, calls `owner.choose` on a tie, and launches the chosen app. Close the dashboard while `owner.ask` waits; reopen later to find the live execution and inline numbered prompt from `interaction.pending`. Run an unrelated `computer.system.observe` call to completion while the prompt waits, submit `"2"` via `interaction.reply`, and inspect the completed Routine's nested `owner.choose` → `owner.ask` answer and `LaunchReceipt`.
+3. **Configuration, Routine authoring & retained data:** Add an entry (`id` + independent `name` + executable + literal args) to **Configured applications** and verify immediate discovery without restart. Configure `choose.ranked.lexical` (`minimum: 0.5`, `lead: 0.2`; confirm `lead: 1.5` > span is rejected), set *ChooseText* preference, and apply via warned core restart. In **Routines**, author a `ChooseText` Routine and a standalone `Path -> FileInfo` Routine using `ApiReferencePane`; omit a semicolon to verify body-relative UTF-16 diagnostic selection without exposing an invalid callable, fix, apply, and invoke directly from Home. Edit a retained `examples.jsonl` via OS editor from **Retained information** and contrast `classify.examples.nearest` (re-reads file) against `classify.nb.fitted` (unchanged until `classify.nb.fit` reruns).
+4. **Playground — technique, composition & prepared-work comparisons:** Compare `rank.lexical` vs `rank.e5` and `choose.ranked.lexical` on query `"firefox"` over candidates with duplicate display labels (`b: "Firefox"`, `d: "Firefox"` yielding *No selection* on exact tie); compare on-demand `classify.examples.nb` against `classify.nb.fit` + `classify.nb.fitted` with separate preparation vs interaction timings; paste `CRLF` text into `TextPart` (Escaped mode) and verify `text.extract.regex` UTF-16 span highlight `[5, 15)`; inspect a Routine chaining `documents.render-pdf-page` → `recognition.ocr.tesseract` (`BufferedImage`) with zoomed word-box overlay on the observed nested raster; and verify `estimate.mean`/`median`, `match.weighted` (`totalWeight: 16`) and `allocate.feasible.search` (`FEASIBLE` vs `INFEASIBLE` vs `NODE_LIMIT`).
 
-### 5.3 Concrete input controls, result presentations and handoffs across Stage 1
+## 7. Frontend component modularity and narrow SDD seams
 
-Shipped Operations use purpose-built arrangements of reusable controls in `PresentationCatalog`; newly authored standalone Routines using standard convertible Java types (`Path`, `String`, `NoInput`, `BigDecimal`, `URI`, `Charset`, `Instant`, `Duration`, `byte[]`, enums, `Optional`/primitive optionals with explicit **None (`null`)** toggles, `List`, `Map` and public `record`s) automatically get clean generated forms from the shared callable API types:
+### 7.1 Frontend components
 
-| Capability & registered IDs | Everyday name & task-fit input controls | Result presentation & "Use with…" handoffs |
+| Component | Responsibility | Consumes |
 |---|---|---|
-| **Find & inspect files**<br>`files.discover`, `files.properties` | *Find files in folder* / *File properties*: folder or file picker + editable absolute path; positive `maxDepth` and `maxEntries` spinners | Filterable `FileInfo` table (path, kind, nullable size, timestamps) with visible `problems` and `limitReached` banner (empty folder clearly distinct from inaccessible root); detail card for single `FileInfo`. Row **Use with…** prefills any file/document/image/audio action. |
-| **Read, write, copy & move files**<br>`files.read-text`, `files.read-bytes`, `files.write-text`, `files.write-bytes`, `files.copy`, `files.move` | *Read/Write text or bytes*, *Copy/Move file*: open/save file pickers, exact-string editor, `Charset` combo (`UTF-8` initial convenience), `maxBytes`, `Collision` (`FAIL_IF_EXISTS` / `REPLACE`), RFC 4648 Base64 or bounded file encoder for bytes; separate source & destination paths | Exact text viewer (with **Use with…** to text Operations) or byte count + bounded hex view (never auto-decoded as text); destination `Path` and explicit `reportEffect` summary. |
-| **Documents & PDF pages**<br>`documents.text`, `documents.render-pdf-page` | *Extract document text* / *Render PDF page*: file picker, `DocumentFormat` (`PLAIN_TEXT`, `PDF`, `DOCX`—**`Charset` field shown only for `PLAIN_TEXT`**, automatically sending `"charset": null` for `PDF`/`DOCX`), `maxChars`; 1-based `pageNumber`, `dpi` and `maxPixels` | Ordered `DocumentPart` list labelled by path and page (empty pages preserved) with **Use with…** to populate `TextPart` tables; zoomable `ImageView` in `ScrollPane` showing source, `dpi`, pixel dimensions and full/partial badge. |
-| **Line diff**<br>`text.line-edits.myers` | *Compare line edits*: side-by-side *Before* and *After* ordered line editors, plus multiline paste with explicit line-splitting preview matching contract rules | Side-by-side before/after table highlighting half-open line-index `INSERT`, `DELETE` and `REPLACE` ranges when full inputs were observed, alongside raw `LineEdit` ranges. |
-| **Apps, files & links**<br>`computer.apps.discover`, `computer.apps.launch`, `computer.file.open`, `computer.uri.open` | *Discover applications* (`NoInput`); *Launch application* (pick directly from a discovered `ApplicationEntry` row or enter `kind` + exact `identity`); *Open file or folder* (path picker); *Open web/URI link* (`URI` field) | Searchable app catalogue keeping duplicate display names distinct via `(kind, identity)` with `incompleteSources` warning and **Launch** row action; `LaunchReceipt` (optional `startedPid`) and `DispatchReceipt` explicitly phrased as *dispatch reported*, never claiming target-app success. |
-| **Run external program**<br>`computer.program.run` | *Run external program*: executable picker, ordered literal `arguments` table (preserving spaces and `""` empty arguments—no invented shell string), optional `workingDirectory` (`None` vs path), optional `stdin` (`None` sending `null` vs `""` sending empty stdin), `charset`, `timeoutMillis`, `maxBytesPerStream` | `ProgramCompletion` (`EXITED` / `TIMED_OUT`), `pid`, optional `exitCode`, `processAliveAtReturn`, and separate `stdout`/`stderr` exact-text panes with `truncated` and `decodingReplacement` badges (non-zero exit and timeout shown as returned `ProgramResult`, not call failure). |
-| **Clipboard, images, screen & system**<br>`computer.clipboard.read`, `computer.clipboard.write`, `computer.image.read`, `computer.screen.capture`, `computer.processes.list`, `computer.system.observe` | *Read/Write clipboard* (`NoInput` or exact string); *Decode image* (path + `maxPixels`); *Capture screen region* (screen selector + *Load screen bounds* helper running `computer.system.observe`, logical `x`/`y`/`width`/`height` and `maxPixels`); *List processes* (`NoInput`); *Observe system* (optional volume path rows + `includeScreens`) | Optional clipboard text (with **Use with…**) or `utf16Length`; zoomable raster with pixel dimensions (noting logical screen units != raster pixels); timestamped process table (`pid`, command, start/CPU time); memory/volume sizes with units and display scale factors (no synthetic health score). |
-| **Ask or offer choice to owner**<br>`owner.ask`, `owner.choose` | *Ask owner a question* (multiline `prompt`); *Ask owner to choose* (`prompt` + ordered `alternatives` list preserving duplicates) | Returned `String`, or optional zero-based `selectedIndex` mapped back to the supplied alternative at that position (or *No selection*). Live waits surface in `QuestionPane`. |
-| **Compare, rank, retrieve & choose by referent**<br>`compare.exact`, `compare.edit`, `compare.tokens`, `compare.e5`; `rank.lexical`, `rank.e5`; `retrieve.lexical`, `retrieve.e5`; `choose.alias`, `choose.ranked.lexical`, `choose.ranked.e5` | *Compare two texts* (pair of exact text areas); *Rank / Retrieve / Choose candidate* (`query` field, ordered `Candidate(id, text, aliases)` table with duplicate display texts allowed, `limit` for retrieval) | Exact numeric score + measure/profile label; ranked hit table in returned order joining `id` back to original candidate text and score; resolved `selectedId` joined to candidate or *No selection*. |
-| **Prepared text representations**<br>`represent.lexical`, `represent.e5`, `retrieve.prepared.lexical`, `retrieve.prepared.e5` | *Represent text* (text + E5 `QUERY`/`PASSAGE` role); *Retrieve from prepared representations* (compatible query & candidate representations via structured/JSON input + `limit`) | Profile, `textSha256`, sorted terms table or indexed float vector values + role (optional index-value bar/line plot, never a fake 2D semantic projection); prepared retrieval hits preserving profile/measure. |
-| **Criterion choice & judgments**<br>`choose.criterion.qwen`, `judge.text-condition`, `judge.support.qwen` | *Choose by criterion* (`criterion` + `DescribedCandidate(id, description)` table—kept distinct from `ChooseText`); *Judge text condition* (`LITERAL`/`REGEX`, `expression`, `ignoreCase`, `text`); *Judge claim against evidence* (`claim` + `TextPart` table) | Selected `id` or *No selection*; `Judgment.satisfied` boolean with exact highlighted UTF-16 match range when present; `EvidenceVerdict` (`SUPPORTED`, `CONTRADICTED`, `UNDETERMINED`) clearly badged as a model assessment, not verified truth. |
-| **Extract, summarize & reformulate**<br>`text.extract.regex`, `text.extract.literal`, `text.extract.qwen`, `text.summarize.extractive`, `text.summarize.qwen`, `text.reformulate.lines`, `text.reformulate.qwen` | *Extract regex / evidence*, *Summarize text*, *Format lines / Rewrite text*: ordered `TextPart(sourceId, text)` table (prefillable from `documents.text` or clipboard), `regex` + `captureGroup` + `maxMatches`, or `criterion`, or `focus` + BCP 47 `languageTag` + `maxChars`, or `LineForm` (`BULLETS`, `NUMBERED`, `PARAGRAPH`) / `purpose` | Span table (`sourceId`, `[start, end)`, `text`) where clicking a span highlights the exact UTF-16 range in the recorded `TextPart` snapshot; summary text shown separately from supporting `excerpts` (noting absence of excerpts is not proof of absent facts); side-by-side original vs reformulated text. |
-| **Classification**<br>`classify.examples.nearest`, `classify.examples.nb`, `classify.nb.fit`, `classify.nb.fitted` | *Classify from labeled examples* (`text` + `LabeledText(label, text)` table, importable from a retained JSONL file); *Fit Naive Bayes model* (`LabeledText` table); *Classify with fitted NB model* (`text` + `NbModel` structured/JSON input, prefillable from a complete `classify.nb.fit` output) | Resolved `label` or *Unresolved / empty* (no fabricated probability); inspectable `NbModel` profile, per-label `documentCount` and sortable `termCounts` with **Use with → Classify with fitted NB model**. |
-| **Exact statistics, matching & allocation**<br>`estimate.mean`, `estimate.median`, `estimate.mean.update`, `estimate.mean.prepared`; `match.keys`, `match.weighted`; `allocate.feasible.search` | *Estimate mean / median* (decimal-string list or paste); *Update / read running mean* (`count` + `sum` state + added decimals); *Match by exact key* (left/right `(id, key)` tables); *Maximum-weight matching* (left IDs, right IDs, eligible `(leftId, rightId, weight)` rows); *Feasible capacity allocation* (`Item(id, demand, eligibleDestinations)` and `Destination(id, capacity)` tables + `maxNodes`, `maxMillis`) | Exact `BigDecimal` value and `count` (or empty); paired rows (with original weights on weighted match), unmatched ID lists and exact `totalWeight`; explicit `AllocationStatus` (`FEASIBLE`, `INFEASIBLE`, `NODE_LIMIT` and `TIME_LIMIT` visually distinct), placements table, `visitedNodes`, and overflow-safe per-destination assigned-demand vs capacity bars/totals when inputs and witness are complete. |
-| **Image OCR & speech transcription**<br>`recognition.ocr.tesseract`, `recognition.speech.vosk` | *Extract text from image (OCR)*: image path picker, ordered `languageTags` (e.g. `ca`, `es`, `en`), `OcrLayout` (`AUTO`, `SINGLE_BLOCK`, `SPARSE_TEXT`), `maxPixels`; *Transcribe speech recording*: audio path picker, `languageTag`, `maxDurationSeconds` | Recognized text (with **Use with…** to text Operations) plus word table (`text`, pixel `x`/`y`/`width`/`height` or `startSeconds`–`endSeconds`, nullable `confidence`). For OCR, clicking a word zooms/focuses its pixel box overlaid on the **observed** call-entry raster (scaling coordinates on a `partial` preview with a *Partial preview* badge, or showing table-only if no raster was recorded—never silently reading `imagePath` from disk as if it were the historical image). |
+| `CoreClient` & `SessionModel` | Descriptor read, `hello` handshake, async request/response correlation, advisory event coalescing, reconnect off FX thread | Core TCP endpoint |
+| `CatalogProjection`, `ExecutionProjection`, `QuestionProjection` | Disposable client snapshots of `operation.list`, `(sessionId, executionId)` summaries/inspections and `interaction.pending` | `CoreClient` |
+| `PinsStore` | Atomic persistence of local `dashboard.json` preferred `operationId` list | User app-data file |
+| `PresentationCatalog` | Optional per-Operation/per-type display names, field hints and specialized result visualizers over the general Java-type mapper | Shared Java callable API types |
+| `CallableBrowser` & `InvocationPane` | Name/purpose and input-compatibility discovery, family implementation selector, Form/Raw JSON toggle, `InputEditor` and `ResultView` | Projections, `PresentationCatalog` |
+| `ExecutionInspector` & `ComparisonView` | Paged `parentCallId` call tree, per-call detail viewer, fidelity badges and side-by-side Playground comparisons | `ExecutionProjection`, `PresentationCatalog` |
+| `HomeView` & `ActivityView` | Welcome view, paged cross-session execution list and inline `interaction.reply` controls | Projections, `PinsStore` |
+| `ConfigurationView` & `RoutineEditor` | Preference/settings forms, retained-file access, `TextArea` Routine editor, UTF-16 diagnostic navigator and local `ApiReferencePane` | `CoreClient`, `CatalogProjection`, shared Java callable API types |
+| `LifecycleController` | Attach/launch sequence, active-work-warned core stop and settings/Routine restart flow | `CoreClient`, core launcher |
 
-### 5.4 Execution inspector (`ExecutionInspector`)
+### 7.2 Narrow wire seams for Stage 1 SDD / implementation
 
-Every `[Inspect]` link opens the same `ExecutionInspector` keyed by `(sessionId, executionId)`:
-- **Call tree:** nests observed calls by `parentCallId` in execution order, showing Operation/Routine name, implementation ID, inclusive duration and outcome badge. Supports bounded continuation (*Load more calls*) when a Routine makes hundreds of nested calls, and fetches full single-call detail on selection if a batch summary omitted bulky call payloads to respect IPC message bounds.
-- **Selected call detail:** tabs for *Input*, *Output / Failure*, *Effects & Logs* (`reportEffect` descriptions—including partial effects reported before a failure—and deliberate Routine logs) and *Raw JSON*, with persistent representation-fidelity badges (`complete`, recording-bounded `partial` with true size/dimensions, `textual`, and contract stream flags).
+The dashboard builds strictly on [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md) (`hello`, `operation.list`, `operation.invoke`, `routine.get`, `routine.save`, `execution.list`, `execution.inspect`, `interaction.pending`, `interaction.reply`, `execution.changed`, `interaction.requested`) without amending any owning specification here. Stage 1 SDD / implementation should settle five narrow wire-level details implied by those contracts:
+1. **Saved Routine listing & body offsets:** listing saved Routine IDs/declarations (including uncompiled/invalid drafts absent from `operation.list`) so `routine.get` can reopen them across restarts, plus body-relative UTF-16 diagnostic offsets from the wrapper compiler (and reload trigger if in-process reload is selected).
+2. **Direct-conversion parity for standalone Routines:** applying the core's explicit JSON converters (`NoInput`, `Path`, `URI`, `Charset`, `BigDecimal`, `Instant`, `Duration`, `byte[]`, enums, optionals, collections and public `record`s) uniformly to standalone Routines as well as built-ins, exposing whether direct JSON invocation is supported.
+3. **Session-qualified, bounded inspection:** `(sessionId, executionId)` addressing on `execution.list` / `execution.inspect`, with call-list pagination and single-`callId` detail lookup so 500+ call Routines and sizeable retained values stay reachable within bounded IPC messages.
+4. **Core-validated preferences & settings over IPC:** narrow read/save requests for family preferences and per-implementation settings files so the dashboard preserves its IPC-only process boundary.
+5. **Graceful stop request:** an authenticated clean-stop request (such as `core.shutdown`, exercised in [PR #19](../../.agents/worker/technical-feasibility/core-ipc/REPORT.md)) for deliberate Stop/Restart actions, with OS termination as fallback.
 
-## 6. Playground: side-by-side experimentation
+## 8. Verification
 
-```text
-+--------------------+----------------------------------+-----------------------+
-| CallableBrowser    | InvocationPane                   | Selected runs (2)     |
-| [Material: All v]  | Rank text                        | A  rank.lexical  3 ms |
-| > Rank text        | Impl: [rank.e5               v]  | B  rank.e5      41 ms |
-|   Choose text      | Query: "firefox"                 | [+ From Activity...]  |
-|   Extract evidence | Candidates: 4 rows (kept draft)  | [Compare A vs B]      |
-|   Summarize text   | [Run]                            | [Clear tray]          |
-+--------------------+----------------------------------+-----------------------+
-| ComparisonView: shared input (1 query, 4 candidates)                          |
-| Cand ID | Candidate text  | A: rank.lexical (jaccard) | B: rank.e5 (cosine)   |
-| b       | Firefox         | #1   1.000                | #1   0.941            |
-| d       | Firefox         | #2   1.000                | #2   0.941            |
-| a       | Mozilla Firefox | #3   0.500                | #3   0.887            |
-| c       | Notes           | #4   0.000                | #4   0.712            |
-+-------------------------------------------------------------------------------+
-```
-
-- **Explicit, ordinary executions:** the owner runs a callable, pins its execution to **Selected runs** (or picks historical runs from Activity), switches the compatible implementation or tweaks an input field while keeping the rest of the draft intact, and runs again. No hidden batch benchmark or auto-execution of destructive Operations.
-- **Honest alignment (`ComparisonView`):**
-  - *Headers:* callable & implementation IDs, `(sessionId, executionId)`, timestamps, wall-clock duration (table + optional `BarChart` for completed calls; running/unknown never plotted as `0`), and any recorded profile/settings metadata (*not recorded* when absent).
-  - *Inputs:* provably identical `complete` inputs collapse into one shared summary; differing or `partial` fields appear side by side without normalizing whitespace or array order.
-  - *Outcomes:* matching output contracts align by domain identity (`Candidate.id`, `Item.id`, `TextSpan`, record fields). Numeric scores are compared directly only when score measure and profile match; different measures (such as lexical Jaccard vs E5 cosine) stand in separate labelled columns and are never averaged or normalized onto a fake common scale. Text outputs offer a visual line/span diff. The owner judges suitability against their task—no "winner" badge is generated.
-
-## 7. Configuration, retained files and Routine authoring
-
-Configuration organizes owner-editable settings into understandable task sections—reachable both from the top bar and from `[Configure…]` / `[Edit Routine]` links on Operations—while keeping validation and file persistence inside the core:
-
-### 7.1 Task-organized configuration sections
-
-| Section | What the owner sees and edits | How changes take effect |
-|---|---|---|
-| **Preferred implementations** | One row per concrete family contract (e.g. *Choose text by referent*, *Rank text*, *Retrieve text*, *Extract supporting evidence*, *Summarize text*, *Rewrite text*, *Classify from examples*), listing compatible registered built-ins and active Routines plus *No preference*. Unavailable saved preferences stay visible with their reason rather than being silently replaced. | Effective for subsequent `preferred(...)` resolutions without altering explicit `require(...)` calls or running executions. |
-| **Configured applications** | Table + row editor for `computer-applications.json`: unique `id`, independent owner-facing `name` (e.g. `My editor`), file picker for `executable`, ordered literal `arguments` list, optional `workingDirectory`. Malformed externally edited entries display their validation error without deleting valid rows. | Immediate on next `computer.apps.discover` / `computer.apps.launch`—no core restart. |
-| **Selection, classification & computation limits** | *Ranked referent choosers*: separate policies for `choose.ranked.lexical` and `choose.ranked.e5` (unconfigured `null` vs explicit finite `minimum` in `(0,1]` / `[-1,1]` and positive `lead` bounded by score span: `<= 1` lexical, `<= 2` E5; never prefilled with fake calibrated defaults). *Classification*: nearest-example `minimum`/`margin` in `[0,1]` and NB `minimumLogLead >= 0`. *Numerical & structural ceilings*: decimal precision/scale (`1024`), weighted-match vertex/edge ceilings (`512`/`16384`), allocation item/destination/edge and max budget ceilings (`256`/`128`/`32768`, `1,000,000` nodes / `10,000` ms). | Applied on core startup/restart; over-ceiling calls fail cleanly rather than truncating inputs. |
-| **Optional models & recognition engines** | Shared *Local text generator* page (linked from all five `*.qwen` Operations: enable, `llama-server` executable, GGUF model path, port, context size, CPU threads, completion token cap, deadlines); *Multilingual E5 encoder* page (enable, ONNX directory, intra-op threads, verified artifact/profile status); *OCR & speech recognition* page (Tesseract `traineddata` directory, language-to-file table, pixel/concurrency ceilings; Vosk language-to-model-directory table, duration ceiling). | Applied on core startup/restart (lazy native load / child-server start on first call; scoring existing compatible E5 vectors does not require loading the encoder). |
-| **Retained information & owner files** | Path picker / recent observed paths with **Open in default application** (prefills `computer.file.open`), **Preview text** (prefills `files.read-text` with explicit charset and `maxBytes`) and **Copy path**. Used for Routine-written indexes, JSONL `LabeledText` example files and optional per-language extractive-summary stopword files—without inventing an application-managed data store. | Read when an Operation or Routine explicitly opens the file; fitted models (`NbModel`) update only when explicitly refitted. |
-
-Every settings form edits a local draft with **Save** and **Revert**, maps core validation errors to the offending field/row while preserving edits, checks for intervening external edits before overwriting (offering **Reload** or **Overwrite**), and surfaces a nonmodal **Restart core to apply saved settings…** banner (with active-work confirmation) whenever startup-loaded settings have pending changes.
-
-### 7.2 Routine authoring workspace (`RoutineEditor` + `ApiReferencePane`)
-
-```text
-Saved Routines            | Display name: [ Triage folder notes ]   ID: routine-7 (read-only)
-  Choose by alias  active | Contract: (o) Standalone  In: [java.nio.file.Path] Out: [java.lang.String]
-> Triage notes     edited |           ( ) Implements family: [ --                 v]
-  + New Routine           | -------------------------------------------------------------------------
-                          | protected java.lang.String execute(java.nio.file.Path input) throws Exception {
-                          |   var info = operations().require("files.properties",
-                          |       java.nio.file.Path.class, FileInfo.class).call(input);
-                          |   return info.kind() + ": " + info.path();
-                          | }
-                          | [Save] [Revert] [Apply] [Run active definition]              Ln 2, Col 14
-                          | Status: Saved source differs from active definition
-                          | Diagnostics (0)  | Callable API & Operations [Search: properties       ]
-                          |                  |  files.properties  Path -> FileInfo  [Copy require()]
-```
-
-- **Saved Routines list:** shows all saved declarations (including uncompiled or invalid drafts absent from `operation.list`) with readable name, ID, contract summary and clear status (*Active & current*, *Saved changes not yet applied*, *Not loaded*, *Compilation errors*).
-- **Declaration & `TextArea` body editor:** edits only the statements inside `execute(...)` ([CALLABLES-TECHNICAL.md](CALLABLES-TECHNICAL.md)) in a monospaced `TextArea` (`LF` newlines for typed text, wrap disabled, undo/redo, `Ctrl+S`, line/column indicator). When opening an existing body, compares `TextArea.getText()` with the verbatim saved body from `routine.get`: if only `CRLF`/`CR` endings differ, displays an `LF`-on-save notice without modifying disk until Save; if stripped control characters exist, opens **read-only** with an explicit *Strip control characters* action or external-editor option (proof A).
-- **Local `ApiReferencePane`:** searchable sidebar built locally from the shared Java callable API module (listing every concrete family interface even when zero implementations are currently active, public request/result `record` fields, `enum` constants and `RuntimeBindings` helpers) plus live `operation.list` entries, offering one-click copyable `operations().require(...)` and `operations().preferred(...)` Java expressions.
-- **Diagnostics, activation and direct invocation:** **Save** (`routine.save`) persists declaration and body without claiming activation; **Apply** runs the core's supported activation path (in-process child-classloader reload or confirmed core restart) and refreshes `routine.get` and `operation.list`. Compiler diagnostics inside the body navigate via body-relative UTF-16 offsets (`selectRange`, deriving line/column in the UI so tabs never skew columns—proof B), while wrapper/declaration/load errors appear with their origin and no fake body highlight. Once active, a standalone Routine taking `Path`, `String`, `NoInput`, `BigDecimal` or any callable-API `record`/`enum` is immediately invocable from Home, `CallableBrowser` and Playground using the same generated/task-fit controls as built-ins.
-
-## 8. Representative end-to-end owner journeys
-
-These journeys trace concrete controls, data, IPC exchanges, outcomes, reported effects and failure handling against the accepted contracts:
-
-1. **Everyday file discovery and context handoff (non-technical path):** On Home, click *File or folder…* → pick `C:/Notes` → select *Find files in folder* (`files.discover`, `maxDepth: 2`, `maxEntries: 1000`) → **Run**. `ResultView` shows the `FileInfo` table (plus any `problems` or `limitReached` banner). Select `C:/Notes/todo.txt` → **Use with → Read text file** (`files.read-text`, `charset: "UTF-8"`, `maxBytes: 1048576`) → **Run** → inspect exact text. Click **Use with → Copy file** (`files.copy`, destination `C:/Notes/todo.bak`, `collision: "FAIL_IF_EXISTS"`) → **Copy file**. Success displays the destination path and `reportEffect`; if `todo.bak` already exists, the call failure appears inline and in Activity without claiming a copy occurred.
-2. **Scanned PDF page to nested OCR Routine and pixel-box inspection:** In Playground or Home, run `documents.render-pdf-page` (`path: "C:/Notes/scan.pdf"`, `pageNumber: 2`, `dpi: 200`, `maxPixels: 10000000`) and view the rendered raster. Next, invoke an active Routine that calls `documents.render-pdf-page` and passes `page.image()` (`BufferedImage`) directly to `recognition.ocr.tesseract` (`languageTags: ["ca"]`, `layout: "AUTO"`, `maxPixels: 10000000`). Open `ExecutionInspector`: expand the root Routine call to see both nested calls, select the nested OCR call, zoom its observed entry raster, and click word rows to highlight their pixel rectangles (scaled honestly if the logged raster is a `partial` preview).
-3. **Competing rankers and chooser Routine in Playground:** Select *Rank candidates* (`RankText`), enter `query: "firefox"` and candidates `a: "Mozilla Firefox"`, `b: "Firefox"`, `c: "Notes"`, `d: "Firefox"`. Run `rank.lexical` (pin as Run A: returns `b, d, a, c` with Jaccard `1, 1, 0.5, 0`). Switch implementation to `rank.e5` (when configured; draft preserved) and run (pin as Run B). `ComparisonView` collapses the identical 4-candidate input, aligns `b, d, a, c` by candidate ID, displays Jaccard and E5 cosine in separate measure-labelled columns, and compares wall times. Running `choose.ranked.lexical` or a `ChooseText` Routine on the same draft returns *No selection* because exact duplicates `b` and `d` tie—inspecting the call tree shows whether alias logic short-circuited without fabricating unexecuted nested calls.
-4. **Exact CRLF text evidence and summary comparison:** Paste a Windows `CRLF` note `Due: 2026-12-01.\r\nCost: EUR 50.` into a `TextPart("note-1", ...)`; `paste()` preserves `\r\n` via Escaped mode rather than silently shifting indices. Run `text.extract.regex` (`Due: ([0-9-]+)`, `captureGroup: 1`, `maxMatches: 4`) → clicking returned span `[5, 15)` highlights `2026-12-01` accurately via the viewer's `CRLF` offset map. Switch to Playground to compare `text.extract.literal` vs `text.extract.qwen` (`criterion: "Due"`) and `text.summarize.extractive` vs `text.summarize.qwen` (`focus: "Cost"`, `languageTag: "en"`, `maxChars: 80`), inspecting grounded excerpts separately from generated summary text.
-5. **Quantitative estimation, weighted matching and bounded allocation:** Run `estimate.mean` and `estimate.median` on `["1", "2", "100"]` and compare exact decimal outputs side by side. Run `match.weighted` on `A, B` × `X, Y` (`A-X: 9, A-Y: 8, B-X: 8`) to inspect optimal pairs `A-Y, B-X` (`totalWeight: 16`) vs unmatched lists. Run `allocate.feasible.search` (`item a demand 2 -> x`, `x capacity 2`, `maxNodes: 10`, `maxMillis: 1000`) to inspect `FEASIBLE` placements and per-destination demand/capacity totals, then rerun with tighter capacity or node cap to observe `INFEASIBLE` vs `NODE_LIMIT` as distinct normal results.
-6. **Detached execution and correlated owner reply:** Start an active Routine that calls `computer.apps.discover`, asks the owner via `owner.choose`, and calls `computer.apps.launch`. Close the dashboard window while `owner.ask` is waiting; the core continues. Reopen the dashboard: `hello` + `execution.list` + `interaction.pending` surface `Questions (1)` and `Waiting for owner`. Start an unrelated `files.properties` call and watch it finish while the question stays pending. Open `QuestionPane`, send `"2"`, observe acknowledgement, and inspect the completed Routine's nested `owner.choose` → `owner.ask` answer and `LaunchReceipt` dispatch effect.
-7. **Configuration, `Path`-input Routine authoring and retained JSONL data:** In Configuration, set `choose.ranked.lexical` (`minimum: 0.5`, `lead: 0.2`; verify `lead: 1.5` is rejected as exceeding `[0,1]` span), set *Choose text* preference, and apply via confirmed restart. In **Routines**, create a standalone Routine `Path -> FileInfo` (or `Path -> String` calling `files.properties`), omit a semicolon, save and apply to verify the mapped UTF-16 diagnostic selects the exact token without exposing an invalid callable; fix, apply, and run it directly from Home by picking a file. Finally, open a retained `examples.jsonl` file from **Retained information** via *Open in default application*, edit a label externally, rerun `classify.examples.nearest` (which re-reads the file) vs `classify.nb.fitted` (which stays unchanged until `classify.nb.fit` is explicitly rerun).
-
-## 9. Modular frontend architecture and core seams
-
-### 9.1 Replaceable frontend components
-
-| Module | Single responsibility | Dependencies |
-|---|---|---|
-| `CoreClient` & `SessionModel` | Descriptor attach, `hello`, async request/response correlation, advisory event coalescing, reconnect off FX thread | Core TCP endpoint |
-| `CatalogProjection`, `ExecutionProjection`, `QuestionProjection` | Disposable client-side snapshots of available callables, `(sessionId, executionId)` summaries/inspections and pending questions | `CoreClient` |
-| `PinsStore` | Atomic read/write of local `dashboard.json` pinned Operation IDs | User app-data file |
-| `PresentationCatalog` | Pluggable per-Operation/per-type titles, material kinds, task-fit input forms and specialized result viewers, plus generic Java-record/type fallback | Shared Java callable API types |
-| `CallableBrowser` & `InvocationPane` | Name + material-first discovery, family implementation selector, Form/Raw JSON toggle, `InputEditor` and `ResultView` | Projections, `PresentationCatalog` |
-| `ExecutionInspector` & `ComparisonView` | Paged nested call tree, per-call detail viewer, representation fidelity badges and multi-run Playground alignment | `ExecutionProjection`, `PresentationCatalog` |
-| `HomeView`, `ActivityView`, `QuestionPane` | Welcome surface, paged cross-session activity list and nonmodal owner-reply pane | Projections, `PinsStore` |
-| `ConfigurationView` & `RoutineEditor` | Preference/settings forms, retained-file actions, `TextArea` Routine editor, UTF-16 diagnostic navigator and local `ApiReferencePane` | `CoreClient`, `CatalogProjection`, shared Java callable API types |
-| `LifecycleController` | Attach/launch sequence, deliberate core shutdown confirmation and settings/Routine restart flow | `CoreClient`, core launcher |
-
-All socket I/O, JSON parsing, diffing and image decoding run off the JavaFX Application Thread (`Platform.runLater` updates virtualized `ListView`/`TableView`/`TreeView` controls, discarding responses from superseded connection generations or selections).
-
-### 9.2 Core exchanges consumed and narrow SDD seams
-
-The dashboard operates over the accepted exchanges in [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md) (`hello`, `operation.list`, `operation.invoke`, `routine.get`, `routine.save`, `execution.list`, `execution.inspect`, `interaction.pending`, `interaction.reply`, `execution.changed`, `interaction.requested`). Without amending the owning documents here, Stage 1 SDD / implementation should confirm five narrow wire details already implied by those capabilities:
-1. **Saved Routine listing:** a lightweight listing of saved Routine IDs/declarations (including uncompiled/invalid Routines omitted from `operation.list`) so `routine.get` can reopen them across restarts, plus mapped body-relative UTF-16 diagnostic offsets from the wrapper compiler.
-2. **Direct-conversion parity for standalone Routines:** applying the core's existing explicit JSON converters (`NoInput`, `Path`, `URI`, `Charset`, `BigDecimal`, `Instant`, `Duration`, `byte[]`, enums, optionals, collections and public `record`s) uniformly to standalone Routines as well as built-ins, advertising whether direct JSON invocation is supported.
-3. **Session-qualified, bounded inspection:** `(sessionId, executionId)` addressing on `execution.list` / `execution.inspect`, with call-list pagination and per-`callId` detail fetch so 500+ call Routines and sizeable retained values stay reachable within bounded IPC messages.
-4. **Core-validated settings & preferences over IPC:** narrow read/save exchanges for family preferences and per-implementation settings files so the dashboard preserves its IPC-only boundary without touching core files directly.
-5. **Graceful stop request:** an authenticated clean-stop request (such as `core.shutdown`, already exercised in [PR #19](../../.agents/worker/technical-feasibility/core-ipc/REPORT.md)) for deliberate Stop/Restart actions, with OS termination kept as fallback.
-
-## 10. Verification
-
-### 10.1 Executed mechanism proofs
+### 8.1 Executed mechanism proofs
 
 [`DashboardProofs.java`](../../.agents/orchestrator/dashboard-design/proofs/DashboardProofs.java) ([`evidence.txt`](../../.agents/orchestrator/dashboard-design/proofs/evidence.txt)) ran on Windows 10 (Temurin OpenJDK 25.0.5.1, Gluon JavaFX 25.0.5.1 SDK SHA-256 `155946983c98…`), passing **28 of 28 checks**:
-- **A (`A1`–`A2`):** `TextArea` preserves `LF`, tabs, non-BMP characters and `U+2028`/`U+0085`, converts `CRLF` → `LF`, drops lone `CR`, `NUL`, `BEL`, `FF`, and indexes `selectRange`/`getLength` in UTF-16 units → Routine editor open/save rules (§7.2).
-- **B (`B1`–`B8`):** `Diagnostic` offsets locate exact tokens across `LF`, `CRLF`+tab+emoji and lone-`CR` bodies; `javac` columns expand tabs (`33` vs char `12`); unbalanced braces fall outside the body → body-relative UTF-16 offset navigation (§7.2).
-- **C (`C1`–`C5`):** fresh child `URLClassLoader` reload (~70–90 ms single-method Routine) lets running calls finish on the prior instance while new lookups resolve the new class and failed edits leave the active definition intact (§7.2).
-- **D (`D1`–`D2`):** default `TableView.sort()` mutates backing list order; `SortedList` preserves submitted order while sorting display (§5.2).
-- **E (`E1`–`E7`):** overridden `paste()` intercepts `Ctrl+V` before `CR`/control stripping; Unicode Control Pictures (`U+2400`+code, `U+2421`) and removed-`CR` offset maps preserve exact `selectRange` spans; JSON-escaped mode round-trips `CRLF`, lone `CR`, `NUL`/`BEL`/`FF` and backslashes losslessly (§5.2).
+- **A (`A1`–`A2`):** `TextArea` preserves `LF`, tabs, non-BMP pairs and `U+2028`/`U+0085`, normalizes `CRLF` → `LF`, drops lone `CR`, `NUL`, `BEL`, `FF`, and indexes `selectRange`/`getLength` in UTF-16 units → Routine editor open/save rules (§4.3).
+- **B (`B1`–`B8`):** `Diagnostic` offsets locate exact tokens in `LF`, `CRLF`+tab+emoji and lone-`CR` bodies; `javac` columns expand tabs (`33` vs char `12`); unbalanced braces fall outside the body → body-relative UTF-16 offset navigation (§4.3).
+- **C (`C1`–`C5`):** fresh child `URLClassLoader` reload (~70–90 ms single-method Routine) lets running calls finish on the prior instance while new lookups resolve the new class and failed edits leave the active definition intact (§4.3).
+- **D (`D1`–`D2`):** default `TableView.sort()` mutates backing list order; `SortedList` preserves submitted order while sorting display (§5.1).
+- **E (`E1`–`E7`):** overridden `paste()` intercepts `Ctrl+V` before `CR`/control stripping; Unicode Control Pictures (`U+2400`+code, `U+2421`) and removed-`CR` offset maps preserve exact `selectRange` spans; JSON-escaped mode round-trips `CRLF`, lone `CR`, `NUL`/`BEL`/`FF` and backslashes losslessly (§5.1).
 
-### 10.2 Required Windows implementation checks
+### 8.2 Required Windows implementation checks
 
-Execute on the packaged Windows Stage 1 build alongside [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md) and [READINESS.md](READINESS.md):
-- Exercise material-first discovery (**Use with…** from files, folders, clipboard and observed results), Home pins (including unavailable pins) and all seven journeys in section 8 against real Operations and contract fixtures.
+Verify on the packaged Windows Stage 1 build alongside [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md) and [READINESS.md](READINESS.md):
+- Exercise Home preferred functionality (including unavailable pins), name/purpose and input-compatibility discovery, contextual **Use…** value handoff, and all four end-to-end journey groups in section 6 against real Operations and contract fixtures.
 - Invoke every built-in shape and a standalone `Path`-input Routine from both Form and Raw JSON modes (`documents.text` `PDF` sending `charset: null`, `computer.program.run` empty args and `null` vs `""` `stdin`, `BigDecimal`/long bounds, duplicate candidate labels, `CRLF`/lone-`CR`/control-character strings).
 - Inspect a >500-call Routine and sizeable retained values across call paging and per-call detail fetches; verify exact string copy, reuse and UTF-16 span highlights on `CRLF` and supplementary-character sources; verify zoomed OCR box overlay on full and `partial` observed rasters.
-- Verify settings validation/save (configured app `id` + `name` round trip, chooser `lead` > score-span rejection, active-work warning before restart), Routine save/diagnostic/activation flows, detached `owner.ask` correlation across close/reopen, native Windows file choosers, keyboard navigation and virtualized table responsiveness.
+- Verify settings validation/save (configured app `id` + `name` round trip, chooser `lead` > score-span rejection, active-work warning before restart), Routine save/diagnostic/activation flows, inline detached `owner.ask` correlation across close/reopen, native Windows file choosers, keyboard navigation and virtualized table responsiveness.
