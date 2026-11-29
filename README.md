@@ -14,7 +14,7 @@ escorIA is designed to combine three aspects of personal computing:
 
 - **Everyday assistance:** a desktop companion gives the owner convenient access to useful functionality and its outcomes.
 - **Programmable behaviour:** reusable functions, called **Operations**, can perform ordinary computer actions or computational tasks. Owners can combine them into **Routines** using Java and expose the resulting functionality as another Operation.
-- **Experimentation:** an advanced dashboard makes it possible to run, compose and inspect Operations, compare compatible implementations and examine their actual results and execution measurements.
+- **Experimentation:** an advanced dashboard makes it possible to run and inspect Operations, author Java Routines, compare implementations and examine their actual results and execution measurements.
 
 Different algorithms and models can provide the same functional contribution. For example, a Routine could resolve an application mentioned in a request using an alias, a lexical comparison or a suitable semantic model, then launch the chosen application through ordinary OS functionality.
 

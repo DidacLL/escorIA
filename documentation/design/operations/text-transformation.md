@@ -35,11 +35,11 @@ public interface ExtractEvidence
 
 Both results contain distinct nonempty source spans in input-part order, then increasing start/end order; at most maxMatches (>0), with no inferred normalized value. Overlaps are allowed if spans differ. A successful empty list means no span returned by this invocation. The cap bounds returned evidence, not proof of completeness. The caller chooses how to parse, normalize, combine or judge the evidence.
 
-| ID | Contract | Direct input key | Initial implementation |
-|---|---|---|---|
-| `text.extract.regex` | standalone `PatternExtractionRequest -> EvidenceResult` | `PatternExtractionRequest.v1` | JDK `Pattern`/`Matcher` |
-| `text.extract.literal` | `ExtractEvidence` | `EvidenceRequest.v1` | literal criterion matching, Unicode case-insensitive |
-| `text.extract.qwen` | `ExtractEvidence` (optional) | `EvidenceRequest.v1` | constrained local generator selects candidate source excerpts |
+| ID | Contract | Initial implementation |
+|---|---|---|
+| `text.extract.regex` | standalone `PatternExtractionRequest -> EvidenceResult` | JDK `Pattern`/`Matcher` |
+| `text.extract.literal` | `ExtractEvidence` | literal criterion matching, Unicode case-insensitive |
+| `text.extract.qwen` | `ExtractEvidence` (optional) | constrained local generator selects candidate source excerpts |
 
 **Regex:** compile the supplied Java pattern once per call; `captureGroup` is `0` for the complete match or `1..groupCount`. Visit each part with `Matcher.find()`; skip unmatched optional groups and zero-length captured spans; emit captured offsets/text directly. Stop at `maxMatches`. For the literal implementation, treat the criterion as a literal phrase and search with `Pattern.quote` and `CASE_INSENSITIVE | UNICODE_CASE`, using the same matching logic (group zero). No normalization of input, no stemmer or language inference. Case folding does not imply accent insensitivity or semantic equivalence. This gives a cheap, reproducible interpretation of an evidence request; the semantic alternative can find a differently worded answer. Both accept the same nonblank criterion and return evidence relevant to it on a best-effort basis, not guaranteed completeness. For known structured fields use regex instead, including caller-defined capture groups, e.g. a date or reference number. Store reusable patterns in owner-editable Routine inputs or ordinary JSON files; no pattern registry. Java regex is not guaranteed linear-time: patterns are owner-controlled, never generated/executed automatically from source content, and pathological regex cost is a documented limitation. The baseline uses no additional dependency or native resource.
 
@@ -57,10 +57,10 @@ public interface SummarizeText
 
 Reduce supplied material to a text useful for the given focus (empty focus = general summary). `languageTag` is a BCP 47 tag for source segmentation and expected output language, not a translation request. Sources and requested output are in the same language; mixed-language translation is outside this contract. `maxChars` is a positive bound measured in UTF-16 code units. Empty `text` and empty `excerpts` mean no summary produced (e.g. empty material or no complete sentence fits). Nonempty summary may be extractive or abstractive; `excerpts` are exact selected source passages included verbatim in the returned summary, not a claim that every statement is verified. For an abstractive result, `excerpts` is empty initially. Empty `excerpts` do not indicate missing source inputs or a failed call. The contract does not promise semantic adequacy, a particular compression ratio, or preservation of every fact.
 
-| ID | Contract | Direct input key | Initial implementation |
-|---|---|---|---|
-| `text.summarize.extractive` | `SummarizeText` | `SummaryRequest.v1` | JDK sentence/word segmentation and lexical ranking |
-| `text.summarize.qwen` | `SummarizeText` (optional) | `SummaryRequest.v1` | bounded abstractive generator |
+| ID | Contract | Initial implementation |
+|---|---|---|
+| `text.summarize.extractive` | `SummarizeText` | JDK sentence/word segmentation and lexical ranking |
+| `text.summarize.qwen` | `SummarizeText` (optional) | bounded abstractive generator |
 
 **Extractive algorithm:** use `BreakIterator.getSentenceInstance(locale)` per part (`locale` validated from `languageTag`, requiring `jdk.localedata` in the linked runtime for non-English locales). Remove surrounding Unicode whitespace from each candidate while adjusting the original offsets, and skip blank candidates. Split words with the corresponding word iterator, retain tokens containing letters/digits, lower-case with `Locale.ROOT`. Optional stopword lists come from settings page `summary.stopwords` ([APPLICATION-TECHNICAL](../APPLICATION-TECHNICAL.md#settings-and-preferences), `requiresRestart: true`): `{"stopwordFiles": {<languageTag>: "<absPath>", ...}}` (initial default `{"stopwordFiles": {}}`; each value is an existing absolute UTF-8 plain-text file with one token per nonblank line, normalized with `Locale.ROOT` lower-case; lookup checks the normalized BCP 47 tag then its primary language subtag, absent entry = no stopwords; `text.summarize.extractive` remains `available: true` when `stopwordFiles` is empty). Deduplicate candidates by their normalized token sequence (if no tokens, exact text); retain the first source occurrence. For a nonblank focus with remaining tokens, score each sentence by count of distinct focus tokens present divided by number of distinct focus tokens; only positive scores are eligible. If focus tokenization yields no tokens after stopword removal, use unfiltered focus tokens; if still empty, use the general score. For general focus, count document-wide occurrences of tokens in the distinct candidate sentences and score a sentence by mean of those corpus counts over its distinct tokens (zero for no tokens). Tie-break by earlier source/offset. Greedily select ranked sentences whose entire text plus one newline separator (if needed) fits `maxChars`; skip a sentence that does not fit, continue until exhausted. Emit selected sentences in original order joined by newline, and corresponding excerpts in exactly that order. No partial sentence or synthetic ellipsis. Exact repeated sentences are suppressed under the stated normalization; no semantic deduplication claimed. A focus that has no lexical match produces no summary, not a fallback to unrelated content. Complexity is linear in text/tokenization and token counts plus `O(S log S)` for `S` candidate sentences; retain original strings, spans and token counts, no quadratic pairwise similarity matrix. The lexical score is deliberately simple; use a compatible semantic ranker later if its measured value warrants it.
 
@@ -80,10 +80,10 @@ public interface ReformulateText
     extends OperationCall<ReformulationRequest, ReformulationResult> {}
 ~~~
 
-| ID | Contract | Direct input key | Initial implementation |
-|---|---|---|---|
-| `text.reformulate.lines` | standalone `LineFormatRequest -> ReformulationResult` | `LineFormatRequest.v1` | deterministic line-to-list / paragraph formatting |
-| `text.reformulate.qwen` | `ReformulateText` (optional) | `ReformulationRequest.v1` | bounded same-language rewrite |
+| ID | Contract | Initial implementation |
+|---|---|---|
+| `text.reformulate.lines` | standalone `LineFormatRequest -> ReformulationResult` | deterministic line-to-list / paragraph formatting |
+| `text.reformulate.qwen` | `ReformulateText` (optional) | bounded same-language rewrite |
 
 **Line formatter:** split with String.lines(), strip surrounding whitespace, omit blank lines, preserve item content/order. BULLETS prefixes each item with "- "; NUMBERED prefixes with decimal sequence starting at 1 and ". "; both join with newline. PARAGRAPH joins items with a single space. No removal of already existing list prefixes, reordering, translation, summarization or semantic correction. This is callable as a useful visible transformation of ordinary lists, notes and extracted excerpts; specific templates and single replacements can remain ordinary Java in Routines. No extra dependency or configuration needed: format choice is in the request.
 
@@ -103,7 +103,7 @@ Resource rationale: 639 MB weight file is not a working-set figure; native weigh
 
 ## 6. Direct invocation and observations
 
-Direct decoders (`PatternExtractionRequest.v1`, `EvidenceRequest.v1`, `SummaryRequest.v1`, `LineFormatRequest.v1`, `ReformulationRequest.v1`) require exact JSON object keys (no unknown properties) and all fields present; `LineForm` uses its exact enum constant name. Empty successful results are `{"spans":[]}`, `{"text":"","excerpts":[]}` or `{"text":""}` as appropriate. Complete observations carry their designated `<Type>.v1` key (`EvidenceResult.v1`, `SummaryResult.v1`, `ReformulationResult.v1`), while oversized snapshots record `fidelity: "partial"` without `directInputKey`. Entry observations retain the supplied `TextPart` list so inspection viewers highlight `[start, end)` UTF-16 spans against the recorded `sourceId` snapshot. Source text and snippets are owner data covered by per-user log access; no file is written or effect reported by these pure transformations. Model process startup is implementation behavior, not an external effect claimed by the transformation. Record model/algorithm identity in the callable descriptor.
+Direct record inputs use their declared fields and exact LineForm enum names. Empty successful results are `{"spans":[]}`, `{"text":"","excerpts":[]}` or `{"text":""}` as appropriate. Entry observations retain the supplied TextPart list so viewers highlight the actual UTF-16 spans against the recorded sourceId snapshot. Source text and snippets are owner data covered by per-user log access. These transformations do not write files or report external effects. Record actual model/algorithm identity in the callable description and observation where applicable.
 
 Example direct invocation (arguments.input):
 

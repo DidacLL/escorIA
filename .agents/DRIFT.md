@@ -12,6 +12,7 @@ Observed AI assumptions that caused incorrect decisions or unnecessary complexit
 ## Architecture
 
 - **Unnecessary infrastructure:** Introduced generic orchestration, provider/plugin layers, recovery policies, provenance tracking or validation mechanisms without accepted needs.
+- **Generalized extension and prototype constraints:** [#57 at 67efa9e](https://github.com/DidacLL/escorIA/commit/67efa9e4ee51a984289ef990afb1795d5d68ac3a) turned developer-built Operations and ordinary Java Routine authoring into a generalized versioned direct-input/observation codec requirement. A 1 MiB IPC proof constant propagated into capture, pagination, source saves and pending questions. The resulting reuse-key rules even disagreed on whether an observed relative path could be submitted to an absolute-path decoder. The engineer clarified the product extension boundary and restored ordinary conversion and inspection.
 - **Incorrect composition:** Confused Routine membership with invocation arguments, invented composite categories or assigned generic workflow responsibilities to Routines.
 - **Inference authority:** Treated computational results as commands requiring universal approval or validation instead of ordinary results interpreted by their callers.
 - **Owner distrust:** Imposed security restrictions on owner-chosen code beyond the established execution model.

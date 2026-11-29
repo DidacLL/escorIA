@@ -2,7 +2,7 @@
 
 **Basis:** [STAGE-1.md](../../STAGE-1.md), [architecture](../ARCHITECTURE.md), [callable design](CALLABLES.md), [application design](APPLICATION.md), [selected technology](TECHNOLOGY.md), [callable technical design](CALLABLES-TECHNICAL.md) and [application technical design](APPLICATION-TECHNICAL.md).
 
-This maps the accepted delivery boundary to implementation and **observable checks**, not completed tests. Windows is the first verification platform; Java 25, JavaFX and local IPC/runtime tooling are selected. The [initial repertoire](INITIAL-REPERTOIRE.md) is accepted; exact Operation contracts and implementation choices belong to detailed design. [PR #19's integrated feasibility assessment](https://github.com/DidacLL/escorIA/pull/19#issuecomment-7241719962) records isolated proof results and their limitations. The checks below establish the architectural baseline, not full repertoire or installed-application verification. UI visual refinement belongs to Stage 2.
+This maps the accepted delivery boundary to implementation and **observable checks**, not completed tests. Windows is the first verification platform; Java 25, JavaFX and local IPC/runtime tooling are selected. The [initial repertoire](INITIAL-REPERTOIRE.md), [Operation specifications](operations/README.md) and [dashboard design](DASHBOARD.md) define the selected functionality and owner interactions. [PR #19's integrated feasibility assessment](https://github.com/DidacLL/escorIA/pull/19#issuecomment-7241719962) records isolated proof results and their limitations. The checks below establish the integrated delivery baseline; the owning Operation specifications supply their individual functional and computational fixtures. UI visual refinement belongs to Stage 2.
 
 ## Requirement-to-verification map
 
@@ -24,8 +24,8 @@ This maps the accepted delivery boundary to implementation and **observable chec
 
 ## Shared integration checks
 
-- **Frontend → Java:** `operation.list` advertises supported invocation inputs; `operation.invoke.arguments.input` is converted using the selected registration's callable type, not an arbitrary class name supplied over IPC. Completion is inspected by execution ID, not the original IPC request ID.
-- **Routine source → installed class:** `routine.save` allocates a stable ID for a new Routine and persists edits independently of activation; `routine.get` returns saved source, the callable definition's identity/status and available diagnostics. An invalid draft can be reopened. Only a successfully loaded class becomes callable at that ID.
+- **Frontend → Java:** `operation.list` describes supported direct inputs; the core resolves a concrete ID or family and converts `operation.invoke.arguments.input` using the actual selected callable contract. Completion is inspected by execution ID, not the original IPC request ID.
+- **Routine source → installed class:** `routine.save` allocates a stable ID for a new Routine and persists edits independently of activation; `routine.get` returns saved source, loaded/matching status and applicable diagnostics; `routine.check` can validate saved source before activation. An invalid draft can be reopened. Only a successfully loaded class becomes callable at that ID.
 - **Execution → nested observation:** execution context is bound before `call`; the final call boundary records each installed Operation's argument, outcome and immediate parent. Only reported effects and deliberate logs represent effects.
 - **Owner input → original call:** a Routine calls the built-in owner-input Operation, which alone uses the core's `requestOwner` bridge; the core correlates a type-checked reply with that live call even if the dashboard detaches and reconnects, without blocking unrelated work.
 
@@ -34,3 +34,7 @@ This maps the accepted delivery boundary to implementation and **observable chec
 ## Integrated-use verification
 
 Author a Routine for a practical owner task using the selected real OS and computational Operations: obtain actual OS data, pass relevant values to the computation and return a useful result (for example, choose a relevant file from a directory listing if those are the selected Operations). Check the result against the actual data and inspect both nested calls. This scenario illustrates useful composition with existing Stage 1 functionality, not an additional feature or delivery requirement.
+
+## Practical integration and evolution
+
+Use the [dashboard journeys](DASHBOARD.md#6-representative-journeys) and the [Operation fixtures](operations/README.md) to verify actual OS and computational behavior, owner-editable settings, preference resolution shared by Java and direct invocations, and faithful inspection of retained results. Compare preparation and later reuse with direct work; distinguish inclusive call duration from acquisition and owner-visible waiting. Verify that a new built-in added in ordinary application development and a replacement input editor or viewer have localized changes. Measure the installed application and optional computational engines on the target hardware; the earlier proofs do not establish combined resource use.

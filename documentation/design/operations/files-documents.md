@@ -48,21 +48,21 @@ Use non-null values except where explicitly stated: `sizeBytes` is null for non-
 
 ## Registration and concrete callable contracts
 
-Each row registers one built-in extending `Operation<I, O>` with its specified types, direct-input key and `final call` boundary. All eleven registrations are available in the base installation without startup settings. Standalone contracts cover file and document actions with distinct effects. `IdentifyLineEdits` is the concrete family interface for interchangeable line-diff implementations, including owner Routines. Do not register a library helper or each file extension as a separate Operation.
+Each row registers one built-in extending `Operation<I, O>` with its specified types and `final call` boundary. All eleven registrations are available in the base installation without startup settings. Standalone contracts cover file and document actions with distinct effects. `IdentifyLineEdits` is the concrete family interface for interchangeable line-diff implementations, including owner Routines. Do not register a library helper or each file extension as a separate Operation.
 
-| ID | Input | Output | Family | Direct input key | Implementation |
-|---|---|---|---|---|---|
-| `files.discover` | `DiscoverFilesInput` | `DiscoverFilesResult` | — | `DiscoverFilesInput.v1` | NIO `walkFileTree` + Windows reparse check |
-| `files.properties` | `Path` | `FileInfo` | — | `Path.v1` | NIO `readAttributes` (`NOFOLLOW_LINKS`) |
-| `files.read-text` | `ReadTextInput` | `String` | — | `ReadTextInput.v1` | NIO + strict `CharsetDecoder` |
-| `files.read-bytes` | `ReadBytesInput` | `byte[]` | — | `ReadBytesInput.v1` | NIO bounded stream |
-| `files.write-text` | `WriteTextInput` | `Path` | — | `WriteTextInput.v1` | NIO + strict `CharsetEncoder` |
-| `files.write-bytes` | `WriteBytesInput` | `Path` | — | `WriteBytesInput.v1` | NIO write |
-| `files.copy` | `TransferFileInput` | `Path` | — | `TransferFileInput.v1` | `Files.copy` |
-| `files.move` | `TransferFileInput` | `Path` | — | `TransferFileInput.v1` | `Files.move` |
-| `documents.text` | `DocumentTextInput` | `DocumentTextResult` | — | `DocumentTextInput.v1` | JDK, PDFBox 3.0.x, POI OOXML |
-| `documents.render-pdf-page` | `RenderPdfPageInput` | `PageImage` | — | `RenderPdfPageInput.v1` | PDFBox `PDFRenderer` |
-| `text.line-edits.myers` | `TextVersions` | `TextEdits` | `IdentifyLineEdits` | `TextVersions.v1` | `java-diff-utils` Myers |
+| ID | Input | Output | Family | Implementation |
+|---|---|---|---|---|
+| `files.discover` | `DiscoverFilesInput` | `DiscoverFilesResult` | — | NIO `walkFileTree` + Windows reparse check |
+| `files.properties` | `Path` | `FileInfo` | — | NIO `readAttributes` (`NOFOLLOW_LINKS`) |
+| `files.read-text` | `ReadTextInput` | `String` | — | NIO + strict `CharsetDecoder` |
+| `files.read-bytes` | `ReadBytesInput` | `byte[]` | — | NIO bounded stream |
+| `files.write-text` | `WriteTextInput` | `Path` | — | NIO + strict `CharsetEncoder` |
+| `files.write-bytes` | `WriteBytesInput` | `Path` | — | NIO write |
+| `files.copy` | `TransferFileInput` | `Path` | — | `Files.copy` |
+| `files.move` | `TransferFileInput` | `Path` | — | `Files.move` |
+| `documents.text` | `DocumentTextInput` | `DocumentTextResult` | — | JDK, PDFBox 3.0.x, POI OOXML |
+| `documents.render-pdf-page` | `RenderPdfPageInput` | `PageImage` | — | PDFBox `PDFRenderer` |
+| `text.line-edits.myers` | `TextVersions` | `TextEdits` | `IdentifyLineEdits` | `java-diff-utils` Myers |
 
 ~~~java
 public interface IdentifyLineEdits extends OperationCall<TextVersions, TextEdits> {}
@@ -111,22 +111,22 @@ Example: before=["A","B","C","D"], after=["A","X","C","D","E"] yields before[1,2
 
 ## Direct invocation and inspection
 
-Direct invocation decodes `arguments.input` according to each registration's advertised `directInputKey` ([CALLABLES-TECHNICAL](../CALLABLES-TECHNICAL.md), [APPLICATION-TECHNICAL](../APPLICATION-TECHNICAL.md)). Record keys require exact JSON object field names with no unknown properties; all fields are required (`charset` is `null` for `PDF`/`DOCX`). `Path.v1` decodes a JSON string containing an absolute local path on the core's default filesystem (rejecting relative paths and invalid syntax; filesystem existence and kind checks belong to the Operation). `Instant` fields serialize as ISO-8601 strings; `byte[]` fields and `BytesBase64.v1` values use RFC 4648 standard Base64 strings; enums use exact constant names. Examples of `arguments.input` and observed exit values (Windows JSON escaping):
+Direct invocation uses `arguments.input` according to the actual callable contract ([CALLABLES-TECHNICAL](../CALLABLES-TECHNICAL.md), [APPLICATION-TECHNICAL](../APPLICATION-TECHNICAL.md)). Record inputs use their JSON fields; `charset` is null for PDF/DOCX. A Path input is an absolute local path string; filesystem existence and kind checks belong to the Operation. Instant fields use ISO-8601 strings, byte arrays use Base64, and enums use exact constant names. Examples of direct inputs and observed outputs (Windows JSON escaping):
 
-| Operation | Direct key | Input | Observed exit representation |
+| Operation | Java input type | Direct input | Observed exit representation |
 |---|---|---|---|
-| `files.discover` | `DiscoverFilesInput.v1` | `{"root":"C:\\Notes","maxDepth":2,"maxEntries":1000}` | `DiscoverFilesResult.v1` (`entries`, `problems`, `limitReached`) |
-| `files.properties` | `Path.v1` | `"C:\\Notes\\index.txt"` | `FileInfo.v1` object |
-| `files.read-text` | `ReadTextInput.v1` | `{"path":"C:\\Notes\\index.txt","charset":"UTF-8","maxBytes":1048576}` | `String.v1` JSON string |
-| `files.read-bytes` | `ReadBytesInput.v1` | `{"path":"C:\\Notes\\index.txt","maxBytes":1048576}` | `BytesBase64.v1` RFC 4648 Base64 string |
-| `files.write-text` | `WriteTextInput.v1` | `{"path":"C:\\Notes\\index.txt","text":"Hello","charset":"UTF-8","collision":"FAIL_IF_EXISTS"}` | `Path.v1` destination string |
-| `files.write-bytes` | `WriteBytesInput.v1` | `{"path":"C:\\Notes\\sample.bin","bytes":"AAEC","collision":"FAIL_IF_EXISTS"}` | `Path.v1` destination string |
-| `files.copy` / `files.move` | `TransferFileInput.v1` | `{"source":"C:\\Notes\\index.txt","destination":"C:\\Notes\\saved.txt","collision":"FAIL_IF_EXISTS"}` | `Path.v1` destination string |
-| `documents.text` | `DocumentTextInput.v1` | `{"path":"C:\\Notes\\sample.pdf","format":"PDF","charset":null,"maxChars":1000000}` | `DocumentTextResult.v1` (`{"parts":[{"source":{"path":"C:\\Notes\\sample.pdf","pageNumber":1},"text":"..."}]}`) |
-| `documents.render-pdf-page` | `RenderPdfPageInput.v1` | `{"path":"C:\\Notes\\sample.pdf","pageNumber":1,"dpi":200,"maxPixels":10000000}` | `{"source":{"path":"C:\\Notes\\sample.pdf","pageNumber":1},"dpi":200,"image":<RasterSnapshot>}` (no `directInputKey`) |
-| `text.line-edits.myers` | `TextVersions.v1` | `{"before":["a","b"],"after":["a","c"]}` | `TextEdits.v1` (`{"edits":[{"before":{"startInclusive":1,"endExclusive":2},"after":{"startInclusive":1,"endExclusive":2}}]}`) |
+| `files.discover` | `DiscoverFilesInput` | `{"root":"C:\\Notes","maxDepth":2,"maxEntries":1000}` | `DiscoverFilesResult` (`entries`, `problems`, `limitReached`) |
+| `files.properties` | `Path` | `"C:\\Notes\\index.txt"` | `FileInfo` object |
+| `files.read-text` | `ReadTextInput` | `{"path":"C:\\Notes\\index.txt","charset":"UTF-8","maxBytes":1048576}` | `String` JSON string |
+| `files.read-bytes` | `ReadBytesInput` | `{"path":"C:\\Notes\\index.txt","maxBytes":1048576}` | Base64 RFC 4648 Base64 string |
+| `files.write-text` | `WriteTextInput` | `{"path":"C:\\Notes\\index.txt","text":"Hello","charset":"UTF-8","collision":"FAIL_IF_EXISTS"}` | `Path` destination string |
+| `files.write-bytes` | `WriteBytesInput` | `{"path":"C:\\Notes\\sample.bin","bytes":"AAEC","collision":"FAIL_IF_EXISTS"}` | `Path` destination string |
+| `files.copy` / `files.move` | `TransferFileInput` | `{"source":"C:\\Notes\\index.txt","destination":"C:\\Notes\\saved.txt","collision":"FAIL_IF_EXISTS"}` | `Path` destination string |
+| `documents.text` | `DocumentTextInput` | `{"path":"C:\\Notes\\sample.pdf","format":"PDF","charset":null,"maxChars":1000000}` | `DocumentTextResult` (`{"parts":[{"source":{"path":"C:\\Notes\\sample.pdf","pageNumber":1},"text":"..."}]}`) |
+| `documents.render-pdf-page` | `RenderPdfPageInput` | `{"path":"C:\\Notes\\sample.pdf","pageNumber":1,"dpi":200,"maxPixels":10000000}` | `{"source":{"path":"C:\\Notes\\sample.pdf","pageNumber":1},"dpi":200,"image":<recorded raster>}` |
+| `text.line-edits.myers` | `TextVersions` | `{"before":["a","b"],"after":["a","c"]}` | `TextEdits` (`{"edits":[{"before":{"startInclusive":1,"endExclusive":2},"after":{"startInclusive":1,"endExclusive":2}}]}`) |
 
-Complete non-raster observations that round-trip through their designated decoder carry its `<Type>.v1` key (for example, a complete `Path` returned by `files.copy` carries `directInputKey: "Path.v1"` and can be reused directly in `files.properties`, `computer.file.open` or a `Path` Routine). `PageImage` uses the shared `RasterSnapshot` structure defined in [README.md](README.md) (`{width, height, imageType, pngBase64}` when `fidelity: "complete"`, or adding `previewWidth`/`previewHeight` with a downscaled or null preview when `fidelity: "partial"`) and never carries a `directInputKey`; `PageImage` has no direct-input decoder (`directInput: null` if declared as a standalone Routine input). Oversized text, byte arrays or entry collections record `fidelity: "partial"` with actual length/count and bounded prefix, omitting `directInputKey`, without truncating the in-process Java value. Snapshot observed representations before later mutation and report file effects via `reportEffect` separately from return values.
+Observe actual returned values, including the path returned by file copying and the source and raster of a rendered page. Use the raster representation in [README.md](README.md) for PageImage; a native raster can be passed directly between Java calls. Snapshot before later mutation and report file effects via reportEffect separately from return values.
 
 ## Implementation resources and evidence
 
@@ -191,6 +191,6 @@ The `#38` Windows proof exercised Windows junction reparse detection (`GetFileAt
 ## Cross-contract boundaries
 
 - **Source identity:** `SourceRef(Path, Integer)` pairs an absolute path with a nullable one-based page number; callers map `DocumentPart` snapshots to `TextCandidate` or `TextPart(sourceId, text)` IDs explicitly without a shared document repository.
-- **Rasters (`A3`):** `PageImage.image()` is an in-process read-only `BufferedImage` compatible with `OcrInput`; observed `PageImage` values use the shared `RasterSnapshot` envelope and omit `directInputKey`.
+- **Rasters:** `PageImage.image()` is an in-process read-only `BufferedImage` compatible with `OcrInput`; observation records the actual raster and its source.
 - **Coordinate units:** `TextSpan` and `TextRange` use zero-based half-open UTF-16 code units, `LineRange` uses zero-based half-open line indices, and `OcrWord` uses integer raster pixels.
-- **Path codecs:** `Path.v1` (absolute local `Path` JSON string) is shared across `files.properties`, `files.write-*`, `files.copy`, `files.move`, `computer.file.open` and `Path`-accepting Routines.
+- **Paths:** the same absolute path string conversion serves the file Operations, `computer.file.open` and applicable Routines.

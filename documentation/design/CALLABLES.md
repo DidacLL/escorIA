@@ -6,7 +6,7 @@ An **Operation** is callable functionality that escorIA exposes for direct invoc
 
 A **family** defines a shared functional contribution: the applicable inputs and the form and meaning of outcomes. Compatible Operations can satisfy the same family contract using different implementations. Matching signatures alone do not establish that two Operations provide the same contribution. Families may be expressed through host-language interfaces or abstract classes where appropriate; conformance is not mandatory for every Operation.
 
-A **Routine** is an Operation whose execution-method body composes Operations, including other Routines. It can satisfy a family contract just as a built-in Operation can, or have its own contract. Once installed, it can be called directly or from another Routine.
+A **Routine** is an Operation whose execution-method body composes Operations, including other Routines. It can satisfy an existing family contract just as a built-in Operation can, or declare its input and result using available Java types. Built-in implementations and new public API types and families are developed as application source and shipped with the application. Once installed, it can be called directly or from another Routine.
 
 ```mermaid
 classDiagram
@@ -54,6 +54,6 @@ A reference to an implementation that has been removed can no longer resolve. An
 
 ## Routine authoring and caller responsibilities
 
-The dashboard supplies the surrounding class structure. The owner edits the execution-method body in the host language. The body can call Operation references and use ordinary host-language functions, methods, and libraries available in its scope. Internal helpers and standard-library functions need not be Operations.
+The dashboard supplies the surrounding class structure and a simple text editor. The owner edits the execution-method body in the host language, with accessible callable reference information. The body can call Operation references and use ordinary host-language functions, methods, and libraries available in its scope. Internal helpers and standard-library functions need not be Operations.
 
 The Routine author decides how to produce its callable outcome, respecting a family contract when the Routine satisfies one. A `Choose` Routine can call another chooser and ask the owner for a choice when its own logic calls for it. The outer caller uses the same `Choose` contract throughout and decides how to use the returned outcome. Retained information and internal effects are not automatically part of that returned outcome.

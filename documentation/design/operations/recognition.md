@@ -27,12 +27,12 @@ public interface RecognizeImageText extends OperationCall<OcrInput, OcrResult> {
 public interface TranscribeSpeech extends OperationCall<TranscribeInput, Transcript> {}
 ~~~
 
-| ID | Family | Direct input key | Initial implementation |
-|---|---|---|---|
-| `recognition.ocr.tesseract` | `RecognizeImageText` | `OcrImagePath.v1` | Tesseract CPU, Tess4J `TessAPI` JNA adapter |
-| `recognition.speech.vosk` | `TranscribeSpeech` | `TranscribeInput.v1` | Vosk CPU, one selected small model per recording |
+| ID | Family | Initial implementation |
+|---|---|---|
+| `recognition.ocr.tesseract` | `RecognizeImageText` | Tesseract CPU, Tess4J `TessAPI` JNA adapter |
+| `recognition.speech.vosk` | `TranscribeSpeech` | Vosk CPU, one selected small model per recording |
 
-Implementations extend `Operation<I, O>` and implement their family; the core explicitly registers both instances. Both contracts support interchangeable Routine or built-in implementations (including a Routine that preprocesses an image then calls OCR, which reuses `OcrImagePath.v1` for direct invocation), without introducing a generic `Recognize<T>` family. Pixel input and speech time are different domains. Use `require(id, Family.class)` and `preferred(Family.class)` selection; no implicit fallback. Family conformance requires the text semantics and location units below, not the same recognition technique, layout accuracy or scores.
+Implementations extend Operation<I, O> and implement their family; the core explicitly registers both. A Routine may preprocess an image and call RecognizeImageText using the existing Java input. Family conformance requires the text semantics and location units below, not the same technique or accuracy. Use the ordinary require/preferred lookup.
 
 **Inputs.** All fields non-null except optional `confidence` values. Lists are immutable snapshots. Treat the supplied image as read-only for the duration of a call; no implicit mutation, resize, rotation or crop. Image width and height must be positive; check their product using long arithmetic against positive `maxPixels` before allocating a native buffer. `languageTags` is a nonempty ordered list without duplicates, using canonical well-formed BCP 47 tags (initially `en`, `es`, `ca`); `TranscribeInput.languageTag` selects one well-formed BCP 47 tag. Normalize BCP 47 case canonically before looking up configured models; unsupported or ill-formed tags fail with `IllegalArgumentException` without silent language detection or fallback to English. Audio `Path` is absolute on the core's local filesystem and designates an accessible regular file, following the [files/documents](files-documents.md) final-component symlink rejection policy. `maxDurationSeconds` is positive; reject over-limit recordings instead of silently cutting them off.
 
@@ -83,19 +83,19 @@ Settings page `recognition.speech.vosk` ([APPLICATION-TECHNICAL](../APPLICATION-
 
 ## Direct calls, observation and retained information
 
-Use the registered direct-input keys and call-boundary inspection ([CALLABLES-TECHNICAL](../CALLABLES-TECHNICAL.md), [APPLICATION-TECHNICAL](../APPLICATION-TECHNICAL.md)). For `RecognizeImageText` (`recognition.ocr.tesseract` and any `RecognizeImageText` Routine), `OcrImagePath.v1` accepts an absolute regular-file image path plus OCR parameters (exact object keys, all fields required):
+For direct invocation of RecognizeImageText, accept an absolute regular-file image path plus OCR parameters as in this example. The core supplies the actual Java raster; a typed Java caller supplies it directly ([application technical](../APPLICATION-TECHNICAL.md)).
 
 ~~~json
 {"imagePath":"C:/Notes/page.png","languageTags":["ca","es"],"layout":"AUTO","maxPixels":10000000}
 ~~~
 
-Decode `imagePath` only at the `OcrImagePath.v1` direct-input boundary using the shared regular-file PNG/JPEG `ImageIO` helper from [computer-interaction.md](computer-interaction.md) (checking final-component symlink policy, header dimensions before decode and actual raster dimensions after decode against `min(maxPixels, configuredMaxPixels)`; no hidden Operation call). The in-process argument is `OcrInput` with `BufferedImage`. Observed `OcrInput` entry records `{"image":<RasterSnapshot>,"languageTags":[...],"layout":"AUTO","maxPixels":10000000,"sourceImagePath":"C:/Notes/page.png"}` (`sourceImagePath` is provenance from `OcrImagePath.v1` and `null` on nested Java `OcrInput` calls), with `fidelity: "complete"` or `"partial"` according to `image`, and **never** includes `directInputKey` ([README.md](README.md)). `TranscribeInput.v1` maps `recording` to an absolute regular-file path string (all fields required):
+Decode imagePath at the direct boundary using the shared regular-file PNG/JPEG ImageIO helper from [computer interaction](computer-interaction.md), checking header and actual dimensions against the caller's and configured pixel budgets. The Java argument is OcrInput with BufferedImage. Observe its raster, languageTags, layout and maxPixels; a known acquisition path can accompany the record as context, not replace the pixels. For direct speech invocation, the recording field is an absolute regular-file path string:
 
 ~~~json
 {"recording":"C:/Notes/meeting.wav","languageTag":"ca","maxDurationSeconds":1200}
 ~~~
 
-Complete `TranscribeInput` entry observations carry `directInputKey: "TranscribeInput.v1"` (a recorded path is a path observation, not proof that the WAV file on disk is unchanged). Complete `OcrResult` and `Transcript` exit observations carry `OcrResult.v1` and `Transcript.v1` respectively (`confidence` serialized as a JSON number or `null`; oversized word/text outputs record `fidelity: "partial"` without `directInputKey`, never truncating the Java return value). Model identity/version and native version appear in callable descriptor metadata.
+Record the actual speech input and OCR/transcription result, including text, word positions and confidence where supplied. A recorded path does not establish that the current WAV file is unchanged. Record the actual model and native implementation identity where available.
 
 Routines may save recognition text or their own JSON containing text, words and source `Path`/page, input digest if version identity matters, language/model/settings and acquisition information. Reuse earlier results only when the caller's logic considers the saved data applicable. Coordinate space for OCR is raster pixels (not PDF points or screen logical coordinates); caller retains page DPI/rotation/source or capture geometry when needed. Speech time refers to supplied recording; never infer equivalence to later file contents from path alone.
 
@@ -119,7 +119,7 @@ String transcriptText = speech.text();
 
 Use a caller-chosen `sourceId` with `TextPart(sourceId, text)` ([text-transformation.md](text-transformation.md)) and its UTF-16 span offsets, or a retrieval candidate referring to the saved snapshot. For a scanned page, inspect `documents.text` first when adequate and invoke `documents.render-pdf-page` + `RecognizeImageText` in the Routine. For screen text pass the `BufferedImage` from `computer.screen.capture` directly into `OcrInput`. For speech, pass `Transcript.text()` to extraction/summarization and retain `Transcript.words()` timestamps separately if revisiting the recording matters.
 
-- **Raster and wire boundary (`A3`):** `OcrInput` holds a read-only `BufferedImage`; `OcrImagePath.v1` acquires pixels from disk only at direct invocation, while `OcrInput` observations record the shared `RasterSnapshot` plus nullable `sourceImagePath` provenance without a `directInputKey`, so historical viewers overlay `OcrWord` pixel boxes on the observed raster rather than rereading `imagePath`.
+- **Raster and direct input:** OcrInput holds the actual read-only BufferedImage. Direct invocation obtains it from imagePath; the historical viewer uses the recorded raster and word boxes, not today's image at that path.
 - **Native coexistence:** unify JNA on `5.17.0`, pass `--enable-native-access=ALL-UNNAMED` (or target core module) on the Java 25 core launcher, isolate Vosk's four Windows DLLs from DJL tokenizers' MinGW DLLs, and exclude Tess4J's unused PDFBox/imageio dependencies.
 
 ## Verification
