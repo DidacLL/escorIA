@@ -1,37 +1,29 @@
 # Stage 1 dashboard functional design
 
-**Status: integrated design reconciled for engineer acceptance** ([Plan #51](https://github.com/DidacLL/escorIA/pull/51)). It realizes the Stage 1 dashboard required by [STAGE-1.md](../../STAGE-1.md) on the contracts in [CALLABLES-TECHNICAL.md](CALLABLES-TECHNICAL.md) and [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md), with the accepted [Operation designs](operations/README.md) supplying values. Visual refinement and the companion belong to Stage 2.
+**Status: integrated frontend design for engineer acceptance** ([Plan #51](https://github.com/DidacLL/escorIA/pull/51)). This document specifies escorIA's Stage 1 JavaFX dashboard: its presentation components, user workflows, and how it consumes the application's accepted interfaces. Visual refinement and the companion belong to Stage 2.
 
-Shared IPC and callable refinements required by this design ([section 5](#5-core-exchanges)) are reconciled with their owning technical documents on this Plan branch; they take effect together upon engineer acceptance of the Plan.
+## 1. Architectural boundary and principles
 
-## 1. Purpose and principles
+escorIA defines its functionality, configuration, callable contracts and core IPC in [ARCHITECTURE.md](../ARCHITECTURE.md), [CALLABLES.md](CALLABLES.md), [APPLICATION.md](APPLICATION.md), [CALLABLES-TECHNICAL.md](CALLABLES-TECHNICAL.md), [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md) and the accepted [Operation designs](operations/README.md). **The dashboard is a frontend client of those interfaces; it is never authoritative over application behaviour.**
 
-The dashboard is one JavaFX window through which the owner uses everyday functionality, configures the application and its Routines, and experiments. It is a client of the resident core. It never executes Operations, compiles Java, reads core-owned settings or Routine files, or keeps execution truth.
+- **One-way dependency.** The core owns Operations, Routines, execution, pending interactions, configuration validation/storage, Routine compilation/loading and observation logs. The dashboard communicates with the core exclusively over the IPC protocol in [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md) and shares only the pure Java callable API types (public request/result `record`s, `enum`s and `OperationCall` family interfaces — no core runtime or engine classes). It never executes Operations, compiles Java, or reads/writes core-owned configuration or Routine files directly.
+- **One invocation and inspection path.** Everyday use and the Playground reuse the same callable browser, input editor, invocation controller, result viewers and execution inspector. The Playground adds a session-local comparison tray, not a second execution or benchmark subsystem.
+- **Report, do not infer.** Render returned values, recorded failures, reported effects and measured durations as supplied by the core and Operation contracts. Do not invent progress percentages, quality scores, winners, inferred side effects or silent implementation fallbacks.
+- **Detachment-safe.** Closing the window closes only the frontend connection and process. Nothing in the core is cancelled, and no ambiguous request or reply is automatically resent.
+- **Economical, modular JavaFX.** Standard JavaFX 25 controls only; no WebView, external charting library or code-editor dependency. Operation-specific input hints and result visualizations live in replaceable frontend presentation adapters with clean generic fallbacks.
 
-- **One invocation path.** Everyday use and the Playground use the same callable browser, input editor, invocation controller, result viewer and execution inspector. A Playground is those components plus a comparison tray.
-- **The core is the only authority** for callables, executions, pending questions, settings and Routine source. The dashboard holds a disposable presentation cache and drafts.
-- **Report, do not infer.** Show returned values, recorded failures, reported effects and measured durations as supplied. No progress percentages, quality scores, winners, inferred side effects or silent substitution of another implementation.
-- **Closing the window never cancels work.** Nothing is retried or resent automatically.
-- **Straightforward JavaFX.** Standard controls only; no WebView, charting library or code-editor dependency.
+## 2. Frontend design choices
 
-## 2. Integrated decisions
+These settle presentation and frontend-organization choices from the three design contributions (#52, #53, #55) without altering core semantics:
 
-These resolve choices on which the three design contributions differed, or which they left to integration.
-
-| # | Question | Decision | Basis |
-|---|---|---|---|
-| D1 | Destinations | **Home, Activity, Configuration, Playground**, plus an always-visible connection status and Questions indicator. Callable invocation opens as a detail pane in whichever destination the owner is in. | All contributions agree; each destination serves a distinct owner task. |
-| D2 | Callable identity | Invocation always names one **registered callable** (`operationId`). Families (Java interfaces) group compatible callables for choice and preference, but are not invoked. The optional `implementation` parameter of `operation.invoke` is unused by the dashboard. | CALLABLES-TECHNICAL: only registrations are invocable. Removes an ambiguity between the invocation and application designs. |
-| D3 | Names, shapes and metadata | The core supplies each descriptor's owner-facing `name`, `description`, family, direct-input **shape**, availability and settings link (section 5.2). Frontend mappings only select specialized editors and renderers by ID or type; they never hold field names or enum spellings. | Single source of truth with the direct converter; avoids drift. Resolves the descriptor question left open by all three designs. |
-| D4 | How a saved Routine edit takes effect | **`routine.apply`: in-core reload with a fresh class loader.** A failed edit leaves the previous definition active and visible as such. **Core restart is reserved for startup-loaded settings.** | The contributions proposed restart, which ends running work and pending questions. Executed proof P3 (section 14) shows reload is cheap and safe for in-flight calls; CALLABLES-TECHNICAL allows either strategy. |
-| D5 | Stopping the core | **`core.shutdown`**: acknowledge, then ordinary clean exit. Same name and behaviour as the process design's proven proof. | [PR #19 core proof](../../.agents/worker/technical-feasibility/core-ipc/REPORT.md) verified acknowledgement before close, descriptor removal and lock release on Windows. |
-| D6 | Historical addressing and call reachability | An execution is identified by **(`sessionId`, `executionId`)** everywhere. `execution.list` pages through current and recorded work; `execution.inspect` pages through retained call records and resolves individual calls by `callId` when values are deferred from a batch page. | Execution IDs restart per session; Stage 1 requires all retained nested calls and values to remain reachable without unbounded payloads. |
-| D7 | Pinned actions | The Home list is an ordered list of Operation IDs in a dashboard-local file. It is not an Operation, an implementation preference or a saved call. | Presentation preference only; no IPC or store. |
-| D8 | Implementation preference | A **settings page** (`preferences`) that the core applies to subsequent `preferred(...)` resolutions immediately. A one-off choice in an invocation pane never changes it. | Keeps one preference concept, owned by the core. |
-| D9 | Text fidelity and diagnostics | JavaFX `TextInputControl` strips CR and control characters (proof P1). The Routine editor intentionally submits LF text and uses **body-relative UTF-16 offsets** for diagnostics (proof P2). Operation string inputs, viewers, reuse, copy and UTF-16 span highlights keep the **authoritative `String`** in the model, intercept lossy pastes into an escaped mode, and map offsets onto lossless display or escaped views (proof P5). | Preserves exact Operation strings and span offsets while keeping standard JavaFX controls (sections 7.1, 7.3, 11). |
-| D10 | Table order | Tables that edit an ordered collection are displayed through a `SortedList` or are not sortable. | Proof P4: a default `TableView` sort reorders its backing list. |
-| D11 | Concurrent edits | Settings pages and Routines carry a **revision**; saving sends the revision it was loaded from and a mismatch is reported, never merged. | Several frontends may be attached. |
-| D12 | Direct input shapes, nullability and raw JSON | Descriptors distinguish **nullable** values (`null` sent) from **optional** fields (key omitted), support all standard direct-convertible reifiable types (`Path`, `URI`, `Charset`, `BigDecimal`, `Instant`, `Duration`, `byte[]`, enums, optionals and records of these) on standalone Routines as well as built-ins, and pair every mapped form with a lossless **Raw JSON** mode. | Covers nullable Operation inputs (`documents.text` `charset:null`, `ProgramRequest`) and ordinary `Path`-input Routines without arbitrary class instantiation. |
+| Area | Frontend choice | Rationale |
+|---|---|---|
+| Shell & destinations | Single JavaFX window with four task destinations—**Home, Activity, Configuration, Playground**—plus a persistent core connection indicator and nonmodal **Questions** indicator. | Covers immediate everyday actions, cross-session history, settings/Routine authoring and side-by-side experimentation in one coherent shell. |
+| Frontend form & viewer derivation | Derive generic input forms and value views from the shared Java callable API types (`RecordComponent`, `Optional`, `Enum`, `Path`, `String`, numeric types, `byte[]`, `List`, `Map`), layered with replaceable frontend adapters (`PresentationCatalog`) keyed by Operation ID or Java type, plus a **Form \| Raw JSON** toggle whenever `directInputSupported` is true. | Keeps UI labels, units, choosers, contract-known nullability and specialized renderers inside the frontend instead of polluting core descriptors with a GUI widget schema. |
+| Callable API reference in Routine editor | Populate `ApiReferencePane` locally from the shared Java callable API module (including family interfaces with zero active implementations, records and enums), the `CALLABLES-TECHNICAL.md` wrapper contract and `operation.list`. | Accurate Java authoring help with zero extra core RPC or reflection service. |
+| Home pins vs core preferences | Home pinned actions are an ordered list of Operation IDs in a dashboard-local file (`dashboard.json`). Family implementation preferences (`preference.get`/`set`) and per-implementation settings (`config.get`/`save`) remain core-owned. | Keeps UI shortcuts separate from `operations().preferred(...)` resolution and Operation behaviour. |
+| Consuming Routine & config activation | Present the core's authoritative status (`callable`, `matchesSaved`, compiler diagnostics; `active` vs `requiresRestart` on configurations). Trigger `routine.reload` when the core supports in-process reload, or run an owner-confirmed `core.shutdown` + launcher restart when core restart is required. | Respects `CALLABLES-TECHNICAL.md` and `APPLICATION-TECHNICAL.md` ownership over activation lifecycle while warning before ending live work on a restart. |
+| JavaFX text & table fidelity | Retain the authoritative `String` in draft/viewer models; intercept `CR`/control-character pastes into JSON-style Escaped mode and map UTF-16 `TextSpan`/`Judgment` offsets onto lossless display or escaped views (proofs P1, P2, P5). Wrap sortable editable tables in `SortedList` (proof P4). | Prevents JavaFX `TextInputControl` normalization and `TableView.sort()` mutation from corrupting Operation inputs, copy/reuse or UTF-16 highlights. |
 
 ## 3. Application shell
 
@@ -39,215 +31,77 @@ These resolve choices on which the three design contributions differed, or which
 +-----------------------------------------------------------------------------------+
 | escorIA   Home  Activity  Configuration  Playground     Core: Connected v  Questions (1) |
 +-----------------------------------------------------------------------------------+
-| working area: list/browser on one side, detail pane on the other (SplitPane)      |
+| working area: master list/browser on one side, detail pane on the other (SplitPane) |
 +-----------------------------------------------------------------------------------+
 ```
 
-- **Core status** (always visible): Connecting, Starting core, Connected, Disconnected, Core stopped. Its menu offers Retry/Reconnect, and **Stop core** when connected.
-- **Questions (n)** (always visible): opens the shared question pane (section 7.4).
-- **Working area:** each destination is a master/detail view. The destination keeps its own state (selection, filters, drafts) while the owner visits others. Opening a callable, execution, question, settings page or Routine from anywhere opens its detail pane in the current destination, passing only a stable identity.
-- A completion never moves the owner out of the current destination.
-- **Closing the window** detaches only. If there are unsaved settings or Routine drafts, ask Save, Discard or Cancel first. While work is active Home states: "Work continues if you close this window."
+- **Core status** (always visible): Connecting, Starting core, Waiting for existing core, Connected, Disconnected, Core stopped. Its menu offers Retry/Reconnect, and **Stop core** when connected.
+- **Questions (n)** (always visible): opens the shared nonmodal `QuestionPane` (section 7.4).
+- **Working area:** each destination keeps its own view state (selection, filters, editable drafts) while the owner visits other destinations. Selecting a callable, execution, question, configuration section or Routine passes only its stable identity to the destination's detail pane.
+- Background completions and new questions update indicators and lists in place; they never navigate the owner away from current work.
+- **Closing the window** detaches only. If Configuration or the Routine editor holds unsaved local drafts, prompt Save, Discard or Cancel before closing. While executions are active, Home notes: *"Work continues if you close this window."*
 
-## 4. Frontend structure
+## 4. Modular frontend structure
 
-Components own one responsibility and communicate through stable identities and the shared projections below.
+Each frontend component has a single presentation responsibility and communicates through stable identities and disposable client-side projections of core state:
 
-| Component | Responsibility | Depends on |
+| Component | Frontend responsibility | Consumes |
 |---|---|---|
-| `CoreClient` | Attach, handshake, request/response correlation, events, reconnect. All I/O and JSON on non-FX threads. | Descriptor file, TCP |
-| `Session` model | Connection state, `sessionId`, connection generation | `CoreClient` |
-| `CatalogProjection` | Descriptors from `operation.list`; refresh on attach, on `catalog.changed`, on view entry and on demand | `CoreClient` |
-| `ExecutionProjection` | Current and recorded summaries, selected inspection records, refresh/coalescing | `CoreClient` |
-| `QuestionProjection` | Pending interactions from `interaction.pending` | `CoreClient` |
-| `Pins` | Home pinned-action list and its file | Local file |
-| `CallableBrowser` | Search, filters, family grouping, selection | `CatalogProjection`, `Pins` |
-| `InvocationPane` | Implementation choice, input editor, Run, request errors, returned execution reference | `CatalogProjection`, `CoreClient` |
-| `InputEditor` + field controls | Draft of the direct input representation, local validation, explicit prefill | Descriptor `inputShape` |
-| `ResultView` + `ValueViewers` | Concise outcome and per-value viewers with fidelity labels | Recorded values |
-| `ExecutionInspector` | Call tree, selected call input/result/failure/effects/logs | `ExecutionProjection`, `ValueViewers` |
-| `ActivityView`, `HomeView` | Summary rows and filters; the same row and question components | Projections |
-| `QuestionPane` | Display and answer one pending interaction | `QuestionProjection` |
-| `PlaygroundView` | Browser, invocation, inspector and comparison tray | All of the above |
-| `ComparisonView` | Align fields and timings of selected runs | `ExecutionProjection` |
-| `SettingsController` + page forms | Drafts, save, revert, status for one page; one small concrete form per page | `CoreClient` |
-| `RoutineEditor` | Declaration and body drafts, diagnostics navigation, apply | `CoreClient`, `CatalogProjection` |
-| `ApiReferencePane` | Searchable callable API reference beside the editor | `api.reference`, `CatalogProjection` |
-| `LifecycleController` | Launch, attach, stop and restart sequences | `CoreClient`, launcher |
+| `CoreClient` | Descriptor read, handshake, newline-JSON request/response correlation, advisory events, reconnect off the JavaFX thread | Core TCP endpoint ([APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md)) |
+| `SessionModel` | Connection state, current `sessionId`, connection generation counter | `CoreClient` |
+| `CatalogProjection` | Available callable descriptors from `operation.list` and family preferences from `preference.get`; refreshed on attach, view entry, after Routine/config changes and on manual Refresh | `CoreClient` |
+| `ExecutionProjection` | Paged current and recorded summaries (`execution.list`) and cached/active inspections (`execution.inspect`) keyed by `(sessionId, executionId)` | `CoreClient` |
+| `QuestionProjection` | Live pending owner questions from `interaction.pending` | `CoreClient` |
+| `PinsStore` | Ordered list of pinned Operation IDs in local `dashboard.json` | User app-data file |
+| `PresentationCatalog` | Modular, replaceable frontend registry mapping Operation IDs and shared callable API Java types to friendly titles/descriptions (fallback when descriptor omits them), input field hints, and specialized result renderers, with generic record/collection/scalar/JSON fallbacks | Shared Java callable API types |
+| `CallableBrowser` | Search, filters (text, input/output kind, built-in vs Routine), family grouping and selection | `CatalogProjection`, `PresentationCatalog`, `PinsStore` |
+| `InvocationPane` | Compatible implementation selector, **Form \| Raw JSON** switch, `InputEditor`, Run action, request-error banner and inline `ResultView` | `CatalogProjection`, `PresentationCatalog`, `CoreClient` |
+| `InputEditor` + field controls | Editable draft of `arguments.input`, exact-string preservation, local shape/range checks and explicit prefill | Shared Java callable API types, `PresentationCatalog` |
+| `ResultView` + `ValueViewers` | Concise outcome summary (formatted in the frontend from returned data) and typed/raw value viewers with fidelity labels | Recorded values, `PresentationCatalog` |
+| `ExecutionInspector` | Call tree with bounded page continuation, on-demand single-call detail fetch, selected-call input/output/failure/effects/logs | `ExecutionProjection`, `ValueViewers` |
+| `HomeView`, `ActivityView` | Welcome shortcuts, work summaries and paged activity history reusing common row and question widgets | Projections, `PinsStore` |
+| `QuestionPane` | Nonmodal prompt display and `interaction.reply` submission | `QuestionProjection`, `CoreClient` |
+| `PlaygroundView`, `ComparisonView` | Browser, invocation, inspector, session-local run tray and side-by-side alignment of inputs, results and wall timings | Projections, `InvocationPane`, `ExecutionInspector`, `ValueViewers` |
+| `ConfigurationView` + section forms | Family preference selector (`preference.*`), typed forms per Operation/component `configId` (`config.*`), and retained-file opener | `CoreClient`, `CatalogProjection`, `InvocationPane` |
+| `RoutineEditor` + `ApiReferencePane` | Saved Routine list, declaration controls, `TextArea` body editor, diagnostic offset navigation, reload/restart trigger, and local Java callable API browser | `CoreClient`, `CatalogProjection`, shared Java callable API types |
+| `LifecycleController` | Attach, independent core launch when lock is free, deliberate `core.shutdown`, and confirmed restart flow | `CoreClient`, core launcher |
 
-**Threading.** Requests and JSON decoding run off the JavaFX thread; results are applied with `Platform.runLater`. Each response is tagged with the connection generation and, for detail views, the selection it was requested for; stale responses are discarded. Events only mark projections dirty. A refresh in flight absorbs further events and, if any arrived, runs once more. After reconnect everything current is re-queried; remembered events are never replayed. Lists are virtualized (`TableView`/`ListView`/`TreeView`) and requested in bounded pages.
+**Threading and freshness.** All socket I/O, JSON parsing, large table/diff preparation and image decoding run off the JavaFX Application Thread; UI updates run via `Platform.runLater`. Responses carry the connection generation and target selection so stale replies after navigation or reconnect are ignored. `execution.changed` and `interaction.requested` mark projections dirty and coalesce in-flight refreshes; reconnecting always re-queries authoritative snapshots rather than replaying events. Lists and tables use JavaFX virtualized controls (`ListView`, `TableView`, `TreeView`) and bounded page requests.
 
-## 5. Core exchanges
+## 5. Consuming core interfaces and Java type mapping
 
-All requests use the newline-delimited JSON envelopes in [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md). `error` may carry an optional `details` array of `{path, message}`. Stable error codes the dashboard distinguishes: `INVALID_INPUT`, `UNKNOWN_OPERATION`, `UNKNOWN_EXECUTION`, `UNKNOWN_CALL`, `STALE_INTERACTION`, `INVALID_REPLY`, `STALE_REVISION`, `UNKNOWN_ROUTINE`, `UNKNOWN_SETTINGS_PAGE`, `INCOMPATIBLE`. Any other code is shown with its message.
+### 5.1 Core exchanges used by the dashboard
 
-### 5.1 Summary
+The dashboard uses only the IPC methods and events defined in [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md):
 
-| Method | Role in contract | Purpose |
+| Owner interaction | Core exchange | Frontend handling |
 |---|---|---|
-| `hello` | baseline | Authorize connection; returns `sessionId` |
-| `operation.list` | baseline, descriptor specified here | Available callables |
-| `operation.invoke` | baseline | Start an execution; returns `executionId` |
-| `execution.list`, `execution.inspect` | baseline, paging and call lookup specified here | Current and recorded work; retained call records |
-| `interaction.pending`, `interaction.reply` | baseline | Owner questions |
-| `routine.get`, `routine.save` | baseline, fields specified here | Routine source and active-definition status |
-| `routine.list` | reconciled addition | Saved Routines including unloaded or invalid |
-| `routine.apply` | reconciled addition | Compile and load a saved Routine |
-| `settings.list`, `settings.get`, `settings.save` | reconciled addition | Typed application settings pages |
-| `api.reference` | reconciled addition | Callable API types and imports for the editor |
-| `core.shutdown` | reconciled addition | Clean stop requested by the owner |
-| `execution.changed`, `interaction.requested` events | baseline | Advisory refresh prompts |
-| `catalog.changed` event | reconciled addition | Callables or preferences changed (data `{reason}`) |
+| Attach or reconnect | `hello`, then `operation.list`, `preference.get`, `execution.list`, `interaction.pending` | Establish `sessionId`, replace live projections, render each section independently with its own Retry on error |
+| Browse and invoke a callable | `operation.list` (local search/filter); `operation.invoke {operationId, arguments:{input}}` | Target the chosen registered `operationId`; track returned `(sessionId, executionId)` separately from completion |
+| Observe live changes | `execution.changed`, `interaction.requested` events | Coalesce refreshes of affected execution summaries, open inspector, and pending questions |
+| Browse history and inspect calls | `execution.list` (paged `current` / `recorded`); `execution.inspect` by `(sessionId, executionId)` with `cursor`/`limit` and per-call `callId` | Load summary pages on demand; walk large call trees via `nextCursor`; fetch full retained single-call observation via `callId` when a batch page omits bulky values |
+| Answer an owner question | `interaction.pending`, `interaction.reply {interactionId, answer}` | Correlate strictly by `(sessionId, interactionId)`; refresh pending questions and originating execution on acknowledgement |
+| Configure preferences and settings | `preference.get`, `preference.set`; `config.get`, `config.save` by implementation `configId` | Render typed forms matching each owning Operation contract; surface core validation errors; offer confirmed restart when `requiresRestart` is true |
+| Author and activate Routines | `routine.list`, `routine.get`, `routine.save`, and `routine.reload` (or confirmed `core.shutdown` + restart) | Keep source persistence distinct from active callable status; refresh `operation.list` and `routine.list` after activation |
+| Deliberate core stop | `core.shutdown` | Confirm active work termination with current counts before sending; fall back to OS stop guidance if handshake is impossible |
 
-### 5.2 Callable descriptors (`operation.list`)
+### 5.2 Frontend input-editor mapping from Java types
 
-```json
-{"operations":[{
-  "id":"rank.lexical",
-  "name":"Rank text (lexical)",
-  "description":"Order candidates by lexical similarity to a query.",
-  "kind":"builtin",
-  "inputType":"escoria.semantic.SelectionRequest",
-  "outputType":"escoria.semantic.RankResult",
-  "inputShape":{"kind":"record","fields":[ ... ]},
-  "family":{"id":"escoria.semantic.RankText","name":"Rank text"},
-  "preferred":false,
-  "settingsPage":null,
-  "routine":null
-}]}
-```
+`operation.list` supplies each callable's `id`, `kind`, optional `name`/`description`, declared Java `inputType` and `outputType`, optional concrete `family` interface, and `directInputSupported`. Because both built-in Operations and standalone Routines use the core's standard direct JSON conversions ([APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md); [Operation designs](operations/README.md)), `InputEditor` constructs forms locally in the frontend without requiring UI schemas from the core:
 
-- `kind` is `builtin` or `routine`. A Routine descriptor has `routine:{routineId, revision}` (the loaded revision) and is listed only while loaded. Unavailable optional implementations (a disabled encoder, missing model) are **not** listed; their reason is on their settings page.
-- `family` is null for a standalone callable. A parameterized family appears only through its concrete subinterface (for example `CompareText`).
-- `preferred` is true when the saved preference for that family names this callable.
-- `settingsPage` is a page key from `settings.list`, when settings affect the callable.
-- `name` and `description` come from the registration (built-in) or the saved Routine declaration; if absent the UI shows the ID.
-- `inputShape` describes the direct input representation the registration converts, using this closed vocabulary:
-
-| `kind` | Extra fields | Editor |
-|---|---|---|
-| `none` | | Run only; sends `{}` |
-| `string` | `role`: `text`, `path`, `directory`, `uri`, `charset`, `instant`, `duration`; `multiline`; `maxLength` | Exact-string text field or area (with escaped mode for CR/control chars), plus file/directory chooser for `path`/`directory` |
-| `integer` | `min`, `max`, `unit` | Integer field (long range) |
-| `decimal` | `min`, `max`, `unit` | Decimal-string field |
-| `number` | `min`, `max`, `unit` | Finite floating-point field |
-| `boolean` | | CheckBox |
-| `enum` | `values` | ComboBox |
-| `record` | `fields:[{name, shape, nullable, optional, help}]` | Form |
-| `list` | `item` | Row editor |
-| `map` | `value` | String-key/value row editor |
-| `base64` | `maxBytes` | Paste Base64 or choose a small file |
-| `json` | `reason` | Raw JSON editor only |
-| `unsupported` | `reason` | Not directly invocable; the reason is shown |
-
-Every shape may carry `help` and `nullable` (boolean, default `false`). Nullability and omittability are distinct:
-- `nullable:true` means JSON `null` is a valid value for that shape or record field (the editor provides an explicit **Null** state that disables the value control and emits `null`, covering required-nullable fields such as `documents.text` `charset:null` on PDF/DOCX, `SourceRef.pageNumber`, and `Optional`/`OptionalInt`/`OptionalLong`/`OptionalDouble` components such as `ProgramRequest.workingDirectory` and `stdin`, where `null` means absent while `""` is an empty string).
-- `optional:true` on a record field means the JSON property itself may be omitted (**Not supplied** omits the key).
-- Null, omitted key, zero, empty string and empty collection retain their distinct meanings and are never normalized into one another.
-
-A standalone Routine's `inputShape` is derived mechanically from its declared Java input type using the core's standard direct converters: `NoInput` (`none`), `String`, `java.nio.file.Path` (`role:"path"`, absolute local path string), `java.net.URI` (`role:"uri"`), `java.nio.charset.Charset` (`role:"charset"`), booleans, `int`/`long` and wrappers (`integer`), `double`/`Double` (`number`), `java.math.BigDecimal` (`decimal`), `java.time.Instant` and `Duration` (`role:"instant"`/`"duration"`, ISO-8601), `byte[]` (`base64`), `Enum` types (`enum`), `Optional`/`OptionalInt`/`OptionalLong`/`OptionalDouble` (inner shape with `nullable:true`), `List<T>` and `Map<String,V>` of supported component types, and public Java `record` types composed of these. Thus an ordinary Routine taking `Path` (for example calling `files.properties`) or a domain record is directly invocable with the same controls as a built-in. Any other Java input type (such as `BufferedImage` or an arbitrary class) produces `unsupported` with its reason while remaining callable in-process by other Routines; no class is ever instantiated from a type name in JSON.
-
-### 5.3 Execution listing and inspection
-
-`execution.list` params: `{"scope":"current"|"recorded", "limit":50, "cursor":null, "match":null, "failedOnly":false}`. `limit` is at most 200. `match` is a case-insensitive substring of operation ID or name. `failedOnly` selects recorded root-call failures. Results are newest first with an opaque `nextCursor`:
-
-```json
-{"sessionId":"s7","items":[{
-  "sessionId":"s7","executionId":"e12","operationId":"computer.file.open",
-  "startedAt":"2026-11-29T00:05:11Z","endedAt":"2026-11-29T00:05:11Z","elapsedNanos":4100000,
-  "live":false,
-  "state":"returned",
-  "pendingInteractions":0,
-  "outcome":{"kind":"returned","summary":"Dispatch reported: C:/Notes/a.pdf"}
-}],"nextCursor":null}
-```
-
-`state` is one of `starting`, `running`, `waiting`, `returned`, `failed`, `noRecordedEnd`. `live` is true only for executions of the current session. `outcome.kind` is `returned` or `failed`; a failure carries `{type, message}`; `summary` is an optional concise rendering supplied by the callable and is omitted when it would require loading a large value. Summaries are derived from live execution state, root-call observations and pending interactions, never from frontend state.
-
-`execution.inspect` supports both **bounded call-tree paging** and **single-call detail retrieval** so every retained call and value remains reachable regardless of call count or batch response size:
-
-- **Paged call listing:** `{"sessionId":"s7","executionId":"e12","cursor":null,"callLimit":200}` (`callLimit` up to 500). Returns:
-
-```json
-{"summary":{ ...as above... },
- "totalRecordedCalls":612,
- "calls":[{
-   "callId":"c1","parentCallId":null,"operationId":"computer.file.open",
-   "routineRevision":null,
-   "startedAt":"...","endedAt":"...","elapsedNanos":4100000,
-   "input":{"javaType":"java.nio.file.Path","fidelity":"complete","json":"C:/Notes/a.pdf"},
-   "output":{"javaType":"escoria.computer.DispatchReceipt","fidelity":"complete","json":{ ... }},
-   "failure":null,
-   "effects":["Requested the registered handler for C:/Notes/a.pdf"],
-   "logs":[],
-   "metadata":{}
- }],
- "nextCallCursor":"..."}
-```
-
-- **Single-call detail:** `{"sessionId":"s7","executionId":"e12","callId":"c42"}`. Returns `{summary, totalRecordedCalls, calls:[<full retained record for c42>], nextCallCursor:null}`, or `UNKNOWN_CALL` if `c42` is not in that execution.
-- A call that has not ended omits `endedAt`, `elapsedNanos`, `output` and `failure`. A call that returned null has `output` present with `json:null`. A thrown failure is `failure:{type, message, detail}`.
-- `routineRevision` is the saved revision a Routine call executed, so that runs before and after an edit can be told apart.
-- `metadata` holds implementation facts the callable chose to report (profile, model revision, settings identity). Missing metadata is shown as not recorded.
-- A recorded value is `{javaType, fidelity, deferred?, json?, text?, size?, omitted?}`. `fidelity` reflects what the core **retained at recording time**: `complete` (the exact JSON-compatible representation), `partial` (a bounded prefix, thumbnail or subset recorded within the core's per-value log limit, with `size` giving the true count, length or dimensions and `omitted` the reason), `textual` (an explicit text rendering of a non-JSON value) or `unavailable`.
-- In a multi-call page (`callId` omitted), every returned call entry always carries its identity, parent, timing, failure, effects, logs and metadata, and includes `input`/`output` inline while within the per-response byte budget; if a retained `input` or `output` is omitted from that batch page to stay within the response budget, it is returned with `deferred:true` (retaining `javaType`, `fidelity` and `size`) and fetched automatically via the single-call `callId` query when selected. The single-call response budget is at least one call's maximum recorded representation, so `deferred` is never true on a `callId` lookup, and `nextCallCursor` walks all remaining retained calls.
-- Per-value recording caps and per-response byte budgets are core implementation constants verified on Windows; the dashboard relies only on `fidelity`, `deferred`, `size`, `totalRecordedCalls` and `nextCallCursor`.
-- Resolution: a live session is read from memory plus its log; a previous session is read from retained logs only. A pair that cannot be found returns `UNKNOWN_EXECUTION`.
-
-### 5.4 Questions
-
-`interaction.pending` returns `{"interactions":[{"interactionId","sessionId","executionId","callId","operationId","prompt","answerType"}]}`; the first three IDs are those the accepted design specifies, the remaining fields are the presentation data it allows. `interaction.reply` takes `{interactionId, answer}`; Stage 1 `answerType` is `String`, so `answer` is a JSON string and the empty string is valid.
-
-### 5.5 Routines
-
-- `routine.list` → `{"routines":[{routineId, displayName, signature, savedRevision, state, diagnosticSummary}]}`; `state` is `current`, `older`, `notLoaded` or `invalid` (below).
-- `routine.get {routineId}` → `{routineId, displayName, description, signature, body, savedRevision, definition:{state, loadedRevision}, diagnostics:{revision, items:[...]}|null}`.
-- `signature` is `{"family":"<familyId>"}` or `{"input":"<Java type>","output":"<Java type>"}` using fully qualified names of reifiable classes.
-- `routine.save {routineId?, displayName, description, signature, body, baseRevision?}` → `{routineId, savedRevision, definition:{state, loadedRevision}}`. It omits `routineId` for a new Routine. It persists exactly the submitted body and does not compile, returning the resulting active-definition status immediately (for example `older` when an earlier revision remains active, or `notLoaded` when none is loaded). A `baseRevision` that differs from the saved revision returns `STALE_REVISION`.
-- `routine.apply {routineId, revision}` → `{definition:{state, loadedRevision}, diagnostics:{revision, items}}`. The core compiles that saved revision, and only on success loads it through a new child class loader and replaces the registered definition atomically, then emits `catalog.changed`. On failure the registry is untouched. Calls already running keep the instance they resolved; later lookups by ID get the new definition.
-- Definition `state`: `current` (loaded and matches the saved revision), `older` (an earlier revision is still loaded; the saved one failed or has not been applied), `notLoaded` (no definition; never applied since this core started and not compiled at startup), `invalid` (the last attempt failed and nothing is loaded). At core start every saved Routine is compiled independently; one failure never blocks the others.
-- A diagnostic item is `{severity, origin, message, start, end, position}` where `origin` is `body`, `declaration`, `wrapper` or `load`. `start`, `end` and `position` are UTF-16 offsets **into the saved body** and are present only for `origin:"body"`. The core computes them from the exact inserted body range, and an item whose position lies outside that range has origin `wrapper` and no offsets. `diagnostics.revision` identifies the attempted revision.
-
-### 5.6 Settings
-
-- `settings.list` → `{"pages":[{pageKey, title, appliesTo:[operationIds], appliesOn:"immediate"|"restart"}]}`.
-- `settings.get {pageKey}` → `{pageKey, revision, values, effective, status, problems:[{path,message}], resources:[{name,state,detail}]}`. `values` are the saved values. `effective` are the values in use by the running core, or null if they are not loaded. `status` is `effective`, `pendingRestart` or `unavailable`. `resources` reports artifacts (model files, executables) as `present`, `missing` or `incompatible`.
-- `settings.save {pageKey, baseRevision, values}` → `{revision, status, problems}`. The page handler owning the file validates and replaces it atomically. Invalid values return `problems` and save nothing; `STALE_REVISION` reports an intervening change.
-- Pages and their values are those established by the Operation designs. The dashboard has one small concrete form per page. There is no generic schema interpreter, no path argument and no access to credentials.
-
-### 5.7 Core stop
-
-`core.shutdown` takes no parameters and returns `{shuttingDown:true, sessionId}` before the endpoint closes. If the response is lost, the dashboard re-checks attachment and the instance lock instead of assuming either outcome. No PID or force-kill is ever used.
-
-### 5.8 Callable API reference (`api.reference`)
-
-`api.reference` takes `{}` and returns the read-only authoring catalogue for the Routine editor:
-
-```json
-{"generatedImports":["java.nio.file.Path","java.util.*"],
- "families":[{
-   "id":"escoria.semantic.ChooseText",
-   "name":"Choose text",
-   "summary":"Select one candidate matching a referent query, or empty when unresolved.",
-   "inputType":"escoria.semantic.SelectionRequest",
-   "outputType":"escoria.semantic.ChoiceResult"
- }],
- "types":[{
-   "name":"escoria.semantic.SelectionRequest",
-   "kind":"record",
-   "components":[
-     {"name":"query","type":"java.lang.String"},
-     {"name":"candidates","type":"java.util.List<escoria.semantic.Candidate>"}
-   ],
-   "enumConstants":null
- }],
- "utilities":[{
-   "name":"java.nio.file.Files",
-   "summary":"Standard NIO file operations available on the Routine classpath."
- }]}
-```
-
-`families` includes every packaged concrete family interface even when no implementation is currently active; `types` covers the public callable API records, enums (`kind:"enum"`, `enumConstants:[...]`) and value types exposed to Routine code; `generatedImports` lists the exact imports emitted by the core's Routine wrapper generator; `utilities` lists deliberately exposed shared helpers/JDK entry points. It is built from the packaged callable API metadata rather than arbitrary classpath scanning.
+1. **Structural mapping from shared Java types:**
+   - `NoInput` → Run button only (sends `{}`).
+   - `String` → exact-string text control (`TextField` or multiline `TextArea`; section 7.1).
+   - `java.nio.file.Path` → text field with native `FileChooser` / `DirectoryChooser` (submits absolute local path string).
+   - `java.net.URI`, `java.nio.charset.Charset`, `java.time.Instant`, `java.time.Duration` → validated text/selector control (submits standard string representation).
+   - `boolean`/`Boolean` → `CheckBox`; `int`/`Integer` and `long`/`Long` → integer field; `double`/`Double` → finite number field; `java.math.BigDecimal` → exact decimal-string field.
+   - `byte[]` → RFC 4648 Base64 input or explicit local file picker bounded by input limits.
+   - `Enum` → `ComboBox` of exact enum constant names.
+   - `Optional<T>`, `OptionalInt`, `OptionalLong`, `OptionalDouble` → inner control paired with an explicit **None (`null`)** toggle (so `ProgramRequest.workingDirectory` and `stdin` distinguish `null` from `""`).
+   - `List<T>` and `Map<String, V>` (inspected via `RecordComponent.getGenericType()`) → ordered editable row table (`SortedList`-safe) with Add/Remove/Move.
+   - Public Java `record` → labelled form over its `RecordComponent`s in declaration order.
+2. **Frontend Operation adapters (`PresentationCatalog`):** supply Operation-specific affordances and contract-known nullability not expressed by Java's non-annotated reference types—for example, `documents.text` `charset` (`nullable`: sends `"charset": null` when format is `PDF` or `DOCX`, required charset string for `PLAIN_TEXT`), `SourceRef.pageNumber` (`nullable` integer), directory chooser for `files.discover`, and field units/ranges (`dpi`, `maxPixels`, `timeoutMillis`). Omittable JSON keys (where a contract defines one), explicit `null`, `0`, `""` and `[]` are never coerced into one another.
+3. **Standalone Routines and Raw JSON:** a standalone Routine whose `inputType` is `Path` (e.g. calling `files.properties`), `String`, `NoInput`, `BigDecimal`, or any public callable-API `record`/`enum` gets the exact same generated form automatically when `directInputSupported` is true. Every `directInputSupported: true` callable also provides a **Form | Raw JSON** switch in `InvocationPane` (used directly if a Routine uses a convertible type not loaded on the frontend classpath). When `directInputSupported` is false (e.g. an in-process `BufferedImage` Routine), `InvocationPane` disables Run and states that the callable accepts in-process Java values from other Routines only.
 
 ## 6. Home
 
@@ -270,82 +124,65 @@ Recent outcomes                                              [All activity]
   Obtain document text  Call failed: file not accessible       [Inspect]
 ```
 
-- **Search** filters descriptors locally, case-insensitively, on name, description, ID, family name and input/output type names. Matching callables appear even when not pinned. An empty search browses all. Loading, no-match and query-failure states are explicit. Search is a filter, not an instruction parser.
-- **Pins** reference stable Operation IDs (built-ins and installed Routines). First use shows an empty section with a link to the browser; nothing is pre-pinned. A pin whose callable is no longer listed stays visible as *unavailable* with Remove and, for a Routine, Open in Configuration; no similarly named replacement is run. The list lives in `dashboard.json` under the per-user application-data directory next to the descriptor, `{"version":1,"pinned":["computer.file.open", ...]}`, written by atomic replacement, re-read on start and when the editor opens, and applied to the latest contents. If saving fails the error is shown and the last saved list kept.
-- Selecting a pin or search result opens the `InvocationPane` as the detail pane. Closing it is navigation, not cancellation.
-- **Needs an answer, Ongoing work, Recent outcomes** use the same row and question components as Activity. Home shows the five newest recorded outcomes, a count with a path to the full list if many calls are active, and nothing that triggers polling or a system Operation.
-- Home has no CPU/GPU charts. The owner may run the system-observation Operation like any other.
+- **Search** filters `CatalogProjection` locally and case-insensitively across displayed name, description, stable ID, family name and simple input/output type names. Empty search browses all available callables. Loading, no-match and query-failure states are explicit. Search is literal filtering, never natural-language command execution.
+- **Pinned actions** store an ordered list of stable Operation IDs (built-ins or installed Routines) in per-user `dashboard.json` (`{"version":1,"pinned":[...]}`), written atomically and re-read on startup and before editing. First launch shows an empty pin section with a link to `CallableBrowser` rather than pre-populated defaults. If a pinned ID is absent from `operation.list`, keep the pin visible as *Unavailable* with **Remove** and, if present in `routine.list`, **Open in Configuration**; never substitute a similarly named callable.
+- **Needs an answer, Ongoing work and Recent outcomes** reuse Activity's row and question components (showing active calls, pending questions and the five newest recorded outcomes, with **All activity** to open `ActivityView`). Home performs no background polling of system Operations or live CPU/GPU telemetry; the owner runs `computer.system.observe` explicitly when wanted.
 
-## 7. Invocation, results and questions
+## 7. Invocation, results, inspection and questions
 
 ### 7.1 Callable browser and invocation pane
 
-The `CallableBrowser` lists callables with name, description and the kinds of material accepted and produced; it filters by text, built-in or Routine, and applicable input kind. A family with several registrations shows the family once with its implementations as choices. Selecting a callable opens the `InvocationPane`:
+`CallableBrowser` groups compatible implementations under their concrete family contract while keeping standalone Operations and Routines directly selectable (so `rank.lexical` and `rank.e5` group under `RankText`, while `choose.criterion.qwen`, `compare.exact` and `compare.tokens` remain distinct per their contracts). Selecting an entry opens `InvocationPane`:
 
 ```text
 [Name]   [Implementation: preferred v]  [Form | Raw JSON]   Details (ID, Java types, family)
-[ input fields generated from inputShape, or exact JSON ]   [Run <effect label>]
-[ result / status ]                                         [Inspect execution]
+[ input controls from Java type / adapter, or exact JSON ]  [Run <effect label>]
+[ concise result / status ]                                 [Inspect execution]
 ```
 
-- **Implementation choice** (D2). With one eligible registration it is used; with a saved preference the preferred one is selected; with several and no preference Run is disabled until the owner chooses. A choice made here is for this run only. Optional implementations that are not registered are not shown.
-- **Form and Raw JSON modes** (D12). Every directly invocable callable (`inputShape.kind` other than `unsupported`) offers both the mapped **Form** and **Raw JSON** (`kind:"json"` starts in Raw JSON). Switching Form → Raw JSON serializes the current draft losslessly; switching Raw JSON → Form populates the mapped controls when the JSON conforms to `inputShape` (engaging escaped string mode when needed) or explains why it cannot and stays in Raw JSON. Running from Raw JSON submits the parsed JSON value directly as `arguments.input`.
-- **Exact string controls** (D9). String fields keep an authoritative `String` in the draft model rather than trusting `TextInputControl.getText()` unconditionally. An overridden `paste()` (proof P5) detects `CR` or control characters (`< 0x20` other than `LF`/`TAB`, or `DEL`) before JavaFX strips them and switches that field to **Escaped mode** (`\\`, `\r`, `\uXXXX`, plus `\n`/`\t` in single-line fields) with a visible badge (*Preserves CRLF / control characters*) and an explicit *Normalize to LF* action if LF is wanted; the owner can also toggle Escaped mode manually. Prefill and **Use input** write the authoritative string directly (engaging Escaped mode automatically when it contains `CR` or stripped control characters).
-- **Run label** names the effect where one exists (Move file, Replace file, Run program). There is no approval gate on any call.
-- **Draft.** The editor holds a draft of the direct input representation, kept per callable and preserved across implementation switches within the same shape, across execution events and while navigating. Switching to a different input contract asks before discarding edited fields. Choosing a past execution never overwrites a draft; **Use input** and **Run again** are explicit.
-- **Prefill** from a file chosen elsewhere, a returned path or a selected row is shown in the target field and requires an explicit Run.
-- **Validation.** Local checks cover required fields, shape, null/optional states and known ranges and never clamp or round. The core is authoritative.
+- **Implementation choice:** if one compatible implementation is registered, select it; if a saved preference in `preference.get` is available, preselect it; if multiple exist without an applicable preference, require an explicit choice before enabling Run. A per-run selection never alters saved preferences. Unregistered optional implementations (unconfigured E5, Qwen, OCR/speech) are not offered as runnable; their configuration link explains what is missing.
+- **Form and Raw JSON modes:** switching Form → Raw JSON serializes the current draft losslessly; switching Raw JSON → Form populates form controls when valid for the target type (engaging Escaped mode on strings where needed) or keeps Raw JSON with a parse/shape message.
+- **Exact string controls:** draft models hold the authoritative Java `String` separately from JavaFX text skin state. Subclassing `paste()` on string inputs (proof P5) intercepts `CR` or control characters (`< 0x20` except `LF`/`TAB`, or `DEL`) before JavaFX strips them and switches that field into **Escaped mode** (`\\`, `\r`, `\uXXXX`, plus `\n`/`\t` in single-line fields) with a visible badge (*Preserves CRLF / control characters*) and an explicit *Normalize to LF* action. Prefill and **Use input** copy the authoritative string directly.
+- **Drafts and effect labels:** drafts persist per callable across compatible implementation switches, events and navigation; switching to an incompatible contract prompts before discarding edits. Effectful built-ins label the Run button with the action (`Move file`, `Write text`, `Run program`) without adding modal approval gates.
 
 ### 7.2 Running
 
-1. Capture the selected callable and draft; disable duplicate submission of that request only. Keep the draft.
-2. Send `operation.invoke {operationId, arguments:{input}}`. Example: `{"operationId":"files.properties","arguments":{"input":"C:/Notes/index.txt"}}`.
-3. A request error (`INVALID_INPUT`, `UNKNOWN_OPERATION`, unsupported shape) stays beside the form with the core's message and field details; no execution is shown and the draft is preserved.
-4. On success open the returned `(sessionId, executionId)` in the result area and refresh it; show running or waiting state as known, with elapsed time only as supplied. The execution also appears in Home and Activity.
-5. A lost connection before the response means the outcome is **unknown**: reconnect, review current and recorded work, and let the owner decide. Never resend automatically.
-6. Closing the pane or window does not cancel work. No cancel, pause or retry exists unless a later contract provides it.
+1. Capture the chosen `operationId` and current `arguments.input` draft; disable duplicate submission of that form until `operation.invoke` responds while keeping other callables usable. Preserve the draft.
+2. Rejection before execution starts (invalid input conversion, unknown ID) stays beside the form with the core's error message; no Activity row is created.
+3. On acceptance, bind `ResultView` to `(sessionId, executionId)` and observe progress through `ExecutionProjection` (showing elapsed time only as supplied, never a synthetic percentage).
+4. If the connection drops before `operation.invoke` replies, mark submission **outcome unknown**, reconnect, refresh `execution.list`, and let the owner inspect before deciding whether to run again; never auto-retry. Warn when repeating calls over live external state (files, clipboard, screen) that external contents may have changed.
 
-A live input (file, clipboard, screen) may change before a repeat; the pane says so rather than promise identical material.
+### 7.3 Results and execution inspection
 
-### 7.3 Results and inspection
+`ResultView` formats concise outcome summaries in the frontend from the returned value and links to `ExecutionInspector`, which opens the same `(sessionId, executionId)` from Home, Activity, Questions or Playground.
 
-`ResultView` shows the concise outcome and links to the `ExecutionInspector`, which every entry point (a result, Activity row, question, comparison tray) opens with the same identity.
+- **Summary & call tree:** displays callable ID/name, `(sessionId, executionId)`, timestamps/elapsed duration, live vs previous-session badge, and pending-question link. Groups calls by `parentCallId`, preserving call order and distinct repeated calls without summing overlapping inclusive durations. When `execution.inspect` reports a continuation `nextCursor`, the tree footer shows *Load more calls* so executions with hundreds of nested calls remain completely navigable; a parent in an unloaded page is marked *parent not yet loaded* rather than missing.
+- **Selected call & on-demand detail:** shows entry input, exit output or thrown failure, `reportEffect` entries, deliberate logs and recorded implementation metadata. If a multi-call page omitted a call's bulky `input` or `output` to stay within IPC message bounds, selecting that call queries `execution.inspect {sessionId, executionId, callId}` to load its full retained observation.
+- **Fidelity labels:** distinguish (a) unloaded call pages (`nextCursor`), (b) per-call detail loaded on selection (`callId`), (c) recording-time bounded values (`partial`, e.g. downscaled raster preview or truncated log prefix with true `size`/dimensions, which cannot be expanded), (d) `textual` summaries of non-JSON Java objects, and (e) contract-level stream truncation flags (such as `CapturedText.truncated` on `computer.program.run`). Absent optional results, `false` judgments, empty recognition text and `NODE_LIMIT`/`TIME_LIMIT` are successful call returns, not failures; a child failure caught by a Routine does not mark the root call failed.
+- **Exact text, copy and UTF-16 highlights:** read-only text viewers retain the authoritative recorded `String`: **Copy exact text** copies that string directly to the OS clipboard, and **Raw escaped / JSON** shows exact escapes and lossless decimals/longs. Formatted `TextArea` display omits the `\r` of `CRLF` pairs while recording an exact-to-display offset map and renders lone `\r` or control characters (`< 0x20` except `LF`/`TAB`, plus `DEL`) as 1-char Unicode Control Pictures (`U+2400`+code, `U+2421` for `DEL`) with a notice (*Contains CRLF / control characters*, proof P5). UTF-16 `TextSpan` and `Judgment` ranges are validated against the authoritative source snapshot by `sourceId` and mapped through the active view's offset table before `selectRange`.
+- **Input reuse:** **Use input** and **Run again** are enabled only when the recorded value is complete and convertible to the target callable's direct input (e.g. a complete `Path` string or `NbModel` JSON, whereas nested `BufferedImage` OCR observations require an explicit image file path for direct OCR invocation).
 
-- **Summary:** callable, `(sessionId, executionId)`, start/end or elapsed, state, `totalRecordedCalls` vs loaded call count, pending-question link. A previous-session record is labelled as such. An unfinished historical record is *No recorded end*, never running or failed.
-- **Call tree:** calls grouped by `parentCallId`, with operation, duration and outcome; repeated and independent branches stay distinct; a parent in an unloaded page is marked *parent not yet loaded* and a genuinely absent parent is shown as missing. When `nextCallCursor` is non-null, the tree footer shows *Loaded K of N calls — Load more* so every retained nested call remains reachable without an unbounded response. Durations are inclusive and may overlap, so they are never summed.
-- **Selected call:** input at entry, result at exit or thrown failure, reported effects (including partial work before a failure), deliberately emitted logs, metadata. If the selected call's `input` or `output` has `deferred:true` from the batch page, the inspector immediately fetches that call via `execution.inspect {sessionId, executionId, callId}` and renders its full retained observation. An absent optional result, false judgment, empty recognition text or budget status can be a successful call; absence is not styled as failure. A failure that a Routine caught does not make the root a failure.
-- **Fidelity labels** (section 5.3) are persistent in structured and raw views, and stay distinct from unloaded call pages (`nextCallCursor`) and deferred per-call fetches (`deferred:true`): `partial` means bounded when recorded by the core and cannot be expanded further. Truncation flags that are part of a callable's contract (captured program output) are shown separately from record-level `partial`.
-- **Exact text, copy and UTF-16 highlights** (D9). Read-only text viewers hold the authoritative recorded `String` in memory: **Copy exact text** places that exact string on the clipboard, and **Raw escaped / JSON** view shows exact escapes with lossless decimals and longs. In formatted text display inside a JavaFX `TextArea`, `CRLF` pairs omit the `\r` while recording an exact-to-display offset map, and lone `\r` or control characters (`< 0x20` except `LF`/`TAB`, plus `DEL`) render as 1-char Unicode Control Pictures (`U+2400`+code, `U+2421` for `DEL`) with a visible notice (*Contains CRLF / control characters*, proof P5). UTF-16 `TextSpan` and `Judgment` match ranges are validated against the authoritative recorded `String` and mapped through the active view's offset table before `selectRange`, so highlights remain exact across `CRLF`, lone `CR`, control characters and supplementary code points.
-- **Reuse.** **Use input** and **Run again** are offered only for a fully observed (`fidelity:"complete"`, loading via `callId` first if `deferred:true`) value whose direct representation fits the target editor, against a currently registered callable, copying the authoritative value without display normalization. Otherwise the pane explains why and asks for explicit input. A recorded argument is not guaranteed to be a valid direct input (an OCR call records an image, but its direct input is a path).
-- **Not found / removed.** A call whose callable no longer exists remains inspectable under its recorded identity.
+**Frontend result renderers (`PresentationCatalog`):**
 
-**Renderers** are presentation of existing fields, keyed by operation ID or output type, falling back to a generic record, collection, text and raw-JSON viewer:
-
-| Result area | Presentation |
+| Result contract | Frontend presentation |
 |---|---|
-| File discovery and properties | `FileInfo` table (path, kind, nullable size, timestamps); problems and `limitReached` banner; row selection prefills a path field |
-| Text/bytes read, write, copy, move | Exact text, or byte count with hex view; returned path and reported effects. Binary is never reinterpreted as text by default. |
-| Documents and PDF pages | Parts labelled by actual path and page (an empty page is still present); page image with source, dpi, dimensions and full/partial label |
-| Line edits | Side-by-side lines with insert, delete, replace ranges as line indexes |
-| Applications, launch, open | Catalogue (display name and identity, duplicates distinguishable, `incompleteSources`); receipt target and optional PID, labelled as dispatch only |
-| Program run | Completion, PID, exit code, `processAliveAtReturn`; stdout and stderr panes with truncated/decoding flags. Non-zero exit and `TIMED_OUT` are returned results. |
-| Clipboard, image, screen | Text or `utf16Length`; raster at its actual size with zoom; screen coordinates are logical units and not raster pixels |
-| System and processes | Timestamped process table; memory and volume values with units; screen geometry and scale. No health score. |
-| Owner input | The prompt and returned string, or zero-based `selectedIndex` mapped back to the supplied alternatives (duplicates preserved) |
-| Ranking and retrieval | Hits in returned order with candidate ID, original text, score and its measure/profile; chosen ID joined to the original candidate, or *No selection* |
-| Representations | Profile, `textSha256`, terms or indexed vector values and role; no semantic map |
-| Evidence and judgment | Selected ID or absence; `Judgment.satisfied` with exact UTF-16 range; verdict labelled as an assessment, not verified truth |
-| Extraction, summary, reformulation | Spans highlighted in the recorded source (by `sourceId`, half-open UTF-16); summary and excerpts separately; no excerpt is not proof of no relevant material |
-| Classification | Optional label (no invented probability); model profile, label counts and term counts; a complete model can be reused as input |
-| Statistics, matching, allocation | Exact decimal values, counts and state; paired rows with weights and unmatched lists; allocation status (`INFEASIBLE`, `NODE_LIMIT`, `TIME_LIMIT` distinct), placements and per-destination totals derived from exact values |
-| OCR | Text and word table (nullable confidence); overlay on the **observed** raster using the same transform as the displayed image (`ImageView` in a `ScrollPane` with an overlay `Pane`); if only a partial thumbnail exists, label it and scale by its known factor; with no raster, show coordinates only |
-| Speech | Transcript and word table with absolute start/end seconds; no media playback |
+| `files.discover`, `files.properties` | `FileInfo` table (path, kind, nullable size, timestamps), `problems` and `limitReached` banner; row action to prefill a `Path` input |
+| File read/write/copy/move | Exact text viewer or byte count + bounded hex view; returned destination `Path` and reported effects (binary never auto-decoded as text) |
+| `documents.text`, `documents.render-pdf-page` | Per-part list (`path`, nullable `pageNumber`, text including empty pages); `ImageView` in `ScrollPane` with source, `dpi`, dimensions and full/partial badge |
+| `text.line-edits.myers` | Side-by-side line table with half-open line-index ranges (`INSERT`, `DELETE`, `REPLACE`) when full inputs are present |
+| `computer.apps.*`, `file.open`, `uri.open` | Catalogue table keeping duplicate display names distinct via `ApplicationRef(kind, identity)` and `incompleteSources` banner; `LaunchReceipt` / `DispatchReceipt` labelled as dispatch, not target-app completion |
+| `computer.program.run` | `ProgramCompletion`, `pid`, optional `exitCode`, `processAliveAtReturn`; separate `stdout`/`stderr` panes showing `truncated` and `decodingReplacement` flags (non-zero exit and `TIMED_OUT` shown as returned `ProgramResult`) |
+| Clipboard, image, screen, system/processes | Optional clipboard text or `utf16Length`; zoomable raster (keeping logical screen coordinates distinct from raster pixels); timestamped process table, memory/volume units and screen scales |
+| `owner.ask`, `owner.choose` | Prompt and returned `String`, or zero-based `selectedIndex` mapped to supplied alternatives (preserving duplicates) |
+| Compare, rank, retrieve, referent choice | Exact score and measure/profile; ordered hit table (`id`, original candidate text when available, score); resolved candidate ID or *No selection* |
+| Lexical / E5 representations | Profile, `textSha256`, term-weight table or indexed vector values and role (`QUERY`/`PASSAGE`) |
+| Criterion choice, judgment, extract, summarize, reformulate | Selected ID or empty; `Judgment.satisfied` + UTF-16 range (`EvidenceVerdict` labelled assessment, not truth); `TextSpan` table highlighting exact recorded `TextPart`; summary text and excerpts separately; side-by-side reformulation |
+| Classification, statistics, matching, allocation | Optional label (no invented probability) and `NbModel` counts; exact `BigDecimal` values/counts; matched pairs with weights, unmatched IDs and `totalWeight`; `AllocationStatus` (`FEASIBLE`, `INFEASIBLE`, `NODE_LIMIT`, `TIME_LIMIT`), placements and overflow-safe per-destination demand/capacity totals |
+| `recognition.ocr.tesseract`, `speech.vosk` | Full text + word table (nullable confidence); pixel-box overlay on the **observed** entry raster (or scaled partial preview labelled partial; table only if no raster); speech word start/end seconds without media-playback dependency |
 
-Coordinate systems stay explicit: line indexes, UTF-16 offsets, image pixels and seconds are never converted into one another.
+### 7.4 Pending owner questions
 
-### 7.4 Questions
-
-The Questions indicator and Home list open the nonmodal `QuestionPane`; an Answer link on the live Activity row opens the same pane. Several questions are independently selectable and there is no first-in queue. A new question updates the indicator without moving focus or closing work.
+The top-bar `Questions (n)` indicator, Home's *Needs an answer* list, and live Activity rows open the same nonmodal `QuestionPane`. Multiple pending questions are independently selectable without a blocking FIFO queue, and arriving questions never steal focus.
 
 ```text
 Question from My document Routine > owner.ask
@@ -354,235 +191,133 @@ Which directory should I use?
 [Send answer]                              [Inspect requesting call]
 ```
 
-- Show the requesting callable, the prompt exactly as supplied (multiline), and the originating execution with an Inspect link.
-- Submit `interaction.reply {interactionId, answer}`; Send is explicit, and only that question's controls are disabled while sending. `owner.choose` formats numbered alternatives in its prompt and calls `owner.ask`; the pane keeps the numbering, accepts any text, and does not parse choices or reprompt.
-- On acknowledgement refresh pending questions and executions; acknowledgement means delivery accepted, not completion. `INVALID_REPLY` keeps the question and the entered answer with the core message. `STALE_INTERACTION` refreshes and reports that it is no longer pending. An uncertain delivery after a disconnect refreshes on reattach and is never resent, nor sent to a new session.
-- Closing the pane or the window is not an answer.
+- Renders the exact multiline `prompt` from `interaction.pending` (preserving `owner.choose`'s numbered prompt verbatim without parsing it into a synthetic widget) and submits `interaction.reply {interactionId, answer}` (`""` valid for `String`).
+- Disables duplicate Send for that interaction while in flight; refreshes `QuestionProjection` and `ExecutionProjection` on acknowledgement. Invalid replies keep the entered text with the core error; already-resolved (`stale`) interactions refresh and inform the owner. Uncertain replies across a disconnect are refreshed on reattach, never resent.
 
 ## 8. Activity
 
-Activity lists top-level executions only; nested calls belong to the inspector.
+`ActivityView` displays top-level executions in two sections—**Current work** and **Recorded work** (newest first)—leaving nested calls to `ExecutionInspector`.
 
-```text
-Activity                                  [Find by callable name or ID]
-Current work
-  Started   Functionality           State
-  14:02     My document Routine     Waiting for owner     [Answer] [Inspect]
-  14:05     Obtain document text    Running               [Inspect]
-Recorded work                             [All outcomes v] [Refresh]
-  14:01     Read clipboard text     Returned text         [Result] [Inspect]
-  13:50     Obtain document text    Call failed           [Inspect]
-  Yesterday My document Routine     No recorded end       [Inspect]
-                                                           [Load older]
-```
-
-State summary (derived from the data in section 5.3):
-
-| Evidence | Shown as |
-|---|---|
-| Accepted, not yet entered | Starting |
-| Live and in progress | Running |
-| One or more pending interactions on a live execution | Waiting for owner (n); other work in the Routine may still proceed |
-| Root returned | Returned, with the concise outcome where supplied |
-| Root threw | Call failed with the recorded type and message |
-| Nested call threw, root returned | Returned; the inspector preserves the failed call, no claim about the Routine as a whole |
-| Earlier session, entry without end | No recorded end (previous session) |
-| Connection lost | State last observed at a time, not current |
-
-The summary separates successful invocation transport from the returned result and from any real-world outcome (a program with exit code 2 returned a result; it did not fail at the call level). The failure filter selects root call failures; adverse Operation results remain ordinary results. Routine completions and failures never need acknowledgement.
-
-Each row has **Add to comparison**, which places the `(sessionId, executionId)` in the Playground tray. Rows are loaded in pages with `execution.list`; refreshing replaces live rows, and there is no periodic full-log reload.
+- **Filtering and paging:** local filter over loaded rows plus paged `execution.list` requests (`Load older` via `cursor`), avoiding full-log loads. Each row shows start time, callable name/ID, duration (when completed), frontend-formatted state/outcome summary, `[Answer]` when `Waiting for owner`, `[Result]` / `[Inspect]`, and `[Add to comparison]`.
+- **Honest state labels:** `Starting` / `Running` (live), `Waiting for owner (n)` (live with >=1 pending question; sibling branches may still run), `Returned` (with concise frontend-rendered outcome, even if a caught child failed), `Call failed` (root threw), `No recorded end (previous session)` (unfinished log entry from a dead session—never shown as running or failed), and `Last observed at HH:MM (disconnected)` when connection is lost.
 
 ## 9. Playground
 
-The Playground is normal use with the implementation and data visible, and a tray of selected runs. It is not a workflow designer or benchmark runner.
-
 ```text
 +------------------+--------------------------------+---------------------+
-| Browser          | Invocation pane                | Selected runs       |
-| Rank text        | Implementation: Lexical        | A  Lexical  ...     |
-| Extract evidence | Query / candidates table       | B  E5       ...     |
+| CallableBrowser  | InvocationPane                 | Selected runs tray  |
+| Rank text        | Implementation: rank.lexical   | A  rank.lexical ... |
+| Extract evidence | Form | Raw JSON                | B  rank.e5      ... |
 |                  | [Run]                          | [Compare]           |
 +------------------+--------------------------------+---------------------+
-| Inspector for the selected run, or the comparison                        |
-+--------------------------------------------------------------------------+
+| ExecutionInspector (selected run) or ComparisonView (selected runs)     |
++-------------------------------------------------------------------------+
 ```
 
-- Add a run to the tray from the result or from Activity. The tray is session-local; no experiment or dataset entity exists. A run can be removed, opened, or have its complete compatible input copied into a new draft.
-- **Comparison header** per run: callable, `(sessionId, executionId)`, start, observed wall time, state, and implementation metadata and `routineRevision` where recorded (otherwise *not recorded*). Root and nested calls are distinguished.
-- **Inputs:** common inputs collapse when exact equality is established from complete values; otherwise differences are shown side by side and unknown fields are marked.
-- **Results:** for one result contract, align fields or domain IDs (ranking by candidate ID with returned positions). Scores are compared numerically only when measure and profile match; different measures sit side by side and are never averaged or placed on one scale. Unrelated contracts show independent results. Text and lines may use a display diff.
-- **Timings:** a table of elapsed durations in consistent units, optionally a `BarChart`. In-progress or unknown durations are never zero. Wall-clock elapsed is not CPU, memory, accuracy or a prediction.
-- No winner, quality score or recommendation. An owner-held expected outcome is compared by the owner.
-- A different implementation can be run only if it is registered; one that is unavailable is stated, and the other run stays inspectable.
+- Uses ordinary executions (`operation.invoke` and `ExecutionProjection`). Runs are added to the session-local tray from `InvocationPane` or `ActivityView`; there is no persistent experiment or benchmark entity, and no automatic multi-model runner.
+- `ComparisonView` shows per-run headers (`operationId`, `(sessionId, executionId)`, timestamps, wall elapsed duration, recorded implementation/profile metadata or *not recorded*), collapses provably equal complete inputs while highlighting differing/partial input fields side by side, aligns matching output contracts by field or candidate ID (comparing numeric scores side by side only when measure and profile match, never averaging incompatible measures), and displays elapsed wall times in a table (plus optional `BarChart` for completed runs) without declaring a winner or accuracy score.
 
 ## 10. Configuration
 
-The Configuration destination holds four pages, reachable from the destination and from a callable's Details (its `settingsPage`) or a Routine's Edit definition.
+`ConfigurationView` provides a searchable left-hand navigation list and right-hand detail pane across four owner-facing areas, consuming the core's configuration and Routine interfaces:
 
-| Page | Contents |
-|---|---|
-| Application settings | Typed settings pages (10.1) |
-| Operation settings | The same pages, entered by callable name or ID, including pages for currently unavailable implementations; shared dependencies have one page linked from every callable it affects |
-| Routines | Saved Routine list and editor (section 11) |
-| Information | Open an owner-chosen retained file or directory by actual path (10.2) |
+1. **Implementation preferences** (`preference.get` / `preference.set`): lists each concrete family interface from the shared callable API, its compatible registered callables (built-ins and loaded Routines), and an explicit *No preference* option. Stale preferences pointing to a currently unavailable ID remain visible with their unavailable state rather than being silently overwritten. Grouping follows actual family interfaces (`compare.exact` and `compare.tokens` are standalone measures, not a family; `choose.criterion.qwen` is distinct from `ChooseText`).
+2. **Operation and component settings** (`config.get` / `config.save` by implementation `configId`): presents concrete typed forms for the settings owned by the accepted Operation designs, edited as drafts with **Save** and **Revert**, mapping core validation errors onto fields/rows without losing edits:
+   - `computer.apps` ([computer-interaction.md](operations/computer-interaction.md)): table + row detail form for `{id, name, executable, arguments, workingDirectory}` (unique non-empty `id` and independent non-empty display `name`, absolute regular executable, separate literal argument strings, optional absolute directory; malformed external entries shown with errors rather than silently dropped; active immediately on next discover/launch).
+   - `choose.ranked.lexical` and `choose.ranked.e5` ([semantic-selection.md](operations/semantic-selection.md)): separate uncalibrated policies (`null` when unconfigured, or expected measure/profile, finite `minimum` in `(0,1]` for lexical / `[-1,1]` for E5, and positive finite `lead` no larger than the measure's score span: `<= 1` lexical, `<= 2` E5; requires restart).
+   - `encoder.e5` ([semantic-selection.md](operations/semantic-selection.md)) and `generator.local` ([text-transformation.md](operations/text-transformation.md)): enable flag, local model/executable paths, thread/context/token/deadline bounds, and core-reported artifact status (requires restart; lazy load/start on use).
+   - `recognition.ocr.tesseract` and `recognition.speech.vosk` ([recognition.md](operations/recognition.md)): traineddata/model directories, language mappings, pixel/concurrency and duration ceilings (requires restart).
+   - `classify.examples.nearest`, `classify.nb`, `numerical.decimal`, `match.weighted`, `allocate.feasible.search` ([learning-structural.md](operations/learning-structural.md)): algorithm thresholds and precision/graph/allocation resource ceilings (requires restart).
+3. **Routines** (section 11).
+4. **Retained information**: owner-managed files stay in the format and path chosen by their Routine or Operation—no global retained-item registry. Provides a path picker/input (also reachable from observed `Path` results) with **Open in default app** (prefills `computer.file.open` in `InvocationPane`), **Preview text** (prefills `files.read-text` with explicit charset and `maxBytes`), and **Copy path**. Optional plain-text Operation files in application data (such as per-language stopword lists for `text.summarize.extractive`, where an absent file means no stopwords) use this same ordinary file path workflow.
 
-**Page behavior.** Each page loads its saved values with `settings.get`, shows whether they are effective, and edits a draft. **Save** validates and persists; **Revert** reloads. Distinguish an invalid draft (`problems` mapped to fields or rows, draft preserved), a failed save, *saved, takes effect after restart*, and a genuinely unavailable resource. A saved value is never described as a promise of successful model initialization. Switching pages or destinations keeps dirty drafts; leaving the window or losing the connection asks Save or Discard where possible. On reconnect and before saving the page is re-read; a `STALE_REVISION` offers **Reload** or an explicit **Overwrite**, never a merge. Use GridPane forms with `CheckBox`, `ComboBox`, `TextField` with `TextFormatter` for numbers, native `FileChooser` and `DirectoryChooser`, and `TableView` with explicit add, remove and reorder controls (order-sensitive tables obey D10). A table row is edited in a detail form rather than as serialized JSON in a cell.
-
-### 10.1 Settings pages
-
-| `pageKey` | Values (wire fields) | Takes effect |
-|---|---|---|
-| `applications` | `entries:[{id, name, executable, arguments:[string], workingDirectory\|null}]`; unique non-empty `id` and unique non-empty owner-facing `name` (both preserved independently); absolute existing regular executable; arguments are separate literal strings; optional existing absolute directory. Windows Shell results are discovered and not edited here. | `immediate`: re-read by `computer.apps.discover` and `computer.apps.launch` |
-| `choosers` | `lexical:{minimum, lead}\|null`, `e5:{minimum, lead}\|null` (null = unconfigured); finite `minimum` and positive finite `lead` no larger than the measure's score span (`<= 1` for lexical `(0,1]`, `<= 2` for E5 `[-1,1]`); the measure/profile is displayed. No prefilled calibrated value. | `restart` |
-| `encoder-e5` | `enabled`, `modelDirectory`, `intraOpThreads` (positive, initial 2). Verified model/tokenizer identity, profile and resource state are read-only. | `restart`; loads lazily on use |
-| `generator` | `enabled`, `executable`, `modelFile`, `port`, `contextSize`, `cpuThreads`, `maxCompletionTokens`, `startupTimeoutMillis`, `queueTimeoutMillis`, `requestTimeoutMillis`; shared by the optional generated-text Operations. | `restart`; the child process starts on first use |
-| `recognition` | `ocr:{traineddataDirectory, languages:[{tag,file}], maxPixels, maxConcurrentCalls}`, `speech:{models:[{tag,directory}], maxDurationSeconds}`; initial ceilings in the recognition design | `restart`; engines load on use |
-| `classification` | `nearest:{minimum, margin}` in [0,1]; `naiveBayes:{minimumLogLead}` finite non-negative | `restart` |
-| `limits` | `decimal:{maxPrecision, maxAbsScale}`, `weightedMatching:{maxVertices, maxEdges}`, `allocation:{maxItems, maxDestinations, maxEligibilityEdges, maxNodes, maxMillis}`; positive; calls above a limit are rejected, never truncated | `restart` |
-| `preferences` | `families:[{familyId, preferredId\|null}]`; read results list the compatible registered callables (including Routines), their names, IDs and availability, and any stale reference with its reason | `immediate`: later `preferred(...)` lookups only; running calls are unaffected |
-
-Values supplied on a single call are invocation inputs and never settings. Per-call language, layout, pixel and duration requests remain invocation fields. The initial values are those of the owning Operation designs; they are experimental starting points, not performance or accuracy claims.
-
-**Preferences.** Each concrete family has one selection and an explicit *No preference*. A saved preference for an unavailable callable stays visible with its reason; it is not rewritten and nothing is substituted. Explicitly requiring a concrete ID is unaffected. Compatible groups are by family contract, not by similar Java records (`compare.exact` and `compare.tokens` are different measures; the criterion chooser is not a referent chooser). Saving a preference selects a technique, not an assertion that it chooses correctly; the Playground compares actual results.
-
-**Applying restart-type settings.** After a save the page shows *saved, takes effect after restart* and Configuration shows a banner listing such pages with **Restart core…**. Restart first queries current executions and pending questions and warns, with counts, that this core's active calls and questions will end and will not resume, and that other attached frontends lose their connection. The owner may cancel or proceed. The sequence is `core.shutdown`, wait for the descriptor and lock to clear, launch through the accepted launcher path, attach, and re-read pages. If it fails, saved edits remain and the attachment failure is shown. Nothing restarts automatically.
-
-### 10.2 Retained information
-
-Information retained by a Routine stays in the format and place its author chose; it is not an application-managed entity and there is no global catalogue. The Information page opens a path the owner types or chooses, or one linked from a configuration page or observed result:
-
-- *Open* invokes `computer.file.open` through the ordinary invocation pane with the path prefilled; the OS default editor is the editor.
-- *Preview* invokes `files.read-text` with an explicit charset and `maxBytes`, rendered read-only.
-- A copy-path action is always available.
-
-A recorded observation is not the file's current content and does not update when the file changes. Edits are the owner's, with ordinary tools; optional owner-editable plain-text data files defined by an Operation (such as per-language stopword lists for `text.summarize.extractive`, where absent file means no stopwords) are likewise opened and edited by their actual application-data path rather than a dedicated settings schema. Binary data, dense representations and fitted statistics are regenerated by the producing Routine, not hand-edited. A later Routine reads retained data with `files.read-text` or its own logic; the dashboard creates no association between executions.
+**External edits and restart banner.** Before saving a draft, the UI can re-read `config.get` (or `routine.get`) and, if the persisted value changed since the draft was opened, offer **Reload** or explicit **Overwrite**. When any saved configuration reports `requiresRestart: true`, Configuration displays a nonmodal banner with **Restart core…**, which queries live executions and pending questions, warns with current counts that active calls and pending questions will end without resuming, and on confirmation executes `core.shutdown` → wait for lock/descriptor release → start core launcher → reattach and refresh.
 
 ## 11. Routine authoring
 
-Routines are configuration: a saved declaration and a Java `execute` body. The **Routines** page is a saved-Routine list beside the editor.
+The **Routines** area pairs a saved-Routine list (`routine.list`, showing both loaded callables and unloaded/invalid saved definitions) with the declaration and method-body editor:
 
 ```text
-Routines                 | Name [ Choose by alias ]        ID routine-42 (assigned on first save)
- Choose by alias  current| Implements [ Choose text v ]  or  standalone: In [..]  Out [..]
- Triage notes    invalid | -------------------------------------------------------------
- New Routine...          | protected Result execute(Input input) throws Exception {   (read-only)
-                         |   return operations().require("choose.alias", ChooseText.class)
-                         |           .call(input);
-                         | }                                                          (read-only)
-                         | [Save] [Revert] [Apply] [Run loaded definition]   Ln 2, Col 8
-                         | Status: saved revision 4 is the loaded definition
-                         | Diagnostics ........  | API reference: search ...
+Routines                  | Display name [ Choose by alias ]   ID: routine-42 (assigned on first save)
+ Choose by alias  active  | Contract: Family [ ChooseText v ]  or  Standalone In [..] Out [..]
+ Triage notes     invalid | -----------------------------------------------------------------
+ + New Routine            | protected ChoiceResult execute(SelectionRequest input) throws Exception {
+                          |   return operations().require("choose.alias", ChooseText.class).call(input);
+                          | }
+                          | [Save] [Revert] [Apply] [Run active definition]        Ln 1, Col 3
+                          | Status: Active definition matches saved source
+                          | Compiler diagnostics ... | Callable API reference [Search ...]
 ```
 
-- **List:** display name, ID, signature, and state (`current`, `older`, `notLoaded`, `invalid`) from `routine.list`, including definitions absent from `operation.list`. *New* opens an unsaved draft. A loaded Routine's Edit action in Details opens its saved definition by ID.
-- **Declaration:** display name and description (saved metadata, not identity), the read-only ID assigned on first save, and either a family (which fixes the input and result types and shows its semantics and compatible registrations) or a standalone signature typed as fully qualified reifiable classes (`Path`, `String`, `NoInput`, `BigDecimal`, `byte[]`, enums, public domain records, etc.; direct UI invocation is supported automatically whenever the input type is covered by the standard converters in section 5.2, and reported as `unsupported` for non-convertible types while typed Java lookup remains available). Parameterized families appear only through their concrete subinterfaces. Changing the signature or family can invalidate callers; the editor says so without global analysis.
-- **Body editor:** a monospaced `TextArea` with wrapping off, undo/redo, selection and clipboard, Ctrl+S, and a caret line/column display. The generated method header and closing brace are shown read-only around the editable body. No autocomplete or IDE integration.
-- **API reference:** a search box beside the editor over `api.reference` (public record fields, family contracts and semantics, available libraries) and callable descriptors. Each entry offers a copyable `operations().require("id", In.class, Out.class)` for standalone callables or `require("id", Family.class)` / `preferred(Family.class)` for a family, with the fully qualified type names and the generated imports. The compiler remains authoritative.
+- **Declaration:** optional owner-facing display name, read-only `routineId` (assigned by `routine.save` on first save), and either a concrete family interface (fixing input/output types) or standalone reifiable Java input/output class names (`Path`, `String`, `NoInput`, `BigDecimal`, public callable-API records/enums, etc.), with a note that changing signatures can break callers.
+- **Method-body editor (`TextArea`) & text fidelity:** monospaced `TextArea` (wrap off, undo/redo, `Ctrl+S`, caret line/column) surrounded by the read-only generated `execute` signature and closing brace from [CALLABLES-TECHNICAL.md](CALLABLES-TECHNICAL.md). Newly typed text uses `LF`. Because `TextArea` normalizes `CRLF`/`CR` and strips control characters other than `LF`/`TAB` (proof P1), opening a saved body compares `getText()` against the exact string from `routine.get`: if only line endings differ, show a notice that saving writes `LF` (without modifying disk until Save); if control characters would be stripped, open **read-only** with an explicit *Remove unsupported control characters* action or external-editor path.
+- **Local Callable API reference (`ApiReferencePane`):** searchable list of all packaged concrete family interfaces (even with zero active implementations), public callable-API `record` components and `enum` constants, wrapper methods (`operations()`, `reportEffect(...)`), and currently registered Operations from `operation.list`, providing one-click copyable `operations().require(...)` and `operations().preferred(...)` snippets.
+- **Diagnostics, Save, Apply and Run:**
+  - **Save** calls `routine.save` and displays the returned `routineId` and active-definition status (`callable` and `matchesSaved`, plus diagnostics if the core compiled on save) without claiming unapplied source is callable.
+  - **Apply** triggers the core's supported activation path (`routine.reload` when supported, or the confirmed `core.shutdown` + restart sequence) and refreshes `routine.get`, `routine.list` and `operation.list`.
+  - **Diagnostics** use the core's body-relative UTF-16 character offsets (`selectRange` / `positionCaret`), deriving line and column in the frontend so tabs do not skew columns (proof P2). Wrapper, declaration and load diagnostics appear in the list with their origin and no fabricated body highlight. Offset highlighting is active only while the editor buffer equals the compiled saved body.
+  - **Run active definition** opens `InvocationPane` for `routineId` (labelling clearly if the currently active definition predates unsaved or unapplied edits).
 
-**Text fidelity (D9).** The saved body is preserved exactly as submitted. The `TextArea` normalizes `CRLF` and lone `CR` and drops control characters other than tab and newline (proof P1). Therefore:
+## 12. Startup, attachment, detachment and stop
 
-1. Text typed or pasted in the editor is LF, and that is what is saved.
-2. When opening a body, set it in the editor and compare `getText()` with the original. If they differ only by line-ending normalization, the Routine opens editable with a visible note that line endings will be saved as LF; nothing is rewritten until Save.
-3. If other characters would be lost (for example NUL or form feed), the body opens **read-only** with the reason and offers an explicit *Remove unsupported characters* action stating how many.
-4. Diagnostic navigation and highlighting are enabled only while the editor text equals the saved body exactly. Otherwise diagnostics are labelled as pertaining to the saved revision attempted, and offsets are not applied.
+The dashboard follows the launcher, descriptor, `FileLock` and `hello` sequence in [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md) off the JavaFX thread:
 
-**Diagnostics (D9).** Body diagnostics show severity, message and, from `start`/`end`/`position`, the range selected with `selectRange` or the caret with `positionCaret`. The dashboard derives line and column from offsets because javac's column expands tabs (proof P2). Diagnostics with origin `declaration`, `wrapper` or `load` are listed with their origin and no body position; an unclosed brace in the body is reported as a wrapper error. A body that closes `execute` and adds members compiles and is not blocked: the wrapper is not a sandbox, consistent with the owner-trust model.
-
-**Save, apply, run.**
-
-1. **Save** sends `routine.save` (no ID on first save, then the assigned ID with `baseRevision`) and updates the displayed active-definition state from the returned `definition:{state, loadedRevision}` (so saving over a previously loaded Routine immediately shows `older` rather than claiming the new source is active). Saving persists source only and says nothing about compilation. On `STALE_REVISION`, offer Reload or Overwrite.
-2. **Apply** sends `routine.apply` for the saved revision (the **Save and apply** shortcut is Save then Apply). Show diagnostics and the resulting state. On failure the previous definition, if any, remains loaded and labelled *older*; the failing source stays in the editor.
-3. **Run loaded definition** opens the ordinary `InvocationPane` for the Routine ID. If the loaded definition is older than the saved source the pane labels the callable version explicitly. Unsaved text is never run as if installed.
-4. After apply, `catalog.changed` refreshes the catalogue in every attached dashboard. The Routine now appears as an ordinary callable, can be pinned, and another Routine calls it with `operations().require("<routine-id>", In.class, Out.class)`.
-5. After a core restart all saved Routines are compiled independently; failed ones are `invalid` and not callable, since no previous definition survives a restart.
-
-Dirty Routine drafts are guarded when leaving the page, changing the selected Routine or closing the window.
-
-## 12. Lifecycle
-
-Attachment uses the accepted launcher, descriptor, lock and handshake sequence; the dashboard never starts a second core because a query is slow.
-
-| Condition | Presentation |
+| Condition | Dashboard presentation and action |
 |---|---|
-| Connecting to an endpoint | Connecting (attachment off the FX thread) |
-| No endpoint, lock free | Starting core; the independent launcher is started and the announced endpoint used |
-| Lock held, endpoint not yet answering | Waiting for existing core; on failure the actual error, **Retry**, and owner-controlled stop/restart guidance |
-| Compatible handshake | Connected; run `operation.list`, `execution.list` (current and a first recorded page), `interaction.pending`. Each shows when ready and has its own Retry; a failed query is not shown as empty. |
-| Incompatible live core, or authentication or attachment error | The actual error, Retry, guidance to stop that core and start compatible software. Never kills or launches automatically. |
-| Connection lost | Mark data *last observed*; disable invocation, replies, saves and restart; keep local drafts; **Reconnect**. A retry never repeats an invocation or edit. |
-| Window closed | Detach only |
-| **Stop core** | Confirmation with current counts ("active calls and questions in this core will end and not resume; saved information and records remain"), then `core.shutdown`; show *Core stopped* with **Start core**. This is an application-lifetime action, not an approval of any Operation. |
+| Responsive compatible endpoint | Attach, show `Connected`, load `operation.list`, `preference.get`, `execution.list` and `interaction.pending` |
+| No responsive endpoint, instance lock free | Show `Starting core`, launch the independent core process, wait for endpoint announcement and attach |
+| Instance lock held, endpoint not yet ready | Show `Waiting for existing core`; on timeout/failure show actual error, **Retry**, and OS stop/restart guidance |
+| Incompatible protocol or rejected handshake | Show error, **Retry**, and owner-controlled stop/restart guidance; never kill or start a duplicate core |
+| Connection lost while open | Mark projections *last observed*, disable core-mutating controls while keeping local drafts, offer **Reconnect** |
+| Window closed | Close socket and exit dashboard process only; running calls and pending questions continue in core |
+| **Stop core** menu action | Show current active-call and pending-question counts, confirm they will terminate without automatic resumption, send `core.shutdown` (re-checking endpoint/lock if acknowledgement drops), then show `Core stopped` with **Start core** |
 
-After stop or restart, the new session shows retained records under Activity with their previous-session identity. An uncompleted old record cannot be answered or resumed, and no execution is ever recreated.
+## 13. Failure presentation
 
-## 13. Failure handling
-
-| Situation | Presentation |
-|---|---|
-| Request rejected before an execution exists | Beside the control, with the core's message and field details; draft preserved; no Activity row |
-| Execution failed | Row and inline result show type and message; the inspector shows the nested calls and effects reported before the failure |
-| Operation-specific adverse result (non-zero exit, `NODE_LIMIT`, no selection, empty text) | A normal result, shown as such |
-| Query failure | Local message and Retry; never an empty list |
-| Invalid settings or Routine declaration | Per-field or per-row `problems`; draft preserved |
-| Compile failure | Diagnostics by origin; saved source preserved; previous definition kept and labelled |
-| Concurrent edit | `STALE_REVISION`: Reload or Overwrite |
-| Unavailable implementation or resource | Reason from `settings.get` or the invocation failure; nothing is substituted and no green readiness is claimed where it is only known at invocation |
-| Disconnected | *Last observed*; core-dependent actions disabled; local input preserved |
-
-Failure presentation is local to the relevant control or row; there is no modal flood and no routine acknowledgement.
+- **Pre-execution request rejection:** inline beside the invoking control with core message; draft preserved; no execution row.
+- **Thrown call failure:** concise type/message on Activity row and `ResultView`; full details, nested tree and prior `reportEffect` entries in `ExecutionInspector`.
+- **Adverse normal return** (non-zero program exit, `TIMED_OUT`, `INFEASIBLE`/`NODE_LIMIT`/`TIME_LIMIT`, empty choice/text, `incompleteSources`): rendered as a normal returned result with its contract flags, never mislabelled as an IPC or Java exception.
+- **Invalid settings or Routine source:** core validation messages or compiler diagnostics preserved alongside the editable draft.
+- **Query or connection failure:** local error banner with **Retry** / **Reconnect**, never a fabricated empty list.
 
 ## 14. Verification
 
-### 14.1 Executed for this design
+### 14.1 Executed mechanism proofs
 
-A single targeted proof exercised the choices that depend on JavaFX and compiler behaviour: [`DashboardProofs.java`](../../.agents/orchestrator/dashboard-design/proofs/DashboardProofs.java), output in [`evidence.txt`](../../.agents/orchestrator/dashboard-design/proofs/evidence.txt). It ran on Windows 10 with Temurin OpenJDK 25.0.5.1 and the Gluon JavaFX 25.0.5.1 SDK (the archive used by the earlier JavaFX proof, SHA-256 `155946983c98…` matching its report) and passed all 28 checks. Previously executed [Plan #19 proofs](../../.agents/worker/technical-feasibility/) cover core independence, `core.shutdown`, ACL-protected descriptor, out-of-order responses, waiting owner calls and packaged compile/load.
+[`DashboardProofs.java`](../../.agents/orchestrator/dashboard-design/proofs/DashboardProofs.java) ([`evidence.txt`](../../.agents/orchestrator/dashboard-design/proofs/evidence.txt)) ran on Windows 10 with Temurin OpenJDK 25.0.5.1 and Gluon JavaFX 25.0.5.1 SDK (SHA-256 `155946983c98…`), passing all **28 checks** alongside the [Plan #19 proofs](../../.agents/worker/technical-feasibility/) (`core.shutdown`, `FileLock`/ACL descriptor, out-of-order IPC, detached `owner.ask`, packaged `jdk.compiler` + child `URLClassLoader`):
 
-| ID | Finding | Effect on the design |
+| Check group | Verified mechanism | Frontend consequence |
 |---|---|---|
-| P1 | `TextArea` returns `\r\n` as `\n`, drops lone `\r` entirely, and drops NUL, BEL and form feed. LF, tabs, non-BMP characters and U+2028/U+0085 round-trip exactly by `setText`, `replaceText` and paste. | Editor text-fidelity rules (section 11) |
-| P1 | `selectRange` and `getLength` use UTF-16 offsets. | Diagnostic offsets are UTF-16 and body-relative |
-| P2 | `Diagnostic` start and end offsets map exactly to the offending token in the body for LF, CRLF with tabs and an emoji, and lone-CR bodies. A missing semicolon yields an empty range at the end of the previous token. javac's column expands tabs (33 against character column 12). Unclosed or extra braces put the error after the body. | Core maps offsets; dashboard derives line and column; wrapper origin has no body position |
-| P2 | A body that closes `execute` and declares another method compiles without error. | The wrapper is not enforced (owner trust) |
-| P3 | With a fresh child class loader: a call running during reload completes with the old definition, later lookups get the new one, same class name loads as distinct classes, and an invalid edit leaves the registered definition callable. Compile and load took about 70–90 ms for a one-method Routine on this machine. | Reload (D4) |
-| P4 | A default `TableView` sort reorders its backing list; with a `SortedList` the backing order is retained while the display is sorted. | D10 |
-| P5 | Overriding `paste()` on `TextArea` intercepts `Ctrl+V` before CR/control stripping while leaving plain LF/tab pastes unchanged; Unicode Control Pictures (`U+2400`+code, `U+2421`) preserve length and UTF-16 offsets; CRLF display with removed-CR offset mapping selects exact spans after `CRLF`, lone `CR`, `NUL` and non-BMP pairs; JSON-style escaped mode round-trips `CRLF`, lone `CR`, `NUL`/`BEL`/`FF` and backslashes losslessly through `TextArea` with exact-to-escaped offset mapping. | Exact string editors, viewers, copy, reuse and UTF-16 span highlights outside the Routine editor (D9, sections 7.1, 7.3) |
+| A (`A1`–`A2`) | `TextArea` preserves `LF`, tabs, non-BMP pairs and `U+2028`/`U+0085`, normalizes `CRLF` → `LF`, and drops lone `CR`, `NUL`, `BEL`, `FF`; `selectRange`/`getLength` use UTF-16 code units | Routine editor fidelity rules (§11) and UTF-16 diagnostic selection |
+| B (`B1`–`B8`) | `Diagnostic` offsets map to exact tokens in `LF`, `CRLF`+tab+emoji and lone-`CR` bodies; `javac` columns expand tabs (`33` vs char `12`); unbalanced braces land outside the body; closing `execute` early compiles under owner-trust model | Frontend derives line/column from body-relative UTF-16 offsets; non-body diagnostics omit body highlights (§11) |
+| C (`C1`–`C5`) | Fresh child `URLClassLoader` reload (~70–90 ms single-method Routine) lets in-flight calls finish on the old instance while new lookups resolve the new class and failed edits leave the registry untouched | Supports `routine.reload` consumption without disrupting active calls (§11) |
+| D (`D1`–`D2`) | Default `TableView.sort()` mutates backing list order; `SortedList` preserves submitted order while sorting display | Ordered collection editors wrap backing lists in `SortedList` (§5.2) |
+| E (`E1`–`E7`) | Overridden `paste()` intercepts `Ctrl+V` before `CR`/control stripping; Unicode Control Pictures (`U+2400`+code, `U+2421`) and removed-`CR` offset maps preserve exact `selectRange` spans; JSON-escaped mode round-trips `CRLF`, lone `CR`, `NUL`/`BEL`/`FF` and backslashes losslessly | Exact string inputs, viewers, copy, reuse and UTF-16 evidence highlights (§§7.1, 7.3) |
 
-These prove the stated mechanisms, not the dashboard. They do not measure production Routines, the packaged application, a class-loader memory lifecycle or JavaFX responsiveness.
+### 14.2 Required implementation checks on packaged Windows build
 
-### 14.2 Required in the implementation (not yet executed)
+In addition to [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md) and [READINESS.md](READINESS.md):
 
-The following are Stage 1 checks on the installed Windows build, in addition to those in [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md) and [READINESS.md](READINESS.md):
+- **All input shapes & nullability:** invoke every built-in Operation and a standalone `Path`-input Routine from both mapped Form and Raw JSON modes—paths with spaces, `documents.text` on PDF with `charset: null`, `computer.program.run` with empty argument and `stdin`/`workingDirectory` `null` vs `""`, empty collections/strings, `BigDecimal`/long bounds, duplicate candidate labels, and `CRLF`/lone-`CR`/control-character strings (`files.write-text`, `text.extract.*`). Confirm `directInputSupported: false` Routines report their in-process-only limit clearly.
+- **Representative end-to-end journeys:** file discovery → read → copy; lexical vs E5 ranking and chooser Routine in Playground; regex vs generated evidence extraction and extractive vs Qwen summary; PDF page render + nested OCR box overlay on observed raster; decimal/matching/allocation outcomes; detached Routine calling `owner.choose` → `owner.ask` answered after dashboard close and reopen.
+- **Bounded inspection at scale:** run a Routine making >500 nested calls (`files.properties` on 600 paths) and calls with sizeable retained outputs; verify `nextCursor` call-tree paging and per-call `callId` lookup keep every retained call and value reachable, clearly separated from recording-time `partial` previews. Verify exact copy, input reuse and UTF-16 span highlighting across `CRLF`, lone `CR`, control characters and supplementary code points.
+- **Configuration & Routine authoring:** save valid and invalid settings across `preference.*` and each Operation `configId` (including independent `id` and `name` on `computer.apps` and `lead` > score-span rejection on ranked choosers), verify external-edit detection and active-work warning before restart; create, save, reopen, reload/activate and invoke standalone and family Routines, checking tab/Unicode diagnostic highlights and `ApiReferencePane` coverage of zero-implementation families.
+- **Windows JavaFX desktop:** native file/directory choosers, keyboard navigation, virtualized table responsiveness, `SortedList` order preservation, zoom coordinate mapping, disconnect/reconnect state transitions, and repeated Routine reload memory behavior.
 
-- Invoke every registration shape from both its mapped Form and Raw JSON modes: path with spaces, `documents.text` on PDF with required `charset:null`, `computer.program.run` with empty argument and `stdin`/`workingDirectory` `null` versus `""`, optional omitted versus explicit null, empty collections and strings, long and decimal values, duplicate candidate labels, enum validation, and CRLF, lone CR and control-character strings (`files.write-text`, `text.extract.*`). Verify a standalone `Path`-input Routine is directly invocable from the mapped editor, while non-convertible Routine types and unavailable resources produce explicit limitations.
-- Representative journeys against real callables with the contract fixtures as expected values: file discovery then read, ranking comparison, regex versus generated evidence, PDF render and OCR with overlay, quantitative outcomes, an owner choice Routine with detach and reconnect.
-- Inspector: a Routine making >500 nested calls (e.g. `files.properties` over 600 paths) and multiple sizeable retained values, verifying `nextCallCursor` paging and `deferred:true` → `callId` detail loading keep every retained call and value reachable; caught child failure, thrown root failure, partial program output, recognition absence, allocation budget status; request rejection distinguished from failure; exact against partial values, oversized values and rasters; exact copy, input reuse and UTF-16 evidence span highlighting on `CRLF`, lone `CR`, control-character and supplementary-character texts.
-- Concurrency: events during invocation, answered question from a reopened dashboard, stale reply from a second frontend, lost invoke response, new core session with historical logs, no duplicate execution.
-- Settings: each page's invalid and valid save, externally edited file conflict, restart application with active work warning, configured application `id` and independent `name` round trip (including executable with spaces) through discovery and launch, chooser `lead` exceeding score span rejected, unavailable model with no substitution.
-- Routines: create, save (confirming returned `definition.state` distinguishes saved from active), reopen, apply standalone (including `Path` input) and family Routines; invalid body surviving restart; diagnostic ranges with tabs, multiline and non-ASCII text; `api.reference` listing families even with zero active implementations; apply during a running call; caller Routine using the stable ID; failed definition not blocking others; CRLF and control-character bodies opened as specified.
-- JavaFX on Windows: native choosers, keyboard navigation and readable controls, large bounded tables, image zoom mapping, table sorting without changing submitted order, disconnect behavior. Verify the per-value recording cap, per-response byte budget (section 5.3) and class-loader lifecycle after repeated reloads.
+## 15. Stage 1 capability coverage
 
-## 15. Stage 1 coverage
-
-| Owner capability | GUI path |
+| Stage 1 capability | Dashboard path |
 |---|---|
-| Discover and call real built-in Operations (system and computational) | Home search and pins, `CallableBrowser`, `InvocationPane`; every registered callable is reachable by name, description, ID, family or type (sections 6, 7.1) |
-| Select a compatible implementation | Family choice in the invocation pane; saved preference on `preferences` page (7.1, 10.1) |
-| Supply inputs and see actual outcomes | `inputShape` editors, result renderers, request errors beside the form (7.1–7.3) |
-| Edit information and configuration | Settings pages, Information page, ordinary tools for retained files (10) |
-| Write Java bodies in a simple editor with accessible callable information | Routine editor, `TextArea`, API reference with copyable lookups (11) |
-| Save, reopen, edit, run directly and from another Routine, run after reload | `routine.save`, `routine.get`, `routine.apply`, `InvocationPane`, stable ID lookup (11) |
-| Inspect all inputs, outputs, nested calls, measurements and effects | `ExecutionInspector` and value viewers (7.3) |
-| Compare executions | Playground tray and comparison (9) |
-| Start execution that continues with the dashboard closed | Detach-only close; `execution.list` on reattach (3, 8, 12) |
-| Use a result retained by one execution in a later one | Explicit retained file; Information page and Routines; no cross-execution binding (10.2) |
-| Receive and answer an interaction | Questions indicator, Home, Activity and `QuestionPane` (7.4) |
-| Detached and reconnected work; core stop and restart | Lifecycle table, historical addressing, restart flow (10.1, 12) |
-| Failures | Section 13 |
+| Discover and invoke real built-in system and computational Operations | Home search/pins, `CallableBrowser`, `InvocationPane` (§§5.2, 6, 7.1–7.2) |
+| Compatible implementation selection and preferences | Per-run selector in `InvocationPane`; persistent family preferences in Configuration (§§7.1, 10) |
+| Editable application/Operation configuration and retained files | `ConfigurationView` (`preference.*`, `config.*`) and Retained information path actions (§10) |
+| Author, save, reopen, edit, activate and run Java Routines (directly and nested) | `RoutineEditor`, `ApiReferencePane`, `routine.list`/`get`/`save`/`reload` (or restart), `InvocationPane` (§11) |
+| Inspect direct and nested inputs, outputs, timings, failures and reported effects | `ResultView`, `ExecutionInspector` with paged call tree and `callId` lookup, `ValueViewers` (§7.3) |
+| Compare executions and measurements | `PlaygroundView` tray and `ComparisonView` (§9) |
+| Detached execution, reconnect, core stop/restart, and correlated owner replies | Detach-on-close shell, `ActivityView`, nonmodal `QuestionPane`, `LifecycleController` (§§7.4, 8, 12) |
 
-## 16. Boundaries and open decisions
+## 16. Scope boundaries
 
-- **Not included:** visual refinement, companion, conversation surface, background or context triggers, cancellation, a workflow designer, benchmarking, generic schema editing, an artifact store, automatic retries or approvals, and any change to accepted Operation contracts.
-- **Reconciled contract refinements** (section 5): `routine.list`, `routine.apply`, `settings.*`, `api.reference`, `core.shutdown`, `catalog.changed`, error `details`, and the specified descriptor, summary and paged/single-call inspection fields are aligned with [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md) and [CALLABLES-TECHNICAL.md](CALLABLES-TECHNICAL.md) on this Plan branch for engineer acceptance; `operation.invoke`, `interaction.*` and `hello` keep their existing shapes.
-- **Implementation constants** to fix and verify: the maximum size of a recorded value and of one inspection batch response (the single-call response budget being at least one call's maximum recorded representation); default and maximum page sizes (initially 50/200 for executions and 200/500 for calls); the five-outcome Home subset.
-- **Descriptor shapes** are produced by each built-in Operation's direct converter and mechanically derived for standalone Routines over the standard convertible types (section 5.2); extending the closed vocabulary requires only a new `kind` and editor.
+- **Owned by the dashboard:** JavaFX window/navigation, `PresentationCatalog` adapters, Java-type-to-form derivation, lossless string controls and offset mapping, local `dashboard.json` pins, session-local Playground comparison tray, and `ApiReferencePane` over the shared callable API module.
+- **Owned by core and Operation contracts (consumed, not redefined):** callable execution and `OperationLookup`, direct JSON converters, `config.*`/`preference.*` validation and storage, Routine compilation/loading/activation semantics, `RuntimeBindings.observe` logging and retention caps, and TCP/JSON framing and security.
+- **Out of scope:** Stage 2 visual polish, companion surface, natural-language command bar, background/context triggers, call cancellation, workflow graph editors, automated benchmark suites, generic configuration schema engines, and artifact stores.

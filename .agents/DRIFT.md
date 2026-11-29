@@ -15,6 +15,7 @@ Observed AI assumptions that caused incorrect decisions or unnecessary complexit
 - **Incorrect composition:** Confused Routine membership with invocation arguments, invented composite categories or assigned generic workflow responsibilities to Routines.
 - **Inference authority:** Treated computational results as commands requiring universal approval or validation instead of ordinary results interpreted by their callers.
 - **Owner distrust:** Imposed security restrictions on owner-chosen code beyond the established execution model.
+- **Frontend-driven core redesign:** Turned a UI design into an authority over application architecture—delegating core contracts to a frontend spec and adding GUI widget schemas, page registries, reference RPCs and revision tracking to the core instead of consuming application-defined interfaces ([PR #51](orchestrator/dashboard-design/INTEGRATION.md)).
 
 ## Documentation and development
 

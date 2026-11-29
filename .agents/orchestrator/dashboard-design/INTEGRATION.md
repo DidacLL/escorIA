@@ -1,43 +1,25 @@
-# Dashboard Plan #51 — integration notes
+# Dashboard Plan #51 — integration and boundary reconciliation
 
-Working note for coordination; not part of the Plan text. Integrated design: `documentation/design/DASHBOARD.md`. Contributions (unchanged, at `8544718`): `.agents/worker/dashboard-design/` — OWNER-EXPERIENCE (#52), INVOCATION-AND-EXPERIMENTATION (#53), CONFIGURATION (#55). Review: #54.
+Working note for coordination; not part of the Plan text. Frontend design: `documentation/design/DASHBOARD.md`. Contributions (unchanged, at `8544718`): `.agents/worker/dashboard-design/` — `OWNER-EXPERIENCE.md` (#52), `INVOCATION-AND-EXPERIMENTATION.md` (#53), `CONFIGURATION.md` (#55). Review: `.agents/maintenance/dashboard-design/REVIEW.md` (#54, `1d2aa13`).
 
-## What was taken
+## Dependency direction
 
-- #52: destinations, Home, pinned actions in a dashboard-local file, Activity state table, nonmodal questions, attachment/detach/stop behaviour, frontend responsibilities.
-- #53: one invocation path, callable browser, draft semantics, run protocol, input mappings, fidelity labels, inspector, Playground tray and comparison rules, renderer mapping, JavaFX component choices.
-- #55: configuration pages and effect, preferences semantics, retained information, Routine editor and its states, diagnostics origins, concrete core exchanges.
+escorIA's functionality, configuration, callable contracts and core IPC are owned by `ARCHITECTURE.md`, `CALLABLES.md`, `APPLICATION.md`, `CALLABLES-TECHNICAL.md`, `APPLICATION-TECHNICAL.md` and `documentation/design/operations/`. Neither technical contract cites or delegates authority to `DASHBOARD.md`. The dashboard consumes those interfaces over IPC and shares only the pure Java callable API types (public request/result `record`s, `enum`s and `OperationCall` family interfaces).
 
-## Conflicts and open points resolved
+## Core contract audit (retained vs removed)
 
-| Point | Resolution |
+| Item | Disposition |
 |---|---|
-| Restart (#55) versus reload for Routine apply | Reload (`routine.apply`); restart only for startup-loaded settings. Reason: restart ends running calls and pending questions; proof P3. |
-| `core.stop` (#52) | `core.shutdown`, the name used by the PR #19 core proof |
-| Descriptor wire fields and direct-input shape (#52/#53/#55) | Core-supplied `name`, `description`, `family`, `inputShape`, `preferred`, `settingsPage` |
-| Optional `implementation` in `operation.invoke` | Unused; the selected registered ID is the implementation |
-| Historical addressing | `(sessionId, executionId)` |
-| Names: pins / preferred / preference | "Pinned actions" (dashboard-local) versus "Implementation preference" (core setting) |
-| `settings.*` generic versus concrete | Concrete typed pages with fixed keys; no schema interpreter |
-| Editor fidelity and diagnostics | Proofs P1, P2: LF normalization rules, body-relative UTF-16 offsets from the core |
-| Ordered tables | `SortedList` or not sortable (P4) |
+| Downward references to `DASHBOARD.md` in `APPLICATION-TECHNICAL.md` / `CALLABLES-TECHNICAL.md` | **Removed.** Core and callable specs are frontend-independent. |
+| 13-kind `inputShape` UI-widget DSL, `settingsPage` links and `preferred` flags on `operation.list` | **Removed from core.** `operation.list` exposes callable facts (`id`, `kind`, optional `name`/`description`, Java `inputType`/`outputType`, optional `family`, `directInputSupported`). The dashboard derives forms locally from shared Java callable API types plus modular frontend `PresentationCatalog` adapters and Raw JSON mode. |
+| `api.reference` RPC and `catalog.changed` event | **Removed from core.** `ApiReferencePane` reads the packaged shared Java callable API module and `operation.list` locally; projections refresh via snapshot queries. |
+| `settings.list` / `pageKey` GUI page registry, `routineRevision` in `RuntimeBindings.observe`, and `savedRevision` / `STALE_REVISION` protocol | **Removed from core.** `RuntimeBindings.observe` and `CALLABLES-TECHNICAL.md` reload-vs-restart latitude remain intact. |
+| `core.shutdown`, `routine.list` / `routine.reload`, `preference.get`/`set`, `config.get`/`save`, `(sessionId, executionId)` + paged/`callId` inspection, standard direct-conversion parity on standalone Routines, and body-relative compiler diagnostic offsets | **Retained as minimal refinements in owning specs** (`APPLICATION-TECHNICAL.md`, `CALLABLES-TECHNICAL.md`): enable existing Stage 1 and Operation capabilities (clean owner stop, reopening non-callable saved Routines, reload activation option, IPC access to family preferences and Operation-defined settings, bounded reachability of all retained nested calls/values across sessions, direct invocation of `Path`/record standalone Routines, and wrapper-adjusted compiler offsets). |
 
-## Not adopted or deferred
+## Review `#54` findings under restored boundaries
 
-- #53's suggestion of frontend-held field mappings for built-in direct shapes: replaced by the core-supplied shape.
-- #55's "do not keep a previous definition across restart": kept for restart, but reload keeps the previous definition.
-- Size constants for recorded values/responses: left to implementation with Windows verification.
-- Owning-contract reconciliation (after `#54` review): shared IPC and callable refinements are reconciled directly in `documentation/design/APPLICATION-TECHNICAL.md` and `documentation/design/CALLABLES-TECHNICAL.md` alongside `DASHBOARD.md` for engineer acceptance on Plan #51.
-
-## Review `#54` evaluation and disposition
-
-Reviewed against `.agents/maintenance/dashboard-design/REVIEW.md` (`1d2aa13`). All four material findings and both IPC clarifications were confirmed against the governing contracts and resolved:
-
-| Finding | Disposition |
-|---|---|
-| **F1** — Unreachable retained calls/values under `callLimit` and batch response cap | Confirmed and resolved in `DASHBOARD.md` §§2 (D6), 5.3, 7.3, 14.2 and `APPLICATION-TECHNICAL.md`: `execution.inspect` exposes `totalRecordedCalls`, `nextCallCursor` paging for retained call records, `deferred:true` when a retained value is omitted from a batch page for response-size reasons (distinct from `fidelity:"partial"` at recording time), and single-call detail lookup via `callId` whose budget covers at least one call's maximum recorded representation. |
-| **F2** — JavaFX CR/control-character loss outside the Routine editor | Confirmed and resolved in `DASHBOARD.md` §§2 (D9), 5.2, 7.1, 7.3, 14.1–14.2, verified by executed proof checks `E1`–`E7` (`DashboardProofs.java` / `evidence.txt`, 28/28 passed): draft models and viewers retain the authoritative `String`; `paste()` interception switches fields containing `CR` or stripped controls into lossless JSON-style Escaped mode; read-only viewers map UTF-16 `TextSpan`/`Judgment` ranges onto CRLF-mapped/Control-Picture display or escaped views; copy and **Use input** read the authoritative string directly. |
-| **F3** — Missing `name` on configured applications; ranked chooser `lead` upper bound; optional stopword lists | Confirmed and resolved in `DASHBOARD.md` §§10.1, 10.2, 14.2: `applications` entries carry both unique non-empty `id` and independent unique non-empty `name`; `choosers` enforce `lead` no larger than score span (`<= 1` lexical, `<= 2` E5); optional per-language stopword files for `text.summarize.extractive` are accessed as ordinary plain-text files via the Information page path workflow. |
-| **F4** — Required-nullable vs omittable shapes, Raw JSON toggle, and `Path`-input standalone Routines | Confirmed and resolved in `DASHBOARD.md` §§2 (D12), 5.2, 7.1, 11, 14.2 and owning technical docs: `inputShape` distinguishes `nullable` (`null` sent, covering `documents.text` `charset:null` and `ProgramRequest` optionals) from `optional` (key omitted); `InvocationPane` provides a **Form \| Raw JSON** switch for every directly invocable callable; standalone Routine `inputShape` derivation covers all standard direct-convertible types (`Path`, `URI`, `Charset`, `BigDecimal`, `Instant`, `Duration`, `byte[]`, enums, optionals, lists/maps and records of these). |
-| **Clarification 1** — `routine.save` active-definition status | Resolved in `DASHBOARD.md` §§5.5, 11 and `APPLICATION-TECHNICAL.md`: `routine.save` returns `{routineId, savedRevision, definition:{state, loadedRevision}}` so saving over an active Routine immediately reports `older` without claiming activation. |
-| **Clarification 2** — `api.reference` wire shape and owning-contract reconciliation | Resolved in `DASHBOARD.md` §5.8 (`generatedImports`, `families` including zero-implementation families, `types`, `utilities`) and reconciled across `APPLICATION-TECHNICAL.md` and `CALLABLES-TECHNICAL.md`. |
+- **F1 (retained call/value reachability):** `execution.inspect` supports bounded call pagination (`cursor`, `limit`) and single-call lookup (`callId`) in `APPLICATION-TECHNICAL.md`; `ExecutionInspector` walks pages and loads full single-call detail on selection.
+- **F2 (JavaFX `TextInputControl` CR/control-character loss):** handled strictly in the JavaFX frontend (`DASHBOARD.md` §§7.1, 7.3, 14.1; verified by `DashboardProofs.java` checks `E1`–`E7`, 28/28 passing) via authoritative model strings, `paste()` interception into JSON-escaped mode, and UTF-16 offset mapping onto CRLF-mapped / Control-Picture display or escaped views.
+- **F3 (configured applications `name`, chooser `lead <= score span`, optional stopword files):** `ConfigurationView` consumes the exact schemas and bounds owned by `computer-interaction.md`, `semantic-selection.md` and `text-transformation.md` via `config.*` and ordinary file paths.
+- **F4 (nullable vs optional inputs, Raw JSON mode, `Path`-input standalone Routines):** `APPLICATION-TECHNICAL.md` applies standard direct conversions uniformly to built-ins and standalone Routines; `InputEditor` maps shared Java types + frontend Operation adapters (including `documents.text` `charset: null` and `Optional` toggles) alongside **Form \| Raw JSON** mode.
+- **IPC clarifications:** `routine.save` preserves `APPLICATION-TECHNICAL.md`'s active-definition status return; `api.reference` is eliminated in favor of the shared Java callable API module.
