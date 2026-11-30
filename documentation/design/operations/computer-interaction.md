@@ -17,7 +17,7 @@ Register the following built-ins explicitly using the existing Operation base cl
 | computer.program.run | ProgramRequest | ProgramResult | ProcessBuilder |
 | computer.clipboard.read | NoInput | ClipboardText | AWT clipboard |
 | computer.clipboard.write | String | ClipboardWriteReceipt | AWT StringSelection |
-| computer.image.read | ImageRequest | BufferedImage | ImageIO |
+| computer.image.read | Path | BufferedImage | ImageIO |
 | computer.screen.capture | ScreenRegion | BufferedImage | AWT Robot |
 | computer.processes.list | NoInput | ProcessSnapshot | ProcessHandle |
 | computer.system.observe | SystemRequest | SystemObservation | JDK management/NIO/AWT |
@@ -96,14 +96,13 @@ Output uses record fields, optional exitCode as number/null, completion as enum 
 ~~~java
 public record ClipboardText(Optional<String> text) {}
 public record ClipboardWriteReceipt(int utf16Length) {}
-public record ImageRequest(Path path) {}
 public record ScreenRegion(int screenIndex, int x, int y, int width,
                            int height) {}
 ~~~
 
 **Clipboard.** In the core's interactive owner session, access Toolkit.getDefaultToolkit().getSystemClipboard(). Read one Transferable and request DataFlavor.stringFlavor. Empty clipboard or unsupported text flavor returns Optional.empty(); present empty text returns Optional.of(""). Clipboard unavailability, contention and failed transfers are exceptions; a flavor disappearing mid-transfer is not silently treated as a successful read. Write with setContents(new StringSelection(input), null); return submitted UTF-16 code-unit count and report clipboard accepted the write. Replaces content; does not paste, preserve other formats, or guarantee another app has not replaced it. Do not monitor, retain history or retry writes automatically. Serialize core's own accesses if necessary; external apps remain concurrent. Do not block JavaFX/IPC reader threads on clipboard access, which may wait for an external owner to supply data ([8]). Read input {} and output {"text":null} or {"text":"..."}, write input string, output {"utf16Length":n}. No extra dependency.
 
-**Supplied image.** computer.image.read takes explicit Path in ImageRequest and returns decoded BufferedImage (first image/frame). Use ImageIO ImageInputStream and ImageReader; initially PNG/JPEG, based on installed readers and recognized format, not extension alone. Reject invalid, unsupported, corrupt or inaccessible images and release the reader/stream. No promise about metadata, original byte identity, animation or arbitrary formats. No automatic copy or retention. Direct input {"path":"C:/Images/page.png"}.
+**Supplied image.** computer.image.read takes a Path and returns decoded BufferedImage (first image/frame). Use ImageIO ImageInputStream and ImageReader; initially PNG/JPEG, based on installed readers and recognized format, not extension alone. Reject invalid, unsupported, corrupt or inaccessible images and release the reader/stream. No promise about metadata, original byte identity, animation or arbitrary formats. No automatic copy or retention. Direct input "C:/Images/page.png".
 
 **Screen region.** Use GraphicsEnvironment.getScreenDevices() at invocation; screenIndex is zero-based current enumeration index. Device's default GraphicsConfiguration bounds define x/y relative to its top-left in Java screen coordinate units, positive width/height within that one screen. Reject invalid index/rectangle crossing edge; no automatic clipping or guessing. Add bounds origin with checked arithmetic; use new Robot(device).createMultiResolutionScreenCapture(rect). Choose native-resolution variant (largest pixel dimensions), not a downscaled preview; if only one variant use it. Coordinate/scaling behavior needs actual Windows validation. Return BufferedImage pixels, converting non-BufferedImage variant into a new raster only if drawing reports complete image availability. Screen index/order/geometry can change, not durable identity. computer.system.observe exposes current geometry. Capture only explicit calls; no continuous capture or hidden screen session. Locked/disconnected desktop, headless environment, permissions, display changes and protected surfaces may prevent capture or yield undefined/blank pixels. Report detectable failure; cannot verify every returned pixel represents accessible content. Robot documents these limitations ([9]). Target unlocked interactive Windows desktop.
 
@@ -153,20 +152,21 @@ Illustrative Routine method bodies using existing typed lookup, imports omitted.
 var catalog = operations().require("computer.apps.discover",
         NoInput.class, ApplicationCatalog.class).call(new NoInput());
 var entries = catalog.entries();
-if (entries.isEmpty()) return Optional.empty();
+if (entries.isEmpty()) return "No applications found";
 var labels = entries.stream()
         .map(e -> e.displayName() + " [" + e.ref().identity() + "]")
         .toList();
 var choice = operations().require("owner.choose",
         OwnerChoiceRequest.class, OwnerChoice.class)
         .call(new OwnerChoiceRequest("Open which application?", labels));
-if (choice.selectedIndex().isEmpty()) return Optional.empty();
-return Optional.of(operations().require("computer.apps.launch",
-        ApplicationRef.class, LaunchReceipt.class)
-        .call(entries.get(choice.selectedIndex().getAsInt()).ref()));
+if (choice.selectedIndex().isEmpty()) return "No selection";
+var selected = entries.get(choice.selectedIndex().getAsInt());
+operations().require("computer.apps.launch",
+        ApplicationRef.class, LaunchReceipt.class).call(selected.ref());
+return "Launch requested for " + selected.displayName();
 ~~~
 
-A computational chooser can replace owner-choice step when integrated contract yields selection corresponding to original alternatives. Map position to original ApplicationRef; never construct Shell identity from generated text. Illustrative outer result Optional<LaunchReceipt>; an installed Routine declares its input and result using the available Java API.
+A computational chooser can replace owner-choice step when integrated contract yields selection corresponding to original alternatives. Map position to original ApplicationRef; never construct Shell identity from generated text. This Routine returns a String describing the outcome; the nested launch call supplies the dispatch receipt.
 
 ~~~java
 var image = operations().require("computer.screen.capture",
@@ -176,8 +176,8 @@ if (!ImageIO.write(image, "png", destination.toFile()))
     throw new IOException("No PNG writer");
 // A subsequent invocation can obtain the same pixel type:
 var savedImage = operations().require("computer.image.read",
-        ImageRequest.class, BufferedImage.class)
-        .call(new ImageRequest(destination));
+        Path.class, BufferedImage.class)
+        .call(destination);
 ~~~
 
 A later Routine can decode the explicitly saved image for recognition; same in-process pixel type as the files/documents group's proposed page-image output. A CLI Routine can pass ProgramResult.stdout().text() to text processing if completion, exit and capture flags satisfy its purpose. A Routine can retain system observations explicitly and compare memory/volume bytes later; no auto-retention or implicit scheduling.

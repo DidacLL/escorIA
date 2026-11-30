@@ -21,7 +21,6 @@ record DiscoverFilesInput(Path root, int maxDepth, int maxEntries) {}
 record DiscoverFilesResult(List<FileInfo> entries,
                            List<FileProblem> problems, boolean limitReached) {}
 record ReadTextInput(Path path, String charset) {}
-record ReadBytesInput(Path path) {}
 record WriteTextInput(Path path, String text, String charset,
                       Collision collision) {}
 record WriteBytesInput(Path path, byte[] bytes, Collision collision) {}
@@ -54,7 +53,7 @@ Each row registers one initial built-in, extending Operation<I,O> with its speci
 | files.discover | DiscoverFilesInput | DiscoverFilesResult | NIO walkFileTree |
 | files.properties | Path | FileInfo | NIO readAttributes |
 | files.read-text | ReadTextInput | String | NIO + CharsetDecoder |
-| files.read-bytes | ReadBytesInput | byte[] | NIO readAllBytes |
+| files.read-bytes | Path | byte[] | NIO readAllBytes |
 | files.write-text | WriteTextInput | Path | NIO + CharsetEncoder |
 | files.write-bytes | WriteBytesInput | Path | NIO write |
 | files.copy | TransferFileInput | Path | Files.copy |
@@ -117,7 +116,7 @@ Use the application's ordinary input conversion for a registered Operation, with
 | files.discover | {"root":"C:\\Notes","maxDepth":2,"maxEntries":1000} | entries with path, kind, size and timestamps; problems and limitReached |
 | files.properties | "C:\\Notes\\index.txt" | FileInfo object |
 | files.read-text | {"path":"C:\\Notes\\index.txt","charset":"UTF-8"} | JSON string |
-| files.read-bytes | {"path":"C:\\Notes\\index.txt"} | RFC 4648 standard Base64 string |
+| files.read-bytes | "C:\\Notes\\index.txt" | byte[] |
 | files.write-text | {"path":"C:\\Notes\\index.txt","text":"Hello","charset":"UTF-8","collision":"FAIL_IF_EXISTS"} | path string |
 | files.write-bytes | {"path":"C:\\Notes\\sample.bin","bytes":"AAEC","collision":"FAIL_IF_EXISTS"} | path string |
 | files.copy / files.move | {"source":"C:\\Notes\\index.txt","destination":"C:\\Notes\\saved.txt","collision":"FAIL_IF_EXISTS"} | destination path string |
