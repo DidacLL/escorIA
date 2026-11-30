@@ -20,8 +20,8 @@ record FileProblem(Path path, String message) {}
 record DiscoverFilesInput(Path root, int maxDepth, int maxEntries) {}
 record DiscoverFilesResult(List<FileInfo> entries,
                            List<FileProblem> problems, boolean limitReached) {}
-record ReadTextInput(Path path, String charset, int maxBytes) {}
-record ReadBytesInput(Path path, int maxBytes) {}
+record ReadTextInput(Path path, String charset) {}
+record ReadBytesInput(Path path) {}
 record WriteTextInput(Path path, String text, String charset,
                       Collision collision) {}
 record WriteBytesInput(Path path, byte[] bytes, Collision collision) {}
@@ -31,10 +31,9 @@ record SourceRef(Path path, Integer pageNumber) {}
 record DocumentPart(SourceRef source, String text) {}
 enum DocumentFormat { PLAIN_TEXT, PDF, DOCX }
 record DocumentTextInput(Path path, DocumentFormat format,
-                         String charset, int maxChars) {}
+                         String charset) {}
 record DocumentTextResult(List<DocumentPart> parts) {}
-record RenderPdfPageInput(Path path, int pageNumber, int dpi,
-                          long maxPixels) {}
+record RenderPdfPageInput(Path path, int pageNumber, int dpi) {}
 record PageImage(SourceRef source, int dpi, BufferedImage image) {}
 record TextVersions(List<String> before, List<String> after) {}
 record LineRange(int startInclusive, int endExclusive) {}
@@ -42,7 +41,7 @@ record LineEdit(LineRange before, LineRange after) {}
 record TextEdits(List<LineEdit> edits) {}
 ~~~
 
-Use non-null values except where explicitly stated: sizeBytes is null for non-regular entries; pageNumber is null for unpaginated sources; charset is null for PDF/DOCX. Lists are immutable snapshots; copy mutable byte arrays on entry/return where needed for value observation. A BufferedImage is the actual raster returned to the caller, treated as read-only by consumers unless deliberately copied. Timestamps are provider-reported basic attributes, including provider fallback values where unsupported; not guaranteed historical facts. The path is not a content version. A retained text part should retain its actual text together with the reference; if validating against later file contents matters, the producing Routine can retain a digest of those contents or of the exact extracted text. File size and timestamp alone do not prove equality.
+Use non-null values except where explicitly stated: sizeBytes is null for non-regular entries; pageNumber is null for unpaginated sources; charset is null for PDF/DOCX. Lists are immutable snapshots. A BufferedImage is the actual raster returned to the caller, treated as read-only by consumers unless deliberately copied. Timestamps are provider-reported basic attributes, including provider fallback values where unsupported; not guaranteed historical facts. The path is not a content version. A retained text part should retain its actual text together with the reference; if validating against later file contents matters, the producing Routine can retain a digest of those contents or of the exact extracted text. File size and timestamp alone do not prove equality.
 
 SourceRef and PageImage are proposals for integration with semantic, transform and recognition workers, not new global requirements. A semantic item may refer to a DocumentPart or use a caller-chosen stable candidate ID mapped to that part. Offsets into extracted text refer to that exact Java String, not to bytes, PDF coordinates or a subsequently read file. For text spans prefer zero-based half-open UTF-16 indices (String.substring semantics); line edits below have their own distinct unit. No universal source hierarchy or automatic retained-data association.
 
@@ -55,7 +54,7 @@ Each row registers one initial built-in, extending Operation<I,O> with its speci
 | files.discover | DiscoverFilesInput | DiscoverFilesResult | NIO walkFileTree |
 | files.properties | Path | FileInfo | NIO readAttributes |
 | files.read-text | ReadTextInput | String | NIO + CharsetDecoder |
-| files.read-bytes | ReadBytesInput | byte[] | NIO bounded stream |
+| files.read-bytes | ReadBytesInput | byte[] | NIO readAllBytes |
 | files.write-text | WriteTextInput | Path | NIO + CharsetEncoder |
 | files.write-bytes | WriteBytesInput | Path | NIO write |
 | files.copy | TransferFileInput | Path | Files.copy |
@@ -78,7 +77,7 @@ Use NOFOLLOW_LINKS for standalone properties and for checking the root. Reject s
 
 ## Ordinary reads, writes and transfers
 
-Read bytes from a regular file through Files.newInputStream and a bounded read (read at most maxBytes + 1, using safe integer arithmetic; reject invalid bounds, fail if the additional byte exists). Do not rely solely on an initial Files.size check: the file may grow. Read text through the same ordinary helper and Charset.forName(charset). A decoder with REPORT for malformed/unmappable input must reject invalid bytes rather than substitute characters. UTF-8 is the initial direct-invocation example, not imposed on every file. Do not remove a BOM or normalize newlines implicitly. No guarantee of a coherent snapshot during concurrent modification. Reads have no intended file mutation, though filesystem access timestamps may change.
+Read bytes from a regular file using Files.readAllBytes. Read text through the same ordinary helper and Charset.forName(charset). A decoder with REPORT for malformed/unmappable input must reject invalid bytes rather than substitute characters. UTF-8 is the initial direct-invocation example, not imposed on every file. Do not remove a BOM or normalize newlines implicitly. No guarantee of a coherent snapshot during concurrent modification. Reads have no intended file mutation, though filesystem access timestamps may change.
 
 For writes, encode the full text first with a strict CharsetEncoder and reuse the ordinary byte-writing helper. The caller supplies the complete destination and collision policy. The parent must already exist; do not make directory trees implicitly. For FAIL_IF_EXISTS use CREATE_NEW; for REPLACE create or truncate a regular file (CREATE, TRUNCATE_EXISTING, WRITE). A successful return is the destination Path; the caller can read it again. No append, automatic format conversion, deletion or universal datastore. A failed write may have partially changed a destination; never claim rollback. Application-owned definitions/settings needing atomic replacement follow the existing application design (temporary sibling and atomic move if supported); this ordinary owner-selected write is not a transactional storage API.
 
@@ -88,16 +87,16 @@ After a successful write/copy/move call reportEffect with the actual operation a
 
 ## Document text
 
-documents.text explicitly selects the format. No autodetection claim. Plain text supports any file actually encoded using the requested charset (e.g. .txt, .md, .csv, .json, .log, .xml as literal text, not structured extraction); require charset. Use a strict streaming decoder, limiting decoded output to maxChars (positive UTF-16 code units); fail when exceeded rather than silently truncate. PDF and DOCX require charset=null. Return one unpaginated DocumentPart for plain text and DOCX, including empty text if appropriate. Close all streams/documents with try-with-resources.
+documents.text explicitly selects the format. No autodetection claim. Plain text supports any file actually encoded using the requested charset (e.g. .txt, .md, .csv, .json, .log, .xml as literal text, not structured extraction); require charset. Use a strict decoder to return the actual text. PDF and DOCX require charset=null. Return one unpaginated DocumentPart for plain text and DOCX, including empty text if appropriate. Close all streams/documents with try-with-resources.
 
-- **PDF:** use org.apache.pdfbox.Loader.loadPDF(File) with PDFBox 3.x, PDFTextStripper and its one-based start/end page selection. Return one DocumentPart per actual page in document order, including blank/image-only pages. Configure sortByPosition=true and LF line/page separators consistently; extraction is approximate reading order, not an exact reproduction of columns, tables, coordinates, styles or glyphs. Set page start/end to the same page, reset the stripper or instantiate a fresh one per page; enforce the total output cap via a counting Writer to writeText, not by building an unlimited string first. No OCR automatically. Password-required PDFs are unsupported initially; if document permissions prohibit extraction, fail explicitly. Invalid/corrupt or unsupported encryption/encoding errors propagate. Text may be absent or imperfect even if parsing succeeds; blank text is only a useful OCR candidate, not proof of no embedded text.
-- **DOCX:** use org.apache.poi.xwpf.usermodel.XWPFDocument and XWPFWordExtractor from poi-ooxml for the extractor's logical text, not Word layout. No page numbers are invented; pages depend on a layout engine. Support ordinary body paragraphs and tables as exposed by the extractor; headers/footers/notes and other special material are only as actually extracted. Do not claim tracked-change semantics or image recognition. Apply maxChars to the extracted String (POI constructs the document/extracted text before this check; see resource limits below). Reject encrypted, invalid or unsupported packages. Keep POI ZIP expansion protections enabled. Do not execute macros or launch Office.
+- **PDF:** use org.apache.pdfbox.Loader.loadPDF(File) with PDFBox 3.x, PDFTextStripper and its one-based start/end page selection. Return one DocumentPart per actual page in document order, including blank/image-only pages. Configure sortByPosition=true and LF line/page separators consistently; extraction is approximate reading order, not an exact reproduction of columns, tables, coordinates, styles or glyphs. Set page start/end to the same page, reset the stripper or instantiate a fresh one per page; extract each page's complete text. No OCR automatically. Password-required PDFs are unsupported initially; if document permissions prohibit extraction, fail explicitly. Invalid/corrupt or unsupported encryption/encoding errors propagate. Text may be absent or imperfect even if parsing succeeds; blank text is only a useful OCR candidate, not proof of no embedded text.
+- **DOCX:** use org.apache.poi.xwpf.usermodel.XWPFDocument and XWPFWordExtractor from poi-ooxml for the extractor's logical text, not Word layout. No page numbers are invented; pages depend on a layout engine. Support ordinary body paragraphs and tables as exposed by the extractor; headers/footers/notes and other special material are only as actually extracted. Do not claim tracked-change semantics or image recognition. Reject encrypted, invalid or unsupported packages. Keep POI ZIP expansion protections enabled. Do not execute macros or launch Office.
 
 No initial parsing for legacy .doc, .xlsx, .pptx, .odt, HTML as structured markup, or email/container formats. No automatic conversion through a locally installed office suite. Additional formats can be added when concrete use warrants them. The dispatcher is ordinary Java inside the Operation, not an extension framework.
 
 ## Document page images
 
-documents.render-pdf-page supports PDF only. pageNumber is one-based (1..PDDocument.getNumberOfPages), dpi is a positive integer; a practical explicit starting value is 150 or 200, with 300 for small text when resources permit. maxPixels is a positive caller limit. Use PDFBox PDFRenderer.renderImageWithDPI(pageNumber - 1, dpi, ImageType.RGB); honor effective crop box and rotation. Estimate dimensions using the renderer's points-to-pixels conversion, conservatively round up, account for rotation, check dimension and pixel-product overflow and reject above maxPixels before rendering. Check actual raster dimensions too. The cap bounds requested raster size, not all PDFBox internals. Respect applicable document permissions, reject password-required input, propagate rendering failures (including unsupported image codecs). Return the actual BufferedImage and the source path/page/dpi, not merely a filename or the original embedded image. A whole page raster includes vector text, drawn objects and rendered image content. Only one page at a time; no requirement to keep all pages in memory or write temporary PNGs for in-process calls. Do not render DOCX pages using POI; it is not a layout engine.
+documents.render-pdf-page supports PDF only. pageNumber is one-based (1..PDDocument.getNumberOfPages), dpi is a positive integer; a practical explicit starting value is 150 or 200, with 300 for small text when resources permit. Use PDFBox PDFRenderer.renderImageWithDPI(pageNumber - 1, dpi, ImageType.RGB); honor effective crop box and rotation. Validate the requested page and DPI and propagate renderer failures, including dimensions the library cannot represent. Respect applicable document permissions, reject password-required input, propagate rendering failures (including unsupported image codecs). Return the actual BufferedImage and the source path/page/dpi, not merely a filename or the original embedded image. A whole page raster includes vector text, drawn objects and rendered image content. Only one page at a time; no requirement to keep all pages in memory or write temporary PNGs for in-process calls. Do not render DOCX pages using POI; it is not a layout engine.
 
 Recognition integration: propose accepting BufferedImage (or a small request record carrying it and recognition settings) for the in-process OCR callable. Source association can be preserved by the calling Routine via PageImage.source; if OCR returns spans, distinguish their coordinates from textual UTF-16 offsets. For an OCR implementation requiring a file or encoded bytes, use ImageIO PNG in its adapter (a private temporary file when required by an external executable, cleaned up after use). No new conversion Operation is necessary. Computer acquisition can return the same raster type if it fits that group's contract. If a recognizer instead accepts an image path only, coordinate the explicit conversion using ordinary Java; do not force a global image store.
 
@@ -109,24 +108,24 @@ Use java-diff-utils DiffUtils.diff(before, after, new MyersDiff<>()) with exact 
 
 Example: before=["A","B","C","D"], after=["A","X","C","D","E"] yields before[1,2)/after[1,2) and before[4,4)/after[4,5). An insertion at start is before[0,0)/after[0,1). A retained per-line result for unchanged C may be reused at its corresponding new index only if its computation did not depend on changed context; this Operation supplies alignment, not an invalidation policy. Store the old input alongside prior computation, and compute a fresh result for changed or context-dependent material.
 
-## Direct invocation and inspection
+## Direct invocation
 
-The application already converts arguments.input for a registered Operation. Use JSON field names matching the records, with the following explicit conversions; no arbitrary class selection by frontend. Use absolute local path strings as the Path representation and ISO-8601 Instant strings. A standalone Path input is a JSON string, not an object. Enums use exact names. Lists are arrays, ranges are objects, null has the limited meanings above. Examples of arguments.input (Windows JSON escaping):
+Use the application's ordinary input conversion for a registered Operation, with JSON field names matching the records. Use absolute local path strings as the Path representation and ISO-8601 Instant strings. A standalone Path input is a JSON string, not an object. Enums use exact names. Lists are arrays, ranges are objects, null has the limited meanings above. Examples of arguments.input (Windows JSON escaping):
 
 | Operation | Input | Result representation |
 |---|---|---|
 | files.discover | {"root":"C:\\Notes","maxDepth":2,"maxEntries":1000} | entries with path, kind, size and timestamps; problems and limitReached |
 | files.properties | "C:\\Notes\\index.txt" | FileInfo object |
-| files.read-text | {"path":"C:\\Notes\\index.txt","charset":"UTF-8","maxBytes":1048576} | JSON string |
-| files.read-bytes | {"path":"C:\\Notes\\index.txt","maxBytes":1048576} | RFC 4648 standard Base64 string |
+| files.read-text | {"path":"C:\\Notes\\index.txt","charset":"UTF-8"} | JSON string |
+| files.read-bytes | {"path":"C:\\Notes\\index.txt"} | RFC 4648 standard Base64 string |
 | files.write-text | {"path":"C:\\Notes\\index.txt","text":"Hello","charset":"UTF-8","collision":"FAIL_IF_EXISTS"} | path string |
 | files.write-bytes | {"path":"C:\\Notes\\sample.bin","bytes":"AAEC","collision":"FAIL_IF_EXISTS"} | path string |
 | files.copy / files.move | {"source":"C:\\Notes\\index.txt","destination":"C:\\Notes\\saved.txt","collision":"FAIL_IF_EXISTS"} | destination path string |
-| documents.text | {"path":"C:\\Notes\\sample.pdf","format":"PDF","charset":null,"maxChars":1000000} | {"parts":[{"source":{"path":"C:\\Notes\\sample.pdf","pageNumber":1},"text":"..."}]} |
-| documents.render-pdf-page | {"path":"C:\\Notes\\sample.pdf","pageNumber":1,"dpi":200,"maxPixels":10000000} | source, dpi, width/height and PNG Base64 raster when within representation limits |
+| documents.text | {"path":"C:\\Notes\\sample.pdf","format":"PDF","charset":null} | {"parts":[{"source":{"path":"C:\\Notes\\sample.pdf","pageNumber":1},"text":"..."}]} |
+| documents.render-pdf-page | {"path":"C:\\Notes\\sample.pdf","pageNumber":1,"dpi":200} | PageImage with source, DPI and actual raster |
 | text.line-edits.myers | {"before":["a","b"],"after":["a","c"]} | {"edits":[{"before":{"startInclusive":1,"endExclusive":2},"after":{"startInclusive":1,"endExclusive":2}}]} |
 
-Result display is inspection through the application protocol, not a second invocation mechanism. For a raster too large for IPC/log representation, show the actual dimensions/source/dpi plus a bounded PNG preview labelled downscaled/partial; do not claim the preview is the returned raster. For oversized text, bytes or result collections, use an explicitly labelled partial representation with actual length/count and available prefix if transport/observation limits require it. Never silently truncate the Java outcome. Reject unsupported/oversized incoming JSON before invocation according to the existing IPC checks. A direct invocation needing a complete image or long output retained for a later call can use a Routine to save it explicitly; no automatic object handle, artifact registry or binary IPC protocol. Snapshot observed representations before later mutation. Report file effects separately from outcomes.
+Use the common call logs and suitable presentation of the actual Java values, including the returned raster, bytes and complete text. Direct inputs need not share the representation used in inspection. Report file effects separately from outcomes.
 
 ## Implementation resources and evidence
 
@@ -139,7 +138,7 @@ Result display is inspection through the application protocol, not a second invo
 
 Version references are concrete implementation candidates, not a dependency lock or a claim of latest secure versions. At implementation pin supported patched releases, check the resolved transitive dependencies, their licenses/notices and packaging with Java 25 and the compiler classpath; the libraries must run offline after installation. No GPU or model required. Common functionality is OS-independent; the initial verification target is Windows. Network-mounted paths require their actual OS availability and permissions. PDF rendering also depends on font/codec availability; missing fonts can change appearance. Do not promise identical raster output across OSs.
 
-All settings needed by the initial Operations are ordinary request fields (depth, entry count, charset, collision, output limits, page, DPI), editable in a Routine or direct input. No additional settings system. For resource-constrained machines, use per-call bounds and process pages sequentially; disk-backed PDFBox stream caching (see FAQ) is appropriate for larger documents when needed. A 200 dpi A4 raster is roughly 1654 x 2339 = 3.9 million pixels, about 15 MiB for a four-byte-per-pixel backing buffer alone; decoded images, parser data, copies and PNG encoding add memory. A 300 dpi raster is roughly 8.7 million pixels / 33 MiB backing buffer. These are arithmetic estimates, not measured process memory. DOCX may expand substantially in memory before output checking; measure ordinary and adversarially large packages and retain ZIP protections. Myers diff can require substantial CPU and memory for highly dissimilar large inputs; its cost is input dependent, not guaranteed linear. At implementation test representative sizes and choose practical input/resource limits where measured need warrants them; the existing execution model handles concurrent calls, not unlimited concurrent large parses. No performance guarantee or minimum machine specification.
+All settings needed by the initial Operations are ordinary request fields (depth, entry count, charset, collision, page, DPI), editable in a Routine or direct input. No additional settings system. For resource-constrained machines, process pages sequentially; disk-backed PDFBox stream caching (see FAQ) is appropriate for larger documents when needed. A 200 dpi A4 raster is roughly 1654 x 2339 = 3.9 million pixels, about 15 MiB for a four-byte-per-pixel backing buffer alone; decoded images, parser data, copies and PNG encoding add memory. A 300 dpi raster is roughly 8.7 million pixels / 33 MiB backing buffer. These are arithmetic estimates, not measured process memory. DOCX may expand substantially in memory; measure representative packages and retain the library's ZIP protections. Myers diff can require substantial CPU and memory for highly dissimilar large inputs; its cost is input dependent, not guaranteed linear. At implementation test representative sizes and memory use, including concurrent ordinary work. No performance guarantee or minimum machine specification.
 
 ## Representative compositions and retained information
 
@@ -154,13 +153,13 @@ Example Routine body fragment (input.path() is an absolute PDF Path; usual impor
 var text = operations().require("documents.text",
         DocumentTextInput.class, DocumentTextResult.class)
         .call(new DocumentTextInput(input.path(), DocumentFormat.PDF,
-                null, 1_000_000));
+                null));
 for (var part : text.parts()) {
     if (part.text().isBlank()) {
         var page = operations().require("documents.render-pdf-page",
                 RenderPdfPageInput.class, PageImage.class)
                 .call(new RenderPdfPageInput(part.source().path(),
-                        part.source().pageNumber(), 200, 10_000_000L));
+                        part.source().pageNumber(), 200));
         // page.image() is the actual BufferedImage for a recognition call;
         // the recognition interface and ID are subject to integration.
     }
@@ -176,19 +175,19 @@ Use disposable fixture directories and files, actual Windows Java 25, and the pa
 | Area | Concrete cases and expected evidence |
 |---|---|
 | Discovery/properties | Directory tree with spaces, Unicode and hidden files, empty file, depth 1 vs 2, entry cap, missing root, inaccessible child, symlink and Windows junction (where creation permitted), actual timestamps and file size. Compare returned Paths against fixture; verify no symlink descent and record junction behavior. Verify successful empty listing versus access failure. |
-| Read/write | UTF-8 accented and non-Latin text, explicit alternate charset, malformed byte sequence and unmappable character; exact round trip including CRLF/BOM; zero bytes; over-limit and exact-limit read; binary 00/FF; collision refusal leaves existing file intact; replacement, absent parent, locked/read-only target; check effect records and propagation. |
+| Read/write | UTF-8 accented and non-Latin text, explicit alternate charset, malformed byte sequence and unmappable character; exact round trip including CRLF/BOM; zero bytes; binary 00/FF; collision refusal leaves existing file intact; replacement, absent parent, locked/read-only target; check effect records and propagation. |
 | Copy/move | Exact content after copy, original remains; rename/move source disappears on success; destination collision and replacement, same-file aliases, final symlink rejection, unavailable destination and cross-volume fixture if available; check observed effects and uncertain failure rather than assume rollback. |
-| Documents | Generated two-page PDF with known text on page 1 and image-only page 2; retain both page identities and empty second text; rotated page and columns as extraction-quality fixtures; malformed/password-required PDF; DOCX with Unicode paragraphs and table text, unpaginated source; unsupported format and output cap; no external Office install. |
-| Rendering and OCR | Render PDF page 2 at 150 and 300 dpi, check expected dimensions within renderer rounding, crop/rotation and recognizable pixels; invalid page/over-budget request fails; pass image directly to OCR and verify same source association after recognition. Include scanned PDF with common compression codecs and record any unsupported decoding. |
+| Documents | Generated two-page PDF with known text on page 1 and image-only page 2; retain both page identities and empty second text; rotated page and columns as extraction-quality fixtures; malformed/password-required PDF; DOCX with Unicode paragraphs and table text, unpaginated source; unsupported format; no external Office install. |
+| Rendering and OCR | Render PDF page 2 at 150 and 300 dpi, check expected dimensions within renderer rounding, crop/rotation and recognizable pixels; invalid page/DPI fails; pass image directly to OCR and verify same source association after recognition. Include scanned PDF with common compression codecs and record any unsupported decoding. |
 | Line edits | Identical, empty-to-nonempty, nonempty-to-empty, start/end insertion/deletion, replacement, repeated lines, blank and Unicode lines, alternating/disjoint edits. Assert range bounds, unchanged gap equality, exact reconstruction, and minimal edit cost on small cases using an independent dynamic-programming oracle. Compare String.lines behavior with CR/LF/CRLF and terminal newline. Measure larger near-identical and dissimilar inputs. |
 | Integration | Invoke every ID from dashboard-compatible JSON, reject malformed path/charset/enum/Base64, inspect real result and errors; invoke from a Routine and inspect nested calls and effects. Persist chosen result, restart and read it again. Package with dependencies and invoke on CPU-only Windows without Office/model downloads. Measure wall time and heap/working set for representative PDF/DOCX/raster/diff inputs, including concurrent ordinary work. |
 
-The Windows proof covers junction traversal and PDF-to-OCR raster compatibility. File effects under locks or concurrent changes, document format coverage and installed resource limits remain implementation checks.
+The Windows proof covers junction traversal and PDF-to-OCR raster compatibility. File effects under locks or concurrent changes, document format coverage and installed resource use remain implementation checks.
 
 ## Integration decisions to reconcile
 
 - Path, nullable one-based page and exact extracted text as the provisional source association; semantic/retrieval and transformation contracts must preserve actual source identity or caller-owned mapping, not adopt a universal storage scheme.
-- BufferedImage as in-process raster proposal for recognition and computer acquisition; explicit conversion if their selected implementation needs encoded bytes or a file. Agree direct input and inspection representations across groups; no mandatory shared file-backed image handle.
+- BufferedImage as in-process raster proposal for recognition and computer acquisition; explicit conversion if their selected implementation needs encoded bytes or a file. Use ordinary input acquisition and inspection of actual images.
 - Half-open UTF-16 text spans versus half-open line-index edit ranges and pixel coordinates: do not conflate.
-- File transfer Path results and application-open Path input, and JSON conversions for Path/Instant/byte[]/raster. Integrate with existing callable descriptors and observation; no changes to common architecture assumed.
-- Dependency versions, supported formats, Windows junction behavior and resource limits need implementation verification. No other group or Plan acceptance is implied by this proposal.
+- File transfer Path results and application-open Path input, and JSON conversions for Path/Instant/byte[]/raster. Use the common callable API and logs.
+- Dependency versions, supported formats, Windows junction behavior and resource use need implementation verification. No other group or Plan acceptance is implied by this proposal.
