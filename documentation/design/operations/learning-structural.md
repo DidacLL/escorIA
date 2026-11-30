@@ -186,15 +186,18 @@ Illustrative bodies using the proposed typed contracts; local variables such as 
 var model = operations().require("classify.nb.fit",
         FitNbRequest.class, NbModel.class).call(new FitNbRequest(examples));
 return model;
+~~~
 
-// Later call after reading/parsing that saved artifact:
+A separate Routine body, after reading/parsing that saved model:
+
+~~~java
 var inferred = operations().require("classify.nb.fitted",
         ClassifyNbRequest.class, Classification.class)
         .call(new ClassifyNbRequest(newText, model));
 return inferred; // caller can read label() and map it to an existing label
 ~~~
 
-The example returns Classification as the Routine's result type. To compare raw approaches use operations().require("classify.examples.nearest",ClassifyExamples.class).call(request) and the same request with classify.examples.nb; both return Classification. No unchecked generic class token.
+The first Routine returns NbModel; the second returns Classification. To compare raw approaches use operations().require("classify.examples.nearest",ClassifyExamples.class).call(request) and the same request with classify.examples.nb; both return Classification. No unchecked generic class token.
 
 ~~~java
 var state = operations().require("estimate.mean.update",
