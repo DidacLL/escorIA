@@ -6,7 +6,7 @@ Quick reference for [PRODUCT.md](PRODUCT.md). See [ARCHITECTURE.md](ARCHITECTURE
 
 | Dimension | Definition |
 |---|---|
-| Product | Open-source personal assistant on the owner’s computer. |
+| Product | Open-source, experimental personal assistant for a single owner's computer. |
 | Machine target | Commodity personal computers, including resource-constrained and CPU-only machines. Dedicated GPU availability is optional. |
 | User target | Any owner, from non-technical users to engineers. |
 | AI-native | Compose specific computational contributions with ordinary software, existing tools and retained information. |
@@ -18,7 +18,7 @@ Quick reference for [PRODUCT.md](PRODUCT.md). See [ARCHITECTURE.md](ARCHITECTURE
 | Concept | Definition |
 |---|---|
 | Operation | Callable functionality exposed by escorIA. An OS facility can be exposed as an Operation or used by one. Operations can also use owner files, retained information, installed applications and scripts. |
-| Routine | An Operation composed of Operations, including other Routines. Owner-authored, saved, editable, directly callable and reusable in further Routines. |
+| Routine | An Operation composed of Operations, including other Routines. Owner-authored in Java, saved, editable and callable like other Operations. |
 | Direct action | Run a chosen built-in Operation or saved Routine with the applicable inputs. |
 
 ## Owner experience
@@ -31,7 +31,7 @@ Quick reference for [PRODUCT.md](PRODUCT.md). See [ARCHITECTURE.md](ARCHITECTURE
 | Normal use | Normal operation is autonomous. Owner input is needed only when particular functionality requires an answer. |
 | Owner input | Ask when the work genuinely needs input. Early interactions can establish reusable information and preferences so later activity needs fewer questions. Prompting is not the default response to an inadequate design. |
 | Conversation | Conversational expression and interpretation of executable requests are distinct capabilities. |
-| Dashboard | Discover, run and inspect Operations; author, save, reopen, edit, run and inspect Routines. Examine actual inputs, outputs, effects and execution measurements. |
+| Dashboard | Discover, run and inspect Operations; author, save, reopen, edit, run and inspect Routines. Examine actual inputs, outputs, reported effects and execution measurements. |
 | Reuse | A Routine built in the dashboard can be selected for the companion or used as a constituent of another Routine. |
 
 ## Work over time
