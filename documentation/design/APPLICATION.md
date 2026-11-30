@@ -43,7 +43,7 @@ flowchart LR
     execution <-->|"Implementations use facilities as needed"| resources
 ```
 
-The diagram shows the paths available over a frontend connection. Each client uses the paths relevant to its surface. The dashboard exposes Routine authoring and execution inspection as well as direct invocation. A companion can expose selected everyday functionality and its outcomes. A frontend can relay replies to interactions presented through it. The core executes built-in Operations and installed Routines, including nested calls, and supplies the resulting information for inspection.
+The diagram shows the application relationships. Each client uses the paths relevant to its surface. The dashboard exposes Routine authoring and execution inspection as well as direct invocation. A companion can expose selected everyday functionality and its outcomes. A frontend can relay replies to interactions presented through it. The core executes built-in Operations and installed Routines, including nested calls, and supplies the resulting information for inspection. Frontends exchange invocation inputs and presented results with the core; in-process calls use native Java values.
 
 Shared behavior keeps its meaning across operating systems. Platform-specific implementation code belongs at the point where an OS facility is used. An Operation may use a system API, file, installed program or script directly.
 
@@ -68,7 +68,7 @@ sequenceDiagram
 
 ## Owner interaction
 
-An Operation that needs owner input presents its request through the channel used by its implementation. A frontend can present a request and relay the reply to the core. A native notification can serve as a channel when it supports the needed interaction. The answer returns to the call that requested it. Other work can continue while that call is waiting.
+An Operation that needs owner input presents its request through the channel used by its implementation. The Stage 1 dashboard presents requests and relays replies to the core. Other frontends or suitable native notifications can serve the same purpose. The answer returns to the call that requested it. Other work can continue while that call is waiting.
 
 ```mermaid
 sequenceDiagram
