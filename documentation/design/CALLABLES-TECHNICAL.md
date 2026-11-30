@@ -77,7 +77,7 @@ Direct invocation resolves the same callable, constructs its declared Java argum
 
 ## Routine authoring and saved source
 
-The owner edits the raw Java body of `execute`. Choose an existing family or standalone input/output types from the shipped callable API and Java types supported for direct invocation. Family selection supplies its signature. The application supplies the class declaration, imports, constructor, annotation and method signature. For example, a Routine implementing the existing chooser family could have this entire editable body:
+The owner edits the raw Java body of `execute`. Choose an existing family or standalone input/output classes from the Java API available to the owner. Family selection supplies its signature. The application supplies the class declaration, imports, constructor, annotation and method signature. For example, a Routine implementing the existing chooser family could have this entire editable body:
 
 ~~~java
 return operations().require("choose.alias", ChooseText.class).call(input);
@@ -102,7 +102,7 @@ public final class Routine_42
 
 The owner can call another installed Routine through its ID and family or input/result classes, use variables, branches, loops, ordinary Java helpers and available libraries, and read/write files. Generated source supplies common Java and shipped API imports; fully qualified names are usable from the body. The owner writes code under their existing OS permissions.
 
-Keep one ordinary saved definition per Routine in the user's application data: its ID, display name, declaration and verbatim body. An ordinary JSON file is sufficient. The declaration holds the family or standalone input and output class names, not a new type definition. Generated Java source and compiled classes are artifacts. Saving changes the definition on disk, not the loaded instance. Direct invocation of a Routine uses the existing family or declared type's input handling; it does not require the owner to author a codec, descriptor or presentation component. Java values used internally in a body are not limited to those used by direct input handling.
+Keep one ordinary saved definition per Routine in the user's application data: its ID, display name, declaration and verbatim body. The declaration holds the family or standalone input and output class names, not a new type definition. Generated Java source and compiled classes are artifacts. Saving changes the definition on disk, not the loaded instance. The application provides direct invocation of installed Routines using the input handling for their family or declared types; the owner does not author a codec, descriptor or presentation component. Java values used internally in a body are not limited to those used by direct input handling.
 
 ## Compilation, loading and edits
 
