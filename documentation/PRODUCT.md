@@ -2,7 +2,7 @@
 
 ### Product
 
-escorIA is an open-source, AI-native personal companion for the owner’s computer. It provides direct access to useful functionality, lets the owner assemble new behaviour from functionality the application already exposes, and supports work that can continue between interactions. Built-in Operations can use the owner’s files, retained information, OS facilities, installed applications and scripts. A **Routine is an Operation composed of Operations**, including other Routines.
+escorIA is an open-source, experimental AI-native personal companion for a single owner's computer. It provides direct access to useful functionality, lets the owner compose new behaviour using Java and the functionality the application already exposes, and supports work that can continue between interactions. Built-in Operations can use the owner’s files, retained information, OS facilities, installed applications and scripts. A **Routine is an Operation composed of Operations**, including other Routines.
 
 **AI-native means combining specific AI contributions with ordinary software, existing tools and retained information.** Ordinary software can retrieve relevant information, narrow the alternatives, use existing tools, retain results, and combine several contributions. An AI technique can then perform the specific work it is suited to, such as comparing, choosing, extracting, judging against a criterion, or reformulating. A complete escorIA installation can run without any LLM.
 
@@ -18,7 +18,7 @@ Relevant information from the owner’s environment, earlier results and owner c
 
 ### Control and experimentation
 
-The **companion** presents selected everyday functionality and its outcomes. The **dashboard** lets the owner discover, run and inspect Operations, and author, save, reopen, edit, run and inspect Routines. It also exposes the actual inputs, outputs, effects and execution measurements needed for experimentation. The two surfaces use the same application without necessarily exposing the same functionality. A Routine created in the dashboard can become a selected companion action or a constituent of another Routine. Expressive or playful presentation is secondary and belongs to Stage 2.
+The **companion** presents selected everyday functionality and its outcomes. The **dashboard** lets the owner discover, run and inspect Operations, and author, save, reopen, edit, run and inspect Routines. It also exposes the actual inputs, outputs, reported effects and execution measurements needed for experimentation. The two surfaces use the same application without necessarily exposing the same functionality. A Routine created in the dashboard can become a selected companion action or a constituent of another Routine. Expressive or playful presentation is secondary and belongs to Stage 2.
 
 The owner is the authority over the application, its information, its behaviour and the resources it uses. The design treats experimentation, mistakes and personal ways of organising information as normal use. The owner can select an available computational implementation or express a preference and let the application choose.
 

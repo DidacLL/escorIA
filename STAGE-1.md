@@ -2,12 +2,12 @@
 
 ## Completion
 
-Stage 1 delivers the working, extensible baseline of the application with a sufficiently versatile initial repertoire of Operations to begin Stage 2 development and experimentation directly. Adding further Operations should be straightforward, using the common callable contracts and appropriate modular implementations. The resident core and a functional advanced dashboard run together on Windows, the first required implementation and verification platform.
+Stage 1 delivers the working, extensible baseline of the application with a sufficiently versatile initial repertoire of Operations to begin Stage 2 development and experimentation directly. Adding built-in Operations through ordinary product development should be straightforward, using the common callable contracts and appropriate modular implementations. The resident core and a functional advanced dashboard run together on Windows, the first required implementation and verification platform.
 
 From the dashboard, the owner can:
 
 - Discover and call real built-in Operations. These include Operations using actual system functionality and Operations supplying real computational contributions, selected for their complementary experimental value.
-- Write Java execution-method bodies in a simple text editor, using accessible information about available Operations; save, reopen and edit the code. Run the saved Routine directly and from another Routine. Run the edited definition after any required reload or restart.
+- Create, save, reopen and edit Routines by writing the Java execution-method body in a simple text editor, with accessible callable information. Run installed Routines directly and from other Routines. Run an edited definition after any required reload or restart.
 - Inspect all actual Operation inputs and outputs, including calls within Routines, along with execution measurements and effects reported by Operations.
 - Start execution that continues with the dashboard closed, and use a result retained by one execution in a later execution.
 - Receive and answer an interaction when the work needs one. The answer reaches the originating functionality while unrelated work can continue.
