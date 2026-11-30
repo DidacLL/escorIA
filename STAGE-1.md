@@ -2,7 +2,7 @@
 
 ## Completion
 
-Stage 1 delivers the working, extensible baseline of the application with a sufficiently versatile initial repertoire of Operations to begin Stage 2 development and experimentation directly. Adding further Operations should be straightforward, using the common callable contracts and appropriate modular implementations. The resident core and a functional advanced dashboard run together on Windows, the first required implementation and verification platform.
+Stage 1 delivers the working, extensible baseline of the application with a sufficiently versatile initial repertoire of Operations to begin Stage 2 development and experimentation directly. Adding built-in Operations, callable contracts and families through ordinary product development should be straightforward. Owner authoring uses existing callable contracts and Java code. The resident core and a functional advanced dashboard run together on Windows, the first required implementation and verification platform.
 
 From the dashboard, the owner can:
 

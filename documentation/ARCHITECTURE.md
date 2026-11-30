@@ -70,7 +70,7 @@ When a Routine needs owner input, its editable code calls an Operation to reques
 
 Retained information is ordinary application or owner-managed data. Files can remain ordinary files. A producer and consumer use representations appropriate to their functionality. A later Operation can use relevant data without reconstructing an earlier conversation or computation. The datastore format and technology are implementation choices, not a universal data contract. Reattaching to a running core and restarting a stopped core are different cases. Recovery of interrupted execution is a distinct design question.
 
-**All actual Operation inputs and outputs are inspectable**, including calls inside a Routine. Ordinary logs shown in the dashboard may provide this, together with execution measurements and effects reported by Operations. escorIA does not inspect arbitrary owner-authored code or infer its side effects. Routine authors may log additional values.
+**All actual Operation inputs and outputs are inspectable**, including calls inside a Routine. Ordinary logs shown in the dashboard may provide this, together with execution measurements and effects reported by Operations. Inspecting a value does not require reconstructing it or making it available for another call. escorIA does not inspect arbitrary owner-authored code or infer its side effects. Routine authors may log additional values.
 
 ### Computation and resource availability
 

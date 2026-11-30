@@ -31,7 +31,7 @@ Quick reference for [PRODUCT.md](PRODUCT.md). See [ARCHITECTURE.md](ARCHITECTURE
 | Normal use | Normal operation is autonomous. Owner input is needed only when particular functionality requires an answer. |
 | Owner input | Ask when the work genuinely needs input. Early interactions can establish reusable information and preferences so later activity needs fewer questions. Prompting is not the default response to an inadequate design. |
 | Conversation | Conversational expression and interpretation of executable requests are distinct capabilities. |
-| Dashboard | Discover, run and inspect Operations; author, save, reopen, edit, run and inspect Routines. Examine actual inputs, outputs, effects and execution measurements. |
+| Dashboard | Discover, run and inspect Operations; author, save, reopen, edit, run and inspect Routines. Examine actual inputs, outputs, reported effects and execution measurements. |
 | Reuse | A Routine built in the dashboard can be selected for the companion or used as a constituent of another Routine. |
 
 ## Work over time

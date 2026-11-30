@@ -54,6 +54,6 @@ A reference to an implementation that has been removed can no longer resolve. An
 
 ## Routine authoring and caller responsibilities
 
-The dashboard supplies the surrounding class structure. The owner edits the execution-method body in the host language. The body can call Operation references and use ordinary host-language functions, methods, and libraries available in its scope. Internal helpers and standard-library functions need not be Operations.
+Built-in Operations, new callable contracts and families are added through ordinary product development. The owner creates and edits Routines using the existing callable API. The dashboard supplies the surrounding class structure; the owner edits the Java execution-method body. The body can call Operation references and use ordinary host-language functions, methods, and libraries available in its scope. Internal helpers and standard-library functions need not be Operations. Routine inputs and results are ordinary Java values; they do not have to support conversion for direct frontend invocation. A Java-only input can be supplied by another Routine.
 
 The Routine author decides how to produce its callable outcome, respecting a family contract when the Routine satisfies one. A `Choose` Routine can call another chooser and ask the owner for a choice when its own logic calls for it. The outer caller uses the same `Choose` contract throughout and decides how to use the returned outcome. Retained information and internal effects are not automatically part of that returned outcome.
