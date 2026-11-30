@@ -2,11 +2,11 @@
 
 ## Operations, families and Routines
 
-An **Operation** is callable functionality available to Routines and, when its inputs can be supplied by a frontend, for direct invocation. Each Operation defines the inputs and outcomes its caller needs. An Operation can have its own callable contract without implementing an **Operation family**.
+An **Operation** is callable functionality that escorIA exposes for direct invocation or selection as a reference in a Routine. Each Operation defines the inputs and outcomes its caller needs. An Operation can have its own callable contract without implementing an **Operation family**.
 
 A **family** defines a shared functional contribution: the applicable inputs and the form and meaning of outcomes. Compatible Operations can satisfy the same family contract using different implementations. Matching signatures alone do not establish that two Operations provide the same contribution. Families may be expressed through host-language interfaces or abstract classes where appropriate; conformance is not mandatory for every Operation.
 
-A **Routine** is an Operation whose execution-method body composes Operations, including other Routines. It can satisfy a family contract just as a built-in Operation can, or have its own contract. Once installed, it is callable like a built-in Operation.
+A **Routine** is an Operation whose execution-method body composes Operations, including other Routines. It can satisfy a family contract just as a built-in Operation can, or have its own contract. Once installed, it is callable like a built-in Operation, directly or from another Routine.
 
 ```mermaid
 classDiagram
@@ -38,7 +38,7 @@ classDiagram
     ChooserRoutine ..> AskForChoice : calls when needed
 ```
 
-The diagram shows logical relationships. The standalone Operation illustrates that family conformance is optional. The [technical callable design](CALLABLES-TECHNICAL.md) and [Operation specifications](operations/README.md) define the Java declarations used by the application.
+The diagram shows logical roles and callable relationships, not mandatory inheritance or interface declarations. The standalone Operation illustrates that family conformance is optional. The [technical callable design](CALLABLES-TECHNICAL.md) and [Operation specifications](operations/README.md) define the Java declarations used by the application.
 
 ## Family contracts and interchangeability
 
