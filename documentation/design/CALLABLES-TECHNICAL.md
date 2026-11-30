@@ -7,6 +7,8 @@ This document realizes [CALLABLES.md](CALLABLES.md) using Java 25 / OpenJDK HotS
 An Operation accepts and returns ordinary typed Java values. A Routine specializes Operation; an optional family interface defines an interchangeable functional contract, not merely a matching signature.
 
 ~~~java
+public record NoInput() {}
+
 public interface OperationCall<I, O> {
     O call(I input) throws Exception;
 }

@@ -2,13 +2,13 @@
 
 The Windows proof confirmed PDFBox raster handoff to OCR and showed why the Windows discovery adapter needs a reparse-point check. [Windows proof](../../../.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
 
-Scope: [initial repertoire](../INITIAL-REPERTOIRE.md), issue [#39](https://github.com/DidacLL/escorIA/issues/39), Plan #38. This is a proposed implementation design for integration, not implemented functionality. It follows [CALLABLES-TECHNICAL](../CALLABLES-TECHNICAL.md) and [APPLICATION-TECHNICAL](../APPLICATION-TECHNICAL.md).
+Scope: [initial repertoire](../INITIAL-REPERTOIRE.md), issue [#39](https://github.com/DidacLL/escorIA/issues/39), Plan #38. This specifies the file and document contracts for Stage 1. It follows [CALLABLES-TECHNICAL](../CALLABLES-TECHNICAL.md) and [APPLICATION-TECHNICAL](../APPLICATION-TECHNICAL.md).
 
 ## Shared values and identity
 
 Use the default filesystem's java.nio.file.Path for actual local file identities. Inputs must be absolute paths on the core's OS (including supported UNC paths on Windows); reject relative paths and invalid syntax. Do not silently resolve relative to the process directory, case-fold, normalize away '..' across links, infer paths from display names, or require toRealPath for a destination that does not exist. Paths designate locations, not persistent file IDs or immutable content: aliases, renames, replacement and concurrent edits are possible. Files.isSameFile is useful when comparing existing locations; it is not a permanent identity. Discovery returns actual Paths, including the names found, not candidate strings requiring another search.
 
-Proposed Java value declarations (imports from java.nio.file, java.time, java.util and java.awt.image; each public type in its own file):
+Java value declarations (imports from java.nio.file, java.time, java.util and java.awt.image; each public type in its own file):
 
 ~~~java
 enum EntryKind { REGULAR_FILE, DIRECTORY, SYMBOLIC_LINK, OTHER }
@@ -42,11 +42,11 @@ record TextEdits(List<LineEdit> edits) {}
 
 Use non-null values except where explicitly stated: sizeBytes is null for non-regular entries; pageNumber is null for unpaginated sources; charset is null for PDF/DOCX. Lists are immutable snapshots. A BufferedImage is the actual raster returned to the caller, treated as read-only by consumers unless deliberately copied. Timestamps are provider-reported basic attributes, including provider fallback values where unsupported; not guaranteed historical facts. The path is not a content version. A retained text part should retain its actual text together with the reference; if validating against later file contents matters, the producing Routine can retain a digest of those contents or of the exact extracted text. File size and timestamp alone do not prove equality.
 
-SourceRef and PageImage are proposals for integration with semantic, transform and recognition workers, not new global requirements. A semantic item may refer to a DocumentPart or use a caller-chosen stable candidate ID mapped to that part. Offsets into extracted text refer to that exact Java String, not to bytes, PDF coordinates or a subsequently read file. For text spans prefer zero-based half-open UTF-16 indices (String.substring semantics); line edits below have their own distinct unit. No universal source hierarchy or automatic retained-data association.
+SourceRef and PageImage belong to the file and document API. A semantic item may refer to a DocumentPart or use a caller-chosen stable candidate ID mapped to that part. Offsets into extracted text refer to that exact Java String, not to bytes, PDF coordinates or a subsequently read file. For text spans prefer zero-based half-open UTF-16 indices (String.substring semantics); line edits below have their own distinct unit. No universal source hierarchy or automatic retained-data association.
 
 ## Registration and concrete callable contracts
 
-Each row registers one initial built-in, extending Operation<I,O> with its specified types and ordinary final call boundary. IDs are proposed stable IDs. Standalone contracts are sufficient for file actions with distinct effects. Document text and page rendering each have one format-aware or format-specific implementation; introduce a family only when another implementation can satisfy the same supported-input and outcome semantics. Text edits has a concrete family interface to support interchangeable line-diff implementations, including a future Routine. Do not register a library helper or each file extension as a separate Operation.
+Each row registers one initial built-in, extending Operation<I,O> with its specified types and ordinary final call boundary. Use the stable IDs below. Standalone contracts are sufficient for file actions with distinct effects. Document text and page rendering each have one format-aware or format-specific implementation; introduce a family only when another implementation can satisfy the same supported-input and outcome semantics. Text edits has a concrete family interface to support interchangeable line-diff implementations, including a future Routine. Do not register a library helper or each file extension as a separate Operation.
 
 | ID | Input | Output | Implementation |
 |---|---|---|---|
@@ -97,7 +97,7 @@ No initial parsing for legacy .doc, .xlsx, .pptx, .odt, HTML as structured marku
 
 documents.render-pdf-page supports PDF only. pageNumber is one-based (1..PDDocument.getNumberOfPages), dpi is a positive integer; a practical explicit starting value is 150 or 200, with 300 for small text when resources permit. Use PDFBox PDFRenderer.renderImageWithDPI(pageNumber - 1, dpi, ImageType.RGB); honor effective crop box and rotation. Validate the requested page and DPI and propagate renderer failures, including dimensions the library cannot represent. Respect applicable document permissions, reject password-required input, propagate rendering failures (including unsupported image codecs). Return the actual BufferedImage and the source path/page/dpi, not merely a filename or the original embedded image. A whole page raster includes vector text, drawn objects and rendered image content. Only one page at a time; no requirement to keep all pages in memory or write temporary PNGs for in-process calls. Do not render DOCX pages using POI; it is not a layout engine.
 
-Recognition integration: propose accepting BufferedImage (or a small request record carrying it and recognition settings) for the in-process OCR callable. Source association can be preserved by the calling Routine via PageImage.source; if OCR returns spans, distinguish their coordinates from textual UTF-16 offsets. For an OCR implementation requiring a file or encoded bytes, use ImageIO PNG in its adapter (a private temporary file when required by an external executable, cleaned up after use). No new conversion Operation is necessary. Computer acquisition can return the same raster type if it fits that group's contract. If a recognizer instead accepts an image path only, coordinate the explicit conversion using ordinary Java; do not force a global image store.
+Pass the actual read-only BufferedImage into OcrInput and carry PageImage.source in the calling Routine when page association is useful. Recognition reports pixel boxes. Text extraction spans use UTF-16 offsets. For a direct OCR call, the core acquires the image from the supplied image path.
 
 ## Text version edits
 
@@ -169,7 +169,7 @@ No separate resource, source or execution-management service is needed. Adding a
 
 ## Verification to execute during implementation
 
-Use disposable fixture directories and files, actual Windows Java 25, and the packaged application where direct invocation and observation are involved. These are proposed checks, not results.
+Use disposable fixture directories and files, actual Windows Java 25, and the packaged application where direct invocation and observation are involved. Run these checks during implementation.
 
 | Area | Concrete cases and expected evidence |
 |---|---|
@@ -182,11 +182,3 @@ Use disposable fixture directories and files, actual Windows Java 25, and the pa
 | Integration | Invoke every ID from dashboard-compatible JSON, reject malformed path/charset/enum/Base64, inspect real result and errors; invoke from a Routine and inspect nested calls and effects. Persist chosen result, restart and read it again. Package with dependencies and invoke on CPU-only Windows without Office/model downloads. Measure wall time and heap/working set for representative PDF/DOCX/raster/diff inputs, including concurrent ordinary work. |
 
 The Windows proof covers junction traversal and PDF-to-OCR raster compatibility. File effects under locks or concurrent changes, document format coverage and installed resource use remain implementation checks.
-
-## Integration decisions to reconcile
-
-- Path, nullable one-based page and exact extracted text as the provisional source association; semantic/retrieval and transformation contracts must preserve actual source identity or caller-owned mapping, not adopt a universal storage scheme.
-- BufferedImage as in-process raster proposal for recognition and computer acquisition; explicit conversion if their selected implementation needs encoded bytes or a file. Use ordinary input acquisition and inspection of actual images.
-- Half-open UTF-16 text spans versus half-open line-index edit ranges and pixel coordinates: do not conflate.
-- File transfer Path results and application-open Path input, and JSON conversions for Path/Instant/byte[]/raster. Use the common callable API and logs.
-- Dependency versions, supported formats, Windows junction behavior and resource use need implementation verification. No other group or Plan acceptance is implied by this proposal.

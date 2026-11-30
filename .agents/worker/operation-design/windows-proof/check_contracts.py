@@ -1,15 +1,28 @@
-"""Compile the documented public declarations against the existing PR #19 callable API."""
+"""Compile the Stage 1 SDD declarations in their specified Java packages."""
 from pathlib import Path
 import re
 import subprocess
 import tempfile
 
-proof = Path(__file__).resolve().parent
-root = proof.parents[3]
-api = root / ".agents/worker/technical-feasibility/callable-java/src/escoria/proof/callable/api"
-ops = root / "documentation/design/operations"
-header = """package proof.contracts;
-import escoria.proof.callable.api.OperationCall;
+design = Path(__file__).resolve().parents[4] / "documentation/design"
+api = "escoria.callable"
+domains = {
+    "files-documents": "files",
+    "computer-interaction": "computer",
+    "semantic-selection": "semantic",
+    "text-transformation": "text",
+    "learning-structural": "learning",
+    "recognition": "recognition",
+}
+declaration = r"(?P<declaration>(?P<public>public )?(?:abstract )?(?:enum|record|interface|class) (?P<name>\w+))"
+declaration_start = re.compile(r"^(?:@\w+\n)*" + declaration, re.M)
+
+
+def imports(*packages):
+    return "".join(f"import {package}.*;\n" for package in packages)
+
+
+jdk_imports = """
 import java.util.*;
 import java.math.*;
 import java.time.*;
@@ -17,23 +30,36 @@ import java.nio.file.Path;
 import java.net.URI;
 import java.awt.image.BufferedImage;
 """
+
+
+def write_declarations(doc, package, output, first_block_only=False):
+    for block in re.findall(r"^~~~java\n(.*?)\n~~~", doc.read_text(encoding="utf-8"), re.M | re.S):
+        matches = list(declaration_start.finditer(block))
+        if not matches or matches[0].start() != 0:
+            continue
+        for match, stop in zip(matches, [*(m.start() for m in matches[1:]), len(block)]):
+            source = block[match.start():stop]
+            if not match["public"]:
+                position = match.start("declaration") - match.start()
+                source = source[:position] + "public " + source[position:]
+            path = output.joinpath(*package.split("."), match["name"] + ".java")
+            if path.exists():
+                raise ValueError(f"Duplicate public type {package}.{match['name']} in {doc.name}")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            dependencies = imports(api) if package != api else ""
+            path.write_text(f"package {package};\n{dependencies}{jdk_imports}{source}", encoding="utf-8")
+            yield path
+        if first_block_only:
+            return
+
+
 with tempfile.TemporaryDirectory() as work:
     folder = Path(work)
-    files = list(api.glob("*.java"))
-    seen = set()
-    for doc in sorted(ops.glob("*.md")):
-        for block in re.findall(r"^~~~java\n(.*?)\n~~~", doc.read_text(encoding="utf-8"), re.M | re.S):
-            if not re.match(r"(public )?(enum|record|interface) ", block):
-                continue
-            declarations = re.split(r"(?=^(?:public )?(?:enum|record|interface) )", block, flags=re.M)
-            for decl in filter(None, declarations):
-                name = re.match(r"(?:public )?(?:enum|record|interface) (\w+)", decl)[1]
-                if name in seen:
-                    raise ValueError(f"Duplicate public type {name} in {doc.name}")
-                seen.add(name)
-                path = folder / (name + ".java")
-                path.write_text(header + "public " + decl.removeprefix("public "), encoding="utf-8")
-                files.append(path)
+    files = list(write_declarations(design / "CALLABLES-TECHNICAL.md", api, folder, first_block_only=True))
+    api_size = len(files)
+    for doc, domain in domains.items():
+        files.extend(write_declarations(design / "operations" / (doc + ".md"), f"{api}.{domain}", folder))
+    header = "package proof.contracts;\n" + imports(api, *(f"{api}.{d}" for d in domains.values())) + jdk_imports
     witness = folder / "Composition.java"
     witness.write_text(header + """
 class Composition {
@@ -42,7 +68,7 @@ class Composition {
     }
     static EvidenceResult recognize(PageImage page, String snapshotId,
                                     RecognizeImageText ocr, ExtractEvidence extract) throws Exception {
-        var result = ocr.call(new OcrInput(page.image(), List.of("ca"), OcrLayout.AUTO, 10000000));
+        var result = ocr.call(new OcrInput(page.image(), List.of("ca"), OcrLayout.AUTO));
         return extract.call(new EvidenceRequest(List.of(new TextPart(snapshotId, result.text())), "total", 1));
     }
     static Optional<ApplicationRef> choose(ApplicationCatalog catalog, String query, ChooseText chooser)
@@ -55,15 +81,15 @@ class Composition {
         return chooser.call(new SelectionRequest(query, candidates)).selectedId()
                 .map(id -> entries.get(Integer.parseInt(id)).ref());
     }
-    static ChoiceResult chooseByCriterion(escoria.proof.callable.api.OperationLookup ops,
+    static ChoiceResult chooseByCriterion(OperationLookup ops,
                                           CriterionChoiceRequest input) throws Exception {
         return ops.require("choose.criterion.qwen", CriterionChoiceRequest.class, ChoiceResult.class).call(input);
     }
-    static EvidenceVerdict judgeEvidence(escoria.proof.callable.api.OperationLookup ops,
+    static EvidenceVerdict judgeEvidence(OperationLookup ops,
                                          EvidenceClaim input) throws Exception {
         return ops.require("judge.support.qwen", EvidenceClaim.class, EvidenceVerdict.class).call(input);
     }
-    static WeightedMatch match(escoria.proof.callable.api.OperationLookup ops,
+    static WeightedMatch match(OperationLookup ops,
                                WeightedMatchRequest request) throws Exception {
         return ops.require("match.weighted", WeightedMatchRequest.class, WeightedMatch.class).call(request);
     }
@@ -93,4 +119,4 @@ class Composition {
 """, encoding="utf-8")
     subprocess.run(["javac","-encoding","UTF-8","-d",str(folder),*map(str,files),str(witness)],check=True)
     subprocess.run(["java","-cp",str(folder),"proof.contracts.Composition"],check=True)
-    print(f"{len(seen)} public Operation declarations compiled")
+    print(f"{api_size} shared API declarations and {len(files) - api_size} domain declarations compiled")
