@@ -43,7 +43,7 @@ flowchart LR
     execution <-->|"Implementations use facilities as needed"| resources
 ```
 
-The diagram shows the application relationships. Each client uses the paths relevant to its surface. The dashboard exposes Routine authoring and execution inspection as well as direct invocation. A companion can expose selected everyday functionality and its outcomes. A frontend can relay replies to interactions presented through it. The core executes built-in Operations and installed Routines, including nested calls, and supplies the resulting information for inspection. Frontends exchange invocation inputs and presented results with the core; in-process calls use native Java values.
+The diagram shows the application relationships. Each client uses the paths relevant to its surface. The dashboard exposes Routine authoring and execution inspection as well as direct invocation. A companion can expose selected everyday functionality and its outcomes. A frontend can relay replies to interactions presented through it. The core executes built-in Operations and installed Routines, including nested calls, and supplies the resulting information for inspection. Frontend inputs are converted to the callable's Java input type where needed; nested calls pass native Java values.
 
 Shared behavior keeps its meaning across operating systems. Platform-specific implementation code belongs at the point where an OS facility is used. An Operation may use a system API, file, installed program or script directly.
 
@@ -84,6 +84,6 @@ sequenceDiagram
 
 ## Observation and computational resources
 
-The dashboard makes actual Operation inputs and outputs inspectable, including calls within a Routine. It also shows execution measurements and effects reported by Operations. Ordinary logs can supply this information. A Routine author can log additional values from the body.
+The dashboard makes actual Operation inputs and outputs inspectable, including calls within a Routine. It also shows execution measurements and effects reported by Operations. Ordinary logs can supply this information, using representations suited to understanding the actual values. A Routine author can log additional values from the body.
 
 An implementation uses the CPU, a supported GPU, or other resources it needs and can access. Ordinary and CPU-capable implementations provide useful functionality on CPU-only machines. Resource access and failure handling follow the needs of the implementation and its caller. A computation failure leaves the core and unrelated work available.

@@ -54,8 +54,8 @@ flowchart LR
 |---|---|
 | **Operation** | Callable functionality exposed by escorIA. Each Operation defines the inputs and outcomes its caller needs, at the granularity appropriate to its purpose. Built-in Operations and their public contracts are developed and shipped with the application. They can use ordinary software, existing programs or computational techniques. |
 | **Operation family** | A common callable contract for Operations providing the same kind of contribution, defining applicable inputs and the form and meaning of outcomes. Different implementations can coexist and satisfy the same family contract using different techniques. A family does not prescribe its implementations. |
-| **Routine** | A Routine is a specialization of Operation composed of Operations, including other Routines. The dashboard provides the surrounding class structure so the owner can write and edit the body of its execution method in the ordinary host language, without writing the complete class. The Routine's code can be saved, reopened and edited. The generated class is compiled and loaded into escorIA; once installed, the Routine is available like a shipped Operation. |
-| **Composition** | A Routine uses ordinary host-language code, including calls, variables, branching and repetition, to invoke other Operations as needed and use their results. |
+| **Routine** | An Operation that composes Operations, including other Routines, using ordinary Java code. The owner edits only the execution-method body; escorIA supplies the class structure. Saved code is compiled and loaded, making the Routine callable like a built-in. |
+| **Composition** | A Routine uses ordinary Java calls, variables and control flow to combine functionality. |
 | **Call** | Invoking an Operation is a call, whether initiated by the owner or from Routine code. Calls within Routines pass and return ordinary Java values. |
 
 The [callable design](design/CALLABLES-TECHNICAL.md) specifies Java contracts, references and Routine compilation and loading. The [application design](design/APPLICATION-TECHNICAL.md) specifies core and frontend integration.
@@ -70,7 +70,7 @@ When a Routine needs owner input, its editable code calls an Operation to reques
 
 Retained information is ordinary application or owner-managed data. Files can remain ordinary files. A producer and consumer use representations appropriate to their functionality. A later Operation can use relevant data without reconstructing an earlier conversation or computation. Reattaching to a running core preserves its work; restarting loads saved information and Routine source, not interrupted calls.
 
-**All actual Operation inputs and outputs are inspectable**, including calls inside a Routine. Ordinary logs shown in the dashboard may provide this, together with execution measurements and effects reported by Operations. escorIA does not inspect arbitrary owner-authored code or infer its side effects. Routine authors may log additional values.
+**All actual Operation inputs and outputs are inspectable**, including calls inside a Routine. Ordinary logs shown in the dashboard can provide this, together with execution measurements and effects reported by Operations. Observed values are presented for understanding and experimentation, independently of the inputs supported by direct invocation. escorIA does not inspect arbitrary owner-authored code or infer its side effects. Routine authors may log additional values.
 
 ### Computation and resource availability
 

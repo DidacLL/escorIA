@@ -7,7 +7,7 @@ Stage 1 delivers the working, extensible baseline of the application with a suff
 From the dashboard, the owner can:
 
 - Discover and call real built-in Operations. These include Operations using actual system functionality and Operations supplying real computational contributions, selected for their complementary experimental value.
-- Write Java execution-method bodies in a simple text editor, using accessible information about available Operations; save, reopen and edit the code. Run the saved Routine directly and from another Routine. Run the edited definition after any required reload or restart.
+- Create, save, reopen and edit Routines by writing the Java execution-method body in a simple text editor, with accessible callable information. Run installed Routines from other Routines or directly with supported frontend inputs. Run an edited definition after applying the saved source.
 - Inspect all actual Operation inputs and outputs, including calls within Routines, along with execution measurements and effects reported by Operations.
 - Start execution that continues with the dashboard closed, and use a result retained by one execution in a later execution.
 - Receive and answer an interaction when the work needs one. The answer reaches the originating functionality while unrelated work can continue.

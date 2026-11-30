@@ -16,7 +16,7 @@ The engineer decides project scope, accepts designs and authorizes integration. 
 | Technology and verification | `documentation/design/TECHNOLOGY.md`, `documentation/design/READINESS.md` and their referenced evidence |
 | TFG research framing | `documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex` |
 
-Read the owning specifications on the relevant revision. Current accepted definitions and decisions govern over drafts, archives, older PR descriptions and provider-specific instructions. Plan branches contain proposed changes within their approved scope; use PRs and issues to recover development status. Verify work against actual changes and checks.
+Read the relevant specifications on the assigned revision. Accepted product requirements and engineer decisions govern design work; implementation follows the agreed design. Use PRs and issues for development status and verify work against actual changes and checks.
 
 ## Ways of working
 

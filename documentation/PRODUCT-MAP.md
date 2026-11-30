@@ -6,7 +6,7 @@ Quick reference for [PRODUCT.md](PRODUCT.md). See [ARCHITECTURE.md](ARCHITECTURE
 
 | Dimension | Definition |
 |---|---|
-| Product | Open-source personal assistant on the owner’s computer. |
+| Product | Open-source, experimental personal assistant for a single owner's computer. |
 | Machine target | Commodity personal computers, including resource-constrained and CPU-only machines. Dedicated GPU availability is optional. |
 | User target | Any owner, from non-technical users to engineers. |
 | AI-native | Compose specific computational contributions with ordinary software, existing tools and retained information. |
@@ -18,7 +18,7 @@ Quick reference for [PRODUCT.md](PRODUCT.md). See [ARCHITECTURE.md](ARCHITECTURE
 | Concept | Definition |
 |---|---|
 | Operation | Callable functionality exposed by escorIA. An OS facility can be exposed as an Operation or used by one. Operations can also use owner files, retained information, installed applications and scripts. |
-| Routine | An Operation composed of Operations, including other Routines. Owner-authored, saved, editable, directly callable and reusable in further Routines. |
+| Routine | An Operation composed of Operations, including other Routines. Owner-authored in Java, saved, editable and callable like other Operations. |
 | Direct action | Run a chosen built-in Operation or saved Routine with the applicable inputs. |
 
 ## Owner experience

@@ -4,7 +4,7 @@
 
 | Dimension | Grounding |
 |---|---|
-| Purpose | Build an open-source, experimental personal assistant for a single owner. Combine useful functionality, retained information and work performed at the right time to improve everyday use. |
+| Purpose | Build an open-source, experimental personal assistant for a single owner's computer. Combine useful functionality, retained information and work performed at the right time to improve everyday use. |
 | Development | One engineer develops and maintains escorIA with AI assistance. The engineer decides technical scope and accepts changes. AI collaborators contribute through discussion, execution and review. |
 | Product and project | The owner is the product user and may have any level of technical expertise. The engineer is the project decision-maker. Git, GitHub and AI collaborators support development outside the application. |
 | TFG | The computer engineering TFG investigates a bounded part of escorIA. [PAC0](documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex) frames useful local assistance under owner control and investigates how far system engineering can compensate for limited computation. Academic deliverables follow the UOC assignment and report the actual implementation and evidence. |
@@ -16,10 +16,10 @@
 - **Useful functionality on ordinary hardware.** Target commodity computers, including CPU-only and resource-constrained machines. Combine ordinary software, retained information and specific computational contributions. The complete application can run without an LLM. Imperfect answers and execution failures are design conditions. Inspection serves understanding and computational experimentation.
 - **Boundaries.** escorIA is a local personal application that runs established behaviour. Agentic development workflows belong to the people and tools building it. A chatbot, autonomous LLM controller, mandatory human-in-the-loop review, hosted service, universal workflow engine, or generic semantic store supplies no default architecture for escorIA.
 - **Owner-editable information.** Prefer editable information and configuration to hardcoded values where this can be provided straightforwardly.
-- **Proportional engineering.** Preserve established functionality while realizing it as simply as possible. Use existing language, library and operating-system facilities directly. Modularity should make functionality easy to develop, replace and combine through ordinary Java. Introduce abstractions and infrastructure only where they serve a concrete need.
+- **Proportional engineering.** Develop useful functionality and computational experiments through ordinary Java, using existing libraries and OS facilities directly. Modularity makes functionality easy to develop, replace and combine. Choose the simplest design that delivers the required behaviour and can be maintained by one engineer.
 
 ## Evidence and drift
 
-- Much of the documentation is AI-generated. It can carry imported assumptions, misreadings and proposals phrased as decisions. Repetition, polish and detail are insufficient evidence of acceptance.
+- Technical designs describe solutions to product needs, not additional product requirements. Evaluate mechanisms by the functionality they provide; remove unnecessary mechanisms together with their dependent obligations.
 - Trace a disputed claim to an explicit engineer decision or relevant primary source. Use files, diffs and checks to verify what the implementation does. A merged suggestion, successful document build or confident handoff does not prove runtime behaviour.
 - Preserve the distinction between product requirements, architecture, delivery scope and implementation choices. Settle shared design decisions and substantiate material feasibility before implementation; leave ordinary coding choices to the implementer. Surface consequential conflicts with their source and practical effect.
