@@ -30,7 +30,7 @@ flowchart LR
 
 The **resident core** executes functionality, including work continuing without an attached frontend, and accesses retained information. A **frontend** presents functionality and state, forwards requests to run functionality, edits and replies, and renders results and interactions from the core. Closing a frontend leaves the running core and its work in place. A frontend can attach again or offer to launch the core if it has stopped.
 
-The companion presents selected everyday functionality and outcomes. The dashboard provides direct access to author, run and inspect Operations and Routines. They are different views of the same application, not two identical catalogues of functionality. The diagram describes their roles without requiring separate frontend processes or a particular companion UI design.
+The companion presents selected everyday functionality and outcomes. The dashboard provides direct access to run and inspect Operations and to author Routines. They are different views of the same application, not two identical catalogues of functionality. The diagram describes their roles without requiring separate frontend processes or a particular companion UI design.
 
 The boxes outside escorIA are resources. An Operation can use an ordinary file, a system API, an executable, a script, or a particular computational implementation. Common functionality has the same semantics across supported operating systems. Individual Operations can expose platform-specific facilities. An OS facility can itself be exposed as an Operation or used by one. escorIA is cross-platform by design; Windows is the first implementation and verification platform for OS-specific functionality, not a dependency of the common application. Keep particular platform facilities and computational implementations in their respective Operations or focused dependencies; the common application works with the implementations available on the installation.
 
@@ -70,7 +70,7 @@ When a Routine needs owner input, its editable code calls an Operation to reques
 
 Retained information is ordinary application or owner-managed data. Files can remain ordinary files. A producer and consumer use representations appropriate to their functionality. A later Operation can use relevant data without reconstructing an earlier conversation or computation. The datastore format and technology are implementation choices, not a universal data contract. Reattaching to a running core and restarting a stopped core are different cases. Recovery of interrupted execution is a distinct design question.
 
-**All actual Operation inputs and outputs are inspectable**, including calls inside a Routine. Ordinary logs shown in the dashboard may provide this, together with execution measurements and effects reported by Operations. Inspecting a value does not require reconstructing it or making it available for another call. escorIA does not inspect arbitrary owner-authored code or infer its side effects. Routine authors may log additional values.
+**All actual Operation inputs and outputs are inspectable**, including calls inside a Routine. Ordinary logs shown in the dashboard may provide this, together with execution measurements and effects reported by Operations. escorIA does not inspect arbitrary owner-authored code or infer its side effects. Routine authors may log additional values.
 
 ### Computation and resource availability
 

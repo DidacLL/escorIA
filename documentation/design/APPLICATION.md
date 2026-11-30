@@ -43,7 +43,7 @@ flowchart LR
     execution <-->|"Implementations use facilities as needed"| resources
 ```
 
-The diagram shows the paths available over a frontend connection. Each client uses the paths relevant to its surface. The dashboard exposes Routine authoring and execution inspection as well as direct invocation. A companion can expose selected everyday functionality and its outcomes. A frontend can relay replies to interactions presented through it. The core executes built-in Operations and installed Routines, including nested calls, and supplies the resulting information for inspection. Direct frontend invocation uses the applicable input representation; ordinary JSON conversion and focused conversions where needed suffice. A dedicated editor or codec is not required for every Java type or Routine.
+The diagram shows the paths available over a frontend connection. Each client uses the paths relevant to its surface. The dashboard exposes Routine authoring and execution inspection as well as direct invocation. A companion can expose selected everyday functionality and its outcomes. A frontend can relay replies to interactions presented through it. The core executes built-in Operations and installed Routines, including nested calls, and supplies the resulting information for inspection.
 
 Shared behavior keeps its meaning across operating systems. Platform-specific implementation code belongs at the point where an OS facility is used. An Operation may use a system API, file, installed program or script directly.
 
@@ -84,6 +84,6 @@ sequenceDiagram
 
 ## Observation and computational resources
 
-The dashboard makes actual Operation inputs and outputs inspectable, including calls within a Routine. It also shows execution measurements and effects reported by Operations. Ordinary logs can supply this information. Use representations appropriate to the actual observed values, identifying partial or textual views as such. Inspection and direct invocation need not use the same representation. Distinguish call duration from input acquisition or conversion and owner-visible waiting where meaningful. A Routine author can log additional values from the body. Limits on inputs, source, interactions or observations need justification in actual resource or implementation needs; isolated proof constants do not establish product limits.
+The dashboard makes actual Operation inputs and outputs inspectable, including calls within a Routine. It also shows execution measurements and effects reported by Operations. Ordinary logs can supply this information. A Routine author can log additional values from the body.
 
 An implementation uses the CPU, a supported GPU, or other resources it needs and can access. Ordinary and CPU-capable implementations provide useful functionality on CPU-only machines. Resource access and failure handling follow the needs of the implementation and its caller. A computation failure leaves the core and unrelated work available.

@@ -15,10 +15,9 @@ The engineer decides project scope, accepts designs and authorizes integration. 
 | Accepted initial Stage 1 repertoire | `documentation/design/INITIAL-REPERTOIRE.md` |
 | Stage 1 logical and technical design | `documentation/design/CALLABLES.md`, `APPLICATION.md`, `CALLABLES-TECHNICAL.md`, `APPLICATION-TECHNICAL.md` (all under `documentation/design/`) |
 | Selected stack and verification | `documentation/design/TECHNOLOGY.md` (section 11), `documentation/design/READINESS.md`; relevant isolated proofs from [PR #19](https://github.com/DidacLL/escorIA/pull/19) |
-| Stage 1 design effort (PM peer / Plan coordination) | `.agents/pm-peer/stage1/recovery/ROADMAP.md` for current corrections; `.agents/pm-peer/stage1/ROADMAP.md` for earlier design effort |
 | TFG research framing | `documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex` |
 
-Read the files relevant to the task, not the entire repository by default. Current accepted sources govern over drafts, archives, older PR descriptions and provider-specific instructions. When design is under examination, distinguish established behaviour and settled decisions from the technical mechanisms being evaluated; integration or successful checks do not establish that a mechanism is necessary. Verify status against current GitHub evidence. A report or handoff is not proof that work was completed.
+Read the files relevant to the task, not the entire repository by default. Current accepted sources govern over drafts, archives, older PR descriptions and provider-specific instructions. Verify status against current GitHub evidence. A report or handoff is not proof that work was completed.
 
 ## Ways of working
 
