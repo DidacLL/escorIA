@@ -1,9 +1,9 @@
-# Stage 1 recovery
+# Stage 1 design correction
 
-Outcome: a complete, technically substantiated Stage 1 SDD suitable for implementation. Preserve the established product, conceptual architecture, selected technology and repertoire. Recover warranted engineering from the current development effort and correct inadequacies throughout it.
+Remove unnecessary complexity introduced through successive AI design and integration runs, particularly from the dashboard design onward. Preserve established functionality, conceptual architecture, technology and repertoire.
 
-- [Plan A — Development basis](https://github.com/DidacLL/escorIA/pull/69): governing definitions and development guidance.
-- [Plan B — Engineering correction](https://github.com/DidacLL/escorIA/pull/70): independent engineering contributions, synthesis and corrected detailed designs. Depends on accepted A.
-- [Plan C — Complete SDD](https://github.com/DidacLL/escorIA/pull/71): integration, remaining feasibility and independent review. Depends on accepted B.
+- [#69](https://github.com/DidacLL/escorIA/pull/69): correct governing definitions and development guidance where they contribute to the problem.
+- [#70](https://github.com/DidacLL/escorIA/pull/70): correct the affected detailed designs, including the dashboard.
+- [#71](https://github.com/DidacLL/escorIA/pull/71): integrate and complete the implementation-ready SDD.
 
-Use the [source brief](SOURCE-BRIEF.md), current Plan PR and existing role workflows. The engineer launches sessions and accepts results. Incorporate each accepted predecessor before launching dependent work.
+Use the [decision brief](SOURCE-BRIEF.md). Each Plan builds on its accepted predecessor.
