@@ -18,6 +18,19 @@ Use ordinary JDK TCP sockets bound to loopback. The core listens on a port assig
 
 The [PR #19 IPC proof](https://github.com/DidacLL/escorIA/pull/19#issuecomment-7241719962) exercised separate Java processes, TCP message correlation, detachment and independent waiting on Windows and WSL. The installed application still needs verification.
 
+## Implementation modules
+
+Build four ordinary Maven JARs, not separate services. Their dependencies are:
+
+| Module | Responsibility | Dependencies |
+|---|---|---|
+| `callable-api` | `OperationCall`, `Operation`, `Routine`, bindings and lookup, concrete family interfaces and public request/result types | JDK; used by core and compiled Routines |
+| `local-protocol` | Shared local message shapes, JSON reading/writing and newline framing | Jackson; used by core and dashboard |
+| `core` | Resident launcher, registration, execution, owner replies, source compilation/loading, settings, call logs and Operation implementations | Callable API, local protocol and relevant computation/OS libraries |
+| `dashboard` | JavaFX launcher, connection client, invocation, authoring, configuration, interaction and inspection | Local protocol, JavaFX and callable reference information; no dependency on core implementations |
+
+Keep the public Java contracts under `escoria.callable` and its domain packages as described in the [Operation overview](operations/README.md). Core implementations are organized by the same functional domains; Windows and computational libraries are dependencies of their implementations, not public callable types. Share ordinary implementation helpers when their semantics agree (e.g. lexical tokenization, image acquisition, E5 and the local generator). The core startup constructs and registers built-ins, supplies their dependencies and compiles/loads saved Routines. The compiler and loaded classes use the actual shared API and core classpath.
+
 ## Local messages
 
 Use UTF-8 JSON, one object per newline. Use ordinary JSON handling for these messages and their inputs. Each client has a reader and serialized writer; the core handles requests independently and returns a matching response even when completion order differs. Invalid requests receive an informative error; an unreadable connection can be closed. Use ordinary stream/file I/O where useful.
@@ -30,22 +43,22 @@ Use UTF-8 JSON, one object per newline. Use ordinary JSON handling for these mes
 
 A failed request returns `{kind,id,ok:false,error:{message}}`. Request IDs are local to the connection; execution IDs identify work independent of the client. Generate execution, call and interaction IDs with UUIDs to distinguish records across starts without a session-based addressing scheme. Parent call IDs describe actual nested calls.
 
-| Method / event | Exchange |
+| Method / event | Parameters and result |
 |---|---|
-| `operation.list` | Available registrations: ID, readable name/description, declared Java input/output classes, optional family, and availability. Include the current compatible family preferences for discovery, not a second selection policy. |
-| `operation.invoke` | Concrete `operationId` or family target, optional explicit implementation for a family, and `arguments.input`. Return the execution ID after successful argument acquisition. Core owns reference resolution. |
-| `routine.list`, `routine.get`, `routine.save` | List saved definitions including uninstalled ones; read or save ID, display name, declaration and verbatim body. List and read include installed status and diagnostics from the last core startup. Save persists the definition and returns its ID, allocated on first save. |
-| `execution.list`, `execution.inspect` | List current and recorded roots with identity, state and times. Inspect a selected execution by ID: nested calls, input/output observations, failures, effects and measurements. |
-| `interaction.pending`, `interaction.reply` | Pending interaction ID, originating execution/call IDs and prompt; reply supplies interaction ID and answer. |
-| `settings.get`, `settings.save` | Read or replace the named settings group, including configured applications and family preferences. Return actual saved/effective values, validation problems and whether restart is needed. |
-| `core.stop` | Acknowledge the owner's deliberate stop, then end the core; frontend can start it again. |
-| `execution.changed`, `interaction.requested` | Notify attached frontends of changed work or questions; refresh the relevant state. |
+| `operation.list` | No parameters; `operations` with `operationId,name,description,inputType,outputType,family,available` and reason when unavailable. `families` gives the public family name, applicable signature, compatible available IDs and saved preference. Families remain discoverable even if no member is currently available. |
+| `operation.invoke` | `{operationId,arguments:{input}}` or `{family,implementationId?,arguments:{input}}`. Return `{executionId}` after successful argument acquisition. Core owns reference resolution. |
+| `routine.list`, `routine.get`, `routine.save` | List saved definitions with `routineId,displayName,declaration,loaded` and startup diagnostics; get by `routineId` includes the saved body. Save takes `{routineId?,displayName,declaration,body}` and returns the ID, allocated on first save. |
+| `execution.list`, `execution.inspect` | List current and recorded executions with `executionId,operationId,name,startedAt,state,endedAt` (where applicable); distinguish running, waiting for an answer, returned, failed and no recorded end. Inspect by `executionId` returns the execution and its calls, including actual input, result/failure, timings, effects and deliberate logs. |
+| `interaction.pending`, `interaction.reply` | List `interactionId,executionId,callId,operationId,prompt` for unanswered questions. Reply with `{interactionId,answer}`; acknowledge acceptance or return an informative error. |
+| `settings.get`, `settings.save` | Get by `group`; save with `{group,value}`. Return the group's saved/effective values, applicable validation problems and restart indication. Fields and defaults belong to the owning functionality. |
+| `core.stop` | No parameters; acknowledge the deliberate stop and end the core, closing owned resources. |
+| `execution.changed`, `interaction.requested` | Notifications identify the changed execution or pending question; refresh relevant state. |
 
 Discovery and replies are independent of frontend presentation. Invocation uses the same lookup as a Java Routine, including a saved preference or explicit override. Return lookup or input acquisition errors before entering the callable. Once an invocation starts, inspect its actual outcome by execution ID. An observer or frontend failure must not change its Java result.
 
 ### Direct invocation
 
-Resolve the registered callable, construct its declared input and call it. Use ordinary input conversion and any acquisition needed by the actual Operation contract. Built-ins and installed Routines use the same invocation mechanism. The dashboard presents the inputs and outcomes of that functionality.
+Resolve the registered callable first, then construct its declared input using ordinary Jackson conversion for records, scalars and collections and the focused conversions needed by the actual repertoire. The [direct-input conventions and domain examples](operations/README.md#direct-input-conventions) define those values. For example, a direct `ChooseText` call supplies the fields of `SelectionRequest`; a direct image-text recognition call supplies an image path and recognition settings, and the core reads the image and constructs `OcrInput`. Call the installed Java instance. A Routine uses the same input handling as any built-in with that contract. A new built-in with a different input can add its own ordinary acquisition code and useful presentation; no new general-purpose input mechanism is required.
 
 Argument acquisition runs off the IPC reader and UI thread. In-process constituent calls pass Java values directly.
 
@@ -67,11 +80,17 @@ A frontend obtains outstanding questions through `interaction.pending`; `interac
 
 Use the common final `call` boundary from [CALLABLES-TECHNICAL.md](CALLABLES-TECHNICAL.md#invocation-and-inspection). Log the Operation, execution and parent-call relationships, actual input, result or exception, elapsed time and reported effects. Measure the execution of the callable body with `System.nanoTime()`, not its own log formatting or frontend input acquisition. An enclosing Routine's elapsed time includes the time actually spent making constituent calls. Deliberate Routine logs can supply additional information.
 
-Use `java.util.logging` and ordinary log files. The dashboard presents current and recorded calls, with representations suited to understanding their actual inputs and outcomes. Inspection is independent of direct invocation and does not change the Java argument or result. Ordinary log records remain available after restart. An unfinished record from an ended process is not running work. Retaining information for subsequent computation remains the responsibility of the functionality that uses it.
+Use `java.util.logging` with ordinary files. Log entries and exits against `executionId,callId,parentCallId,operationId`; include start time and input at entry, result or exception and `elapsedNanos` at exit. Associate effect messages and deliberate Routine logs with the current call where applicable. Ordinary JSON log lines are suitable for these records. Use Jackson's ordinary value conversion for the actual scalar, record, collection and array values; preserve paths, text and meaningful numeric values as supplied. For non-text values use appropriate ordinary representations: e.g. bytes as Base64, image pixels in a PNG file referenced by the log (use the actual image at its original dimensions, not the original input path or a reduced preview). The dashboard can open such a local image for display. This is presentation of the actual value, not a reconstruction of its Java object or a direct-invocation representation.
+
+Current execution state comes from the running core; earlier call details come from the log. `execution.list` and `execution.inspect` assemble the relevant records by execution and call IDs, including unfinished calls. An unfinished record from an ended process is not running work. Report a logging failure as such without changing the Java argument or outcome. Ordinary log records remain available after restart. Retaining information for subsequent computation remains the responsibility of the functionality that uses it.
 
 ## Installation and verification
 
-Maven builds the ordinary Java code, keeping the shared callable API available on the compiler classpath and OS/computation dependencies inside the implementations that need them. Package the core and JavaFX dashboard launchers with `jlink`/`jpackage`, including `jdk.compiler` and all required JavaFX/JDK/native modules and libraries. Build platform-specific packages. The core uses ordinary Java file, process, time and other OS APIs, plus focused native integration where needed. Windows-specific types do not define common callable or IPC contracts.
+Build the Maven outputs and resolve the [selected libraries and runtime dependencies](operations/README.md#dependencies-and-packaging) once for the target OS. Package the API JAR on the actual core classpath alongside the core, protocol and implementation dependencies so the bundled compiler and class loader see the same classes.
+
+For Windows x64, use `jlink` with Java 25 and matching OpenJFX 25.0.5.1 JMODs (the JavaFX version used in the earlier dashboard proof). Include `javafx.controls` and the JDK modules listed in the Operation overview. Use `jpackage --runtime-image` with the dashboard as the main launcher and `--add-launcher` for the core, staging the four JARs and resolved libraries on the normal application classpath. Launch the sibling core by its installed path. Use the dashboard's `--add-modules=javafx.controls --enable-native-access=javafx.graphics` and the core's `--enable-native-access=ALL-UNNAMED -Dai.djl.offline=true`.
+
+Keep the installation image separate from writable application data. The per-user Windows installer uses `--win-per-user-install` with install directory `Programs\escorIA`; settings, Routine source/generated classes and logs reside under `%LOCALAPPDATA%\escorIA`. Ship the needed native libraries and notices; keep configured models and other local assets in the locations specified by their owners. In particular, keep the four Vosk x64 DLLs together and apart from DJL tokenizer DLLs; establish their actual dependency loading from the installed launcher rather than a developer PATH. Verify the image and installer using the [remaining feasibility witness](READINESS.md#remaining-design-feasibility). Build equivalent platform-specific bundles when supporting another OS; Windows-specific code remains in the relevant implementation.
 
 Required implementation checks:
 
@@ -81,4 +100,4 @@ Required implementation checks:
 4. Save/read retained information across calls; configure applications, family preference and an actual startup-loaded setting, then verify the effective behaviour. Stop/restart and inspect earlier work without resuming interrupted calls.
 5. Inspect nested input/output values, timings, thrown failures and effects. Verify that the dashboard displays the actual values and outcomes of representative direct and nested calls, including after reattachment.
 
-Relevant evidence remains the [isolated PR #19 proofs](https://github.com/DidacLL/escorIA/pull/19#issuecomment-7241719962). These do not establish combined installed Windows behaviour or actual application resource cost. The checks above remain required, not completed production tests.
+Relevant evidence: [PR #19 IPC/compiler proofs](https://github.com/DidacLL/escorIA/pull/19#issuecomment-7241719962), [Windows Operation fixtures](../../.agents/worker/operation-design/windows-proof/REPORT.md) and [JavaFX mechanism checks](../../.agents/orchestrator/dashboard-design/proofs/README.md). These do not establish combined installed Windows behaviour or actual application resource cost. The checks above remain required, not completed application tests.
