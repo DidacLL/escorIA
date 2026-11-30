@@ -1,7 +1,15 @@
 # Stage 1 correction — decision brief
 
-The task is to remove unjustified complexity accumulated in the design, particularly from [dashboard design #51](https://github.com/DidacLL/escorIA/pull/51) through subsequent integration work. The corrected governing definitions and established decisions govern; the affected detailed designs are material to evaluate, not fixed contracts. Do not reconstruct historical product concepts or reopen settled decisions.
+Remove unjustified complexity accumulated in the design, particularly from [dashboard design #51](https://github.com/DidacLL/escorIA/pull/51) through subsequent integration work. Use the [engineer decisions](https://github.com/DidacLL/escorIA/blob/41ccc54e7af008a1470389e2be255f41dd05b877/.agents/pm-peer/stage1/DECISIONS.md) and [explicit correction in #57](https://github.com/DidacLL/escorIA/pull/57#issuecomment-7256275611). Examine the affected documents and their dependencies on main and in [unaccepted #57](https://github.com/DidacLL/escorIA/tree/c9e0a86d2261fbe9270271380b06cddbd3210d3f). Preserve the selected repertoire, technology, established functionality and sound engineering.
 
-Use the [engineer decisions](https://github.com/DidacLL/escorIA/blob/41ccc54e7af008a1470389e2be255f41dd05b877/.agents/pm-peer/stage1/DECISIONS.md) and [explicit correction in #57](https://github.com/DidacLL/escorIA/pull/57#issuecomment-7256275611). Examine the actual affected documents and their dependencies on main and in [unaccepted #57](https://github.com/DidacLL/escorIA/tree/c9e0a86d2261fbe9270271380b06cddbd3210d3f). Establish the need for an affected mechanism before resolving incompatibilities it creates. Neither merging nor passing checks proves that added machinery is needed.
+## Engineer clarification
 
-Preserve useful functionality, ordinary Java Routine authoring, actual inspection and measurements, the selected repertoire and technology. Remove unjustified general representation/codec machinery, arbitrary limits, and associated versioning, reuse or observation infrastructure where unsupported by actual needs. The engineer decisions describe the concrete issues; assess their consequences in the relevant designs rather than adding new requirements. Leave sound engineering unchanged.
+escorIA is experimental personal software for a single owner. Its engineering focuses on useful functionality, computational experimentation and straightforward composition through ordinary Java.
+
+Use existing language, library and operating-system facilities directly. Modularity should make functionality easy to develop, replace and combine.
+
+Inspection serves understanding and experimentation. There are no requirements for versioning, provenance, auditing, concurrent editing, generalized serialization, security infrastructure or arbitrary application limits.
+
+Existing AI-generated technical mechanisms are not requirements. Remove unnecessary mechanisms and their dependent obligations rather than engineering solutions to the problems they introduce.
+
+Preserve established functionality while realizing it as simply as possible.
