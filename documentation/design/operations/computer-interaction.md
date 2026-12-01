@@ -6,7 +6,7 @@ Issue [#40](https://github.com/DidacLL/escorIA/issues/40) · Plan [#38](https://
 
 ## Callable surface
 
-Register the following built-ins explicitly using the existing Operation base class, RuntimeBindings, and declared input/output classes. IDs are proposed stable IDs. These are standalone Operations: no alternative initial implementation warrants a family here. A later platform implementation may share the same functional contract. Owner choice is a built-in Routine composing owner answer. Shell adapters, stream readers, codecs and validation remain ordinary Java helpers.
+Register the following built-ins explicitly using the existing Operation base class, RuntimeBindings, and declared input/output classes. IDs are proposed stable IDs. These are standalone Operations: no alternative initial implementation warrants a family here. A later platform implementation may share the same functional contract. Owner choice is a built-in Routine composing owner answer. Shell adapters, stream readers and input conversion remain ordinary Java helpers.
 
 | ID | Input | Output | Initial implementation |
 |---|---|---|---|
@@ -17,14 +17,14 @@ Register the following built-ins explicitly using the existing Operation base cl
 | computer.program.run | ProgramRequest | ProgramResult | ProcessBuilder |
 | computer.clipboard.read | NoInput | ClipboardText | AWT clipboard |
 | computer.clipboard.write | String | ClipboardWriteReceipt | AWT StringSelection |
-| computer.image.read | ImageRequest | BufferedImage | ImageIO |
+| computer.image.read | Path | BufferedImage | ImageIO |
 | computer.screen.capture | ScreenRegion | BufferedImage | AWT Robot |
 | computer.processes.list | NoInput | ProcessSnapshot | ProcessHandle |
 | computer.system.observe | SystemRequest | SystemObservation | JDK management/NIO/AWT |
 | owner.ask | OwnerQuestion | String | Existing requestOwner bridge |
 | owner.choose | OwnerChoiceRequest | OwnerChoice | Routine using owner.ask |
 
-Use the shared NoInput empty record for these no-argument calls. Copy collection inputs/outputs at record construction. Optional fields are not null in Java. Preserve empty strings. Path, URI, Instant, Duration, Optional and image representations are explicit direct-invocation/observation conversions; nested calls use Java values. Invalid input fails before side effects; invalid JSON is rejected before invocation wherever validation can be performed at conversion. IOException, unsupported platform/action, security/permission and interruption failures propagate. An ordinary absence or observed exit status is returned where defined below. No automatic fallback/retry after effects or universal result envelope.
+Use the shared NoInput empty record for these no-argument calls. Copy collection inputs/outputs at record construction. Optional fields are not null in Java. Preserve empty strings. Use ordinary direct input conversion for Path, URI and other inputs; nested calls use Java values and inspection uses actual call logs. Invalid input fails before side effects; invalid JSON is rejected before invocation wherever validation can be performed at conversion. IOException, unsupported platform/action, security/permission and interruption failures propagate. An ordinary absence or observed exit status is returned where defined below. No automatic fallback/retry after effects or universal result envelope.
 
 ## Application discovery and launch
 
@@ -41,7 +41,7 @@ ApplicationRef is an opaque launch reference, not a label, command line or neces
 
 **Discovery.** Use the current interactive Windows user's AppsFolder shell namespace. A fixed Windows PowerShell 5.1 helper runs in an STA process with -NoProfile and -NonInteractive. Resolve the system-installed executable rather than assume PowerShell 7 or a PATH entry. Create Shell.Application, resolve NameSpace('shell:AppsFolder'), enumerate Items() and collect each nonempty Name and Path. Treat Path as opaque Shell identity to resolve again in the same folder; not all desktop identities are packaged AUMIDs or executable paths. Microsoft documents AppsFolder and AUMID lookup through Shell.Application; Get-StartApps provides names and AppIDs, not a universal executable path ([1], [2]). Enumerating and activating the same Shell items avoids guessing executable paths. Exclude items with absent identity/name or known non-launchable items. The catalogue consists of candidates for invoking a default verb, not a certification of successful launch.
 
-The helper returns a JSON array, including zero and singleton rows (ConvertTo-Json -InputObject on an explicitly collected array, -Compress, appropriate depth). Set UTF-8 console output explicitly and decode UTF-8 in Java; set ErrorActionPreference to Stop, validate folder/returned shapes and process exit, bound execution and output; reject truncated JSON. Identify item enumeration failures as incomplete source information. If one source fails, retain valid entries from the other and name the incomplete source/reason; if all available sources fail, throw. Empty successful source is not failure.
+The helper returns a JSON array, including zero and singleton rows (ConvertTo-Json -InputObject on an explicitly collected array, -Compress, appropriate depth). Set UTF-8 console output explicitly and decode UTF-8 in Java; set ErrorActionPreference to Stop, validate folder/returned shapes and process exit, handle process failure and malformed JSON. Identify item enumeration failures as incomplete source information. If one source fails, retain valid entries from the other and name the incomplete source/reason; if all available sources fail, throw. Empty successful source is not failure.
 
 Supplement the catalogue with an optional owner-editable application-data file, e.g. computer-applications.json:
 
@@ -70,23 +70,23 @@ For computer.file.open accept Path (JSON path string), resolve to absolute norma
 ~~~java
 public record ProgramRequest(Path executable, List<String> arguments,
     Optional<Path> workingDirectory, Optional<String> stdin,
-    String charset, long timeoutMillis, int maxBytesPerStream) {}
-public record CapturedText(String text, boolean truncated,
-    boolean complete, boolean decodingReplacement) {}
+    String charset, long timeoutMillis) {}
+public record CapturedText(String text, boolean complete,
+    boolean decodingReplacement) {}
 public enum ProgramCompletion { EXITED, TIMED_OUT }
 public record ProgramResult(long pid, ProgramCompletion completion,
     OptionalInt exitCode, boolean processAliveAtReturn,
     CapturedText stdout, CapturedText stderr) {}
 ~~~
 
-Require an absolute existing regular executable path, not a shell expression. Pass each argument separately to ProcessBuilder; preserve spaces, empty arguments, quotes and Unicode subject to target executable's Windows command-line parsing (not all programs share an argv parser). A caller can explicitly invoke a shell with its own script semantics; do not implicitly construct shell strings or treat .bat as an ordinary portable executable. Inherit core owner environment. Optional workingDirectory is an existing absolute directory; absent uses the core's working directory. Optional stdin is text encoded with requested Charset; absent closes stdin immediately. Charset.forName resolves the charset for input and both output streams. Reject malformed/unmappable input before starting. Direct-input defaults: UTF-8, 60000 ms, 1048576 bytes per stream, empty arguments, no workingDirectory/stdin. Timeout and byte limit must be positive; allocations must remain proportionate to available heap. Routines construct the record explicitly.
+Require an absolute existing regular executable path, not a shell expression. Pass each argument separately to ProcessBuilder; preserve spaces, empty arguments, quotes and Unicode subject to target executable's Windows command-line parsing (not all programs share an argv parser). A caller can explicitly invoke a shell with its own script semantics; do not implicitly construct shell strings or treat .bat as an ordinary portable executable. Inherit core owner environment. Optional workingDirectory is an existing absolute directory; absent uses the core's working directory. Optional stdin is text encoded with requested Charset; absent closes stdin immediately. Charset.forName resolves the charset for input and both output streams. Reject malformed/unmappable input before starting. Direct-input defaults: UTF-8, 60000 ms, empty arguments, no workingDirectory/stdin. Timeout must be positive. Routines construct the record explicitly.
 
-Call ProcessBuilder.start() and report observed PID. Concurrently drain stdout/stderr, write and close stdin, and wait for exit. Keep first maxBytesPerStream bytes of each stream while continuing to drain/discard excess, avoiding pipe deadlock. Monotonic deadline covers waiting, input and drains; avoid indefinite wait for a descendant retaining a pipe after child exit. If started process exits before deadline, return EXITED and actual exit code including nonzero; read remaining streams until EOF or deadline. If still running at deadline, return TIMED_OUT, request termination of that specific child, allow bounded grace (initial 1 s), then destroyForcibly if still alive and wait at most another 1 s. Close streams/cancel I/O tasks and return whether process remains alive plus exit code if actually observed. No process-tree kill or promise about descendants. Report termination requests separately from observed exit. On interruption or genuine I/O failure perform bounded best-effort cleanup then propagate original failure; a broken stdin pipe after child exit is not proof input was consumed. Closing streams/cancelling tasks is best effort; do not join indefinitely if a descendant holds a pipe. Synchronize buffer snapshots with reader tasks. Complete means EOF actually observed; truncated means additional bytes actually discarded, independent of complete. Decode with CharsetDecoder, flag replacement for malformed/unmappable sequences including truncated multibyte tails. No total ordering between streams, exact binary output or default output files. Exit zero is the program's status, not proof requested work succeeded. JDK documents pipe backpressure, waiting and destroy semantics ([6], [7]).
+Call ProcessBuilder.start() and report observed PID. Concurrently drain stdout/stderr, write and close stdin, and wait for exit. Collect the actual output of each stream, draining both concurrently to avoid pipe deadlock. Monotonic deadline covers waiting, input and drains; avoid indefinite wait for a descendant retaining a pipe after child exit. If started process exits before deadline, return EXITED and actual exit code including nonzero; read remaining streams until EOF or deadline. If still running at deadline, return TIMED_OUT, request termination of that specific child, allow bounded grace (initial 1 s), then destroyForcibly if still alive and wait at most another 1 s. Close streams/cancel I/O tasks and return whether process remains alive plus exit code if actually observed. No process-tree kill or promise about descendants. Report termination requests separately from observed exit. On interruption or genuine I/O failure perform bounded best-effort cleanup then propagate original failure; a broken stdin pipe after child exit is not proof input was consumed. Closing streams/cancelling tasks is best effort; do not join indefinitely if a descendant holds a pipe. Synchronize buffer snapshots with reader tasks. Complete means EOF actually observed; on deadline or cleanup the returned text contains the bytes actually collected. Decode with CharsetDecoder, flag replacement for malformed/unmappable sequences including an incomplete multibyte tail. No total ordering between streams, exact binary output or default output files. Exit zero is the program's status, not proof requested work succeeded. JDK documents pipe backpressure, waiting and destroy semantics ([6], [7]).
 
 Direct input:
 
 ~~~json
-{"executable":"C:/Tools/example.exe","arguments":["a b",""],"workingDirectory":null,"stdin":"hello","charset":"UTF-8","timeoutMillis":10000,"maxBytesPerStream":65536}
+{"executable":"C:/Tools/example.exe","arguments":["a b",""],"workingDirectory":null,"stdin":"hello","charset":"UTF-8","timeoutMillis":10000}
 ~~~
 
 Output uses record fields, optional exitCode as number/null, completion as enum name; stdout/stderr and flags separately inspectable. Binary data/file arguments and command-specific wrappers remain ordinary Java or purpose-specific Operations. No persistent process registry or job system.
@@ -96,18 +96,17 @@ Output uses record fields, optional exitCode as number/null, completion as enum 
 ~~~java
 public record ClipboardText(Optional<String> text) {}
 public record ClipboardWriteReceipt(int utf16Length) {}
-public record ImageRequest(Path path, long maxPixels) {}
 public record ScreenRegion(int screenIndex, int x, int y, int width,
-                           int height, long maxPixels) {}
+                           int height) {}
 ~~~
 
 **Clipboard.** In the core's interactive owner session, access Toolkit.getDefaultToolkit().getSystemClipboard(). Read one Transferable and request DataFlavor.stringFlavor. Empty clipboard or unsupported text flavor returns Optional.empty(); present empty text returns Optional.of(""). Clipboard unavailability, contention and failed transfers are exceptions; a flavor disappearing mid-transfer is not silently treated as a successful read. Write with setContents(new StringSelection(input), null); return submitted UTF-16 code-unit count and report clipboard accepted the write. Replaces content; does not paste, preserve other formats, or guarantee another app has not replaced it. Do not monitor, retain history or retry writes automatically. Serialize core's own accesses if necessary; external apps remain concurrent. Do not block JavaFX/IPC reader threads on clipboard access, which may wait for an external owner to supply data ([8]). Read input {} and output {"text":null} or {"text":"..."}, write input string, output {"utf16Length":n}. No extra dependency.
 
-**Supplied image.** computer.image.read takes explicit Path in ImageRequest and returns decoded BufferedImage (first image/frame). Use ImageIO ImageInputStream and ImageReader; initially PNG/JPEG, based on installed readers and recognized format, not extension alone. Inspect dimensions before decode, reject invalid, unsupported, corrupt, inaccessible or over-budget image. maxPixels positive; direct default 20 million pixels (about 80 MB four-byte raster before decoder/encoder overhead); use checked long arithmetic and release reader/stream. No promise about metadata, original byte identity, animation or arbitrary formats. No automatic copy or retention. Direct input {"path":"C:/Images/page.png","maxPixels":20000000}.
+**Supplied image.** computer.image.read takes a Path and returns decoded BufferedImage (first image/frame). Use ImageIO ImageInputStream and ImageReader; initially PNG/JPEG, based on installed readers and recognized format, not extension alone. Reject invalid, unsupported, corrupt or inaccessible images and release the reader/stream. No promise about metadata, original byte identity, animation or arbitrary formats. No automatic copy or retention. Direct input "C:/Images/page.png".
 
-**Screen region.** Use GraphicsEnvironment.getScreenDevices() at invocation; screenIndex is zero-based current enumeration index. Device's default GraphicsConfiguration bounds define x/y relative to its top-left in Java screen coordinate units, positive width/height within that one screen. Reject invalid index/rectangle crossing edge; no automatic clipping or guessing. Add bounds origin with checked arithmetic; use new Robot(device).createMultiResolutionScreenCapture(rect). Choose native-resolution variant (largest pixel dimensions), not a downscaled preview; if only one variant use it. Check expected native pixel area from default transform before capture and actual area afterwards against positive maxPixels (same direct default as decode). Coordinate/scaling behavior needs actual Windows validation. Return BufferedImage pixels, converting non-BufferedImage variant into a new raster only if drawing reports complete image availability. Screen index/order/geometry can change, not durable identity. computer.system.observe exposes current geometry. Capture only explicit calls; no continuous capture or hidden screen session. Locked/disconnected desktop, headless environment, permissions, display changes and protected surfaces may prevent capture or yield undefined/blank pixels. Report detectable failure; cannot verify every returned pixel represents accessible content. Robot documents these limitations ([9]). Target unlocked interactive Windows desktop.
+**Screen region.** Use GraphicsEnvironment.getScreenDevices() at invocation; screenIndex is zero-based current enumeration index. Device's default GraphicsConfiguration bounds define x/y relative to its top-left in Java screen coordinate units, positive width/height within that one screen. Reject invalid index/rectangle crossing edge; no automatic clipping or guessing. Add bounds origin with checked arithmetic; use new Robot(device).createMultiResolutionScreenCapture(rect). Choose native-resolution variant (largest pixel dimensions), not a downscaled preview; if only one variant use it. Coordinate/scaling behavior needs actual Windows validation. Return BufferedImage pixels, converting non-BufferedImage variant into a new raster only if drawing reports complete image availability. Screen index/order/geometry can change, not durable identity. computer.system.observe exposes current geometry. Capture only explicit calls; no continuous capture or hidden screen session. Locked/disconnected desktop, headless environment, permissions, display changes and protected surfaces may prevent capture or yield undefined/blank pixels. Report detectable failure; cannot verify every returned pixel represents accessible content. Robot documents these limitations ([9]). Target unlocked interactive Windows desktop.
 
-Direct capture input {"screenIndex":0,"x":10,"y":20,"width":400,"height":200,"maxPixels":20000000}. Both image outputs are live BufferedImage values, no required PNG round trip between calls. Treat as read-only by convention when passing to another Operation; snapshot inspection before caller mutation. At the direct/inspection boundary provide width/height/type and lossless PNG/base64 when it fits existing IPC/log limits; otherwise labeled partial representation (dimensions/type and optionally bounded preview), not a reconstructed image. Encode only within explicit output budget. A Routine needing full persistence chooses a path and calls ImageIO.write(image,"png",path.toFile()) and checks the boolean, or compatible file Operation. Shared image representation and direct OCR conversion need integration. Pixel limit is editable per call, not a core-wide data policy. Decode/capture and encoding allocate image buffers; no resident model or capture service.
+Direct capture input {"screenIndex":0,"x":10,"y":20,"width":400,"height":200}. Both image outputs are live BufferedImage values, no required PNG round trip between calls. Treat as read-only by convention when passing to another Operation. Inspect actual image values using common call logs and appropriate raster presentation. A Routine needing full persistence chooses a path and calls ImageIO.write(image,"png",path.toFile()) and checks the boolean, or compatible file Operation. Direct OCR can acquire the image from the selected file. Decode/capture and encoding allocate image buffers; no resident model or capture service.
 
 ## Process and system observations
 
@@ -153,38 +152,39 @@ Illustrative Routine method bodies using existing typed lookup, imports omitted.
 var catalog = operations().require("computer.apps.discover",
         NoInput.class, ApplicationCatalog.class).call(new NoInput());
 var entries = catalog.entries();
-if (entries.isEmpty()) return Optional.empty();
+if (entries.isEmpty()) return "No applications found";
 var labels = entries.stream()
         .map(e -> e.displayName() + " [" + e.ref().identity() + "]")
         .toList();
 var choice = operations().require("owner.choose",
         OwnerChoiceRequest.class, OwnerChoice.class)
         .call(new OwnerChoiceRequest("Open which application?", labels));
-if (choice.selectedIndex().isEmpty()) return Optional.empty();
-return Optional.of(operations().require("computer.apps.launch",
-        ApplicationRef.class, LaunchReceipt.class)
-        .call(entries.get(choice.selectedIndex().getAsInt()).ref()));
+if (choice.selectedIndex().isEmpty()) return "No selection";
+var selected = entries.get(choice.selectedIndex().getAsInt());
+operations().require("computer.apps.launch",
+        ApplicationRef.class, LaunchReceipt.class).call(selected.ref());
+return "Launch requested for " + selected.displayName();
 ~~~
 
-A computational chooser can replace owner-choice step when integrated contract yields selection corresponding to original alternatives. Map position to original ApplicationRef; never construct Shell identity from generated text. Illustrative outer result Optional<LaunchReceipt>; if dynamically registered, use accepted reifiable result-record or full-type-metadata approach.
+A computational chooser can replace owner-choice step when integrated contract yields selection corresponding to original alternatives. Map position to original ApplicationRef; never construct Shell identity from generated text. This Routine returns a String describing the outcome; the nested launch call supplies the dispatch receipt.
 
 ~~~java
 var image = operations().require("computer.screen.capture",
         ScreenRegion.class, BufferedImage.class)
-        .call(new ScreenRegion(0, 10, 20, 400, 200, 20000000));
+        .call(new ScreenRegion(0, 10, 20, 400, 200));
 if (!ImageIO.write(image, "png", destination.toFile()))
     throw new IOException("No PNG writer");
 // A subsequent invocation can obtain the same pixel type:
 var savedImage = operations().require("computer.image.read",
-        ImageRequest.class, BufferedImage.class)
-        .call(new ImageRequest(destination, 20000000));
+        Path.class, BufferedImage.class)
+        .call(destination);
 ~~~
 
 A later Routine can decode the explicitly saved image for recognition; same in-process pixel type as the files/documents group's proposed page-image output. A CLI Routine can pass ProgramResult.stdout().text() to text processing if completion, exit and capture flags satisfy its purpose. A Routine can retain system observations explicitly and compare memory/volume bytes later; no auto-retention or implicit scheduling.
 
 ## Packaging, availability and verification
 
-Windows x64 interactive owner desktop, not service/elevated process. Java 25 modules java.base, java.desktop (java.datatransfer), java.management and jdk.management; existing application JSON implementation for Shell responses/configuration. Windows PowerShell 5.1 and Windows Shell are OS facilities, not bundled third-party runtimes. No external redistributed dependency, PowerShell 7, native library, OSHI, model or GPU required. Windows helper remains inside app discovery/launch; common contracts contain no Win32 objects. Expose platform-supported implementations and documented availability limitations; transient failures at call time remain failures. Do not launch apps to determine availability. No permanent enumeration process, polls, caches or model residency. PowerShell process startup/COM enumeration costs unmeasured; on-demand use and measure instead of introducing resident helper. CLI capture bounded buffers; image memory proportional to pixel area; process/apps snapshots proportional to observed entries. PR #19 measurements are baseline fixtures, not a budget for this work.
+Windows x64 interactive owner desktop, not service/elevated process. Java 25 modules java.base, java.desktop (java.datatransfer), java.management and jdk.management; existing application JSON implementation for Shell responses/configuration. Windows PowerShell 5.1 and Windows Shell are OS facilities, not bundled third-party runtimes. No external redistributed dependency, PowerShell 7, native library, OSHI, model or GPU required. Windows helper remains inside app discovery/launch; common contracts contain no Win32 objects. Expose platform-supported implementations and documented availability limitations; transient failures at call time remain failures. Do not launch apps to determine availability. No permanent enumeration process, polls, caches or model residency. PowerShell process startup/COM enumeration costs unmeasured; on-demand use and measure instead of introducing resident helper. CLI output memory depends on actual output; image memory proportional to pixel area; process/apps snapshots proportional to observed entries. PR #19 measurements are baseline fixtures, not a budget for this work.
 
 The following are verification cases, not test results. Unit-test parsing/validation/conversion and use controlled fixtures; verify integration on packaged Java 25 Windows build with actual desktop facilities.
 
@@ -192,9 +192,9 @@ The following are verification cases, not test results. Unit-test parsing/valida
 |---|---|
 | App discovery/launch | Discover actual desktop app and installed packaged app; re-resolve same namespace identities and invoke. Unicode names, duplicate labels, zero/one/many rows. Configured executable with spaces in path/args; confirm observed argv and PID. Missing/stale reference and invalid config report failure/partial result. No launch on discovery. Observe actual target separately, not from receipt alone. |
 | File/URI | Open temporary text file, directory, explicit URI with known handler (local HTTP fixture). Check dispatch plus actual handler observation separately. Missing path/unsupported action, malformed URI or unregistered scheme does not fabricate success. |
-| Program | Fixture emits both streams beyond maxBytesPerStream while accepting stdin, includes empty/spaced/Unicode args and exits nonzero; verify exact prefix, flags, status/PID. Bad executable, unsupported charset, malformed output, timeout, interruption, inherited-pipe descendant and immediate exit. Bound return after deadline/cleanup; no claim descendant termination without observation. |
+| Program | Fixture emits substantial output on both streams while accepting stdin, includes empty/spaced/Unicode args and exits nonzero; verify complete text, completion/decoding flags, status/PID. Bad executable, unsupported charset, malformed output, timeout, interruption, inherited-pipe descendant and immediate exit. Bound return after deadline/cleanup; no claim descendant termination without observation. |
 | Clipboard | Write/read Unicode, multiline and empty string in core; verify from another app. Replace with non-text and observe absence. Contention/access failure distinct from absence. Verify after dashboard detach while interactive desktop remains available. |
-| Images/screen | Known PNG/JPEG dimensions and pixels (JPEG lossy), unsupported/corrupt/oversized image fails. Capture known visible colored/text test target, compare dimensions/pixels, test secondary monitor offsets and mixed DPI, invalid bounds and headless/locked conditions. Test PNG direct representation and labeled partial representation over limit; confirm later file decode and OCR consumer compatibility. |
+| Images/screen | Known PNG/JPEG dimensions and pixels (JPEG lossy), unsupported/corrupt image fails. Capture known visible colored/text test target, compare dimensions/pixels, test secondary monitor offsets and mixed DPI, invalid bounds and headless/locked conditions. Inspect the actual captured raster and confirm later file decode and OCR consumer compatibility. |
 | Processes/system | Start controlled process, observe PID while running and exit race; compare optional start/CPU fields when available. Compare memory and selected test volume with native observations allowing changing values; unavailable paths and units. Verify screen indices/bounds agree with capture. |
 | Owner | Invoke from Routine, detach/reconnect dashboard, finish unrelated call, reply to same interaction and inspect nested answer. Empty text, duplicate labels (select second), explicit 0, malformed/out-of-range input, rejected stale/wrong-type IPC reply; no automatic retry or incorrect selection. |
 
@@ -202,8 +202,8 @@ The Windows proof exercised actual Win32 and packaged Shell activation, absent i
 
 ## Integration items
 
-- Reconcile NoInput and proposed stable IDs/public records with common callable API. Path, URI, Instant, Duration and optionals require explicit direct conversion, not unchecked runtime casts.
-- BufferedImage proposal aligns with files/documents group's page-rendering design. Reconcile decoded image production with recognition; preserve source association in caller or recognition-specific request. Direct OCR input should support explicit path or bounded image encoding with documented conversion; no mandatory image database or media abstraction. Confirm full/partial image inspection policy with application integration.
+- Reconcile NoInput and proposed stable IDs/public records with common callable API. Use ordinary conversion for direct inputs.
+- BufferedImage proposal aligns with files/documents group's page-rendering design. Reconcile decoded image production with recognition; preserve source association in caller or recognition-specific request. Direct OCR input acquires the image from an explicit path. Inspection presents actual rasters independently of input acquisition.
 - Align selection-index semantics with semantic selection (preserve original identity, not display labels); owner choice distinct from computational choice unless a Routine intentionally satisfies latter contract.
 - The Windows Shell and Robot proof above covers the tested application identities and scale settings. Existing interaction bridge unchanged; no additional architecture, frontend or Stage 2 feature decisions.
 
