@@ -31,11 +31,11 @@ These are design objectives, not claims about features already available.
 | [Stage 1](STAGE-1.md) | Build a working resident core and functional dashboard, with a versatile initial repertoire of real Operations, editable Java Routines and inspectable execution. |
 | Stage 2 | Develop the everyday companion experience and explore, evaluate and select useful behaviours using the Stage 1 application. |
 
-The initial repertoire and base architecture have been selected. Isolated feasibility experiments have verified important mechanisms, including runtime Java compilation and loading, local process communication and desktop interaction. Detailed Operation design and further verification are underway. The integrated application and its computational performance remain to be demonstrated.
+The Stage 1 SDD is ready for engineer review. Isolated experiments and a per-user Windows installation witness have exercised the selected mechanisms. Verification of the completed application and its computational performance follows implementation. [Stage 1 design and verification](documentation/design/READINESS.md)
 
 The selected foundation is Java 25, JavaFX, local TCP/JSON communication and ordinary Java concurrency and runtime tooling. Windows is the initial implementation and verification platform; the common application design is intended to remain independent of platform-specific implementations.
 
-Follow the [Stage 1 roadmap](.agents/pm-peer/stage1/ROADMAP.md) and [open pull requests](https://github.com/DidacLL/escorIA/pulls) for current progress.
+Follow the [open pull requests](https://github.com/DidacLL/escorIA/pulls) for current progress.
 
 ## Explore the project
 

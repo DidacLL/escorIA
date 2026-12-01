@@ -1,8 +1,8 @@
 # Stage 1 Operations — text transformation
 
-On Windows, a Java client used one local CPU model for source-quotation requests, summaries and reformulations through the same llama.cpp process. When configured, these optional implementations are available through the corresponding Operation contracts. [Windows proof](../../../.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
+On Windows, a Java client used one local CPU model for source-quotation requests, summaries and reformulations through the same llama.cpp process. When configured, these optional implementations are available through the corresponding Operation contracts. [Windows proof](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
 
-Design contribution for #42 / PR #38. Implements the extraction, summarization and reformulation contributions in [INITIAL-REPERTOIRE](../INITIAL-REPERTOIRE.md), using [CALLABLES-TECHNICAL](../CALLABLES-TECHNICAL.md) and [APPLICATION-TECHNICAL](../APPLICATION-TECHNICAL.md). Names and shared value types below are proposed for integration, not changes to other groups' contracts.
+Design contribution for #42 / PR #38. Implements the extraction, summarization and reformulation contributions in [INITIAL-REPERTOIRE](../INITIAL-REPERTOIRE.md), using [CALLABLES-TECHNICAL](../CALLABLES-TECHNICAL.md) and [APPLICATION-TECHNICAL](../APPLICATION-TECHNICAL.md). The public contracts below belong to the text transformation package.
 
 ## 1. Text and source association
 
@@ -17,7 +17,7 @@ A source ID is a nonempty caller-supplied string, unique within a request. It id
 
 All record components are non-null, lists are immutable copies, source IDs unique, and input text must be well-formed Unicode. Empty lists/text are valid when there is no material. Invalid arguments (including invalid bounds, unknown named mode or malformed regex) fail with IllegalArgumentException; direct invocation rejects invalid representation before starting where possible. Unexpected computation, model transport/availability or invalid model output throws a descriptive exception, observed by the existing call boundary. An empty successful outcome is not evidence that the source contains nothing relevant.
 
-Use the following public records and interfaces (each public type in its own file; ordinary java.util.List imports). All installed implementations extend Operation<I,O>, with the core's RuntimeBindings, and implement the family interface only where indicated. Stable registration IDs below are proposed.
+Use the following public records and interfaces (each public type in its own file; ordinary java.util.List imports). All installed implementations extend Operation<I,O>, with the core's RuntimeBindings, and implement the family interface only where indicated. Use the stable registration IDs below.
 
 ## 2. Extract source evidence
 
@@ -121,7 +121,7 @@ Summary input {"sources":[{"sourceId":"note-1","text":"Due: 2026-12-01. Cost: EU
 
 ## 7. Composition and retained information
 
-Example Routine body using actual proposed Java contracts (sources is a List<TextPart>, bindings supplied by the existing generated class):
+Example Routine body using the Java contracts below (sources is a List<TextPart>, bindings supplied by the existing generated class):
 
 ~~~java
 var regex = operations().require("text.extract.regex",
@@ -153,10 +153,6 @@ These are concrete acceptance cases for implementation, not executed tests.
 
 The CPU proof pinned llama.cpp b12835 and exercised all three Qwen request shapes. A one-token limit produced a length-terminated partial response. Reject it before JSON parsing. Extraction returned an irrelevant source quote on absent evidence, and Catalan summary and rewrite changed the departure verb. The quote check establishes that the excerpt occurs in the supplied source. Relevance and fidelity can be evaluated for each intended use and composition. Deadline recovery and bundled configuration remain implementation checks.
 
-## 9. Integration decisions
+## 9. Technical references
 
-- **Files/documents and recognition:** agree on conversion of actual document/page/transcript text to TextPart, or use explicit caller adapter. Prefer preserving native part/page/time association when available, not forcing every acquisition Operation to return this record. UTF-16 offsets are for the supplied text only.
-- **Semantic selection:** share ordinary word/sentence tokenization or ranking helpers if the selected implementation really has the same semantics, language handling and representation. Do not pass an arbitrary lexical score as an encoder score. Agree whether retrieved passages carry compatible identity/text, and whether a shared generator adapter covers bounded choice/judgment in addition to the three transformations. The literal evidence family is best-effort criterion matching, not regex extraction or the retrieval ranking contract. No other group is required to depend on this model or implement these types.
-- **Orchestrator:** reconcile package/type and ID names and ordinary direct-input handling with the shared designs. Baseline reformulation is intentionally restricted formatting; flexible linguistic reformulation is optional and contingent on measured usefulness. No new infrastructure or Stage 2 feature is prescribed.
-
-Evidence: [Java 25 Pattern](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/regex/Pattern.html), [Matcher](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/regex/Matcher.html), [BreakIterator](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/text/BreakIterator.html), [String](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html); [accepted comparative synthesis](https://github.com/DidacLL/escorIA/blob/aad7a1e701ccc1f42c1330af17c302e7f6d1e92e/.agents/orchestrator/computational-discovery/SYNTHESIS.md), [generative discovery](https://github.com/DidacLL/escorIA/blob/aad7a1e701ccc1f42c1330af17c302e7f6d1e92e/.agents/worker/computational-discovery/generative.md), [technical context](../../../.agents/orchestrator/computational-discovery/TECHNICAL-CONTEXT.md). Upstream API and artifact documentation establishes availability, not installed behavior or quality.
+Evidence: [Java 25 Pattern](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/regex/Pattern.html), [Matcher](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/regex/Matcher.html), [BreakIterator](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/text/BreakIterator.html), [String](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/String.html); [accepted comparative synthesis](https://github.com/DidacLL/escorIA/blob/aad7a1e701ccc1f42c1330af17c302e7f6d1e92e/.agents/orchestrator/computational-discovery/SYNTHESIS.md), [generative discovery](https://github.com/DidacLL/escorIA/blob/aad7a1e701ccc1f42c1330af17c302e7f6d1e92e/.agents/worker/computational-discovery/generative.md), [technical context](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/orchestrator/computational-discovery/TECHNICAL-CONTEXT.md). Upstream API and artifact documentation establishes availability, not installed behavior or quality.

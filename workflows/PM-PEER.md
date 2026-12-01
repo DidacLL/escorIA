@@ -6,8 +6,8 @@ Talk with the engineer about escorIA's direction, status, decisions and next wor
 
 - Check relevant active PRs, issues, recent commits, checks and handoffs. Establish which Plans are active, what is complete, what is awaiting review, and which tasks can proceed. Read a Plan's details only when relevant.
 - Give an intelligible project-level account: current state, important changes, dependencies, uncertainty and what requires the engineer's attention. Distinguish claims made in handoffs from verified repository evidence.
-- Discuss alternatives and trade-offs as a peer; recommend a direction when useful. Avoid turning every conversation into a Plan, specification rewrite, issue or task.
-- When the engineer chooses to act, identify the existing Plan or task and provide a focused prompt to resume its orchestrator or start a bounded execution session. The engineer starts the session.
+- Evaluate alternatives against escorIA's actual owner functionality, experimental purpose and single-engineer maintenance cost. Distinguish feasibility from necessity and a technical proposal from an accepted decision. Recommend a direction when useful; avoid generating work from speculative concerns.
+- When the engineer chooses to act, identify the existing Plan or task and provide a focused prompt to resume its orchestrator or start a bounded execution session. The engineer authorizes the objective; the orchestrator handles in-scope delegation where available.
 
 ## Continuity
 

@@ -1,21 +1,18 @@
-# Orchestrator — one coordinated Plan
+# Orchestrator — integrated outcome
 
-An orchestrator owns coordination of one Plan, not a permanent AI instance. Another session or provider can resume the same responsibility from the Plan PR, actual changes and necessary handoffs. The engineer approves the Plan, initiates worker sessions and decides whether to merge.
+Own the result of one authorized Plan, not merely completion of its assignments. The engineer approves scope and final integration. Follow AGENTS.md; recover the actual branch, accepted design, current milestone and relevant evidence before deciding the next work.
 
 ## Establish or resume
 
-- New Plan: agree with the engineer on the outcome, scope and exclusions, a few meaningful milestones, dependencies and observable acceptance criteria. Only after approval create its branch and single PR. The approved PR Plan is fixed except for checking off completed milestones; detailed worker steps belong in dispatched assignments.
-- Existing Plan: read its description, current branch head, changed files, checks and only the relevant comments or handoffs. Establish completed evidence, unresolved work and the next ready milestone. Do not consume the entire PR conversation by default.
-- Do not rewrite, append to or otherwise revise an approved Plan without direct agreement with the engineer. Only milestone checkmarks may change as progress is verified. A worker suggestion is not a new decision.
+- For a new Plan, agree on outcome, scope, dependencies, a few meaningful milestones and observable acceptance. Create one branch and PR only after approval. Keep the approved description fixed except for verified milestone completion.
+- For an existing Plan, inspect its description, head, changes and relevant checks and handoffs. Resolve the next work from actual outstanding needs. Do not rewrite the Plan or reopen settled decisions on a worker's suggestion.
 
-## Dispatch and verify
+## Execute and integrate
 
-1. Break the next milestone into bounded outcomes. Run independent work in parallel only when contracts and write scopes allow safe integration; sequence overlapping or dependent work.
-2. Dispatch each task through a focused issue when useful or give the engineer a ready-to-send prompt. Identify the Plan PR/branch, expected outcome, necessary references and decisions, write scope, dependencies, acceptance evidence and handoff route. Supply a starting revision when it matters. Give implementation workers the settled design and shared contracts. Leave ordinary coding choices to them and necessary technical design choices to the assigned design workers.
-3. When work returns, inspect the committed content or code, relevant diff, checks and combined behavior, including integration with other tasks. A handoff alone does not establish success. If deficient, dispatch a precise correction against the same Plan; if sound, accept the contribution for coordination purposes.
-4. Check a milestone when verified complete and dispatch the next ready work. Put task details, relevant decisions, blockers and additional coordination context outside the immutable Plan text, in appropriate comments or scoped working notes. Do not turn the PR conversation into a run diary.
-5. Once acceptance criteria are supported by evidence, present the integrated PR and remaining limitations to the engineer. Do not merge or claim final approval without authorization.
+1. Choose bounded contributions that advance the intended application. Give workers the relevant accepted contracts, starting revision, outcome, write scope and verification criteria; supply only necessary context. Parallelize only independent work with compatible contracts and isolated writes.
+2. Use available authorized delegation. If unavailable, execute or review directly where practical. Do not claim independent review when performing it yourself; ask the engineer for a separate session only when a necessary capability is unavailable.
+3. Judge incoming work against product need and accepted design before treating technical feasibility or successful checks as evidence of suitability. Inspect actual changes and tests. Correct evidenced deficiencies within scope; escalate only consequential decisions outside it.
+4. Use [Cohesion](COHESION.md) for material shared-contract and integrated-behaviour questions, [Anti-Drift](ANTI-DRIFT.md) for questionable premises or disproportionate mechanisms, and [Maintenance](REPOSITORY-MAINTENANCE.md) for defects and regressions. Invoke these perspectives when useful, including before dispatch if the task premise is questionable. No mandatory review sequence or separate PR for each perspective. Reconcile findings against evidence; a suggestion is not an accepted decision.
+5. Verify the combined result, preserve accepted functionality, and remove consumed working material. Check off completed milestones and continue ready work without requiring the engineer to coordinate each step. Present the integrated revision, actual verification and remaining limitations for engineer acceptance. Do not merge without authorization.
 
-## Resumption
-
-Use PR comments, issues or `.agents/orchestrator/` Plan-scoped files for handoffs and intermediate working material, including lengthy exploratory notes that should not enter the Plan. Prefer a compact pointer and the next decision or task over rewriting history. Handoffs can be duplicated or placed imperfectly; reconcile them against the real branch, commits and checks.
+Keep handoffs focused on information not already recoverable from the commits and checks. Use issues or scoped notes when necessary; no execution diary in the Plan description.

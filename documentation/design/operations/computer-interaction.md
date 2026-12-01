@@ -1,12 +1,12 @@
 # Computer and owner interaction — Operation design
 
-Shell activation and device-relative captures passed on the reference desktop. A physical mixed-DPI pair and clipboard mutation on a disposable interactive desktop remain open. [Windows proof](../../../.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
+Shell activation and device-relative captures passed on the reference desktop. A physical mixed-DPI pair and clipboard mutation on a disposable interactive desktop remain open. [Windows proof](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
 
-Issue [#40](https://github.com/DidacLL/escorIA/issues/40) · Plan [#38](https://github.com/DidacLL/escorIA/pull/38). Based on the [accepted repertoire](../INITIAL-REPERTOIRE.md), [callable technical design](../CALLABLES-TECHNICAL.md), [application technical design](../APPLICATION-TECHNICAL.md) and [accepted technology](../TECHNOLOGY.md#11-final-technology-selection--accepted). Proposed contracts for integration, not implemented or independently accepted.
+Issue [#40](https://github.com/DidacLL/escorIA/issues/40) · Plan [#38](https://github.com/DidacLL/escorIA/pull/38). Based on the [accepted repertoire](../INITIAL-REPERTOIRE.md), [callable technical design](../CALLABLES-TECHNICAL.md), [application technical design](../APPLICATION-TECHNICAL.md) and [accepted technology](../TECHNOLOGY.md#11-final-technology-selection--accepted). This specifies the computer and owner interaction contracts for Stage 1.
 
 ## Callable surface
 
-Register the following built-ins explicitly using the existing Operation base class, RuntimeBindings, and declared input/output classes. IDs are proposed stable IDs. These are standalone Operations: no alternative initial implementation warrants a family here. A later platform implementation may share the same functional contract. Owner choice is a built-in Routine composing owner answer. Shell adapters, stream readers and input conversion remain ordinary Java helpers.
+Register the following built-ins explicitly using the existing Operation base class, RuntimeBindings, and declared input/output classes. Use the stable IDs below. These are standalone Operations: no alternative initial implementation warrants a family here. A later platform implementation may share the same functional contract. Owner choice is a built-in Routine composing owner answer. Shell adapters, stream readers and input conversion remain ordinary Java helpers.
 
 | ID | Input | Output | Initial implementation |
 |---|---|---|---|
@@ -29,7 +29,6 @@ Use the shared NoInput empty record for these no-argument calls. Copy collection
 ## Application discovery and launch
 
 ~~~java
-public record NoInput() {}
 public record ApplicationRef(String kind, String identity) {}
 public record ApplicationEntry(ApplicationRef ref, String displayName) {}
 public record ApplicationCatalog(List<ApplicationEntry> entries,
@@ -180,7 +179,7 @@ var savedImage = operations().require("computer.image.read",
         .call(destination);
 ~~~
 
-A later Routine can decode the explicitly saved image for recognition; same in-process pixel type as the files/documents group's proposed page-image output. A CLI Routine can pass ProgramResult.stdout().text() to text processing if completion, exit and capture flags satisfy its purpose. A Routine can retain system observations explicitly and compare memory/volume bytes later; no auto-retention or implicit scheduling.
+A later Routine can decode the explicitly saved image for recognition; same in-process pixel type as the files/documents group's page-image output. A CLI Routine can pass ProgramResult.stdout().text() to text processing if completion, exit and capture flags satisfy its purpose. A Routine can retain system observations explicitly and compare memory/volume bytes later; no auto-retention or implicit scheduling.
 
 ## Packaging, availability and verification
 
@@ -199,13 +198,6 @@ The following are verification cases, not test results. Unit-test parsing/valida
 | Owner | Invoke from Routine, detach/reconnect dashboard, finish unrelated call, reply to same interaction and inspect nested answer. Empty text, duplicate labels (select second), explicit 0, malformed/out-of-range input, rejected stale/wrong-type IPC reply; no automatic retry or incorrect selection. |
 
 The Windows proof exercised actual Win32 and packaged Shell activation, absent identity lookup and AWT capture on two 100% displays, with a supplemental 150% JVM-scale run. Physical mixed DPI and an authorized test clipboard round trip remain implementation checks. Program capture and installed application behavior retain the fixtures above.
-
-## Integration items
-
-- Reconcile NoInput and proposed stable IDs/public records with common callable API. Use ordinary conversion for direct inputs.
-- BufferedImage proposal aligns with files/documents group's page-rendering design. Reconcile decoded image production with recognition; preserve source association in caller or recognition-specific request. Direct OCR input acquires the image from an explicit path. Inspection presents actual rasters independently of input acquisition.
-- Align selection-index semantics with semantic selection (preserve original identity, not display labels); owner choice distinct from computational choice unless a Routine intentionally satisfies latter contract.
-- The Windows Shell and Robot proof above covers the tested application identities and scale settings. Existing interaction bridge unchanged; no additional architecture, frontend or Stage 2 feature decisions.
 
 ## Technical evidence
 
