@@ -4,21 +4,19 @@ Start each chat response with `AVE SCVRIA:`. Do not use the prefix in repository
 
 ## Authority and sources
 
-The engineer decides project scope, accepts designs and authorizes integration. This repository is the shared reference for independent AI sessions, including sessions from different providers. Roles describe work being performed, not separate agents or persistent services.
+The engineer decides project scope, accepts designs and authorizes integration. Ground development work in [NORTHSTAR.md](NORTHSTAR.md), [PRODUCT.md](documentation/PRODUCT.md) and [STAGE-1.md](STAGE-1.md): the engineering purpose, the application and its delivery. A task assignment narrows the work, not the product. This repository is the shared reference for independent AI sessions. Roles describe work being performed, not separate agents or persistent services.
 
 | Need | Source |
 |---|---|
-| Project direction and constraints | `NORTHSTAR.md` |
-| Product behaviour | `documentation/PRODUCT.md`; `documentation/PRODUCT-MAP.md` for overview |
-| Architecture | `documentation/ARCHITECTURE.md` |
-| Delivery boundary | `STAGE-1.md` |
-| Accepted initial Stage 1 repertoire | `documentation/design/INITIAL-REPERTOIRE.md` |
-| Stage 1 logical and technical design | `documentation/design/CALLABLES.md`, `APPLICATION.md`, `CALLABLES-TECHNICAL.md`, `APPLICATION-TECHNICAL.md` (all under `documentation/design/`) |
-| Selected stack and verification | `documentation/design/TECHNOLOGY.md` (section 11), `documentation/design/READINESS.md`; relevant isolated proofs from [PR #19](https://github.com/DidacLL/escorIA/pull/19) |
-| Stage 1 design effort (PM peer / Plan coordination) | `.agents/pm-peer/stage1/ROADMAP.md` |
+| System relationships | `documentation/ARCHITECTURE.md` |
+| Callable model and Java design | `documentation/design/CALLABLES.md`, `documentation/design/CALLABLES-TECHNICAL.md` |
+| Application model and technical design | `documentation/design/APPLICATION.md`, `documentation/design/APPLICATION-TECHNICAL.md` |
+| Operation selection and design | `documentation/design/INITIAL-REPERTOIRE.md`, `documentation/design/operations/README.md` and relevant domain specifications |
+| Dashboard | `documentation/design/DASHBOARD.md` |
+| Technology and verification | `documentation/design/TECHNOLOGY.md`, `documentation/design/READINESS.md` and their referenced evidence |
 | TFG research framing | `documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex` |
 
-Read the files relevant to the task, not the entire repository by default. Current accepted sources govern over drafts, archives, older PR descriptions and provider-specific instructions. Verify status against current GitHub evidence. A report or handoff is not proof that work was completed.
+Read the relevant specifications on the assigned revision. Accepted product requirements and engineer decisions govern design work; implementation follows the agreed design. Use PRs and issues for development status and verify work against actual changes and checks.
 
 ## Ways of working
 
