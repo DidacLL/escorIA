@@ -35,7 +35,7 @@ The Stage 1 SDD is ready for engineer review. Isolated experiments and a per-use
 
 The selected foundation is Java 25, JavaFX, local TCP/JSON communication and ordinary Java concurrency and runtime tooling. Windows is the initial implementation and verification platform; the common application design is intended to remain independent of platform-specific implementations.
 
-Follow the [Stage 1 roadmap](.agents/pm-peer/stage1/ROADMAP.md) and [open pull requests](https://github.com/DidacLL/escorIA/pulls) for current progress.
+Follow the [open pull requests](https://github.com/DidacLL/escorIA/pulls) for current progress.
 
 ## Explore the project
 

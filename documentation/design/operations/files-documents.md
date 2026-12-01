@@ -1,6 +1,6 @@
 # Files and documents — initial Operation design
 
-The Windows proof confirmed PDFBox raster handoff to OCR and showed why the Windows discovery adapter needs a reparse-point check. [Windows proof](../../../.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
+The Windows proof confirmed PDFBox raster handoff to OCR and showed why the Windows discovery adapter needs a reparse-point check. [Windows proof](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
 
 Scope: [initial repertoire](../INITIAL-REPERTOIRE.md), issue [#39](https://github.com/DidacLL/escorIA/issues/39), Plan #38. This specifies the file and document contracts for Stage 1. It follows [CALLABLES-TECHNICAL](../CALLABLES-TECHNICAL.md) and [APPLICATION-TECHNICAL](../APPLICATION-TECHNICAL.md).
 

@@ -1,6 +1,6 @@
 # Recognition Operations
 
-The linked Windows runtime ran Tess4J and Vosk against English, Spanish and Catalan material, with the same JNA version. The resampling boundary below incorporates the observed extra output frame. [Windows proof](../../../.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
+The linked Windows runtime ran Tess4J and Vosk against English, Spanish and Catalan material, with the same JNA version. The resampling boundary below incorporates the observed extra output frame. [Windows proof](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
 
 Design for [issue #44](https://github.com/DidacLL/escorIA/issues/44), within [Plan #38](https://github.com/DidacLL/escorIA/pull/38). Covers image text and recorded speech from the [accepted repertoire](../INITIAL-REPERTOIRE.md). The Windows proof above records the native paths exercised by the earlier fixtures.
 

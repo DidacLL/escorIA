@@ -1,6 +1,6 @@
 # Learning and quantitative/structural computation
 
-The tagged JGraphT adapter passed both design fixtures and 512 small graph oracles in a linked Java 25 runtime. [Windows proof](../../../.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
+The tagged JGraphT adapter passed both design fixtures and 512 small graph oracles in a linked Java 25 runtime. [Windows proof](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
 
 Issue [#43](https://github.com/DidacLL/escorIA/issues/43), Plan [#38](https://github.com/DidacLL/escorIA/pull/38). Implementation design for integration, not implemented functionality. Basis: [initial repertoire](../INITIAL-REPERTOIRE.md), [callable model](../CALLABLES.md), [callable technical design](../CALLABLES-TECHNICAL.md), [application technical design](../APPLICATION-TECHNICAL.md), [accepted technology](../TECHNOLOGY.md#11-final-technology-selection--accepted). Coordinate with [semantic selection](semantic-selection.md) and [files/documents](files-documents.md).
 

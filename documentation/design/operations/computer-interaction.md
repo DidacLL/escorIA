@@ -1,6 +1,6 @@
 # Computer and owner interaction — Operation design
 
-Shell activation and device-relative captures passed on the reference desktop. A physical mixed-DPI pair and clipboard mutation on a disposable interactive desktop remain open. [Windows proof](../../../.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
+Shell activation and device-relative captures passed on the reference desktop. A physical mixed-DPI pair and clipboard mutation on a disposable interactive desktop remain open. [Windows proof](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
 
 Issue [#40](https://github.com/DidacLL/escorIA/issues/40) · Plan [#38](https://github.com/DidacLL/escorIA/pull/38). Based on the [accepted repertoire](../INITIAL-REPERTOIRE.md), [callable technical design](../CALLABLES-TECHNICAL.md), [application technical design](../APPLICATION-TECHNICAL.md) and [accepted technology](../TECHNOLOGY.md#11-final-technology-selection--accepted). This specifies the computer and owner interaction contracts for Stage 1.
 
