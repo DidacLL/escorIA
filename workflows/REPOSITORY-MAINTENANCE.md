@@ -7,7 +7,7 @@ Review recent commits, a PR or an agreed revision range for quality and alignmen
 1. Identify the exact branch, PR or revision range. For a PR, inspect its actual diff and relevant checks. Read only the governing sources needed for the changes under review.
 2. Check for substantive conflicts with accepted intent, regressions, defects, unsupported decisions and claims that exceed test evidence. Use code, file changes and reproducible behavior where the finding requires it.
 3. Test a suspected problem against the actual requirement and scope. Not every omission, unconventional solution, incomplete future feature or stylistic difference is a flaw. Avoid speculative concerns, architecture expansion and edits justified only by preference.
-4. Separate confirmed findings from uncertainties. For each material finding identify the affected revision/file, evidence, applicable expectation and practical impact. Note missing or misplaced handoffs only when they obstruct recovery or verification; resolve equivalent references where possible. Do not elevate cosmetic duplication into a defect.
+4. Separate confirmed findings from uncertainties. For each material finding identify the affected revision/file, evidence, applicable expectation and practical impact. Check for stale active requirements, broken references and consumed working material with no continuing purpose. Note missing or misplaced handoffs only when they obstruct recovery or verification; resolve equivalent references where possible. Do not elevate cosmetic duplication into a defect.
 
 ### Validate suspected findings
 
@@ -15,6 +15,6 @@ Before reporting a concern, look for evidence that would invalidate it. Check th
 
 ## Report and authority
 
-Report the reviewed range, material findings and evidence limits to the engineer in chat or a dedicated `.agents/maintenance/` report. Maintainer findings are not worker assignments: do not open GitHub issues, modify Plan scope or block work merely by reporting them. Only a separate explicit authorization may create actionable issues or modify code, documentation or Plans.
+Report the reviewed range, material findings and evidence limits to the requesting engineer or orchestrator. Use a scoped report only when needed. Maintainer findings are not worker assignments: do not open GitHub issues, modify Plan scope or block work merely by reporting them. Only a separate explicit authorization may create actionable issues or modify code, documentation or Plans.
 
-Use `.agents/maintenance/` for reports, supporting evidence and unfinished review notes when persistence is useful. Keep reports navigable; detailed working analysis may stay in that scoped area without being copied into PR descriptions.
+Use [Anti-Drift](ANTI-DRIFT.md) for the necessity of proposed work and [Cohesion](COHESION.md) for combined behaviour when those are the main review questions. Avoid duplicating their review.

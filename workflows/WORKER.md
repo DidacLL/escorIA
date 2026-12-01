@@ -1,16 +1,11 @@
 # Worker — bounded execution
 
-A worker is a task execution session, not a distinct agent type. The same instructions apply to a direct task and to a task delegated under a Plan. The engineer starts the session; an orchestrator may have prepared its prompt or issue.
+Execute an authorized direct or delegated assignment under AGENTS.md. Establish the target revision, relevant accepted contracts, outcome, write scope and verification. Read only the sources needed for that contribution.
 
-## Execute
+- In implementation work, realize the agreed design with ordinary coding decisions and selected libraries. Do not redesign settled contracts or introduce general-purpose layers to accommodate hypothetical uses. New implementation machinery must serve the actual assigned functionality.
+- In design work, settle only the necessary choices and substantiate material feasibility. Preserve functionality and useful evidence; do not replace mechanisms for requirements that have been removed.
+- Resolve ordinary local choices yourself. If a concrete conflict, missing shared decision or demonstrated limitation changes the agreed design, show its consequence to the orchestrator or engineer; continue unaffected work. Do not silently enlarge or narrow scope.
+- Verify actual behaviour and relevant failure paths. Inspect intervening changes before publication, preserve others' work and rerun affected checks. Use isolated working copies when concurrent and integrate into the authorized branch. Prepare related changes together locally where practical; publish coherent commits.
+- Remove temporary material without a continuing purpose. Hand off the result, revision, checks actually run and material limitations; a self-contained commit can suffice. If publication or testing is unavailable, provide the accessible result and state the limitation.
 
-- Establish the requested outcome, authorized write scope, relevant accepted contracts and acceptance checks. For Plan work, inspect its PR/branch and current revision; for a direct task, use the specified target. Read only necessary sources.
-- Complete the task within the given scope. Design work settles the necessary technical choices and substantiates material feasibility; implementation work realizes the agreed design through ordinary coding decisions. Avoid introducing requirements, architecture or abstractions outside it. Raise a material conflict or dependency to the orchestrator or engineer; continue independent work where safe.
-- Verify the actual result. Check intervening changes before publishing, preserve others' work and rerun affected checks. For parallel work, use separate working copies and integrate into the Plan branch. Do not open a second PR for a task belonging to an existing Plan.
-- If publishing is unavailable, provide an accessible commit or exact diff through an authorized channel and state what remains unpublished.
-
-## Handoff
-
-A short, self-contained commit can be sufficient. Otherwise leave a handoff in the PR, issue, chat or scoped `.agents/worker/` area. Intermediate investigation and extensive notes belong in the scoped folder rather than the Plan or accepted documentation. Location and detail can vary with provider capabilities; include a usable reference when possible.
-
-Prefer a short account of the result, revision, checks actually run, non-obvious decisions, unresolved problems and next action. Avoid unnecessary repetition, but an imperfect or duplicate handoff is not grounds to reject otherwise verifiable work. Never describe unrun tests as successful.
+Do not open a second PR for a task belonging to an existing Plan.

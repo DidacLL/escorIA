@@ -33,8 +33,9 @@ L'enginyer decideix l'abast del projecte, accepta els canvis
 de disseny i autoritza la integració. El PM peer és el punt
 habitual de conversa i seguiment. Un encàrrec delimitat es pot
 executar directament o formar part d'un \gls{pla} coordinat.
-Els rols descriuen responsabilitats de sessions, no agents
-separats. L'entorn s'utilitza fora de l'aplicació escorIA.
+Els rols descriuen responsabilitats que una sessió pot assumir
+o delegar, no serveis desplegats. L'entorn s'utilitza fora de
+l'aplicació escorIA.
 
 \section{Decisions sobre el mètode de treball}
 \label{sec:dev-metode}
@@ -85,7 +86,12 @@ partida, el resultat, l'àmbit d'escriptura, les dependències,
 els criteris de comprovació i el traspàs esperat. La sessió
 d'execució decideix els detalls que cauen dins d'aquest abast.
 Els conflictes que afecten un contracte compartit corresponen
-a l'orquestració i, si alteren el pla, a l'enginyer.
+a l'orquestració i, si alteren el pla, a l'enginyer. Dins l'abast
+autoritzat, l'orquestració pot delegar encàrrecs i revisions
+amb les eines disponibles, sense que l'enginyer hagi d'iniciar
+cada sessió. Si no es pot delegar, la mateixa sessió pot assumir
+la responsabilitat, distingint l'autorevisió de la revisió
+independent.
 
 \section{Responsabilitats i recorregut d'una contribució}
 
@@ -101,6 +107,12 @@ a l'orquestració i, si alteren el pla, a l'enginyer.
   {Worker, {Resol i verifica un encàrrec delimitat, directe o
     delegat. Si pertany a un pla, aporta el canvi a la branca
     corresponent i deixa només el traspàs necessari.}}
+  {Cohesion, {Contrasta els contractes compartits i els recorreguts
+    d'ús del resultat integrat, més enllà de les comprovacions
+    aïllades.}}
+  {Anti-Drift, {Avalua si els encàrrecs i canvis responen a una
+    necessitat real d'escorIA amb una complexitat proporcionada,
+    sense perdre funcionalitat ni coneixement tècnic útil.}}
   {Repository maintenance, {Revisa canvis concrets segons les
     decisions del projecte i l'evidència disponible, sense
     pressuposar defectes. Retorna un informe a l'enginyer;
@@ -109,11 +121,11 @@ a l'orquestració i, si alteren el pla, a l'enginyer.
     P3CTeX. Contrasta el contingut amb les fonts i revisa la
     compilació, les referències i la composició de pàgina.}}
 
-Els rols de la taula~\ref{tab:dev-rols} són maneres de treballar
-d'una sessió, no instàncies d'agents diferents. Sessions de
-proveïdors diferents poden continuar una mateixa responsabilitat
-amb els registres compartits. L'enginyer inicia els encàrrecs;
-una aplicació autoritzada també pot iniciar una revisió.
+Els rols de la taula~\ref{tab:dev-rols} són responsabilitats.
+Sessions de proveïdors diferents poden continuar-ne una amb els
+registres compartits. L'enginyer autoritza l'objectiu; l'orquestració
+coordina les contribucions i invoca les perspectives de revisió
+quan són útils. No s'estableix una seqüència obligatòria de revisions.
 
 \begin{figure}[H]
   \centering
@@ -123,15 +135,14 @@ una aplicació autoritzada també pot iniciar una revisió.
     \newinst[2.05]{worker}{Worker}
     \newinst[2.00]{repo}{\shortstack{Branca i\\petició}}
     \mess{engineer}{acorda el pla}{coord}
-    \mess{coord}{prepara l'encàrrec}{engineer}
-    \mess{engineer}{inicia la sessió amb l'encàrrec}{worker}
+    \mess{coord}{delega l'encàrrec}{worker}
     \mess{worker}{canvi i traspàs}{repo}
     \mess{coord}{consulta el canvi i les comprovacions}{repo}
     \mess{coord}{presenta la revisió}{engineer}
   \end{sequencediagram}
-  \caption{Recorregut d'una contribució a un pla. La branca i la
-    petició són els registres que consulta l'orquestració. L'enginyer
-    decideix l'acceptació i autoritza la integració final.}
+  \caption{Recorregut d'una contribució quan l'entorn permet la
+    delegació autoritzada. La branca i la petició són els registres
+    compartits. L'enginyer decideix l'acceptació i la integració final.}
   \label{fig:dev-contribucio}
 \end{figure}
 
@@ -146,9 +157,10 @@ autoritzat i precisa què queda pendent.
 L'Orchestrator revisa els commits i els diferencials, contrasta
 les comprovacions amb el canvi efectiu i comprova el comportament
 conjunt quan hi ha dependències entre encàrrecs. Si el resultat
-encara és incomplet, lliura a l'enginyer els encàrrecs que ja es
-poden iniciar o identifica la dependència que els bloqueja.
-L'enginyer autoritza la integració final del pla.\par
+encara és incomplet, resol les mancances dins l'abast autoritzat
+i continua els encàrrecs disponibles. Demana intervenció a
+l'enginyer quan cal una decisió d'abast o una capacitat que no
+està disponible. L'enginyer autoritza la integració final del pla.\par
 \end{samepage}
 
 \section{Registres i continuïtat entre sessions}
@@ -195,7 +207,54 @@ sense repetir el diferencial ni convertir la petició en un
 diari de sessions. Un commit prou explícit pot no requerir
 cap traspàs addicional. Els registres duplicats o mal ubicats
 es poden reconciliar amb els commits i les comprovacions;
-no invaliden per si sols una contribució.
+no invaliden per si sols una contribució. En completar un treball,
+els resultats duradors s'incorporen a la font corresponent i
+s'eliminen les notes i eines temporals que ja no tenen una utilitat.
+Les referències a revisions de Git conserven l'evidència històrica.
+
+\section{Especialització i gestió del context}
+
+La recuperació del disseny de l'etapa 1 va posar de manifest
+una limitació de la col·laboració: una aportació tècnicament
+viable podia no respondre a cap necessitat del producte.
+A la incidència \#76, la supressió de mecanismes innecessaris
+va conduir a proposar alternatives igualment prescindibles.
+L'orquestració les va acceptar inicialment i les va haver de
+corregir. En altres contribucions, la simplificació va eliminar
+detall tècnic útil que es va recuperar durant la integració de
+la petició \#70. La petició \#71, en canvi, va incorporar
+correccions d'instal·lació i càrrega de biblioteques motivades
+per fallades observades en una prova executable.
+
+A partir d'aquesta experiència, s'especialitzen les instruccions
+d'escorIAdev en set responsabilitats. Cada \emph{skill} identifica
+la tasca per a la qual és pertinent i remet a la guia versionada
+del repositori. Les instruccions comunes es mantenen a
+\texttt{AGENTS.md}; les decisions tècniques, a les fonts que
+les defineixen. La sessió recupera el context necessari segons
+la responsabilitat i l'encàrrec, en lloc de carregar tota la
+història del projecte o duplicar-ne les instruccions al connector.
+Aquest enfocament segueix les recomanacions d'OpenAI sobre
+instruccions concises i càrrega progressiva de context%
+\footnote{\url{https://developers.openai.com/plugins/build/skills}}.
+
+La revisió de cohesió examina el funcionament conjunt; la revisió
+Anti-Drift qüestiona la necessitat i la proporcionalitat de les
+obligacions introduïdes. Són perspectives que l'orquestració
+pot utilitzar abans o durant la integració, no fases addicionals
+obligatòries. El judici es fonamenta en les necessitats acceptades,
+el canvi real i l'evidència, no en la presència d'un patró de
+disseny conegut. Els errors anteriors serveixen de precedents,
+no de criteris automàtics de rebuig.
+
+Les \emph{skills} proporcionen instruccions reutilitzables;
+no constitueixen per si soles un sistema d'agents autònoms.
+La delegació depèn de les capacitats i els permisos de l'entorn
+d'execució. Aquesta actualització busca reduir la intervenció
+de l'enginyer en la coordinació quotidiana i la duplicació de
+context. L'eficàcia s'ha de contrastar en les contribucions
+posteriors; no s'han mesurat encara l'estalvi de tokens, la
+productivitat ni la reducció d'intervencions.
 
 \section{Verificació tècnica i construcció acadèmica}
 \label{sec:dev-verificacio}
