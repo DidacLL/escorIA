@@ -66,7 +66,7 @@ These scenarios describe the accepted [dashboard journeys](DASHBOARD.md#6-repres
 **Alternative outcomes:**
 
 - Missing or unavailable callable, incompatible selection, or failure to construct the declared direct Java argument: report a request error without entering the callable. Preserve the editable input.
-- Domain input fails validation inside the actual Operation: observe its actual thrown failure. Domain validation is not moved into the dashboard or a generic pre-call validator.
+- The entered Operation throws, including when its body rejects an input: inspect the actual failure at the call boundary.
 - Valid empty selection, false criterion, no recognized text or nonzero program exit: interpret the returned value under its actual contract, not as a transport failure.
 - OS dispatch: present what the receipt establishes, without claiming external application success. Check actual effects independently where needed.
 
@@ -76,7 +76,7 @@ These scenarios describe the accepted [dashboard journeys](DASHBOARD.md#6-repres
 
 **Actor:** owner writing Java.
 
-**Interaction:** choose an existing family or declare input/result classes, consult callable references and edit the execution-method body in Routines. Save and reopen the same definition. Apply through the accepted Stage 1 core restart. The UI warns that current work and pending questions will end without resumption. Core startup compiles and loads valid saved definitions. Inspect startup status and diagnostics, then invoke a successfully installed Routine directly or through another Routine.
+**Interaction:** choose an existing family or declare input/result classes, consult callable references and edit the execution-method body in Routines. Save and reopen the same definition. Apply through the accepted Stage 1 core restart. If work or questions are pending, the UI warns that they will end without resumption. Core startup compiles and loads valid saved definitions. Inspect startup status and diagnostics, then invoke a successfully installed Routine directly or through another Routine.
 
 **Alternatives:** an invalid saved body remains editable and is unavailable if startup compilation or loading fails; other valid definitions still load. Editing and saving do not replace the currently loaded class during that core lifetime. The compiler supplies actual diagnostics with body-relative locations where available. A changed callable signature can invalidate an existing caller, reported by typed lookup.
 
@@ -108,7 +108,7 @@ These scenarios describe the accepted [dashboard journeys](DASHBOARD.md#6-repres
 
 **Interaction:** an Operation or Routine deliberately retains useful information in suitable ordinary storage. The owner can inspect or edit relevant files through the Information page and ordinary OS tools. A later invocation explicitly reads the representation it needs. For example, a saved mean state contains an exact sum and count; a later Operation computes a mean without the original observations. An edited example file affects a classifier that rereads it; a fitted model changes only when its producing functionality updates it.
 
-**Alternatives:** missing, malformed or incompatible data is handled by the relevant functionality. Observation records are not an implicit source of retained information. Representations may be specific to their consuming computations.
+**Alternatives:** missing, malformed or incompatible data is handled by the relevant functionality. The later call receives the explicitly read retained representation, using its own computation contract.
 
 **Sources:** [retained information](APPLICATION-TECHNICAL.md#saved-source-settings-and-retained-information), [dashboard Information](DASHBOARD.md#41-information-retained-files), [advance-preparation verification](READINESS.md#integrated-use-and-extension-verification).
 

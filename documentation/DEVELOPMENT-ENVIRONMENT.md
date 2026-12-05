@@ -45,13 +45,13 @@ The actual capability distinctions are documented in [AI-assisted collaboration]
 
 ## Git and reproducible working copies
 
-Git preserves source and identifiable revisions; GitHub preserves integration requests, issue evidence and shared state. The accepted sources describe product behavior and contracts, while bounded working material and history preserve investigations and alternatives. A clean checkout at the assigned revision is the basis for a build or review. Independent concurrent edits use separate working copies where practical, and related changes are committed coherently. Use actual committed revisions to reproduce evidence instead of assuming a current branch name still identifies an old experiment. The [development methodology](DEVELOPMENT-METHODOLOGY.md#implementation-and-integration-method) describes the delivery decomposition and the [collaboration documentation](AI-COLLABORATION.md) explains coordination.
+Git preserves source and identifiable revisions; GitHub preserves integration requests, issue evidence and shared state. The accepted sources describe product behavior and contracts, and verification reports identify actual executed checks. A clean checkout at the assigned revision is the basis for a build or review. Independent concurrent edits use separate working copies where practical, and related changes are committed coherently. Use actual committed revisions to reproduce evidence instead of assuming a current branch name still identifies an old experiment. The [development methodology](DEVELOPMENT-METHODOLOGY.md#implementation-and-integration-method) describes the delivery decomposition and the [collaboration documentation](AI-COLLABORATION.md) explains coordination.
 
 ## Technical feasibility evidence and reproduction
 
 ### Isolated Java and desktop mechanisms
 
-[PR #19's integrated assessment](https://github.com/DidacLL/escorIA/pull/19#issuecomment-7241719962) summarizes the original proofs. Their actual sources and commands are retained at [ef9deb3](https://github.com/DidacLL/escorIA/tree/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/technical-feasibility):
+[PR #19's integrated assessment](https://github.com/DidacLL/escorIA/pull/19#issuecomment-7241719962) summarizes the original proofs. The following reports identify the executed fixtures and their reproduction commands:
 
 - [Typed callable model](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/technical-feasibility/callable-java/REPORT.md): Java declaration and composition behavior.
 - [Core IPC](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/technical-feasibility/core-ipc/REPORT.md): separate processes, correlated messages, concurrent work and reattachment.
@@ -64,7 +64,7 @@ Resource measurements distinguish working set, private bytes, JVM heap/non-heap 
 
 ### Installed Windows witness
 
-[Witness source and report](https://github.com/DidacLL/escorIA/tree/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/stage1-recovery-sdd/installed-feasibility) exercised the selected mechanisms in an installed per-user MSI. From that historical directory, with its documented fixture assets and tool installations, the recorded invocation was:
+[Installed witness report](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/stage1-recovery-sdd/installed-feasibility/REPORT.md) exercised the selected mechanisms in an installed per-user MSI. From that historical directory, with its documented fixture assets and tool installations, the recorded invocation was:
 
 ~~~powershell
 pwsh -NoProfile -File .\run.ps1 -Jdk 'C:\tools\jdk-25' -JavaFxJmods 'C:\tools\javafx-jmods-25.0.5.1' -Maven 'C:\tools\maven\bin\mvn.cmd' -Wix 'C:\tools\wix314' -OperationAssets 'C:\fixtures\escoria-pr38'

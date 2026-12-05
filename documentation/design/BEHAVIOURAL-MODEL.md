@@ -1,6 +1,6 @@
 # Stage 1 behavioural model
 
-Sequence and state views of the accepted [application](APPLICATION-TECHNICAL.md), [callable](CALLABLES-TECHNICAL.md), [dashboard](DASHBOARD.md) and [domain](operations/README.md) designs. Participants represent the specified responsibilities. The sequences show interactions, not mandatory class boundaries, a new internal message protocol or a total scheduling order. Verify these paths against [READINESS](READINESS.md).
+Sequence and state views of the accepted [application](APPLICATION-TECHNICAL.md), [callable](CALLABLES-TECHNICAL.md), [dashboard](DASHBOARD.md) and [domain](operations/README.md) designs. Participants identify the specified responsibilities. Arrows show the calls, local messages and observed ordering of the illustrated interaction. Verify these paths against [READINESS](READINESS.md).
 
 ## 1. Launch, attach and reattach
 
@@ -75,14 +75,12 @@ sequenceDiagram
             R->>B: observe(R, input, execute body)
             B->>J: Entry(executionId, callId, actual input)
             B->>R: execute(input)
-            Note over R: Operation owns its domain validation and body
             R->>L: require(id, contract) or preferred(contract)
             L-->>R: Typed actual callable
             R->>A: call(J constituentInput)
             A->>B: observe(A, constituentInput, execute body)
             B->>J: Entry(executionId, childCallId, parentCallId)
             B->>A: execute(constituentInput)
-            Note over A: Domain validation belongs to this callable
             opt Explicit effect
                 A->>B: reportEffect(description)
                 B->>J: Effect for current call
@@ -120,7 +118,7 @@ sequenceDiagram
     end
 ~~~
 
-Source: [Java call boundary](CALLABLES-TECHNICAL.md#java-callable-model), [invocation and inspection](CALLABLES-TECHNICAL.md#invocation-and-inspection), [local messages and direct invocation](APPLICATION-TECHNICAL.md#local-messages). The example shows a Routine whose body reaches a constituent call; other valid bodies can take different branches, call multiple Operations or fail before reaching that constituent. Lookup/acquisition errors occur before the direct callable starts. Constructing the Java argument does not imply satisfaction of the domain contract: the actual Operation owns input validation. A thrown validation exception inside execute is observed like other callable failures. The same callable validates direct and nested inputs. Execution IDs are independent of request IDs and frontend connections. Acknowledgement does not prescribe that the worker must wait for the response to be sent before starting. Events identify changed state for refresh; the diagram does not require an internal notification interface. Observation failure does not alter actual Java results. Measure execute, excluding its own log formatting and direct input acquisition, including owner wait and constituent calls; overlapping durations are not additive.
+Source: [Java call boundary](CALLABLES-TECHNICAL.md#java-callable-model), [invocation and inspection](CALLABLES-TECHNICAL.md#invocation-and-inspection), [local messages and direct invocation](APPLICATION-TECHNICAL.md#local-messages). The example shows a Routine whose body reaches a constituent call; other valid bodies can take different branches, call multiple Operations or fail before reaching that constituent. Lookup or input acquisition errors are returned before the direct call. Direct argument construction includes the wire-type checks and focused acquisition described in the owning contracts. Once the installed Java instance is called, the observer records its actual input and result or failure, including failures from the body. Execution IDs are independent of request IDs and frontend connections. Acknowledgement does not prescribe that the worker must wait for the response to be sent before starting. Events identify changed state for refresh; the diagram does not require an internal notification interface. Observation failure does not alter actual Java results. Measure execute, excluding its own log formatting and direct input acquisition, including owner wait and constituent calls; overlapping durations are not additive.
 
 ### Concurrent call scopes
 
@@ -186,22 +184,24 @@ sequenceDiagram
     O->>E: Select family or declare input/result classes
     O->>E: Edit raw Java execute-method body
     E->>C: routine.save(routineId?, displayName, declaration, body)
-    C->>S: Allocate ID if new; persist definition
+    C->>C: Allocate stable ID if new
+    C->>S: Persist definition
     C-->>E: routineId
     E->>C: routine.get(routineId)
     C-->>E: Saved body, loaded status, startup diagnostics
     Note over C,L: Saving does not replace the running callable
     O->>E: Apply saved source (restart core)
-    E->>C: execution.list / interaction.pending
-    C-->>E: Current work and pending questions
-    E-->>O: Warn active work ends without resumption
-    O->>E: Confirm restart
+    Note over E,C: Use current execution and pending-question state
+    opt Active work or pending questions
+        E-->>O: Warn that work ends without resumption
+        O->>E: Deliberately proceed with restart
+    end
     E->>C: core.stop
     C-->>E: Acknowledge and stop
     E-)C: Launch sibling core and attach as in section 1
     C->>S: Read saved definitions
     loop Each saved definition
-        C->>J: Generate complete Java compilation unit
+        C->>C: Generate complete Java compilation unit
         C->>J: Compile against installed classpath
         alt Compilation succeeds
             J-->>C: Compiled artifact
@@ -246,6 +246,7 @@ sequenceDiagram
     A->>Q: requestOwner(prompt, String.class)
     Q->>Q: Create interactionId and pending future
     Note over Q,A: Pending future belongs to originating call
+    Q-->>C: Pending interaction available
     C-)D: event interaction.requested(interactionId)
     D->>C: interaction.pending
     C-->>D: Question and originating call
@@ -377,20 +378,19 @@ sequenceDiagram
         C->>F: Write settings
         C-->>D: Saved/effective values and restart indication
         alt Effective on subsequent use
-            L->>C: Resolve preference or read settings as applicable
-            C-->>L: Applicable saved/effective value
+            Note over C,L: Next applicable use reflects saved setting
         else Startup-loaded setting
             Note over C,L: Current effective setting remains until restart
             O->>D: Apply through deliberate restart
             Note over D,C: Restart flow as in section 3
         end
     else Validation problem
-        C-->>D: Applicable error / validation information
-        D-->>O: Preserve edited draft and show problem
+        C-->>D: Applicable validation problem
+        D-->>O: Display actual validation problem
     end
 ~~~
 
-Sources: [saved source, settings and retained information](APPLICATION-TECHNICAL.md#saved-source-settings-and-retained-information), [dashboard configuration](DASHBOARD.md#4-configuration-retained-information-preferences-settings-and-routines). Fields, defaults, validation and activation belong to the relevant domain. Configured applications and family preferences apply on subsequent use; applicable engine and policy settings are startup-loaded. An unavailable saved family preference remains visible and causes lookup failure when selected. The sequence illustrates settings ownership, not a mandatory settings service accessed by all Operations. Dashboard pins are local presentation preferences; a pinned family follows core-owned resolution.
+Sources: [saved source, settings and retained information](APPLICATION-TECHNICAL.md#saved-source-settings-and-retained-information), [dashboard configuration](DASHBOARD.md#4-configuration-retained-information-preferences-settings-and-routines). Fields, defaults, validation and activation belong to the relevant domain. Configured applications and family preferences apply on subsequent use; applicable engine and policy settings are startup-loaded. An unavailable saved family preference remains visible and causes lookup failure when selected. The owning functionality determines its settings fields, defaults, validation and effective values. Dashboard pins are local presentation preferences; a pinned family follows core-owned resolution.
 
 The owner also accesses ordinary retained files through the dashboard Information page. The file previews and opener use existing observed file/OS Operations as specified by [Information](DASHBOARD.md#41-information-retained-files); an edit in the external editor affects a later computation only when its code reads the relevant information. There is no implicit update of an already retained fitted model or prepared representation when its source changes.
 

@@ -28,9 +28,12 @@ flowchart TB
     Source -->|"startup compilation / successful load"| Registration
     Pref -->|"resolve chosen ID"| Registration
     Registration -. "invoked operation ID" .-> Live
-    Live -->|"owner.ask when needed"| Pending
-    Live -->|"entry"| Entry
-    Live -->|"exit"| Exit
+    Call["Actual installed Operation call"]
+    Live -. "execution ID" .-> Call
+    Call -->|"owner.ask when needed"| Pending
+    Call -->|"entry"| Entry
+    Call -->|"exit"| Exit
+    Call -->|"reported effects / deliberate logs"| Effect
     Entry -. "same executionId / callId" .-> Exit
     Entry -. "parentCallId if known" .-> Entry
     Effect -. "associated IDs where applicable" .-> Entry
@@ -44,7 +47,7 @@ flowchart TB
     Pending -. "originating call and execution IDs" .-> Live
 ~~~
 
-The diagram distinguishes actual live data, saved source and settings, and ordinary observations rather than assigning a single persistent execution object to all of them. Field lists follow the [local messages](APPLICATION-TECHNICAL.md#local-messages) and [actual call inspection](APPLICATION-TECHNICAL.md#actual-call-inspection); they describe discovery, live state and record contents, not new implementation classes or a complete serialization schema. IDs associate records without requiring referential constraints on stored data. A current execution can exist before a call entry is recorded or when observation fails. A call entry may have no recorded exit; prior logs can refer to an Operation no longer available. A call on an owner-created thread without scope is observed as its own root. Parent identity denotes actual immediate enclosing call when known. A pending question exists only in the running process; its IDs identify the originating call even if no frontend is connected. Inspection assembles the data, not a reconstruction of past Java instances. Retained information is separate: its relationships are defined by the particular functionality that saves or reads it.
+The diagram distinguishes actual live data, saved source and settings, and ordinary observations rather than assigning a single persistent execution object to all of them. Field lists follow the [local messages](APPLICATION-TECHNICAL.md#local-messages) and [actual call inspection](APPLICATION-TECHNICAL.md#actual-call-inspection); they describe discovery, live state and record contents, not new implementation classes or a complete serialization schema. The execution ID relates calls to their execution. The call ID and parent call ID relate actual nested observations. A current execution can exist before a call entry is recorded or when observation fails. A call entry may have no recorded exit; prior logs can refer to an Operation no longer available. A call on an owner-created thread without scope is observed as its own root. Parent identity denotes actual immediate enclosing call when known. A pending question exists only in the running process; its IDs identify the originating call even if no frontend is connected. Inspection assembles the data, not a reconstruction of past Java instances. Retained information is separate: its relationships are defined by the particular functionality that saves or reads it.
 
 | Identity | Scope and semantics |
 |---|---|
@@ -75,7 +78,7 @@ The diagram distinguishes actual live data, saved source and settings, and ordin
 | Retained data | Ordinary files or concrete suitable storage | Operation or owner manages representation and explicit reuse. |
 | Model and recognition assets | Configured local files | Owning implementation; availability depends on usable resources. |
 
-The writable data directory is separate from the installed application image. Ordinary atomic replacement is used where appropriate. No universal retained-result schema, implicit history retrieval or obligatory SQLite database follows from these relationships.
+The writable data directory is separate from the installed application image. Ordinary atomic replacement is used where appropriate. Operations and Routines choose suitable ordinary storage for the information they actually retain, as specified in the application design.
 
 ## Wire, Java and inspection representations
 
@@ -103,7 +106,7 @@ flowchart LR
 | Numerical quantity | Exact decimal strings in relevant contracts | BigDecimal and contract-defined calculation |
 | Optional value | Null for absence where specified | Actual Java Optional/OptionalInt/OptionalLong or nullable value according to the particular contract; absence can be a valid outcome |
 
-Nested calls pass Java values directly. Direct acquisition is not inspection. Lookup failure or failure to construct the declared direct argument is rejected before entry. Domain validation belongs to the actual callable; its thrown failure is observed at the common call boundary. Inspection is independent of direct invocation representations. Observation failure does not alter the actual argument or outcome.
+Nested calls pass Java values directly. Direct acquisition is not inspection. Lookup and direct argument acquisition errors are returned before the call. The applicable domain contract governs actual inputs and results. The observer records the actual result or failure of an entered call. Inspection is independent of direct invocation representations. Observation failure does not alter the actual argument or outcome.
 
 ## Cross-domain semantic associations
 
