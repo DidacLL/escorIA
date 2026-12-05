@@ -1,0 +1,1348 @@
+\input{../TFGPreamble.tex}
+\LoadPreamble[ANX,DIA,PM,diagrams-config={unit=1cm,float=H}]{PAC2}[Informe de seguiment]
+
+\newcommand{\escRepo}[2]{\href{https://github.com/DidacLL/escorIA/#1}{#2}}
+\newcommand{\escBase}{5561d74537659bb94d6bbfbd4cd5253a244a7c93}
+\newcommand{\escArxiu}{ef9deb33041b3076d7d66e23cba70b91d9952225}
+
+\begin{document}
+\setcounter{section}{-1}
+\section{Identificació del treball i data de l'informe}
+
+\textbf{Aplicacions \brb{AI-native} amb inferència local i sobirania de
+l'usuari: Una prova de concepte en maquinari d'ús general.}
+
+Dídac Llorens Bravo. Enginyeria Informàtica, Universitat Oberta
+de Catalunya. Aquest informe actualitza la PAC2 i cobreix el
+treball des del pla de projecte fins a la incorporació del
+disseny detallat d'etapa~1, amb data de tall de l'1 de desembre
+de 2026. La primera versió de l'informe
+corresponia a un disseny encara en curs. La selecció del
+repertori, el disseny del Dashboard i la correcció del
+disseny integrat es van completar posteriorment.
+\escRepo{commit/\escBase}{Revisió de referència del disseny incorporat}.
+
+\section{Descripció de l'avanç del projecte}
+
+\subsection{Grau de compliment dels objectius i resultats previstos en el pla de treball}
+
+La recerca plantejada a la PAC0 estudia fins a quin punt
+l'enginyeria del programari permet obtenir assistència personal
+útil a partir dels recursos d'un ordinador d'ús general. El
+projecte investiga tres fonts de capacitat que es poden
+combinar: programari ordinari, tècniques de còmput
+especialitzades i informació o resultats que el sistema ja
+té disponibles. Una part de la feina es pot fer abans de
+la interacció que la necessita. L'aplicació i el
+propietari han de poder examinar quina feina s'ha fet i
+quina dada s'utilitza.
+
+El període tanca amb la \textbf{definició funcional i tècnica
+de l'etapa~1}: nucli resident, model de crides i autoria,
+repertori concret d'Operations i Dashboard d'ús,
+configuració i experimentació. Aquests elements formen
+el disseny d'una aplicació que ha d'oferir feina real.
+Durant el disseny es van exercitar mecanismes acotats
+quan calia aclarir una propietat tècnica. En aquest
+període els resultats integrats són de disseny.
+\escRepo{blob/\escBase/NORTHSTAR.md}{Motivació i criteris d'enginyeria} i
+\escRepo{blob/\escBase/STAGE-1.md}{abast de l'etapa~1}.
+
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-18pt\relax,
+ caption={Estat dels objectius principals de la PAC1.},label=tab:pac10-obj]
+ {Objectiu,Resultat del període}
+ {{OE1. Continuïtat del treball sense conversa permanent},{L'arquitectura separa l'execució del canal d'interacció. La desconnexió i posterior connexió al mateix nucli es van exercitar en realitzacions de prova.}}
+ {{OE2. Separar comprensió semàntica i execució},{El model cridable delimita tant el significat de la dada obtinguda com el codi que en decideix l'ús. La tria, l'extracció i el judici aporten resultats a una Routine.}}
+ {{OE3. Composició de models locals i operacions convencionals},{S'han especificat les crides, les famílies si escau, l'autoria i el repertori. Es poden plantejar comparacions de tècniques i de composicions. L'efecte en una feina s'ha d'observar sobre l'aplicació.}}
+ {{OE4. Treball diferit i recuperació},{El disseny admet executar amb la finestra tancada i reaprofitar informació desada. Reprendre un procés interromput no forma part de l'etapa~1.}}
+ {{OE5. Sobirania sobre la feina i les dades},{La informació s'utilitza en l'entorn del propietari. El Dashboard dona accés a les Operations, al codi, a les preferències i a la inspecció dels valors que han intervingut.}}
+
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-18pt\relax,
+ caption={Estat dels objectius complementaris de la PAC1.},label=tab:pac10-objcomp]
+ {Objectiu,Resultat del període}
+ {{OE6. Capacitats reals de la inferència local},{S'han investigat recuperació, OCR, parla i generació acotada en CPU. El repertori situa aquestes tècniques al costat d'algorismes i eines ordinàries i en concreta les aportacions.}}
+ {{OE7. Límits de la proposta},{El disseny permet aïllar el paper d'una tècnica, de la composició i de la preparació. Els casos de tria i judici mostren una distinció entre forma vàlida i significat adequat.}}
+ {{OE8. Dependència tecnològica i enfocament local},{El repertori i l'arquitectura admeten funcionalitat convencional, tècniques especialitzades i generació opcional. L'anàlisi global del cost i la dependència correspon al conjunt en ús.}}
+
+\subsection{Justificació dels canvis}
+
+La PAC1 utilitzava un cas documental per concretar la
+recerca. Es preveia que el propietari agrupés material
+en una carpeta, i que el sistema incorporés fonts,
+conservés informació i en preparés una proposta. Aquest
+cas va permetre donar una primera forma als objectius.
+El disseny havia de resoldre, abans, com exposar la
+funcionalitat perquè una persona pogués fer feines
+diferents amb la mateixa aplicació. Localitzar un passatge,
+fer una tria, obrir un recurs o preparar una col·lecció
+per a més tard tenen entrades i resultats diferents.
+
+Vaig separar, per tant, dos resultats que el pla inicial
+apropava en un únic prototip. En primer lloc calia una
+aplicació versàtil, en què el propietari pogués utilitzar
+funcions, escriure composicions i examinar execucions.
+En segon lloc calia descobrir com presentar assistència
+quotidiana de manera útil. L'etapa~1 defineix el primer
+resultat. L'etapa~2 aprofita aquesta base per desenvolupar
+el Companion. Això permet conservar l'escenari documental
+com a possible aplicació de la recerca i revisar la funció
+que tenia al pla.
+\escRepo{pull/12}{Separació inicial de les etapes} i
+\escRepo{blob/\escBase/STAGE-1.md}{delimitació incorporada}.
+
+També es van precisar tres situacions que el pla tractava
+conjuntament. El treball en execució continua amb la
+interfície tancada mentre el mateix nucli segueix viu.
+Una dada que s'ha desat es pot reutilitzar en una nova
+execució després d'un reinici. Reprendre la mateixa crida
+després d'aturar el nucli exigiria conèixer quin estat i
+quins efectes s'han produït. La decisió d'etapa~1 és
+admetre les dues primeres formes de continuïtat.
+Aquesta distinció canvia què vol dir recuperar feina,
+i conserva la possibilitat d'estudiar què aporta fer
+part del còmput abans de la interacció.
+\escRepo{blob/\escBase/documentation/design/APPLICATION.md\#detached-execution-and-retained-results}{Continuïtat i dades conservades}.
+
+\newpage\section{Relació de les activitats realitzades}
+\label{sec:pac10-activitats}
+
+\subsection{Activitats previstes en el pla de treball}
+
+\subsubsection{Definició del producte i repartiment de responsabilitats}
+
+El producte exposa feina que la persona pot fer servir
+directament. Una Operation pot descobrir aplicacions,
+obtenir una imatge, seleccionar una entrada o retornar
+una assignació factible. Una Routine pot fer una feina
+més extensa combinant altres Operations i codi ordinari,
+i també es pot oferir al propietari com a acció. Si una
+Operation fa una contribució semàntica, el seu resultat
+entra a la resta del programa com una dada amb un
+significat determinat.
+
+La sobirania del propietari afecta el repartiment de
+responsabilitats. El propietari governa el codi que
+executa, les preferències de selecció i les dades
+amb què es prepara una feina. El codi d'una Routine
+decideix què fa amb els resultats intermedis i quan
+ha de produir un efecte. Els valors observats durant
+l'execució es poden consultar des del Dashboard.
+L'autonomia de la feina i un canal per demanar una
+dada al propietari són compatibles: la pregunta es
+planteja on l'Operation té una necessitat concreta.
+
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-18pt\relax,
+ caption={Decisions de producte que governen l'arquitectura.},label=tab:pac10-producte]
+ {Comportament que s'ofereix,Decisió de disseny}
+ {{Accedir a funcions reals},{Presentar Operations incorporades i Routines desades amb el seu propòsit i les entrades que accepten.}}
+ {{Escriure una composició útil},{Desar un cos de mètode Java que usa la funcionalitat disponible i els recursos ordinaris a l'abast del codi.}}
+ {{Mantenir el control de la informació},{Usar fitxers i configuració editables quan escau. La feina que reutilitza la informació en decideix la representació.}}
+ {{Veure què ha passat durant una execució},{Mostrar el resultat i les crides que han intervingut, amb valors i mesures efectius. Els efectes que declara l'Operation s'identifiquen com a tals.}}
+
+Aquesta definició va permetre descartar com a punt de
+partida una arquitectura centrada en un bucle de
+conversa o un catàleg d'eines per a un LLM. La
+conversa pot ser una forma d'interacció si és útil en
+una feina. Les contribucions convencionals i les
+tècniques especialitzades segueixen tenint un valor
+propi. Això també dona una base perquè l'aplicació
+pugui ser útil amb recursos més modestos que la
+màquina de desenvolupament.
+\escRepo{blob/\escBase/documentation/PRODUCT.md}{Definició de producte i governança}.
+
+\subsubsection{Vista del sistema}
+
+La figura~\ref{fig:pac5-sistema} situa les parts d'escorIA
+dins de l'ordinador. El nucli executa la feina i manté
+la relació entre crides i peticions pendents. La
+interfície presenta l'activitat i permet iniciar una
+crida, donar una resposta o consultar un resultat.
+Aquesta divisió deixa que la feina continuï sense
+la finestra. El Dashboard i el futur Companion accedeixen
+al mateix model d'execució.
+
+\begin{pxDiagram}[caption={Frontera d'escorIA. Les interfícies accedeixen al mateix nucli i la funcionalitat usa els recursos de l'ordinador.},label=fig:pac5-sistema,framed=false]
+ \draw[rounded corners,primaryColor!42] (-6.5,-2.62) rectangle (6.5,3.55);
+ \draw[dashed,rounded corners,primaryColor!68] (-5.85,-.82) rectangle (5.85,3.06);
+ \node[font=\footnotesize] at (0,3.32) {Ordinador del propietari};
+ \node[anchor=west,font=\footnotesize] at (-5.76,2.88) {escorIA};
+ \begin{scope}[every node/.style={align=center,draw=primaryColor!65,fill=primaryColor!5,font=\small,inner sep=5pt,rounded corners=2pt}]
+ \node (owner) at (0,4.02) {Propietari};
+ \node[text width=37mm] (dash) at (-3.15,2.05) {Dashboard · etapa~1};
+ \node[text width=37mm] (comp) at (3.15,2.05) {Companion · etapa~2};
+ \node (core) at (0,.79) {Nucli resident};
+ \node (ops) at (0,-.28) {Operations, incloses les Routines};
+ \node[text width=32mm] (os) at (-4.2,-1.92) {Sistema, programes i fitxers};
+ \node[text width=32mm] (files) at (0,-1.92) {Informació conservada};
+ \node[text width=33mm] (calc) at (4.2,-1.92) {Codi, algorismes i models};
+ \end{scope}
+ \draw[<->,>=Stealth] (owner.west) -| (dash.north);
+ \draw[<->,>=Stealth] (owner.east) -| (comp.north);
+ \draw[<->,>=Stealth] (dash.south) |- (core.west);
+ \draw[<->,>=Stealth] (comp.south) |- (core.east);
+ \node[font=\footnotesize] at (0,1.44) {Comunicació local};
+ \draw[->,>=Stealth] (core) -- (ops);
+ \draw[<->,>=Stealth] (ops) -- (files);
+ \draw[<->,>=Stealth] ([xshift=4mm]ops.south west) -- ++(0,-.69) -| (os.north);
+ \draw[<->,>=Stealth] ([xshift=-4mm]ops.south east) -- ++(0,-.69) -| (calc.north);
+\end{pxDiagram}
+
+Les Operations i les Routines poden fer servir
+fitxers, aplicacions i recursos computacionals.
+Les particularitats d'una plataforma pertanyen a
+la funcionalitat que les utilitza. El comportament
+comú ha de mantenir el seu significat, per exemple
+entre el codi que descobreix una aplicació i el
+codi que decideix quina identitat demana obrir.
+L'annex~\ref{ann:pac2-arq} documenta com es relacionen
+les entrades del Dashboard amb la resolució, l'execució
+i l'observació en el nucli.
+\escRepo{blob/\escBase/documentation/ARCHITECTURE.md}{Frontera i responsabilitats del sistema}.
+
+
+\subsubsection{Arquitectura lògica i model de classes}
+
+El model lògic de l'Operation estableix una relació que ha
+de conservar la implementació. La crida té uns arguments i
+un resultat amb significat per a qui la fa. Una Routine
+és una Operation el cos de la qual pot cridar altres
+Operations. Una família es declara quan més d'una
+implementació pot aportar la mateixa contribució. Una
+Operation també es pot oferir amb el seu propi contracte.
+Una classe ordinària pot fer feina auxiliar sense aparèixer
+al catàleg de funcionalitat.
+
+L'arquitectura tècnica expressa això en classes i interfícies.
+El mètode comú \texttt{call} és el punt pel qual passen
+les crides directes i les crides des d'una Routine.
+El mètode \texttt{execute} realitza la feina del
+contracte. \texttt{OperationLookup} dona accés a
+referències compatibles, i els vincles del nucli
+permeten observar la crida i registrar un efecte
+que l'Operation declari. La figura~\ref{fig:pac10-classes}
+mostra la relació entre classes i interfícies amb
+l'exemple de tria del disseny.
+
+\pxUMLClass[interface]{OperationCall}{}[+ call(input) : O]
+\pxUMLClass[abstractclass]{Operation}{}[+ call(input) : O, \# execute(input) : O]<OperationCall>
+\pxUMLClass[abstractclass]{Routine}[Operation]{}[\# execute(input) : O]
+\pxUMLClass[interface]{ChooseText}[OperationCall]{}[+ call(input) : ChoiceResult]
+\pxUMLClass{AliasChooser}[Operation]{}<ChooseText>
+\pxUMLClass{ChooserRoutine}[Routine]{}<ChooseText>
+\pxUMLClass{ReadBytes}[Operation]{}
+\begin{figure}[H]
+\centering
+\pxUMLDiagram{
+  \drawclass[text width=10.5em]{OperationCall}[0,3]
+  \drawclass[text width=10.5em]{Operation}[-4.5,0]
+  \drawclass[text width=11.5em]{ChooseText}[4.5,0]
+  \drawsimpleclass[ text width=8em]{Routine}[-4.5,-3]
+  \drawsimpleclass[ text width=9em]{AliasChooser}[.3,-3]
+  \drawsimpleclass[ text width=8em]{ReadBytes}[-7.6,-5.3]
+  \drawsimpleclass[ text width=10em]{ChooserRoutine}[4.5,-5.3]
+  \draw[dashed,-{Triangle[open]}] (AliasChooser.north east) -- (ChooseText.south west);
+  \draw[dashed,-{Triangle[open]}] (ChooserRoutine.north) -- (ChooseText.south);
+}[.96\linewidth]<0pt>
+\caption{Model de classes i interfícies del cridable. \textit{AliasChooser}, \textit{ChooserRoutine} i \textit{ReadBytes} representen una tria incorporada, una Routine compatible i una Operation amb contracte propi.}
+\label{fig:pac10-classes}
+\end{figure}
+
+Per a la tria de noms, una Routine escrita pel propietari pot
+implementar \texttt{ChooseText}, igual que una tria per àlies
+incorporada. Una crida configurada per utilitzar la família
+pot substituir la implementació i mantenir el significat
+del resultat. En canvi, la tria per criteri rep una pregunta
+diferent i disposa del seu contracte propi. Quan la funció
+s'executa i no troba una resposta, la sortida expressa
+aquesta situació. Es pot distingir així entre \textbf{tria
+sense resolució}, \textbf{implementació indisponible} i
+\textbf{fallada durant l'execució}.
+\escRepo{blob/\escBase/documentation/design/CALLABLES.md}{Model lògic} i
+\escRepo{blob/\escBase/documentation/design/CALLABLES-TECHNICAL.md}{model Java i resolució}.
+
+\subsubsection{Procediments d'autoria, execució i interacció}
+
+El disseny resol l'autoria com un recorregut d'edició i
+càrrega. El propietari que sap Java escriu el cos del
+mètode. Pot seleccionar una família que en determini la
+signatura o declarar les classes d'entrada i resultat
+d'una Routine amb contracte propi. En desar la definició,
+el text es conserva. A l'arrencada del nucli es genera
+la unitat de compilació i es carreguen les definicions
+vàlides. Els diagnòstics es relacionen amb el cos
+editable. Això permet conservar i corregir un intent
+sense retirar l'accés a les altres Operations.
+
+L'execució d'aquella Routine és una crida observable.
+El nucli resol el cridable i, per a una petició directa,
+construeix l'argument que requereix la funció. Les
+crides que fa el cos passen valors Java directament.
+La figura~\ref{fig:pac10-crida} segueix una execució
+on la Routine utilitza una Operation de domini. La
+relació amb la crida pare dona a l'inspector una
+manera d'explicar l'ordre de la feina i els valors
+que hi han passat.
+
+\begin{figure}[H]
+\centering
+\begin{sequencediagram}
+ \newinst{front}{Dashboard}
+ \newinst[2.30]{core}{Nucli}
+ \newinst[2.21]{routine}{Routine}
+ \newinst[2.22]{op}{Operation}
+ \mess{front}{demana la feina}{core}
+ \mess{core}{resol i crida}{routine}
+ \mess{routine}{passa un valor Java}{op}
+ \mess{op}{retorna el resultat}{routine}
+ \mess{routine}{retorna el resultat}{core}
+ \mess{core}{presenta l'execució}{front}
+\end{sequencediagram}
+\caption{Execució d'una Routine des del Dashboard i crida imbricada. El nucli relaciona els valors observats amb les seves crides.}
+\label{fig:pac10-crida}
+\end{figure}
+
+La feina que necessita una resposta pot cridar una
+Operation d'interacció. La resposta es relaciona
+amb aquella crida. Si el propietari tanca el
+Dashboard durant l'espera, el nucli en conserva
+la petició mentre l'execució segueix viva.
+D'altres feines poden continuar. El codi determina
+què fa quan la petició ha acabat. El contracte
+d'una tria pot conservar la identitat de l'entrada
+original en lloc d'intentar reconstruir-la a
+partir de l'etiqueta que s'ha mostrat.
+
+\begin{figure}[H]
+\centering
+\begin{sequencediagram}
+ \newinst{call}{\shortstack{Operation\\que espera}}
+ \newinst[2.60]{front}{Dashboard}
+ \newinst[2.80]{owner}{Propietari}
+ \mess{call}{petició de la crida}{front}
+ \mess{front}{mostra la pregunta}{owner}
+ \mess{owner}{aporta la dada}{front}
+ \mess{front}{lliura la resposta}{call}
+\end{sequencediagram}
+\caption{L'Operation rep la dada i la Routine pot continuar. El nucli pot executar altres feines durant l'espera.}
+\label{fig:pac5-resposta}
+\end{figure}
+
+Finalment, quan l'autor ha canviat una Routine,
+el resultat d'una execució anterior correspon als
+valors observats en aquella execució. El registre
+permet examinar la feina feta i indicar si hi ha
+un final registrat. Aquesta informació té una
+funció diferent de la dada que una Routine ha
+desat per a una execució següent.
+\escRepo{blob/\escBase/documentation/design/APPLICATION-TECHNICAL.md}{Cicle de vida, invocació i inspecció}.
+
+\subsubsection{Selecció de les Operations i repertori resultant}
+
+La recerca funcional va considerar quina aportació
+es podia convertir en un resultat amb significat
+per a una composició. Per exemple, obtenir el
+text d'un PDF i identificar les línies modificades
+són feines diferents, i la segona pot permetre
+reutilitzar feina feta per la primera. Ordenar
+alternatives ofereix un criteri de preferència
+sobre una col·lecció, mentre que una assignació
+ha de tenir en compte què consumeix cada element.
+La taula~\ref{tab:pac10-dom} relaciona els dominis
+de detall amb el tipus de feina que resolen.
+
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-18pt\relax,
+ caption={Dominis especificats en el disseny del repertori d'etapa~1.},label=tab:pac10-dom]
+ {Domini,Resultat i ús}
+ {{Fitxers i documents},{Entrades reals del sistema, passatges i imatges de pàgina, dades preparades i diferències entre versions. Aporten material i referències per al treball posterior.}}
+ {{Ordinador i interacció},{Identitats per actuar sobre aplicacions, observacions, efectes del sistema i respostes del propietari. Permeten actuar sobre la feina que s'ha pogut identificar.}}
+ {{Selecció semàntica},{Representació i recuperació, ordenació, tria i judici d'evidència. Aporten formes diferents de reduir o interpretar el material.}}
+ {{Transformació de text},{Passatges extrets de la font, resums i reformulacions que responen a propòsits determinats.}}
+ {{Aprenentatge i càlcul estructural},{Classes segons exemples, estimacions, correspondències i assignacions factibles. Aporten resultats que altres Operations poden comprovar o utilitzar.}}
+ {{Reconeixement},{Paraules en una imatge o en una gravació, amb referències espacials o temporals al material original.}}
+
+\paragraph{Representar abans i consultar després.}
+Una Routine pot adquirir passatges i conservar
+les representacions compatibles i la correspondència
+amb les fonts. Una altra pot cercar sobre aquestes
+dades, seleccionar passatges i tornar al document.
+La figura~\ref{fig:pac5-preparacio} separa les dues
+execucions. En aquest recorregut es pot avaluar què
+aporta la preparació anterior o què s'obté canviant
+la tècnica de recuperació. Són canvis diferents.
+L'aplicació permet examinar la feina feta en cada
+moment i el resultat que se n'obté.
+
+\begin{pxDiagram}[caption={Dues execucions en una composició de recuperació. La correspondència amb la font es conserva juntament amb la representació.},label=fig:pac5-preparacio,framed=false]
+ \begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,align=center,text width=36mm,font=\small,rounded corners=2pt,inner sep=5pt}]
+ \node (parts) at (-4.65,.83) {Passatges i fonts};
+ \node (prepare) at (0,.83) {Preparar les representacions};
+ \node (stored) at (4.65,.83) {Dades i referències desades};
+ \node (q) at (-4.65,-1.03) {Consulta nova};
+ \node (scan) at (0,-1.03) {Cercar amb dades preparades};
+ \node (result) at (4.65,-1.03) {Passatges recuperats};
+ \end{scope}
+ \draw[->,>=Stealth] (parts) -- (prepare);
+ \draw[->,>=Stealth] (prepare) -- (stored);
+ \draw[->,>=Stealth] (q) -- (scan);
+ \draw[->,>=Stealth] (scan) -- (result);
+ \draw[->,>=Stealth] (stored.south) -- ++(0,-.38) -| ([xshift=7mm]scan.north);
+\end{pxDiagram}
+
+\paragraph{Passar una tria al programa que l'executa.}
+El sistema pot descobrir les aplicacions disponibles.
+La Routine prepara candidats amb les descripcions i
+els àlies que té disponibles. Si hi ha resolució, el
+codi passa al programa d'obertura la identitat de
+l'entrada. La tria no ha d'inventar una comanda ni
+conèixer les particularitats del sistema operatiu.
+L'annex~\ref{ann:pac2-arq} segueix aquest recorregut.
+
+\paragraph{Resoldre alternatives amb recursos compartits.}
+Considerem dues destinacions amb quatre i tres
+unitats disponibles. Un element de quatre només
+pot anar a la primera i un de tres és flexible.
+Una tria per a cada element pot situar el flexible
+a la primera i impedir col·locar l'altre. Una
+assignació conjunta pot trobar les dues posicions
+factibles. El resultat ha de distingir una
+assignació trobada, una impossibilitat establerta
+i una cerca que s'ha aturat. Aquesta informació
+determina què pot fer el codi després.
+\escRepo{blob/\escBase/documentation/design/INITIAL-REPERTOIRE.md}{Selecció i justificació del repertori} i
+\escRepo{blob/\escBase/documentation/design/operations/README.md}{especificacions i composicions}.
+
+\subsubsection{Funcionalitat del Dashboard i informació observable}
+
+El Dashboard es va dissenyar a partir de feines del
+propietari. La figura~\ref{fig:pac5-dashboard} n'adapta
+l'esquema funcional. El disseny aprofita controls
+i perspectives compartides, amb una responsabilitat
+pròpia per a cada vista.
+
+\begin{pxDiagram}[caption={Organització funcional prevista del Dashboard. El detall de la selecció correspon a la feina de la vista.},label=fig:pac5-dashboard,framed=false]
+ \draw[draw=primaryColor!65,fill=primaryColor!4,rounded corners=3pt] (-6.5,-1.77) rectangle (6.5,1.71);
+ \fill[primaryColor!12] (-6.44,.86) rectangle (6.44,1.64);
+ \draw[primaryColor!42] (-6.44,.86) -- (6.44,.86);
+ \draw[primaryColor!42] (-1.22,.85) -- (-1.22,-1.72);
+ \node[anchor=west,font=\small\bfseries] at (-6.19,1.25) {escorIA};
+ \node[font=\small] at (-4.10,1.25) {Inici};
+ \node[font=\small] at (-2.32,1.25) {Activitat};
+ \node[font=\small] at (.10,1.25) {Configuració};
+ \node[font=\small] at (2.70,1.25) {Playground};
+ \node[anchor=east,font=\footnotesize] at (6.19,1.25) {Nucli · preguntes};
+ \node[anchor=north west,text width=45mm,align=left,font=\small] at (-6.08,.54)
+    {\textbf{Vista activa}\\Accions, execucions, preferències o funcions experimentals};
+ \node[anchor=north west,text width=65mm,align=left,font=\small] at (-.80,.54)
+    {\textbf{Detall de la selecció}\\Crida i resultat, editor, arbre de l'execució o comparació};
+\end{pxDiagram}
+
+\begin{description}
+  \item[Inici.] Trobar i cridar una funció directament.
+  Les entrades es poden presentar segons la funció
+  que l'usuari ha escollit. Un resultat que indica
+  que s'ha demanat obrir un recurs informa
+  de la petició que el codi ha pogut observar.
+  \item[Activitat.] Consultar la feina en curs i els
+  resultats registrats. Un resultat es pot obrir
+  a l'inspector per veure les crides internes.
+  \item[Configuració.] Accedir a fitxers i preferències,
+  editar Routines i veure si el nucli ha carregat el cos
+  desat. L'editor mostra els diagnòstics associats al
+  text que ha escrit el propietari.
+  \item[Playground.] Seleccionar una entrada o una
+  implementació, executar-la i comparar la feina
+  registrada. L'inspector es reutilitza per examinar
+  els valors i les mesures de les alternatives.
+\end{description}
+
+El model conserva una distinció necessària per entendre
+què veu la persona. Per iniciar OCR directament, el
+formulari pot demanar el camí d'un fitxer. Una Routine
+pot passar la imatge que una altra Operation li ha
+retornat. L'inspector ha de poder mostrar aquella imatge,
+amb coordenades útils per llegir el resultat.
+Això va orientar el disseny d'entrada directa, la
+crida Java i el registre d'observació.
+\escRepo{blob/\escBase/documentation/design/DASHBOARD.md}{Disseny funcional del Dashboard}.
+
+
+
+\subsubsection{Límits entre la crida, l'acoblament i l'observació}
+
+La classe base disposa dels vincles que necessita una
+Operation per treballar dins del nucli. Una Routine
+demana una referència d'Operation per identificador o
+per família, d'acord amb les preferències del
+propietari. Pot utilitzar aquesta referència com
+qualsevol altra en un programa Java. L'observació
+s'associa a les crides que realitza el programa. Una
+comprovació, una transformació de dades o un bucle del
+cos de la Routine segueixen essent codi ordinari.
+
+\pxUMLClass[interface]{RuntimeBindings}{}[+ operations() : OperationLookup]
+\pxUMLClass[interface]{OperationLookup}{}[+ require(id{, }contract), + preferred(family)]
+\begin{figure}[H]
+\centering
+\pxUMLDiagram{
+  \drawsimpleclass[ text width=8em]{Routine}[-4.8,-1.6]
+  \drawsimpleclass[ text width=8em]{Operation}[-4.8,1.8]
+  \drawclass[text width=13.8em]{RuntimeBindings}[1.1,1.8]
+  \drawclass[text width=12.4em]{OperationLookup}[7.3,1.8]
+  \draw[-{Triangle[open]}] (Routine.north) -- (Operation.south);
+  \draw[->,>=Stealth] (Operation.east) -- (RuntimeBindings.west);
+  \draw[->,>=Stealth] (RuntimeBindings.east) -- (OperationLookup.west);
+}[.96\linewidth]<0pt>
+\caption{Dependències del cridable per obtenir Operations compatibles. Una Routine hereta el vincle amb el nucli i fa la crida per la interfície del contracte resolt.}
+\label{fig:pac10-vincles}
+\end{figure}
+
+Aquesta separació permet oferir tres punts d'accés
+amb finalitats diferents. L'entrada directa del
+Dashboard obté de la persona un valor que la funció
+pot acceptar. La crida des de Java utilitza les
+classes del contracte i pot passar un objecte que
+acaba d'obtenir. La presentació d'una execució
+permet examinar les dades que el programa ha
+manipulat. Les tres responsabilitats havien quedat
+barrejades durant la integració inicial
+(secció~\ref{sec:pac10-sdd}).
+
+\subsection{Activitats no previstes: resolució dels problemes de disseny}
+
+\subsubsection{Bloqueig en la concreció funcional}
+\label{sec:pac10-bloqueig}
+
+La dificultat inicial va ser passar d'una hipòtesi
+sobre com es pot obtenir assistència a una descripció
+de la feina que faria l'aplicació. Una carpeta i
+una proposta de document eren maneres d'explicar el
+problema. Encara calia descobrir com es podria
+adquirir la informació, què aportava cada tècnica
+i com arribaria el resultat a la persona. Amb
+aquestes decisions obertes, es podien produir
+especificacions detallades que resolguessin una
+feina diferent de la plantejada.
+
+Dues primeres propostes van fer visible el problema.
+Una ordenava a la vegada funcions de la persona,
+operacions internes i mitjans tècnics en un mapa de
+categories. L'altra arrossegava aquelles categories
+a les relacions entre els elements del sistema.
+Per exemple, introduir una categoria de feina i
+preveure un mecanisme genèric per activar-la podia
+semblar coherent en un assistent. L'aplicació encara
+havia d'establir quina funció necessitava activar,
+qui ho decidia i què passaria amb la informació
+obtinguda. En tots dos casos, les definicions
+resultants condicionaven el producte abans que
+se n'hagués justificat el comportament. Vaig
+descartar aquelles propostes.
+\escRepo{pull/8}{Primera proposta de disseny} i
+\escRepo{pull/9}{segona proposta i discussió}.
+
+La recuperació va començar tornant als documents
+que definien què es volia investigar. Va caldre
+distingir una decisió meva d'un exemple que havia
+fet servir per explicar-la, i conservar les opcions
+que encara tenien sentit. Per exemple, una Routine
+es podia compartir amb funcions incorporades com
+a Operation perquè el consumidor obté la mateixa
+mena de contribució. Fer-ne una entitat amb un
+sistema d'execució independent hauria afegit nous
+conceptes a l'aplicació i hauria dificultat la
+composició que precisament es volia estudiar.
+La distinció entre el Dashboard i el Companion
+va permetre descartar exigències de presentació
+quotidiana de la primera etapa i conservar la
+utilitat de la feina que aquesta etapa havia
+d'oferir.
+
+Aquell retorn a les fonts es va fer més d'una vegada.
+En la primera elaboració de l'especificació de la
+base es van convertir nombres d'un exemple, com ara
+vuit peticions o esperes de trenta i seixanta segons,
+en condicions d'acceptació sense una necessitat que
+les justifiqués. També es van prioritzar famílies
+tecnològiques d'interfície abans de completar la
+definició funcional. La primera correcció va obrir
+una dificultat diferent: en retirar prescripcions
+també es podia perdre coneixement o una opció ja
+discutida. La redacció va recuperar les decisions
+concretes que tenien un efecte en el producte
+i les va separar de les alternatives tècniques.
+\escRepo{pull/10}{Treball de recuperació de les fonts};
+\escRepo{pull/12}{abast de les dues etapes};
+\escRepo{pull/13}{elaboració i discussió de la base funcional}.
+
+El criteri es va poder aplicar a les famílies.
+Si dues funcions tenen els mateixos tipus Java
+però responen a preguntes diferents, compartir
+família faria possible una substitució que canvia
+el significat de la feina. Si només hi ha una
+Operation sense altres implementacions amb el
+mateix propòsit, pot tenir un contracte propi.
+Això conserva tant un punt per comparar tècniques
+com la possibilitat d'oferir funcionalitat
+especialitzada. La decisió té una conseqüència
+directa sobre el codi que escriu el propietari:
+una selecció de família canvia la implementació
+d'una mateixa contribució.
+\escRepo{pull/15\#issuecomment-7086968130}{Discussió sobre les famílies en l'arquitectura}.
+
+\subsubsection{Arquitectura i contrast des de perspectives independents}
+
+Amb aquesta base es van concretar les relacions
+entre nucli, interfície, registres, definicions
+d'Operations i recursos. Per examinar el conjunt
+es va fixar una mateixa revisió de l'arquitectura
+i es van obtenir cinc lectures independents. Una
+lectura reconstruïa el recorregut d'ús. D'altres
+comprovaven els contractes de crida, el procés
+resident i les discrepàncies entre especificacions.
+Una lectura deliberadament discrepant examinava
+tant els defectes com el risc d'afegir mecanismes
+en corregir-los. En el projecte es va fer servir
+informalment l'expressió \textit{MoE} per a
+aquesta combinació de perspectives especialitzades.
+Aquí les perspectives eren sessions separades, amb
+encàrrecs que examinaven el mateix disseny, i els
+resultats es contrastaven en un informe integrat.
+
+El contrast de les observacions amb el comportament
+acordat va produir correccions identificables.
+
+\begin{description}
+ \item[Canal de resposta observat.]
+ Qualsevol Routine podia fer servir un mètode
+ heretat per obtenir una resposta del propietari.
+ El recorregut acordat demanava cridar una
+ Operation d'interacció. La drecera hauria omès
+ la crida imbricada que l'inspector havia de
+ poder mostrar. Es va restringir el pont de
+ lliurament a l'Operation que el necessita.
+ \item[Text desat i codi que es pot cridar.]
+ El disseny exigia substituir definicions en viu
+ i conservar carregadors antics. Perquè el
+ propietari pogués editar amb coneixement de
+ l'estat real, calia distingir la definició
+ desada i la disponible. Es va conservar la
+ distinció i es va retirar l'obligació
+ d'activació en viu.
+ \item[Nucli viu amb versió incompatible.]
+ Una resposta incompatible rebutjada per la
+ interfície podia provocar un intent d'arrencar
+ un altre nucli. El primer conservaria el bloqueig
+ d'instància i impediria l'arrencada. El disseny
+ es va corregir distingint aquell cas d'un punt
+ de connexió caducat o un nucli absent. El propietari
+ pot veure l'error i aturar o tornar a iniciar
+ el nucli amb les eines ordinàries.
+\end{description}
+
+L'informe integrat també va mantenir la distinció
+entre una observació i la solució que proposava
+qui l'havia feta. L'esborrat de tipus de Java era
+real. El contracte vigent es podia expressar amb
+interfícies tipades en els casos identificats i
+no es va acceptar una capa general de metadades.
+L'observació de crides en fils diferents era una
+qüestió que s'havia de poder comprovar, però una
+crida iniciada en un fil del propietari podia no
+tenir un pare conegut. Aquesta lectura va permetre
+corregir defectes delimitats conservant el
+repartiment de responsabilitats.
+\escRepo{blob/ade4652f530e076fca9a7373525246d620595f98/.agents/maintenance/pr15-audit/VERDICT.md}{Informe integrat i verificació de les correccions d'arquitectura}.
+
+\subsubsection{Descomposició del problema i investigació del repertori}
+
+Amb l'arquitectura es podia preguntar quina forma
+tindria una crida. Encara faltava decidir quina feina
+havia de poder fer. Si l'encàrrec demanava alhora
+inventar funcions, seleccionar tecnologies i tancar
+les classes de producció, era fàcil justificar una
+funció perquè hi havia una biblioteca disponible.
+També es podia perdre una alternativa útil per haver
+fixat massa aviat una signatura. El treball es va
+separar en descobriment de contribucions,
+realització de les propietats tècniques que
+presentaven incertesa i especificació detallada.
+\escRepo{pull/17}{Descomposició del problema de disseny}.
+
+La primera investigació va obtenir contribucions
+de programari ordinari, algoritmes, models
+especialitzats i generació. Va donar un repertori
+comparable per finalitat i cost. El catàleg
+d'exemples que compartien els encàrrecs
+també els orientava cap a les mateixes
+possibilitats. Que diferents sessions
+repetissin una aportació, per tant, aportava
+menys informació sobre la cobertura de la cerca
+del que semblava.
+
+La segona investigació va partir de preguntes
+pròpies sobre algoritmes, aprenentatge i senyals,
+models especialitzats i generació. Les sessions
+havien d'explicar quina dada útil obtindria una
+Routine, en quines condicions, a quin cost i amb
+quines alternatives. Un cop obtinguts els
+resultats es van comparar amb la primera
+selecció. L'informe inicial ja havia
+identificat diferències entre versions i
+problemes de construcció amb restriccions. El
+segon va establir què feia útil incorporar-los:
+poder tornar a processar passatges amb canvis
+localitzats i obtenir una assignació conjunta
+quan els recursos que fan servir els elements
+són compartits.
+
+El mateix treball va ampliar el que es podia
+comparar amb informació conservada. Una Routine
+pot cercar exemples etiquetats durant cada
+classificació o ajustar abans un classificador i
+aplicar-lo més tard. Per a una referència
+quantitativa es pot comparar un càlcul exacte de
+les dades amb una representació actualitzable
+quan repetir la lectura completa sigui costós.
+Els documents de descoberta van conservar les
+condicions de cada alternativa. Una xifra d'un
+resultat agregat amb un encoder, per exemple, no
+permet comparar una tasca concreta de recuperació
+amb una altra mesura de rendiment. Segons la mida
+i la feina, un recompte exacte pot ser
+l'alternativa més adequada.
+\escRepo{blob/2110d072575d85daed57531bc27b882cac9443e8/.agents/orchestrator/functional-repertoire/SYNTHESIS.md}{Primera síntesi funcional} i
+\escRepo{blob/aad7a1e701ccc1f42c1330af17c302e7f6d1e92e/.agents/orchestrator/computational-discovery/SYNTHESIS.md}{síntesi de la investigació complementària}.
+
+\subsubsection{Especificar la feina i establir què es pot realitzar}
+
+Retornar un fragment que parla del tema de la
+pregunta, triar la millor alternativa i establir
+si una evidència dona suport a un criteri són
+contribucions diferents. En començar a detallar
+el domini semàntic, una primera versió resolia
+la tria com a identificació d'un referent i reduïa
+el judici a una comprovació literal. Aquesta
+simplificació hauria fet desaparèixer dos usos del
+repertori. La revisió va precisar les preguntes i
+els resultats per a cadascun. Una col·lecció
+buida, per exemple, permet donar un resultat
+sense selecció de manera ordinària. El codi
+que crida pot conservar les dades de l'entrada
+original i decidir què farà si cap alternativa
+satisfà la pregunta.
+\escRepo{commit/ecfafc21946d49bd3817c66afb56a46acc54c632}{Primera concreció dels contractes}
+i \escRepo{commit/18766fc26b4e9c2d70644f6355bd2e02eb3d6a61}{revisió de la tria i el judici}.
+
+La realització arquitectònica es va treballar a
+part. Amb programes delimitats es podia provar si
+el nucli mantenia una feina quan desapareixia la
+interfície, si una crida imbricada mantenia els
+tipus Java o si el compilador podia carregar
+un cos de Routine i els seus tipus en l'entorn
+d'execució. Cada prova va servir per decidir si
+aquella propietat es podia conservar o si el
+disseny necessitava alguna correcció. El resultat
+de la prova no determinava per si sol què havia de
+fer l'aplicació. Per exemple, que es pogués
+reemplaçar una implementació de Routine durant
+l'execució no establia que el propietari necessités
+aquella política de càrrega.
+\escRepo{pull/19\#issuecomment-7241719962}{Valoració integrada de les realitzacions inicials}.
+
+El disseny detallat també va exigir connectar la
+funció a una manera d'utilitzar-la. Una primera
+formulació del Dashboard havia introduït recorreguts
+addicionals de composició manual i una representació
+comuna de les entrades. Vaig recuperar la distinció
+entre usar una funció directament, escriure una
+Routine i examinar una execució. L'ús directe
+pot requerir una explicació i un formulari
+adaptat. L'autoria dona accés al cos Java. La
+inspecció reutilitza l'arbre de crides del nucli.
+Aquesta distinció permetia decidir què havia
+de representar cada control. El contrast posterior
+va trobar encara una resolució de famílies
+duplicada i relacions amb els valors
+observats que calia precisar.
+\escRepo{pull/49}{Primera concreció del Dashboard},
+\escRepo{pull/50}{contribució descartada} i
+\escRepo{issues/56}{contrast de la proposta d'interfície incorporada}.
+
+
+\subsubsection{Deriva del disseny integrat i recuperació del producte}
+\label{sec:pac10-sdd}
+
+El problema principal de la primera integració del
+disseny detallat apareixia quan es consideraven
+juntes les especificacions. Una decisió local podia
+anar bé per a l'exemple que l'havia motivada i
+esdevenir una obligació per a la resta de
+funcionalitat. Diverses contribucions s'ajustaven
+a les seves instruccions i podien passar les
+comprovacions corresponents. El conjunt, però,
+obligava a resoldre problemes que l'ús de
+l'aplicació no exigia.
+
+Per exemple, un límit de mida del missatge fet
+servir en un prototip de comunicació va passar a
+condicionar la manera de descriure valors i les
+restriccions d'altres parts. Es van generalitzar
+representacions i conversors per fer compatible
+l'entrada directa, el valor Java i la inspecció.
+Es van arribar a exigir comprovacions d'anada i
+tornada per a cada representació. Aquesta
+generalització podia fer que, per afegir
+funcionalitat convencional, també calgués dissenyar
+una conversió i justificar límits sense relació amb
+la feina que es volia oferir. L'acumulació
+es pot seguir des del detall de dominis i del
+Dashboard fins a la proposta d'integració.
+\escRepo{pull/57\#issuecomment-7256275611}{Decisió de retirar les obligacions generals de conversió i reutilització}.
+
+\begin{pxDiagram}[caption={Propagació d'una decisió local durant la integració i lloc de la correcció.},label=fig:pac6-propagacio,framed=false]
+ \begin{scope}[every node/.style={align=center,draw=primaryColor!65,fill=primaryColor!5,font=\small,inner sep=5pt,rounded corners=2pt,text width=34mm}]
+ \node (domain) at (-4.65,.83) {Representació en un domini};
+ \node (ui) at (0,.83) {Controls i conversió al Dashboard};
+ \node (integration) at (4.65,.83) {Obligació en la integració};
+ \node (need) at (-4.65,-1.05) {Comportament que s'ha de mantenir};
+ \node (review) at (0,-1.05) {Contrast d'un recorregut real};
+ \node (fixed) at (4.65,-1.05) {Contractes separats segons la feina};
+ \end{scope}
+ \draw[->,>=Stealth] (domain) -- (ui);
+ \draw[->,>=Stealth] (ui) -- (integration);
+ \draw[->,>=Stealth] (need) -- (review);
+ \draw[->,>=Stealth] (review) -- (fixed);
+\end{pxDiagram}
+
+Per decidir què se'n podia conservar es va separar
+l'anàlisi de l'entorn de treball d'una realització
+independent. La realització va començar amb
+situacions de producte, entre les quals un
+glossari amb entrades de nom repetit i la
+preparació d'una carpeta de fonts. En el glossari,
+la Routine podia demanar una dada mentre una
+altra feina seguia, i el resultat conservava
+l'entrada escollida. La situació de la carpeta
+va permetre seguir la font, el passatge i la
+representació que s'empraria després. L'equip
+va comparar aquests recorreguts amb la proposta
+integrada, funció per funció. Això va donar una
+manera d'avaluar cada responsabilitat abans de
+decidir què se'n feia.
+\escRepo{issues/66}{Realització a partir de situacions de producte},
+\escRepo{blob/57d96bcac297490ccdf6220b7a537df95aac2d47/.agents/orchestrator/stage1-redirection/COMPARISON.md}{comparació de les realitzacions} i
+\escRepo{blob/57d96bcac297490ccdf6220b7a537df95aac2d47/.agents/orchestrator/stage1-redirection/HARNESS.md}{diagnòstic de l'entorn de disseny}.
+
+L'anàlisi va identificar detall justificat
+que calia protegir. La paraula reconeguda ha
+de conservar la posició a la imatge. L'extracció
+de proves ha de poder retornar el passatge
+corresponent a la font, i una tria ha de
+conservar la identitat de l'entrada seleccionada.
+Provar de refer aquests recorreguts després de
+suprimir el seu detall feia visibles les
+pèrdues. A l'altre extrem, conservar la
+mateixa representació per a totes les formes
+d'accés imposava que la Routine passés per un
+format de presentació abans d'enviar una dada
+a una altra Operation. La integració final
+preserva els objectes Java en aquest recorregut.
+
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-18pt\relax,
+ caption={Decisions per conservar la funció en retirar obligacions generals.},label=tab:pac10-reconstruccio]
+ {Necessitat del producte,Detall que el disseny conserva}
+ {{Invocar OCR des del Dashboard i encadenar-lo des d'una Routine.},{L'entrada directa admet un fitxer. El codi pot passar la imatge real obtinguda durant l'execució. Cada recorregut té un punt d'entrada identificable.}}
+ {{Veure quina imatge s'ha processat.},{Es pot registrar una còpia visible de la imatge als valors observats. Les coordenades es poden interpretar amb les dimensions originals, encara que el fitxer hagi canviat.}}
+ {{Aprofitar informació preparada en execucions diferents.},{La Routine que conserva la informació en decideix la representació, les referències i el moment d'actualització. La lectura posterior és explícita.}}
+ {{Canviar una Routine amb diagnòstics que es puguin seguir.},{Es conserva el cos escrit. El compilador es pot executar amb les classes de la instal·lació i els diagnòstics es poden relacionar amb l'edició.}}
+
+La recuperació tampoc no va acabar amb el primer
+intent de simplificar. Una versió substituïa part
+dels mecanismes de l'arquitectura per noves
+solucions que requerien tornar a justificar
+l'enllaç local i la compilació. Vaig demanar
+recuperar la base de producte i les decisions ja
+justificades. Després de comparar les parts es
+va mantenir la comunicació local per TCP i es
+va fixar la càrrega de Routines en arrencar.
+Per a l'observació es van recuperar detalls
+que aquella simplificació havia fet perdre:
+el valor real de la invocació, el camí que hi
+ha intervingut, la imatge que s'ha processat i
+les relacions entre crides. Aquesta precisió
+serveix a l'inspector. El codi del propietari
+continua fent les seves crides ordinàries.
+\escRepo{pull/69\#issuecomment-7289249500}{Redirecció de la recuperació},
+\escRepo{pull/70\#issuecomment-7293910459}{revisió del plantejament tècnic} i
+\escRepo{pull/70\#issuecomment-7295108258}{consolidació dels detalls útils}.
+
+El conjunt es va reconciliar entre l'arquitectura
+del cridable, l'aplicació, el Dashboard i les
+especificacions de domini. La referència
+incorporada conté les relacions vigents i
+enllaça amb els informes que calen per entendre
+per què va canviar cada decisió. Aquest va
+ser el tancament del problema que havia quedat
+obert quan es va redactar la primera PAC2.
+\escRepo{pull/71}{Integració del disseny d'etapa~1} i
+\escRepo{commit/\escBase}{revisió incorporada}.
+
+\subsubsection{Preparació del repositori i entorn de treball del disseny}
+
+L'entorn es va preparar per donar continuïtat
+a feines que una mateixa sessió no podia
+mantenir de principi a fi. El repositori Git
+va incorporar les fonts comunes, les
+especificacions i una manera de conservar
+encàrrecs, aportacions i decisions de
+revisió. El primer treball va reunir les
+fonts del projecte i va establir les
+responsabilitats de les guies que orientaven
+les sessions. La memòria acadèmica va rebre
+fonts editables per poder recuperar i
+continuar la feina. La documentació i els
+informes de recerca es van situar en llocs
+amb funcions diferents.
+\escRepo{pull/2}{Preparació del repositori},
+\escRepo{pull/5}{consolidació de les fonts} i
+\escRepo{pull/11}{guies per a les sessions}.
+
+\begin{pxDiagram}[caption={Relació entre una decisió, el treball de les sessions i la revisió del resultat. La font vigent incorpora el comportament acceptat.},label=fig:pac6-entorn,framed=false]
+ \begin{scope}[every node/.style={align=center,draw=primaryColor!65,fill=primaryColor!5,font=\small,inner sep=5pt,rounded corners=2pt,text width=36mm}]
+ \node (decisions) at (-4.65,.78) {Producte i decisió d'enginyeria};
+ \node (tasks) at (0,.78) {Fonts i encàrrec delimitat};
+ \node (research) at (4.65,.78) {Contribució versionada};
+ \node (combine) at (4.65,-1.04) {Contrast amb el comportament};
+ \node (accepted) at (0,-1.04) {Disseny incorporat};
+ \end{scope}
+ \draw[->,>=Stealth] (decisions) -- (tasks);
+ \draw[->,>=Stealth] (tasks) -- (research);
+ \draw[->,>=Stealth] (research) -- (combine);
+ \draw[->,>=Stealth] (combine) -- (accepted);
+ \draw[->,>=Stealth] (accepted.west) -| (decisions.south);
+\end{pxDiagram}
+
+Git va aportar una propietat important per
+al contrast: es podia tornar al mateix estat
+del disseny que s'havia donat a una sessió,
+comprovar-ne els canvis i reconstruir per què
+s'havia integrat o descartat un resultat.
+Això es va utilitzar de manera diferent en
+tres moments.
+
+\begin{description}
+ \item[Mateix material per contrastar un disseny.]
+ En revisar l'arquitectura, treballar sobre
+ una revisió comuna permetia que les cinc
+ perspectives parlessin dels mateixos
+ contractes. El resultat útil va ser
+ una discrepància que es podia assenyalar
+ en dos documents i corregir en tots dos.
+ \item[Punts de partida diferents per descobrir.]
+ En ampliar el repertori importava que les
+ sessions poguessin trobar contribucions
+ fora de les opcions inicials. Es va conservar
+ l'accés a l'objectiu del projecte i es van
+ variar les fonts i els problemes de partida.
+ La comparació de les dues síntesis es va fer
+ quan ja hi havia resultats que es podien
+ avaluar.
+ \item[Fonts delimitades per recuperar el producte.]
+ En la crisi del disseny integrat, una
+ realització va partir del comportament i
+ una altra feina va investigar com s'havien
+ propagat les prescripcions. Es podien
+ examinar les conclusions en paral·lel, de
+ manera que la investigació del procés no
+ decidís per avançat quina realització
+ s'acabaria incorporant.
+\end{description}
+
+En el pla tècnic, els treballs d'investigació
+van poder produir programes, informes de
+resultat i observacions del sistema operatiu.
+Quan el comportament depenia de l'entorn de
+lliurament, com ara carregar la biblioteca
+d'OCR juntament amb la de parla, es va haver
+d'exercitar a Windows amb els recursos
+corresponents. La revisió d'un document i
+l'observació d'una execució resolien incerteses
+diferents. L'annex~\ref{ann:pac2-entorn}
+relaciona els artefactes i l'ús que se'n va fer
+durant el disseny.
+
+\subsection{Resultats i valoració crítica del procés de disseny}
+
+\subsubsection{Què ha de deixar resolt l'SDD}
+
+En el desenvolupament dirigit per especificacions
+(\textit{spec-driven development}, SDD), una
+sessió pot prendre decisions de programació
+sense tenir davant tot el procés de disseny.
+Perquè això sigui possible, les decisions que
+afecten més d'una contribució han d'estar
+expressades amb prou precisió. Quan una Routine
+pot lliurar directament una imatge real a una
+Operation, la interfície i l'inspector han de
+poder oferir els seus recorreguts sense
+condicionar la crida Java. Si queda oberta la
+possibilitat que cada contribució resolgui
+aquesta relació per separat, la integració
+haurà de triar entre contractes independents.
+
+El detall necessari es reconeix per la decisió
+que permet prendre. Indicar què significa
+retornar una assignació i què cal informar quan
+la cerca ha quedat incompleta preserva el
+comportament de la Routine consumidora.
+Imposar un conversor per a qualsevol valor,
+per contra, afecta el desenvolupament de tot
+el repertori sense identificar la feina que
+s'ha de resoldre. El disseny incorporat fixa
+comportaments, tipus compartits i relacions
+que tenen conseqüències observables. En
+parts del codi que realitzen una sola
+responsabilitat, en canvi, hi ha marge per
+utilitzar els mitjans de programació adequats.
+
+El treball d'autoria que vaig haver d'assumir
+es veu en la trajectòria. Jo vaig reformular
+la funció que havia de tenir l'etapa~1, vaig
+descartar propostes que la convertien en un
+tipus d'aplicació diferent i vaig indicar
+quines obligacions de la integració s'havien
+de revisar. Sessions d'IA van aportar
+alternatives, dissenys, anàlisis independents
+i programes de realització. A l'hora
+d'integrar-los, vaig haver de decidir què
+expressava el producte que volia investigar,
+quines correccions preservaven coneixement
+i quines creaven una altra feina. Aquesta
+part del disseny exigia judici sobre el
+conjunt, incloses aportacions tècnicament
+factibles.
+
+\subsubsection{Observacions tècniques que van informar el disseny}
+
+\begin{description}
+ \item[Execució i crides Java.]
+ La realització arquitectònica va exercitar
+ la separació de processos, una espera de
+ resposta i el treball independent durant
+ l'espera, així com la compilació i la càrrega
+ d'un cos de Routine. L'observació d'una
+ crida imbricada va ajudar a decidir que la
+ composició tipada podia utilitzar Java
+ ordinari i que el nucli podia registrar
+ la relació entre crides.
+ \escRepo{pull/19\#issuecomment-7241719962}{Informe integrat d'arquitectura}.
+ \item[Càlcul convencional i reutilització.]
+ El resultat de l'emparellament amb pesos va
+ concordar amb una enumeració independent en
+ dos casos de disseny i les 512 combinacions
+ d'arestes d'un graf de tres vèrtexs per
+ costat amb pesos fixos positius. A les
+ realitzacions de recuperació, una cerca amb
+ consulta i candidats ja representats va
+ poder operar sobre les dades preparades.
+ Aquesta divisió permet atribuir per separat
+ el treball de representar i el de cercar.
+ \escRepo{blob/\escArxiu/.agents/worker/operation-design/windows-proof/REPORT.md}{Informe de les realitzacions de domini}.
+ \item[Una sortida ben formada pot ser errònia.]
+ En vuit peticions acotades de tria i judici,
+ Qwen3-0.6B en CPU va retornar vuit etiquetes
+ admeses. Una tria i un judici van coincidir
+ amb el resultat semàntic esperat. El programa
+ va poder validar l'etiqueta i mantenir la
+ referència original, però aquestes
+ comprovacions deixaven oberta la correcció
+ del judici. Els casos il·lustren fallades
+ identificades, com el tractament d'una
+ negació. La selecció dels exemples i
+ l'execució puntual no permeten estimar
+ una taxa d'encert general.
+ \escRepo{blob/\escArxiu/.agents/worker/operation-design/windows-proof/REPORT.md\#criterion-choice-and-evidence-judgment}{Condicions i resultats dels casos de tria i judici}.
+ \item[Què passa des de la instal·lació.]
+ La darrera realització a Windows va exercitar
+ dos processos que utilitzaven el Java
+ distribuït amb el paquet. El Dashboard va
+ sortir mentre la Routine esperava. La feina
+ va acabar abans que el Dashboard es tornés a
+ connectar al mateix nucli i pogués obrir-ne
+ el resultat. Això va fer observar la
+ compilació amb les classes de la
+ instal·lació i la inspecció d'una imatge
+ i d'altres valors que havien passat per
+ les crides. La prova va fer corregir un
+ directori intermedi de la instal·lació per
+ usuari i la resolució de les biblioteques
+ natives de Vosk i E5. La base especifica
+ la separació dels fitxers natius perquè
+ OCR, reconeixement de parla i E5 van poder
+ funcionar dins del mateix procés en tots
+ dos ordres assajats un cop feta la
+ correcció.
+ \escRepo{blob/\escArxiu/.agents/worker/stage1-recovery-sdd/installed-feasibility/REPORT.md}{Informe de la realització instal·lada}.
+\end{description}
+
+Aquests treballs han resolt incerteses concretes
+sobre les biblioteques, la JVM i el comportament
+de la instal·lació en les condicions registrades.
+El recorregut complet de l'aplicació i el cost
+d'usar tècniques diferents per fer la mateixa
+feina corresponen a l'avaluació que es pot fer
+sobre el programari integrat.
+
+\subsubsection{Relació amb la recerca del TFG}
+
+La manera de resoldre aquests problemes va fer
+visible una relació amb el plantejament inicial.
+A escorIA, el disseny distribueix responsabilitats
+entre codi, tècniques de còmput i informació
+que es pot conservar i utilitzar més tard.
+Durant el disseny de l'aplicació, la qualitat
+de les contribucions també va dependre de
+com s'havien distribuït els problemes, de
+quina informació tenia cada sessió i de com
+s'havia contrastat allò que retornava. Repetir
+l'encàrrec en més sessions sobre una premissa
+compartida no feia aflorar les mateixes
+alternatives que separar la investigació
+i comparar-ne els resultats després.
+
+Aquesta correspondència és una observació sobre el
+mètode de desenvolupament. El resultat que el
+TFG vol examinar a l'aplicació és si es pot
+obtenir una assistència més útil combinant
+capacitats i conservant informació, sota
+control del propietari. El disseny d'etapa~1
+estableix el lloc on es poden fer aquestes
+comparacions i els elements que es poden
+canviar o observar en cada composició.
+
+
+\newpage\newpage\section{Relació de les desviacions en la temporització i accions de mitigació}
+
+\subsection{Comparació amb el pla de treball de la PAC1}
+
+La PAC1 feia servir un cas documental per anticipar
+la feina i ordenar-ne les dependències. S'hi preveia
+que la base de l'aplicació i una primera interfície
+ja es poguessin utilitzar durant el període de
+seguiment. El disseny havia de continuar en paral·lel
+amb la composició i la preparació de comparacions.
+A la pràctica, la manera de delimitar la feina, de
+compondre-la i d'exposar-la va requerir més disseny.
+La taula~\ref{tab:pac10-tasques1} recull l'efecte
+sobre les tasques que depenien directament del
+prototip. La taula~\ref{tab:pac10-tasques2}
+completa la relació.
+
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-18pt\relax,
+ caption={Treball de definició, revisió de proves i desenvolupament.},label=tab:pac10-tasques1]
+ {Tasca del pla de treball,Resultat i desviació}
+ {{T1. Especificació i delimitació.},{La PAC1 va fixar el problema i les preguntes experimentals. La concreció de la primera aplicació es va reprendre per establir la feina que havia d'oferir, i va acabar amb les dues etapes definides.}}
+ {{T2. Revisió de les proves locals.},{Es va ampliar l'estudi a còmputs convencionals, especialitzats i generatius. La selecció ha quedat expressada en un repertori de contribucions, amb alternatives de preparació i reutilització. La caracterització comparada sobre una aplicació queda pendent.}}
+ {{T3. Base de l'aplicació.},{S'ha obtingut el disseny de la base resident, el Dashboard i la feina que es pot conservar o observar. El lliurable executable d'aplicació que es preveia per al període queda desplaçat.}}
+ {{T4. Inferència i composició.},{S'han especificat les crides, les famílies i els dominis, amb realitzacions acotades dels mecanismes que presentaven dubtes. La composició de producció sobre material real requereix la implementació de la base i del repertori.}}
+
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-18pt\relax,
+ caption={Avaluació, memòria i presentació.},label=tab:pac10-tasques2]
+ {Tasca del pla de treball,Resultat i desviació}
+ {{T5. Proves controlades.},{El disseny ha permès identificar quines decisions són comparables i quines dades interessen. Les observacions tècniques d'aquest informe responen a dubtes de disseny. Les comparacions de qualitat, recursos i composició depenen de la funcionalitat disponible.}}
+ {{T6. Memòria.},{Han avançat els documents de l'arquitectura, les especificacions de l'etapa, l'entorn i aquest informe de seguiment. La memòria incorpora aquests resultats en consonància amb el que es pugui observar després.}}
+ {{T7. Presentació i defensa.},{Correspon a la síntesi dels resultats quan es disposi de la feina d'implementació i avaluació.}}
+
+La desviació es concentra en T3 i T4, i afecta quan
+es poden fer les comparacions de T5. En tancar
+el període encara no hi havia l'aplicació funcional
+prevista. Sí que hi havia un disseny de producte,
+arquitectura i domini amb prou concreció per
+definir el treball d'implementació. Acabar aquest
+disseny va ocupar part del temps que la PAC1 havia
+reservat per construir i integrar el prototip.
+
+\subsection{Accions de mitigació}
+
+\begin{description}
+ \item[Resoldre les dependències de disseny abans de construir.]
+ Es va establir quines relacions afectaven diverses parts:
+ la crida tipada, les dades d'entrada directa, l'observació
+ i la vigència de les definicions. Fixar-les conjuntament
+ evita que la interfície i el nucli parteixin de contractes
+ incompatibles.
+ \item[Retirar feina que no aporta funcionalitat.]
+ Optar per l'activació en arrencar, la conservació
+ de dades per part del codi que les utilitza i les
+ conversions justificades per cada ús evita
+ haver de construir gestors de revisió, mecanismes
+ de recuperació de procés o un model universal de valors.
+ \item[Mantenir la feina útil del disseny.]
+ Recuperar l'autoria Java, l'observació dels valors
+ reals i els contractes de domini permet implementar
+ el repertori i examinar el que efectivament produeix.
+ La investigació complementària va establir quines
+ contribucions incorporar abans d'invertir esforç
+ a integrar tècniques.
+ \item[Resoldre les incerteses tècniques que bloquegen decisions.]
+ La càrrega de Routines i la convivència de
+ biblioteques al procés instal·lat són exemples
+ de qüestions que es van resoldre en condicions
+ identificades, amb conseqüències per al disseny.
+ \item[Preparar contribucions que es puguin desenvolupar en paral·lel.]
+ L'especificació separa el nucli, la interfície i les
+ funcionalitats de domini allà on els contractes
+ ho permeten. S'ha preparat el treball de realització
+ a partir d'aquestes definicions. La memòria i
+ la preparació de comparacions poden progressar
+ al costat de la construcció. El resultat conjunt
+ depèn de la integració i de la feina que es
+ pugui exercitar amb l'aplicació.
+\end{description}
+
+\subsection{Actualització del cronograma}
+
+El Gantt següent situa els treballs de disseny i
+preparació registrats fins a la incorporació de
+l'etapa~1. Els dos blocs mostren la mateixa
+cronologia. Cada barra va del primer a l'últim
+registre del treball que descriu. Una sola
+casella indica que els registres corresponen
+al mateix dia.
+
+\begin{pxGantt}{start=02/11/2026,end=01/12/2026,days-per-block=15,label-max-width=52mm}
+\pxGanttItem{Preparació del repositori}{02/11/2026}{02/11/2026}
+\pxGanttItem{Fonts i informes acadèmics}{08/11/2026}{08/11/2026}
+\pxGanttItem{Primeres propostes descartades}{08/11/2026}{09/11/2026}
+\pxGanttItem{Guies per a les sessions}{15/11/2026}{15/11/2026}
+\pxGanttItem{Recuperació i definició del producte}{15/11/2026}{28/11/2026}
+\pxGanttItem{Arquitectura i contrast independent}{22/11/2026}{28/11/2026}
+\pxGanttItem{Descoberta del repertori}{28/11/2026}{28/11/2026}
+\pxGanttItem{Viabilitat del nucli i les crides}{28/11/2026}{28/11/2026}
+\pxGanttItem{Disseny detallat d'Operations}{28/11/2026}{28/11/2026}
+\pxGanttItem{Disseny del Dashboard}{28/11/2026}{29/11/2026}
+\pxGanttItem{Primera integració del disseny}{29/11/2026}{29/11/2026}
+\pxGanttItem{Diagnòstic i redirecció}{29/11/2026}{30/11/2026}
+\pxGanttItem{Realització instal·lada a Windows}{30/11/2026}{01/12/2026}
+\pxGanttItem{Consolidació del disseny}{30/11/2026}{01/12/2026}
+\end{pxGantt}
+
+La primera PAC2 es va redactar durant el
+contrast arquitectònic. La descoberta del repertori,
+els dissenys de domini i del Dashboard i la
+recuperació de la integració corresponen
+a l'avanç posterior que incorpora aquest informe.
+
+L'ordre que en resulta es pot comparar amb el
+pla inicial. La PAC1 situava una primera interfície abans
+que s'hagués completat la composició. L'ordre real
+va requerir acordar què faria el nucli, quines
+funcions s'exposarien i com es podria examinar
+la feina abans d'implementar-los.
+El solapament entre la definició del producte,
+el contrast arquitectònic i els treballs de domini
+es fa visible cap al final de novembre. La setmana final va
+permetre prendre decisions sobre la integració
+a partir d'aquells resultats.
+\escRepo{pull/2}{Preparació},
+\escRepo{pull/13}{concreció del producte},
+\escRepo{pull/15}{arquitectura i contrast},
+\escRepo{pull/33}{repertori complementari} i
+\escRepo{pull/71}{tancament de la integració}.
+
+La figura~\ref{fig:pac10-pendent} situa la
+feina que segueix a partir d'aquesta base.
+El primer increment integrat ha de posar
+en relació el nucli, les crides disponibles
+i la interacció. Les comparacions es poden
+preparar en paral·lel. Executar-les sobre
+una feina útil exigeix que la composició
+corresponent estigui disponible i es pugui
+inspeccionar.
+
+\begin{pxDiagram}[caption={Dependències del treball posterior al disseny incorporat. La preparació de comparacions i la memòria avancen en paral·lel.},label=fig:pac10-pendent,framed=false]
+ \begin{scope}[every node/.style={align=center,draw=primaryColor!65,fill=primaryColor!5,font=\small,inner sep=5pt,rounded corners=2pt,text width=34mm}]
+ \node (base) at (-4.65,.85) {Disseny incorporat};
+ \node (build) at (0,.85) {Nucli, repertori i Dashboard};
+ \node (integrated) at (4.65,.85) {Recorreguts integrats};
+ \node (prep) at (-4.65,-1.05) {Comparacions i casos};
+ \node (eval) at (4.65,-1.05) {Avaluació de l'aplicació};
+ \node (report) at (0,-2.62) {Memòria i resultats};
+ \end{scope}
+ \draw[->,>=Stealth] (base) -- (build);
+ \draw[->,>=Stealth] (build) -- (integrated);
+ \draw[->,>=Stealth] (base) -- (prep);
+ \draw[->,>=Stealth] (prep) -- (eval);
+ \draw[->,>=Stealth] (integrated) -- (eval);
+ \draw[->,>=Stealth] (prep.south) |- (report.west);
+ \draw[->,>=Stealth] (eval.south) |- (report.east);
+\end{pxDiagram}
+
+\newpage\newpage\section{Llistat dels resultats parcials obtinguts fins al moment}
+
+\begin{description}
+ \item[Disseny arquitectònic i procediments (annex~\ref{ann:pac2-arq}).]
+ Components i responsabilitats de la revisió incorporada.
+ Desplega els recorreguts d'obertura d'una aplicació,
+ reconnexió al nucli, autoria, invocació i inspecció.
+ \item[Git i entorn tècnic del disseny (annex~\ref{ann:pac2-entorn}).]
+ Documenta la preparació del repositori, les eines
+ amb què es va investigar el disseny i les decisions
+ sobre quines fonts donar a cada encàrrec. Inclou
+ l'ús de perspectives especialitzades i la
+ comparació de les contribucions.
+ \item[Disseny detallat d'etapa~1 i repertori.]
+ El dipòsit públic conté la definició de producte,
+ els contractes de l'aplicació i del cridable, el
+ disseny del Dashboard i les especificacions de
+ les Operations. El repertori seleccionat explica
+ quina feina s'ofereix i quines alternatives hi
+ ha per fer-la.
+ \escRepo{tree/\escBase/documentation/design}{Disseny detallat}
+ i \escRepo{blob/\escBase/documentation/design/INITIAL-REPERTOIRE.md}{selecció del repertori}.
+ \item[Realitzacions tècniques i informes de resultat.]
+ Les fonts versionades recullen l'execució
+ independent del nucli, la compilació, les
+ aportacions computacionals i el comportament
+ observat des de la instal·lació. Els informes
+ identifiquen la configuració, les entrades i
+ les conseqüències per al disseny.
+ \escRepo{pull/19\#issuecomment-7241719962}{Realització de l'arquitectura},
+ \escRepo{blob/\escArxiu/.agents/worker/operation-design/windows-proof/REPORT.md}{realitzacions de domini} i
+ \escRepo{blob/\escArxiu/.agents/worker/stage1-recovery-sdd/installed-feasibility/REPORT.md}{realització instal·lada}.
+\end{description}
+
+\newpage\newpage\section{Comentaris del director particular}
+
+A la PAC1, el director va valorar que el projecte
+permetés considerar enfocaments diferents i va
+suggerir tenir en compte proves de concepte més
+senzilles i més complexes. Durant el disseny aquesta
+distinció ha permès delimitar què es volia observar
+amb la realització de cada peça i què requeria una
+feina composta. Obtenir text i coordenades d'una
+imatge concreta permet examinar la contribució
+d'un OCR. Adquirir passatges de fonts diferents,
+representar-los abans de la consulta i tornar a
+obrir la font que conté un resultat és un problema
+de composició, reutilització i inspecció.
+
+S'ha mantingut així la possibilitat d'estudiar
+contribucions i recorreguts de complexitats
+diferents, amb els mateixos contractes que fa
+servir l'aplicació. Conservar les fonts i els
+resultats propis al costat del codi que els utilitza
+permet, a més, observar per què un canvi en una
+tècnica millora una part del recorregut o fa
+aparèixer una altra limitació. Les observacions
+de la secció~\ref{sec:pac10-activitats} han servit
+per delimitar aquest disseny i escollir què caldrà
+estudiar en l'aplicació.
+
+\pxAddAnnex[label=ann:pac2-arq]{Arquitectura i procediments d'escorIA}{%
+  \pxInput[region=pac-arquitectura]{InformeDissenyEscorIA.tex}%
+}
+\pxAddAnnex[label=ann:pac2-entorn]{Git i entorn tècnic del disseny}{%
+  \pxInput[region=pac-entorn]{InformeEntornDissenyPAC2.tex}%
+}
+\end{document}

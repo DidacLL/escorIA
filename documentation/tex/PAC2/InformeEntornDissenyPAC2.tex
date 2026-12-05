@@ -1,0 +1,126 @@
+\input{../TFGPreamble.tex}
+\LoadPreamble*[diagrams,diagrams-config={unit=1cm,float=H}]{Informe}[Git i entorn tècnic durant el disseny]
+
+\newcommand{\escRepo}[2]{\href{https://github.com/DidacLL/escorIA/#1}{#2}}
+\newcommand{\escBase}{5561d74537659bb94d6bbfbd4cd5253a244a7c93}
+\newcommand{\escArxiu}{ef9deb33041b3076d7d66e23cba70b91d9952225}
+
+\begin{document}
+\section{Git i entorn tècnic durant el disseny}
+%<*pac-entorn>
+
+\subsection{Preparació del projecte i de la documentació}
+
+El projecte necessitava que una contribució es pogués
+reprendre, comparar o descartar sense perdre l'estat que
+l'havia produïda. La preparació inicial va situar les
+definicions de producte i arquitectura al repositori i
+va afegir unes instruccions comunes de treball. Les
+situacions exploratòries, les alternatives i els informes
+intermedis es podien conservar a part. Els documents
+acadèmics tenien les seves pròpies fonts i construcció.
+La revisió acadèmica de l'arquitectura va preservar els
+diagrames originals alhora que reconciliava la redacció
+amb les definicions d'enginyeria.
+
+La preparació de Git i GitHub va donar una ubicació
+compartida a les decisions i les aportacions.
+La petició d'integració identifica el treball i la
+branca conserva el canvi. L'encàrrec i el traspàs
+permeten tornar a la revisió pertinent. La revisió
+del resultat es pot fer des de l'estat exacte que
+examina aquella contribució, encara que la sessió
+següent tingui una altra conversa o un altre medi
+d'execució.
+
+\begin{pxDiagram}[caption={GitHub com a estat compartit entre definició, contribució i revisió. Adaptació del recorregut de l'informe d'entorn.},label=fig:ann-git,framed=false]
+ \begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,align=center,text width=34mm,font=\small,rounded corners=2pt,inner sep=5pt}]
+ \node (base) at (-4.65,.90) {Definicions i revisió de partida};
+ \node (work) at (0,.90) {Encàrrec i contribució};
+ \node (pr) at (4.65,.90) {Branca, canvi i petició};
+ \node (owner) at (0,-1.01) {Decisió de l'enginyer};
+ \node (review) at (4.65,-1.01) {Contrast del canvi i del resultat};
+ \end{scope}
+ \draw[->,>=Stealth] (base) -- (work);
+ \draw[->,>=Stealth] (work) -- (pr);
+ \draw[->,>=Stealth] (pr) -- (review);
+ \draw[->,>=Stealth] (review) -- (owner);
+ \draw[->,>=Stealth] (owner.west) -| (base.south);
+\end{pxDiagram}
+
+La construcció P3CTeX podia detectar problemes de
+fonts, referències i generació del document.
+L'adequació d'un diagrama o d'un contracte es revisava
+sobre el contingut i el comportament que descrivia.
+\escRepo{pull/2}{Preparació del repositori},
+\escRepo{pull/5}{reconciliació de les fonts i els diagrames} i
+\escRepo{pull/7}{documentació de l'entorn i de la construcció}.
+
+\subsection{Què calia compartir per a cada mena de feina}
+
+\begin{description}
+  \item[Una definició vigent.]
+  Permet continuar un treball amb les decisions
+  de producte i arquitectura que el governen. En
+  corregir la separació entre autoria de Routines
+  i funcionalitat incorporada, el resultat es va
+  traslladar al document que havia de continuar
+  definint-les.
+  \item[Una revisió que cal contrastar.]
+  Les revisions d'arquitectura examinaven la
+  mateixa versió per poder comparar objeccions.
+  La integració va valorar els informes sobre les
+  conseqüències per a les crides, les esperes i
+  els comportaments que havia d'oferir l'aplicació.
+  \item[Una pregunta que requereix descoberta.]
+  La recerca complementària del repertori va
+  partir de fonts diferents i va ajornar la
+  comparació amb la primera síntesi. Això
+  permetia investigar possibilitats que una
+  revisió del mateix catàleg tendia a deixar fora.
+  \item[Una alternativa que ja s'ha descartat.]
+  Conserva valor per explicar la decisió o
+  recuperar una observació. La nova contribució
+  es va reprendre a partir de la font vigent.
+  Això va ser especialment important en refer
+  la primera recuperació del disseny integrat.
+\end{description}
+
+La investigació de l'entorn durant la redirecció va
+mostrar que assignar àmbits d'escriptura diferents
+no garantia punts de partida independents. Una
+premissa comuna equivocada es podia desplegar amb
+coherència en cada document. El contrast del treball
+integrat va haver de tornar a la feina que havia
+de donar l'aplicació i a la necessitat de cada
+obligació. El criteri també permet valorar
+aportacions útils després de descartar la proposta
+que les incloïa.
+\escRepo{pull/33}{Descoberta complementària},
+\escRepo{blob/e9a98fbab5e23c0a4389827b57937b9dd4e7f1fe/.agents/orchestrator/stage1-redirection/HARNESS.md}{investigació de l'entorn} i
+\escRepo{pull/69\#issuecomment-7289249500}{reinici des de la base vigent}.
+
+\subsection{Eines i medis utilitzats per resoldre preguntes}
+
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-18pt\relax,caption={Relació entre la pregunta d'enginyeria i el medi utilitzat},label=tab:ann-pac5-medi]
+ {Pregunta,Medi i observació}
+ {Quina funcionalitat era útil?,{Sessions amb accés a les fonts tècniques i al repositori. L'estudi es podia contrastar a partir dels informes versionats i de les tècniques documentades.}}
+ {L'aplicació i les crides podien funcionar separades de la finestra?,{Execució acotada de processos Java i compilació de Routines. S'hi va observar la continuïtat del procés resident i la possibilitat de tornar-hi a accedir.}}
+ {Què havia de conservar l'editor?,{Una realització amb JavaFX i el compilador Java va observar la normalització de salts de línia i les posicions dels diagnòstics. Aquests resultats orienten la conservació i presentació del cos editable.}}
+ {Com es comportava la realització instal·lada a Windows?,{Es va exercitar la instal·lació per usuari i la càrrega de biblioteques al mateix procés. L'observació va orientar la disposició de directoris i les rutes de càrrega de biblioteques concretes.}}
+
+Els casos executats van servir per examinar una pregunta
+determinada en unes condicions identificables. La
+relació amb el disseny es conserva a la font que
+especifica el comportament. En tancar el treball,
+els materials que havien deixat de ser un punt de
+partida actiu es van retirar de l'arbre principal i
+es van conservar referències a les revisions on es
+poden consultar.
+\escRepo{pull/19\#issuecomment-7241719962}{Realitzacions del nucli i la crida},
+\escRepo{blob/\escArxiu/.agents/orchestrator/dashboard-design/proofs/evidence.txt}{observacions d'edició},
+\escRepo{issues/81}{realització instal·lada} i
+\escRepo{pull/71\#issuecomment-7296067340}{tancament de l'arbre de treball}.
+
+%</pac-entorn>
+\end{document}
