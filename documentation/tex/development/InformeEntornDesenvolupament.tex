@@ -1,5 +1,8 @@
+% TODO(P3CTeX): Remove this workaround once GLS can be loaded via \LoadPreamble
+% without the cleveref/amsmath loading-order error in CI; move GLS back to \LoadPreamble.
+\PassOptionsToClass{GLS}{P3CTeX}
 \input{../TFGPreamble.tex}
-\LoadPreamble*[DIA,GLS,diagrams-config={unit=1cm,float=H}]{Informe}[Entorn de desenvolupament i col·laboració]
+\LoadPreamble*[DIA,diagrams-config={unit=1cm,float=H}]{Informe}[Entorn de desenvolupament i col·laboració]
 \PECTeXcover{text-title={Entorn de desenvolupament i col·laboració}}
 \renewcommand{\pxDEFnoplagi}[1]{%
   Mètode de desenvolupament, col·laboració i verificació del projecte escorIA.}
