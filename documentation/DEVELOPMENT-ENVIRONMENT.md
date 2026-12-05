@@ -1,31 +1,90 @@
-# AI-assisted development environment
+# Technical development environment
 
-One engineer develops escorIA with AI-assisted sessions, potentially across providers. The engineer controls product scope, consequential design decisions and final integration. Responsibilities are reusable ways of working, applied by a session or delegated specialist, not services within escorIA.
+escorIA uses an ordinary Java toolchain, source-controlled engineering documentation, platform-specific execution environments and reproducible evidence. The [development methodology](DEVELOPMENT-METHODOLOGY.md) explains how engineering work is organized; [AI-assisted collaboration](AI-COLLABORATION.md) describes the external collaboration environment. This document describes the tools and technical working conditions used to construct and verify the software.
 
-## Responsibilities
+## Reference development and verification platform
 
-| Responsibility | Purpose |
+The following environment is the one actually recorded by the [28 November resource proof](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/technical-feasibility/resources/REPORT.md) and [1 December installed witness](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/stage1-recovery-sdd/installed-feasibility/REPORT.md).
+
+| Resource | Observed environment |
 |---|---|
-| PM peer | Product orientation and decisions with the engineer. |
-| Orchestrator | Own the integrated result of an authorized Plan; coordinate, verify and reconcile contributions. |
-| Worker | Realize a bounded assignment using accepted designs and ordinary implementation choices. |
-| Cohesion | Verify shared contracts and combined owner behaviour, beyond isolated task success. |
-| Anti-Drift | Assess whether proposed or completed work serves actual needs with proportionate mechanisms. |
-| Repository maintenance | Identify evidenced defects, regressions, maintainability issues and consumed working material. |
-| LaTeX expert | Catalan TFG writing and P3CTeX verification. |
+| Development/reference computer | MSI P65 Creator 8RD, Intel Core i7-8750H (6 cores, 12 logical processors), 24 GiB installed RAM |
+| Operating system | Windows 10 Pro 22H2 x64, build 19045.7846; actual interactive user session |
+| Java | Temurin OpenJDK HotSpot 25.0.5.1+2 x64 |
+| UI | OpenJFX 25.0.5.1 Windows SDK and JMODs, runtime 25.0.5.1+1 |
+| Build | Apache Maven 3.9.11, Java compiler and JAR tooling |
+| Windows installer | WiX 3.14.1 portable binaries, jlink and jpackage |
+| Shell | PowerShell 7 (7.6.9 in the resource proof), Windows PowerShell for applicable OS facilities |
+| Graphics in reference desktop proof | GTX 1050 Ti, JavaFX Direct3D pipeline, 100% scaling |
+| Computation assets | Local OCR traineddata, Vosk small speech models, E5 model/tokenizer, optional CPU Qwen/llama.cpp fixtures |
 
-[AGENTS.md](../AGENTS.md) is the common entry point; the role guides in [workflows](../workflows/) are authoritative. escorIAdev exposes the seven responsibilities as discoverable OpenAI skills. Each short skill loads its corresponding repository guide at the working revision instead of copying the design or workflow into provider-specific instructions. Read relevant sources on demand and keep assignments focused on outcomes, constraints and evidence. This applies OpenAI's guidance on [progressive disclosure and concise skills](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra) and [skill construction](https://developers.openai.com/plugins/build/skills).
+The reference host is not a minimum hardware specification. The design includes commodity CPU-only machines and does not require an LLM. A real Windows desktop is required for verification of OS effects, screen acquisition, clipboard, visual layout and installed launch behavior. Headless Linux/WSL and repository-only chat can support other engineering questions but do not substitute for those checks.
 
-## Coordination and verification
+## Source and build organization
 
-An approved Plan has one branch and PR containing its outcome, scope, milestones and acceptance criteria. The orchestrator may delegate bounded implementation or review within the authorized objective when supported by the host. Sequence dependent work; isolate independent concurrent writes. Where delegation is unavailable, perform appropriate work directly and distinguish self-review from an independent review. The engineer need not launch each in-scope review, but retains control of scope changes and integration.
+The accepted design selects four ordinary Maven modules: callable-api, local-protocol, core, dashboard. The [structural model](design/STRUCTURAL-MODEL.md#module-and-package-structure) shows dependency directions and public package organization. Java 25 is the language/runtime and the installed Java compiler compiles owner Routine bodies against the same callable API as the core. JavaFX is the desktop frontend. UTF-8 newline-delimited local TCP messages use Jackson; Operations within a Routine call Java objects directly.
 
-The design recovery exposed unnecessary substitute mechanisms, universal obligations and acceptance of technically successful work without establishing its need. It also exposed loss of useful engineering detail during simplification. Cohesion and Anti-Drift address those distinct questions before or during integration, without mandatory review rounds. Reconcile material findings against the actual code, accepted specifications and evidence. The orchestrator owns the result and resolves in-scope deficiencies; the engineer decides consequential changes outside scope.
+The production Maven graph and build entry point are established by [Plan A](https://github.com/DidacLL/escorIA/pull/85), and the package assembly by [Plan F](https://github.com/DidacLL/escorIA/pull/90). At the accepted design baseline these are pending implementation; the historical witness Maven POM is not the production POM. Use actual module builds and dependency trees from the implementation once published. The [selected dependency versions](design/operations/README.md#dependencies-and-packaging) are the integration basis, not an assertion that all optional assets are installed.
 
-Git and GitHub provide shared revision and status evidence. Prefer focused handoffs over conversation histories; consolidate durable conclusions and remove consumed working material after completion, preserving historical evidence with immutable links. Retain the drift record as precedents, not a catalogue of automatic defects.
+| Functionality | Selected integration basis |
+|---|---|
+| JSON messages and records | Jackson 2.19.4, matching core/annotations, JDK8 and Java Time modules |
+| Native document text/raster and line edits | PDFBox 3.0.8, POI OOXML 5.5.1, java-diff-utils 4.12 |
+| Matching | JGraphT 1.5.3, resolved jheaps/apfloat |
+| Native Windows / recognition | JNA 5.17.0, Tess4J 5.16.0, staged Windows Vosk 0.3.45 native payload |
+| Optional encoder | ONNX Runtime 1.22.0, DJL tokenizers 0.34.0, compatible local E5 assets |
+| Optional generator | Local CPU llama-server (proof b12835), Qwen3-0.6B-Q8_0.gguf; local HTTP |
 
-## Limits
+The owning domain specifications establish model settings, licensing/notices, native dependencies, optional availability and actual algorithms. In particular use one JNA and one PDFBox version, avoid Tess4J's unused PDF-processing dependencies, stage Vosk DLLs without its duplicate classpath resources, stage CPU tokenizer DLLs together and load the specified tokenizer path. Resolve the actual Maven dependency graph and verify native loading in the installed application; do not infer compatibility from isolated library availability.
 
-The skills are instructions, not a scheduler or automatic multi-agent runtime. Delegation depends on the host's available and authorized capabilities. Repository rules remain usable without the plugin. The revised approach is intended to reduce intervention and context duplication; its effectiveness must be established through subsequent development, not inferred from publication.
+## Git and reproducible working copies
 
-Existing CI builds affected academic PDFs with P3CTeX and TeX Live. Compilation does not establish technical content or runtime correctness. Verify the actual application and collaboration behaviour against the relevant criteria.
+Git preserves source and identifiable revisions; GitHub preserves integration requests, issue evidence and shared state. The accepted sources describe product behavior and contracts, while bounded working material and history preserve investigations and alternatives. A clean checkout at the assigned revision is the basis for a build or review. Independent concurrent edits use separate working copies where practical, and related changes are committed coherently. Use actual committed revisions to reproduce evidence instead of assuming a current branch name still identifies an old experiment. The [development methodology](DEVELOPMENT-METHODOLOGY.md#implementation-and-integration-method) describes the delivery decomposition and the [collaboration documentation](AI-COLLABORATION.md) explains coordination.
+
+## Technical feasibility evidence and reproduction
+
+### Isolated Java and desktop mechanisms
+
+[PR #19's integrated assessment](https://github.com/DidacLL/escorIA/pull/19#issuecomment-7241719962) summarizes the original proofs. Their actual sources and commands are retained at [ef9deb3](https://github.com/DidacLL/escorIA/tree/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/technical-feasibility):
+
+- [Typed callable model](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/technical-feasibility/callable-java/REPORT.md): Java declaration and composition behavior.
+- [Core IPC](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/technical-feasibility/core-ipc/REPORT.md): separate processes, correlated messages, concurrent work and reattachment.
+- [JavaFX desktop](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/technical-feasibility/javafx-windows/REPORT.md): real interactive display and controls.
+- [Resource measurements](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/technical-feasibility/resources/REPORT.md): two trials, process memory/CPU boundaries, compiler workload and detached wait.
+- [Dashboard mechanism checks](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/orchestrator/dashboard-design/proofs/README.md): editor/input preservation and JavaFX mechanisms.
+- [Domain proof](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md): actual target-platform fixtures for selected Operation techniques.
+
+Resource measurements distinguish working set, private bytes, JVM heap/non-heap and cumulative CPU. The observed isolated idle core was around 46 MiB working set; core and JavaFX together about 204–205 MiB summed working sets, with about 1,059–1,060 MiB combined private bytes under the tested JVM defaults. Shared pages may be double-counted in the working-set sum; CPU utilization uses one fully occupied logical processor as 100%. The detached waiting fixture recorded no additional core CPU ticks during the eight-second sample. These are measured fixture properties, not release requirements, exact product costs or guarantees for weaker hardware.
+
+### Installed Windows witness
+
+[Witness source and report](https://github.com/DidacLL/escorIA/tree/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/stage1-recovery-sdd/installed-feasibility) exercised the selected mechanisms in an installed per-user MSI. From that historical directory, with its documented fixture assets and tool installations, the recorded invocation was:
+
+~~~powershell
+pwsh -NoProfile -File .\run.ps1 -Jdk 'C:\tools\jdk-25' -JavaFxJmods 'C:\tools\javafx-jmods-25.0.5.1' -Maven 'C:\tools\maven\bin\mvn.cmd' -Wix 'C:\tools\wix314' -OperationAssets 'C:\fixtures\escoria-pr38'
+~~~
+
+The paths are example locations from the report, not required installation directories. The asset directory contains the original eng.traineddata, test.wav, vosk-model-small-en-us-0.15.zip, e5.onnx and tokenizer.json from the earlier proof; verify the report's referenced hashes. The fixture script resolves dependencies, builds classpath JARs, links runtime, packages the two launchers and installs/uninstalls the witness. It reduces PATH to Windows system directories, clears developer Java and DJL overrides and tests native load orders with fresh extraction locations and absent DJL cache. The installed files remained unchanged and uninstall preserved separate writable data.
+
+The observed successful MSI was 281,004,730 bytes. The two installed processes used the linked runtime, a competing core exited after failing the lock, the detached Routine completed before reattachment, and valid/invalid/corrected saved bodies behaved as intended. A real nested raster was inspected with unchanged dimensions and known pixel. OCR, Vosk and E5 completed in both tested native-load orders. The test host still had existing system runtimes; clean-host prerequisites and final package behavior remain production verification.
+
+The application design uses jlink with Java 25 and matching JavaFX JMODs, including compiler capability, then jpackage with sibling core launcher and per-user MSI. The tested single install directory under LocalAppData avoids the extra parent-directory ICE64 problem. Owner application data is separate under LocalAppData/escorIA. Do not assume the witness directory, temporary logs or executable names are production interfaces. The final [application packaging specification](design/APPLICATION-TECHNICAL.md#installation-and-verification) and [dependency specification](design/operations/README.md#dependencies-and-packaging) govern assembly.
+
+## Verification by environment
+
+| Work | Required evidence |
+|---|---|
+| Public callable and protocol definitions | Java 25 compilation, representative typed compositions and actual message framing/correlation |
+| Algorithm and contract behavior | Concrete domain fixtures, known expected results, bounds, failure/absence cases and independent oracles where appropriate |
+| Computer and native integration | Actual Windows OS behavior and native libraries/assets on the target environment |
+| Desktop presentation | Interactive JavaFX checks of actual input, outcome and observed values, including non-text values |
+| Complete delivery | Installed core/dashboard, detached work, saved Routine compilation, concurrent owner replies, retained information, real effects and resource measurements |
+| Experimental comparison | Defined inputs, techniques, versions, settings, hardware, outcome quality and measurement scope |
+
+The [readiness document](design/READINESS.md) and per-domain specifications contain concrete checks. Document exact execution conditions and limitations, including checks that could not be performed. Production build instructions and test commands should be verified at the relevant implementation revision, rather than copied from isolated proofs.
+
+## Academic documentation toolchain
+
+The Catalan TeX sources are independent of the application build. They use the public [P3CTeX](https://github.com/DidacLL/P3CTeX) class and shared TFG preamble. The repository's [PowerShell build script](tex/build.ps1) runs pdfLaTeX, BibTeX where required and subsequent passes; the [LaTeX workflow](../workflows/LATEX-EXPERT.md) prescribes targeted builds and inspection of changed pages. GitHub Actions selects affected TeX entry points and checks them in a TeX Live container with P3CTeX, uploading generated PDFs. See [CI definition](../.github/workflows/latex.yml). The local package and the CI TeX dependency graph can differ; a compile pass does not establish layout or technical correctness.
+
+Application CI and final build automation are separate concerns and must reflect real production targets. Successful academic CI is not evidence that the application builds or runs. The academic Plan maintains its sources and presentation independently of the software delivery.
