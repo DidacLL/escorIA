@@ -77,14 +77,51 @@ The example uses a specific built-in, not preferred(ChooseText.class), because t
 
 Under the alias contract, the unique match returns {"selectedId":"browser-1"}. The caller retains the original association between candidate ID and the object it describes. An ambiguous or missing match returns no selection; it is not an execution failure. The installed Routine can be invoked as a concrete ID or selected as a compatible ChooseText implementation. The family semantics belong to [semantic selection](design/operations/semantic-selection.md#choose).
 
-### Prepare and reuse numerical information
+### Resolve an application reference and launch
 
-Standalone declaration: UpdateMeanRequest → MeanState.
+Standalone declaration: String → String. The input describes the application to find. This body combines the existing discovery, choice and launch contracts with ordinary Java; it is an example of owner-authored functionality, not a shipped Routine.
 
 ~~~java
-return operations()
+var catalog = operations()
+        .require("computer.apps.discover", NoInput.class, ApplicationCatalog.class)
+        .call(new NoInput());
+var candidates = new java.util.ArrayList<TextCandidate>();
+var byId = new java.util.HashMap<String, ApplicationEntry>();
+for (var entry : catalog.entries()) {
+    String id = Integer.toString(candidates.size());
+    candidates.add(new TextCandidate(id, entry.displayName(), java.util.List.of()));
+    byId.put(id, entry);
+}
+if (candidates.isEmpty()) return "No applications found";
+
+var choice = operations().preferred(ChooseText.class)
+        .call(new SelectionRequest(input, candidates));
+if (choice.selectedId().isEmpty()) return "No selection";
+
+var selected = byId.get(choice.selectedId().orElseThrow());
+operations().require("computer.apps.launch", ApplicationRef.class, LaunchReceipt.class)
+        .call(selected.ref());
+return "Launch requested for " + selected.displayName();
+~~~
+
+Invoke with a nonblank description, such as the exact display name of an installed application. Select a compatible chooser preference before running if the family has several available members and no saved preference. Duplicate display names retain distinct IDs; the chooser contract determines whether a resolution is possible. The Routine interprets absence without launching. A returned candidate ID refers to the original supplied alternative, not a generated application identity. A launch receipt records dispatch; it does not prove that the target application performed the requested work. An actual discovery, lookup or launch failure propagates from its constituent call.
+
+The [computer composition](design/operations/computer-interaction.md#representative-compositions) and [referent selection](design/operations/semantic-selection.md#choose) establish these relationships. The example uses an actual launch and should be exercised with a known application on the target machine.
+
+### Prepare and reuse numerical information
+
+Standalone declaration: UpdateMeanRequest → MeanState. Choose an owner-controlled destination in an existing directory and substitute it in the body below. The example deliberately replaces the file with the new state; it uses two UTF-8 lines as its own simple retained representation, not an application-wide format.
+
+~~~java
+var state = operations()
         .require("estimate.mean.update", UpdateMeanRequest.class, MeanState.class)
         .call(input);
+var destination = java.nio.file.Path.of("C:/Notes/mean-state.txt");
+operations().require("files.write-text", WriteTextInput.class, java.nio.file.Path.class)
+        .call(new WriteTextInput(destination,
+                state.count() + "\n" + state.sum().toPlainString(),
+                "UTF-8", Collision.REPLACE));
+return state;
 ~~~
 
 Example direct input:
@@ -93,17 +130,23 @@ Example direct input:
 {"previous":{"count":3,"sum":"30"},"added":["20"]}
 ~~~
 
-The result is a MeanState with count 4 and exact sum 50. To reuse it after the first invocation, deliberately retain it in an ordinary file or other suitable representation. This body returns the value; it does not save it automatically.
+The returned MeanState contains count 4 and exact sum 50. The file write is a separate observed constituent call. The same file can be read in a later execution or after core restart.
 
-A separate standalone Routine can accept MeanState and return Estimate:
+A separate standalone Routine accepts Path → Estimate:
 
 ~~~java
+var content = operations().require("files.read-text", ReadTextInput.class, String.class)
+        .call(new ReadTextInput(input, "UTF-8"));
+var lines = content.lines().toList();
+if (lines.size() != 2) throw new IllegalArgumentException("Expected count and sum");
+var state = new MeanState(Long.parseLong(lines.get(0)),
+        new java.math.BigDecimal(lines.get(1)));
 return operations()
         .require("estimate.mean.prepared", MeanState.class, Estimate.class)
-        .call(input);
+        .call(state);
 ~~~
 
-For the retained state above, the result has count 4 and value 12.5. The consuming functionality may construct the argument from its explicitly retained file; direct input can also supply the same state as JSON. The log is inspection information, not an implicit data store supplying the later argument. Keep the sum exact and use the domain's decimal conventions. This is the [advance-preparation verification case](design/READINESS.md#integrated-use-and-extension-verification) and [numerical contract](design/operations/learning-structural.md#3-estimate-quantity-including-prepared-mean).
+Invoke the second Routine with the actual retained file path (e.g. `"C:/Notes/mean-state.txt"`). The outcome has count 4 and value 12.5. The consuming Operation validates the supplied state under its numerical contract. The example demonstrates the [advance-preparation verification case](design/READINESS.md#integrated-use-and-extension-verification) with [ordinary file operations](design/operations/files-documents.md#ordinary-reads-writes-and-transfers) and the [numerical contract](design/operations/learning-structural.md#3-estimate-quantity-including-prepared-mean). It does not reconstruct data from inspection records. Updates are not idempotent; if a caller reuses the same retained state for successive batches, it must read the latest value and arrange ordinary coordination for concurrent writers.
 
 ### Render a PDF page and recognize its text
 

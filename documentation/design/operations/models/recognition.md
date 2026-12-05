@@ -1,6 +1,6 @@
 # recognition: public type model
 
-Package: escoria.callable.recognition. Owning specification: [recognition](../recognition.md). [Notation and model index](../TYPE-MODELS.md). This view contains all 9 record, enum and concrete family declarations in the accepted Java blocks; registration IDs and standalone signatures are specified in the owning document. The exact Java component types and family bindings are recorded below each diagram. Family interfaces inherit call(I) from OperationCall with the specified type arguments and its throws Exception clause; they do not declare a separate call implementation. Generic fields retain the exact type in the table when simplified in the drawing.
+Package: escoria.callable.recognition. Owning specification: [recognition](../recognition.md). [Notation and model index](../TYPE-MODELS.md). The diagrams show the public records, enums and concrete family interfaces. Contract notes express selected semantic constraints; complete declarations and contracts remain in the owning specification.
 
 ## Image text recognition
 
@@ -46,15 +46,10 @@ RecognizeImageText ..> OcrResult : result
 class OperationCall {
     <<interface>>
 }
+note for OcrWord "Boxes describe actual input raster pixels; coordinates are within the returned image dimensions."
 ~~~
 
-| Type | Exact Java component types / binding |
-|---|---|
-| `OcrLayout` | `AUTO, SINGLE_BLOCK, SPARSE_TEXT` |
-| `OcrInput` | `BufferedImage image; List<String> languageTags; OcrLayout layout` |
-| `OcrWord` | `String text; int left; int top; int width; int height; Double confidence` |
-| `OcrResult` | `String text; int imageWidth; int imageHeight; List<OcrWord> words` |
-| `RecognizeImageText` | `extends OperationCall<OcrInput, OcrResult>` |
+RecognizeImageText consumes the actual BufferedImage, not a filename or image reference. A caller can retain its original source association with the resulting text; OCR word boxes do not define a general mapping from later text spans to pixels. See [image text](../recognition.md#image-text-tesseract).
 
 ## Recorded speech recognition
 
@@ -88,13 +83,9 @@ TranscribeSpeech ..> Transcript : result
 class OperationCall {
     <<interface>>
 }
+note for SpeechWord "startSeconds and endSeconds refer to the supplied recording."
 ~~~
 
-| Type | Exact Java component types / binding |
-|---|---|
-| `TranscribeInput` | `Path recording; String languageTag` |
-| `SpeechWord` | `String text; double startSeconds; double endSeconds; Double confidence` |
-| `Transcript` | `String text; List<SpeechWord> words` |
-| `TranscribeSpeech` | `extends OperationCall<TranscribeInput, Transcript>` |
+TranscribeSpeech reads the supplied recording. The transcript can be retained as text or with its timed words; later text offsets index the supplied text, not recording time. See [recorded speech](../recognition.md#recorded-speech-vosk) and [composition](../recognition.md#composition-and-integration).
 
 The [callable catalog](../CATALOG.md) associates the actual registered IDs with these types and families. The owning specification defines behavioral contracts, settings, direct representations, initial implementation choices and verification fixtures. See the [cross-domain information model](../../INFORMATION-MODEL.md#cross-domain-semantic-associations) for the meaning of identities, source associations and retained representations.

@@ -1,6 +1,6 @@
 # semantic-selection: public type model
 
-Package: escoria.callable.semantic. Owning specification: [semantic-selection](../semantic-selection.md). [Notation and model index](../TYPE-MODELS.md). This view contains all 28 record, enum and concrete family declarations in the accepted Java blocks; registration IDs and standalone signatures are specified in the owning document. The exact Java component types and family bindings are recorded below each diagram. Family interfaces inherit call(I) from OperationCall with the specified type arguments and its throws Exception clause; they do not declare a separate call implementation. Generic fields retain the exact type in the table when simplified in the drawing.
+Package: escoria.callable.semantic. Owning specification: [semantic-selection](../semantic-selection.md). [Notation and model index](../TYPE-MODELS.md). The diagrams show the public records, enums and concrete family interfaces. Contract notes express selected semantic constraints; complete declarations and contracts remain in the owning specification.
 
 ## Comparison, ranking, retrieval and referent choice
 
@@ -87,24 +87,10 @@ CriterionChoiceRequest --> "0..*" TextCandidate : candidates
 class OperationCall {
     <<interface>>
 }
+note for ChoiceResult "selectedId is absent or identifies a supplied candidate. IDs are unique within that request."
 ~~~
 
-| Type | Exact Java component types / binding |
-|---|---|
-| `TextPair` | `String left; String right` |
-| `TextInput` | `String text` |
-| `TextCandidate` | `String id; String text; List<String> aliases` |
-| `SelectionRequest` | `String query; List<TextCandidate> candidates` |
-| `RetrievalRequest` | `String query; List<TextCandidate> collection; int limit` |
-| `Score` | `String measure; double value` |
-| `ScoredId` | `String id; Score score` |
-| `RankedResult` | `List<ScoredId> items` |
-| `RetrievedResult` | `List<ScoredId> hits` |
-| `ChoiceResult` | `Optional<String> selectedId` |
-| `RankText` | `extends OperationCall<SelectionRequest, RankedResult>` |
-| `RetrieveText` | `extends OperationCall<RetrievalRequest, RetrievedResult>` |
-| `ChooseText` | `extends OperationCall<SelectionRequest, ChoiceResult>` |
-| `CriterionChoiceRequest` | `String criterion; List<TextCandidate> candidates` |
+Rank returns every supplied ID ordered by score; retrieve returns at most limit original IDs. Equal rank/retrieval scores preserve input order; choice ties are not resolved by ordering. Scores identify their actual measure, not confidence. Referent selection and criterion-based choice have different input meanings. See [callable semantics](../semantic-selection.md#callable-values-and-semantics), [rank and retrieve](../semantic-selection.md#retrieve-and-rank) and [choose](../semantic-selection.md#choose).
 
 ## Prepared representations
 
@@ -140,7 +126,7 @@ class PreparedCandidate~V~ {
 class SparseRetrievalRequest {
     <<record>>
     -SparseText query
-    -List collection
+    -List~PreparedCandidate~ collection
     -int limit
 }
 SparseRetrievalRequest --> SparseText : query
@@ -149,23 +135,16 @@ SparseRetrievalRequest --> "0..*" PreparedCandidate : collection (V = SparseText
 class DenseRetrievalRequest {
     <<record>>
     -DenseText query
-    -List collection
+    -List~PreparedCandidate~ collection
     -int limit
 }
 DenseRetrievalRequest --> DenseText : query
 DenseRetrievalRequest ..> DenseText : collection type argument
 DenseRetrievalRequest --> "0..*" PreparedCandidate : collection (V = DenseText)
+note for DenseRetrievalRequest "Query role QUERY; candidate role PASSAGE. Vectors use compatible E5 encoding."
 ~~~
 
-| Type | Exact Java component types / binding |
-|---|---|
-| `SparseText` | `List<String> terms` |
-| `E5Role` | `QUERY, PASSAGE` |
-| `EncodeTextRequest` | `String text; E5Role role` |
-| `DenseText` | `E5Role role; float[] values` |
-| `PreparedCandidate` | `Type parameter <V>; String id; V representation` |
-| `SparseRetrievalRequest` | `SparseText query; List<PreparedCandidate<SparseText>> collection; int limit` |
-| `DenseRetrievalRequest` | `DenseText query; List<PreparedCandidate<DenseText>> collection; int limit` |
+Sparse representations use sorted distinct terms. Dense representations use finite normalized 384-dimensional vectors. Prepared scoring uses supplied compatible representations, without loading the encoder. Candidate IDs still refer to the caller's original items; the limit and stable ordering retain the raw retrieval semantics. See [represent text](../semantic-selection.md#represent-text) and [prepared retrieval](../semantic-selection.md#prepared-retrieval).
 
 ## Criteria and evidence
 
@@ -213,16 +192,9 @@ class EvidenceVerdict {
     CONTRADICTED
     UNDETERMINED
 }
+note for Judgment "A returned match indexes the supplied evidence string, including a possible zero-length regex match."
 ~~~
 
-| Type | Exact Java component types / binding |
-|---|---|
-| `TextCriterionMode` | `CONTAINS_LITERAL, CONTAINS_REGEX, MATCHES_REGEX` |
-| `TextCriterion` | `TextCriterionMode mode; String expression; boolean ignoreCase` |
-| `JudgeRequest` | `String evidence; TextCriterion criterion` |
-| `TextRange` | `int startInclusive; int endExclusive` |
-| `Judgment` | `boolean satisfied; Optional<TextRange> match` |
-| `EvidenceClaim` | `String evidence; String claim` |
-| `EvidenceVerdict` | `SUPPORTED, CONTRADICTED, UNDETERMINED` |
+The explicit condition has literal/regex semantics, distinct from model-based support judgement. TextRange uses original UTF-16 indices; EvidenceVerdict represents the computational judgement, not certainty about truth. See [judge evidence against a criterion](../semantic-selection.md#judge-evidence-against-a-criterion).
 
 The [callable catalog](../CATALOG.md) associates the actual registered IDs with these types and families. The owning specification defines behavioral contracts, settings, direct representations, initial implementation choices and verification fixtures. See the [cross-domain information model](../../INFORMATION-MODEL.md#cross-domain-semantic-associations) for the meaning of identities, source associations and retained representations.

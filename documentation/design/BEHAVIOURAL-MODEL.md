@@ -73,13 +73,13 @@ sequenceDiagram
             Note over P,X: Acknowledgement is independent of task completion
             X->>R: call(I input)
             R->>B: observe(R, input, execute body)
-            B->>J: Entry(executionId, callId, actual input)
+            B->>J: Entry(executionId, rootCallId, no parent, operationId, start time, actual input)
             B->>R: execute(input)
             R->>L: require(id, contract) or preferred(contract)
             L-->>R: Typed actual callable
             R->>A: call(J constituentInput)
             A->>B: observe(A, constituentInput, execute body)
-            B->>J: Entry(executionId, childCallId, parentCallId)
+            B->>J: Entry(executionId, childCallId, rootCallId, constituent operationId, start time, actual constituentInput)
             B->>A: execute(constituentInput)
             opt Explicit effect
                 A->>B: reportEffect(description)
@@ -87,24 +87,24 @@ sequenceDiagram
             end
             alt Constituent returns
                 A-->>B: Actual result K
-                B->>J: Exit(childCallId, K, elapsedNanos)
+                B->>J: Exit(executionId, childCallId, rootCallId, constituent operationId, actual result K, elapsedNanos)
                 B-->>A: K
                 A-->>R: K
             else Constituent throws
                 A-->>B: Exception
-                B->>J: Failure(childCallId, exception, elapsedNanos)
+                B->>J: Exit(executionId, childCallId, rootCallId, constituent operationId, exception, elapsedNanos)
                 B-->>A: Propagate original exception
                 A-->>R: Throw original exception
             end
             R->>R: Use result or handle exception in ordinary Java
             alt Routine returns
                 R-->>B: Actual result O
-                B->>J: Exit(callId, O, elapsedNanos)
+                B->>J: Exit(executionId, rootCallId, no parent, operationId, actual result O, elapsedNanos)
                 B-->>R: O
                 R-->>X: O
             else Routine fails
                 R-->>B: Exception
-                B->>J: Failure(callId, exception, elapsedNanos)
+                B->>J: Exit(executionId, rootCallId, no parent, operationId, exception, elapsedNanos)
                 B-->>R: Propagate original exception
                 R-->>X: Throw original exception
             end
@@ -118,7 +118,7 @@ sequenceDiagram
     end
 ~~~
 
-Source: [Java call boundary](CALLABLES-TECHNICAL.md#java-callable-model), [invocation and inspection](CALLABLES-TECHNICAL.md#invocation-and-inspection), [local messages and direct invocation](APPLICATION-TECHNICAL.md#local-messages). The example shows a Routine whose body reaches a constituent call; other valid bodies can take different branches, call multiple Operations or fail before reaching that constituent. Lookup or input acquisition errors are returned before the direct call. Direct argument construction includes the wire-type checks and focused acquisition described in the owning contracts. Once the installed Java instance is called, the observer records its actual input and result or failure, including failures from the body. Execution IDs are independent of request IDs and frontend connections. Acknowledgement does not prescribe that the worker must wait for the response to be sent before starting. Events identify changed state for refresh; the diagram does not require an internal notification interface. Observation failure does not alter actual Java results. Measure execute, excluding its own log formatting and direct input acquisition, including owner wait and constituent calls; overlapping durations are not additive.
+Source: [Java call boundary](CALLABLES-TECHNICAL.md#java-callable-model), [invocation and inspection](CALLABLES-TECHNICAL.md#invocation-and-inspection), [local messages and direct invocation](APPLICATION-TECHNICAL.md#local-messages). Entry and exit labels show the recorded information, not new Java methods or IPC messages. Both root and constituent calls record actual arguments and outcomes using the same final call boundary. The example shows a Routine whose body reaches a constituent call; other valid bodies can take different branches, call multiple Operations or fail before reaching that constituent. Lookup or input acquisition errors are returned before the direct call. Direct argument construction includes the wire-type checks and focused acquisition described in the owning contracts. Once the installed Java instance is called, the observer records its actual input and result or failure, including failures from the body. Execution IDs are independent of request IDs and frontend connections. Acknowledgement does not prescribe that the worker must wait for the response to be sent before starting. Events identify changed state for refresh; the diagram does not require an internal notification interface. Observation failure does not alter actual Java results. Measure execute, excluding its own log formatting and direct input acquisition, including owner wait and constituent calls; overlapping durations are not additive.
 
 ### Concurrent call scopes
 
@@ -177,7 +177,8 @@ The core resolves both dashboard and Java callers. A successful empty choice und
 sequenceDiagram
     actor O as Owner
     participant E as RoutineEditor
-    participant C as Core
+    participant C as Current core
+    participant N as New core
     participant S as Saved JSON definition
     participant J as Bundled compiler
     participant L as Class loader / registry
@@ -197,31 +198,36 @@ sequenceDiagram
         O->>E: Deliberately proceed with restart
     end
     E->>C: core.stop
-    C-->>E: Acknowledge and stop
-    E-)C: Launch sibling core and attach as in section 1
-    C->>S: Read saved definitions
+    C-->>E: Acknowledge deliberate stop
+    C->>C: Close resources, remove descriptor, release lock and terminate
+    E-)N: Launch installed sibling core
+    Note over E,N: Successful new startup as in section 1
+    N->>N: Acquire exclusive instance lock; initialize built-ins
+    N->>S: Read saved definitions
     loop Each saved definition
-        C->>C: Generate complete Java compilation unit
-        C->>J: Compile against installed classpath
+        N->>N: Generate complete Java compilation unit
+        N->>J: Compile against installed classpath
         alt Compilation succeeds
-            J-->>C: Compiled artifact
-            C->>L: Load with child URLClassLoader
+            J-->>N: Compiled artifact
+            N->>L: Load with child URLClassLoader
             alt Class loaded and constructed with RuntimeBindings
-                C->>L: Register stable ID and contract
+                N->>L: Register stable ID and contract
             else Loading or construction failure
-                C->>C: Preserve source; report unavailable definition
+                N->>N: Preserve source; record unavailable definition
             end
         else Compilation fails
-            J-->>C: Compiler diagnostics
-            C->>C: Preserve source; report unavailable definition
+            J-->>N: Compiler diagnostics
+            N->>N: Preserve source; record unavailable definition
         end
     end
-    E->>C: routine.list / routine.get / operation.list
-    C-->>E: Actual loaded state and diagnostics
+    N->>N: Bind loopback endpoint and publish core.json
+    E->>N: Attach using published port
+    E->>N: routine.list / routine.get / operation.list
+    N-->>E: Actual loaded state and diagnostics
     E-->>O: Render saved source and available callable status
 ~~~
 
-Sources: [Routine authoring](CALLABLES-TECHNICAL.md#routine-authoring-and-saved-source), [compilation and loading](CALLABLES-TECHNICAL.md#compilation-loading-and-edits), [dashboard configuration](DASHBOARD.md#4-configuration-retained-information-preferences-settings-and-routines). The wrapper supplies imports, class declaration, constructor, annotation and execute signature. The child loader is parented to the application's class loader, preserving the shared API identity. Core startup, not the dashboard, compiles and loads code. Compiler diagnostics map to the editable body where available. Owner Java runs with existing owner permissions. Invalid source remains editable and other valid definitions still load. The core restart is the accepted Stage 1 activation mechanism.
+Sources: [Routine authoring](CALLABLES-TECHNICAL.md#routine-authoring-and-saved-source), [compilation and loading](CALLABLES-TECHNICAL.md#compilation-loading-and-edits), [dashboard configuration](DASHBOARD.md#4-configuration-retained-information-preferences-settings-and-routines). The wrapper supplies imports, class declaration, constructor, annotation and execute signature. The child loader is parented to the application's class loader, preserving the shared API identity. The successful restart uses the startup sequence in section 1: the new core acquires the lock and loads callable definitions before binding and publishing its endpoint. The dashboard can attach only after the endpoint is available. Core startup, not the dashboard, compiles and loads code. Compiler diagnostics map to the editable body where available. Owner Java runs with existing owner permissions. Invalid source remains editable and other valid definitions still load. The core restart is the accepted Stage 1 activation mechanism.
 
 | Event | Saved definition | Current registry |
 |---|---|---|

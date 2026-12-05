@@ -1,6 +1,6 @@
 # files-documents: public type model
 
-Package: escoria.callable.files. Owning specification: [files-documents](../files-documents.md). [Notation and model index](../TYPE-MODELS.md). This view contains all 22 record, enum and concrete family declarations in the accepted Java blocks; registration IDs and standalone signatures are specified in the owning document. The exact Java component types and family bindings are recorded below each diagram. Family interfaces inherit call(I) from OperationCall with the specified type arguments and its throws Exception clause; they do not declare a separate call implementation. Generic fields retain the exact type in the table when simplified in the drawing.
+Package: escoria.callable.files. Owning specification: [files-documents](../files-documents.md). [Notation and model index](../TYPE-MODELS.md). The diagrams show the public records, enums and concrete family interfaces. Contract notes express selected semantic constraints; complete declarations and contracts remain in the owning specification.
 
 ## Filesystem discovery and transfer
 
@@ -75,20 +75,10 @@ class TransferFileInput {
     -Collision collision
 }
 TransferFileInput ..> Collision : collision
+note for FileInfo "An absolute Path identifies a location, not immutable content. sizeBytes is null for non-regular entries."
 ~~~
 
-| Type | Exact Java component types / binding |
-|---|---|
-| `EntryKind` | `REGULAR_FILE, DIRECTORY, SYMBOLIC_LINK, OTHER` |
-| `FileInfo` | `Path path; EntryKind kind; Long sizeBytes; Instant lastModified; Instant lastAccess; Instant creationTime` |
-| `FileProblem` | `Path path; String message` |
-| `DiscoverFilesInput` | `Path root; int maxDepth; int maxEntries` |
-| `DiscoverFilesResult` | `List<FileInfo> entries; List<FileProblem> problems; boolean limitReached` |
-| `Collision` | `FAIL_IF_EXISTS, REPLACE` |
-| `ReadTextInput` | `Path path; String charset` |
-| `WriteTextInput` | `Path path; String text; String charset; Collision collision` |
-| `WriteBytesInput` | `Path path; byte[] bytes; Collision collision` |
-| `TransferFileInput` | `Path source; Path destination; Collision collision` |
+The discovery contract reports actual entries, descendant problems and whether its entry limit was reached. The write and transfer contracts specify the exact destination and collision policy; inspect actual effects and failures. See [file discovery and properties](../files-documents.md#file-discovery-and-properties) and [ordinary reads, writes and transfers](../files-documents.md#ordinary-reads-writes-and-transfers).
 
 ## Document acquisition
 
@@ -137,17 +127,10 @@ class PageImage {
     -BufferedImage image
 }
 PageImage --> SourceRef : source
+note for SourceRef "pageNumber is one-based for PDF pages, null for unpaginated sources."
 ~~~
 
-| Type | Exact Java component types / binding |
-|---|---|
-| `SourceRef` | `Path path; Integer pageNumber` |
-| `DocumentPart` | `SourceRef source; String text` |
-| `DocumentFormat` | `PLAIN_TEXT, PDF, DOCX` |
-| `DocumentTextInput` | `Path path; DocumentFormat format; String charset` |
-| `DocumentTextResult` | `List<DocumentPart> parts` |
-| `RenderPdfPageInput` | `Path path; int pageNumber; int dpi` |
-| `PageImage` | `SourceRef source; int dpi; BufferedImage image` |
+Document text contains one part for each PDF page, including empty pages; rendering returns the actual raster for the selected page and DPI. A source location is not a content version. Retain the exact text with its source association when later offsets matter. See [document text](../files-documents.md#document-text) and [page images](../files-documents.md#document-page-images).
 
 ## Line changes
 
@@ -185,14 +168,9 @@ IdentifyLineEdits ..> TextEdits : result
 class OperationCall {
     <<interface>>
 }
+note for LineEdit "Ranges index the original before and after lists. At least one range is nonempty."
 ~~~
 
-| Type | Exact Java component types / binding |
-|---|---|
-| `TextVersions` | `List<String> before; List<String> after` |
-| `LineRange` | `int startInclusive; int endExclusive` |
-| `LineEdit` | `LineRange before; LineRange after` |
-| `TextEdits` | `List<LineEdit> edits` |
-| `IdentifyLineEdits` | `extends OperationCall<TextVersions, TextEdits>` |
+The ordered, non-overlapping half-open ranges describe a minimal insertion/deletion edit distance. Unchanged gaps must contain identical lines; applying the indicated after slices and unchanged before slices reconstructs after exactly. Multiple minimal alignments may be valid. See [text version edits](../files-documents.md#text-version-edits).
 
 The [callable catalog](../CATALOG.md) associates the actual registered IDs with these types and families. The owning specification defines behavioral contracts, settings, direct representations, initial implementation choices and verification fixtures. See the [cross-domain information model](../../INFORMATION-MODEL.md#cross-domain-semantic-associations) for the meaning of identities, source associations and retained representations.

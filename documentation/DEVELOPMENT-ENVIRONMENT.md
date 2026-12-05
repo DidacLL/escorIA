@@ -60,7 +60,19 @@ Git preserves source and identifiable revisions; GitHub preserves integration re
 - [Dashboard mechanism checks](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/orchestrator/dashboard-design/proofs/README.md): editor/input preservation and JavaFX mechanisms.
 - [Domain proof](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md): actual target-platform fixtures for selected Operation techniques.
 
-Resource measurements distinguish working set, private bytes, JVM heap/non-heap and cumulative CPU. The observed isolated idle core was around 46 MiB working set; core and JavaFX together about 204–205 MiB summed working sets, with about 1,059–1,060 MiB combined private bytes under the tested JVM defaults. Shared pages may be double-counted in the working-set sum; CPU utilization uses one fully occupied logical processor as 100%. The detached waiting fixture recorded no additional core CPU ticks during the eight-second sample. These are measured fixture properties, not release requirements, exact product costs or guarantees for weaker hardware.
+The resource report covers two trials on one reference host, using the isolated IPC core, a JavaFX JVM with dashboard and companion fixtures, and a separate compiler JVM. Memory ranges below are the reported trial medians except the compiler peak; CPU percentages are whole-phase averages.
+
+| Fixture and phase | Working set (MiB) | Private bytes (MiB) | CPU |
+|---|---:|---:|---:|
+| Core alone, idle | 45.5–45.6 | 481.7–482.7 | 0.00% |
+| JavaFX dashboard and companion, idle | 158.4–159.1 | 577.0–577.1 | 4.03–6.85% |
+| Core + JavaFX, idle | 204.0–204.9 | 1058.7–1059.9 | 4.19–6.85% |
+| Core, detached owner-question wait | 48.3–48.5 | 483.2–483.4 | 0.00% |
+| Compiler JVM, before compilation | 40.8–40.9 | 477.2–477.4 | 0.00–0.31% |
+| Compiler JVM, compile/load (memory peak) | 99.6–114.7 | 494.4–509.9 | 206.76–236.67% |
+| Compiler JVM, ten seconds after compilation | 93.2–93.7 | 487.4–488.1 | 0.00–0.47% |
+
+CPU utilization uses one fully occupied logical processor as 100%; the combined working-set sum may double-count shared pages. Private bytes include allocated pages outside the working set, and JVM heap/non-heap counters do not cover all native memory. The compiler fixture's three compile/load attempts (two successful calls and one rejected compilation) took 1.23–1.61 CPU-seconds and 518–626 ms internally. Its memory remained above the pre-compile reading throughout the ten-second post-work sample. The detached wait showed no additional core CPU ticks during the eight-second sample. The JavaFX process consumed measurable CPU while idle. These are observations of the fixtures under the tested JVM defaults, not measurements of the completed product. The report retains the exact workload, sampling boundaries and raw evidence; the older fixture's source is not the current implementation design.
 
 ### Installed Windows witness
 
@@ -72,7 +84,7 @@ pwsh -NoProfile -File .\run.ps1 -Jdk 'C:\tools\jdk-25' -JavaFxJmods 'C:\tools\ja
 
 The paths are example locations from the report, not required installation directories. The asset directory contains the original eng.traineddata, test.wav, vosk-model-small-en-us-0.15.zip, e5.onnx and tokenizer.json from the earlier proof; verify the report's referenced hashes. The fixture script resolves dependencies, builds classpath JARs, links runtime, packages the two launchers and installs/uninstalls the witness. It reduces PATH to Windows system directories, clears developer Java and DJL overrides and tests native load orders with fresh extraction locations and absent DJL cache. The installed files remained unchanged and uninstall preserved separate writable data.
 
-The observed successful MSI was 281,004,730 bytes. The two installed processes used the linked runtime, a competing core exited after failing the lock, the detached Routine completed before reattachment, and valid/invalid/corrected saved bodies behaved as intended. A real nested raster was inspected with unchanged dimensions and known pixel. OCR, Vosk and E5 completed in both tested native-load orders. The test host still had existing system runtimes; clean-host prerequisites and final package behavior remain production verification.
+The observed successful MSI was 281,004,730 bytes. The two installed processes used the linked runtime, a competing core exited after failing the lock, the detached Routine completed before reattachment, and valid/invalid/corrected saved bodies behaved as intended. A real nested raster was inspected with unchanged dimensions and known pixel. OCR, Vosk and E5 completed in both tested native-load orders. Native calls were sequential within each process, so these checks establish compatibility for the exercised binaries and inputs, not concurrent model execution or acceptable contention. The test host still had existing system runtimes; clean-host prerequisites, representative concurrent resource use and final package behavior remain production verification.
 
 The application design uses jlink with Java 25 and matching JavaFX JMODs, including compiler capability, then jpackage with sibling core launcher and per-user MSI. The tested single install directory under LocalAppData avoids the extra parent-directory ICE64 problem. Owner application data is separate under LocalAppData/escorIA. Do not assume the witness directory, temporary logs or executable names are production interfaces. The final [application packaging specification](design/APPLICATION-TECHNICAL.md#installation-and-verification) and [dependency specification](design/operations/README.md#dependencies-and-packaging) govern assembly.
 

@@ -32,20 +32,16 @@ flowchart TB
     Jackson["Jackson"]
     FX["JavaFX"]
     Libs["Focused OS / document / computational libraries"]
-    Routine["Generated Routine class"]
-    Reference["Callable reference information"]
     Core --> API
     Core --> P
     Core --> Libs
     Dash --> P
-    Dash --> Reference
     Dash --> FX
     P --> Jackson
     API --> Java
-    Routine --> API
 ~~~
 
-Arrows denote dependencies, not runtime calls. The dashboard dependencies are local protocol, JavaFX and callable reference information, as specified by [implementation modules](APPLICATION-TECHNICAL.md#implementation-modules). The public API uses JDK types. The core compiles generated Routine source against the installed classpath. A generated Routine is a class loaded into the core JVM, not a fifth module. Its API classes are shared with the host. The selected delivery uses ordinary classpath JARs; this diagram does not require Java module descriptors. The [Operation dependency specification](operations/README.md#dependencies-and-packaging) owns the library graph.
+Arrows show static dependencies of the selected modules and packages. The dashboard also needs callable reference information, as specified by [implementation modules](APPLICATION-TECHNICAL.md#implementation-modules); this information is not a fifth Maven module. Runtime compilation and loading are shown in [the Routine activation sequence](BEHAVIOURAL-MODEL.md#3-routine-source-and-activation). The core compiles generated source against the installed classpath; generated classes share the actual public API loaded by the application class loader. The selected delivery uses ordinary classpath JARs; this diagram does not require Java module descriptors. The [Operation dependency specification](operations/README.md#dependencies-and-packaging) owns the library graph.
 
 ## Shared callable API
 
