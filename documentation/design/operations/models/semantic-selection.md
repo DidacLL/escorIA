@@ -1,6 +1,6 @@
 # semantic-selection: public type model
 
-Package: escoria.callable.semantic. Owning specification: [semantic-selection](../semantic-selection.md). [Notation and model index](../TYPE-MODELS.md). This view contains all 28 record, enum and concrete family declarations in the accepted Java blocks; registration IDs and standalone signatures are specified in the owning document. The exact Java component types are recorded below each diagram, including generic parameters Mermaid cannot express reliably.
+Package: escoria.callable.semantic. Owning specification: [semantic-selection](../semantic-selection.md). [Notation and model index](../TYPE-MODELS.md). This view contains all 28 record, enum and concrete family declarations in the accepted Java blocks; registration IDs and standalone signatures are specified in the owning document. The exact Java component types and family bindings are recorded below each diagram. Family interfaces inherit call(I) from OperationCall with the specified type arguments and its throws Exception clause; they do not declare a separate call implementation. Generic fields retain the exact type in the table when simplified in the drawing.
 
 ## Comparison, ranking, retrieval and referent choice
 
@@ -62,21 +62,18 @@ class ChoiceResult {
 }
 class RankText {
     <<interface>>
-    +call(SelectionRequest input) RankedResult
 }
 OperationCall <|-- RankText : SelectionRequest, RankedResult
 RankText ..> SelectionRequest : input
 RankText ..> RankedResult : result
 class RetrieveText {
     <<interface>>
-    +call(RetrievalRequest input) RetrievedResult
 }
 OperationCall <|-- RetrieveText : RetrievalRequest, RetrievedResult
 RetrieveText ..> RetrievalRequest : input
 RetrieveText ..> RetrievedResult : result
 class ChooseText {
     <<interface>>
-    +call(SelectionRequest input) ChoiceResult
 }
 OperationCall <|-- ChooseText : SelectionRequest, ChoiceResult
 ChooseText ..> SelectionRequest : input
@@ -135,7 +132,7 @@ class DenseText {
     -float[] values
 }
 DenseText ..> E5Role : role
-class PreparedCandidate {
+class PreparedCandidate~V~ {
     <<record>>
     -String id
     -V representation
@@ -148,7 +145,7 @@ class SparseRetrievalRequest {
 }
 SparseRetrievalRequest --> SparseText : query
 SparseRetrievalRequest ..> SparseText : collection type argument
-SparseRetrievalRequest --> "0..*" PreparedCandidate : collection
+SparseRetrievalRequest --> "0..*" PreparedCandidate : collection (V = SparseText)
 class DenseRetrievalRequest {
     <<record>>
     -DenseText query
@@ -157,7 +154,7 @@ class DenseRetrievalRequest {
 }
 DenseRetrievalRequest --> DenseText : query
 DenseRetrievalRequest ..> DenseText : collection type argument
-DenseRetrievalRequest --> "0..*" PreparedCandidate : collection
+DenseRetrievalRequest --> "0..*" PreparedCandidate : collection (V = DenseText)
 ~~~
 
 | Type | Exact Java component types / binding |
@@ -228,4 +225,4 @@ class EvidenceVerdict {
 | `EvidenceClaim` | `String evidence; String claim` |
 | `EvidenceVerdict` | `SUPPORTED, CONTRADICTED, UNDETERMINED` |
 
-The owning specification defines the behavior, implementation choices, direct representations, settings, concrete registration signatures and verification fixtures. See the [cross-domain information model](../../INFORMATION-MODEL.md#cross-domain-semantic-associations) for the meaning of identities, source associations and retained representations.
+The [callable catalog](../CATALOG.md) associates the actual registered IDs with these types and families. The owning specification defines behavioral contracts, settings, direct representations, initial implementation choices and verification fixtures. See the [cross-domain information model](../../INFORMATION-MODEL.md#cross-domain-semantic-associations) for the meaning of identities, source associations and retained representations.

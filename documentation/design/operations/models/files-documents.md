@@ -1,6 +1,6 @@
 # files-documents: public type model
 
-Package: escoria.callable.files. Owning specification: [files-documents](../files-documents.md). [Notation and model index](../TYPE-MODELS.md). This view contains all 22 record, enum and concrete family declarations in the accepted Java blocks; registration IDs and standalone signatures are specified in the owning document. The exact Java component types are recorded below each diagram, including generic parameters Mermaid cannot express reliably.
+Package: escoria.callable.files. Owning specification: [files-documents](../files-documents.md). [Notation and model index](../TYPE-MODELS.md). This view contains all 22 record, enum and concrete family declarations in the accepted Java blocks; registration IDs and standalone signatures are specified in the owning document. The exact Java component types and family bindings are recorded below each diagram. Family interfaces inherit call(I) from OperationCall with the specified type arguments and its throws Exception clause; they do not declare a separate call implementation. Generic fields retain the exact type in the table when simplified in the drawing.
 
 ## Filesystem discovery and transfer
 
@@ -178,7 +178,6 @@ class TextEdits {
 TextEdits --> "0..*" LineEdit : edits
 class IdentifyLineEdits {
     <<interface>>
-    +call(TextVersions input) TextEdits
 }
 OperationCall <|-- IdentifyLineEdits : TextVersions, TextEdits
 IdentifyLineEdits ..> TextVersions : input
@@ -196,4 +195,4 @@ class OperationCall {
 | `TextEdits` | `List<LineEdit> edits` |
 | `IdentifyLineEdits` | `extends OperationCall<TextVersions, TextEdits>` |
 
-The owning specification defines the behavior, implementation choices, direct representations, settings, concrete registration signatures and verification fixtures. See the [cross-domain information model](../../INFORMATION-MODEL.md#cross-domain-semantic-associations) for the meaning of identities, source associations and retained representations.
+The [callable catalog](../CATALOG.md) associates the actual registered IDs with these types and families. The owning specification defines behavioral contracts, settings, direct representations, initial implementation choices and verification fixtures. See the [cross-domain information model](../../INFORMATION-MODEL.md#cross-domain-semantic-associations) for the meaning of identities, source associations and retained representations.

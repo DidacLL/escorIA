@@ -1,6 +1,6 @@
 # Stage 1 structural model
 
-Design views of the accepted [Stage 1 SDD](https://github.com/DidacLL/escorIA/tree/5561d74537659bb94d6bbfbd4cd5253a244a7c93), not an inventory of implemented classes. The [callable technical specification](CALLABLES-TECHNICAL.md) defines the Java signatures; the [application technical specification](APPLICATION-TECHNICAL.md) defines process boundaries and protocol. Responsibilities without accepted class names are explicitly represented as components, not invented Java declarations.
+Design views of the accepted [Stage 1 SDD](https://github.com/DidacLL/escorIA/tree/5561d74537659bb94d6bbfbd4cd5253a244a7c93), not an inventory of implemented classes. The [callable technical specification](CALLABLES-TECHNICAL.md) defines the Java signatures; the [application technical specification](APPLICATION-TECHNICAL.md) defines process boundaries and protocol. The class view describes public Java declarations. Process and deployment boxes group responsibilities and resources, not prescribed Java classes.
 
 ## Module and package structure
 
@@ -42,10 +42,10 @@ flowchart TB
     P --> Jackson
     API --> Java
     Routine --> API
-    Routine -. "actual installed classpath" .-> Core
+    Core -. "compiles and loads at startup" .-> Routine
 ~~~
 
-Arrows denote dependencies, not runtime calls. The dashboard does not depend on core implementations. Public value types use JDK facilities, not engine-specific types. A generated Routine is a class loaded into the core JVM, not a fifth module. Its API classes are shared with the host. The selected delivery uses ordinary classpath JARs; this diagram does not require Java module descriptors. The [Operation dependency specification](operations/README.md#dependencies-and-packaging) owns the library graph.
+Arrows denote dependencies, not runtime calls. The dashboard does not depend on core implementations. Its callable reference information does not require an additional Maven dependency. Public value types use JDK facilities, not engine-specific types. Generated source is compiled against the actual installed classpath; this does not require the Routine to import concrete core classes. A generated Routine is a class loaded into the core JVM, not a fifth module. Its API classes are shared with the host. The selected delivery uses ordinary classpath JARs; this diagram does not require Java module descriptors. The [Operation dependency specification](operations/README.md#dependencies-and-packaging) owns the library graph.
 
 ## Shared callable API
 
@@ -107,8 +107,9 @@ The following type bindings complete the diagram; Mermaid boxes omit nested gene
 | Operation | I, O; implements OperationCall with the same types. Private final bindings. Public final call delegates to bindings.observe; protected abstract execute throws Exception; protected operations and reportEffect are final. |
 | Routine | I, O; extends Operation with the same types. |
 | RuntimeBindings.observe | Method parameters I, O; accepts Operation<I,O>, I and CheckedWork<O>; returns O, throws Exception. |
-| OperationLookup.require / preferred (family) | F extends OperationCall<?,?>; takes Class<F> and returns F. |
-| OperationLookup.require (standalone) | I, O; takes Class<I>, Class<O>, returns OperationCall<I,O>. |
+| OperationLookup.require (family) | F extends OperationCall<?, ?>; require(String id, Class<F> contract) returns F. |
+| OperationLookup.preferred | F extends OperationCall<?, ?>; preferred(Class<F> contract) returns F. |
+| OperationLookup.require (standalone) | I, O; require(String id, Class<I> inputType, Class<O> outputType) returns OperationCall<I,O>. |
 | NoInput | Empty record. |
 
 ~~~mermaid
@@ -128,7 +129,6 @@ class Routine {
 }
 class ChooseText {
     <<interface>>
-    +call(SelectionRequest input) ChoiceResult
 }
 class AliasChooser {
     <<example built-in>>
@@ -164,7 +164,7 @@ ChooseText ..> ChoiceResult : result
 FileProperties ..> FileInfo : result
 ~~~
 
-Illustrative class names do not prescribe implementation names. AliasChooser and ChooserRoutine specialize the base with SelectionRequest and ChoiceResult and realize the same family. FileProperties represents the standalone ID files.properties; no family is required. The core supplies the bindings and registers actual instances with their declared types. Lookup checks ID, availability and contract before returning a typed reference. A family means compatible semantics, not just identical Java signatures. The [domain type models](operations/TYPE-MODELS.md) cover the six public packages.
+ChooseText inherits call from OperationCall with the specified type arguments. AliasChooser and ChooserRoutine illustrate the existing choose.alias registration and an owner-authored chooser Routine; these example class names are not contracts. Both specialize the base with SelectionRequest and ChoiceResult and realize the same family. The final call implementation is inherited from Operation. FileProperties represents the standalone ID files.properties; no family is required. The core supplies the bindings and registers actual instances with their declared types. Lookup checks ID, availability and contract before returning a typed reference. A family means compatible semantics, not just identical Java signatures. The [domain type models](operations/TYPE-MODELS.md) cover the six public packages.
 
 ## Application component structure
 
@@ -179,60 +179,60 @@ flowchart TB
         Config["ConfigurationView / RoutineEditor"]
         Inspect["ExecutionInspector / ComparisonView"]
         Pins["PinsStore"]
-        Home --> Editors
-        Home --> Client
-        Config --> Client
-        Inspect --> Client
-        Life --> Client
-        Home --> Pins
+        Home --- Editors
+        Home --- Client
+        Config --- Client
+        Inspect --- Client
+        Life --- Client
+        Home --- Pins
     end
     subgraph K["Resident core JVM"]
-        IPC["Loopback endpoint / readers and serialized writers"]
-        Lookup["Registration and callable lookup"]
-        Input["Direct argument acquisition"]
-        Exec["Execution tasks and call context"]
-        Bind["RuntimeBindings implementation"]
-        Compiler["Startup compilation and loading"]
-        Settings["Owning settings and saved source code"]
+        IPC["Loopback TCP endpoint"]
+        subgraph Callable["Callable execution and registration"]
+            Resolve["Registration / typed lookup / preferences"]
+            Acquire["Direct argument acquisition"]
+            Task["Core-owned execution and call scope"]
+            Ops["Registered Operation instances<br/>Built-ins (including built-in Routines)<br/>and installed owner-authored Routines"]
+            Bind["RuntimeBindings"]
+            Task -->|"call(actual input)"| Ops
+            Ops -->|"constituent calls when composed"| Ops
+            Ops --> Bind
+            Bind --> Resolve
+            Resolve -->|"actual typed reference"| Ops
+            Acquire -->|"direct Java argument"| Task
+            Acquire --> Resolve
+        end
+        Startup["Startup compilation and loading"]
+        Settings["Owning settings and saved source handling"]
         Reply["Private owner-question delivery"]
-        Obs["Call observation and inspection"]
-        Built["Built-in instances"]
-        Loaded["Installed Routine instances"]
-        IPC --> Lookup
-        IPC --> Input
-        IPC --> Exec
-        IPC --> Reply
-        IPC --> Settings
-        IPC --> Obs
-        Input --> Lookup
-        Exec --> Lookup
-        Lookup --> Built
-        Lookup --> Loaded
-        Built --> Bind
-        Loaded --> Bind
-        Bind --> Lookup
+        Obs["Actual call observation"]
+        IPC -->|"discovery and invoke"| Resolve
+        IPC -->|"direct invocation"| Acquire
+        IPC <-->|"pending / reply"| Reply
+        IPC <-->|"settings and Routine definitions"| Settings
+        IPC <-->|"execution list / inspection"| Obs
         Bind --> Obs
-        Compiler --> Loaded
-        Lookup --> Settings
-        Built -. "owner.ask only" .-> Reply
+        Ops -. "only owner.ask uses delivery bridge" .-> Reply
+        Startup -->|"register successfully loaded classes"| Ops
+        Resolve --> Settings
     end
-    Data["Application data / owner-managed files"]
+    Data["Application data and owner-managed files"]
     OS["OS APIs, local assets, selected computation libraries"]
-    Owner --> Home
-    Owner --> Config
-    Owner --> Inspect
+    Owner --- Home
+    Owner --- Config
+    Owner --- Inspect
     Client <-->|"Local protocol"| IPC
     Life -. "descriptor / launch / stop" .-> K
-    Pins --> Data
-    Settings --> Data
-    Compiler --> Data
-    Obs --> Data
-    Built <--> Data
-    Loaded <--> Data
-    Built <--> OS
+    Pins -->|"dashboard preferences"| Data
+    Settings <-->|"owned settings / saved source"| Data
+    Startup <-->|"source / compiler artifacts"| Data
+    Obs -->|"logs / raster references"| Data
+    Inspect -. "local inspection raster access" .-> Data
+    Ops <-->|"ordinary data access"| Data
+    Ops <-->|"ordinary Java, OS and library access"| OS
 ~~~
 
-The frontend component names are specified in [dashboard section 7](DASHBOARD.md#7-frontend-components-and-integration); core boxes are responsibilities. Both invocation paths resolve the same actual registration. Only direct IPC requires argument acquisition; nested Java calls do not traverse the endpoint. owner.ask alone uses the private delivery dependency. Saving source does not invoke the compiler. See [runtime interactions](BEHAVIOURAL-MODEL.md) for lifetimes and ordering.
+The frontend component names are specified in [dashboard section 7](DASHBOARD.md#7-frontend-components-and-integration); links inside the dashboard show participating responsibilities, not prescribed Java references. Core relationships come from [processes and lifetime](APPLICATION-TECHNICAL.md#processes-and-lifetime), [local messages](APPLICATION-TECHNICAL.md#local-messages), [saved source](APPLICATION-TECHNICAL.md#saved-source-settings-and-retained-information), [owner replies](APPLICATION-TECHNICAL.md#owner-replies) and the [callable model](CALLABLES-TECHNICAL.md#java-callable-model). Direct IPC converts or acquires its actual argument; nested Java calls do not traverse the endpoint. Built-ins and Routines can use ordinary Java methods, libraries, files and OS facilities; not every helper is an Operation. A Routine composes Operations through the public callable model. owner.ask alone uses the private core delivery dependency in Stage 1. Saving source does not invoke the compiler. See [runtime interactions](BEHAVIOURAL-MODEL.md) for lifetimes and ordering.
 
 ## Deployment view: Windows x64
 
@@ -255,7 +255,8 @@ flowchart TB
         subgraph Data["Writable LocalAppData/escorIA"]
             Lock["core.lock / core.json"]
             Src["Routine JSON / compiler artifacts"]
-            Conf["Settings / dashboard preferences"]
+            Conf["Core-owned settings"]
+            PinsFile["dashboard.json presentation preferences"]
             Logs["Inspection records / actual PNG files"]
         end
         Assets["Configured local models and recognition assets"]
@@ -269,11 +270,12 @@ flowchart TB
         CJ --> JARS
         CJ --> Native
         DJ <-->|"Loopback TCP / JSON lines"| CJ
-        DJ --> Lock
-        CJ --> Lock
+        DJ -->|"read descriptor"| Lock
+        CJ -->|"hold lock / publish descriptor"| Lock
         CJ --> Src
         CJ --> Conf
-        DJ --> Conf
+        DJ --> PinsFile
+        DJ -. "read referenced PNG" .-> Logs
         CJ --> Logs
         CJ --> Assets
         O <--> User
@@ -282,4 +284,4 @@ flowchart TB
     MSI["Per-user MSI"] --> Image
 ~~~
 
-The installation image and mutable owner data are separate. The sibling core launcher, exclusive file lock, port descriptor, bundled compiler and staged native library arrangement follow [application packaging](APPLICATION-TECHNICAL.md#installation-and-verification). The [installed witness](READINESS.md#installed-windows-feasibility) exercised these mechanisms with fixture callables. Final package contents and resource consumption must be reconciled with production code.
+The installation image and mutable owner data are separate. JARs and runtime are shared installation resources, not shared JVM state. The dashboard reads core settings through IPC, while it owns its presentation preferences. The descriptor and lock are separate files with different access responsibilities. The sibling core launcher, exclusive file lock, port descriptor, bundled compiler and staged native library arrangement follow [application packaging](APPLICATION-TECHNICAL.md#installation-and-verification). The [installed witness](READINESS.md#installed-windows-feasibility) exercised these mechanisms with fixture callables. Final package contents and resource consumption must be reconciled with production code.

@@ -24,7 +24,7 @@ The reference host is not a minimum hardware specification. The design includes 
 
 The accepted design selects four ordinary Maven modules: callable-api, local-protocol, core, dashboard. The [structural model](design/STRUCTURAL-MODEL.md#module-and-package-structure) shows dependency directions and public package organization. Java 25 is the language/runtime and the installed Java compiler compiles owner Routine bodies against the same callable API as the core. JavaFX is the desktop frontend. UTF-8 newline-delimited local TCP messages use Jackson; Operations within a Routine call Java objects directly.
 
-The production Maven graph and build entry point are established by [Plan A](https://github.com/DidacLL/escorIA/pull/85), and the package assembly by [Plan F](https://github.com/DidacLL/escorIA/pull/90). At the accepted design baseline these are pending implementation; the historical witness Maven POM is not the production POM. Use actual module builds and dependency trees from the implementation once published. The [selected dependency versions](design/operations/README.md#dependencies-and-packaging) are the integration basis, not an assertion that all optional assets are installed.
+The production Maven graph and build entry point are the responsibility of [Plan A](https://github.com/DidacLL/escorIA/pull/85), and package assembly is the responsibility of [Plan F](https://github.com/DidacLL/escorIA/pull/90). At the accepted design baseline these are pending implementation; the historical witness Maven POM is not the production POM. Use actual module builds and dependency trees from the implementation once published. The [selected dependency versions](design/operations/README.md#dependencies-and-packaging) are the integration basis, not an assertion that all optional assets are installed.
 
 | Functionality | Selected integration basis |
 |---|---|
@@ -35,7 +35,13 @@ The production Maven graph and build entry point are established by [Plan A](htt
 | Optional encoder | ONNX Runtime 1.22.0, DJL tokenizers 0.34.0, compatible local E5 assets |
 | Optional generator | Local CPU llama-server (proof b12835), Qwen3-0.6B-Q8_0.gguf; local HTTP |
 
-The owning domain specifications establish model settings, licensing/notices, native dependencies, optional availability and actual algorithms. In particular use one JNA and one PDFBox version, avoid Tess4J's unused PDF-processing dependencies, stage Vosk DLLs without its duplicate classpath resources, stage CPU tokenizer DLLs together and load the specified tokenizer path. Resolve the actual Maven dependency graph and verify native loading in the installed application; do not infer compatibility from isolated library availability.
+The [owning dependency specification](design/operations/README.md#dependencies-and-packaging) records the selected graph, exclusions, staged DLLs, local assets, notices and tested loading paths. These are the result of concrete integration findings, not additional environment-wide rules. The production Maven dependency tree and installed native loading are verified against actual assembled outputs.
+
+## Development access and execution tools
+
+The project uses Git and GitHub for versioned sources, branches, issues, PRs and actual integration evidence. GitHub-connected chat supports reading the relevant revision, technical design, documentation, reviewing diffs and publishing coherent authorized changes; a connector's access is not equivalent to an interactive shell. Local coding sessions, such as Codex in the documented Windows work, can use the compiler, local filesystem, target OS and application tools where provided. escorIAdev supplies short repository-grounded skill entry points for the project responsibilities. These are development tools, not dependencies of the installed personal assistant.
+
+The actual capability distinctions are documented in [AI-assisted collaboration](AI-COLLABORATION.md#capability-aware-execution-and-continuity). The engineer chooses suitable environments for investigations and tests. A published report and executable fixture establish what was exercised; a chat handoff alone does not establish a local test result.
 
 ## Git and reproducible working copies
 

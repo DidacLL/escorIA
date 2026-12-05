@@ -1,6 +1,6 @@
 # Stage 1 behavioural model
 
-Sequence and state views of the accepted [application](APPLICATION-TECHNICAL.md), [callable](CALLABLES-TECHNICAL.md), [dashboard](DASHBOARD.md) and [domain](operations/README.md) designs. Named participants represent their specified responsibilities, not additional interfaces or implementation classes. Verify these paths against [READINESS](READINESS.md).
+Sequence and state views of the accepted [application](APPLICATION-TECHNICAL.md), [callable](CALLABLES-TECHNICAL.md), [dashboard](DASHBOARD.md) and [domain](operations/README.md) designs. Participants represent the specified responsibilities. The sequences show interactions, not mandatory class boundaries, a new internal message protocol or a total scheduling order. Verify these paths against [READINESS](READINESS.md).
 
 ## 1. Launch, attach and reattach
 
@@ -8,8 +8,8 @@ Sequence and state views of the accepted [application](APPLICATION-TECHNICAL.md)
 sequenceDiagram
     actor O as Owner
     participant D as Dashboard lifecycle
-    participant F as core.json / core.lock
-    participant C as Resident core
+    participant F as Endpoint descriptor / instance lock
+    participant C as Core process / launch attempt
     participant R as Registry / compiler
     O->>D: Launch dashboard
     D->>F: Read endpoint descriptor
@@ -17,7 +17,7 @@ sequenceDiagram
     alt Live core responds
         C-->>D: Connected
     else No responding core
-        D->>C: Launch installed sibling core
+        D-)C: Launch installed sibling core
         C->>F: Acquire exclusive file lock
         alt Lock obtained
             C->>R: Register built-ins
@@ -25,7 +25,7 @@ sequenceDiagram
             C->>C: Bind OS-assigned loopback port
             C->>F: Replace core.json with endpoint
         else Competing core owns lock
-            C->>C: Exit competing launcher
+            C->>C: Competing launch attempt exits
         end
         D->>F: Read endpoint and retry
         alt Connected
@@ -41,7 +41,7 @@ sequenceDiagram
     end
 ~~~
 
-Descriptor and lock have separate roles. A stale descriptor does not prevent startup; the lock prevents competing resident instances. Closing a frontend ends its connection, not its executions. On core.stop the core acknowledges, closes resources, removes the descriptor on clean shutdown and releases the lock. Abnormal termination can leave a stale descriptor but does not restore interrupted execution.
+The core participant in the launch branch represents the new launch attempt; if that attempt exits because a core already holds the lock, the next successful attachment is to the existing resident process, not to the terminated attempt. Descriptor and lock have separate roles. A stale descriptor does not prevent startup; the lock prevents competing resident instances. Closing a frontend ends its connection, not its executions. On core.stop the core acknowledges, closes resources, removes the descriptor on clean shutdown and releases the lock. Abnormal termination can leave a stale descriptor but does not restore interrupted execution.
 
 ## 2. Direct invocation and nested Java calls
 
@@ -65,21 +65,24 @@ sequenceDiagram
     else Compatible registration
         L-->>P: Callable and declared types
         P->>P: Acquire actual Java argument off reader
-        alt Invalid argument or acquisition failure
+        alt Cannot construct declared Java argument
             P-->>D: response(requestId, ok=false)
-        else Valid argument
-            P->>X: Submit execution with executionId and context
+        else Argument acquired
+            P-)X: Submit execution with executionId and context
             P-->>D: response(requestId, ok=true, executionId)
+            Note over P,X: Acknowledgement is independent of task completion
             X->>R: call(I input)
             R->>B: observe(R, input, execute body)
             B->>J: Entry(executionId, callId, actual input)
             B->>R: execute(input)
+            Note over R: Operation owns its domain validation and body
             R->>L: require(id, contract) or preferred(contract)
             L-->>R: Typed actual callable
             R->>A: call(J constituentInput)
             A->>B: observe(A, constituentInput, execute body)
             B->>J: Entry(executionId, childCallId, parentCallId)
             B->>A: execute(constituentInput)
+            Note over A: Domain validation belongs to this callable
             opt Explicit effect
                 A->>B: reportEffect(description)
                 B->>J: Effect for current call
@@ -92,7 +95,8 @@ sequenceDiagram
             else Constituent throws
                 A-->>B: Exception
                 B->>J: Failure(childCallId, exception, elapsedNanos)
-                B-->>R: Propagate through call
+                B-->>A: Propagate original exception
+                A-->>R: Throw original exception
             end
             R->>R: Use result or handle exception in ordinary Java
             alt Routine returns
@@ -103,10 +107,11 @@ sequenceDiagram
             else Routine fails
                 R-->>B: Exception
                 B->>J: Failure(callId, exception, elapsedNanos)
-                B-->>X: Propagate exception
+                B-->>R: Propagate original exception
+                R-->>X: Throw original exception
             end
-            X-->>P: Execution state changes
-            P-->>D: event execution.changed(executionId)
+            Note over X,P: Changed state is available from the core
+            P-)D: event execution.changed(executionId)
             D->>P: execution.inspect(executionId)
             P->>J: Read observations
             P-->>D: Execution and nested call records
@@ -115,7 +120,38 @@ sequenceDiagram
     end
 ~~~
 
-Top-level built-ins use the same call/observe/execute boundary. Rejected wire inputs do not enter the callable. Execution IDs outlive individual requests and frontend connections; acknowledgements do not contain the eventual result. Notifications are invalidations of current state, not a complete replay history. Observation errors must not change actual Java results. Timing covers execute, not its own log formatting or direct argument acquisition; nested durations can overlap.
+Source: [Java call boundary](CALLABLES-TECHNICAL.md#java-callable-model), [invocation and inspection](CALLABLES-TECHNICAL.md#invocation-and-inspection), [local messages and direct invocation](APPLICATION-TECHNICAL.md#local-messages). The example shows a Routine whose body reaches a constituent call; other valid bodies can take different branches, call multiple Operations or fail before reaching that constituent. Lookup/acquisition errors occur before the direct callable starts. Constructing the Java argument does not imply satisfaction of the domain contract: the actual Operation owns input validation. A thrown validation exception inside execute is observed like other callable failures. The same callable validates direct and nested inputs. Execution IDs are independent of request IDs and frontend connections. Acknowledgement does not prescribe that the worker must wait for the response to be sent before starting. Events identify changed state for refresh; the diagram does not require an internal notification interface. Observation failure does not alter actual Java results. Measure execute, excluding its own log formatting and direct input acquisition, including owner wait and constituent calls; overlapping durations are not additive.
+
+### Concurrent call scopes
+
+The [accepted call-scope design](CALLABLES-TECHNICAL.md#invocation-and-inspection) uses ordinary thread-local scope and core-managed transfer where needed. This example distinguishes actual nesting from work merely running concurrently.
+
+~~~mermaid
+sequenceDiagram
+    participant A as Root A execution thread
+    participant B as Root B execution thread
+    participant C as Owner-created thread without scope
+    participant L as Actual call observations
+    A->>L: Enter root A
+    A-)C: Start ordinary thread without call scope
+    par Nested calls in A
+        A->>L: Enter call A1, parent A
+        A->>L: Enter call A2, parent A1
+        A->>L: Exit A2
+        A->>L: Exit A1
+        A->>L: Enter call A3, parent A
+        A->>L: Exit A3
+        A->>L: Exit A
+    and Independently submitted execution
+        B->>L: Enter root B, no parent
+        B->>L: Exit B
+    and Calls on owner-created thread
+        C->>L: Enter separate root, no inferred parent
+        C->>L: Exit separate root
+    end
+~~~
+
+Call identities in the example are symbolic. Actual IDs are UUIDs. The parallel branches impose no join, wait or ordering on the owner-created thread or independently submitted work. The owner-created thread can outlive the caller. On return or failure the previous scope is restored. Calls after a core-managed thread transfer retain scope when applicable. Owner-created calls without scope are observed as their own roots, not attributed to a previous execution by inference. This requires neither instrumenting arbitrary Java nor enforcing a threading policy on owner code.
 
 ### Family selection
 
@@ -155,20 +191,29 @@ sequenceDiagram
     E->>C: routine.get(routineId)
     C-->>E: Saved body, loaded status, startup diagnostics
     Note over C,L: Saving does not replace the running callable
-    O->>E: Request deliberate core restart
+    O->>E: Apply saved source (restart core)
+    E->>C: execution.list / interaction.pending
+    C-->>E: Current work and pending questions
+    E-->>O: Warn active work ends without resumption
+    O->>E: Confirm restart
     E->>C: core.stop
     C-->>E: Acknowledge and stop
-    E->>C: Launch and attach
+    E-)C: Launch sibling core and attach as in section 1
     C->>S: Read saved definitions
     loop Each saved definition
-        C->>J: Generate wrapper and compile on installed classpath
-        alt Valid source and loadable class
-            J-->>C: Compiled class
-            C->>L: Load class and construct with RuntimeBindings
-            C->>L: Register stable ID and compatible contract
-        else Compiler or loading failure
-            J-->>C: Diagnostics where applicable
-            C->>C: Preserve editable definition; unavailable callable
+        C->>J: Generate complete Java compilation unit
+        C->>J: Compile against installed classpath
+        alt Compilation succeeds
+            J-->>C: Compiled artifact
+            C->>L: Load with child URLClassLoader
+            alt Class loaded and constructed with RuntimeBindings
+                C->>L: Register stable ID and contract
+            else Loading or construction failure
+                C->>C: Preserve source; report unavailable definition
+            end
+        else Compilation fails
+            J-->>C: Compiler diagnostics
+            C->>C: Preserve source; report unavailable definition
         end
     end
     E->>C: routine.list / routine.get / operation.list
@@ -176,7 +221,7 @@ sequenceDiagram
     E-->>O: Render saved source and available callable status
 ~~~
 
-The wrapper supplies imports, class declaration, constructor and execute signature. Compiler diagnostics map to the editable body where available. Owner Java runs with existing owner permissions. Invalid source remains editable and other valid definitions still load. The core restart is the accepted Stage 1 activation mechanism.
+Sources: [Routine authoring](CALLABLES-TECHNICAL.md#routine-authoring-and-saved-source), [compilation and loading](CALLABLES-TECHNICAL.md#compilation-loading-and-edits), [dashboard configuration](DASHBOARD.md#4-configuration-retained-information-preferences-settings-and-routines). The wrapper supplies imports, class declaration, constructor, annotation and execute signature. The child loader is parented to the application's class loader, preserving the shared API identity. Core startup, not the dashboard, compiles and loads code. Compiler diagnostics map to the editable body where available. Owner Java runs with existing owner permissions. Invalid source remains editable and other valid definitions still load. The core restart is the accepted Stage 1 activation mechanism.
 
 | Event | Saved definition | Current registry |
 |---|---|---|
@@ -200,8 +245,8 @@ sequenceDiagram
     R->>A: call(OwnerQuestion(prompt))
     A->>Q: requestOwner(prompt, String.class)
     Q->>Q: Create interactionId and pending future
-    Q-->>C: interaction.requested(interactionId)
-    C-->>D: Event
+    Note over Q,A: Pending future belongs to originating call
+    C-)D: event interaction.requested(interactionId)
     D->>C: interaction.pending
     C-->>D: Question and originating call
     Note over A,Q: Only the execution needing an answer waits
@@ -217,17 +262,20 @@ sequenceDiagram
     C->>Q: Validate pending ID and string
     alt First valid reply
         Q->>Q: Complete future and remove pending entry
-        Q-->>A: String answer
-        A-->>R: Actual Java result
-        C-->>D: Acknowledge
-        R->>R: Continue ordinary Java
+        par Originating execution resumes
+            Q-->>A: String answer
+            A-->>R: Actual Java result
+            R->>R: Continue ordinary Java
+        and Reply acknowledgement
+            C-->>D: Acknowledge acceptance
+        end
     else Invalid type, unknown or resolved ID
         Q-->>C: Informative rejection
         C-->>D: Failed response
     end
 ~~~
 
-Empty strings are valid owner.ask answers. Invalid replies do not complete the future. owner.choose is a Routine using owner.ask and interpreting its result under its own contract. Core termination ends waiting calls and pending questions; frontend detachment does not.
+Sources: [owner replies](APPLICATION-TECHNICAL.md#owner-replies), [owner answer and choice](operations/computer-interaction.md#owner-answer-and-choice), [dashboard owner questions](DASHBOARD.md#32-answering-owner-questions-interactionpending--interactionreply). Empty strings are valid owner.ask answers. Invalid replies do not complete the future. owner.choose is a Routine using owner.ask and interpreting its result under its own contract. Core termination ends waiting calls and pending questions; frontend detachment does not.
 
 ## 5. Detached work and later computation
 
@@ -237,6 +285,7 @@ sequenceDiagram
     participant D as Dashboard
     participant C as Resident core
     participant P as Preparation Routine
+    participant U as estimate.mean.update
     participant F as Retained file
     participant R as Later Routine
     participant M as estimate.mean.prepared
@@ -246,9 +295,10 @@ sequenceDiagram
     C->>P: call(input)
     O->>D: Close dashboard
     D--xC: Detach
-    P->>P: estimate.mean.update(previous, added)
-    P->>F: Explicitly save MeanState(count=4, sum=50)
-    P-->>C: Return result; record E1
+    P->>U: call(UpdateMeanRequest(previous, added))
+    U-->>P: MeanState(count=4, sum=50)
+    P->>F: Explicitly save that value
+    P-->>C: Return result via observed call boundary
     O->>D: Reopen and attach
     D->>C: execution.inspect(E1)
     C-->>D: Recorded outcome
@@ -260,10 +310,10 @@ sequenceDiagram
     F-->>R: MeanState(4, 50)
     R->>M: call(MeanState)
     M-->>R: Estimate(12.5, 4)
-    R-->>C: Return result; record E2
+    R-->>C: Return result via observed call boundary
 ~~~
 
-This is a representative [readiness case](READINESS.md#integrated-use-and-extension-verification), not a newly specified shipped Routine. Separate execution IDs have no implicit relationship. Explicit retained values, not logs or conversation state, supply later input; the same file can be read after restart.
+The first call uses the readiness fixture's previous count 3, sum 30 and added observation 20. This is a representative [readiness case](READINESS.md#integrated-use-and-extension-verification), not a newly specified shipped Routine. Separate execution IDs have no implicit relationship. Explicit retained values, not logs or conversation state, supply later input; the same file can be read after restart.
 
 ## 6. Cross-domain composition
 
@@ -308,21 +358,57 @@ sequenceDiagram
 
 Duplicate display names do not merge identities. A receipt records observed dispatch, not successful target application behavior. This is a composition example, not a requirement for a particular automatic launch Routine.
 
-## 7. State views
+## 7. Settings, preferences and owner-controlled information
+
+~~~mermaid
+sequenceDiagram
+    actor O as Owner
+    participant D as Dashboard configuration
+    participant C as Owning core settings code
+    participant F as Editable settings file
+    participant L as Callable lookup / implementation
+    O->>D: Open configuration page
+    D->>C: settings.get(group)
+    C-->>D: Saved/effective values and applicable problems
+    O->>D: Edit values and save
+    D->>C: settings.save(group, value)
+    C->>C: Validate under owning functionality's contract
+    alt Valid save
+        C->>F: Write settings
+        C-->>D: Saved/effective values and restart indication
+        alt Effective on subsequent use
+            L->>C: Resolve preference or read settings as applicable
+            C-->>L: Applicable saved/effective value
+        else Startup-loaded setting
+            Note over C,L: Current effective setting remains until restart
+            O->>D: Apply through deliberate restart
+            Note over D,C: Restart flow as in section 3
+        end
+    else Validation problem
+        C-->>D: Applicable error / validation information
+        D-->>O: Preserve edited draft and show problem
+    end
+~~~
+
+Sources: [saved source, settings and retained information](APPLICATION-TECHNICAL.md#saved-source-settings-and-retained-information), [dashboard configuration](DASHBOARD.md#4-configuration-retained-information-preferences-settings-and-routines). Fields, defaults, validation and activation belong to the relevant domain. Configured applications and family preferences apply on subsequent use; applicable engine and policy settings are startup-loaded. An unavailable saved family preference remains visible and causes lookup failure when selected. The sequence illustrates settings ownership, not a mandatory settings service accessed by all Operations. Dashboard pins are local presentation preferences; a pinned family follows core-owned resolution.
+
+The owner also accesses ordinary retained files through the dashboard Information page. The file previews and opener use existing observed file/OS Operations as specified by [Information](DASHBOARD.md#41-information-retained-files); an edit in the external editor affects a later computation only when its code reads the relevant information. There is no implicit update of an already retained fitted model or prepared representation when its source changes.
+
+## 8. State views
 
 ~~~mermaid
 stateDiagram-v2
     [*] --> Stopped
     Stopped --> Starting: Launch
     Starting --> Running: Lock, initialization and bind succeed
-    Starting --> Stopped: Initialization fails or another core owns lock
-    Running --> Running: Attach or detach frontend
+    Starting --> Stopped: This launch attempt fails or cannot obtain lock
+    Running --> Running: Frontend attaches or detaches
     Running --> Stopping: core.stop
     Stopping --> Stopped: Close resources and release lock
     Running --> Stopped: Process termination
 ~~~
 
-This models the resident lifetime, not a mandatory Java enum. Frontend connections have separate lifetimes.
+This is a view of one core launch attempt and its process lifetime. A competing attempt ending does not stop another resident core. The diagram does not prescribe a Java enum or implementation state machine. Frontend connection lifetimes are independent.
 
 ~~~mermaid
 stateDiagram-v2
@@ -331,11 +417,10 @@ stateDiagram-v2
     WaitingForAnswer --> Running: Valid reply reaches call
     Running --> Returned: Top-level call returns
     Running --> Failed: Unhandled exception
-    Running --> NoRecordedEnd: Process ends without exit record
-    WaitingForAnswer --> NoRecordedEnd: Process ends without exit record
+    Running --> [*]: Core terminates before return / failure
+    WaitingForAnswer --> [*]: Core terminates during wait
     Returned --> [*]
     Failed --> [*]
-    NoRecordedEnd --> [*]
 ~~~
 
-Waiting describes the affected execution, not the resident process or all tasks. Nested failure handled by the Routine need not fail the whole execution. NoRecordedEnd is an historical inspection distinction, not a resumable execution. The core owns live state; logs provide recorded state. The [information model](INFORMATION-MODEL.md) identifies durable records and their ownership.
+Waiting describes the affected execution, not the resident process or all tasks. Nested failure handled by the Routine need not fail the whole execution. The diagram represents a simple execution that waits for an answer, not a prohibition on concurrent calls within owner code. After the process ends, an unfinished recorded call is shown as No recorded end, an inspection distinction rather than a live execution state or a resumable task. [Application inspection](APPLICATION-TECHNICAL.md#actual-call-inspection) distinguishes current in-memory execution state from earlier recorded observations. The [information model](INFORMATION-MODEL.md) shows those relationships.

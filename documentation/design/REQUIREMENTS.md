@@ -1,120 +1,140 @@
-# Stage 1 requirements and use cases
+# Stage 1 use cases and requirements trace
 
-This is a consolidated engineering view of [PRODUCT](../PRODUCT.md), [NORTHSTAR](../../NORTHSTAR.md) and [STAGE-1](../../STAGE-1.md). It does not replace those accepted sources or expand the release boundary. Detailed input semantics, algorithms and presentation belong to the owning specifications; [READINESS](READINESS.md) defines observable verification. Stage 1 establishes a useful, extensible foundation for Stage 2 rather than implementing the final companion.
+[PRODUCT](../PRODUCT.md) defines the application and its intended owner experience. [NORTHSTAR](../../NORTHSTAR.md) defines its governing principles, and [STAGE-1](../../STAGE-1.md) defines the first delivery. This document maps those needs to the actual Stage 1 owner journeys and existing engineering specifications. The [requirement-to-verification map](READINESS.md#requirement-to-verification-map) owns the delivery checks; no second acceptance matrix is needed.
 
-## System boundary and actors
+## Product scope and delivery
 
-The owner runs escorIA on a personal computer under their own OS permissions. A Routine author is an owner who writes Java, not a separate administrator role. A contributor changes the distributed software through ordinary software development; this is outside the runtime system. The operating system, installed applications, files and configured computational assets supply resources to Operations. They do not direct the application or act as an obligatory inference service.
+The product is a local personal companion whose owner can access useful established functionality, benefit from earlier work and retained information, and govern the application's behavior and resources. The dashboard gives access to callable functionality, Routine authoring and experimentation. Companion behavior, interaction and presentation remain Stage 2 work; examples of shortcuts, context, voice or text in the product definition do not select a Stage 1 activation mechanism.
 
 ~~~mermaid
 flowchart LR
     Owner["Owner"]
-    Author["Owner acting as Routine author"]
-    subgraph System["Stage 1 application"]
-        Discover(["Discover and configure callable functionality"])
-        Invoke(["Invoke built-in Operation or installed Routine"])
-        Inspect(["Inspect actual calls, outcomes, timings and effects"])
-        Authoring(["Create, save, reopen and edit Java Routine"])
-        Apply(["Activate saved code at core restart"])
-        Reply(["Answer a pending interaction"])
-        Detached(["Continue execution independently of dashboard"])
-        Retained(["Use explicitly retained information in later work"])
+    subgraph Product["escorIA product"]
+        subgraph Everyday["Everyday assistance"]
+            Direct(["Use selected functionality"])
+            Result(["Receive useful outcome"])
+            Prepared(["Benefit from earlier work"])
+            Answer(["Answer when functionality needs input"])
+        end
+        subgraph Control["Control and experimentation"]
+            Manage(["Govern behavior, information and resources"])
+            Inspect(["Run and inspect actual Operations"])
+            Author(["Compose Java Routines"])
+            Compare(["Evaluate techniques and compositions"])
+        end
     end
-    Owner --- Discover
-    Owner --- Invoke
+    Owner --- Direct
+    Owner --- Result
+    Owner --- Prepared
+    Owner --- Answer
+    Owner --- Manage
     Owner --- Inspect
-    Owner --- Reply
-    Owner --- Detached
-    Owner --- Retained
-    Author --- Authoring
-    Author --- Apply
-    Author --- Invoke
-    Invoke -. "may need answer" .-> Reply
-    Invoke -. "may save/use data" .-> Retained
+    Owner --- Author
+    Owner --- Compare
 ~~~
 
-This use-case view is about capabilities, not a menu layout. The author is the same owner with Java skills. A question and data retention are optional behavior of the particular callable, not mandatory steps of all invocations.
+These are product capabilities from [PRODUCT](../PRODUCT.md), not a set of mandatory screens or separate services. A Routine author is the same owner acting with Java knowledge; the ordinary user need not understand implementation techniques. Normal execution of established behavior is autonomous. The owner is not a mandatory verifier of computational results.
 
-## Functional requirements and realization
+## Stage 1 requirements trace
 
-| Capability required by Stage 1 | Realization | Verification reference |
+The first column follows the accepted delivery statements in [STAGE-1](../../STAGE-1.md). Technical realization and verification remain separate from the requirement itself.
+
+| Accepted delivery capability | Owning design | Owner journey and verification |
 |---|---|---|
-| Resident core and functional dashboard on Windows | Two independent JVM processes, local endpoint, exclusive instance lock and actual JavaFX application | [Application design](APPLICATION-TECHNICAL.md#processes-and-lifetime), [installed acceptance](READINESS.md#installed-windows-acceptance) |
-| Discover and invoke useful ordinary and computational Operations | Explicit stable registrations, applicable direct input editors/acquisition, available family implementations | [Callable design](CALLABLES-TECHNICAL.md#registration-references-and-selection), [catalog](operations/CATALOG.md), [dashboard](DASHBOARD.md) |
-| Author editable native Java Routine bodies | Saved definition, generated class structure, compiler, class loading and registration; ordinary Java calls | [Routine authoring](CALLABLES-TECHNICAL.md#routine-authoring-and-saved-source) |
-| Execute installed Routines directly and from other Routines | Same actual installed callable and final call boundary; typed lookup | [Callable model](STRUCTURAL-MODEL.md#shared-callable-api), [behaviour](BEHAVIOURAL-MODEL.md#2-direct-invocation-and-nested-java-calls) |
-| Apply edits after restart | Persist body separately from current class, startup load with diagnostics | [Routine activation](BEHAVIOURAL-MODEL.md#3-routine-source-and-activation) |
-| Inspect actual inputs, results, nested calls, measurements and reported effects | Observation at common call boundary; core log, execution list and inspection viewers | [Information model](INFORMATION-MODEL.md), [application inspection](APPLICATION-TECHNICAL.md#actual-call-inspection) |
-| Continue independently of dashboard | Core owns execution; frontend reconnects to same process | [Process model](BEHAVIOURAL-MODEL.md#1-launch-attach-and-reattach) |
-| Reuse retained information | Explicit data access by functionality, representations selected by producers and consumers | [Retained information](INFORMATION-MODEL.md#storage-and-lifetime) |
-| Ask the owner while unrelated work continues | owner.ask private delivery bridge, correlated pending interaction and reply, ordinary nested call | [Interaction](BEHAVIOURAL-MODEL.md#4-owner-interaction-and-concurrent-execution) |
-| Configure installed functionality | Owning settings code, available implementations, saved preferences and actual effective values | [Application settings](APPLICATION-TECHNICAL.md#saved-source-settings-and-retained-information), [dashboard configuration](DASHBOARD.md#4-configuration-retained-information-preferences-settings-and-routines) |
-| Extend baseline through ordinary development | New implementation and registration; public types and direct acquisition/presentation only where needed | [Extension verification](READINESS.md#integrated-use-and-extension-verification) |
+| Working, extensible baseline; resident core and functional advanced dashboard run together on Windows | [Application technical architecture](APPLICATION-TECHNICAL.md), [dashboard](DASHBOARD.md) | [Launch and reattach](BEHAVIOURAL-MODEL.md#1-launch-attach-and-reattach); [installed Windows acceptance](READINESS.md#installed-windows-acceptance) |
+| Discover and call real built-in Operations, using actual system functionality and computational contributions | [Initial repertoire](INITIAL-REPERTOIRE.md), [concrete domain contracts](operations/README.md) | [Invoke and inspect](#discover-invoke-and-inspect); [domain verification](operations/README.md) |
+| Create, save, reopen and edit Java execution-method bodies with accessible callable information | [Routine authoring](CALLABLES-TECHNICAL.md#routine-authoring-and-saved-source) | [Author and apply](#author-save-and-apply-a-routine) |
+| Run installed Routines directly and from other Routines, including an edited definition after reload or restart | [Callable model](CALLABLES.md), [compilation and loading](CALLABLES-TECHNICAL.md#compilation-loading-and-edits) | [Direct and nested calls](BEHAVIOURAL-MODEL.md#2-direct-invocation-and-nested-java-calls); [Routine activation](BEHAVIOURAL-MODEL.md#3-routine-source-and-activation) |
+| Inspect all actual inputs and outputs, nested calls, measurements and reported effects | [Callable inspection](CALLABLES-TECHNICAL.md#invocation-and-inspection), [application inspection](APPLICATION-TECHNICAL.md#actual-call-inspection) | [Inspect and compare](#inspect-and-compare-techniques) |
+| Continue execution while the dashboard is closed; reuse a result in a later execution | [Application model](APPLICATION.md), [saved source, settings and retained information](APPLICATION-TECHNICAL.md#saved-source-settings-and-retained-information) | [Detached work](#continue-work-and-answer-questions), [retained information](#manage-and-reuse-retained-information) |
+| Receive and answer an interaction when needed, with answer delivered to originating functionality while unrelated work continues | [Owner replies](APPLICATION-TECHNICAL.md#owner-replies), [owner answer and choice](operations/computer-interaction.md#owner-answer-and-choice) | [Owner interaction sequence](BEHAVIOURAL-MODEL.md#4-owner-interaction-and-concurrent-execution) |
+| Straightforward addition of built-in Operations using common contracts and modular implementations | [Callable registration](CALLABLES-TECHNICAL.md#registration-references-and-selection), [domain designs](operations/README.md) | [Practical extension verification](READINESS.md#integrated-use-and-extension-verification) |
+| LLM optional | [Technology](TECHNOLOGY.md#11-final-technology-selection--accepted), [domain availability](operations/README.md) | [Installed Windows acceptance](READINESS.md#installed-windows-acceptance) |
 
-## Detailed owner scenarios
+## Owner use cases
 
-The following cases consolidate the selected behavior; they are not additional shipped Routines. Success means the actual contract is met, including valid absence and observed dispatch where appropriate.
+These scenarios describe the accepted [dashboard journeys](DASHBOARD.md#6-representative-journeys) and [readiness checks](READINESS.md). They illustrate use of the designed application, not additional preinstalled Routines. The detailed functional design specifies presentation and controls; each Operation owns its contract.
 
-### Discover, select and invoke
+### Discover, invoke and inspect
 
-**Precondition:** dashboard connected to core. Discovery exposes callable identity, declared types, family where applicable and availability. Owner selects a concrete Operation, installed Routine or family implementation and supplies an input using the applicable editor or structured form.
+**Actor:** owner, without needing Java knowledge.
 
-**Main path:** core resolves target and acquires the declared Java argument; the accepted invocation produces an execution ID; core executes the actual callable; dashboard presents the result and corresponding call details. Direct invocation and nested calls share callable resolution.
+**Starting condition:** dashboard attached to the resident core.
 
-**Alternatives:** unavailable implementation, incompatible contract or invalid input yields an informative rejection before execution. A valid computation can return empty selection, false criterion, an ordinary nonzero process exit or a thrown exception, each interpreted under its contract rather than mapped indiscriminately to a failure. For unavailable saved family preference, the owner can change it; there is no silent substitution.
+**Interaction:** discover available functionality through Home or the Playground. Select a built-in or installed Routine. A family shortcut can follow the saved implementation preference; the Playground or Details can select an explicit compatible member. Supply the applicable input and run. The accepted direct invocation returns an execution ID; inspect its actual outcome and constituent calls, if any.
 
-**Postcondition:** actual execution is inspectable where it started; no claimed computer effect beyond what the Operation actually reports. Independently check OS effects where necessary.
+**Alternative outcomes:**
 
-### Author and activate a Routine
+- Missing or unavailable callable, incompatible selection, or failure to construct the declared direct Java argument: report a request error without entering the callable. Preserve the editable input.
+- Domain input fails validation inside the actual Operation: observe its actual thrown failure. Domain validation is not moved into the dashboard or a generic pre-call validator.
+- Valid empty selection, false criterion, no recognized text or nonzero program exit: interpret the returned value under its actual contract, not as a transport failure.
+- OS dispatch: present what the receipt establishes, without claiming external application success. Check actual effects independently where needed.
 
-**Precondition:** owner has access to callable information and knows Java. Select compatible family or declare input/result classes; edit execution-method body, save, close and reopen. The saved code retains its identity and verbatim body. At deliberate restart, core compiles and loads valid saved definitions against the installed classpath. Owner sees loaded state and diagnostics; invokes the installed definition directly or from another Routine.
+**Sources:** [dashboard invocation](DASHBOARD.md#3-everyday-use-home-activity-owner-questions-and-core-lifecycle), [local messages](APPLICATION-TECHNICAL.md#local-messages), [callable registration](CALLABLES-TECHNICAL.md#registration-references-and-selection), [domain designs](operations/README.md). See the [direct and nested sequence](BEHAVIOURAL-MODEL.md#2-direct-invocation-and-nested-java-calls).
 
-**Alternatives:** invalid source remains editable and is unavailable after unsuccessful startup load; other valid definitions still load. A save is not automatic live activation. Compiler positions refer to the editable body where available.
+### Author, save and apply a Routine
 
-**Postcondition:** successfully loaded Routine is an ordinary callable, not an interpreted workflow graph. A previously saved invalid edit is not silently described as installed.
+**Actor:** owner writing Java.
 
-### Inspect execution and compare techniques
+**Interaction:** choose an existing family or declare input/result classes, consult callable references and edit the execution-method body in Routines. Save and reopen the same definition. Apply through the accepted Stage 1 core restart. The UI warns that current work and pending questions will end without resumption. Core startup compiles and loads valid saved definitions. Inspect startup status and diagnostics, then invoke a successfully installed Routine directly or through another Routine.
 
-**Precondition:** one or more invocations have started. Select an execution, expand its observed nested calls and examine actual inputs, result/failure, timings and explicit effects. Use relevant viewers, including actual raster where a call received one. Compare compatible implementations under the same functional contract and interpret scores under their own measures.
+**Alternatives:** an invalid saved body remains editable and is unavailable if startup compilation or loading fails; other valid definitions still load. Editing and saving do not replace the currently loaded class during that core lifetime. The compiler supplies actual diagnostics with body-relative locations where available. A changed callable signature can invalidate an existing caller, reported by typed lookup.
 
-**Alternatives:** an unfinished recorded call from a stopped core has no recorded end; it is not running. A log failure is visible without changing the Java result. An incorrect semantic answer can be a successfully executed computational contribution.
+**Sources:** [Java model and authoring](CALLABLES-TECHNICAL.md), [dashboard configuration](DASHBOARD.md#4-configuration-retained-information-preferences-settings-and-routines), [startup compilation sequence](BEHAVIOURAL-MODEL.md#3-routine-source-and-activation).
 
-**Postcondition:** inspection supports understanding and controlled experiments. It is not a replayable general execution trace, semantic verifier or record of unreported effects.
+### Inspect and compare techniques
 
-### Continue work and answer an interaction
+**Actor:** owner experimenting with functionality.
 
-**Precondition:** an execution is running, or a particular Operation requests an owner answer. Close the dashboard; the resident process continues. Start or allow independent work. Reattach to the same core and retrieve current state and pending interactions. Reply using the interaction ID. The first valid answer returns to the originating Java call.
+**Interaction:** in Activity, open a live or recorded execution. Inspect actual input, result or failure, nested calls, elapsed times, explicit effects and deliberate logs. Select relevant runs for comparison in Playground. For example, rank the same candidates with lexical and configured E5 implementations, or compare raw-example classification with preparation and subsequent fitted classification. Compare actual outcomes and timing under their own semantics and measurement scope.
 
-**Alternatives:** invalid answer type or duplicate/unknown ID is rejected; unrelated work continues. On explicit stop or OS termination, interrupted calls and pending questions end; saved source, settings, retained values and recorded inspection survive.
+**Alternatives:** empty or incorrect computational outcomes are not necessarily execution failures. Different measures are not interchangeable confidence scores. An unfinished record from a stopped core has no recorded end; a logging failure is reported without changing the Java outcome. An observed value need not be directly invocable; a raster can be viewed without treating it as a new invocation argument format.
 
-**Postcondition:** frontend lifetime is independent of work lifetime. No automatic replay/resumption is claimed.
+**Sources:** [dashboard Playground and Activity](DASHBOARD.md), [actual call inspection](APPLICATION-TECHNICAL.md#actual-call-inspection), [information model](INFORMATION-MODEL.md), [semantic selection](operations/semantic-selection.md), [learning and structural computation](operations/learning-structural.md).
 
-### Retain and use information
+### Continue work and answer questions
 
-**Precondition:** a callable produces information useful for subsequent work, such as a fitted classifier, compatible text representations, a numerical mean state or an owner-supplied association. The caller deliberately writes the value and whatever source association its later use needs. A separately started invocation reads and supplies it to the consuming contract.
+**Actor:** owner using established functionality.
 
-**Alternatives:** invalid, incompatible or missing retained information is handled by the relevant functionality. A caller may instead recompute. Observation logs are not an implicit information source.
+**Interaction:** invoke a Routine that needs an answer at some point in its own code. While it waits, unrelated execution can proceed. Close the dashboard. Reopen, attach to the same core, and retrieve the outstanding question. Submit the exact string answer to its interaction ID. The waiting Java call receives the answer and proceeds according to its own code.
 
-**Postcondition:** later computation uses the retained representation under its actual semantics, independently of prior execution lifetime.
+**Alternatives:** invalid answer type or duplicate/unknown interaction ID is rejected. Owner-choice interpretation is performed by owner.choose using the answer from owner.ask. An unresolved choice can be an ordinary result; prompting again is not implicit. Explicit core stop or OS termination ends current work and pending questions. Saved source, settings, retained information and existing inspection records survive; interrupted calls do not automatically resume.
 
-### Configure and extend
+**Sources:** [owner replies](APPLICATION-TECHNICAL.md#owner-replies), [computer and owner interaction](operations/computer-interaction.md#owner-answer-and-choice), [dashboard journeys](DASHBOARD.md#6-representative-journeys).
 
-Owner settings select available implementations and applicable model/assets or configured applications. Validate settings and distinguish saved/effective values where restart is needed. A contributor adds a built-in using the public callable model and ordinary registration, with focused settings, argument handling and views where necessary. Compatible new members use existing family semantics. Verify direct and nested use, selection, observation and actual effects before documenting availability.
+### Manage and reuse retained information
 
-## Quality constraints and evidence
+**Actor:** owner using or adapting established behavior.
 
-| Constraint | Engineering consequence | How it is assessed |
-|---|---|---|
-| Local owner control | Use owner permissions and editable data; trusted owner-chosen Java, scripts and programs; no mandatory external inference service | Actual installed operation and settings/retention checks |
-| CPU-only suitability | Ordinary and appropriate local computational implementations; optional models and resource-aware native work | CPU-only run, actual resource measurements; no unmeasured minimum hardware promise |
-| Functional portability | Keep common Java contracts independent of platform-specific implementations | Compile common API; verify actual first Windows delivery; future OS support requires its own checks |
-| Useful autonomy | Work continues without frontend or routine approvals; ask when functionality needs input | Detached execution and concurrent pending-question checks |
-| Observability and semantic fidelity | Record actual arguments/outcomes and explicitly reported effects; preserve source and identity semantics | Compare records with actual calls, fixtures, known effects and source offsets |
-| Extensibility and maintainability | Ordinary Java composition, focused dependencies and explicit registration | Add a compatible implementation and a new concrete contract, verify direct/nested use |
-| Reliable installation | Bundle compiler and required libraries, separate installation and data | Fresh installed launch, runtime compilation and native dependency checks |
-| Responsiveness | Do not block FX thread or IPC readers on callable computation; independent work during waits | JavaFX/IPC tests and installed interactions |
-| Correctness within contract | Distinguish invalid inputs, execution failure, valid absence, result quality and actual external effects | Domain fixtures and integrated checks; model semantic quality evaluated separately |
+**Interaction:** an Operation or Routine deliberately retains useful information in suitable ordinary storage. The owner can inspect or edit relevant files through the Information page and ordinary OS tools. A later invocation explicitly reads the representation it needs. For example, a saved mean state contains an exact sum and count; a later Operation computes a mean without the original observations. An edited example file affects a classifier that rereads it; a fitted model changes only when its producing functionality updates it.
 
-Security follows the accepted owner trust model; these requirements do not imply sandboxing arbitrary owner code, automatic confirmation of every action or a universal validation subsystem. Resource suitability and computational quality are empirical questions, not fixed targets inferred from preliminary measurements.
+**Alternatives:** missing, malformed or incompatible data is handled by the relevant functionality. Observation records are not an implicit source of retained information. Representations may be specific to their consuming computations.
 
-The [verification matrix](READINESS.md) and per-domain fixtures give concrete acceptance evidence. The [Stage 2 boundary](../../STAGE-1.md#stage-2) reserves companion behavior and visual refinement. Do not claim final application functionality from preliminary feasibility witnesses or academic illustrations.
+**Sources:** [retained information](APPLICATION-TECHNICAL.md#saved-source-settings-and-retained-information), [dashboard Information](DASHBOARD.md#41-information-retained-files), [advance-preparation verification](READINESS.md#integrated-use-and-extension-verification).
+
+### Configure functionality
+
+**Actor:** owner governing installed behavior and resources.
+
+**Interaction:** use Configuration to manage configured applications, choose compatible family implementations and edit Operation/engine settings. Save through the owning core code. The UI shows actual saved and effective values and any restart indication. A pinned family shortcut follows core resolution rather than a dashboard-selected default. Local presentation preferences belong to the dashboard.
+
+**Alternatives:** unavailable saved choices remain visible and can be changed; no silent substitute is chosen. Validation problems leave the draft editable. Startup-loaded settings take effect through the deliberate restart flow, while immediate settings affect subsequent uses.
+
+**Sources:** [settings](APPLICATION-TECHNICAL.md#saved-source-settings-and-retained-information), [dashboard Configuration](DASHBOARD.md#4-configuration-retained-information-preferences-settings-and-routines), [settings sequence](BEHAVIOURAL-MODEL.md#7-settings-preferences-and-owner-controlled-information).
+
+## Non-functional requirements and design constraints
+
+These are source references, not extra numerical targets or acceptance policies.
+
+| Governing concern | Accepted source and engineering treatment |
+|---|---|
+| Owner sovereignty, editable information and trusted code | [North Star](../../NORTHSTAR.md), [authority and security](../ARCHITECTURE.md#authority-security-and-correctness) |
+| Useful autonomy; interaction only when functionality needs input | [Product](../PRODUCT.md), [application model](APPLICATION.md) |
+| Useful functionality on ordinary and CPU-only hardware; optional computational resources | [North Star](../../NORTHSTAR.md), [technology selection](TECHNOLOGY.md), [domain design and packaging](operations/README.md) |
+| Portability with Windows as first delivery and verification platform | [Architecture](../ARCHITECTURE.md), [Stage 1](../../STAGE-1.md) |
+| Actual observability and semantic fidelity | [Callable inspection](CALLABLES-TECHNICAL.md#invocation-and-inspection), [domain contracts](operations/README.md) |
+| Responsiveness and independent work | [Process lifetime and concurrency](APPLICATION-TECHNICAL.md#processes-and-lifetime), [dashboard design](DASHBOARD.md) |
+| Maintainable extension and appropriate complexity | [North Star](../../NORTHSTAR.md), [Java callable design](CALLABLES-TECHNICAL.md) |
+| Installation and runtime compilation | [Application packaging](APPLICATION-TECHNICAL.md#installation-and-verification), [installed feasibility witness](READINESS.md#installed-windows-feasibility) |
+
+Resource suitability and computational quality are empirical questions. The existing proof measurements are not product requirements. The [readiness specification](READINESS.md) owns observable verification, and the domain specifications own their detailed behavior.

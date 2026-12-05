@@ -8,7 +8,7 @@ Development is incremental, evidence-driven and deliberately allows investigatio
 
 ## Requirements and design progression
 
-The initial product definition established the desired owner experience through functional situations, including direct use, context, prior preparation and information reuse. These situations illustrated possibilities rather than selecting all features for delivery. Early proposals repeatedly treated exploratory examples and plausible abstractions as accepted obligations. The subsequent [consolidation #13](https://github.com/DidacLL/escorIA/pull/13) separated current definitions from rejected drafts and established a bounded Stage 1. This was refined through [#17](https://github.com/DidacLL/escorIA/pull/17): the foundation must be sufficiently versatile for subsequent experimentation, not a minimal architecture demonstration or an exhaustive capability catalog. The [engineer decision record](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/pm-peer/stage1/DECISIONS.md) preserves the rationale.
+The [original product definition](https://github.com/DidacLL/escorIA/blob/dbe722f1a7ced69a8231bc5a7c6f766d1d583186/documentation/PRODUCT.md) used 16 exploratory situations to express the desired owner experience, including direct use, context, prior preparation and information reuse. These were illustrations, not selected delivery features. The initial engineering difficulty was to translate that intent into a useful repertoire and a realizable architecture without simply choosing an arbitrary minimal demonstration. Early proposals repeatedly treated exploratory examples and plausible abstractions as accepted obligations. The unsuccessful design iterations [#8](https://github.com/DidacLL/escorIA/pull/8) and [#9](https://github.com/DidacLL/escorIA/pull/9) were closed without merge. The [#10](https://github.com/DidacLL/escorIA/pull/10) and [#12](https://github.com/DidacLL/escorIA/pull/12) work separated the initial experimental foundation from subsequent feature selection. The subsequent [consolidation #13](https://github.com/DidacLL/escorIA/pull/13) separated current definitions from rejected drafts and established a bounded Stage 1. This was refined through [#17](https://github.com/DidacLL/escorIA/pull/17): the foundation must be sufficiently versatile for subsequent experimentation, not a minimal architecture demonstration or an exhaustive capability catalog. A stakeholder interview in the consolidation recovered the engineer's own descriptions of the intended behavior instead of using successive AI-generated drafts as substitutes for elicitation. The [engineer decision record](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/pm-peer/stage1/DECISIONS.md) preserves the rationale.
 
 The current source hierarchy reflects this work:
 
@@ -32,6 +32,21 @@ The [comparative synthesis](https://github.com/DidacLL/escorIA/blob/ef9deb33041b
 
 The [six-domain detailed design #38](https://github.com/DidacLL/escorIA/pull/38) then defined real Java request/results, algorithms, failure/absence semantics, direct acquisition, settings and concrete verification cases. The designs were reconciled across domains, for example actual Path and ApplicationRef identity, source spans, raster handoff, compatible retained representations and shared lexical/encoder/generator dependencies. Detailed design did not create an Operation taxonomy or require families for all callables. [Windows proof results](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md) informed changes to Windows reparse-point behavior, audio resampling, native loading and algorithm verification. Imperfect semantic results remained useful experimental evidence rather than motivating a generic correctness layer.
 
+## Engineering decisions and their evidence
+
+An architectural decision is valuable because of what it makes possible for the product. The selected choices below are examples of how a product need, an engineering decision and its concrete evidence differ. The exact accepted solution belongs to the linked specification, not this retrospective.
+
+| Need or engineering question | Accepted realization and trade-off | Relevant evidence |
+|---|---|---|
+| Compose owner-authored functionality without inventing a language or interpreting workflow definitions | Ordinary Java Operations and Routines, a shared typed API, compilation with the bundled JDK and normal class loading | [Callable model](design/CALLABLES-TECHNICAL.md); [Java feasibility](https://github.com/DidacLL/escorIA/issues/24); [installed compiler witness](https://github.com/DidacLL/escorIA/issues/81) |
+| Work while the visible interface is closed; deliver answers to the call that needs them | Independent resident core and frontend processes, ordinary local TCP/JSON, asynchronous top-level invocation and synchronous in-process composition | [Application design](design/APPLICATION-TECHNICAL.md); [IPC experiment](https://github.com/DidacLL/escorIA/issues/26) |
+| Present useful functionality to ordinary owners and expose detail to experimenters | Functional JavaFX dashboard with shared invocation/inspection surfaces, plain Java body editor and contract-specific controls; companion presentation remains Stage 2 | [Dashboard design](design/DASHBOARD.md); [JavaFX experiment](https://github.com/DidacLL/escorIA/issues/27) |
+| Enable useful work on modest hardware without making an LLM mandatory | Ordinary algorithms and focused local techniques; optional compatible model-backed Operations; retain useful intermediate values where their consuming computation needs them | [Repertoire](design/INITIAL-REPERTOIRE.md); [domain proof](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md) |
+| Verify actual direct and nested contributions | Common final Java call boundary records entry, outcome, measurements and reported effects; observation is independent of direct argument acquisition | [Callable observation](design/CALLABLES-TECHNICAL.md#invocation-and-inspection); [installed witness](https://github.com/DidacLL/escorIA/issues/81) |
+| Deliver a usable application rather than a developer-only proof | Ordinary Maven outputs, linked Java runtime with compiler, per-user MSI and separate writable data; native dependencies staged for the actual implementation | [Installation design](design/APPLICATION-TECHNICAL.md#installation-and-verification); [installed witness](https://github.com/DidacLL/escorIA/issues/81) |
+
+The selected stack is a solution to these combined engineering questions; it is not itself the product's purpose. Its [technology evaluation](design/TECHNOLOGY.md) preserves the considered alternatives and material trade-offs. Earlier proofs are useful for choosing and checking mechanisms, but the installed product has its own acceptance.
+
 ## Feasibility as engineering evidence
 
 A feasibility question should identify the property that matters and an observation that can distinguish success from a plausible but false claim. [PR #19](https://github.com/DidacLL/escorIA/pull/19) exercised typed Java composition, runtime compilation/loading, independent processes, local messages, actual JavaFX interaction and resource use. It did not implement the application. In the IPC investigation [#26](https://github.com/DidacLL/escorIA/issues/26), the initial result did not actually assert reverse response arrival even though it claimed out-of-order correlation. The [corrected executable proof](https://github.com/DidacLL/escorIA/commit/c54d397170109a16bdc3a7e436639b58b0a62273) sends slow then fast requests, observes reverse completion and asserts matching IDs. The correction strengthened the evidence without introducing a production transport feature.
@@ -53,7 +68,7 @@ Design review has two questions: does the design satisfy the product, and does t
 | [#76](https://github.com/DidacLL/escorIA/issues/76), [correction](https://github.com/DidacLL/escorIA/commit/ac6e92425aba0626ec1ead628d5dada05f6d76b0) | Removal of excessive obligations initially led to replacement mechanisms: AF_UNIX, invocation-time Java expression compilation and snapshots. Passing demonstrations did not justify the new mechanisms. The recovery returned to the functional need and ordinary TCP, direct argument conversion and actual logging. |
 | [#70 integration](https://github.com/DidacLL/escorIA/commit/dc19f7a0108084bff9f9aa9a4185edfc76ea83bd), [#71 closeout](https://github.com/DidacLL/escorIA/pull/71) | Individually accepted simplifications had lost module, dependency and integrated verification details. Recovery restored those details, completed the installed witness and removed consumed working material while preserving immutable evidence. |
 
-The lesson is not to maximize review volume or automatically reject complex functionality. A finding must connect an actual specification or behavior to an accepted need and an observable consequence. Independent perspectives can identify discrepancies, but their conclusions need integrative judgement. A correction must preserve the useful behavior and detail of the whole system. The accepted Stage 1 SDD at [5561d74](https://github.com/DidacLL/escorIA/tree/5561d74537659bb94d6bbfbd4cd5253a244a7c93) resulted from this recovery and engineer acceptance. It is the basis for implementation, not a mandate to revisit rejected alternatives.
+The five #15 reports were an application-level ensemble of independent review perspectives with an integrating judgment, informally called MoE during development; this is not a neural-network mixture-of-experts architecture. Their value included rejecting unsupported recommendations and retaining the useful design, not just discovering issues. The [verdict and underlying reports](https://github.com/DidacLL/escorIA/tree/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/maintenance/pr15-audit) record the actual case. The lesson is not to maximize review volume or automatically reject complex functionality. A finding must connect an actual specification or behavior to an accepted need and an observable consequence. Independent perspectives can identify discrepancies, but their conclusions need integrative judgement. A correction must preserve the useful behavior and detail of the whole system. The accepted Stage 1 SDD at [5561d74](https://github.com/DidacLL/escorIA/tree/5561d74537659bb94d6bbfbd4cd5253a244a7c93) resulted from this recovery and engineer acceptance. It is the basis for implementation, not a mandate to revisit rejected alternatives.
 
 ## Implementation and integration method
 
@@ -61,7 +76,47 @@ The [Stage 1 integration PR](https://github.com/DidacLL/escorIA/pull/84) decompo
 
 Implementation evidence must follow the actual code. The callable API is a shared contract, not a temporary witness API. A core registration, frontend editor and domain implementation must agree on actual accepted values, and the final invocation path must preserve the defined call boundary. In-process composition and direct acquisition differ intentionally. Settings, source compilation and inspection cross multiple component boundaries, so local unit success is insufficient to establish the combined owner behavior.
 
-Versioned engineering work uses Git branches and commits, and PRs integrate coherent changes. An approved Plan has stable outcome and scope; a change to that scope needs engineer agreement. Bounded work can be delegated and executed in independent working copies when compatible. The engineer retains acceptance and merge authority; contributors resolve ordinary in-scope decisions. Technical descriptions of collaboration are in [AI-assisted collaboration](AI-COLLABORATION.md); operational instructions remain in AGENTS and role workflows.
+The [accepted implementation roadmap](https://github.com/DidacLL/escorIA/blob/6a8dfca463217c8052bd8bf9d617de9528236dfe/.agents/pm-peer/stage1/ROADMAP.md) defines the relationships between delivery Plans. The following diagram represents that decomposition at preparation time, not the current status of each branch.
+
+~~~mermaid
+flowchart LR
+    S["Accepted Stage 1 SDD"]
+    A["A: production shared foundation"]
+    B["B: resident core and execution"]
+    C["C: computer, documents, recognition"]
+    D["D: semantic, textual and structural computation"]
+    E["E: dashboard"]
+    F["F: Windows delivery and integration"]
+    G["G: project documentation"]
+    H["H: academic reports"]
+    I["I: experimental work"]
+    Delivery["Integrated Stage 1 delivery"]
+    S --> A
+    A --> B
+    A --> C
+    A --> D
+    A --> E
+    A --> F
+    B --> F
+    C --> F
+    D --> F
+    E --> F
+    S --> G
+    S --> H
+    S --> I
+    F -->|"verified delivery evidence"| G
+    F --> Delivery
+    G --> Delivery
+    F -. "installed verification evidence" .-> H
+    B -. "relevant actual functionality" .-> I
+    C -. "relevant actual functionality" .-> I
+    D -. "relevant actual functionality" .-> I
+    I -. "experimental results" .-> H
+~~~
+
+A–G have their own integration branches targeting the Stage 1 branch. The integration PR targets main; F verifies the integrated application. H and I have separate PRs targeting main and are not software merge prerequisites. G, H and I can prepare work from the accepted design before implementation completes; their implementation-dependent claims use the relevant actual revisions, including available A–E contributions before F's complete delivery. F can prepare packaging after A supplies real build outputs, while final acceptance needs B–E integrated. This graph expresses those dependencies without making the individual experimental or academic work wait for the full delivery. Actual progress is recoverable from the [open PRs](https://github.com/DidacLL/escorIA/pulls).
+
+The Git and AI-session coordination mechanisms are described separately in [AI-assisted collaboration](AI-COLLABORATION.md). They are not additional product design components.
 
 ## Verification and validation
 

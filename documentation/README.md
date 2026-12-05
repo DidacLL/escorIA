@@ -11,12 +11,13 @@ The software and its engineering are documented independently of the academic re
 | Engineering purpose and constraints | [North Star](../NORTHSTAR.md) |
 | Delivery scope and Stage 2 boundary | [Stage 1](../STAGE-1.md) |
 | Selected initial functionality | [Initial repertoire](design/INITIAL-REPERTOIRE.md) |
+| Routine authoring and examples | [Routine authoring](ROUTINE-AUTHORING.md) |
 
 ## Software engineering
 
 | View | Owning specification or model |
 |---|---|
-| Requirements and owner use cases | [Stage 1 requirements](design/REQUIREMENTS.md) |
+| Requirements and owner use cases | [Product use cases and Stage 1 requirements trace](design/REQUIREMENTS.md) |
 | System context and architectural relationships | [Architecture](ARCHITECTURE.md) |
 | Callable abstractions and Java API | [Callable model](design/CALLABLES.md), [technical design](design/CALLABLES-TECHNICAL.md) |
 | Processes, protocol, configuration, execution and deployment | [Application model](design/APPLICATION.md), [technical design](design/APPLICATION-TECHNICAL.md) |

@@ -5,83 +5,54 @@ The application combines ordinary Java values, wire representations, retained in
 ## Logical identity model
 
 ~~~mermaid
-classDiagram
-direction TB
-class Registration {
-    <<logical>>
-    operationId
-    name
-    description
-    inputType
-    outputType
-    family
-    availability
-}
-class SavedRoutine {
-    <<persisted JSON>>
-    routineId
-    displayName
-    declaration
-    body
-}
-class FamilyPreference {
-    <<saved setting>>
-    family
-    chosenCallableId
-}
-class Execution {
-    <<inspection view>>
-    executionId
-    operationId
-    startedAt
-    state
-    endedAt
-}
-class CallObservation {
-    <<inspection view>>
-    executionId
-    callId
-    parentCallId
-    operationId
-    actualInput
-    actualResultOrFailure
-    elapsedNanos
-}
-class Effect {
-    <<log record>>
-    description
-}
-class Interaction {
-    <<live pending>>
-    interactionId
-    executionId
-    callId
-    operationId
-    prompt
-}
-class RasterFile {
-    <<actual PNG>>
-    originalDimensions
-}
-SavedRoutine ..> Registration : loaded at startup
-FamilyPreference ..> Registration : chosen ID
-Execution "1" --> "0..*" CallObservation : executionId
-CallObservation "0..1" <-- "0..*" CallObservation : parentCallId
-CallObservation "1" --> "0..*" Effect : associated
-Interaction ..> CallObservation : originating live call
-CallObservation ..> RasterFile : actual raster reference
-Execution ..> Registration : invoked ID
+flowchart TB
+    subgraph Saved["Ordinary saved source and settings"]
+        Source["Routine definition<br/>routineId, displayName, declaration, body"]
+        Pref["Family preference<br/>family and chosen callable ID"]
+    end
+    subgraph Core["Running core (in memory)"]
+        Registration["Registration<br/>operationId, actual instance, input/output classes, optional family, discovery metadata"]
+        Live["Current execution state<br/>executionId, operationId, name, startedAt, state, endedAt where applicable"]
+        Pending["Pending question<br/>interactionId, executionId, callId, operationId, prompt, future"]
+    end
+    subgraph Logs["Ordinary log files and raster observations"]
+        Entry["Call entry<br/>executionId, callId, parentCallId, operationId, start time, actual input"]
+        Exit["Call exit when recorded<br/>executionId, callId, parentCallId, operationId, result or exception, elapsedNanos"]
+        Effect["Explicit effect and deliberate log records<br/>associated with current call where applicable"]
+        PNG["PNG of actual raster at original dimensions"]
+    end
+    subgraph Inspection["execution.list / execution.inspect"]
+        Current["Current state from live core"]
+        Recorded["Recorded work and call details assembled from logs"]
+    end
+    Source -->|"startup compilation / successful load"| Registration
+    Pref -->|"resolve chosen ID"| Registration
+    Registration -. "invoked operation ID" .-> Live
+    Live -->|"owner.ask when needed"| Pending
+    Live -->|"entry"| Entry
+    Live -->|"exit"| Exit
+    Entry -. "same executionId / callId" .-> Exit
+    Entry -. "parentCallId if known" .-> Entry
+    Effect -. "associated IDs where applicable" .-> Entry
+    Entry -. "raster reference where applicable" .-> PNG
+    Exit -. "raster reference where applicable" .-> PNG
+    Live --> Current
+    Entry --> Recorded
+    Exit --> Recorded
+    Effect --> Recorded
+    PNG --> Recorded
+    Pending -. "originating call and execution IDs" .-> Live
 ~~~
 
-These are logical records/projections, not a prescribed set of Java classes. Parent identity is the actual immediately enclosing installed call where known; a missing parent does not establish a causal link. An effect is an explicitly reported description, not complete observation of arbitrary external changes. Historical registration references do not require a live registration. Saved Routine ID is independent of the generated class name. An execution may exist before logging starts or where logging fails. Explicit retained data has no mandatory association to inspection history.
+The diagram distinguishes actual live data, saved source and settings, and ordinary observations rather than assigning a single persistent execution object to all of them. Field lists follow the [local messages](APPLICATION-TECHNICAL.md#local-messages) and [actual call inspection](APPLICATION-TECHNICAL.md#actual-call-inspection); they describe discovery, live state and record contents, not new implementation classes or a complete serialization schema. IDs associate records without requiring referential constraints on stored data. A current execution can exist before a call entry is recorded or when observation fails. A call entry may have no recorded exit; prior logs can refer to an Operation no longer available. A call on an owner-created thread without scope is observed as its own root. Parent identity denotes actual immediate enclosing call when known. A pending question exists only in the running process; its IDs identify the originating call even if no frontend is connected. Inspection assembles the data, not a reconstruction of past Java instances. Retained information is separate: its relationships are defined by the particular functionality that saves or reads it.
 
 | Identity | Scope and semantics |
 |---|---|
 | Request id | Connection-local response correlation; responses may complete out of order. |
-| Operation ID | Unique callable registration, used for discovery and lookup. |
+| Operation ID | Unique callable registration, used for discovery and lookup; a recorded ID can outlive that registration. |
 | Routine ID | Stable saved definition identity, allocated on first save, retained on edit. |
 | Execution ID | UUID for top-level work, independent of frontend connection. |
-| Call ID | UUID of actual installed call; executionId and parentCallId relate recorded calls. |
+| Call ID | UUID of an actual installed Operation call; executionId identifies its root work, parentCallId identifies immediate enclosing observed call where known. |
 | Interaction ID | UUID for outstanding question; first valid reply reaches its originating live call. |
 | Candidate/source ID | Caller-supplied request-local identity; map to original values. |
 | Path | Actual local OS location, not permanent content identity. |
@@ -91,7 +62,7 @@ These are logical records/projections, not a prescribed set of Java classes. Par
 
 | Information | Representation | Writer and lifetime |
 |---|---|---|
-| Endpoint descriptor | core.json | Core publishes after bind, removes on clean stop; may become stale. |
+| Endpoint descriptor | core.json | Core publishes the port after bind, removes the descriptor on clean stop; dashboard reads it for attachment; it may become stale. |
 | Instance exclusion | core.lock | Live core holds OS/JDK lock, released at termination. |
 | Saved Routine | One UTF-8 JSON definition per ID | Core persists editable declaration/body; startup compiles. |
 | Generated Java / class artifacts | Application-managed compiler files | Derived from source and installed API, not second editable definition. |
@@ -130,9 +101,9 @@ flowchart LR
 | Bytes | Base64 where specified | byte array; Base64 observation |
 | Raster | Focused acquisition from supplied image path | Actual BufferedImage; original-dimension PNG referenced by observation |
 | Numerical quantity | Exact decimal strings in relevant contracts | BigDecimal and contract-defined calculation |
-| Optional result | Absent/null according to contract | Actual optional value; ordinary absence where allowed, not exception |
+| Optional value | Null for absence where specified | Actual Java Optional/OptionalInt/OptionalLong or nullable value according to the particular contract; absence can be a valid outcome |
 
-Nested calls pass Java values directly. Direct acquisition is not inspection. An invalid direct argument is rejected before the callable; inspection is not a reversible invocation codec. Observation failure does not alter the actual argument or outcome.
+Nested calls pass Java values directly. Direct acquisition is not inspection. Lookup failure or failure to construct the declared direct argument is rejected before entry. Domain validation belongs to the actual callable; its thrown failure is observed at the common call boundary. Inspection is independent of direct invocation representations. Observation failure does not alter the actual argument or outcome.
 
 ## Cross-domain semantic associations
 
