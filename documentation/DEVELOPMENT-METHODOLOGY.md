@@ -41,6 +41,12 @@ Shared design choices are substantiated by executable feasibility where material
 
 The [technical development environment](DEVELOPMENT-ENVIRONMENT.md) documents the actual toolchain, reference platform and reproducible feasibility evidence. Feasibility of a mechanism and acceptance of the completed application are distinct engineering results.
 
+### Observed engineering lessons
+
+The installed Windows witness exercised the compiler, separate launchers and selected native libraries together, beyond isolated checks of their individual capabilities. Its results informed the accepted installer path and native deployment arrangements, as recorded in [installed Windows feasibility](design/READINESS.md#installed-windows-feasibility). The resource measurements also revealed idle frontend CPU use and memory retained after compilation. Such evidence is useful for evaluating actual product suitability, but does not establish additional requirements. In particular, sequential native-load compatibility does not demonstrate concurrent computational performance.
+
+Independent review of the documentation has exposed discrepancies between explanatory representations and the accepted Java and application contracts despite successful document checks. This demonstrates the value of checking semantic relationships and actual examples against their owning sources. The relevant technical definitions remain in the accepted design; verification of explanatory models does not authorize changing those definitions. A successful feasibility proof establishes the exercised behavior, not by itself the necessity of the mechanism.
+
 ## Implementation and integration method
 
 The [Stage 1 integration PR](https://github.com/DidacLL/escorIA/pull/84) coordinates the delivery of the accepted design. The individual Plans establish the shared executable foundation, resident core, functional Operations, dashboard, Windows delivery and documentation. Their approved descriptions define their respective outcomes and dependencies.

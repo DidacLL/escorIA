@@ -4,7 +4,7 @@
 
 ## Product scope and delivery
 
-The product is a local personal companion whose owner can access useful established functionality, benefit from earlier work and retained information, and govern the application's behavior and resources. The dashboard gives access to callable functionality, Routine authoring and experimentation. Companion behavior, interaction and presentation remain Stage 2 work; examples of shortcuts, context, voice or text in the product definition do not select a Stage 1 activation mechanism.
+The product is a local personal companion whose owner can access useful established functionality, benefit from earlier work and retained information, and govern the application's behavior and resources. The dashboard gives access to callable functionality, Routine authoring and experimentation. The [broader product definition](../PRODUCT.md#everyday-assistance) also describes how earlier results, owner corrections and preferences can change later outcomes, and distinguishes conversational expression from interpreting executable requests. These are product relationships; the scenarios below concern Stage 1, not the selection of companion features or interaction mechanisms for Stage 2.
 
 ~~~mermaid
 flowchart LR

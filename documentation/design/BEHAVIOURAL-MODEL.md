@@ -53,7 +53,9 @@ sequenceDiagram
     participant L as Registration / lookup
     participant X as Execution task
     participant R as Installed Routine
+    participant WR as Routine CheckedWork callback
     participant B as RuntimeBindings / observer
+    participant WA as Constituent CheckedWork callback
     participant A as Constituent Operation
     participant J as Call log
     O->>D: Choose callable and supply input
@@ -72,38 +74,44 @@ sequenceDiagram
             P-->>D: response(requestId, ok=true, executionId)
             Note over P,X: Acknowledgement is independent of task completion
             X->>R: call(I input)
-            R->>B: observe(R, input, execute body)
+            R->>B: observe(this, input, () => execute(input))
             B->>J: Entry(executionId, rootCallId, no parent, operationId, start time, actual input)
-            B->>R: execute(input)
+            B->>WR: run()
+            WR->>R: execute(input)
             R->>L: require(id, contract) or preferred(contract)
             L-->>R: Typed actual callable
             R->>A: call(J constituentInput)
-            A->>B: observe(A, constituentInput, execute body)
+            A->>B: observe(this, constituentInput, () => execute(constituentInput))
             B->>J: Entry(executionId, childCallId, rootCallId, constituent operationId, start time, actual constituentInput)
-            B->>A: execute(constituentInput)
+            B->>WA: run()
+            WA->>A: execute(constituentInput)
             opt Explicit effect
                 A->>B: reportEffect(description)
                 B->>J: Effect for current call
             end
             alt Constituent returns
-                A-->>B: Actual result K
+                A-->>WA: Actual result K
+                WA-->>B: K
                 B->>J: Exit(executionId, childCallId, rootCallId, constituent operationId, actual result K, elapsedNanos)
                 B-->>A: K
                 A-->>R: K
             else Constituent throws
-                A-->>B: Exception
+                A-->>WA: Exception
+                WA-->>B: Propagate original exception
                 B->>J: Exit(executionId, childCallId, rootCallId, constituent operationId, exception, elapsedNanos)
                 B-->>A: Propagate original exception
                 A-->>R: Throw original exception
             end
             R->>R: Use result or handle exception in ordinary Java
             alt Routine returns
-                R-->>B: Actual result O
+                R-->>WR: Actual result O
+                WR-->>B: O
                 B->>J: Exit(executionId, rootCallId, no parent, operationId, actual result O, elapsedNanos)
                 B-->>R: O
                 R-->>X: O
             else Routine fails
-                R-->>B: Exception
+                R-->>WR: Exception
+                WR-->>B: Propagate original exception
                 B->>J: Exit(executionId, rootCallId, no parent, operationId, exception, elapsedNanos)
                 B-->>R: Propagate original exception
                 R-->>X: Throw original exception
@@ -118,7 +126,7 @@ sequenceDiagram
     end
 ~~~
 
-Source: [Java call boundary](CALLABLES-TECHNICAL.md#java-callable-model), [invocation and inspection](CALLABLES-TECHNICAL.md#invocation-and-inspection), [local messages and direct invocation](APPLICATION-TECHNICAL.md#local-messages). Entry and exit labels show the recorded information, not new Java methods or IPC messages. Both root and constituent calls record actual arguments and outcomes using the same final call boundary. The example shows a Routine whose body reaches a constituent call; other valid bodies can take different branches, call multiple Operations or fail before reaching that constituent. Lookup or input acquisition errors are returned before the direct call. Direct argument construction includes the wire-type checks and focused acquisition described in the owning contracts. Once the installed Java instance is called, the observer records its actual input and result or failure, including failures from the body. Execution IDs are independent of request IDs and frontend connections. Acknowledgement does not prescribe that the worker must wait for the response to be sent before starting. Events identify changed state for refresh; the diagram does not require an internal notification interface. Observation failure does not alter actual Java results. Measure execute, excluding its own log formatting and direct input acquisition, including owner wait and constituent calls; overlapping durations are not additive.
+Source: [Java call boundary](CALLABLES-TECHNICAL.md#java-callable-model), [invocation and inspection](CALLABLES-TECHNICAL.md#invocation-and-inspection), [local messages and direct invocation](APPLICATION-TECHNICAL.md#local-messages). Entry and exit labels show the recorded information, not new Java methods or IPC messages. Both root and constituent calls use the same final call boundary: Operation.call supplies a CheckedWork callback to bindings.observe; the observer invokes its run() method, which executes the Operation body. The callback lifelines represent those supplied Java lambdas, not separate services or newly prescribed classes. The observer records the actual arguments and outcomes. The example shows a Routine whose body reaches a constituent call; other valid bodies can take different branches, call multiple Operations or fail before reaching that constituent. Lookup or input acquisition errors are returned before the direct call. Direct argument construction includes the wire-type checks and focused acquisition described in the owning contracts. Once the installed Java instance is called, the observer records its actual input and result or failure, including failures from the body. Execution IDs are independent of request IDs and frontend connections. Acknowledgement does not prescribe that the worker must wait for the response to be sent before starting. Events identify changed state for refresh; the diagram does not require an internal notification interface. Observation failure does not alter actual Java results. Measure execute, excluding its own log formatting and direct input acquisition, including owner wait and constituent calls; overlapping durations are not additive.
 
 ### Concurrent call scopes
 

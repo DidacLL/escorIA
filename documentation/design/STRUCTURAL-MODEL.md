@@ -14,12 +14,6 @@ flowchart TB
         T["escoria.callable.text"]
         L["escoria.callable.learning"]
         R["escoria.callable.recognition"]
-        F --> S
-        C --> S
-        M --> S
-        T --> S
-        L --> S
-        R --> S
     end
     subgraph P["local-protocol JAR"]
         Wire["Message shapes"]
@@ -41,7 +35,7 @@ flowchart TB
     API --> Java
 ~~~
 
-Arrows show static dependencies of the selected modules and packages. The dashboard also needs callable reference information, as specified by [implementation modules](APPLICATION-TECHNICAL.md#implementation-modules); this information is not a fifth Maven module. Runtime compilation and loading are shown in [the Routine activation sequence](BEHAVIOURAL-MODEL.md#3-routine-source-and-activation). The core compiles generated source against the installed classpath; generated classes share the actual public API loaded by the application class loader. The selected delivery uses ordinary classpath JARs; this diagram does not require Java module descriptors. The [Operation dependency specification](operations/README.md#dependencies-and-packaging) owns the library graph.
+The callable-api subgraph lists its public packages by containment. Arrows between the JARs and libraries show the selected module dependencies; Java type relationships are shown separately in the class models. The dashboard also needs callable reference information, as specified by [implementation modules](APPLICATION-TECHNICAL.md#implementation-modules); this information is not a fifth Maven module. Runtime compilation and loading are shown in [the Routine activation sequence](BEHAVIOURAL-MODEL.md#3-routine-source-and-activation). The core compiles generated source against the installed classpath; generated classes share the actual public API loaded by the application class loader. The selected delivery uses ordinary classpath JARs; this diagram does not require Java module descriptors. The [Operation dependency specification](operations/README.md#dependencies-and-packaging) owns the library graph.
 
 ## Shared callable API
 
@@ -94,19 +88,7 @@ OperationLookup ..> OperationCall : resolves
 Operation ..> CheckedWork : delegates execute
 ~~~
 
-The following type bindings complete the diagram; Mermaid boxes omit nested generic arguments for readability. Exact declarations are in [Java callable model](CALLABLES-TECHNICAL.md#java-callable-model).
-
-| Element | Java type and contract |
-|---|---|
-| OperationCall | Type parameters I, O. call(I) returns O and throws Exception. |
-| CheckedWork | Type parameter O. Functional interface; run returns O and throws Exception. |
-| Operation | I, O; implements OperationCall with the same types. Private final bindings. Public final call delegates to bindings.observe; protected abstract execute throws Exception; protected operations and reportEffect are final. |
-| Routine | I, O; extends Operation with the same types. |
-| RuntimeBindings.observe | Method parameters I, O; accepts Operation<I,O>, I and CheckedWork<O>; returns O, throws Exception. |
-| OperationLookup.require (family) | F extends OperationCall<?, ?>; require(String id, Class<F> contract) returns F. |
-| OperationLookup.preferred | F extends OperationCall<?, ?>; preferred(Class<F> contract) returns F. |
-| OperationLookup.require (standalone) | I, O; require(String id, Class<I> inputType, Class<O> outputType) returns OperationCall<I,O>. |
-| NoInput | Empty record. |
+OperationCall, Operation and Routine share their input/result type parameters; CheckedWork has the result type parameter. The common final call method delegates to bindings.observe with a CheckedWork callback for its protected execute body. Family lookup uses the concrete contract's class token; standalone lookup checks the declared input and result classes. The exact generic signatures, visibility, finality and exception declarations are in the [owning Java callable model](CALLABLES-TECHNICAL.md#java-callable-model).
 
 ### Family specialization: the authored Routine example
 

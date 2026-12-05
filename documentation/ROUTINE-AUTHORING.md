@@ -85,6 +85,9 @@ Standalone declaration: String → String. The input describes the application t
 var catalog = operations()
         .require("computer.apps.discover", NoInput.class, ApplicationCatalog.class)
         .call(new NoInput());
+String discoveryNote = catalog.incompleteSources().isEmpty()
+        ? ""
+        : "; incomplete discovery: " + String.join("; ", catalog.incompleteSources());
 var candidates = new java.util.ArrayList<TextCandidate>();
 var byId = new java.util.HashMap<String, ApplicationEntry>();
 for (var entry : catalog.entries()) {
@@ -92,19 +95,19 @@ for (var entry : catalog.entries()) {
     candidates.add(new TextCandidate(id, entry.displayName(), java.util.List.of()));
     byId.put(id, entry);
 }
-if (candidates.isEmpty()) return "No applications found";
+if (candidates.isEmpty()) return "No applications found" + discoveryNote;
 
 var choice = operations().preferred(ChooseText.class)
         .call(new SelectionRequest(input, candidates));
-if (choice.selectedId().isEmpty()) return "No selection";
+if (choice.selectedId().isEmpty()) return "No selection" + discoveryNote;
 
 var selected = byId.get(choice.selectedId().orElseThrow());
 operations().require("computer.apps.launch", ApplicationRef.class, LaunchReceipt.class)
         .call(selected.ref());
-return "Launch requested for " + selected.displayName();
+return "Launch requested for " + selected.displayName() + discoveryNote;
 ~~~
 
-Invoke with a nonblank description, such as the exact display name of an installed application. Select a compatible chooser preference before running if the family has several available members and no saved preference. Duplicate display names retain distinct IDs; the chooser contract determines whether a resolution is possible. The Routine interprets absence without launching. A returned candidate ID refers to the original supplied alternative, not a generated application identity. A launch receipt records dispatch; it does not prove that the target application performed the requested work. An actual discovery, lookup or launch failure propagates from its constituent call.
+Invoke with a nonblank description, such as the exact display name of an installed application. Select a compatible chooser preference before running if the family has several available members and no saved preference. Duplicate display names retain distinct IDs; the chooser contract determines whether a resolution is possible. The Routine interprets absence without launching. If discovery is partial, this particular Routine reports the incomplete sources alongside its outcome and can still use the valid entries. All-source failure propagates from discovery. Other Routines can interpret partial discovery differently according to their purpose. A returned candidate ID refers to the original supplied alternative, not a generated application identity. A launch receipt records dispatch; it does not prove that the target application performed the requested work. An actual discovery, lookup or launch failure propagates from its constituent call.
 
 The [computer composition](design/operations/computer-interaction.md#representative-compositions) and [referent selection](design/operations/semantic-selection.md#choose) establish these relationships. The example uses an actual launch and should be exercised with a known application on the target machine.
 

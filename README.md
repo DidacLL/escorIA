@@ -24,7 +24,7 @@ These are design objectives, not claims about features already available.
 
 ## Development status
 
-**The Stage 1 SDD has been accepted and production implementation is organized into Plans A–G. There is not yet a complete application to install or run.**
+**The Stage 1 SDD has been accepted and Stage 1 delivery is organized into Plans A–G. There is not yet a complete application to install or run.**
 
 | Stage | Objective |
 | --- | --- |
