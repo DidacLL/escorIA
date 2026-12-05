@@ -1,0 +1,220 @@
+\input{../TFGPreamble.tex}
+\LoadPreamble*[diagrams,diagrams-config={unit=1cm,float=H}]{Informe}[Arquitectura i procediments d'escorIA]
+
+\newcommand{\escRepo}[2]{\href{https://github.com/DidacLL/escorIA/#1}{#2}}
+\newcommand{\escBase}{5561d74537659bb94d6bbfbd4cd5253a244a7c93}
+
+\begin{document}
+\section{Arquitectura i procediments d'escorIA}
+%<*pac-arquitectura>
+
+\subsection{Vista de components}
+
+El nucli és el procés que disposa del repertori d'Operations
+i de les Routines carregades. Gestiona les execucions en curs,
+les peticions pendents i la traça de les crides. Un client
+es pot connectar i accedir a les funcions que corresponen
+a la seva superfície. El Dashboard proporciona autoria,
+execució, interacció i inspecció. La
+figura~\ref{fig:ann-component} separa aquestes quatre vies
+d'accés.
+
+\begin{pxDiagram}[caption={Vista de components i recorreguts entre el Dashboard i el nucli. Adaptació del model d'aplicació acceptat.},label=fig:ann-component,framed=false]
+ \node[font=\small\bfseries] at (-3.82,2.52) {Dashboard};
+ \node[font=\small\bfseries] at (2.05,2.52) {Nucli resident};
+ \begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,align=center,text width=37mm,font=\small,rounded corners=2pt,inner sep=5pt}]
+ \node (edit) at (-3.82,1.58) {Editor de Routine};
+ \node (direct) at (-3.82,.38) {Crida directa i resultat};
+ \node (reply) at (-3.82,-.82) {Peticions i respostes};
+ \node (view) at (-3.82,-2.02) {Inspecció i Activitat};
+ \node (catalog) at (2.05,1.58) {Catàleg i codi desat};
+ \node (run) at (2.05,.38) {Execució de crides};
+ \node (wait) at (2.05,-.82) {Respostes pendents};
+ \node (log) at (2.05,-2.02) {Registre de crides};
+ \end{scope}
+ \draw[<->,>=Stealth] (edit) -- (catalog);
+ \draw[<->,>=Stealth] (direct) -- (run);
+ \draw[<->,>=Stealth] (reply) -- (wait);
+ \draw[<-,>=Stealth] (view) -- (log);
+ \draw[->,>=Stealth] (run.east) -- ++(.46,0) |- (catalog.east);
+ \draw[->,>=Stealth] (run.east) -- ++(.46,0) |- (log.east);
+\end{pxDiagram}
+
+La selecció d'una implementació, incloses les preferències
+de família, pertany al nucli. Una Operation pot utilitzar
+fitxers, aplicacions o biblioteques del sistema segons la seva
+feina. Els clients mostren els resultats i lliuren les
+entrades i respostes. Això permet conservar el mateix
+significat si s'accedeix a una Operation des del Dashboard,
+des d'una Routine o des d'una acció seleccionada del
+Companion.
+\escRepo{blob/\escBase/documentation/design/APPLICATION.md}{Model de l'aplicació}.
+
+\subsection{Actuar sobre el sistema a partir d'una tria}
+
+Obrir una aplicació pel nom permet seguir la responsabilitat
+de cadascuna de les parts. El codi descobreix les aplicacions
+que es poden iniciar i en conserva les identitats. En fa
+un conjunt de candidats i pot fer servir la informació que
+coneix, com els àlies desats. A partir del resultat de la
+tria, la Routine pot retornar que no ha resolt l'alternativa,
+demanar una resposta concreta o passar al sistema la identitat
+original. Una resposta d'obertura informa del lliurament de
+la petició al sistema, d'acord amb el que la crida pot observar.
+
+\begin{pxDiagram}[caption={Recorregut d'obertura d'una aplicació. La tria conserva la referència a l'entrada real.},label=fig:ann-obrir,framed=false]
+ \begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,align=center,text width=27mm,font=\small,rounded corners=2pt,inner sep=5pt}]
+ \node (list) at (-4.65,.78) {Catàleg del sistema};
+ \node (compare) at (0,.78) {Candidats i àlies};
+ \node (resolve) at (4.65,.78) {Tria de la Routine};
+ \node (launch) at (4.65,-1.03) {Obertura per identitat};
+ \node (result) at (0,-1.03) {Resultat de l'obertura};
+ \end{scope}
+ \draw[->,>=Stealth] (list) -- (compare);
+ \draw[->,>=Stealth] (compare) -- (resolve);
+ \draw[->,>=Stealth] (resolve) -- node[right,font=\footnotesize] {resolta} (launch);
+ \draw[->,>=Stealth] (launch) -- (result);
+\end{pxDiagram}
+\escRepo{blob/\escBase/documentation/design/operations/README.md\#composition}{Composició de descoberta, selecció i obertura}.
+
+\subsection{Connexió i cicle de vida del nucli}
+
+El Dashboard intenta connectar-se al nucli indicat pel
+descriptor local. Si no n'hi ha cap en servei, en pot
+iniciar un. El bloqueig del nucli protegeix una instància
+per usuari. La desconnexió del Dashboard acaba el canal
+de presentació i deixa les crides en el procés resident.
+En obrir-se de nou, la interfície consulta la feina i les
+respostes que el nucli encara manté pendents.
+
+\begin{figure}[H]
+\centering
+\begin{sequencediagram}
+ \newinst{front}{Dashboard}
+ \newinst[3.1]{core}{Nucli resident}
+ \newinst[3.25]{files}{Dades conservades}
+ \mess{front}{inicia una Routine}{core}
+ \mess{front}{tanca la connexió}{core}
+ \mess{core}{desa la dada preparada}{files}
+ \mess{front}{reconnecta i fa una altra crida}{core}
+ \mess{core}{llegeix la dada}{files}
+ \mess{files}{retorna la dada}{core}
+ \mess{core}{retorna el resultat}{front}
+\end{sequencediagram}
+\caption{Treball sense la finestra i ús de la dada en una execució nova.}
+\label{fig:ann-continuar}
+\end{figure}
+
+L'aturada del procés acaba les crides. Un registre sense
+final explica què es va arribar a conservar. La feina
+posterior es pot servir de dades desades. Aquest recorregut
+permet distingir la mateixa execució quan es reconnecta
+el client i una nova execució que consumeix un resultat
+anterior.
+\escRepo{blob/\escBase/documentation/design/APPLICATION-TECHNICAL.md\#processes-and-lifetime}{Cicle de vida del nucli}.
+
+\subsection{Autoria i activació}
+
+La configuració del Dashboard permet desar el nom,
+la declaració i el cos Java de la Routine. Si implementa
+una família, la signatura ve de la família. En una
+Routine amb contracte propi es declaren els tipus
+d'entrada i resultat. En arrencar, el nucli construeix
+la unitat de compilació i registra les definicions
+vàlides. El cos editable es conserva si la càrrega
+falla, i els diagnòstics es poden consultar des
+de l'editor.
+
+\begin{pxDiagram}[caption={Del cos editable a una Routine cridable. Els diagnòstics es relacionen amb el cos que ha escrit el propietari.},label=fig:ann-autoria,framed=false]
+ \begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,align=center,text width=32mm,font=\small,rounded corners=2pt,inner sep=5pt}]
+ \node (edit) at (-4.65,.72) {Desar cos i declaració};
+ \node (compile) at (0,.72) {Compilar en arrencar el nucli};
+ \node (available) at (4.65,.72) {Registrar la Routine};
+ \node (diagnostics) at (0,-1.05) {Cos editable i diagnòstic};
+ \end{scope}
+ \draw[->,>=Stealth] (edit) -- (compile);
+ \draw[->,>=Stealth] (compile) -- node[above,font=\footnotesize] {compila} (available);
+ \draw[->,>=Stealth] (compile) -- node[right,font=\footnotesize] {error} (diagnostics);
+\end{pxDiagram}
+
+Una Routine disponible es pot cridar com qualsevol altra
+Operation. Una altra Routine en pot demanar la referència
+i passar-hi valors Java dins de la seva pròpia lògica.
+Això fa possible desar una composició útil i fer-la servir
+com a pas d'una composició nova.
+\escRepo{blob/\escBase/documentation/design/CALLABLES-TECHNICAL.md\#routine-authoring-and-saved-source}{Autoria i càrrega}.
+
+\subsection{Dos camins de crida i una inspecció}
+
+El formulari transforma una entrada del propietari en
+les dades que necessita una Operation. El codi Java
+d'una Routine li pot passar els valors directament.
+La inspecció consulta els valors que han arribat, els
+resultats, els efectes declarats i les mesures de les
+crides que hi han intervingut.
+
+\begin{pxDiagram}[caption={Adquisició directa, composició i inspecció del raster que rep l'OCR.},label=fig:ann-ocr,framed=false]
+ \begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,align=center,text width=33mm,font=\small,rounded corners=2pt,inner sep=5pt}]
+ \node (file) at (-4.65,1.62) {Ruta del formulari};
+ \node (decode) at (0,1.62) {Llegir la imatge};
+ \node (routine) at (-4.65,.05) {Routine que prepara una pàgina};
+ \node (image) at (0,.05) {Imatge real en memòria};
+ \node (ocr) at (4.65,.05) {Operation d'OCR};
+ \node (record) at (0,-1.66) {Registre i fitxer d'imatge};
+ \node (viewer) at (4.65,-1.66) {Inspector de la crida};
+ \end{scope}
+ \draw[->,>=Stealth] (file) -- (decode);
+ \draw[->,>=Stealth] (decode) -- (image);
+ \draw[->,>=Stealth] (routine) -- (image);
+ \draw[->,>=Stealth] (image) -- (ocr);
+ \draw[->,>=Stealth] (image) -- (record);
+ \draw[->,>=Stealth] (ocr.south) -- ++(0,-.28) -| ([xshift=8mm]record.north);
+ \draw[->,>=Stealth] (record) -- (viewer);
+\end{pxDiagram}
+
+En el cas de la figura~\ref{fig:ann-ocr}, l'entrada que
+demana l'OCR és una imatge. L'usuari pot indicar un
+fitxer al formulari o passar la imatge des d'una Routine.
+El visor utilitza el raster observat per presentar-hi les
+caixes retornades. Un fitxer referenciat des del registre
+permet consultar-lo amb les seves dimensions originals.
+\escRepo{blob/\escBase/documentation/design/APPLICATION-TECHNICAL.md\#actual-call-inspection}{Inspecció de crides}.
+
+\subsection{Petició de dades i treball concurrent}
+
+Si el resultat depèn d'una dada del propietari, la Routine
+crida l'Operation d'interacció. La resposta es relaciona
+amb aquella crida i arriba al seu punt d'espera. En la
+tria d'una entrada, el codi conserva la llista ordenada i
+retorna l'entrada que correspon a la resposta. Altres
+feines poden progressar durant l'espera.
+
+\begin{figure}[H]
+\centering
+\begin{sequencediagram}
+ \newinst{call}{\shortstack{Operation\\que espera}}
+ \newinst[2.60]{front}{Dashboard}
+ \newinst[2.80]{owner}{Propietari}
+ \mess{call}{petició de la crida}{front}
+ \mess{front}{presenta la pregunta}{owner}
+ \mess{owner}{aporta la dada}{front}
+ \mess{front}{lliura la resposta}{call}
+\end{sequencediagram}
+\caption{La resposta torna a la crida que la necessita.}
+\label{fig:ann-resposta}
+\end{figure}
+\escRepo{blob/\escBase/documentation/design/APPLICATION.md\#owner-interaction}{Seqüència d'interacció}.
+
+\subsection{Comparacions que permet la inspecció}
+
+Es pot mantenir una composició i canviar una implementació
+compatible. Es pot mantenir la tècnica final i canviar com
+s'han preparat les alternatives. També es pot mantenir una
+consulta i comparar si la feina que necessita s'ha fet en
+el mateix moment o en una execució anterior. El disseny
+posa a l'abast els resultats i les mesures per relacionar el
+canvi amb el comportament que interessa al propietari.
+\escRepo{blob/\escBase/documentation/design/DASHBOARD.md}{Playground, execucions i comparació}.
+
+%</pac-arquitectura>
+\end{document}
