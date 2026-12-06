@@ -12,9 +12,9 @@ Establish the academic deliverables corresponding to the completed investigation
 
 ## Contributions
 
-Develop the cumulative memòria from the research purpose, applicable university requirements, literature and the actual investigation. Recover the substantive academic and engineering material already available. Reconcile earlier academic commitments with the current research direction and scope together with the engineer. Preserve submitted versions. The memòria's structure follows the official template and the actual research.
+Develop the cumulative memòria from the research purpose, applicable university requirements, literature and the actual investigation. Recover the substantive academic and engineering material already available. Develop the objectives and methodology from the research and actual project direction, reconsidering the premature commitments in PAC1. Preserve the submitted revisions through Git history. The memòria's structure follows the official template and the actual research.
 
-Revise PAC2 as a progress report for its reporting period. Reconcile the existing architecture and development reports and PAC2 annex material according to their respective purposes. Address the assessment:
+Rewrite PAC1 and PAC2 in their existing source files. PAC1 establishes the revised work plan; PAC2 reports the actual progression, deviations and partial results, distinguishing the original planning from subsequent decisions. Reconcile the existing architecture and development reports and PAC2 annex material according to their respective purposes. Address the assessment:
 
 | Finding | Required treatment |
 |---|---|
@@ -38,6 +38,6 @@ Revise PAC2 as a progress report for its reporting period. Reconcile the existin
 
 ## Acceptance
 
-The cumulative memòria, revised PAC2 and reconciled supporting material communicate the research and engineering work performed and satisfy the applicable current academic requirements. Substantive gaps, unverified claims and subsequent evidence needs are explicit. Verify against the original assessment and university materials. Preserve submitted versions and report verification limitations.
+The cumulative memòria, revised PAC1 and PAC2 and reconciled supporting material communicate the research and engineering work performed and satisfy the applicable current academic requirements. Substantive gaps, unverified claims and subsequent evidence needs are explicit. Verify against the original assessment and university materials. Retain access to submitted revisions through Git history and report verification limitations.
 
 Integrate the verified contribution into H. Close this assignment when its outcome is accepted; remove its consumed working brief and findings when no longer needed.
