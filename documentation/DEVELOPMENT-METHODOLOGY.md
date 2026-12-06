@@ -61,7 +61,7 @@ The [Stage 1 integration PR](https://github.com/DidacLL/escorIA/pull/84) coordin
 | [F](https://github.com/DidacLL/escorIA/pull/90) | Windows delivery and integrated verification |
 | [G](https://github.com/DidacLL/escorIA/pull/91) | Project documentation |
 
-Work uses the relevant accepted contracts and actual revision. Contributions are integrated through Git branches and PRs. Dependencies between contributions are resolved using their actual outputs; independent concurrent edits use isolated working copies when appropriate. The engineer accepts the integrated result. The [AI collaboration document](AI-COLLABORATION.md) describes the environment supporting this engineering work.
+Work uses the relevant accepted contracts and actual revision. Contributions are integrated through Git branches and PRs. Dependencies between contributions are resolved using their actual outputs; independent concurrent edits use isolated working copies when appropriate. Verified intermediate contributions are integrated within the authorized objective. The engineer accepts final delivery. The [AI collaboration document](AI-COLLABORATION.md) describes the environment supporting this engineering work.
 
 ## Verification and validation
 

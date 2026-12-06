@@ -8,4 +8,4 @@ Derive the remaining contributions from the approved scope and owning specificat
 
 Assess proposed work for necessity before assigning it. Inspect the resulting changes against the original required behaviour. Resolve actual in-scope deficiencies; remove unnecessary mechanisms rather than correcting problems they create. Use focused review where useful, and bring consequential missing or conflicting decisions to the engineer.
 
-Preserve and publish verified progress on the Plan branch. Verify the combined assigned outcome, check completed milestones and present the revision, checks and limitations for engineer acceptance. Conclude when that outcome is satisfied; work assigned elsewhere remains there.
+Preserve and publish verified progress on the Plan branch. Verify the combined assigned outcome, check completed milestones and report the revision, checks and limitations. Integrate verified in-scope work when it is complete and continue dependent work within the authorized objective. The engineer accepts final delivery; work assigned elsewhere remains there.

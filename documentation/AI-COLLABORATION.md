@@ -1,6 +1,6 @@
 # AI-assisted development collaboration
 
-One engineer develops and maintains escorIA using independent AI sessions, potentially across providers. Git and GitHub provide shared versioned sources, assignments, changes and evidence. The engineer defines product scope, accepts consequential design decisions and controls integration. These collaboration facilities are external to escorIA.
+One engineer develops and maintains escorIA using independent AI sessions, potentially across providers. Git and GitHub provide shared versioned sources, assignments, changes and evidence. The engineer defines product scope, accepts consequential design decisions and final delivery. These collaboration facilities are external to escorIA.
 
 [AGENTS.md](../AGENTS.md) is the common entry point. The [role workflows](../workflows/) are the operational instructions. This document explains the current collaboration environment and its use.
 
@@ -43,7 +43,7 @@ flowchart TB
     Orchestrator -->|"integrated result"| Eng
 ~~~
 
-This view represents the information relationships during coordinated work. The engineer can also assign work directly. Git identifies the working revision and preserves the actual changes. GitHub provides shared status, assignments and access to the relevant evidence. A handoff locates the actual contribution, checks and consequential limitations. The engineer makes the acceptance and merge decision.
+This view represents the information relationships during coordinated work. The engineer can also assign work directly. Git identifies the working revision and preserves the actual changes. GitHub provides shared status, assignments and access to the relevant evidence. A handoff locates the actual contribution, checks and consequential limitations. Verified intermediate contributions are integrated within the authorized objective. The engineer accepts final delivery.
 
 A session reads the applicable accepted sources and retrieves further context when needed. The repository instructions are complete for any contributor. escorIAdev is an optional aid to adherence to those instructions; it is not part of the development method.
 
@@ -70,8 +70,8 @@ sequenceDiagram
         R-->>O: Supported findings
         O->>O: Reconcile findings and resolve in-scope deficiencies
     end
-    O-->>E: Integrated result and limitations
-    E->>G: Accept integration when satisfied
+    O->>G: Integrate verified contribution within authorized scope
+    O-->>E: Report progress and consequential limitations
 ~~~
 
 This is a view of the [orchestrator responsibility](../workflows/ORCHESTRATOR.md). It is not a mandatory review sequence or number of sessions. Compatible independent contributions can proceed concurrently with isolated writes; dependent work consumes the necessary actual outputs. A session performs work directly where practical and delegates only when useful. Verification distinguishes direct self-review from independent review.
