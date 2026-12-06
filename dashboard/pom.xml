@@ -15,6 +15,10 @@
     <dependencies>
         <dependency>
             <groupId>escoria</groupId>
+            <artifactId>callable-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>escoria</groupId>
             <artifactId>local-protocol</artifactId>
         </dependency>
         <dependency>
