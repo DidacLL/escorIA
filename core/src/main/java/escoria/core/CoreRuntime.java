@@ -6,6 +6,8 @@ import escoria.callable.CheckedWork;
 import escoria.callable.Operation;
 import escoria.callable.OperationLookup;
 import escoria.callable.RuntimeBindings;
+import escoria.core.semantic.E5Encoder;
+import escoria.core.text.QwenLocalGenerator;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -18,6 +20,8 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
     private static final JsonNodeFactory JSON = JsonNodeFactory.instance;
 
     private final Settings settings;
+    private final E5Encoder e5Encoder;
+    private final QwenLocalGenerator qwenGenerator;
     private final ExecutionTrace trace;
     private final OwnerInteractions interactions;
     private final Operations operations;
@@ -26,24 +30,37 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
     CoreRuntime(Path applicationData, Consumer<ObjectNode> events) throws IOException {
         var directory = applicationData.toAbsolutePath().normalize();
         settings = new Settings(directory);
-        trace = new ExecutionTrace(new ExecutionLog(directory), events);
-        interactions = new OwnerInteractions(trace);
-        operations = new Operations(this, settings, interactions);
+        PlanDSettings.register(settings);
+        e5Encoder = new E5Encoder(settings, directory.resolve("native-tokenizer"));
+        qwenGenerator = new QwenLocalGenerator(settings);
         try {
-            routines = new RoutineStore(directory, this);
+            trace = new ExecutionTrace(new ExecutionLog(directory), events);
             try {
-                routines.loadInto(operations);
-            } catch (IOException | RuntimeException | Error failure) {
+                interactions = new OwnerInteractions(trace);
+                operations = new Operations(this, settings, interactions, e5Encoder, qwenGenerator);
+                routines = new RoutineStore(directory, this);
                 try {
-                    routines.close();
-                } catch (IOException closeFailure) {
-                    failure.addSuppressed(closeFailure);
+                    routines.loadInto(operations);
+                } catch (IOException | RuntimeException | Error failure) {
+                    closeQuietly(routines, failure);
+                    throw failure;
                 }
+            } catch (IOException | RuntimeException | Error failure) {
+                closeQuietly(trace, failure);
                 throw failure;
             }
         } catch (IOException | RuntimeException | Error failure) {
-            trace.close();
+            closeQuietly(qwenGenerator, failure);
+            closeQuietly(e5Encoder, failure);
             throw failure;
+        }
+    }
+
+    private static void closeQuietly(AutoCloseable resource, Throwable primary) {
+        try {
+            resource.close();
+        } catch (Throwable closeFailure) {
+            primary.addSuppressed(closeFailure);
         }
     }
 
@@ -136,7 +153,23 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
 
     @Override
     public void close() throws IOException {
-        trace.close();
-        routines.close();
+        Throwable failure = null;
+        for (AutoCloseable resource : new AutoCloseable[]{qwenGenerator, e5Encoder, routines, trace}) {
+            try {
+                resource.close();
+            } catch (Throwable next) {
+                if (failure == null) {
+                    failure = next;
+                } else {
+                    failure.addSuppressed(next);
+                }
+            }
+        }
+        if (failure != null) {
+            if (failure instanceof IOException io) throw io;
+            if (failure instanceof RuntimeException runtime) throw runtime;
+            if (failure instanceof Error error) throw error;
+            throw new IOException("Failed closing CoreRuntime", failure);
+        }
     }
 }

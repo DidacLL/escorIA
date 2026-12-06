@@ -9,6 +9,11 @@ import escoria.callable.computer.OwnerChoiceRequest;
 import escoria.callable.computer.OwnerQuestion;
 import escoria.callable.files.FileInfo;
 import escoria.core.files.FileProperties;
+import escoria.core.learning.LearningOperations;
+import escoria.core.semantic.E5Encoder;
+import escoria.core.semantic.SemanticOperations;
+import escoria.core.text.QwenLocalGenerator;
+import escoria.core.text.TextOperations;
 
 import java.nio.file.Path;
 import java.util.Collection;
@@ -16,10 +21,10 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-final class Operations implements OperationLookup {
-    record Entry<I, O>(String id, String name, String description, Class<I> inputType,
+public final class Operations implements OperationLookup {
+    public record Entry<I, O>(String id, String name, String description, Class<I> inputType,
                        Class<O> outputType, Operation<I, O> operation, String unavailableReason) {
-        Entry(String id, String name, String description, Class<I> inputType,
+        public Entry(String id, String name, String description, Class<I> inputType,
               Class<O> outputType, Operation<I, O> operation) {
             this(id, name, description, inputType, outputType, operation, null);
         }
@@ -37,7 +42,8 @@ final class Operations implements OperationLookup {
     private final Map<Operation<?, ?>, Entry<?, ?>> byInstance = new IdentityHashMap<>();
     private final Settings settings;
 
-    Operations(RuntimeBindings bindings, Settings settings, OwnerInteractions interactions) {
+    Operations(RuntimeBindings bindings, Settings settings, OwnerInteractions interactions,
+               E5Encoder e5Encoder, QwenLocalGenerator qwenGenerator) {
         this.settings = settings;
         register(new Entry<>("files.properties", "File properties",
                 "Read the kind, size and timestamps of a local path.",
@@ -47,6 +53,9 @@ final class Operations implements OperationLookup {
         register(new Entry<>("owner.choose", "Ask the owner to choose",
                 "Ask the owner to select one of the supplied alternatives.",
                 OwnerChoiceRequest.class, OwnerChoice.class, new OwnerChoose(bindings)));
+        SemanticOperations.register(this::register, bindings, settings, e5Encoder, qwenGenerator);
+        TextOperations.register(this::register, bindings, settings, qwenGenerator);
+        LearningOperations.register(this::register, bindings, settings);
     }
 
     /** Registration occurs during startup, before any client can resolve a reference. */

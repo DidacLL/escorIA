@@ -1,5 +1,7 @@
 package escoria.core;
 
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.JsonToken;
@@ -39,13 +41,13 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
-final class DirectInput {
+public final class DirectInput {
     private static final Pattern DECIMAL = Pattern.compile("[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)");
     private static final ObjectMapper JSON = mapper();
 
     private DirectInput() {}
 
-    static Object acquire(Class<?> inputType, ObjectNode arguments) throws IOException {
+    public static Object acquire(Class<?> inputType, ObjectNode arguments) throws IOException {
         if (arguments.size() != 1 || !arguments.hasNonNull("input")) {
             throw new IllegalArgumentException("Expected arguments with one non-null 'input' field");
         }
@@ -116,6 +118,7 @@ final class DirectInput {
                 .enable(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES,
                         DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
                 .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+                .defaultSetterInfo(JsonSetter.Value.forContentNulls(Nulls.FAIL))
                 .withCoercionConfig(LogicalType.Textual, rule -> rule
                         .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
                         .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
