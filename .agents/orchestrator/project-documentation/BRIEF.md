@@ -9,6 +9,6 @@
 - Release documentation: reconcile with F's installed checks and known limits, including actual platform support. Verify instructions against F's packaged candidate before formal Stage 1 acceptance, so F/G need not wait for each other's final merge.
 
 ## Execution and boundaries
-Begin immediately; consume actual code and checks progressively. G owns practical documentation, not public callable specifications or academic TeX. Implementation owners correct deviations from the accepted design; consequential design changes require engineer agreement. Coordinate overlapping edits. No extra documentation hierarchy, speculative screenshots, duplicated design manual or claims that a witness is the complete application. 
+Begin immediately; consume actual code and checks progressively. G owns practical documentation, not public callable specifications or academic TeX. Implementation owners keep their design sources accurate when warranted; consequential design changes require engineer agreement. Coordinate overlapping edits. No extra documentation hierarchy, speculative screenshots, duplicated design manual or claims that a witness is the complete application. Use Maintenance for broken/stale references and actual instruction defects; Cohesion for end-to-end usable instructions. 
 
 Sources: README.md, NORTHSTAR.md, STAGE-1.md, documentation/ARCHITECTURE.md, design/APPLICATION-TECHNICAL.md, CALLABLES-TECHNICAL.md, DASHBOARD.md, READINESS.md; actual A–F implementation revisions and F installation evidence.
