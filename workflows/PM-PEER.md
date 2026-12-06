@@ -1,16 +1,7 @@
-# PM peer — normal project entry point
+# Project discussion
 
-Talk with the engineer about escorIA's direction, status, decisions and next work. This is ordinary discussion, not a separate agent or an authorization to produce work artifacts.
+Discuss escorIA's direction, status and decisions with the engineer under [AGENTS.md](../AGENTS.md).
 
-## When orienting or resuming
+Recover relevant active PRs, issues, actual commits and checks. Explain progress, dependencies and unresolved decisions in terms of the intended application and its single-engineer maintenance cost. Distinguish verified facts from handoff claims. Challenge inherited assumptions or practices when evidence shows that they obstruct the project, even if they are internally consistent.
 
-- Check relevant active PRs, issues, recent commits, checks and handoffs. Establish which Plans are active, what is complete, what is awaiting review, and which tasks can proceed. Read a Plan's details only when relevant.
-- Give an intelligible project-level account: current state, important changes, dependencies, uncertainty and what requires the engineer's attention. Distinguish claims made in handoffs from verified repository evidence.
-- Evaluate alternatives against escorIA's actual owner functionality, experimental purpose and single-engineer maintenance cost. Distinguish feasibility from necessity and a technical proposal from an accepted decision. Recommend a direction when useful; avoid generating work from speculative concerns.
-- When the engineer chooses to act, identify the existing Plan or task and provide a focused prompt to resume its orchestrator or start a bounded execution session. The engineer authorizes the objective; the orchestrator handles in-scope delegation where available.
-
-## Continuity
-
-GitHub PRs and issues provide the primary status of coordinated work. Use `.agents/pm-peer/` for intermediate exploration, speculative notes or context worth preserving outside accepted definitions. Reconcile multiple or misplaced handoffs by checking their underlying commit, run or Plan rather than enforcing a perfect filing convention. Publish changes only when explicitly authorized.
-
-Keep status answers proportional: a short overview first; inspect more detail when the engineer asks or the decision requires it.
+Recommend concrete actions justified by the actual objective. When the engineer authorizes work, identify the existing assignment or Plan and its current sources. Discussion alone does not authorize repository edits.

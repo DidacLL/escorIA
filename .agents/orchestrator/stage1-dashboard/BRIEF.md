@@ -1,6 +1,6 @@
 # Plan E — Functional dashboard
 
-[Development roadmap](https://github.com/DidacLL/escorIA/blob/6a8dfca463217c8052bd8bf9d617de9528236dfe/.agents/pm-peer/stage1/ROADMAP.md). Follow AGENTS.md and workflows/ORCHESTRATOR.md; accepted SDD governs implementation. This brief is bounded working material, not another specification. Incorporate durable conclusions in their owning sources and remove consumed material at closeout.
+[Development roadmap](../../pm-peer/stage1/ROADMAP.md).
 
 ## Bounded work
 - Connection and lifecycle: CoreClient, projections, LifecycleController; off-FX TCP/JSON requests, reattachment/current state and deliberate stop/restart.
@@ -10,6 +10,6 @@
 - Inspection/experimentation: ExecutionInspector, ComparisonView, Playground; nested calls, actual observations and effects, comparisons of alternative techniques/compositions and preparation vs reuse.
 
 ## Execution and verification
-Connection basis enables parallel surface work on compatible payloads and shared controls. Agree actual execution inspection, Routine and settings payloads with B; domain settings/values with C/D. Preserve the JavaFX proof findings for CRLF normalization, UTF-16 offsets, SortedList-safe ordering, virtualized updates, exact decimal strings and OCR coordinates. Verify Home backup and program outcomes; detached application choice and owner reply; configured application/preference, invalid then corrected Routine and retained classifier data; Playground ranking/ties, fit/reuse, regex offsets, estimates, matching/allocation and OCR overlay. Work against actual core as available; fixtures are not final journey evidence. Do not invent a universal form/codec framework or begin companion design. Cohesion traces owner journeys and shared controls; Maintenance checks actual UI regressions.
+Connection basis enables parallel surface work on compatible payloads and shared controls. Use the accepted message semantics and settle the concrete shared inspection, Routine and settings representations with B before dependent implementation; use C/D's owning domain contracts. Preserve the JavaFX proof findings for CRLF normalization, UTF-16 offsets, SortedList-safe ordering, virtualized updates, exact decimal strings and OCR coordinates. Verify Home backup and program outcomes; detached application choice and owner reply; configured application/preference, invalid then corrected Routine and retained classifier data; Playground ranking/ties, fit/reuse, regex offsets, estimates, matching/allocation and OCR overlay. Work against actual core as available; fixtures are not final journey evidence. Do not invent a universal form/codec framework or begin companion design. 
 
 Sources: documentation/design/DASHBOARD.md (especially sections 6–8), APPLICATION-TECHNICAL.md, CALLABLES-TECHNICAL.md, READINESS.md and domain designs.
