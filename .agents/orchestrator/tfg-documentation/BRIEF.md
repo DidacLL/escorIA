@@ -35,7 +35,7 @@ Follow the supplied template's organization:
 | Bibliografia | Numbered references cited in the text, with sufficient bibliographic information and access dates for web sources. |
 | Annexos | Supplementary, self-contained material where useful; the main argument must stand on its own. |
 
-Develop the requirements, design, implementation and evaluation within this organization. Address ethical-social, sustainability and diversity impacts in accordance with the rubric. Interim results and conclusions reflect available evidence. The template's generic page limit does not apply to this TFG, as confirmed by the engineer; extent follows the needs of the academic contribution.
+Develop the requirements, design, implementation and evaluation within this organization. Address ethical-social, sustainability and diversity impacts in accordance with the rubric. Interim results and conclusions reflect available evidence. Develop the academic argument with the depth it requires and the concision its exposition permits.
 
 ### PACs and final delivery
 
