@@ -71,6 +71,7 @@ final class InvocationPane extends VBox {
         run.setOnAction(event -> invoke());
         run.setId(playground ? "playground-run" : "home-run");
         details.setOnAction(event -> this.inspect.accept(executionId));
+        details.disableProperty().bind(session.connectedProperty().not());
         addComparison.setOnAction(event -> this.compare.accept(executionId));
         getChildren().addAll(title, description, availability, preference, implementations, input,
                 new HBox(8, run, options, addPin), feedback, outcome, new HBox(8, details, addComparison));

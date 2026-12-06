@@ -1,7 +1,10 @@
 package escoria.dashboard;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
@@ -38,12 +41,13 @@ final class ExecutionInspector extends BorderPane {
     private final LinkedHashMap<String, TreeItem<JsonNode>> items = new LinkedHashMap<>();
     private final Button compare = new Button("Add to comparison");
     private final Button runAgain = new Button("Run again");
+    private final BooleanProperty canRerun = new SimpleBooleanProperty();
     private String executionId = "";
     private JsonNode shownCall;
     private boolean updating;
 
     ExecutionInspector(Consumer<String> addComparison, Consumer<String> rerun, Consumer<String> bookmark,
-                       Function<String, Node> questionCards) {
+                       Function<String, Node> questionCards, ReadOnlyBooleanProperty connected) {
         this.addComparison = addComparison;
         this.rerun = rerun;
         this.bookmark = bookmark;
@@ -53,7 +57,7 @@ final class ExecutionInspector extends BorderPane {
         observationProblems.setVisible(false);
         var actions = new HBox(8, compare, runAgain);
         compare.setDisable(true);
-        runAgain.setDisable(true);
+        runAgain.disableProperty().bind(canRerun.not().or(connected.not()));
         compare.setOnAction(event -> this.addComparison.accept(executionId));
         runAgain.setOnAction(event -> this.rerun.accept(executionId));
         setTop(OutcomeView.group(title, actions, observationProblems, questions));
@@ -81,7 +85,7 @@ final class ExecutionInspector extends BorderPane {
         title.setText(execution.path("name").asText(execution.path("operationId").asText("Execution")) + " · "
                 + OutcomeView.state(execution.path("state").asText()));
         compare.setDisable(id.isEmpty());
-        runAgain.setDisable(id.isEmpty() || execution.path("operationId").asText().isEmpty());
+        canRerun.set(!id.isEmpty() && !execution.path("operationId").asText().isEmpty());
         var problems = OutcomeView.rows(execution.path("observationProblems")).stream()
                 .map(OutcomeView::display).toList();
         observationProblems.setText(String.join("\n", problems));

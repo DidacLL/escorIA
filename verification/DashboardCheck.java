@@ -63,7 +63,7 @@ public final class DashboardCheck {
                 var call = request(peer, "execution.inspect", object().put("executionId", fileExecution)).path("calls").path(0);
                 assertThat(call.path("input").asText().equals(file.toString()), "Context changed the actual Path input");
                 assertThat(call.path("result").path("path").asText().equals(file.toString()), "Displayed path came from different file");
-                waitFor(() -> fx(() -> hasText(initial, file.getFileName().toString())), "Home never showed the actual path");
+                waitFor(() -> fx(() -> hasText(initial, "REGULAR_FILE · " + file)), "Home never showed the actual path");
                 fx(() -> {
                     button(initial, "Add preferred").fire();
                     node(initial, "#show-configuration", javafx.scene.control.ToggleButton.class).fire();
@@ -72,13 +72,13 @@ public final class DashboardCheck {
                 });
             }
 
-            fx(() -> { initial.session().close(); initial.stage().close(); return null; });
             try (var first = CoreClient.attach(data, ignored -> {})) {
                 var choose = object().put("operationId", "owner.choose");
                 var choice = choose.putObject("arguments").putObject("input").put("prompt", "Choose an editor");
                 choice.putArray("alternatives").add("Editor").add("Editor");
                 String choiceExecution = request(first, "operation.invoke", choose).path("executionId").asText();
                 waitForExecution(first, "owner.choose", "waitingForAnswer");
+                fx(() -> { initial.session().close(); initial.stage().close(); return null; });
                 var independent = object().put("operationId", "files.properties");
                 independent.putObject("arguments").put("input", file.toString());
                 String independentId = request(first, "operation.invoke", independent).path("executionId").asText();
@@ -120,9 +120,16 @@ public final class DashboardCheck {
                 var pref = object().put("group", "familyPreferences");
                 assertThat(request(first, "settings.get", pref).path("effective").isObject(),
                         "The production preference group could not be read");
-                fx(() -> { reattached.session().stop(true); return null; });
-                waitFor(() -> fx(() -> reattached.session().connectedProperty().get())
-                                && corePort(data) != -1 && corePort(data) != originalPort,
+                var reconnected = new java.util.concurrent.CountDownLatch(1);
+                fx(() -> {
+                    reattached.session().connectedProperty().addListener((property, previous, current) -> {
+                        if (current) reconnected.countDown();
+                    });
+                    reattached.session().stop(true);
+                    return null;
+                });
+                first.disconnected().toCompletableFuture().get(TIMEOUT, TimeUnit.SECONDS);
+                assertThat(reconnected.await(TIMEOUT, TimeUnit.SECONDS),
                         "Dashboard restart did not reconnect to a new resident core");
                 waitFor(() -> fx(() -> reattached.session().executions.get().size() >= 3),
                         "Restart lost recorded activity");
