@@ -90,13 +90,13 @@ final class SettingsPage extends VBox {
     }
 
     static List<String> informationGroups() {
-        return List.of("computer.applications", "e5", "qwen", "recognition.ocr.tesseract",
-                "recognition.speech.vosk", "text.summarize.extractive");
+        return List.of("computerApplications", "encoder.e5", "generator.qwen", "recognition.ocr.tesseract",
+                "recognition.speech.vosk", "summarize.stopwords");
     }
 
     static SettingsPage applications(DashboardSession session, Runnable restart, Consumer<String> changed,
                                      Consumer<JsonNode> loaded) {
-        return new SettingsPage(session, "Configured applications", "computer.applications", restart,
+        return new SettingsPage(session, "Configured applications", "computerApplications", restart,
                 changed, loaded, ConfiguredApplications::new);
     }
 
@@ -121,28 +121,28 @@ final class SettingsPage extends VBox {
                         decimal("margin", "Minimum margin (0 to 1)", "0", "1", true))),
                 new Domain("Naive Bayes classifier", "classify.nb", List.of(
                         decimal("minimumLogLead", "Minimum log lead (0 or greater)", "0", null, true))),
-                new Domain("E5 encoder", "e5", List.of(
+                new Domain("E5 encoder", "encoder.e5", List.of(
                         spec("enabled", "Enabled", Kind.BOOLEAN),
                         spec("modelDirectory", "Model directory", Kind.DIRECTORY),
-                        spec("intraOpThreads", "Intra-op threads", Kind.POSITIVE_INTEGER))),
-                new Domain("Local generator (Qwen)", "qwen", List.of(
+                        spec("threads", "Intra-op threads", Kind.POSITIVE_INTEGER))),
+                new Domain("Local generator (Qwen)", "generator.qwen", List.of(
                         spec("enabled", "Enabled", Kind.BOOLEAN),
-                        spec("executable", "llama-server executable", Kind.FILE),
-                        spec("model", "GGUF model file", Kind.FILE),
-                        spec("port", "Port", Kind.PORT),
+                        spec("executablePath", "llama-server executable", Kind.FILE),
+                        spec("modelPath", "GGUF model file", Kind.FILE),
+                        spec("port", "Port (0 for automatic)", Kind.PORT),
                         spec("contextSize", "Context size", Kind.POSITIVE_INTEGER),
                         spec("threads", "Threads", Kind.POSITIVE_INTEGER),
                         spec("maxTokens", "Token cap", Kind.POSITIVE_INTEGER),
-                        spec("startupTimeoutMillis", "Startup timeout (ms)", Kind.POSITIVE_INTEGER),
-                        spec("queueTimeoutMillis", "Queue timeout (ms)", Kind.POSITIVE_INTEGER),
-                        spec("requestTimeoutMillis", "Request timeout (ms)", Kind.POSITIVE_INTEGER))),
+                        spec("startupTimeoutSeconds", "Startup timeout (seconds)", Kind.POSITIVE_INTEGER),
+                        spec("queueTimeoutSeconds", "Queue timeout (seconds)", Kind.POSITIVE_INTEGER),
+                        spec("requestTimeoutSeconds", "Request timeout (seconds)", Kind.POSITIVE_INTEGER))),
                 new Domain("OCR (Tesseract)", "recognition.ocr.tesseract", List.of(
                         spec("traineddataDirectory", "Traineddata directory", Kind.DIRECTORY),
                         spec("languages", "Language tags → traineddata names (JSON object)", Kind.MAP))),
                 new Domain("Recorded speech (Vosk)", "recognition.speech.vosk", List.of(
                         spec("models", "Language tags → model directories (JSON object)", Kind.MAP))),
-                new Domain("Extractive summary", "text.summarize.extractive", List.of(
-                        spec("stopwordFiles", "Language tags → stopword files (JSON object)", Kind.MAP))));
+                new Domain("Extractive summary", "summarize.stopwords", List.of(
+                        spec("filesByLanguage", "Language tags → stopword files (JSON object)", Kind.MAP))));
         for (Domain domain : pages) {
             groups.put(domain.title(), new SettingsPage(session, domain.title(), domain.group(), restart,
                     changed, loaded, draft -> new DomainFields(domain, draft)));
@@ -185,8 +185,11 @@ final class SettingsPage extends VBox {
         problems.setText(String.join("\n", details));
         values.setText("Saved\n" + result.path("saved").toPrettyString()
                 + "\n\nEffective\n" + result.path("effective").toPrettyString());
+        JsonNode effective = result.path("effective");
+        boolean unconfigured = effective.isNull() || (rankedChoice(group)
+                && effective.path("minimum").isNull() && effective.path("lead").isNull());
         String state = result.path("restartRequired").asBoolean() ? "Saved changes require restart."
-                : result.path("effective").isNull() ? "Unconfigured." : "";
+                : unconfigured ? "Unconfigured." : "";
         status.setText((dirty ? "Unsaved edits. " : "") + state);
         updateButtons();
     }
@@ -317,6 +320,10 @@ final class SettingsPage extends VBox {
         }
     }
 
+    private static boolean rankedChoice(String group) {
+        return group.equals("choose.ranked.lexical") || group.equals("choose.ranked.e5");
+    }
+
     private enum Kind { BOOLEAN, FILE, DIRECTORY, POSITIVE_INTEGER, PORT, DECIMAL, MAP }
 
     private record Spec(String key, String label, Kind kind, BigDecimal minimum, BigDecimal maximum,
@@ -336,8 +343,6 @@ final class SettingsPage extends VBox {
         private final Domain domain;
         private final Runnable changed;
         private final Map<Spec, javafx.scene.control.Control> controls = new LinkedHashMap<>();
-        private ObjectNode original = JSON.createObjectNode();
-        private boolean unconfigured;
         private boolean loading;
 
         DomainFields(Domain domain, Runnable changed) {
@@ -392,10 +397,8 @@ final class SettingsPage extends VBox {
         @Override
         public void load(JsonNode saved) {
             loading = true;
-            unconfigured = saved.isNull();
-            original = saved instanceof ObjectNode object ? object.deepCopy() : JSON.createObjectNode();
             controls.forEach((spec, control) -> {
-                JsonNode value = original.path(spec.key());
+                JsonNode value = saved.path(spec.key());
                 if (control instanceof CheckBox check) check.setSelected(value.asBoolean(false));
                 else if (control instanceof TextArea map) map.setText(value.isMissingNode() || value.isNull()
                         ? "" : value.toPrettyString());
@@ -407,7 +410,7 @@ final class SettingsPage extends VBox {
 
         @Override
         public JsonNode value() {
-            ObjectNode draft = original.deepCopy();
+            ObjectNode draft = JSON.createObjectNode();
             controls.forEach((spec, control) -> {
                 if (control instanceof CheckBox check) {
                     draft.put(spec.key(), check.isSelected());
@@ -416,7 +419,15 @@ final class SettingsPage extends VBox {
                 var field = (javafx.scene.control.TextInputControl) control;
                 String input = field.getText();
                 if (input.isBlank()) {
-                    if (draft.hasNonNull(spec.key())) draft.remove(spec.key());
+                    switch (spec.kind()) {
+                        case FILE, DIRECTORY -> draft.putNull(spec.key());
+                        case MAP -> draft.putObject(spec.key());
+                        case DECIMAL -> {
+                            if (!rankedChoice(domain.group())) throw missing(spec);
+                            draft.putNull(spec.key());
+                        }
+                        default -> throw missing(spec);
+                    }
                     return;
                 }
                 try {
@@ -424,9 +435,11 @@ final class SettingsPage extends VBox {
                         case FILE, DIRECTORY -> draft.put(spec.key(), input);
                         case POSITIVE_INTEGER, PORT -> {
                             int number = Integer.parseInt(input.strip());
-                            if (number < 1 || (spec.kind() == Kind.PORT && number > 65535)) {
-                                throw new IllegalArgumentException(spec.label()
-                                        + (spec.kind() == Kind.PORT ? " must be between 1 and 65535." : " must be positive."));
+                            if (spec.kind() == Kind.PORT && (number < 0 || number > 65535)) {
+                                throw new IllegalArgumentException(spec.label() + " must be between 0 and 65535.");
+                            }
+                            if (spec.kind() == Kind.POSITIVE_INTEGER && number < 1) {
+                                throw new IllegalArgumentException(spec.label() + " must be positive.");
                             }
                             draft.put(spec.key(), number);
                         }
@@ -452,11 +465,15 @@ final class SettingsPage extends VBox {
                     throw new IllegalArgumentException("Invalid value for " + spec.label() + ".", error);
                 }
             });
-            if (domain.group().startsWith("choose.ranked.")
+            if (rankedChoice(domain.group())
                     && draft.hasNonNull("minimum") != draft.hasNonNull("lead")) {
                 throw new IllegalArgumentException("Enter both the minimum score and lead, or leave both blank.");
             }
-            return unconfigured && draft.isEmpty() ? JSON.nullNode() : draft;
+            return draft;
+        }
+
+        private static IllegalArgumentException missing(Spec spec) {
+            return new IllegalArgumentException("Enter a value for " + spec.label() + ".");
         }
     }
 }
