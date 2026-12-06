@@ -169,10 +169,12 @@ public final class PlanDSettings {
         }
         Boolean enabled = requireBoolean(saved.get("enabled"), "enabled", problems);
         String modelDirectory = requireNullableNonblankString(saved.get("modelDirectory"), "modelDirectory", problems);
-        Integer threads = requireIntInRange(saved.get("threads"), "threads", 1, Integer.MAX_VALUE, problems);
+        requireIntInRange(saved.get("threads"), "threads", 1, Integer.MAX_VALUE, problems);
         if (Boolean.TRUE.equals(enabled)) {
             if (modelDirectory == null) {
-                problems.add("'modelDirectory' is required when 'enabled' is true");
+                if (saved.get("modelDirectory").isNull()) {
+                    problems.add("'modelDirectory' is required when 'enabled' is true");
+                }
             } else {
                 try {
                     Path dir = Path.of(modelDirectory);
@@ -194,9 +196,6 @@ public final class PlanDSettings {
                     problems.add("Invalid 'modelDirectory' path: " + e.getMessage());
                 }
             }
-        }
-        if (threads != null && threads < 1) {
-            problems.add("'threads' must be >= 1");
         }
         return problems.isEmpty() ? new Settings.Assessment(saved, problems) : invalid(problems);
     }

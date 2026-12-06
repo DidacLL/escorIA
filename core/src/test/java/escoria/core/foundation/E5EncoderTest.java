@@ -148,7 +148,7 @@ class E5EncoderTest {
                 && Files.isRegularFile(assets.resolve("tokenizer.json"));
     }
 
-    private static Path localE5AssetsDir() {
+    static Path localE5AssetsDir() {
         String localAppData = System.getenv("LOCALAPPDATA");
         if (localAppData == null || localAppData.isBlank()) {
             return null;

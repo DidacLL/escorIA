@@ -231,7 +231,7 @@ public final class QwenLocalGenerator implements AutoCloseable {
                 throw new IllegalStateException("Malformed /tokenize response: missing 'tokens' array");
             }
             int promptTokens = tokensNode.size();
-            if (promptTokens + maxTokens > config.contextSize()) {
+            if ((long) promptTokens + maxTokens > config.contextSize()) {
                 throw new IllegalArgumentException("Prompt (" + promptTokens + " tokens) + maxTokens ("
                         + maxTokens + ") exceeds contextSize (" + config.contextSize() + ")");
             }

@@ -3,6 +3,7 @@ package escoria.core.foundation;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import escoria.callable.RuntimeBindings;
+import escoria.callable.semantic.E5Role;
 import escoria.core.FoundationAccess;
 import escoria.core.Operations;
 import escoria.core.PlanDSettings;
@@ -13,15 +14,19 @@ import escoria.core.semantic.SemanticOperations;
 import escoria.core.text.QwenLocalGenerator;
 import escoria.core.text.TextOperations;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -86,5 +91,34 @@ class CoreFoundationTest {
             TextOperations.register(entry -> {}, bindings, settings, qwen);
             LearningOperations.register(entry -> {}, bindings, settings);
         }
+    }
+
+    @Test
+    @EnabledIf("escoria.core.foundation.E5EncoderTest#hasLocalE5Assets")
+    void coreRuntimeWithEnabledE5DoesNotStageNativeDllsInsideAppDataAndDeletesCleanly(@TempDir Path appData)
+            throws IOException {
+        Path assets = E5EncoderTest.localE5AssetsDir();
+        Files.writeString(appData.resolve("encoder-e5.json"), JSON.objectNode()
+                .put("enabled", true)
+                .put("modelDirectory", assets.toString())
+                .put("threads", 2)
+                .toString());
+
+        try (var runtime = FoundationAccess.newRuntime(appData, event -> {})) {
+            E5Encoder encoder = runtime.e5Encoder();
+            assertTrue(encoder.unavailabilityReason().isEmpty());
+            float[] vector = encoder.encode("Quan arriba el tren?", E5Role.QUERY);
+            assertEquals(384, vector.length);
+            assertFalse(Files.exists(appData.resolve("native-tokenizer")),
+                    "CoreRuntime must not stage native tokenizer DLLs inside applicationData");
+        }
+
+        assertFalse(Files.exists(appData.resolve("native-tokenizer")));
+        try (var walk = Files.walk(appData)) {
+            for (Path path : walk.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(path);
+            }
+        }
+        assertFalse(Files.exists(appData));
     }
 }

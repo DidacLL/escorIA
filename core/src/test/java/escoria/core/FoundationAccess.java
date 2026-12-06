@@ -65,6 +65,10 @@ public final class FoundationAccess {
             return runtime;
         }
 
+        public E5Encoder e5Encoder() {
+            return runtime.e5Encoder();
+        }
+
         @Override
         public void close() throws IOException {
             runtime.close();

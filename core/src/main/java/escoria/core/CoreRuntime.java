@@ -31,7 +31,7 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
         var directory = applicationData.toAbsolutePath().normalize();
         settings = new Settings(directory);
         PlanDSettings.register(settings);
-        e5Encoder = new E5Encoder(settings, directory.resolve("native-tokenizer"));
+        e5Encoder = new E5Encoder(settings);
         qwenGenerator = new QwenLocalGenerator(settings);
         try {
             trace = new ExecutionTrace(new ExecutionLog(directory), events);
@@ -67,6 +67,10 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
     @Override
     public OperationLookup operations() {
         return operations;
+    }
+
+    E5Encoder e5Encoder() {
+        return e5Encoder;
     }
 
     ObjectNode request(String method, ObjectNode params) throws IOException {

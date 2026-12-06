@@ -94,6 +94,15 @@ class PlanDSettingsTest {
                 JSON.objectNode().put("enabled", false).putNull("modelDirectory").put("threads", 0));
         assertInvalid(settings, PlanDSettings.ENCODER_E5,
                 JSON.objectNode().put("enabled", true).put("modelDirectory", tempDir.resolve("missing").toString()).put("threads", 2));
+        ObjectNode blankModelDirResult = FoundationAccess.saveSettings(settings,
+                JSON.objectNode().put("group", PlanDSettings.ENCODER_E5)
+                        .set("value", JSON.objectNode().put("enabled", true).put("modelDirectory", "   ").put("threads", 2)));
+        assertEquals(1, blankModelDirResult.path("problems").size(),
+                "Blank modelDirectory when enabled=true should emit only the type/blank validation message");
+        ObjectNode nullModelDirResult = FoundationAccess.saveSettings(settings,
+                JSON.objectNode().put("group", PlanDSettings.ENCODER_E5)
+                        .set("value", JSON.objectNode().put("enabled", true).putNull("modelDirectory").put("threads", 2)));
+        assertEquals(1, nullModelDirResult.path("problems").size());
 
         assertInvalid(settings, PlanDSettings.GENERATOR_QWEN,
                 qwenJson(false, null, null, -1, 4096, 4, 512));

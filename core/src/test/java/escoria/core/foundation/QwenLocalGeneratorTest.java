@@ -145,6 +145,15 @@ class QwenLocalGeneratorTest {
             assertThrows(IllegalArgumentException.class,
                     () -> generator.completeJson("sys", "huge prompt", TEXT_SCHEMA, 512));
         }
+
+        // Verify promptTokens + maxTokens does not overflow signed 32-bit int when contextSize == Integer.MAX_VALUE
+        Path overflowDir = Files.createTempDirectory(tempDir, "overflow-");
+        Settings maxCtxSettings = enabledQwenSettings(
+                overflowDir, 0, Integer.MAX_VALUE, Integer.MAX_VALUE, 5, 5, 5);
+        try (QwenLocalGenerator generator = new QwenLocalGenerator(maxCtxSettings, starter)) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> generator.completeJson("sys", "prompt", TEXT_SCHEMA, Integer.MAX_VALUE));
+        }
     }
 
     @Test
