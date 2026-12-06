@@ -4,7 +4,7 @@ Start each chat response with `AVE SCVRIA:`; omit it from repository content and
 
 ## Authority and purpose
 
-The engineer defines the product, authorizes work, accepts consequential design decisions and controls integration. Read [NORTHSTAR](NORTHSTAR.md), [PRODUCT](documentation/PRODUCT.md) and [STAGE-1](STAGE-1.md) to understand the purpose and delivery boundary. The accepted specifications govern implementation; the authorized assignment determines which part to deliver.
+The engineer defines the product, authorizes work, accepts consequential design decisions and final delivery. Read [NORTHSTAR](NORTHSTAR.md), [PRODUCT](documentation/PRODUCT.md) and [STAGE-1](STAGE-1.md) to understand the purpose and delivery boundary. The accepted specifications govern implementation; the authorized assignment determines which part to deliver.
 
 | Subject | Owning sources |
 |---|---|
@@ -40,7 +40,7 @@ The following guides describe responsibilities, not separate agents or mandatory
 
 - The engineer authorizes the objective. Direct work needs no Plan. A Plan has one branch and PR with its approved outcome, scope, milestones and acceptance. Use the current branch and PR, not the original brief revision, to recover active work. Keep the approved PR description fixed except for verified milestone completion and corrections to active references; changes to its agreed content require engineer agreement.
 - Perform work directly or delegate bounded contributions within the authorization when useful. Give contributors the necessary sources, revision, outcome and verification; isolate independent concurrent writes. Distinguish self-review from independent review.
-- Inspect actual changes and relevant checks. Preserve verified progress, check intervening changes and publish coherent related commits on the authorized branch, preparing them locally where practical. The engineer accepts and authorizes merges. CI changes require authorization.
+- Inspect actual changes and relevant checks. Preserve verified progress, check intervening changes and publish coherent related commits on the authorized branch, preparing them locally where practical. Integrate verified contributions into their authorized integration branch and advance dependent work within the approved objective. The engineer accepts final delivery and decides changes to scope or consequential design. CI changes require authorization.
 - GitHub PRs and issues locate work and status. Keep necessary temporary material in scoped `.agents/` folders; handoffs identify evidence and consequential limitations rather than repeating history. Remove consumed material when no longer needed for integration or recovery. Incorporate durable accepted knowledge in its owning source; link historical evidence at immutable revisions. Record reusable evidenced drift in `.agents/DRIFT.md`. Keep private conversation logs outside the repository.
 
 These instructions apply to every contributor regardless of provider or available plugin.
