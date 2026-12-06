@@ -2,6 +2,7 @@ package escoria.core;
 
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import escoria.callable.Operation;
 import escoria.callable.OperationCall;
 import escoria.callable.files.IdentifyLineEdits;
 import escoria.callable.files.TextEdits;
@@ -37,7 +38,7 @@ import java.util.Collection;
 import java.util.List;
 
 final class Families {
-    private record Signature<I, O>(Class<? extends OperationCall<I, O>> family,
+    record Signature<I, O>(Class<? extends OperationCall<I, O>> family,
                                    Class<I> inputType, Class<O> outputType) {}
 
     private static final List<Signature<?, ?>> SIGNATURES = List.of(
@@ -54,8 +55,27 @@ final class Families {
 
     private Families() {}
 
-    static ArrayNode describe(Collection<Operations.Entry<?, ?>> registrations) {
+    static Signature<?, ?> resolve(String name) {
+        return SIGNATURES.stream().filter(signature -> signature.family().getName().equals(name))
+                .findFirst().orElseThrow(() -> new IllegalArgumentException("Unknown Operation family: " + name));
+    }
+
+    static Signature<?, ?> forOperation(Operation<?, ?> operation) {
+        Signature<?, ?> memberOf = null;
+        for (var signature : SIGNATURES) {
+            if (signature.family().isInstance(operation)) {
+                if (memberOf != null) {
+                    throw new IllegalArgumentException("Operation implements multiple families: " + operation.getClass().getName());
+                }
+                memberOf = signature;
+            }
+        }
+        return memberOf;
+    }
+
+    static ArrayNode describe(Collection<Operations.Entry<?, ?>> registrations, Settings settings) {
         var result = JsonNodeFactory.instance.arrayNode();
+        var preferences = settings.preferencesForListing();
         for (var signature : SIGNATURES) {
             var family = result.addObject();
             family.put("family", signature.family().getName());
@@ -63,11 +83,11 @@ final class Families {
             family.put("outputType", signature.outputType().getName());
             var ids = family.putArray("availableIds");
             for (var entry : registrations) {
-                if (signature.family().isInstance(entry.operation())) {
+                if (entry.available() && signature.family().isInstance(entry.operation())) {
                     ids.add(entry.id());
                 }
             }
-            family.putNull("preferredId");
+            family.put("preferredId", preferences.path(signature.family().getName()).textValue());
         }
         return result;
     }

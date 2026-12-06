@@ -7,76 +7,136 @@ import escoria.callable.Operation;
 import escoria.callable.OperationLookup;
 import escoria.callable.RuntimeBindings;
 
+import java.io.IOException;
 import java.nio.file.Path;
-import java.util.logging.Logger;
+import java.util.function.Consumer;
 
 import static escoria.protocol.LocalProtocol.requireObject;
 import static escoria.protocol.LocalProtocol.requireText;
 
-final class CoreRuntime implements RuntimeBindings {
-    private static final Logger LOG = Logger.getLogger(CoreRuntime.class.getName());
-    private final Operations operations = new Operations(this);
+final class CoreRuntime implements RuntimeBindings, AutoCloseable {
+    private static final JsonNodeFactory JSON = JsonNodeFactory.instance;
+
+    private final Settings settings;
+    private final ExecutionTrace trace;
+    private final OwnerInteractions interactions;
+    private final Operations operations;
+    private final RoutineStore routines;
+
+    CoreRuntime(Path applicationData, Consumer<ObjectNode> events) throws IOException {
+        var directory = applicationData.toAbsolutePath().normalize();
+        settings = new Settings(directory);
+        trace = new ExecutionTrace(new ExecutionLog(directory), events);
+        interactions = new OwnerInteractions(trace);
+        operations = new Operations(this, settings, interactions);
+        try {
+            routines = new RoutineStore(directory, this);
+            try {
+                routines.loadInto(operations);
+            } catch (IOException | RuntimeException | Error failure) {
+                try {
+                    routines.close();
+                } catch (IOException closeFailure) {
+                    failure.addSuppressed(closeFailure);
+                }
+                throw failure;
+            }
+        } catch (IOException | RuntimeException | Error failure) {
+            trace.close();
+            throw failure;
+        }
+    }
 
     @Override
     public OperationLookup operations() {
         return operations;
     }
 
-    ObjectNode list() {
-        var result = JsonNodeFactory.instance.objectNode();
-        var available = result.putArray("operations");
+    ObjectNode request(String method, ObjectNode params) throws IOException {
+        return switch (method) {
+            case "operation.list" -> list();
+            case "execution.list" -> trace.list();
+            case "execution.inspect" -> trace.inspect(requireText(params, "executionId"));
+            case "interaction.pending" -> interactions.list();
+            case "interaction.reply" -> interactions.reply(params);
+            case "routine.list" -> routines.list();
+            case "routine.get" -> routines.get(params);
+            case "routine.save" -> routines.save(params);
+            case "settings.get" -> settings.get(params);
+            case "settings.save" -> settings.save(params);
+            default -> throw new IllegalArgumentException("Unknown method: " + method);
+        };
+    }
+
+    private ObjectNode list() {
+        var result = JSON.objectNode();
+        var registrations = result.putArray("operations");
         for (var entry : operations.entries()) {
-            available.addObject().put("operationId", entry.id()).put("name", entry.name())
+            var family = Families.forOperation(entry.operation());
+            var item = registrations.addObject().put("operationId", entry.id()).put("name", entry.name())
                     .put("description", entry.description()).put("inputType", entry.inputType().getName())
-                    .put("outputType", entry.outputType().getName()).putNull("family").put("available", true);
+                    .put("outputType", entry.outputType().getName()).put("available", entry.available())
+                    .put("family", family == null ? null : family.family().getName());
+            if (!entry.available()) item.put("reason", entry.unavailableReason());
         }
-        result.set("families", Families.describe(operations.entries()));
+        result.set("families", Families.describe(operations.entries(), settings));
         return result;
     }
 
-    CheckedWork<?> prepare(ObjectNode params) {
-        if (params.has("family") || params.has("implementationId")) {
-            throw new IllegalArgumentException("The initial repertoire has no installed family member");
+    final class Invocation {
+        private final ExecutionTrace.Execution execution;
+        private final CheckedWork<?> invoke;
+
+        Invocation(ExecutionTrace.Execution execution, CheckedWork<?> invoke) {
+            this.execution = execution;
+            this.invoke = invoke;
         }
-        var entry = operations.resolve(requireText(params, "operationId"));
-        var arguments = requireObject(params, "arguments");
-        var input = acquire(entry, arguments);
-        return () -> entry.call(input);
+
+        String executionId() {
+            return execution.id();
+        }
+
+        void run() {
+            trace.run(execution, invoke);
+        }
     }
 
-    private static Object acquire(Operations.Entry<?, ?> entry, ObjectNode arguments) {
-        if (entry.inputType() == Path.class) {
-            var input = Path.of(requireText(arguments, "input"));
-            if (!input.isAbsolute()) throw new IllegalArgumentException("Expected an absolute path for " + entry.id());
-            return input;
+    Invocation prepare(ObjectNode params) throws IOException {
+        Operations.Entry<?, ?> entry;
+        if (params.has("operationId") && !params.has("family") && !params.has("implementationId")) {
+            entry = operations.resolve(requireText(params, "operationId"));
+        } else if (params.has("family") && !params.has("operationId")) {
+            var family = Families.resolve(requireText(params, "family")).family();
+            String explicit = params.has("implementationId") ? requireText(params, "implementationId") : null;
+            entry = operations.select(family, explicit);
+        } else {
+            throw new IllegalArgumentException("Specify an operationId or a family with an optional implementationId");
         }
-        throw new IllegalArgumentException("No direct input conversion for " + entry.inputType().getName());
+
+        var input = DirectInput.acquire(entry.inputType(), requireObject(params, "arguments"));
+        if ("files.properties".equals(entry.id()) && !((Path) input).isAbsolute()) {
+            throw new IllegalArgumentException("Expected an absolute path for files.properties");
+        }
+        var execution = trace.reserve(entry.id(), entry.name());
+        return new Invocation(execution, () -> entry.call(input));
     }
 
     @Override
     public <I, O> O observe(Operation<I, O> operation, I input, CheckedWork<O> body) throws Exception {
-        String source = operation.getClass().getName();
-        recordObservation(() -> LOG.entering(source, "execute", input));
-        try {
-            O result = body.run();
-            recordObservation(() -> LOG.exiting(source, "execute", result));
-            return result;
-        } catch (Exception | Error failure) {
-            recordObservation(() -> LOG.throwing(source, "execute", failure));
-            throw failure;
-        }
+        var entry = operations.entryOf(operation);
+        String id = entry == null ? operation.getClass().getName() : entry.id();
+        String name = entry == null ? operation.getClass().getSimpleName() : entry.name();
+        return trace.observe(id, name, input, body);
     }
 
     @Override
     public void reportEffect(String description) {
-        recordObservation(() -> LOG.info(description));
+        trace.effect(description);
     }
 
-    private static void recordObservation(Runnable log) {
-        try {
-            log.run();
-        } catch (RuntimeException failure) {
-            System.err.println("Operation observation failed: " + failure);
-        }
+    @Override
+    public void close() throws IOException {
+        trace.close();
+        routines.close();
     }
 }
