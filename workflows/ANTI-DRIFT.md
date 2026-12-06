@@ -1,11 +1,7 @@
-# Anti-Drift — necessity and alignment
+# Anti-Drift — necessity and fidelity
 
-Audit the premise or result of an issue, Plan, PR, commit or specification under AGENTS.md. Read NORTHSTAR.md, applicable accepted decisions and .agents/DRIFT.md. Historical cases inform judgement; they do not prove a new defect.
+Assess an assignment, proposal or contribution under [AGENTS.md](../AGENTS.md). Establish the required product behaviour and authorized scope from accepted sources before assessing the proposed solution.
 
-Ask what established escorIA need each consequential obligation or mechanism serves, whether ordinary selected facilities suffice, and what burden it creates for one engineer. Assess the intended application and downstream consequences rather than technical sophistication or assignment compliance.
+For each consequential mechanism or obligation, determine what required behaviour it serves, whether it belongs in this contribution and whether ordinary selected facilities suffice. Feasibility and correctness do not establish necessity. Equally, simplification must preserve required functionality and useful engineering detail.
 
-Look for concrete needs inflated into universal obligations, solutions to removed requirements, prototype assumptions promoted into limits, unauthorized redesign, and feasibility mistaken for necessity. Equally check for useful functionality, technical decisions or evidence lost during simplification. Real algorithmic constraints, ordinary validation and demonstrated integration fixes are legitimate complexity.
-
-Challenge a suspected finding with the actual requirements, relevant code/design and evidence before reporting it. Do not invent future needs, forbid useful techniques by category or require extra justification documents. Do not reopen an accepted choice merely because an alternative is imaginable.
-
-Report the specific obligation, governing expectation, consequence and proportionate correction, distinguishing established drift from uncertainty. No material finding is a valid result. Return findings to the requester; do not change scope or create assignments unless separately authorized.
+Challenge suspected discrepancies against the governing sources and actual changes. Consult historical evidence only for a relevant question. Report material findings with the source, consequence and proportionate correction, distinguishing established problems from uncertainty. No material finding is a valid result. Review alone does not authorize edits or redesign.
