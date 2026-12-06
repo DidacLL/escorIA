@@ -513,7 +513,8 @@ class Tier1FeatureCoverageTest {
     @Test
     void t1RetLex04_routinePreferredLimitExceedsSize() throws Exception {
         try (var h = CoreHarness.start(tempDir)) {
-            String rid = h.saveFamilyRoutine("UseRetrievePreferred", RetrieveText.class, """
+            String rid = h.saveStandaloneRoutine(
+                    "UseRetrievePreferred", RetrievalRequest.class, RetrievedResult.class, """
                     return operations().preferred(RetrieveText.class).call(input);
                     """);
             h.restart();
@@ -1415,7 +1416,8 @@ class Tier1FeatureCoverageTest {
     @Test
     void t1ExtLit04_routinePreferredAcrossTwoParts() throws Exception {
         try (var h = CoreHarness.start(tempDir)) {
-            String rid = h.saveFamilyRoutine("UseExtractPreferred", ExtractEvidence.class, """
+            String rid = h.saveStandaloneRoutine(
+                    "UseExtractPreferred", EvidenceRequest.class, EvidenceResult.class, """
                     return operations().preferred(ExtractEvidence.class).call(input);
                     """);
             h.restart();
@@ -1767,7 +1769,8 @@ class Tier1FeatureCoverageTest {
     void t1RefQwn05_liveRoutinePreferredSoleMember() throws Exception {
         seedLocalQwenEnabled(tempDir);
         try (var h = CoreHarness.start(tempDir)) {
-            String rid = h.saveFamilyRoutine("UseReformulatePreferred", ReformulateText.class, """
+            String rid = h.saveStandaloneRoutine(
+                    "UseReformulatePreferred", ReformulationRequest.class, ReformulationResult.class, """
                     return operations().preferred(ReformulateText.class).call(input);
                     """);
             h.restart();
@@ -1953,8 +1956,10 @@ class Tier1FeatureCoverageTest {
                     new LabeledText("z", "zebra alpha"),
                     new LabeledText("a", "beta alpha"))));
             assertEquals(List.of("a", "z"), model.labels().stream().map(NbLabel::label).toList());
-            assertEquals(List.of("alpha", "beta"), List.copyOf(model.labels().get(0).termCounts().keySet()));
-            assertEquals(List.of("alpha", "zebra"), List.copyOf(model.labels().get(1).termCounts().keySet()));
+            assertEquals(1L, model.labels().get(0).documentCount());
+            assertEquals(Map.of("alpha", 1L, "beta", 1L), model.labels().get(0).termCounts());
+            assertEquals(1L, model.labels().get(1).documentCount());
+            assertEquals(Map.of("alpha", 1L, "zebra", 1L), model.labels().get(1).termCounts());
         }
     }
 
