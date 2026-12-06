@@ -27,7 +27,12 @@ Revise PAC2 as a progress report for its reporting period. Reconcile the existin
 | Discussion and conclusions | Interpret available evidence, including negative findings and limitations. Distinguish feasibility investigations from subsequent application evaluation. |
 | Planning and formal requirements | Update the forward schedule, verify citations, references, front matter, declarations and applicable impact-assessment criteria. |
 
-Reconcile P3CTeX, the shared TFG preamble and affected document-specific configurations using the current package reference. Verify compilation, references and rendered presentation of the affected documents.
+## Academic authoring reconciliation
+
+- Move the class declaration out of the shared `TFGPreamble.tex` into each standalone document, selecting its P3CTeX options for its actual purpose (PR for PACs, MEM for the memòria, appropriate options for supporting reports). Keep common TFG metadata and reusable definitions shared. Reconcile the existing `LoadPreamble` calls and document-specific configuration with the current [P3CTeX TFG examples](https://github.com/DidacLL/P3CTeX/tree/main/examples/UOCTemplates/TFGTemplate).
+- Establish the common TFG keywords and metadata, licence, front matter and bibliography according to the academic requirements in H's brief. Reconcile the current automatic inclusion of uncited references with the memòria's numbered citations and bibliography.
+- Use P3CTeX's glossary facilities and shared terminology. Check the existing GLS loading workarounds against the package version in use; the default no-index backend does not require external indexing.
+- Build and inspect all affected standalone documents. Ensure that each intended PDF is verified independently: the two existing `InformeDissenyEscorIA.tex` sources share an output basename in the current build arrangement. Check citations, cross-references, glossary, imported annex material and rendered presentation. Report any remaining build limitations.
 
 ## Acceptance
 
