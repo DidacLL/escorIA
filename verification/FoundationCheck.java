@@ -74,7 +74,9 @@ class FoundationCheck {
             Files.createDirectory(directory);
             completedCall(client, events, witness, file, "REGULAR_FILE");
             completedCall(client, events, witness, directory, "DIRECTORY");
-            completedCall(client, events, witness, fixture.resolve("missing.txt"), "MISSING");
+            Path missing = fixture.resolve("missing.txt");
+            check(Files.notExists(missing), "Missing-path test fixture must not exist");
+            completedCall(client, events, witness, missing, "MISSING");
         } finally {
             Files.deleteIfExists(file);
             Files.deleteIfExists(directory);

@@ -24,7 +24,7 @@ import static escoria.protocol.LocalProtocol.requireText;
 /** Loopback endpoint for core requests. The launcher owns the lifetime of the listener. */
 public final class CoreServer implements AutoCloseable {
     private static final Logger LOG = Logger.getLogger(CoreServer.class.getName());
-    private final CoreRuntime core;
+    private final CoreRuntime core = new CoreRuntime();
     private final ServerSocket listener;
     private final ConcurrentMap<Socket, Peer> clients = new ConcurrentHashMap<>();
 
@@ -50,11 +50,6 @@ public final class CoreServer implements AutoCloseable {
     }
 
     public CoreServer() throws IOException {
-        this(new CoreRuntime());
-    }
-
-    CoreServer(CoreRuntime core) throws IOException {
-        this.core = core;
         listener = new ServerSocket(0, 0, InetAddress.getLoopbackAddress());
     }
 
@@ -106,15 +101,13 @@ public final class CoreServer implements AutoCloseable {
                     var identity = JsonNodeFactory.instance.objectNode().put("executionId", UUID.randomUUID().toString());
                     // The submitted call still runs when the requesting frontend disconnects.
                     client.send(LocalProtocol.success(id, identity));
-                    Thread.startVirtualThread(() -> {
-                        try {
-                            call.run();
-                        } catch (Exception failure) {
-                            LOG.log(Level.FINE, "Invocation failed: " + identity.get("executionId"), failure);
-                        } finally {
-                            notifyClients(LocalProtocol.event("execution.changed", identity));
-                        }
-                    });
+                    try {
+                        call.run();
+                    } catch (Exception failure) {
+                        LOG.log(Level.FINE, "Invocation failed: " + identity.get("executionId"), failure);
+                    } finally {
+                        notifyClients(LocalProtocol.event("execution.changed", identity));
+                    }
                 }
                 default -> throw new IllegalArgumentException("Unknown method: " + request.get("method"));
             }

@@ -13,7 +13,7 @@ import java.util.logging.Logger;
 import static escoria.protocol.LocalProtocol.requireObject;
 import static escoria.protocol.LocalProtocol.requireText;
 
-class CoreRuntime implements RuntimeBindings {
+final class CoreRuntime implements RuntimeBindings {
     private static final Logger LOG = Logger.getLogger(CoreRuntime.class.getName());
     private final Operations operations = new Operations(this);
 
@@ -56,19 +56,27 @@ class CoreRuntime implements RuntimeBindings {
     @Override
     public <I, O> O observe(Operation<I, O> operation, I input, CheckedWork<O> body) throws Exception {
         String source = operation.getClass().getName();
-        LOG.entering(source, "execute", input);
+        recordObservation(() -> LOG.entering(source, "execute", input));
         try {
             O result = body.run();
-            LOG.exiting(source, "execute", result);
+            recordObservation(() -> LOG.exiting(source, "execute", result));
             return result;
-        } catch (Exception failure) {
-            LOG.throwing(source, "execute", failure);
+        } catch (Exception | Error failure) {
+            recordObservation(() -> LOG.throwing(source, "execute", failure));
             throw failure;
         }
     }
 
     @Override
     public void reportEffect(String description) {
-        LOG.info(description);
+        recordObservation(() -> LOG.info(description));
+    }
+
+    private static void recordObservation(Runnable log) {
+        try {
+            log.run();
+        } catch (RuntimeException failure) {
+            System.err.println("Operation observation failed: " + failure);
+        }
     }
 }
