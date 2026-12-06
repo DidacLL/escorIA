@@ -1,6 +1,6 @@
 # Plan I — Experimental evaluation
 
-[Development roadmap](https://github.com/DidacLL/escorIA/blob/6a8dfca463217c8052bd8bf9d617de9528236dfe/.agents/pm-peer/stage1/ROADMAP.md). Follow AGENTS.md and workflows/ORCHESTRATOR.md. This brief is bounded working material, not another specification. Incorporate durable conclusions in their owning sources and remove consumed material at closeout.
+[Development roadmap](https://github.com/DidacLL/escorIA/blob/stage-1/.agents/pm-peer/stage1/ROADMAP.md).
 
 ## Workstreams
 - Recover October inference evidence: locate original JSON/report.md/matrix.csv or equivalent records, establish which figures are actually supported and compare only like tasks/configurations. Record unavailable primary records rather than silently treating reported preliminary figures as audited.
