@@ -7,6 +7,8 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
@@ -33,7 +35,7 @@ class FoundationCheck {
             int port = Integer.parseInt(readWitness(witness));
             var events = new LinkedBlockingQueue<ObjectNode>();
             try (var client = new CoreClient(port, events::add)) {
-                verify(client, events, witness);
+                verify(client, events);
             }
         } finally {
             core.destroy();
@@ -44,7 +46,7 @@ class FoundationCheck {
         System.out.println("Verified files.properties through the dashboard client and core on loopback.");
     }
 
-    private static void verify(CoreClient client, BlockingQueue<ObjectNode> events, BufferedReader witness)
+    private static void verify(CoreClient client, BlockingQueue<ObjectNode> events)
             throws Exception {
         var list = client.request("operation.list", JSON.objectNode());
         var invalid = invoke(client, JSON.numberNode(7));
@@ -72,11 +74,11 @@ class FoundationCheck {
         try {
             Files.writeString(file, "A local file with non-ASCII text: àéí\n");
             Files.createDirectory(directory);
-            completedCall(client, events, witness, file, "REGULAR_FILE");
-            completedCall(client, events, witness, directory, "DIRECTORY");
+            completedCall(client, events, file, "REGULAR_FILE");
+            completedCall(client, events, directory, "DIRECTORY");
             Path missing = fixture.resolve("missing.txt");
             check(Files.notExists(missing), "Missing-path test fixture must not exist");
-            completedCall(client, events, witness, missing, "MISSING");
+            completedCall(client, events, missing, "MISSING");
         } finally {
             Files.deleteIfExists(file);
             Files.deleteIfExists(directory);
@@ -90,18 +92,40 @@ class FoundationCheck {
         return client.request("operation.invoke", params);
     }
 
-    private static void completedCall(CoreClient client, BlockingQueue<ObjectNode> events, BufferedReader witness,
+    private static void completedCall(CoreClient client, BlockingQueue<ObjectNode> events,
                                       Path path, String outcome) throws Exception {
         String id = invoke(client, JSON.textNode(path.toString())).get(10, SECONDS).required("executionId").textValue();
         UUID.fromString(id);
-        ObjectNode event = events.poll(10, SECONDS);
-        check(event != null && "execution.changed".equals(event.path("name").textValue())
-                        && id.equals(event.path("data").path("executionId").textValue()),
-                "Expected execution.changed for " + id + ", got " + event);
-        String observation = readWitness(witness);
-        check((outcome + " " + path).equals(observation), "Unexpected Java outcome: " + observation);
+        for (;;) {
+            ObjectNode event = events.poll(10, SECONDS);
+            check(event != null, "Timed out waiting for " + id);
+            if (!id.equals(event.path("data").path("executionId").textValue())) continue;
+            check("execution.changed".equals(event.path("name").textValue())
+                            && id.equals(event.path("data").path("executionId").textValue()),
+                    "Expected execution.changed for " + id + ", got " + event);
+            var inspection = client.request("execution.inspect", JSON.objectNode().put("executionId", id))
+                    .get(10, SECONDS);
+            var state = inspection.required("execution").required("state").asText();
+            if ("running".equals(state)) continue;
+            var observed = inspection.required("calls").get(0);
+            check(observed.required("input").asText().equals(path.toString()), "Unexpected Java input: " + observed);
+            if ("MISSING".equals(outcome)) {
+                check("failed".equals(state) && "java.nio.file.NoSuchFileException".equals(
+                        observed.required("exception").required("type").asText()), "Unexpected failure: " + observed);
+            } else {
+                var attributes = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                var result = observed.required("result");
+                check("returned".equals(state) && outcome.equals(result.required("kind").asText())
+                        && result.required("path").asText().equals(path.toString())
+                        && (attributes.isRegularFile() ? result.required("sizeBytes").longValue() == attributes.size()
+                                : result.required("sizeBytes").isNull())
+                        && result.required("creationTime").asText().equals(attributes.creationTime().toInstant().toString())
+                        && result.required("lastModified").asText().equals(attributes.lastModifiedTime().toInstant().toString())
+                        && result.required("lastAccess").isTextual(), "Unexpected Java outcome: " + result);
+            }
+            return;
+        }
     }
-
     private static String readWitness(BufferedReader witness) throws Exception {
         var next = new FutureTask<String>(witness::readLine);
         Thread.startVirtualThread(next);
