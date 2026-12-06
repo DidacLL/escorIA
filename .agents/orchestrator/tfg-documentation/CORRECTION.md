@@ -8,6 +8,8 @@ Establish the academic deliverables corresponding to the completed investigation
 - [Existing academic sources](https://github.com/DidacLL/escorIA/tree/12ffdaf3c6ce0cd8fe565ff81a8ec1c277e4b1e0/documentation/tex), including PAC0, PAC1, PAC2, the PAC2 annex sources, architecture and development reports, shared preamble and bibliography.
 - [Accepted design](https://github.com/DidacLL/escorIA/tree/5561d74537659bb94d6bbfbd4cd5253a244a7c93), [G's engineering documentation](https://github.com/DidacLL/escorIA/tree/526028c95b203d49ea7331483e341efb1325157f/documentation), `documentation/design/TECHNOLOGY.md`, `documentation/design/READINESS.md`, primary investigation records and `documentation/.agents/latex-expert/AI-ASSISTED-DEVELOPMENT.md`.
 
+- [Academic findings and source pointers](ACADEMIC-FINDINGS.md): concrete context recovered from the academic assessment and existing investigation. Use these findings to develop the contribution; verify claims against their primary sources.
+
 ## Contributions
 
 Develop the cumulative memòria from the research purpose, applicable university requirements, literature and the actual investigation. Recover the substantive academic and engineering material already available. Reconcile earlier academic commitments with the current research direction and scope together with the engineer. Preserve submitted versions. The memòria's structure follows the official template and the actual research.
@@ -38,4 +40,4 @@ Revise PAC2 as a progress report for its reporting period. Reconcile the existin
 
 The cumulative memòria, revised PAC2 and reconciled supporting material communicate the research and engineering work performed and satisfy the applicable current academic requirements. Substantive gaps, unverified claims and subsequent evidence needs are explicit. Verify against the original assessment and university materials. Preserve submitted versions and report verification limitations.
 
-Integrate the verified contribution into H. Close this assignment when its outcome is accepted; remove its consumed working brief when no longer needed.
+Integrate the verified contribution into H. Close this assignment when its outcome is accepted; remove its consumed working brief and findings when no longer needed.
