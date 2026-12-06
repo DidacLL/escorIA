@@ -20,6 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -32,6 +33,54 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CoreFoundationTest {
     private static final JsonNodeFactory JSON = JsonNodeFactory.instance;
+    private static final Set<String> EXPECTED_OPERATION_IDS = Set.of(
+            "files.properties",
+            "owner.ask",
+            "owner.choose",
+            "compare.exact",
+            "compare.edit",
+            "compare.tokens",
+            "compare.e5",
+            "represent.lexical",
+            "represent.e5",
+            "retrieve.lexical",
+            "retrieve.e5",
+            "rank.lexical",
+            "rank.e5",
+            "retrieve.prepared.lexical",
+            "retrieve.prepared.e5",
+            "choose.alias",
+            "choose.ranked.lexical",
+            "choose.ranked.e5",
+            "choose.criterion.qwen",
+            "judge.text-condition",
+            "judge.support.qwen",
+            "text.extract.regex",
+            "text.extract.literal",
+            "text.extract.qwen",
+            "text.summarize.extractive",
+            "text.summarize.qwen",
+            "text.reformulate.lines",
+            "text.reformulate.qwen",
+            "classify.examples.nearest",
+            "classify.examples.nb",
+            "classify.nb.fit",
+            "classify.nb.fitted",
+            "estimate.mean",
+            "estimate.median",
+            "estimate.mean.update",
+            "estimate.mean.prepared",
+            "match.keys",
+            "match.weighted",
+            "allocate.feasible.search");
+    private static final Set<String> PLAN_D_FAMILIES = Set.of(
+            "escoria.callable.learning.ClassifyExamples",
+            "escoria.callable.semantic.RankText",
+            "escoria.callable.semantic.RetrieveText",
+            "escoria.callable.semantic.ChooseText",
+            "escoria.callable.text.ExtractEvidence",
+            "escoria.callable.text.SummarizeText",
+            "escoria.callable.text.ReformulateText");
 
     @TempDir
     Path tempDir;
@@ -55,8 +104,12 @@ class CoreFoundationTest {
             ObjectNode listed = runtime.request("operation.list", JSON.objectNode());
             Set<String> opIds = listed.path("operations").findValuesAsText("operationId")
                     .stream().collect(Collectors.toSet());
-            assertTrue(opIds.containsAll(Set.of("files.properties", "owner.ask", "owner.choose")));
+            assertEquals(39, opIds.size());
+            assertEquals(EXPECTED_OPERATION_IDS, opIds);
             assertEquals(10, listed.path("families").size());
+            Set<String> familyNames = listed.path("families").findValuesAsText("family")
+                    .stream().collect(Collectors.toSet());
+            assertTrue(familyNames.containsAll(PLAN_D_FAMILIES));
             assertNotNull(runtime.bindings().operations());
         }
     }
@@ -84,12 +137,22 @@ class CoreFoundationTest {
                 public void reportEffect(String description) {}
             };
             Operations operations = FoundationAccess.newOperations(bindings, settings, e5, qwen);
-            assertEquals(3, FoundationAccess.entries(operations).size());
+            assertEquals(39, FoundationAccess.entries(operations).size());
+            Set<String> registeredIds = FoundationAccess.entries(operations).stream()
+                    .map(Operations.Entry::id)
+                    .collect(Collectors.toSet());
+            assertEquals(EXPECTED_OPERATION_IDS, registeredIds);
 
-            // Verify empty registrar seams compile and accept Consumer<Operations.Entry<?, ?>> cleanly
-            SemanticOperations.register(entry -> {}, bindings, settings, e5, qwen);
-            TextOperations.register(entry -> {}, bindings, settings, qwen);
-            LearningOperations.register(entry -> {}, bindings, settings);
+            // Verify domain registrar seams register their expected operation counts across packages
+            List<Operations.Entry<?, ?>> semanticEntries = new ArrayList<>();
+            List<Operations.Entry<?, ?>> textEntries = new ArrayList<>();
+            List<Operations.Entry<?, ?>> learningEntries = new ArrayList<>();
+            SemanticOperations.register(semanticEntries::add, bindings, settings, e5, qwen);
+            TextOperations.register(textEntries::add, bindings, settings, qwen);
+            LearningOperations.register(learningEntries::add, bindings, settings);
+            assertEquals(18, semanticEntries.size());
+            assertEquals(7, textEntries.size());
+            assertEquals(11, learningEntries.size());
         }
     }
 
