@@ -9,10 +9,10 @@ One engineer develops and maintains escorIA using independent AI sessions, poten
 | Responsibility | Purpose |
 |---|---|
 | PM peer | Product orientation and consequential decisions with the engineer |
-| Orchestrator | Coordinate, verify and reconcile an authorized Plan's integrated result |
+| Orchestrator | Coordinate the realization of an authorized Plan |
 | Worker | Realize a bounded contribution using accepted contracts and ordinary implementation choices |
 | Cohesion | Verify shared contracts and combined owner behaviour |
-| Anti-Drift | Assess alignment of proposed or completed work with actual product needs |
+| Anti-Drift | Assess necessity and fidelity within the authorized contribution |
 | Repository maintenance | Identify evidenced defects, regressions, maintainability issues and consumed working material |
 | LaTeX expert | Catalan academic writing and P3CTeX verification |
 
@@ -45,7 +45,7 @@ flowchart TB
 
 This view represents the information relationships during coordinated work. The engineer can also assign work directly. Git identifies the working revision and preserves the actual changes. GitHub provides shared status, assignments and access to the relevant evidence. A handoff locates the actual contribution, checks and consequential limitations. The engineer makes the acceptance and merge decision.
 
-A session reads the applicable accepted sources and retrieves further context when needed. escorIAdev exposes the seven project responsibilities as discoverable OpenAI skills. Each short entry point selects its repository guide at the working revision; the repository instructions remain usable without the plugin. This applies [progressive disclosure and concise skills](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra) and [skill construction](https://developers.openai.com/plugins/build/skills) to the project's context.
+A session reads the applicable accepted sources and retrieves further context when needed. The repository instructions are complete for any contributor. escorIAdev is an optional aid to adherence to those instructions; it is not part of the development method.
 
 ## Coordinated contribution
 
@@ -74,7 +74,7 @@ sequenceDiagram
     E->>G: Accept integration when satisfied
 ~~~
 
-This is a view of the [orchestrator responsibility](../workflows/ORCHESTRATOR.md). It is not a mandatory review sequence or number of sessions. Compatible independent contributions can proceed concurrently with isolated writes; dependent work consumes the necessary actual outputs. When the host does not support delegation, a session performs the work or review directly where practical. Verification distinguishes direct self-review from independent review.
+This is a view of the [orchestrator responsibility](../workflows/ORCHESTRATOR.md). It is not a mandatory review sequence or number of sessions. Compatible independent contributions can proceed concurrently with isolated writes; dependent work consumes the necessary actual outputs. A session performs work directly where practical and delegates only when useful. Verification distinguishes direct self-review from independent review.
 
 ## Capability-aware execution and continuity
 
@@ -86,4 +86,4 @@ The accepted specifications and actual revisions provide continuity between sess
 
 Cohesion evaluates combined behaviour and shared contracts. Anti-Drift assesses whether the proposed contribution serves established needs and whether its mechanisms are proportionate. Maintenance checks actual defects and regressions. Reviewers ground findings in the relevant accepted design and actual changes or evidence; consequential decisions remain with the engineer.
 
-The skills provide instructions. Available tools, permissions and execution environments determine the work a session can actually perform. The approach is intended to reduce repeated context and manual coordination. Its effectiveness requires evidence from development; no quantified productivity, cost, context-saving or model superiority claim follows from the collaboration arrangement itself.
+Available tools, permissions and execution environments determine the work a session can actually perform. The approach is intended to reduce repeated context and manual coordination. Its effectiveness requires evidence from development; no quantified productivity, cost, context-saving or model superiority claim follows from the collaboration arrangement itself.
