@@ -1,154 +1,27 @@
-% TODO(P3CTeX): Remove this workaround once GLS can be loaded via \LoadPreamble
-% without the cleveref/amsmath loading-order error in CI; move GLS back to \LoadPreamble.
 \PassOptionsToClass{GLS}{P3CTeX}
 \input{../TFGPreamble.tex}
 \LoadPreamble*[DIA,diagrams-config={unit=1cm,float=H}]{Informe}[Arquitectura del sistema escorIA]
 \PECTeXcover{text-title={Arquitectura del sistema escorIA}}
-\renewcommand{\pxDEFnoplagi}[1]{%
-  Decisions i relacions funcionals del sistema escorIA.
-}
+\renewcommand{\pxDEFnoplagi}[1]{Decisions i relacions funcionals del sistema escorIA.}
 
-
-\pxTerm[plural={Operations}]{operacio}{Operation}
-  {Funcionalitat executable exposada per escorIA. Cada Operation
-   determina quines entrades necessita i el significat dels seus
-   resultats}
-\pxTerm[plural={Routines}]{rutina}{Routine}
-  {Operation que compon altres Operations amb codi ordinari del
-   llenguatge amfitrió. La seva classe s'importa a escorIA}
-\pxTerm{nucli}{Resident Core}
-  {Procés que executa Operations i accedeix a la informació conservada.
-   Pot continuar treballant amb el Frontend tancat}
-\pxTerm{frontend}{Frontend}
-  {Procés que presenta funcionalitat i estat, transmet peticions,
-   edicions i respostes del propietari, i presenta els resultats
-   i interaccions del Core}
-\pxTerm{companion}{Companion}
-  {Experiència d'ús quotidià que presenta la funcionalitat
-   escollida i en comunica els resultats}
-\pxTerm{dashboard}{Dashboard}
-  {Interfície per descobrir, executar i inspeccionar Operations, i
-   escriure, desar, reobrir i editar el codi de les Routines}
+\pxTerm[plural={Operations}]{operacio}{Operation}{Funcionalitat executable exposada per escorIA amb entrades i resultats de significat definit}
+\pxTerm[plural={Routines}]{rutina}{Routine}{Operation que compon altres Operations amb codi Java ordinari}
+\pxTerm{nucli}{Resident Core}{Procés responsable de l'execució de funcionalitat independent de la interfície}
+\pxTerm{frontend}{Frontend}{Procés que presenta funcionalitat i informació i trasllada les interaccions entre el propietari i el nucli}
+\pxTerm{companion}{Companion}{Experiència d'assistència quotidiana amb funcionalitats seleccionades}
+\pxTerm{dashboard}{Dashboard}{Interfície avançada d'ús, autoria, configuració i inspecció}
 \pxAcronym{ipc}{IPC}{comunicació entre processos}
+\pxAcronym{llm}{LLM}{large language model}
 \pxAcronym{cpu}{CPU}{unitat central de processament}
 \pxAcronym{gpu}{GPU}{unitat de processament gràfic}
-\pxAcronym{llm}{LLM}{model de llenguatge de gran escala}
-
-\newtcolorbox{FitxaEscoria}{%
-  enhanced, frame hidden, colback=white, coltext=black,
-  borderline west={.9pt}{0pt}{primaryColor!50},
-  boxsep=0pt,left=3.5mm,right=3mm,top=2.7mm,bottom=2.7mm,
-  before skip=.95\baselineskip,after skip=.95\baselineskip,
-}
-\NewDocumentCommand{\TitolFitxa}{m m}{%
-  \noindent{\color{primaryColor}\bfseries #1}\hfill{\footnotesize #2}\par
-  \smallskip
-}
-\NewDocumentCommand{\CampFitxa}{m +m}{%
-  \par\addvspace{.4\baselineskip}%
-  \noindent\hangindent=27mm\hangafter=1
-  \makebox[27mm][l]{\footnotesize\bfseries #1}#2\par
-}
-\NewDocumentCommand{\DecisioEscoria}{m m m +m +m +m}{%
-  \begin{FitxaEscoria}
-    \subsection[#2]{\TitolFitxa{#3}{#2}}\label{#1}%
-    %
-    \CampFitxa{Decisió}{#4}%
-    \CampFitxa{Justificació}{#5}%
-    \CampFitxa{Conseqüència}{#6}%
-  \end{FitxaEscoria}%
-}
-\NewDocumentCommand{\VerificacioEscoria}{m m +m +m}{%
-  \begin{FitxaEscoria}
-    \subsection[#1]{\TitolFitxa{#1}{#2}}%
-    \CampFitxa{Procediment}{#3}%
-    \CampFitxa{Evidència}{#4}%
-  \end{FitxaEscoria}%
-}
-
-\pxTABsetup{preset=p3c-data,paragraphcoltype=p,align=l,
-  width={\dimexpr\linewidth-4\tabcolsep\relax},float=H}
 
 \begin{document}
-
 \section{Objecte i abast}
+Aquest informe desenvolupa les relacions arquitectòniques i les principals decisions de realització que permeten a escorIA ser una aplicació personal experimental, extensible i governada pel propietari. El problema d'enginyeria és obtenir una base que permeti incorporar i compondre funcionalitats molt diferents, aprofitar-les en l'ús quotidià i examinar-ne el comportament sobre els recursos locals. Una funcionalitat pot ser completament convencional, pot aportar una computació especialitzada o pot combinar aquestes contribucions.
 
-escorIA és una aplicació personal de codi obert que s'executa a
-l'ordinador del propietari. El propietari pot utilitzar funcionalitat
-seleccionada al Companion i construir-la i examinar-la al Dashboard.
-El mateix sistema conserva informació i pot continuar treballant
-entre interaccions.
+L'arquitectura ha de permetre investigar els efectes de substituir una tècnica, modificar una composició i reaprofitar informació o feina prèvia sense que aquestes variacions impliquin redefinir l'aplicació. Ha de facilitar també el desenvolupament de l'experiència quotidiana del Companion a partir d'una base funcional real. Aquest informe descriu el disseny consolidat de l'etapa inicial a l'1 de desembre de 2026, amb les seves relacions amb el producte complet.
 
-L'arquitectura permet combinar eines existents, programari ordinari,
-informació pertinent i tècniques de còmput específiques. Recuperar
-la informació necessària, acotar les alternatives o preparar un
-resultat amb antelació redueix la feina que cal fer en el moment
-d'utilitzar-lo. El disseny s'adreça a ordinadors d'ús general,
-inclosos equips amb recursos limitats. Una instal·lació completa
-pot funcionar sense cap \gls{llm}.
-
-\section{Model funcional de l'aplicació}
-\label{sec:funcional}
-
-\subsection{Accés i resultats al Companion}
-\label{sec:companion}
-
-El \gls{companion} presenta un conjunt seleccionat d'accions. El
-propietari pot triar una acció incorporada o una Routine accessible
-en aquesta vista. Un control pot aportar el fitxer o la selecció
-amb què s'està treballant.
-
-En una petició per text o veu, la interpretació que cal per obtenir
-una petició executable és una funció diferent de la possible
-expressió conversacional del resultat. Amb un control vinculat a
-una acció, la tria ja identifica la funcionalitat que s'ha
-d'executar. El contracte de la funcionalitat determina quin
-resultat rep qui l'ha cridada. Un efecte sobre l'ordinador es pot
-produir directament. La informació, una proposta, una tria o una
-pregunta es presenten de la manera que correspongui a cadascuna.
-
-\subsection{Autoria, configuració i inspecció}
-
-El \gls{dashboard} dona accés directe a les Operations disponibles
-i permet executar-les, incloses les Routines. El propietari hi pot
-escriure, desar, reobrir i modificar el codi d'una Routine.
-Pot comprovar quins valors rep i produeix cada crida,
-quins efectes té i quines mesures s'han obtingut durant l'execució.
-Les Routines que es fan accessibles al Companion es poden triar
-com a accions. També es poden cridar des d'altres Routines.
-
-El propietari governa la funcionalitat que s'executa, els recursos
-que fa servir i la informació que reutilitza. Pot triar una
-implementació computacional disponible o expressar una preferència
-perquè escorIA la seleccioni. Pot consultar i modificar informació
-que la funcionalitat torna a utilitzar, com una associació, una
-correcció o una preferència.
-
-\subsection{Continuïtat i interacció quan la feina ho requereix}
-
-El funcionament ordinari és autònom. Quan es tanca el Frontend,
-el Core pot continuar la feina en curs. Un resultat preparat en
-una execució es pot conservar perquè una altra el pugui utilitzar.
-
-La funcionalitat pot demanar una dada al propietari quan la necessita.
-La petició s'origina en aquella funcionalitat i la resposta hi torna.
-Les consultes inicials poden establir informació reutilitzable.
-Quan una execució posterior pot recuperar la dada pertinent, pot
-continuar sense tornar-la a demanar.
-
-\section{Vista estructural}
-\label{sec:estructura}
-
-\subsection{Frontera de l'aplicació i responsabilitats}
-
-El \gls{nucli} executa la funcionalitat i accedeix a la informació
-conservada. El \gls{frontend} la posa a disposició del propietari,
-presenta l'estat i els resultats, i transmet peticions, edicions i
-respostes. L'intercanvi amb el Core és local i bidireccional, per
-\gls{ipc}. El Companion i el Dashboard són dues vistes d'escorIA
-amb accés al mateix Core. Aquesta separació de responsabilitats
-admet diferents desplegaments dels processos de Frontend.
-
+\section{Frontera del sistema i responsabilitats}
 \begin{pxDiagram}[
   caption={Frontera d'escorIA. Les vistes del Frontend intercanvien informació amb el Resident Core. Les Operations s'executen al Core i poden utilitzar els recursos que requereix cada funció.},
   label=fig:sistema,framed=false]
@@ -190,82 +63,117 @@ admet diferents desplegaments dels processos de Frontend.
   \draw[<->,>=Stealth] ([xshift=-3mm]ops.south east)
     -- ++(0,-.95) -| (compute.north);
 \end{pxDiagram}
+La figura~\ref{fig:sistema} distingeix l'aplicació dels recursos que utilitza. El \gls{nucli} és responsable de l'execució de les Operations i Routines i de la informació necessària per presentar-ne l'estat i els resultats. Les interfícies accedeixen al nucli mitjançant comunicació local entre processos (\gls{ipc}). El \gls{companion} i el \gls{dashboard} són dues superfícies d'ús d'escorIA; el diagrama no obliga a duplicar el catàleg ni a mantenir la mateixa presentació en totes dues.
 
-Una Operation pot exposar una funció del sistema operatiu o
-utilitzar-la com a part d'una feina més àmplia. Per fer-la pot
-accedir a fitxers o informació conservada, fer servir programes,
-scripts o una implementació computacional. Les Operations comunes
-mantenen la mateixa semàntica als sistemes operatius admesos.
-Una Operation concreta pot exposar una funció específica d'una
-plataforma.
+El sistema operatiu, els fitxers, els programes instal·lats, les biblioteques i els models són recursos als quals accedeixen les Operations segons la seva finalitat. Per exemple, obrir un fitxer és funcionalitat que es pot exposar directament, i també es pot fer servir com a constituent d'una Routine. La representació de text és una computació que pot proporcionar un resultat reutilitzable sense haver d'assumir la responsabilitat de mantenir totes les fonts de l'usuari.
 
-\subsection{Cicle de vida del Core i connexió del Frontend}
-
-Tancar el Frontend permet que la feina del Core continuï. Si el
-Core continua actiu, un Frontend s'hi pot tornar a connectar.
-Si està aturat, el Frontend en pot oferir l'arrencada. La
-reconnexió dona accés al procés que s'ha mantingut actiu.
+Aquesta separació permet emprar tècniques diferents sense vincular la base de l'aplicació a la manera com una biblioteca tracta les seves dades internes o com un motor executa la inferència. Les dependències específiques de Windows pertanyen a les implementacions que les necessiten. El disseny comú no pressuposa un mecanisme universal per a totes les capacitats del sistema operatiu.
 
 \section{Model de la funcionalitat executable}
-\label{sec:model}
+\subsection{Operations, Routines i famílies}
+Una \gls{operacio} representa una funcionalitat que es pot cridar. Pot fer una acció elemental, una transformació de dades o una computació completa. El significat dels seus arguments i resultats es defineix segons la contribució. Una \gls{rutina} és una Operation que implementa el seu comportament amb codi que invoca altres Operations. És important que es pugui utilitzar de la mateixa manera que una Operation incorporada amb el programari.
 
-\subsection{Operation i Routine}
+\begin{pxDiagram}[caption={Model de crida i relació entre Operations, Routines i famílies},label=fig:arq-classes,framed=false]
+\begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,rounded corners=2pt,align=center,font=\small,text width=34mm,inner sep=5pt}]
+\node (call) at (0,3) {OperationCall\\ $I,O$};
+\node (op) at (-3,1.3) {Operation\\ $I,O$};
+\node (fam) at (3,1.3) {Contracte de família};
+\node (routine) at (-3,-.6) {Routine\\ $I,O$};
+\node (builtin) at (1,-.6) {Implementació\\ incorporada};
+\end{scope}
+\draw[->,>=Stealth] (op)--node[left,font=\footnotesize]{implementa}(call);
+\draw[->,>=Stealth] (fam)--(call);
+\draw[->,>=Stealth] (routine)--node[left,font=\footnotesize]{especialitza}(op);
+\draw[->,>=Stealth] (builtin)--(op);
+\draw[dashed,->,>=Stealth] (builtin)--(fam);
+\draw[dashed,->,>=Stealth] (routine.east) -- ++(.25,0) |- (fam.west);
+\draw[->,>=Stealth] (routine.west) -- ++(-.65,0) |- (op.west);
+\end{pxDiagram}
 
-Una \gls{operacio} és funcionalitat executable que escorIA posa
-a disposició del propietari i del codi que la necessita.
-Cada Operation determina les entrades aplicables i el
-significat dels resultats o efectes que produeix. Les
-Operations incorporades es distribueixen amb l'aplicació.
+A la figura~\ref{fig:arq-classes}, les línies discontínues representen la possibilitat d'implementar un contracte de família quan el significat de la funcionalitat és compatible. La composició de la Routine és una relació de crida, no una relació d'herència entre totes les Operations que utilitza. Els tipus són valors Java ordinaris.
 
-Una \gls{rutina} és una Operation que compon Operations, incloses
-altres Routines. El propietari n'escriu i edita el codi al
-Dashboard. Es tracta de codi ordinari del llenguatge amfitrió.
-La classe de la Routine s'importa a escorIA. Un cop instal·lada,
-la Routine queda disponible al costat de les Operations
-incorporades. Es pot cridar directament o des del codi d'una
-altra Routine.
+L'API comuna es basa en la interfície \texttt{OperationCall<I,O>} i les classes \texttt{Operation<I,O>} i \texttt{Routine<I,O>}. Les famílies expressen contractes concrets: per exemple, \texttt{ChooseText} defineix una crida amb \texttt{SelectionRequest} i \texttt{ChoiceResult}. L'ús de tipus compatibles no implica que qualsevol tècnica que rep text i retorna un valor sigui una implementació de la mateixa família. El contracte expressa el significat del resultat, mentre que la qualitat de cada implementació es determina amb l'avaluació.
 
-El codi de la Routine empra les crides, les variables, els
-condicionals i les iteracions del llenguatge amfitrió per
-decidir quines Operations necessita i com en fa servir els
-resultats.
+El catàleg de funcionalitat conté les instàncies disponibles, les seves identitats, els tipus i la informació necessària per descobrir-les. Les implementacions incorporades es desenvolupen i registren mitjançant codi ordinari de l'aplicació. El propietari pot seleccionar una implementació concreta o utilitzar la preferència d'una família. Si no és possible resoldre una referència amb el contracte corresponent, s'ha d'informar de la condició real. El codi d'una Routine pot establir les seves pròpies alternatives i condicions segons el comportament que vol realitzar.
 
-\subsection{Crides i ús dels resultats}
+\subsection{Autoria i instal·lació de Routines}
+El propietari escriu el cos del mètode d'execució en Java. L'aplicació proporciona la declaració de classe, les importacions, el constructor i la signatura necessària. Un cos senzill, que reutilitza una contribució de selecció per àlies, pot ser:
+\begin{verbatim}
+return operations()
+    .require("choose.alias", ChooseText.class)
+    .call(input);
+\end{verbatim}
+És un exemple del contracte de disseny, no una Routine addicional que s'hagi decidit distribuir.
 
-Una crida executa l'Operation escollida amb les entrades aplicables.
-El propietari la pot cridar directament i una Routine la pot cridar
-des del seu codi. A la taula~\ref{tab:funcional} es distingeix què
-pertoca al codi de la Routine i què estableix l'Operation cridada.
+Un cos de més complexitat pot mantenir valors en variables, obtenir informació, fer càlculs i utilitzar altres crides segons les condicions que estableix el seu codi. Això permet aprofitar el llenguatge existent en lloc de crear un mecanisme propi per representar i executar totes aquestes possibilitats.
 
-\pxTable[caption={Relacions en una crida des d'una Routine},
-  label=tab:funcional]
-  {Relació, Responsabilitat}
-  {Selecció i entrades de la crida, {El codi de la Routine determina
-    quina Operation crida i quins valors li aporta d'acord amb el seu
-    contracte.}}
-  {Execució i resultat, {L'Operation cridada fa la feina que exposa
-    i determina el significat dels seus resultats.}}
-  {Ús del resultat, {El codi de la Routine decideix com continua i
-    pot passar el valor obtingut a una altra Operation.}}
+La definició desada conserva el cos editable, els tipus o la família, el nom i la identitat de la Routine. A l'inici del nucli es genera el codi font complet, es compila amb el compilador del runtime instal·lat, i es carrega la classe amb accés a l'API i les dependències del nucli. El codi es pot desar encara que no sigui compilable; una definició invàlida no es registra com a Operation disponible, i la resta de funcionalitat pot continuar essent accessible. Els diagnòstics del compilador es relacionen amb el cos que ha escrit el propietari. Un reinici del nucli aplica les edicions desades.
 
-El codi ha de poder accedir a les Operations i utilitzar-ne els
-resultats. El llenguatge amfitrió i les formes d'accés, de pas de
-valors i de càrrega corresponen a la implementació. Els canvis
-desats es poden aplicar després d'una recàrrega o d'un reinici.
+La compilació i la càrrega dinàmica són motius determinants de l'elecció de Java amb HotSpot. S'han d'emprar les mateixes definicions de l'API durant la compilació i l'execució. Una compilació tancada que no admet la incorporació de noves classes no satisfà directament aquesta necessitat. El runtime distribuït ha d'incloure el compilador, i les classes generades han de poder residir en la ubicació de dades del propietari.
 
-\section{Vista d'execució}
-\label{sec:execucio}
+\section{Composició i variants de computació}
+\subsection{Separació entre tècnica, contribució i comportament}
+Una Routine pot preparar les entrades i utilitzar el resultat de cada crida segons la seva finalitat. La figura~\ref{fig:seleccio} mostra una relació funcional comuna en què el programari obté alternatives, una computació en selecciona una i el codi utilitza el resultat.
+\begin{pxDiagram}[
+  caption={Exemple de composició. El codi de la Routine utilitza les opcions obtingudes i el criteri per cridar una Operation de selecció.},
+  label=fig:seleccio,framed=false]
+  \begin{scope}[every node/.append style={draw=primaryColor!70,
+    fill=primaryColor!4,align=center,inner sep=5pt,font=\small}]
+    \node[text width=32mm] (prepare) at (-4.53,0) {Obtenir opcions};
+    \node[text width=30mm] (select) at (0,0) {Seleccionar};
+    \node[text width=26mm] (use) at (4.43,0) {Ús del resultat};
+    \node[text width=23mm] (criterion) at (0,1.72) {Criteri};
+  \end{scope}
+  \draw[->,>=Stealth] (prepare.east) -- node[above=2mm,font=\footnotesize]
+    {opcions} (select.west);
+  \draw[->,>=Stealth] (criterion.south) -- (select.north);
+  \draw[->,>=Stealth] (select.east) -- node[above=2mm,font=\footnotesize]
+    {resultat} (use.west);
+\end{pxDiagram}
+La contribució de selecció es pot realitzar amb una associació coneguda, una tècnica lèxica o una representació semàntica. La preparació dels candidats pot utilitzar una cerca, regles sobre les propietats dels elements o informació conservada. Canviar la tècnica de selecció i canviar el problema que se li proporciona són dues variacions diferents que el disseny permet examinar.
 
-\subsection{Acció seleccionada amb context}
+Aquesta mateixa relació s'estén a computacions que no produeixen una tria. Una Routine pot utilitzar una extracció per obtenir valors que després processa amb aritmètica, una mesura de relació per construir pesos d'un aparellament, una representació per preparar una recuperació o un conjunt d'exemples per ajustar un classificador. No cal que tots els constituents siguin implementacions d'una mateixa família ni que la seqüència de crides tingui una granularitat fixa.
 
-La figura~\ref{fig:crida} segueix una acció que el propietari
-tria des del Companion, amb el fitxer o la selecció que aporta
-el control si l'acció ho admet. El Frontend demana al Core que
-executi la funcionalitat identificada amb les entrades aplicables.
-Si la sortida s'ha de presentar, el Frontend la rep i la mostra.
-Quan l'acció produeix un efecte directe, aquest efecte és el
-resultat de la feina encara que no calgui mostrar cap text.
+\subsection{Recursos computacionals}
+Les Operations s'organitzen en dominis amb contractes i dependències particulars: fitxers i documents; ordinador i propietari; selecció semàntica; transformació textual; aprenentatge i càlcul estructural; reconeixement. Aquesta divisió permet desenvolupar els coneixements específics de cada domini sense convertir-los en funcionalitats independents del model de crida.
 
+Una implementació que utilitza un codificador semàntic pot compartir-lo amb altres computacions compatibles. La utilització de la CPU o d'una GPU depèn dels recursos i de l'artefacte seleccionat. La disponibilitat d'un motor generatiu no és necessària perquè funcionin les altres Operations. Els models, el seu cost, la càrrega nativa i les polítiques d'execució són problemes de les implementacions concretes. El nucli ha d'oferir execució i inspecció independentment que una contribució faci servir un model o un algorisme convencional.
+
+\section{Mòduls de la realització tècnica}
+La selecció de Java 25 i JavaFX permet realitzar les parts del sistema amb un entorn de programació comú i integrar biblioteques de propòsit concret. L'estructura del projecte es distribueix en quatre mòduls Maven. No són quatre serveis ni requereixen una connexió de xarxa entre cadascun.
+
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-18pt\relax,caption={Responsabilitats dels mòduls de la realització},label=tab:arq-moduls]
+ {Mòdul,Responsabilitat}
+ {{\texttt{callable-api}},{Contractes Java de crida, classes base, famílies i tipus públics dels dominis. Utilitzat pel nucli i les Routines compilades.}}
+ {{\texttt{local-protocol}},{Intercanvi de missatges locals, serialització i lectura/escriptura. Compartit pel nucli i el Dashboard.}}
+ {{\texttt{core}},{Execució resident, registre i resolució de funcionalitat, autoria i càrrega, configuració, interaccions, observació i implementacions dels dominis.}}
+ {{\texttt{dashboard}},{Interfície JavaFX, connexió amb el nucli, descoberta, invocació, edició, configuració, respostes i inspecció.}}
+
+\begin{pxDiagram}[caption={Dependències principals dels mòduls Maven i de les classes de Routine},label=fig:arq-moduls,framed=false]
+\begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,align=center,font=\small,text width=32mm,inner sep=5pt}]
+\node (api) at (-3,2) {\texttt{callable-api}};
+\node (proto) at (3,2) {\texttt{local-protocol}};
+\node (core) at (-3,0) {\texttt{core}};
+\node (dash) at (3,0) {\texttt{dashboard}};
+\node (routine) at (-3,-2) {Classe Routine carregada};
+\end{scope}
+\draw[->,>=Stealth] (core)--(api);
+\draw[->,>=Stealth] (core)--(proto);
+\draw[->,>=Stealth] (dash)--(proto);
+\draw[->,>=Stealth] (routine.west) -- ++(-.6,0) |- (api.west);
+\draw[dashed,->,>=Stealth] (core)--node[right,font=\footnotesize]{carrega}(routine);
+\draw[<->,>=Stealth] (core)--node[above,font=\footnotesize]{IPC local}(dash);
+\end{pxDiagram}
+
+La figura~\ref{fig:arq-moduls} diferencia les dependències de construcció i càrrega de classes de la comunicació efectiva entre els processos. El Dashboard no necessita les implementacions computacionals del nucli per presentar la seva funcionalitat. El nucli és el responsable de resoldre i executar la referència concreta; una Routine utilitza el valor Java retornat per la crida. Les necessitats de conversió i de presentació de la interfície no defineixen les representacions que utilitzen internament les computacions.
+
+\section{Cicle de vida, invocació i interaccions}
+\subsection{Connexió local i execució}
+El nucli i el Dashboard s'executen en processos JVM independents. La connexió local es realitza mitjançant TCP al bucle local i missatges JSON. El nucli disposa d'una exclusió de procés amb bloqueig de fitxer i publica la informació necessària per connectar-s'hi a la ubicació de dades de l'aplicació. Quan s'inicia el Dashboard pot connectar-se al nucli existent o iniciar-lo quan no està disponible. La connexió es pot interrompre sense cancel·lar automàticament la feina que s'havia iniciat.
+
+Les peticions tenen identificadors de correlació en la connexió. L'execució d'una funcionalitat té una identitat pròpia que permet consultar-ne els resultats independentment de la connexió que l'ha iniciada. L'adquisició d'arguments i el treball executat pel nucli no bloquegen el fil d'interacció de JavaFX ni el lector de missatges. Les crides Java niades són crides ordinàries en el procés del nucli. Els mecanismes de concurrència permeten que feines independents continuïn progressant.
+
+\subsection{Ús quotidià de la funcionalitat}
 \begin{figure}[H]
   \centering
   \begin{sequencediagram}
@@ -281,24 +189,11 @@ resultat de la feina encara que no calgui mostrar cap text.
     El Core executa l'Operation amb les entrades aplicables.}
   \label{fig:crida}
 \end{figure}
+La figura~\ref{fig:crida} mostra una acció seleccionada des del Companion. La interfície presenta la funcionalitat i recull el context que es troba disponible; el nucli executa la crida amb les entrades aplicables. La resposta pot ser informació, un efecte comunicat per l'Operation, una proposta o una petició. La interacció no s'ha d'identificar necessàriament amb text generat. El mateix comportament pot ser accessible mitjançant diferents controls o des d'una altra Routine.
 
-\subsection{Treball previ i reutilització de resultats}
-\label{sec:treball-previ}
+El Companion es desenvoluparà a la segona etapa. La funcionalitat que s'ha de construir en l'etapa inicial permetrà investigar quines composicions i formes de presentació són útils. La selecció de JavaFX considera també les capacitats de finestra transparent i comportament topmost configurable, però la seva realització visual concreta queda fora d'aquesta etapa.
 
-Una execució del Core pot conservar un resultat mentre el
-Frontend és tancat. Una Operation posterior el pot recuperar.
-Separar el moment de preparar un resultat del moment
-d'utilitzar-lo pot reduir l'espera del propietari i permetre
-dedicar més temps a millorar aquest resultat.
-
-La \figurename~\ref{fig:reutilitzacio} mostra una dada que
-roman disponible entre dues execucions. La informació
-conservada és informació ordinària de l'aplicació o del
-propietari i pot consistir en un fitxer. Les Operations
-productora i consumidora utilitzen una representació adequada
-al seu treball. El consumidor pot recuperar la dada sense
-reconstruir una conversa o un còmput anterior.
-
+\subsection{Preparació i reutilització de resultats}
 \begin{pxDiagram}[caption={Dues execucions en moments diferents. El resultat de la primera es conserva per a una Operation posterior.},
   label=fig:reutilitzacio,framed=false]
   \node[draw,align=center,font=\small,text width=34mm] (core)
@@ -315,21 +210,11 @@ reconstruir una conversa o un còmput anterior.
   \draw[->,>=Stealth] (data.south) -- (7.15,-3.96) --
     node[above,font=\footnotesize] {recupera el resultat} (0,-3.96);
 \end{pxDiagram}
+A la figura~\ref{fig:reutilitzacio}, dues execucions poden utilitzar informació comuna sense dependre d'una mateixa crida, una mateixa sessió d'inferència ni una mateixa interfície. Per exemple, una Routine pot preparar representacions de passatges i conservar-les amb les seves fonts; una altra pot recuperar-les quan necessita resoldre una consulta. Un classificador ajustat o un estat numèric preparat tenen la mateixa possibilitat de reutilització amb les representacions que corresponguin al seu càlcul.
 
-El traspàs entre execucions es fa a través de la dada
-conservada. La manera d'iniciar cadascuna de les execucions
-és una decisió independent.
+La persistència es realitza amb fitxers i altres mecanismes adequats a la informació. És la funcionalitat productora i consumidora qui n'estableix el significat. L'aplicació manté les configuracions i les definicions de Routine com a dades editables. El fet de conservar informació entre execucions no implica conservar automàticament l'estat d'execució de qualsevol crida. Quan s'atura el procés del nucli, les crides que executava deixen d'estar actives.
 
-\subsection{Petició d'una resposta des del codi}
-\label{sec:resposta}
-
-El funcionament ordinari és autònom. Quan una Routine necessita
-una dada del propietari, el seu codi crida l'Operation que la
-demana. El Frontend presenta la petició i retorna la resposta
-a aquella crida. El codi de la Routine fa servir el valor que
-retorna l'Operation. Altres execucions poden continuar mentre
-s'espera la resposta.
-
+\subsection{Resposta a la crida que la necessita}
 \begin{figure}[H]
   \centering
   \begin{sequencediagram}
@@ -347,265 +232,29 @@ s'espera la resposta.
     de la Routine.}
   \label{fig:resposta}
 \end{figure}
+Una Routine pot invocar una Operation d'interacció amb el propietari i utilitzar-ne el valor retornat. La figura~\ref{fig:resposta} mostra el recorregut de la petició i la resposta. El nucli associa la interacció a la crida que espera, de manera que una resposta arriba al seu origen. La interfície pot recuperar les preguntes pendents quan s'hi torna a connectar. Les altres execucions no necessiten esperar la resposta a una qüestió que no els correspon.
 
-\section{Composició i recursos de còmput}
-\label{sec:comput}
+Aquesta capacitat proporciona un mecanisme ordinari de composició entre programari i intervenció humana. La decisió sobre quan es necessita una pregunta pertany a la funcionalitat que la planteja. La normalitat d'ús no consisteix a demanar aprovació repetidament sobre accions ja establertes.
 
-El programari ordinari pot recuperar la part pertinent de
-la informació, restringir alternatives, fer servir eines
-del sistema i conservar resultats. Una Operation pot utilitzar
-una tècnica concreta per comparar, seleccionar, extreure,
-jutjar segons un criteri o reformular. Regles, algorismes,
-estadística o models poden obtenir aquestes contribucions.
-Una Routine pot compondre-les mitjançant Operations.
+\section{Dashboard i observació}
+La superfície avançada permet utilitzar funcionalitat i construir-ne de nova. La vista d'inici proporciona accions preferides i accés al catàleg; l'activitat permet consultar les execucions i les interaccions; la configuració dona accés a implementacions, recursos i Routines; el Playground permet invocar i comparar resultats. La composició no pertany a la interfície sinó al codi de la Routine. Una funcionalitat creada per experimentar amb una tècnica es pot convertir en una acció d'ús ordinari.
 
-La figura~\ref{fig:seleccio} mostra una composició possible. El
-codi d'una Routine obté un conjunt d'opcions i l'utilitza en una
-altra crida, que aplica un criteri de selecció. Les fletxes indiquen
-valors que es fan servir en el càlcul. La Routine determina les
-crides i què fa amb el resultat.
+El punt de crida comú \texttt{call} permet observar tant la invocació directa com les invocacions dins d'una Routine. La classe base delega a l'observador la mesura i el registre de la crida i executa el cos \texttt{execute}. L'observació ha de conservar l'argument i el resultat reals sense substituir els objectes que utilitza el codi. L'estructura de les crides niades s'obté de les relacions d'execució. Els resultats inclouen les excepcions, les durades i els efectes que la funcionalitat comunica.
 
-\begin{pxDiagram}[
-  caption={Exemple de composició. El codi de la Routine utilitza les opcions obtingudes i el criteri per cridar una Operation de selecció.},
-  label=fig:seleccio,framed=false]
-  \begin{scope}[every node/.append style={draw=primaryColor!70,
-    fill=primaryColor!4,align=center,inner sep=5pt,font=\small}]
-    \node[text width=32mm] (prepare) at (-4.53,0) {Obtenir opcions};
-    \node[text width=30mm] (select) at (0,0) {Seleccionar};
-    \node[text width=26mm] (use) at (4.43,0) {Ús del resultat};
-    \node[text width=23mm] (criterion) at (0,1.72) {Criteri};
-  \end{scope}
-  \draw[->,>=Stealth] (prepare.east) -- node[above=2mm,font=\footnotesize]
-    {opcions} (select.west);
-  \draw[->,>=Stealth] (criterion.south) -- (select.north);
-  \draw[->,>=Stealth] (select.east) -- node[above=2mm,font=\footnotesize]
-    {resultat} (use.west);
-\end{pxDiagram}
+La conversió d'arguments des de la interfície és una qüestió diferent de la presentació d'un valor observat. En una crida directa al reconeixement d'imatges, la interfície pot proporcionar una ruta i el nucli adquirir un \texttt{BufferedImage}; en una Routine, la imatge es pot obtenir amb una crida anterior i passar directament. El registre pot conservar la imatge com a PNG i presentar-la amb les coordenades del reconeixement. El raster que s'inspecciona ha de ser el que s'ha utilitzat. Els textos s'han de presentar amb les posicions que corresponen als valors que ha consumit la computació. El disseny no pressuposa que es pugui reconstruir qualsevol objecte Java a partir de la seva presentació.
 
-En aquesta composició es pot canviar com s'obtenen les opcions o
-canviar la tècnica de selecció. La primera variació modifica la
-informació que rep la tècnica. La segona manté el paper de la
-selecció i en canvia la implementació, sempre que el contracte
-sigui compatible.
+El temps observat d'una Routine inclou la feina que realitzen els constituents, i el d'una crida que espera una resposta inclou l'espera. Per estudiar el cost de les computacions cal interpretar la jerarquia i l'abast de la mesura. La inspecció tampoc no és un certificat de correcció semàntica ni una instrumentació de qualsevol efecte de codi arbitrari.
 
-Els recursos disponibles i les implementacions instal·lades
-determinen quines tècniques es poden utilitzar en un equip.
-Si és compatible i hi ha recursos suficients, una implementació
-pot aprofitar una \gls{gpu}. En un equip amb només \gls{cpu} es
-poden executar les Operations ordinàries i les implementacions
-viables en aquell equip. Una tècnica més simple pot fer la
-contribució si compleix el contracte. El propietari pot
-triar una implementació disponible o expressar una preferència.
-Les Operations compatibles poden compartir un recurs quan la
-seva implementació ho permet.
+\section{Desplegament, informació i autoritat}
+La distribució Windows utilitza els mecanismes de construcció de Java i un runtime en què s'inclouen els mòduls necessaris, el compilador i les dependències. El nucli i el Dashboard s'inicien amb els llançadors instal·lats. La ubicació d'instal·lació i les dades del propietari se separen perquè el codi, la configuració, les observacions i la informació conservada puguin mantenir-se independentment dels fitxers executables instal·lats.
 
-L'elecció de dispositiu, la residència dels models, els límits
-de recursos i els reintents depenen de la implementació. Quan
-una tècnica falla o no està disponible, la funcionalitat
-dependent tracta el cas segons el seu contracte. El Core i la
-funcionalitat independent han de romandre disponibles.
+Les biblioteques que utilitzen binaris natius i els recursos de models es disposen d'acord amb les necessitats reals de cada implementació. S'ha comprovat la viabilitat de la càrrega conjunta de diverses d'aquestes biblioteques en una realització instal·lada. La verificació de l'aplicació completa ha de comprovar les dependències efectives i la funcionalitat disponible en un equip de referència.
 
-\section{Inspecció, autoritat i correcció}
-\label{sec:autoritat}
+El propietari controla les configuracions, el codi de les Routines, les implementacions que selecciona i les dades que posa a disposició de la funcionalitat. Les Routines utilitzen els permisos ordinaris de l'usuari. L'aplicació no pretén ser un entorn d'aïllament per executar codi hostil ni una autoritat que decideixi si un resultat és correcte. Aquesta distinció entre autoritat i correcció és rellevant tant per a l'ús quotidià com per a l'experimentació.
 
-El propietari pot inspeccionar totes les entrades i sortides
-reals de les Operations. Això inclou els valors intercanviats
-dins d'una Routine. També pot inspeccionar els efectes i les
-mesures d'execució. El codi de la Routine pot registrar altres
-valors que l'autor vulgui fer visibles.
+\section{Verificació i relació amb la recerca}
+Les propietats arquitectòniques s'han de verificar en el conjunt instal·lat: crida directa i niada de funcionalitat real; substitució compatible; compilació i càrrega de Routines; inspecció d'arguments, resultats, fallades i efectes; execució independent de la interfície; ús d'informació conservada i interacció amb el propietari sense impedir el progrés d'altres execucions. Cal examinar també la disponibilitat real dels recursos i la integració de biblioteques.
 
-L'aplicació utilitza els permisos existents del propietari
-al sistema operatiu. El codi escrit pel propietari i els
-programes, scripts o Routines que selecciona s'executen
-com a codi de confiança per aquesta tria.
-
-Una Operation determina el significat dels seus resultats
-i el tractament dels intents fallits o dels resultats
-inutilitzables. La funcionalitat que fa la crida decideix
-l'ús del resultat. EscorIA no certifica la correcció
-semàntica, l'autoritat ni la integritat de la informació.
-Una Operation o composició pot comprovar-la o interpretar-la
-com a part de la seva feina. Una execució completada pot
-produir un resultat incorrecte. La inspecció n'exposa el
-resultat efectiu.
-
-\section{Registre de decisions}
-\label{sec:decisions}
-
-\DecisioEscoria{dec:nucli}{DA-01}{Resident Core i Frontend}
-  {El Core executa la feina. El Frontend presenta controls, estat
-   i resultats i intercanvia informació amb el Core per IPC local.}
-  {El treball pot durar més temps que la sessió d'una interfície.}
-  {Tancar el Frontend deixa en curs la feina del Core.
-   La reconnexió dona accés al Core que s'ha mantingut actiu.}
-
-\DecisioEscoria{dec:views}{DA-02}{Companion i Dashboard sobre el mateix Core}
-  {El Companion presenta funcionalitat seleccionada. El Dashboard
-   permet descobrir, executar i inspeccionar la funcionalitat i
-   editar el codi de les Routines.}
-  {L'ús quotidià i l'autoria requereixen controls diferents sobre
-   la funcionalitat de la mateixa aplicació.}
-  {Una acció seleccionada pot utilitzar una Routine escrita al
-   Dashboard. El Core aplica el contracte de l'Operation en
-   totes dues vies d'accés.}
-
-\DecisioEscoria{dec:rutina}{DA-03}{Routine com a Operation importada}
-  {El propietari escriu la Routine en el llenguatge amfitrió.
-   La classe s'importa a escorIA i, un cop instal·lada,
-   queda disponible com una Operation.}
-  {El codi ordinari proporciona crides, control de flux i
-   manipulació de valors per compondre funcionalitat.}
-  {La Routine desada es pot editar i cridar directament o des
-   del codi d'una altra Routine.}
-
-\DecisioEscoria{dec:temps}{DA-04}{Treball conservat entre execucions}
-  {Una execució pot desar un resultat perquè una Operation
-   que s'executa més endavant el pugui recuperar.}
-  {Preparar un resultat en un altre moment amplia el temps
-   disponible per obtenir-lo i pot reduir l'espera del
-   propietari.}
-  {La dada conservada permet a la segona execució utilitzar
-   feina ja feta sense reconstruir el context anterior.}
-
-\DecisioEscoria{dec:resposta}{DA-05}{Consulta des del codi de la Routine}
-  {Quan una Routine necessita una resposta, el seu codi crida
-   una Operation que la demana i fa servir el valor retornat.}
-  {La necessitat de consultar i l'ús de la resposta depenen de
-   la feina concreta que s'està executant.}
-  {El Frontend retorna la resposta a la crida que l'espera.
-   Altres execucions poden continuar.}
-
-\DecisioEscoria{dec:comput}{DA-06}{Composició de contribucions especialitzades}
-  {El programari ordinari i tècniques computacionals concretes
-   poden intervenir dins d'una composició mitjançant Operations.}
-  {Preparar la informació i reduir les alternatives acota
-   la feina que cal demanar a la tècnica de còmput.}
-  {Es poden comparar tècniques compatibles i diferents
-   composicions. Les fallades de còmput es tracten dins
-   del contracte de la funcionalitat dependent.}
-
-\DecisioEscoria{dec:inspeccio}{DA-07}{Inspecció del treball efectiu}
-  {El propietari pot inspeccionar totes les entrades i sortides
-   reals de les Operations, els efectes i les mesures.}
-  {Per explicar un efecte final o comparar dues tècniques
-   cal observar què ha rebut i produït cada Operation.}
-  {Es poden examinar els valors que passen d'una crida
-   a una altra dins d'una Routine.}
-
-\DecisioEscoria{dec:autoritat}{DA-08}{Autoritat del propietari}
-  {El propietari controla les Operations, la informació
-   i els recursos. L'execució utilitza els seus permisos
-   existents al sistema operatiu.}
-  {El propietari decideix quina feina fa l'aplicació i
-   quins programes, scripts o Routines li confia.}
-  {El propietari pot decidir quina funcionalitat fa servir
-   i corregir la informació que es reutilitza.}
-
-\DecisioEscoria{dec:recursos}{DA-09}{Còmput segons els recursos disponibles}
-  {Cada implementació utilitza els recursos que necessita.
-   Un equip amb CPU pot executar Operations ordinàries i les
-   implementacions viables amb CPU.}
-  {La capacitat de memòria i còmput varia entre equips.
-   Una tècnica compatible pot aprofitar la GPU disponible.}
-  {Una fallada afecta la funcionalitat que depèn de la tècnica.
-   El Core i les Operations independents continuen disponibles.}
-
-\DecisioEscoria{dec:resultat}{DA-10}{Significat i ús dels resultats}
-  {Cada Operation defineix el significat dels seus resultats.
-   La funcionalitat que els rep decideix com els utilitza.}
-  {Completar l'execució i obtenir un resultat correcte són
-   propietats diferents.}
-  {Una Operation o una Routine pot efectuar comprovacions
-   concretes. EscorIA no emet una certificació semàntica
-   sobre la informació que processa.}
-
-\DecisioEscoria{dec:companion}{DA-11}{Accés, interpretació i resultat}
-  {Un control pot identificar l'acció i aportar context.
-   Interpretar una petició executable i expressar un resultat
-   conversacional són funcions diferents.}
-  {Una acció seleccionada té un propòsit i unes entrades
-   concrets. El resultat que cal donar depèn de la feina
-   que s'ha executat.}
-  {Una acció pot actuar sobre l'ordinador, retornar informació,
-   oferir una proposta o una tria, o demanar una dada.
-   El Companion presenta cada resultat quan li correspon.}
-
-\section{Comprovacions arquitectòniques}
-\label{sec:verificacio}
-
-\VerificacioEscoria{Acció del Companion sobre la selecció actual}
-  {\hyperref[dec:views]{DA-02}\enspace\hyperref[dec:companion]{DA-11}}
-  {Escollir al Companion una acció que admet el fitxer o la
-   selecció actual i que hi produeix un efecte directe.}
-  {L'Operation rep el context del control i produeix l'efecte
-   que estableix el seu contracte. L'efecte es pot comprovar
-   directament.}
-
-\VerificacioEscoria{Ús del mateix contracte des de les dues vistes}
-  {\hyperref[dec:views]{DA-02}\enspace\hyperref[dec:rutina]{DA-03}}
-  {Executar al Dashboard una Routine instal·lada. Si es posa
-   a disposició com a acció del Companion, fer-hi una crida
-   amb entrades corresponents.}
-  {Les dues vies d'accés executen la mateixa Operation
-   sota el mateix contracte.}
-
-\VerificacioEscoria{Continuïtat i reutilització d'una dada}
-  {\hyperref[dec:nucli]{DA-01}\enspace\hyperref[dec:temps]{DA-04}}
-  {Tancar el Frontend mentre el Core executa una Operation.
-   Conservar-ne un resultat i recuperar-lo en una execució
-   posterior.}
-  {Tancar el Frontend deixa el treball del Core en curs.
-   El resultat és accessible després d'acabar l'execució
-   que l'ha produït.}
-
-\VerificacioEscoria{Resposta disponible en el codi que l'ha demanada}
-  {\hyperref[dec:resposta]{DA-05}}
-  {Fer que el codi d'una Routine cridi l'Operation de
-   consulta mentre hi ha una altra execució independent.
-   Respondre a través del Frontend.}
-  {La resposta retorna a aquella crida i el codi la pot
-   utilitzar. La resta de feina pot continuar.}
-
-\VerificacioEscoria{Fallada d'una tècnica computacional}
-  {\hyperref[dec:recursos]{DA-09}}
-  {Exercitar una Operation que depèn d'una implementació
-   indisponible i una Operation independent del recurs.}
-  {La funcionalitat dependent tracta el cas segons
-   el seu contracte. El Core i l'altra Operation
-   romanen disponibles.}
-
-\VerificacioEscoria{Inspecció de valors intercanviats}
-  {\hyperref[dec:inspeccio]{DA-07}}
-  {Executar una Routine que passa el resultat d'una
-   Operation com a entrada d'una altra.}
-  {El propietari pot comprovar el valor produït i el
-   valor que rep l'altra Operation, així com els efectes
-   i les mesures d'execució.}
-
-\section{Avaluació de la contribució del disseny}
-
-L'arquitectura permet distingir què aporta cada tècnica, què aporta
-la composició i què es guanya separant la preparació del resultat
-de la interacció que l'utilitza. La taula~\ref{tab:comparacions}
-recull comparacions que permeten estudiar aquestes relacions.
-
-\pxTable[caption={Comparacions de tècnica, composició i temps d'execució},
-  label=tab:comparacions]
-  {Pregunta, Comparació}
-  {Què aporta la tècnica?, {Mantenir la composició, les entrades
-    i el criteri. Substituir una tècnica per una altra que
-    pugui complir el mateix contracte.}}
-  {Què aporta la composició?, {Mantenir la finalitat i la tècnica
-    que fa la selecció. Variar com la Routine prepara les
-    alternatives o quina informació recupera.}}
-  {Què aporta preparar el resultat abans?, {Comparar el treball
-    fet durant la interacció amb el treball repartit entre una
-    execució prèvia i una execució que en fa servir el resultat.
-    Mesurar la qualitat del resultat i l'espera del propietari.}}
-
-Les observacions inclouen el temps, el cost computacional, la
-informació necessària i la qualitat i consistència dels resultats. Quan hi ha treball
-previ, el seu cost i el temps d'espera durant la interacció
-són mesures diferents.
+Aquestes verificacions estableixen que es disposa de la base funcional necessària. L'avaluació del TFG és una qüestió posterior: comparar les tècniques que proporcionen una contribució, les composicions que persegueixen una finalitat i els resultats que s'obtenen amb treball preparat. L'arquitectura permet fer aquestes variacions i observar-ne els resultats sense substituir el producte. La contribució científica s'haurà d'interpretar a partir de les comparacions efectives.
 
 \end{document}

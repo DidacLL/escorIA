@@ -1,328 +1,148 @@
-% TODO(P3CTeX): Remove this workaround once GLS can be loaded via \LoadPreamble
-% without the cleveref/amsmath loading-order error in CI; move GLS back to \LoadPreamble.
 \PassOptionsToClass{GLS}{P3CTeX}
 \input{../TFGPreamble.tex}
 \LoadPreamble*[DIA,diagrams-config={unit=1cm,float=H}]{Informe}[Entorn de desenvolupament i col·laboració]
 \PECTeXcover{text-title={Entorn de desenvolupament i col·laboració}}
-\renewcommand{\pxDEFnoplagi}[1]{%
-  Mètode de desenvolupament, col·laboració i verificació del projecte escorIA.}
+\renewcommand{\pxDEFnoplagi}[1]{Mètode de desenvolupament, col·laboració i verificació del projecte escorIA.}
 
-\pxTerm{pla}{pla de treball}
-  {Acord sobre el resultat, l'abast i els criteris d'acceptació
-   d'un treball coordinat. Es registra en una petició d'integració}
-\pxTerm{peticio}{petició d'integració}
-  {Pull request de GitHub que reuneix els canvis d'una branca i
-   permet examinar-los abans d'incorporar-los}
-\pxTerm{traspas}{traspàs}
-  {Registre que identifica una contribució, la revisió o el diferencial,
-   les comprovacions executades i les dependències pendents}
+\pxTerm{pla}{pla de treball}{Unitat de treball coordinat amb una finalitat, abast i criteris d'acceptació establerts}
+\pxTerm{peticio}{Pull request}{Petició d'integració que permet examinar i incorporar una contribució del repositori}
+\pxTerm{context}{Context de treball}{Coneixement i informació pertinent que una sessió necessita per realitzar una contribució}
 \pxAcronym{ci}{CI}{integració contínua}
 
-\pxTABsetup{preset=p3c-data,paragraphcoltype=p,align=l,
-  width={\dimexpr\linewidth-4\tabcolsep\relax},float=H}
-
 \begin{document}
+\section{Objecte del treball i autoria}
+El desenvolupament d'escorIA forma part d'una investigació d'enginyeria del programari concebuda i dirigida per un únic enginyer. El treball utilitza assistència d'IA en feines de naturalesa molt diferent: discussió tècnica, exploració del problema, investigació d'algorismes i tecnologies, disseny, implementació, revisió i documentació. La disponibilitat d'aquesta assistència permet distribuir part de la feina computacional i de realització, però planteja un problema d'enginyeria particular: com preservar la finalitat i el coneixement del projecte a través d'aportacions que poden procedir de sessions i entorns diferents.
 
-\section{Objecte i autoritat}
+L'enginyer és l'autor de la concepció i de la direcció del treball. Defineix el problema de recerca, el producte i els criteris segons els quals una aportació resulta útil; estableix les decisions conseqüents i decideix el resultat que es pot incorporar. Aquesta responsabilitat no equival a escriure manualment cadascuna de les línies de codi o a donar instruccions sobre tots els detalls de la realització. Al contrari, una part de l'enginyeria consisteix a establir les condicions que permeten que les contribucions puguin resoldre problemes i prendre decisions tècniques dins el seu abast.
 
-Un sol enginyer desenvolupa i manté escorIA amb la col·laboració
-de sessions independents d'intel·ligència artificial. L'entorn de
-desenvolupament ha de permetre revisar cada aportació sobre una
-versió identificable i reprendre la feina des d'una altra sessió,
-inclosa una sessió d'un proveïdor diferent. El repositori comparteix
-les decisions, els canvis i les comprovacions necessaris per fer-ho.
+El mètode ha evolucionat durant el disseny d'escorIA a partir dels problemes trobats en la col·laboració. Aquest informe explica les solucions d'enginyeria que s'han desenvolupat i com s'utilitzen. L'entorn de desenvolupament no és un component de l'assistent ni requereix que el producte executi agents d'IA per governar el seu comportament.
 
-L'enginyer decideix l'abast del projecte, accepta els canvis
-de disseny i autoritza la integració. El PM peer és el punt
-habitual de conversa i seguiment. Un encàrrec delimitat es pot
-executar directament o formar part d'un \gls{pla} coordinat.
-Els rols descriuen responsabilitats que una sessió pot assumir
-o delegar, no serveis desplegats. L'entorn s'utilitza fora de
-l'aplicació escorIA.
+\section{La dificultat d'enginyeria de la col·laboració}
+\subsection{La preservació del significat del producte}
+Una definició de producte conté informació de tipus diferent: la finalitat que es vol assolir, les propietats de l'experiència, les possibilitats que ajuden a comprendre-la, les decisions d'arquitectura i les qüestions encara obertes. Aquesta informació no és intercanviable. Una situació que serveix per explicar un comportament no ha de convertir-se en la definició de l'aplicació ni en una obligació d'implementació.
 
-\section{Decisions sobre el mètode de treball}
-\label{sec:dev-metode}
+Aquest problema ha tingut conseqüències substancials en el desenvolupament. La concepció d'escorIA requereix una base versàtil per proporcionar assistència en situacions molt diverses. Si la contribució d'una sessió parteix d'una situació concreta i la tracta com la totalitat del producte, pot establir una solució localment coherent però inadequada per al que es vol construir. Si les sessions següents parteixen d'aquella solució com d'una necessitat, el treball es va orientant a problemes que no corresponen a la finalitat inicial. La dificultat no ha estat una manca de voluntat de concretar el producte ni obtenir una única demostració; ha estat fer que les aportacions preservin la intenció d'enginyeria de l'autor.
 
-\subsection{Conservar les decisions amb les fonts}
+Un problema similar es produeix amb els mecanismes compartits del disseny. Quan s'estableix una obligació per a la funcionalitat executable, les implementacions dels dominis, l'autoria, el nucli i la interfície poden haver d'adaptar-s'hi. Cadascun dels canvis pot satisfer la seva assignació i, no obstant això, la suma dels canvis pot imposar un cost de manteniment sense proporcionar una propietat que el producte necessiti. Corregir els efectes visibles d'aquella obligació no resol necessàriament la seva falta de justificació.
 
-Les definicions acordades es versionen amb el projecte. Les
-instruccions del repositori indiquen quina font correspon a la
-qüestió que s'ha de resoldre, com ara el comportament del producte,
-les relacions arquitectòniques o l'abast d'un lliurament. Les
-sessions consulten les fonts rellevants per a l'encàrrec.
-D'aquesta manera, dues sessions poden començar amb les mateixes
-decisions de projecte encara que tinguin historials de conversa
-diferents.
+La resposta d'enginyeria ha de preservar el comportament desitjat i el coneixement útil adquirit, distingint-los de les formes particulars amb què s'havia proposat realitzar-los. El fet que una solució no sigui necessària no implica que calgui reduir la funcionalitat; i una simplificació que elimina una responsabilitat real no és una simplificació adequada.
 
-Un esborrany, una observació o una proposta es pot conservar en
-notes de treball. Canviar una definició acceptada requereix
-acordar-ne el contingut amb l'enginyer i incorporar-lo a la font
-que fixa la decisió. Quan hi ha una discrepància, es contrasta
-l'afirmació amb la decisió corresponent o amb l'evidència
-disponible. La repetició d'una afirmació en diversos documents
-no n'estableix l'acceptació.
+\subsection{Coneixement compartit i autoritat de les fonts}
+Les sessions d'IA no disposen necessàriament d'un coneixement comú del projecte. Es poden obrir en moments diferents, amb eines, context i possibilitats d'execució diferents. Conservar les converses o repetir-ne resums no és una manera suficient de proporcionar continuïtat d'enginyeria. Cal que una sessió pugui obtenir la informació que necessita per a la seva feina i distingir allò que és una decisió vigent d'allò que ha estat investigat com a possibilitat.
 
-\subsection{Una branca i una petició per pla}
-\label{sec:dev-pla}
+La solució desenvolupada situa el coneixement compartit en les fonts del projecte: definició, especificacions, responsabilitats dels components, resultats acceptats, codi i evidència de verificació. Una investigació oberta consumeix les necessitats establertes i el coneixement pertinent del problema. Una tasca d'implementació consumeix els contractes i decisions que necessita realitzar. Els coneixements que s'obtenen en una contribució es consoliden en la font que n'ha de ser consumida més endavant.
 
-La descripció de la \gls{peticio} conserva l'objectiu, l'abast,
-unes poques fites i els criteris d'acceptació del pla, sense
-desglossar tots els encàrrecs d'execució. La branca reuneix les
-contribucions verificables. Els commits ja documenten els canvis;
-els comentaris només afegeixen decisions, dependències o
-traspassos necessaris per reprendre la feina. El text del pla només es modifica per marcar fites completades.
-Qualsevol altra modificació requereix acord directe amb l'enginyer.
+La utilitat d'un document no es correspon necessàriament amb la seva vigència ni amb el seu grau de detall. El treball d'investigació pot examinar moltes alternatives abans de seleccionar-ne una. Les decisions incorporades han de permetre continuar sense obligar els desenvolupadors a reconstruir totes les discussions que les han precedit. Aquesta separació és anàloga a distingir una especificació funcional, les alternatives tècniques considerades i el codi que realitza la decisió.
 
-\subsection{Paral·lelisme segons les dependències}
+També té conseqüències en la manera de formular les instruccions. Comunicar el comportament que es vol obtenir i les seves condicions és més útil que acumular prohibicions derivades d'interpretacions anteriors. Una nova sessió necessita entendre què ha de realitzar i per què aquella feina forma part del projecte. Una llista de solucions rebutjades no substitueix aquesta comprensió.
 
-Dos encàrrecs poden avançar en paral·lel quan els àmbits
-d'escriptura són disjunts i les decisions que comparteixen
-estan fixades. En aquest cas, cada contribució es desenvolupa
-en una còpia de treball separada i s'incorpora a la mateixa
-branca del pla.
-Els encàrrecs dependents o amb edicions superposades s'ordenen.
-Això limita les interferències i permet examinar l'efecte de
-cada canvi sobre una revisió concreta.
+\section{Descomposició i especialització de la feina}
+\subsection{Investigació independent i síntesi}
+Una part important de la investigació d'escorIA ha consistit a establir quines contribucions computacionals poden aportar valor a l'assistent. Aquest problema requereix coneixement de tècniques, biblioteques, models, entorns d'execució i de la funcionalitat del producte. No és el mateix que implementar una Operation amb una responsabilitat ja coneguda.
 
-L'encàrrec identifica la petició i la branca, la revisió de
-partida, el resultat, l'àmbit d'escriptura, les dependències,
-els criteris de comprovació i el traspàs esperat. La sessió
-d'execució decideix els detalls que cauen dins d'aquest abast.
-Els conflictes que afecten un contracte compartit corresponen
-a l'orquestració i, si alteren el pla, a l'enginyer. Dins l'abast
-autoritzat, l'orquestració pot delegar encàrrecs i revisions
-amb les eines disponibles, sense que l'enginyer hagi d'iniciar
-cada sessió. Si no es pot delegar, la mateixa sessió pot assumir
-la responsabilitat, distingint l'autorevisió de la revisió
-independent.
+S'han organitzat investigacions complementàries amb punts de partida diferents. L'estudi orientat a la funcionalitat identifica contribucions que poden intervenir en l'assistència i examina com es poden realitzar. La descoberta orientada al còmput parteix dels algorismes, les tècniques estadístiques, els models especialitzats i generatius disponibles. Aquesta segona perspectiva permet investigar resultats que no havien estat anticipats en plantejar situacions d'ús. Només després de la descoberta es comparen les propostes amb la selecció prèvia.
 
-\section{Responsabilitats i recorregut d'una contribució}
+El resultat acceptat incorpora la identificació de canvis entre versions, la construcció d'assignacions sota capacitats compartides i alternatives d'ajust de classificadors i preparació d'estimacions. Aquestes decisions mostren la utilitat d'investigar des de perspectives diferents: no es tracta de trobar més maneres d'invocar un model, sinó d'identificar contribucions computacionals que permeten construir comportaments diferents. Les conclusions es consoliden en la selecció funcional que consumeix el disseny tècnic.
 
-\pxTable[caption={Responsabilitats en la col·laboració},
-  label=tab:dev-rols]
-  {Rol, Responsabilitat}
-  {PM peer, {És el punt de conversa habitual: situa el projecte,
-    consulta plans i canvis rellevants i ajuda l'enginyer a decidir
-    el següent pas, sense generar feina innecessària.}}
-  {Orchestrator, {Prepara i manté la coordinació del pla. Delimita
-    els encàrrecs, n'ordena les dependències, revisa els canvis
-    aportats i presenta el resultat integrat a l'enginyer.}}
-  {Worker, {Resol i verifica un encàrrec delimitat, directe o
-    delegat. Si pertany a un pla, aporta el canvi a la branca
-    corresponent i deixa només el traspàs necessari.}}
-  {Cohesion, {Contrasta els contractes compartits i els recorreguts
-    d'ús del resultat integrat, més enllà de les comprovacions
-    aïllades.}}
-  {Anti-Drift, {Avalua si els encàrrecs i canvis responen a una
-    necessitat real d'escorIA amb una complexitat proporcionada,
-    sense perdre funcionalitat ni coneixement tècnic útil.}}
-  {Repository maintenance, {Revisa canvis concrets segons les
-    decisions del projecte i l'evidència disponible, sense
-    pressuposar defectes. Retorna un informe a l'enginyer;
-    no genera encàrrecs ni incidències sense autorització.}}
-  {LaTeX expert, {Edició dels documents del TFG en català amb
-    P3CTeX. Contrasta el contingut amb les fonts i revisa la
-    compilació, les referències i la composició de pàgina.}}
+\begin{pxDiagram}[caption={Investigació complementària i síntesi de coneixement aplicat al disseny},label=fig:dev-recerca,framed=false]
+\begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,rounded corners=2pt,align=center,font=\small,text width=39mm,inner sep=5pt}]
+\node (a) at (-3,2.1) {Necessitats i funcionalitat};
+\node (b) at (3,2.1) {Tècniques i possibilitats de còmput};
+\node (ra) at (-3,.3) {Investigació funcional};
+\node (rb) at (3,.3) {Descoberta computacional};
+\node (syn) at (0,-1.4) {Contrast i síntesi};
+\node (spec) at (0,-3) {Repertori acceptat};
+\end{scope}
+\draw[->,>=Stealth] (a)--(ra);
+\draw[->,>=Stealth] (b)--(rb);
+\draw[->,>=Stealth] (ra)--(syn);
+\draw[->,>=Stealth] (rb)--(syn);
+\draw[->,>=Stealth] (syn)--(spec);
+\end{pxDiagram}
 
-Els rols de la taula~\ref{tab:dev-rols} són responsabilitats.
-Sessions de proveïdors diferents poden continuar-ne una amb els
-registres compartits. L'enginyer autoritza l'objectiu; l'orquestració
-coordina les contribucions i invoca les perspectives de revisió
-quan són útils. No s'estableix una seqüència obligatòria de revisions.
+La figura~\ref{fig:dev-recerca} explica la relació entre les dues investigacions efectivament realitzades i la decisió que n'incorpora els resultats. La independència de la investigació es refereix al problema i a la informació de partida, no simplement al fet que dues sessions produeixin documents diferents. Si totes comparteixen una mateixa interpretació tècnica no establerta, la coincidència dels seus resultats pot reflectir aquesta premissa comuna.
 
-\begin{figure}[H]
-  \centering
-  \begin{sequencediagram}
-    \newinst{engineer}{Enginyer}
-    \newinst[2.08]{coord}{Orchestrator}
-    \newinst[2.05]{worker}{Worker}
-    \newinst[2.00]{repo}{\shortstack{Branca i\\petició}}
-    \mess{engineer}{acorda el pla}{coord}
-    \mess{coord}{delega l'encàrrec}{worker}
-    \mess{worker}{canvi i traspàs}{repo}
-    \mess{coord}{consulta el canvi i les comprovacions}{repo}
-    \mess{coord}{presenta la revisió}{engineer}
-  \end{sequencediagram}
-  \caption{Recorregut d'una contribució quan l'entorn permet la
-    delegació autoritzada. La branca i la petició són els registres
-    compartits. L'enginyer decideix l'acceptació i la integració final.}
-  \label{fig:dev-contribucio}
-\end{figure}
+\subsection{Desenvolupament a partir de dependències reals}
+La descomposició del desenvolupament s'ha organitzat d'acord amb les responsabilitats del sistema. En l'etapa inicial hi ha una base executable i uns contractes compartits que permeten realitzar el nucli, les contribucions ordinàries i de reconeixement, la computació i el Dashboard. La distribució del producte ha de consumir aquestes realitzacions quan estiguin disponibles; les investigacions acadèmiques i la preparació d'experiments poden progressar sense esperar tots els components. Una comparació de comportament de l'aplicació, en canvi, depèn de funcionalitat que es pugui executar.
 
-En la figura~\ref{fig:dev-contribucio}, el Worker aporta el canvi
-a la branca. Abans de publicar, comprova si la branca ha
-avançat, incorpora els canvis intervinguts i repeteix les
-comprovacions afectades. Si la sessió no pot publicar, lliura
-un commit accessible o el diferencial complet per un canal
-autoritzat i precisa què queda pendent.
+Aquesta organització no exigeix que totes les feines segueixin la mateixa seqüència de discussió, disseny, realització i revisió. El tipus de tasca determina quins resultats necessita, quines decisions ha de resoldre i amb quina evidència es pot comprovar. Una assignació d'investigació ha de permetre explorar alternatives. Una assignació de realització pot desenvolupar codi a partir de contractes establerts. Una verificació de l'ús del sistema operatiu necessita accés a una realització efectiva i a l'entorn corresponent. Una revisió de mantenibilitat necessita examinar les fonts i les seves relacions.
 
-\begin{samepage}
-L'Orchestrator revisa els commits i els diferencials, contrasta
-les comprovacions amb el canvi efectiu i comprova el comportament
-conjunt quan hi ha dependències entre encàrrecs. Si el resultat
-encara és incomplet, resol les mancances dins l'abast autoritzat
-i continua els encàrrecs disponibles. Demana intervenció a
-l'enginyer quan cal una decisió d'abast o una capacitat que no
-està disponible. L'enginyer autoritza la integració final del pla.\par
-\end{samepage}
+La capacitat de les sessions és diferent també per les eines a què poden accedir. Una sessió amb accés al repositori i documentació pot realitzar una investigació o un contrast de disseny. Una sessió amb el compilador i les biblioteques pot comprovar els contractes i el codi. Una sessió amb l'escriptori Windows pot comprovar l'adquisició de dades, la interacció i el desplegament en el sistema seleccionat. La possibilitat de fer una afirmació tècnica i la de comprovar-la són capacitats diferents.
 
-\section{Registres i continuïtat entre sessions}
-\label{sec:dev-registres}
+\section{Organització de les contribucions}
+\subsection{Unitat de treball i continuïtat}
+El projecte utilitza Git i GitHub com a mecanisme ordinari de desenvolupament col·laboratiu. Les fonts del projecte estableixen el coneixement vigent. Un \gls{pla} defineix la finalitat, l'abast i el resultat d'un treball coordinat, i utilitza una branca i una \gls{peticio} per preparar i integrar les contribucions. Es poden identificar assignacions concretes mitjançant incidències del repositori quan siguin útils per coordinar la feina.
 
-Git permet identificar una revisió i examinar què ha canviat
-respecte d'una altra. GitHub reuneix al voltant de la petició
-els canvis de la branca, els comentaris de coordinació i els
-resultats de les comprovacions. En un \gls{traspas}, la sessió
-identifica la revisió i només el context que no es dedueix
-dels canvis i les comprovacions: decisions, bloquejos,
-dependències i la propera acció, quan cal.
+No es requereix que cada modificació constitueixi un pla independent. La realització directa d'una feina acotada pot ser suficient. Quan hi ha treball simultani, cal que les contribucions siguin compatibles i que no competeixin per redefinir els mateixos contractes. Els treballs dependents consumeixen els resultats que han de quedar establerts, no versions especulatives de la feina de les altres sessions.
 
-\pxTable[caption={Fonts per reprendre i comprovar la feina},
-  label=tab:dev-registres]
-  {Registre, Informació que aporta}
-  {Definicions versionades, {Decisions acceptades i criteris
-    aplicables a l'encàrrec.}}
-  {Commit i diferencial, {Revisió i contingut efectiu del canvi.
-    Permeten contrastar allò que la sessió afirma haver fet.}}
-  {Petició d'integració, {Pla acordat, revisió conjunta, resultats
-    de comprovacions i traspassos pertinents.}}
-  {Incidència, {Problema verificat i seguiment. La revisió
-    identifica el canvi afectat, la decisió amb què entra
-    en conflicte i la conseqüència observable.}}
-  {Notes de treball, {Esborranys, anàlisis intermèdies,
-    observacions i informes, separats de les definicions
-    acceptades i organitzats per rol i encàrrec.}}
+Les aportacions es poden reprendre mitjançant la identificació del treball i de les fonts pertinents. El traspàs útil informa sobre el resultat, les comprovacions i les dependències o limitacions que afecten el treball següent. No cal copiar totes les converses ni repetir el contingut del repositori. Una sessió que examina una contribució ha de poder recuperar els canvis reals i els resultats de verificació; l'afirmació d'una altra sessió no és suficient per determinar-ne la correcció.
 
-Les notes locals es guarden a \texttt{.agents/}, en l'àmbit
-del rol i de l'encàrrec corresponents. Així, una altra sessió
-del mateix rol pot reprendre els esborranys o les observacions
-pendents. La sessió que reprèn el treball ha
-de poder accedir als registres que el traspàs referencia. Les
-notes locals ajuden quan les dues sessions comparteixen l'accés
-a la còpia de treball. Per reprendre un encàrrec entre entorns
-diferents, el traspàs identifica els registres compartits o
-el material que s'ha de lliurar per un canal autoritzat.
-Les converses privades es mantenen a la sessió d'origen.
+\subsection{Responsabilitats que resol el mètode}
+La col·laboració requereix abordar diverses preguntes d'enginyeria. En algunes feines una mateixa sessió en pot resoldre diverses; en altres convé distribuir-les o contrastar-les independentment.
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-18pt\relax,caption={Responsabilitats de col·laboració i objecte de la seva feina},label=tab:dev-responsabilitats]
+ {Responsabilitat,Contribució al desenvolupament}
+ {{PM peer},{Discutir la direcció i les alternatives amb l'enginyer, identificar les decisions que cal establir i contrastar-les amb el producte.}}
+ {{Orchestrator},{Realitzar o coordinar un resultat autoritzat, establir les dependències de les contribucions i responsabilitzar-se de la seva integració.}}
+ {{Worker},{Investigar o realitzar una contribució acotada, resoldre les decisions tècniques que li corresponen i proporcionar-ne evidència.}}
+ {{Maintenance},{Examinar defectes, regressions i problemes de mantenibilitat de les realitzacions efectives.}}
+ {{Cohesion},{Examinar si les parts ofereixen conjuntament el comportament i les relacions necessàries.}}
+ {{Anti-Drift},{Examinar si el treball respon al producte i si els mecanismes tenen una justificació proporcionada.}}
+ {{LaTeX expert},{Desenvolupar i verificar la realització dels documents acadèmics a partir de la investigació i els resultats.}}
 
-El diferencial i el resultat d'una comprovació permeten verificar
-afirmacions concretes. Un comentari de traspàs indica què cal consultar o resoldre,
-sense repetir el diferencial ni convertir la petició en un
-diari de sessions. Un commit prou explícit pot no requerir
-cap traspàs addicional. Els registres duplicats o mal ubicats
-es poden reconciliar amb els commits i les comprovacions;
-no invaliden per si sols una contribució. En completar un treball,
-els resultats duradors s'incorporen a la font corresponent i
-s'eliminen les notes i eines temporals que ja no tenen una utilitat.
-Les referències a revisions de Git conserven l'evidència històrica.
+La taula~\ref{tab:dev-responsabilitats} descriu les responsabilitats que s'han establert en el mètode de treball. No són processos que escorIA hagi d'executar, agents persistents ni una cadena de revisions obligatòria. La seva utilitat depèn de la feina que s'ha de realitzar. En una qüestió ordinària d'implementació pot ser suficient una contribució directa amb comprovacions adequades; quan la decisió afecta múltiples parts del sistema, pot ser útil examinar-la des de perspectives independents.
 
-\section{Especialització i gestió del context}
+\begin{pxDiagram}[caption={Relació entre la direcció de l'enginyer, les contribucions i l'avaluació del resultat},label=fig:dev-colab,framed=false]
+\begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,rounded corners=2pt,align=center,font=\small,text width=36mm,inner sep=5pt}]
+\node (engineer) at (0,3.8) {Enginyer: finalitat i decisions};
+\node (peer) at (-4,2) {Discussió i contrast};
+\node (coord) at (0,2) {Coordinació de la realització};
+\node (sources) at (4,2) {Fonts i coneixement vigent};
+\node (work) at (-2,.1) {Contribucions tècniques};
+\node (verify) at (2,.1) {Verificació i contrast};
+\node (result) at (0,-1.7) {Resultat integrat};
+\end{scope}
+\draw[<->,>=Stealth] (engineer)--(peer);
+\draw[<->,>=Stealth] (engineer)--(coord);
+\draw[<->,>=Stealth] (coord)--(sources);
+\draw[->,>=Stealth] (coord)--(work);
+\draw[->,>=Stealth] (work)--(verify);
+\draw[->,>=Stealth] (sources)--(verify);
+\draw[->,>=Stealth] (verify)--(result);
+\draw[->,>=Stealth] (work)--(result);
+\draw[->,>=Stealth] (result.west) -- ++(-5,0) |- (engineer.west);
+\end{pxDiagram}
 
-La recuperació del disseny de l'etapa 1 va posar de manifest
-una limitació de la col·laboració: una aportació tècnicament
-viable podia no respondre a cap necessitat del producte.
-A la incidència \#76, la supressió de mecanismes innecessaris
-va conduir a proposar alternatives igualment prescindibles.
-L'orquestració les va acceptar inicialment i les va haver de
-corregir. En altres contribucions, la simplificació va eliminar
-detall tècnic útil que es va recuperar durant la integració de
-la petició \#70. La petició \#71, en canvi, va incorporar
-correccions d'instal·lació i càrrega de biblioteques motivades
-per fallades observades en una prova executable.
+La figura~\ref{fig:dev-colab} representa les relacions de responsabilitat, coneixement i resultat. No fixa la quantitat de sessions ni una topologia d'agents. La coordinació pot consistir a realitzar directament la feina o a distribuir contribucions independents. El resultat es valora respecte de les decisions de l'enginyer i el comportament necessari. Les fonts compartides permeten continuar el desenvolupament sense exigir que cada sessió depengui d'una memòria conversacional concreta.
 
-A partir d'aquesta experiència, s'especialitzen les instruccions
-d'escorIAdev en set responsabilitats. Cada \emph{skill} identifica
-la tasca per a la qual és pertinent i remet a la guia versionada
-del repositori. Les instruccions comunes es mantenen a
-\texttt{AGENTS.md}; les decisions tècniques, a les fonts que
-les defineixen. La sessió recupera el context necessari segons
-la responsabilitat i l'encàrrec, en lloc de carregar tota la
-història del projecte o duplicar-ne les instruccions al connector.
-Aquest enfocament segueix les recomanacions d'OpenAI sobre
-instruccions concises i càrrega progressiva de context%
-\footnote{\url{https://developers.openai.com/plugins/build/skills}}.
+\section{Enginyeria de la integració i verificació}
+\subsection{Necessitat de la solució i correcció de la realització}
+En el desenvolupament de programari convencional es poden distingir les qüestions de requisits, arquitectura i implementació. En el desenvolupament amb assistència d'IA aquesta distinció és especialment important perquè es poden generar realitzacions detallades a partir d'una interpretació parcial. El seu nivell de detall no les converteix en decisions acceptades.
 
-La revisió de cohesió examina el funcionament conjunt; la revisió
-Anti-Drift qüestiona la necessitat i la proporcionalitat de les
-obligacions introduïdes. Són perspectives que l'orquestració
-pot utilitzar abans o durant la integració, no fases addicionals
-obligatòries. El judici es fonamenta en les necessitats acceptades,
-el canvi real i l'evidència, no en la presència d'un patró de
-disseny conegut. Els errors anteriors serveixen de precedents,
-no de criteris automàtics de rebuig.
+La integració requereix examinar si els mecanismes comparteixen els contractes necessaris i si, en conjunt, proporcionen les propietats desitjades. En el cas d'escorIA, l'autoria de Routines, l'execució de la funcionalitat, l'adquisició d'entrades i la inspecció dels resultats han de tenir relacions coherents. No es pot determinar aquesta coherència examinant només les classes d'un domini. De manera complementària, cal determinar si cadascuna de les obligacions compartides és necessària. Una implementació pot complir perfectament una obligació que el producte no necessita.
 
-Les \emph{skills} proporcionen instruccions reutilitzables;
-no constitueixen per si soles un sistema d'agents autònoms.
-La delegació depèn de les capacitats i els permisos de l'entorn
-d'execució. Aquesta actualització busca reduir la intervenció
-de l'enginyer en la coordinació quotidiana i la duplicació de
-context. L'eficàcia s'ha de contrastar en les contribucions
-posteriors; no s'han mesurat encara l'estalvi de tokens, la
-productivitat ni la reducció d'intervencions.
+Aquesta distinció ha estat necessària per recuperar la direcció del disseny. La manera de realitzar l'autoria del propietari s'ha separat de l'extensió del producte mitjançant desenvolupament ordinari. Els valors Java de les crides no han de quedar condicionats per les necessitats de representació dels missatges de la interfície ni per les de l'observació de resultats. Les limitacions dels components s'han d'establir segons els recursos i problemes reals que han de resoldre. Aquestes decisions permeten mantenir la funcionalitat i alhora reduir acoblaments que no hi aportaven valor.
 
-\section{Verificació tècnica i construcció acadèmica}
-\label{sec:dev-verificacio}
+La recuperació ha exigit examinar el comportament que l'aplicació ha de proporcionar a partir de la seva finalitat, contrastar les alternatives de realització i incorporar els coneixements útils que ja s'havien adquirit. Les correccions es propaguen als contractes i consumidors afectats, perquè no tindria sentit retirar una obligació en una especificació i conservar-la en una altra. El resultat acceptat és el disseny de l'etapa inicial; el valor del procés resideix en haver arribat a una realització d'enginyeria coherent amb la concepció del producte.
 
-Una comprovació s'interpreta en relació amb la contribució,
-la versió examinada i el criteri que s'ha d'observar. La
-sessió verifica el treball localment. La \gls{ci} executa les
-comprovacions configurades sobre la revisió que rep.
+\subsection{El paper de les comprovacions tècniques}
+Les proves de viabilitat responen a problemes d'enginyeria concrets. En la selecció de Java, per exemple, cal comprovar que una definició escrita pel propietari es pot compilar i carregar en l'entorn que executa la funcionalitat. En el disseny resident, cal comprovar la independència de la connexió i de l'execució. En el desplegament, la selecció de biblioteques natives diferents exigeix comprovar la seva càrrega amb els binaris efectius i la instal·lació que les utilitzarà.
 
-\subsection{Flux de compilació}
+Una comprovació acotada permet establir una propietat en unes condicions concretes; no converteix totes les seves decisions de realització en requisits del producte. La verificació integrada ha de comprovar el comportament de l'aplicació real, incloent les relacions entre les contribucions. L'avaluació experimental del TFG ha de comprovar altres propietats, relatives a la qualitat i el cost de les tècniques i les composicions.
 
-La configuració de GitHub Actions activa la compilació acadèmica
-en peticions d'integració i en enviaments a la branca \texttt{main}.
-El flux examina els fitxers \texttt{.tex} afegits o modificats entre
-la base de l'esdeveniment i la revisió que construeix. Si la base
-és buida o nul·la, considera les fonts TeX de l'arbre acadèmic.
+El repositori i la \gls{ci} permeten executar i conservar comprovacions de construcció. En el cas de la documentació, una compilació correcta és necessària per obtenir el PDF, però no estableix l'adequació de la redacció acadèmica, la fidelitat al projecte ni la qualitat de la presentació. Aquestes propietats requereixen examinar el document i les fonts corresponents. El mateix principi s'aplica al programari: el fet que una comprovació passi és una evidència respecte de la propietat examinada, no una acceptació automàtica de la contribució.
 
-Un document es selecciona quan ha canviat la seva font principal
-o una font que importa transitivament mitjançant \verb|\input|
-o \verb|\include| literals. Així, un canvi al preàmbul compartit
-selecciona els documents que en depenen. La selecció opera sobre
-fitxers TeX. Per exemple, un canvi limitat a un fitxer
-\texttt{.bib} queda fora d'aquest criteri de selecció. La
-taula~\ref{tab:dev-ci} descriu què es comprova un cop seleccionat
-un document.
+\section{Eines i medis de realització}
+El desenvolupament utilitza GitHub com a mitjà de col·laboració sobre el repositori i sessions d'IA amb accés a les eines necessàries. Les instruccions compartides i les responsabilitats es mantenen en el projecte perquè el mètode es pugui utilitzar des de sessions i proveïdors diferents. L'extensió escorIAdev proporciona un accés a aquestes responsabilitats i instruccions quan l'entorn ho permet, però no és imprescindible per a l'aplicació ni constitueix una infraestructura pròpia d'execució d'agents.
 
-\pxTable[caption={Operacions de la compilació acadèmica en CI},
-  label=tab:dev-ci]
-  {Operació, Comportament del flux}
-  {Entorn, {Obté P3CTeX i compila amb pdfLaTeX en un
-    contenidor TeX Live.}}
-  {Passades, {Executa pdfLaTeX tres vegades. Si el fitxer
-    auxiliar declara dades bibliogràfiques, executa
-    BibTeX entre la primera i la segona passada.}}
-  {Comprovació de la sortida, {Exigeix que el PDF de cada
-    document seleccionat existeixi i contingui dades.
-    Publica els PDF com a artefactes de l'execució.}}
+Les eines de programació són les seleccionades per al producte: Java 25, Maven, JavaFX i les biblioteques corresponents. Les eines de compilació i distribució permeten exercitar el programari i les seves dependències en l'entorn Windows de referència. L'accés a l'escriptori i al medi d'instal·lació és necessari per a comprovacions que no es poden resoldre amb una inspecció estàtica de les fonts.
 
-El flux identifica la revisió de les fonts acadèmiques. El paquet
-P3CTeX s'obté de la seva branca \texttt{main} i la imatge TeX Live
-es resol mitjançant una etiqueta que pot canviar. Per reproduir el
-resultat d'una execució concreta, també cal identificar la versió
-del paquet i de la imatge utilitzades.
+La documentació acadèmica es desenvolupa amb LaTeX i P3CTeX, emprant una configuració compartida del treball i les opcions pròpies de cada tipus de document. La memòria acumula la investigació i els resultats; els informes de seguiment i de suport tenen finalitats diferenciades. La construcció automàtica ajuda a verificar que el codi font dels documents és processable. La revisió del seu contingut i de la presentació correspon a l'autoria i verificació acadèmiques.
 
-\subsection{Què permet establir cada comprovació}
+\section{Contribució metodològica i limitacions}
+El treball ha fet necessari aplicar principis d'enginyeria al mateix procés de desenvolupament assistit. El valor de combinar diferents sessions no és la seva quantitat, sinó la possibilitat de distribuir problemes de manera útil, conservar el coneixement pertinent i obtenir resultats que es puguin contrastar i integrar sota una direcció comuna. L'abstracció de responsabilitats, la separació de decisions i realitzacions, la gestió de dependències, el control de versions i la verificació aporten capacitat a aquest procés més enllà de la que pot oferir una resposta aïllada d'un model.
 
-\pxTable[caption={Evidència adequada a l'objecte de la comprovació},
-  label=tab:dev-evidencia]
-  {Objecte, Evidència}
-  {Compilació del document, {Registre del compilador i PDF
-    generat a partir de la revisió examinada.}}
-  {Qualitat del document, {Correspondència amb les fonts
-    acceptades i inspecció de les figures, les referències
-    i la composició de pàgina.}}
-  {Comportament del producte, {Execució observable de la
-    funcionalitat i resultats contrastats amb els criteris
-    aplicables.}}
-  {Col·laboració entre sessions, {Aportacions i traspassos
-    que una altra sessió ha pogut reprendre, juntament amb
-    la revisió del resultat integrat.}}
+En aquest sentit hi ha una relació amb la investigació principal: tant l'aplicació com el procés amb què es construeix aprofiten contribucions computacionals limitades mitjançant la seva organització en un sistema. En el desenvolupament, però, la comprensió de l'objectiu, l'avaluació de la seva necessitat i la responsabilitat intel·lectual del treball corresponen a l'enginyer. La producció automàtica de documents o de codi no suprimeix aquesta responsabilitat. L'autoria humana es manifesta en establir què s'investiga, què es vol construir, quines propietats importen, com es relacionen els coneixements adquirits i quins resultats es poden incorporar.
 
-La taula~\ref{tab:dev-evidencia} delimita les conclusions que
-es poden extreure. Una compilació correcta acredita la
-construcció del document en aquell entorn. L'ús del mètode
-de col·laboració es comprova en els treballs que s'hi executen
-i en la capacitat de revisar-ne i reprendre'n les aportacions.
+El disseny consolidat i les investigacions que l'han informat són resultats del treball dut a terme amb aquest entorn. No s'ha establert una mesura controlada de l'augment de productivitat, del consum de recursos dels serveis d'IA ni de la fiabilitat general de les diferents configuracions de col·laboració. La disponibilitat de les eines externes i la capacitat efectiva de les sessions poden limitar la realització. Aquestes dependències de desenvolupament són diferents de les que tindrà l'aplicació personal instal·lada.
 
 \end{document}

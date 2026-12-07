@@ -1,24 +1,10 @@
 \input{../TFGPreamble.tex}
 \LoadPreamble*[diagrams,diagrams-config={unit=1cm,float=H}]{Informe}[Arquitectura i procediments d'escorIA]
-
-\newcommand{\escRepo}[2]{\href{https://github.com/DidacLL/escorIA/#1}{#2}}
-\newcommand{\escBase}{5561d74537659bb94d6bbfbd4cd5253a244a7c93}
-
 \begin{document}
 \section{Arquitectura i procediments d'escorIA}
 %<*pac-arquitectura>
-
 \subsection{Vista de components}
-
-El nucli és el procés que disposa del repertori d'Operations
-i de les Routines carregades. Gestiona les execucions en curs,
-les peticions pendents i la traça de les crides. Un client
-es pot connectar i accedir a les funcions que corresponen
-a la seva superfície. El Dashboard proporciona autoria,
-execució, interacció i inspecció. La
-figura~\ref{fig:ann-component} separa aquestes quatre vies
-d'accés.
-
+El Dashboard dona accés a la funcionalitat d'escorIA i permet construir noves Routines amb la mateixa base d'execució. El nucli posseeix el catàleg de funcionalitat, executa les crides, conserva les peticions pendents i proporciona l'estat i els registres de les execucions. La figura~\ref{fig:ann-component} mostra les relacions entre les responsabilitats, que permeten que la interfície no hagi de contenir una implementació pròpia de cada composició.
 \begin{pxDiagram}[caption={Vista de components i recorreguts entre el Dashboard i el nucli. Adaptació del model d'aplicació acceptat.},label=fig:ann-component,framed=false]
  \node[font=\small\bfseries] at (-3.82,2.52) {Dashboard};
  \node[font=\small\bfseries] at (2.05,2.52) {Nucli resident};
@@ -39,29 +25,8 @@ d'accés.
  \draw[->,>=Stealth] (run.east) -- ++(.46,0) |- (catalog.east);
  \draw[->,>=Stealth] (run.east) -- ++(.46,0) |- (log.east);
 \end{pxDiagram}
-
-La selecció d'una implementació, incloses les preferències
-de família, pertany al nucli. Una Operation pot utilitzar
-fitxers, aplicacions o biblioteques del sistema segons la seva
-feina. Els clients mostren els resultats i lliuren les
-entrades i respostes. Això permet conservar el mateix
-significat si s'accedeix a una Operation des del Dashboard,
-des d'una Routine o des d'una acció seleccionada del
-Companion.
-\escRepo{blob/\escBase/documentation/design/APPLICATION.md}{Model de l'aplicació}.
-
-\subsection{Actuar sobre el sistema a partir d'una tria}
-
-Obrir una aplicació pel nom permet seguir la responsabilitat
-de cadascuna de les parts. El codi descobreix les aplicacions
-que es poden iniciar i en conserva les identitats. En fa
-un conjunt de candidats i pot fer servir la informació que
-coneix, com els àlies desats. A partir del resultat de la
-tria, la Routine pot retornar que no ha resolt l'alternativa,
-demanar una resposta concreta o passar al sistema la identitat
-original. Una resposta d'obertura informa del lliurament de
-la petició al sistema, d'acord amb el que la crida pot observar.
-
+\subsection{Una acció amb una contribució semàntica}
+Una petició d'obertura d'una aplicació exemplifica una separació entre el problema semàntic i l'acció sobre l'ordinador. El programari obté les aplicacions disponibles, els noms, els àlies i les identitats que permeten llançar-les. La Routine prepara els candidats i utilitza una contribució de tria. Si el resultat és una identitat existent, pot lliurar-la a la funcionalitat de llançament. Si no es resol, la Routine determina què pot fer a partir de la informació disponible.
 \begin{pxDiagram}[caption={Recorregut d'obertura d'una aplicació. La tria conserva la referència a l'entrada real.},label=fig:ann-obrir,framed=false]
  \begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,align=center,text width=27mm,font=\small,rounded corners=2pt,inner sep=5pt}]
  \node (list) at (-4.65,.78) {Catàleg del sistema};
@@ -75,18 +40,12 @@ la petició al sistema, d'acord amb el que la crida pot observar.
  \draw[->,>=Stealth] (resolve) -- node[right,font=\footnotesize] {resolta} (launch);
  \draw[->,>=Stealth] (launch) -- (result);
 \end{pxDiagram}
-\escRepo{blob/\escBase/documentation/design/operations/README.md\#composition}{Composició de descoberta, selecció i obertura}.
+Aquest recorregut, figura~\ref{fig:ann-obrir}, permet comparar el valor d'una associació coneguda, una selecció lèxica o una tècnica semàntica sense atribuir a cap d'elles la responsabilitat de descobrir i controlar el sistema operatiu. Es pot observar el resultat de la tria i el resultat de l'acció ordinària separadament.
 
-\subsection{Connexió i cicle de vida del nucli}
+\subsection{Una composició amb preparació i recuperació posterior}
+Un recorregut de més complexitat pot obtenir text de documents i imatges, preparar-ne representacions i desar-les amb les referències a les fonts. Una altra execució pot recuperar la informació pertinent, seleccionar un fragment o obrir la font que conté el resultat. Això permet investigar l'efecte de la feina prèvia i la relació entre el tipus de representació i la qualitat de la recuperació.
 
-El Dashboard intenta connectar-se al nucli indicat pel
-descriptor local. Si no n'hi ha cap en servei, en pot
-iniciar un. El bloqueig del nucli protegeix una instància
-per usuari. La desconnexió del Dashboard acaba el canal
-de presentació i deixa les crides en el procés resident.
-En obrir-se de nou, la interfície consulta la feina i les
-respostes que el nucli encara manté pendents.
-
+El nucli i les interfícies tenen cicles de vida diferents. A la figura~\ref{fig:ann-continuar} una primera execució conserva informació mentre la finestra no està connectada i una execució posterior la utilitza. El resultat desat no depèn de mantenir una conversa oberta ni de reprendre una crida que ha desaparegut en aturar el procés.
 \begin{figure}[H]
 \centering
 \begin{sequencediagram}
@@ -104,27 +63,8 @@ respostes que el nucli encara manté pendents.
 \caption{Treball sense la finestra i ús de la dada en una execució nova.}
 \label{fig:ann-continuar}
 \end{figure}
-
-L'aturada del procés acaba les crides. Un registre sense
-final explica què es va arribar a conservar. La feina
-posterior es pot servir de dades desades. Aquest recorregut
-permet distingir la mateixa execució quan es reconnecta
-el client i una nova execució que consumeix un resultat
-anterior.
-\escRepo{blob/\escBase/documentation/design/APPLICATION-TECHNICAL.md\#processes-and-lifetime}{Cicle de vida del nucli}.
-
-\subsection{Autoria i activació}
-
-La configuració del Dashboard permet desar el nom,
-la declaració i el cos Java de la Routine. Si implementa
-una família, la signatura ve de la família. En una
-Routine amb contracte propi es declaren els tipus
-d'entrada i resultat. En arrencar, el nucli construeix
-la unitat de compilació i registra les definicions
-vàlides. El cos editable es conserva si la càrrega
-falla, i els diagnòstics es poden consultar des
-de l'editor.
-
+\subsection{Autoria de funcionalitat}
+La Routine és una Operation que pot invocar altres Operations. El propietari escriu el cos del mètode Java; la declaració determina els tipus o el contracte de família. El nucli compila i registra les definicions vàlides en arrencar. Els diagnòstics permeten modificar el codi sense perdre el cos desat. Així una composició pot convertir-se en una nova funcionalitat directament accessible i reutilitzable.
 \begin{pxDiagram}[caption={Del cos editable a una Routine cridable. Els diagnòstics es relacionen amb el cos que ha escrit el propietari.},label=fig:ann-autoria,framed=false]
  \begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,align=center,text width=32mm,font=\small,rounded corners=2pt,inner sep=5pt}]
  \node (edit) at (-4.65,.72) {Desar cos i declaració};
@@ -136,23 +76,8 @@ de l'editor.
  \draw[->,>=Stealth] (compile) -- node[above,font=\footnotesize] {compila} (available);
  \draw[->,>=Stealth] (compile) -- node[right,font=\footnotesize] {error} (diagnostics);
 \end{pxDiagram}
-
-Una Routine disponible es pot cridar com qualsevol altra
-Operation. Una altra Routine en pot demanar la referència
-i passar-hi valors Java dins de la seva pròpia lògica.
-Això fa possible desar una composició útil i fer-la servir
-com a pas d'una composició nova.
-\escRepo{blob/\escBase/documentation/design/CALLABLES-TECHNICAL.md\#routine-authoring-and-saved-source}{Autoria i càrrega}.
-
-\subsection{Dos camins de crida i una inspecció}
-
-El formulari transforma una entrada del propietari en
-les dades que necessita una Operation. El codi Java
-d'una Routine li pot passar els valors directament.
-La inspecció consulta els valors que han arribat, els
-resultats, els efectes declarats i les mesures de les
-crides que hi han intervingut.
-
+\subsection{Crida, adquisició i observació}
+Quan una Operation de reconeixement consumeix una imatge, una Routine pot passar-li directament el raster que ha obtingut d'un document o de la pantalla. Una crida directa des de la interfície pot adquirir la imatge a partir d'un fitxer seleccionat. L'observació ha de permetre examinar la imatge realment processada i els resultats; no ha de modificar les dades que consumeix la computació. La figura~\ref{fig:ann-ocr} mostra la relació entre aquests camins.
 \begin{pxDiagram}[caption={Adquisició directa, composició i inspecció del raster que rep l'OCR.},label=fig:ann-ocr,framed=false]
  \begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,align=center,text width=33mm,font=\small,rounded corners=2pt,inner sep=5pt}]
  \node (file) at (-4.65,1.62) {Ruta del formulari};
@@ -171,24 +96,8 @@ crides que hi han intervingut.
  \draw[->,>=Stealth] (ocr.south) -- ++(0,-.28) -| ([xshift=8mm]record.north);
  \draw[->,>=Stealth] (record) -- (viewer);
 \end{pxDiagram}
-
-En el cas de la figura~\ref{fig:ann-ocr}, l'entrada que
-demana l'OCR és una imatge. L'usuari pot indicar un
-fitxer al formulari o passar la imatge des d'una Routine.
-El visor utilitza el raster observat per presentar-hi les
-caixes retornades. Un fitxer referenciat des del registre
-permet consultar-lo amb les seves dimensions originals.
-\escRepo{blob/\escBase/documentation/design/APPLICATION-TECHNICAL.md\#actual-call-inspection}{Inspecció de crides}.
-
 \subsection{Petició de dades i treball concurrent}
-
-Si el resultat depèn d'una dada del propietari, la Routine
-crida l'Operation d'interacció. La resposta es relaciona
-amb aquella crida i arriba al seu punt d'espera. En la
-tria d'una entrada, el codi conserva la llista ordenada i
-retorna l'entrada que correspon a la resposta. Altres
-feines poden progressar durant l'espera.
-
+Una Operation pot necessitar una dada del propietari. El nucli manté la petició associada a la crida que l'ha fet i la interfície presenta la pregunta i retorna la resposta. Altres execucions poden continuar mentre la crida espera. El codi de la Routine rep el valor i pot utilitzar-lo en la composició.
 \begin{figure}[H]
 \centering
 \begin{sequencediagram}
@@ -203,18 +112,7 @@ feines poden progressar durant l'espera.
 \caption{La resposta torna a la crida que la necessita.}
 \label{fig:ann-resposta}
 \end{figure}
-\escRepo{blob/\escBase/documentation/design/APPLICATION.md\#owner-interaction}{Seqüència d'interacció}.
-
-\subsection{Comparacions que permet la inspecció}
-
-Es pot mantenir una composició i canviar una implementació
-compatible. Es pot mantenir la tècnica final i canviar com
-s'han preparat les alternatives. També es pot mantenir una
-consulta i comparar si la feina que necessita s'ha fet en
-el mateix moment o en una execució anterior. El disseny
-posa a l'abast els resultats i les mesures per relacionar el
-canvi amb el comportament que interessa al propietari.
-\escRepo{blob/\escBase/documentation/design/DASHBOARD.md}{Playground, execucions i comparació}.
-
+\subsection{Relació amb l'avaluació}
+Els recorreguts il·lustren com la base funcional permet estudiar una contribució individual, la seva substitució, la composició de funcionalitats diferents i la reutilització de treball. La inspecció proporciona els valors i els temps de les crides. La qualitat del resultat global i la seva utilitat s'han d'avaluar segons el problema que es vol resoldre. Els recorreguts de l'annex són explicacions del disseny, no una declaració de resultats experimentals ja obtinguts.
 %</pac-arquitectura>
 \end{document}
