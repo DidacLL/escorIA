@@ -9,7 +9,6 @@
 
 
 \usepackage{expl3}
-\usepackage{natbib}
 
 \NewDocumentCommand{\LoadPreamble}{s O{PR} m O{#2}}{
 	\def\TFG{Treball Fi de Grau }
@@ -46,15 +45,8 @@
 		offset
 	}
 
-	\IfBooleanF{#1}{
-		\AtEndDocument{
-			\newpage
-			\nocite{*}
-			\addcontentsline{toc}{section}{Referències}
-			\bibliographystyle{abbrvnat}%%abbrvnat
-			\bibliography{../references}
-		}
-	}
+	\PECTeXconfig{bibliography={../references},bibliography-style=unsrturl,bibliography-all=false,bibliography-auto=true}
+	\IfBooleanT{#1}{\PECTeXconfig{bibliography-auto=false}}
 }
 \NewDocumentEnvironment{pxQuote}{O{lightColor}}{
 %	\vspace*{1em}

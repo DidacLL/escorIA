@@ -1,0 +1,550 @@
+\PassOptionsToClass{MEM,GLS}{P3CTeX}
+\input{../TFGPreamble.tex}
+\LoadPreamble[DIA,PM,diagrams-config={unit=1cm,float=H},toc=false]{Memòria}[Memòria del Treball Fi de Grau]
+\pxTFGsetup{print=manual,keywords={Programari AI-native, inferència local, sobirania de l'usuari}}
+\pxMEMsetup{figures=true,tables=true}
+
+\pxTerm[plural={Operations}]{operacio}{Operation}{Funcionalitat executable amb entrades i resultats de significat definit, que es pot invocar des de l'aplicació o des d'una altra Operation}
+\pxTerm[plural={Routines}]{rutina}{Routine}{Operation que compon altres Operations amb codi Java ordinari}
+\pxTerm{familia}{Família d'Operations}{Contracte funcional comú que permet emprar implementacions alternatives d'una mateixa contribució}
+\pxTerm{nucli}{Resident Core}{Procés de l'aplicació responsable de l'execució independent de les interfícies}
+\pxTerm{dashboard}{Dashboard}{Interfície d'ús, configuració, autoria i experimentació amb funcionalitat executable}
+\pxTerm{companion}{Companion}{Experiència d'assistència quotidiana amb funcionalitats seleccionades}
+\pxTerm{embedding}{Embedding}{Representació numèrica d'una entrada obtinguda mitjançant una transformació que permet comparar-la o processar-la posteriorment}
+\pxAcronym{llm}{LLM}{large language model}
+\pxAcronym{slm}{SLM}{small language model}
+\pxAcronym{dre}{DRE}{Delayed Reasoning Effort}
+\pxAcronym{ipc}{IPC}{comunicació entre processos}
+\pxAcronym{ocr}{OCR}{reconeixement òptic de caràcters}
+\pxAcronym{cpu}{CPU}{unitat central de processament}
+\pxAcronym{gpu}{GPU}{unitat de processament gràfic}
+\pxAcronym{ram}{RAM}{memòria d'accés aleatori}
+
+\pxTFGabstract{CAT}{La incorporació d'intel·ligència artificial al programari personal no hauria d'implicar que l'usuari cedeixi la governança de l'aplicació, la informació ni la capacitat de decidir com utilitza el seu ordinador. Aquest treball investiga fins a quin punt l'enginyeria del programari pot compensar les limitacions computacionals del maquinari d'ús general. Es desenvolupa escorIA, un assistent personal experimental de codi obert que combina funcionalitat ordinària, algorismes, tècniques d'aprenentatge, models especialitzats i generatius, informació conservada i treball efectuat en diferents moments. La investigació del repertori computacional i de les tecnologies disponibles ha conduït a un disseny extensible amb crides tipades, rutines Java, execució resident i una interfície d'ús, autoria i observació. El desenvolupament amb assistència d'IA també ha requerit aplicar principis d'enginyeria a la col·laboració entre sessions per preservar el sentit del producte i la responsabilitat intel·lectual del seu autor. En aquesta fase s'han establert el disseny i les condicions de viabilitat tècnica; resta avaluar les composicions i les seves alternatives sobre l'aplicació integrada. La contribució es planteja en termes de funcionalitat útil, qualitat, cost, temps i control efectiu, no de reproducció d'un model generalista.}
+\pxTFGabstract{EN}{The incorporation of artificial intelligence into personal software should not require users to relinquish control over their application, information or computing resources. This project investigates how far software engineering can compensate for computational limitations on general-purpose hardware. It develops escorIA, an experimental open-source personal assistant combining conventional functionality, algorithms, learning techniques, specialized and generative models, retained information and work performed at different times. Investigation of computational techniques and available technologies has led to an extensible design based on typed calls, Java routines, resident execution and an interface for use, authoring and observation. AI-assisted development has also required engineering the collaboration between sessions to preserve the intended product and the intellectual responsibility of its author. At this stage the design and technical feasibility conditions have been established; application-level evaluation of alternative compositions remains to be performed on the integrated software. The contribution is framed in terms of useful functionality, quality, cost, time and effective control rather than reproducing a general-purpose model.}
+
+\begin{document}
+\pxMEMpreliminaries{\pxTFGfrontmatter}
+
+\chapter{Resum}
+La pregunta que articula aquest treball és si una part de la capacitat que avui es demana als models d'intel·ligència artificial es pot obtenir mitjançant l'enginyeria del sistema que els utilitza. El problema té una dimensió computacional i una de sobirania: si la utilitat d'un programa depèn de l'accés continuat a una infraestructura que no pertany a qui l'utilitza, la disponibilitat de la seva informació i el comportament del programari queden condicionats per aquella infraestructura. La possibilitat d'executar models localment permet qüestionar aquesta dependència, però els recursos d'un ordinador personal obliguen a reconsiderar la distribució del treball.
+
+L'aportació que es desenvolupa és escorIA, un assistent personal experimental en què les contribucions computacionals tenen significat funcional propi i es poden combinar amb programari ordinari, informació conservada i treball anterior. S'ha investigat tant la funcionalitat necessària per a l'assistència com el repertori de resultats que poden oferir tècniques de còmput diferents. La comparació ha conduït a una arquitectura que permet emprar, substituir, compondre i observar aquestes contribucions, no sols presentar una resposta d'un model. Així mateix, s'ha construït un entorn de desenvolupament que permet coordinar l'assistència d'IA sense delegar-hi la direcció intel·lectual del treball.
+
+La memòria recull l'estat de la investigació corresponent al disseny consolidat de l'etapa inicial, a l'1 de desembre de 2026. La viabilitat dels mecanismes principals s'ha contrastat en realitzacions tècniques acotades. Encara no es presenten resultats de l'avaluació experimental de l'aplicació integrada. El valor de les decisions de disseny es discuteix a partir dels problemes que resolen i es distingeix de la qualitat que s'haurà de comprovar durant l'ús.
+
+\chapter{Introducció}
+\section{Context i justificació del Treball}
+\subsection{El problema de la dependència}
+La irrupció dels Transformers \cite{vaswani2017attention} i l'expansió dels models fundacionals \cite{bommasani2021foundation} han modificat la manera de concebre el programari. Funcionalitats que abans exigien especificar procediments, coneixement del domini o algorismes particulars es poden abordar ara, almenys en part, mitjançant una petició expressada en llenguatge natural. Això amplia les possibilitats dels desenvolupadors; també modifica la frontera entre el programari que controla l'usuari i els mecanismes que en determinen el comportament.
+
+El punt de partida d'aquest treball és crític respecte de la tendència a construir aquesta nova generació de programari al voltant d'un nombre reduït de proveïdors que concentren models, infraestructura de còmput i mecanismes d'accés. En el paradigma dels serveis generalistes, el desenvolupador pot delegar tant la interpretació d'una petició com la selecció de les accions, la recuperació d'informació i la gestió de la continuïtat en un entorn que el propietari de les dades no governa. Les condicions econòmiques i polítiques en què s'explota aquesta infraestructura tampoc no són alienes a la tecnologia: els recursos materials, el treball i les dades a partir dels quals es construeixen els sistemes constitueixen fonts de poder i de valor econòmic \cite{crawford2021atlas,couldry2019costs,bender2021stochastic}.
+
+En una aplicació personal, la dependència és especialment rellevant perquè allò que es conserva no és només una consulta ocasional. Pot incloure els documents amb què treballa una persona, les seves activitats, coneixement, hàbits, preferències i mecanismes d'accés al seu ordinador. Delegar el govern d'aquesta informació no és una conseqüència tècnicament necessària d'emprar intel·ligència artificial. Les aportacions d'un model es poden consumir sense que el model sigui l'autoritat sobre la informació persistent ni sobre la totalitat del comportament de l'aplicació.
+
+Cal distingir aquesta crítica de l'afirmació que tots els serveis remots es comporten igual. El \emph{Foundation Model Transparency Index} permet examinar la informació que els proveïdors fan pública i documenta un retrocés de la transparència mesurada l'any 2025, particularment respecte de les dades, el còmput i el desplegament \cite{wan2025fmti}. L'estudi dels models de pesos accessibles també revela concentració en el seu ecosistema \cite{longpre2025economies}. La recuperació experimental de fragments memoritzats durant l'entrenament \cite{carlini2021extracting} mostra que la relació entre dades i models no es pot limitar a allò que un servei mostra en la seva interfície. El treball no pressuposa que qualsevol enviament de dades impliqui entrenament ni que la inferència local resolgui tots aquests problemes.
+
+\subsection{La qüestió computacional}
+L'alternativa de portar l'execució a l'ordinador de l'usuari és avui tècnicament possible per a un conjunt ampli de tècniques, inclosos models lingüístics compactes. Però disposar d'un motor d'inferència no garanteix una aplicació útil. La limitació principal no és només quants paràmetres pot contenir la memòria: és quina feina es demana a la computació disponible, amb quina informació, en quines condicions i en quin moment.
+
+Per exemple, no és equivalent demanar a un model que identifiqui i executi una aplicació del sistema operatiu a partir d'una frase que proporcionar-li un conjunt d'alternatives reals i demanar-li que n'identifiqui una. En el segon problema la descoberta dels executables, la conservació de la identitat de cadascun i l'execució de la petició són responsabilitats del programari. Fins i tot la tria es pot resoldre amb una associació coneguda, una comparació lèxica o una tècnica especialitzada abans de considerar la generació de text. L'interès no resideix en aquesta acció concreta sinó en el principi que exemplifica: la formulació del problema computacional canvia quan el programari assumeix part de la feina.
+
+En altres situacions no hi ha una correspondència exacta coneguda. Pot caldre reconèixer text dins una imatge, relacionar expressions de llengües diferents, extreure informació de fonts heterogènies, assignar elements que competeixen pels mateixos recursos o elaborar una expressió nova. Reduir tots aquests problemes a peticions de llenguatge natural amaga la diferència entre els coneixements, les operacions i els recursos necessaris per resoldre'ls.
+
+La pregunta de la proposta inicial és, per tant, la que continua orientant el treball: \textbf{fins a quin punt és possible desplaçar capacitat des del model cap al sistema?} El criteri que importa és l'assistència que resulta de la composició, no la intel·ligència que es pugui atribuir a un constituent aïllat.
+
+\subsection{Antecedents personals de la investigació}
+La proposta sorgeix d'una línia d'experimentació pròpia anterior al TFG. AAAAT (\emph{Agent-Agnostic Auto Application Tracker}) \cite{aaaat2026} és un espai de treball per gestionar candidatures laborals i elaborar els documents que hi estan relacionats. La informació professional reutilitzable, les fonts originals, les candidatures i els documents es mantenen dins l'àmbit del programari personal. L'assistència d'IA pot intervenir sobre aquesta informació, però no és necessària per establir-ne la propietat ni per conservar el treball. L'experiència permet identificar un problema que apareix quan el model esdevé l'intermediari principal: la necessitat de reconstruir i transferir context que el programari ja podria proporcionar selectivament.
+
+MADRE (\emph{Model-Agnostic Delayed Reasoning Effort}) \cite{madre2026} investiga, en un marc experimental més general, la separació entre la computació semàntica i l'execució física, la combinació de mecanismes heterogenis i l'aprofitament del temps disponible fora d'una interacció immediata. La idea de \gls{dre} permet plantejar que no tota la feina que contribueix a una resposta s'hagi de fer després que l'usuari la demani. No es tracta de reproduir tota l'arquitectura de MADRE dins aquest treball: el TFG desenvolupa una aplicació personal concreta a través de la qual es poden examinar aquestes idees amb un abast realitzable.
+
+\section{Objectius del Treball}
+L'objectiu general és el formulat a la PAC0: dissenyar, implementar i analitzar una prova de concepte d'una aplicació \emph{AI-native} orientada a l'usuari que utilitzi principalment inferència local amb models de pesos oberts sobre maquinari d'ús general, amb l'objectiu d'estudiar fins a quin punt l'enginyeria del sistema permet obtenir comportaments agèntics útils mantenint les dades, l'execució i la governança sota el control del propietari.
+
+La realització d'escorIA desenvolupa aquest objectiu mitjançant la investigació d'una gamma de tècniques més àmplia que la generació de llenguatge. Que una execució no necessiti un model generatiu no significa que quedi fora del problema de recerca: permet examinar justament quina capacitat ja es pot obtenir amb els altres constituents.
+
+Els objectius específics de la proposta inicial es mantenen com a eixos de la investigació:
+\begin{enumerate}
+\item Analitzar críticament la concentració d'infraestructura, l'opacitat, l'extracció de dades i les dependències del model dominant d'IA generativa.
+\item Estudiar les possibilitats i limitacions de la inferència local, els models de pesos oberts i els \glspl{slm} en ordinadors personals.
+\item Estudiar tècniques que distribueixin la resolució entre computacions especialitzades, programari determinista, informació persistent, eines i validació.
+\item Investigar les possibilitats i els límits de la descomposició i l'especialització quan els models tenen capacitat limitada.
+\item Explorar la distribució de l'esforç en el temps, incloent preparació, repetició i paral·lelisme quan siguin útils.
+\item Desenvolupar una aplicació funcional que permeti experimentar amb aquestes qüestions en un entorn personal realista.
+\item Avaluar-ne la qualitat, consistència, recursos, temps, context i dependències efectives.
+\item Interpretar les responsabilitats que poden assumir computacions modestes, les que es beneficien de l'enginyeria i les que continuen exigint més capacitat.
+\end{enumerate}
+No es pretén entrenar un model fundacional, substituir els serveis comercials de frontera en totes les tasques ni demostrar intel·ligència general. Tampoc es pressuposa una equivalència entre executar inferència i proporcionar assistència. S'ha de poder determinar en quines condicions una composició té valor i en quines condicions no.
+
+\section{Enfocament i mètode seguit}
+Una alternativa seria adaptar un xat local existent i investigar quines instruccions i mecanismes de recuperació permeten obtenir millors respostes. Una altra seria implementar una automatització de propòsit únic que utilitzés un model en un punt determinat. Totes dues possibilitats serien més acotades, però deixarien condicionada la investigació per la relació concreta entre el model i l'aplicació escollida. En el primer cas el model continuaria essent el principal mecanisme d'interacció; en el segon, el resultat quedaria estretament vinculat al domini de l'automatització.
+
+S'ha escollit desenvolupar escorIA com a aplicació pròpia perquè permet investigar la distribució de responsabilitats de manera explícita. El treball combina una investigació de les possibilitats computacionals, l'enginyeria de requisits i arquitectura, la selecció argumentada de tecnologies, la comprovació de viabilitat, la implementació i l'avaluació de funcionalitats compostes.
+
+L'aplicació es concep en dues etapes. La primera construeix una base funcional que permet utilitzar contribucions reals, crear i modificar noves composicions i examinar-ne el comportament. Aquesta base ha de ser prou versàtil per començar l'experimentació i el desenvolupament de l'assistència quotidiana sense haver de tornar a definir-ne l'arquitectura. L'etapa següent desenvolupa l'experiència d'assistència del Companion a partir d'aquesta funcionalitat. La delimitació correspon al desenvolupament del producte: no restringeix la pregunta de recerca a una única activitat d'usuari ni compromet a completar tot el producte final durant el semestre.
+
+\section{Planificació del Treball}
+El pla inicial preveia disposar d'una primera base funcional durant el novembre. El treball de disseny ha requerit més temps: s'ha investigat un repertori ampli de contribucions, la viabilitat de l'arquitectura i la integració de les diferents responsabilitats. A més, ha calgut modificar l'organització del desenvolupament assistit per IA perquè les contribucions no alteressin el producte concebut. El disseny consolidat de l'etapa inicial s'ha acceptat a l'1 de desembre. L'actualització de la planificació conserva els lliuraments acadèmics i situa el desenvolupament integrat abans de l'avaluació de l'aplicació. No es pot assignar a les proves tècniques prèvies el valor dels experiments previstos amb funcionalitats completes.
+
+\pxGantt{start=07/10/2026,end=25/01/2027,days-per-block=28,label-max-width=40mm}
+\pxGanttItem{Proposta i pla inicial}{07/10/2026}{22/10/2026}
+\pxGanttItem{Recerca i disseny}{23/10/2026}{01/12/2026}
+\pxGanttItem{Implementació i integració}{02/12/2026}{20/12/2026}
+\pxGanttItem{Avaluació experimental}{02/12/2026}{10/01/2027}
+\pxGanttItem{Memòria acumulativa}{07/10/2026}{10/01/2027}
+\pxGanttItem{Presentació i vídeo}{11/01/2027}{16/01/2027}
+\pxGanttItem{Defensa}{18/01/2027}{25/01/2027}
+\pxGanttEnd
+
+Les dates d'implementació i avaluació del diagrama són una previsió de treball revisada, no dates de finalització certificades. La fita PAC3 del 20 de desembre ha de reflectir l'estat real de la integració i els resultats experimentals disponibles; la PAC4 del 10 de gener ha de recollir el treball, l'anàlisi i les conclusions que es puguin substanciar. El pla de treball i l'informe de seguiment desenvolupen les dependències, els riscos i les accions de mitigació.
+
+Els recursos són l'equip personal de desenvolupament i verificació, les eines de construcció i el programari de base, les biblioteques i els models investigats, els materials de prova i els serveis d'assistència al desenvolupament. El treball correspon a un únic enginyer. L'assistència de diverses sessions d'IA s'organitza de manera que les seves aportacions es puguin contrastar, integrar i continuar; no es pressuposa una disponibilitat il·limitada dels serveis.
+
+\section{Breu sumari de contribucions i productes obtinguts}
+En la fase que documenta aquesta memòria s'ha establert una concepció funcional d'escorIA, s'ha estudiat i seleccionat un repertori inicial de funcionalitat convencional i computacional, s'ha desenvolupat el disseny lògic i tècnic de l'aplicació i se n'han comprovat mecanismes essencials en l'entorn de referència. També s'ha desenvolupat el mètode de col·laboració assistida per IA, amb les eines i els criteris necessaris per preservar la direcció de l'enginyer.
+
+La investigació produeix coneixement sobre el repartiment de responsabilitats, la substitució de tècniques, l'ús d'informació prèvia i les condicions tècniques per estudiar-los. El programari i la documentació del projecte es mantenen al repositori escorIA \cite{escoria2026}. La implementació integrada i les comparacions de comportament constitueixen el treball experimental posterior, no un resultat que es pugui anticipar en aquesta fase.
+
+\section{Breu descripció dels altres capítols de la memòria}
+L'estat de l'art desenvolupa els fonaments científics i tècnics de la investigació, les relacions amb programari existent i la posició del treball. La metodologia explica com s'han investigat les necessitats, les tècniques i l'arquitectura, i com s'ha organitzat la realització. Els resultats presenten el coneixement obtingut, la selecció computacional, el disseny i la seva caracterització material. La discussió relaciona aquests resultats amb les preguntes de recerca i examina la sobirania, l'autoria i els límits. Les conclusions recullen l'estat dels objectius i les línies de continuació.
+
+\chapter{Estat de l'art}
+\section{Del model com a infraestructura al model com a component}
+La generació autoregressiva de llenguatge permet formular problemes molt diferents mitjançant una mateixa interfície: una seqüència d'entrada condiciona la distribució dels tokens següents. Aquesta flexibilitat és valuosa, però no implica que la generació sigui la representació computacional més adequada per a totes les tasques. Quan una aplicació demana a un model que interpreti una petició, descobreixi les dades, decideixi un procediment, en calculi el resultat i produeixi una resposta, acumula dins la mateixa computació problemes que admeten solucions molt diferents.
+
+ReAct \cite{yao2023react} intercal·la raonament i acció perquè el model aprofiti observacions obtingudes a través d'eines. Toolformer \cite{schick2023toolformer} estudia l'aprenentatge de l'ús d'eines i la incorporació dels seus resultats. Reflexion \cite{shinn2023reflexion} conserva feedback lingüístic per influir sobre intents posteriors. CoALA \cite{sumers2023coala} analitza les arquitectures dels agents en termes de memòries, accions i processos de decisió. AutoGen \cite{wu2024autogen} estudia la col·laboració entre agents mitjançant converses. En tots aquests treballs el comportament observable és el resultat d'un sistema compost: el model no treballa aïlladament.
+
+El TFG planteja una extensió d'aquesta observació. Si el programari ja coneix un procediment o disposa d'una tècnica que resol exactament una part del problema, no sempre és útil que sigui el model qui la redescobreixi i la seleccioni. La qüestió no és rebutjar l'ús d'eines pels models, sinó investigar quan el flux de resolució es pot establir al nivell del programari i quina computació incerta convé inserir-hi. La diferència és visible en el tractament dels resultats: una eina executada sota la direcció d'un agent pot retornar informació perquè el model decideixi què fer-ne; una composició escrita en codi pot utilitzar aquella informació com a valor, aplicar-hi regles i passar-la a una altra computació sense exigir una nova interpretació global.
+
+PAL \cite{gao2023pal} mostra la utilitat de separar interpretació lingüística i execució de programes en problemes matemàtics. DSPy \cite{khattab2024dspy} representa i optimitza programes formats per crides a models; els seus resultats ofereixen una base concreta per estudiar com l'organització dels constituents pot alterar la qualitat obtinguda amb models de diferent capacitat. LMQL \cite{beurerkellner2023lmql} combina construccions de programació i restriccions de generació. FrugalGPT \cite{chen2023frugalgpt} estudia, entre altres tècniques, cascades de models per millorar la relació entre cost i qualitat. Aquests treballs aporten coneixement sobre l'estructuració del còmput, però ni les mesures d'un servei remot ni els resultats d'una tasca particular acrediten automàticament la utilitat d'una aplicació personal local.
+
+La investigació d'escorIA no es limita a organitzar crides generatives. Interessa poder combinar crides que fan feines qualitativament diferents: obtenir informació de l'ordinador, recuperar un valor conegut, calcular una relació numèrica, construir una assignació, reconèixer una imatge o aportar una interpretació semàntica. La composició pertany al programari ordinari.
+
+\section{Fonaments d'enginyeria: abstracció, composició i substitució}
+La modularitat no és només dividir una aplicació en parts petites. Parnas \cite{parnas1972modules} estableix la importància dels criteris de descomposició i de la separació de decisions que poden canviar independentment. Aquesta idea resulta pertinent quan una aplicació ha de poder emprar tècniques computacionals que evolucionen ràpidament. L'algorisme que compara dos textos, el model que els representa i el mecanisme que recupera fitxers no haurien de determinar per si sols l'arquitectura general del producte.
+
+Liskov i Wing \cite{liskov1994subtyping} estudien la substitució basada en el comportament. Per a una computació probabilística, la compatibilitat de tipus no equival a la qualitat del resultat. Dos selectors poden acceptar els mateixos candidats i retornar una identitat existent, però diferir en quantes vegades identifiquen correctament el referent, quantes vegades es decideixen sense evidència suficient i quins recursos requereixen. Cal distingir el tipus de valor, el significat del contracte i el rendiment empíric. Aquesta distinció motiva les famílies d'Operations d'escorIA i permet que la qualitat de les alternatives sigui objecte d'estudi, no una propietat que es doni per feta en dissenyar la interfície.
+
+També cal distingir la substitució de tècniques de la substitució d'una composició. Canviar el mètode de cerca mantenint els candidats i la consulta permet estudiar aquella contribució. Canviar com s'han obtingut els candidats, quina informació s'ha conservat o quin treball s'ha preparat abans modifica el problema que arriba a la contribució. Les dues variacions poden afectar el resultat de l'aplicació, però no tenen la mateixa explicació.
+
+Aquest principi evita confondre la innovació amb inventar un llenguatge, un motor d'agents o una representació general de processos. L'ús de mecanismes de programació orientada a objectes i de biblioteques existents fa possible estudiar el valor de la composició sense haver d'atribuir a escorIA la invenció dels mecanismes que la sustenten.
+
+\section{Inferència sota restriccions de recursos}
+Els models petits i les tècniques per reduir-ne els requisits de recursos amplien el conjunt de computacions que es poden realitzar en un ordinador personal. GPT4All \cite{anand2023gpt4all}, TinyLlama \cite{zhang2024tinyllama}, Phi-3 \cite{abdin2024phi3} i MobileLLM \cite{liu2024mobilellm} exemplifiquen diferents esforços per apropar els models de llenguatge a entorns amb menys recursos. Els estudis sobre SLM \cite{lu2024slm,nguyen2025slm} permeten considerar conjuntament l'arquitectura, les dades d'entrenament, el rendiment i les condicions d'execució. El nombre de paràmetres és només una de les variables que determinen la capacitat i el cost.
+
+La destil·lació aprofita informació del comportament d'un model o conjunt de models per entrenar-ne un de menor capacitat \cite{hinton2015distilling}. La quantització redueix la precisió numèrica amb què es representen paràmetres o altres valors; GPTQ és un exemple d'investigació de quantització posterior a l'entrenament \cite{frantar2023gptq}. Aquestes tècniques poden reduir la memòria necessària, però no eliminen el cost del còmput ni garanteixen que una capacitat particular es conservi. No són tampoc la contribució algorísmica que es pretén desenvolupar en el TFG.
+
+En una aproximació idealitzada, si un model té $P$ paràmetres representats amb $b$ bits, l'emmagatzematge dels pesos ocupa $Pb/8$ bytes. Per exemple, 600 milions de paràmetres a vuit bits requereixen idealment 600 MB de pesos. Els formats reals inclouen metadades i blocs de quantització; l'execució hi afegeix activacions, memòria de context, buffers, mecanismes de càrrega i la resta de l'aplicació. La velocitat depèn també de l'amplada de banda de memòria, la implementació del nucli numèric, les instruccions disponibles i la quantitat de treball efectuada. Per això no s'ha d'identificar la mida d'un fitxer de pesos amb la memòria del programa ni amb una experiència d'ús acceptable.
+
+D'altra banda, el model autoregressiu no és l'única manera d'aprofitar el coneixement adquirit durant un entrenament. BERT \cite{devlin2019bert} és un antecedent important dels models de representació contextual de llenguatge que es poden especialitzar per a problemes de comprensió. Un codificador que produeix un vector per text no necessita construir una resposta token a token. La representació es pot utilitzar en molts càlculs diferents i conservar per a consultes posteriors. Els reconeixedors de parla i de text en imatges també resolen problemes específics amb altres sortides i altres requisits de recursos. Aquesta diversitat forma part del problema d'enginyeria: determinar quin resultat es necessita i quines tècniques poden produir-lo.
+
+Jev, considerat en la proposta inicial, estudia decisions semàntiques acotades en lloc de la generació lliure \cite{deusser2026jev}. És rellevant perquè posa de manifest que una aplicació pot demanar una selecció o un judici, en comptes de fer servir text generat com a interfície universal. És un producte comercial i no estableix la viabilitat d'una alternativa local. Els models de decisió, els classificadors, els criteris exactes i la generació restringida s'han de considerar segons els problemes que resolen, no com una única família d'intel·ligència.
+
+\section{Informació, representacions i reutilització de computació}
+\subsection{Recuperar informació com a operació independent}
+La recuperació d'informació té una tradició científica independent dels models generatius. La representació de documents, els índexs invertits, les mesures lèxiques i els models probabilístics de rellevància permeten trobar informació dins col·leccions sense haver de generar-la. BM25 \cite{robertson2009bm25} té en compte la freqüència dels termes, la seva distribució dins la col·lecció i la longitud dels documents. Per a problemes que depenen de la presència de paraules o noms distintius, un procediment lèxic pot ser adequat i econòmic. En canvi, la similitud formal pot ser insuficient si dues expressions amb paraules diferents es refereixen a conceptes pròxims.
+
+Sentence-BERT \cite{reimers2019sbert} estudia la construcció de representacions de frases que es poden comparar eficientment. Els codificadors E5 \cite{wang2024multilinguale5} permeten investigar representacions multilingües amb distinció entre el paper de la consulta i el dels passatges en la recuperació. La separació entre codificació i comparació és computacionalment rellevant: en lloc d'aplicar un model a totes les parelles cada vegada, es poden preparar representacions compatibles i comparar-les posteriorment.
+
+La recuperació augmentada amb generació (\emph{Retrieval-Augmented Generation}) \cite{lewis2020rag} permet combinar coneixement paramètric i fonts externes. Tanmateix, en una aplicació personal la recuperació pot ser el resultat final, o una entrada per a una altra computació que no sigui generativa. Una dada que ja existeix pot mostrar-se al propietari directament. Fer-la passar per un model perquè la reformuli pot afegir cost i introduir errors sense aportar cap valor.
+
+\subsection{Informació com a part del comportament}
+L'estat persistent no s'ha d'ajustar a la finestra de context d'un model. Una aplicació pot conservar milers de fitxers, descripcions, associacions, valors i resultats; una computació concreta només ha de rebre allò que necessita. Conservar una associació acceptada entre dues denominacions pot convertir una interpretació ambigua en una consulta exacta. Conservar exemples permet aplicar un classificador. Conservar una representació vectorial evita repetir la codificació d'un document. Conservar el codi d'una composició permet repetir un comportament sense tornar a construir-ne el procediment.
+
+Aquests mecanismes no són equivalents entre si. Un registre autoritatiu, una representació aproximada i una estimació estadística tenen significats i límits diferents. El fet que tots es puguin conservar no exigeix una memòria semàntica universal. És més útil examinar com s'ha produït una informació, què en pot fer la computació consumidora, com s'ha d'actualitzar i què passa quan deixa de ser adequada.
+
+\section{Distribució temporal del treball}
+La idea de l'esforç de raonament diferit es relaciona amb una línia d'investigació molt anterior als LLM. La computació contínua de Horvitz \cite{horvitz2001continual} estudia la utilització de recursos per anticipar problemes futurs. Letizia \cite{lieberman1995letizia} és un exemple d'assistència especialitzada que aprofita el temps en què una persona llegeix una pàgina per explorar altres continguts rellevants. Els algorismes \emph{anytime} \cite{zilberstein1996anytime} plantegen el compromís entre temps i qualitat quan una computació pot proporcionar resultats progressius. L'estudi de l'esforç addicional durant la inferència \cite{snell2024testtime} examina quan organitzar més còmput durant la resolució pot ser preferible a augmentar la mida del model.
+
+La concepció de DRE del treball combina aquesta qüestió amb la persistència i la composició de funcionalitat. L'assistent pot obtenir resultats abans que s'iniciï una interacció concreta, no necessàriament repetir inferència mentre l'usuari espera. També pot separar les feines que necessiten una resposta immediata d'aquelles que es poden dur a terme de manera independent. Una analogia pertinent són les vistes materialitzades de bases de dades \cite{gupta1995materialized}: conservar un resultat derivat pot evitar treball en consultes posteriors, amb el cost d'haver-lo preparat i de mantenir-ne l'adequació.
+
+No tot algorisme executat en segon pla és un algorisme anytime. Una operació pot haver de completar-se per produir un resultat vàlid; una cerca interrompuda pot deixar la qüestió sense resoldre; un resultat preparat pot esdevenir obsolet. Tampoc es dedueix que augmentar la quantitat d'inferència millori sempre la qualitat. Per això cal estudiar la relació entre la feina preparada, les consultes que la reutilitzen, el cost total i el temps que realment espera l'usuari.
+
+\section{Assistència personal i sobirania}
+La concepció d'Engelbart sobre l'augment de la capacitat intel·lectual \cite{engelbart1962augment} situa l'eficàcia en la relació entre la persona, els procediments i els artefactes. Aquest antecedent permet pensar l'assistent com una forma de programari que amplia les possibilitats del propietari, sense exigir una intel·ligència que reprodueixi totes les seves facultats. Horvitz \cite{horvitz1999mixed} estudia la combinació d'interacció directa i assistència automàtica. La iniciativa del programari i l'autoritat de l'usuari no s'han d'entendre com a propietats contradictòries: una funcionalitat establerta pot actuar sense supervisió contínua i continuar subjecta al control de qui l'ha establerta.
+
+La sobirania requereix distingir almenys la disponibilitat de codi, l'accés als pesos, la capacitat d'executar la computació, la ubicació de les dades i el control del comportament. El programari \emph{local-first} \cite{kleppmann2019localfirst} desenvolupa el principi que la informació ha de continuar disponible per a l'usuari més enllà de la disponibilitat d'un servei. La definició d'IA de codi obert de l'OSI \cite{osi2024osaid} distingeix els materials necessaris per exercir les llibertats sobre un sistema d'IA de la simple publicació dels pesos. Aquestes distincions són essencials per caracteritzar l'entorn local d'escorIA. Un sistema pot executar-se localment i mantenir dependències de maquinari, controladors, programari propietari o models el procés de construcció dels quals no és reproduïble pel propietari.
+
+\section{Programari existent i posició de la proposta}
+Cal contrastar la proposta amb aplicacions que ja combinen una part de les propietats investigades. Home Assistant \cite{homeassistant2026} permet establir automatitzacions accessibles també mitjançant peticions de llenguatge natural. Rhasspy \cite{rhasspy2026} és un antecedent d'assistència per veu local amb separació entre el reconeixement, la interpretació i l'acció. Node-RED \cite{nodered2026} permet compondre funcionalitat ordinària en fluxos i explotar dades compartides entre execucions. GPT4All ofereix inferència local i assistència centrada en l'ús de models \cite{anand2023gpt4all}; Khoj \cite{khoj2026} combina assistència, fonts personals i possibilitats d'autohostatge.
+
+La comparació no és una classificació de millors i pitjors assistents. Un sistema de domòtica pot oferir més utilitat al seu domini que una aplicació experimental general; un editor de fluxos pot resultar més accessible per a determinades automatitzacions que l'autoria amb Java. Interessa identificar què explica la utilitat de cada aproximació: qui estableix el comportament, quina part del còmput necessita interpretació, quina informació es conserva i en quins entorns es pot executar.
+
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-18pt\relax,caption={Relacions amb algunes aproximacions existents},label=tab:relacionats]
+ {Aproximació,Aspecte rellevant per al TFG,Diferència en l'objecte d'estudi}
+ {{DSPy i PAL},{Composició de crides i separació de computació exacta i interpretació.},{EscorIA combina també tècniques que no són crides a LLM i estableix el comportament amb programari ordinari.}}
+ {{Home Assistant i Rhasspy},{Comandes, automatització i reconeixement especialitzat local.},{L'objecte d'escorIA és l'ordinador personal i l'experimentació sobre contribucions diverses.}}
+ {{Node-RED},{Composició i reutilització de funcionalitat de programari.},{EscorIA ofereix autoria en el llenguatge natiu i observació de contribucions computacionals dins l'aplicació personal.}}
+ {{GPT4All i Khoj},{Ús personal de models, recuperació i possibilitats d'execució local.},{La funcionalitat d'escorIA no requereix la mediació d'un LLM ni una interacció universal de xat.}}
+
+El caràcter original del treball no consisteix a afirmar que aquestes tècniques o mecanismes no existeixen. Consisteix a desenvolupar i estudiar una aplicació amb la qual es pugui investigar el valor de la composició heterogènia, la substitució, la informació acumulada i l'organització temporal dins l'àmbit de l'assistència personal sota control del propietari. L'estat de l'art justifica que cadascuna d'aquestes possibilitats té fonament; no estableix que la combinació sigui útil en les condicions que es volen estudiar. Aquesta és la qüestió experimental del TFG.
+
+\chapter{Metodologia}
+\section{Investigació del producte i de les possibilitats computacionals}
+El procés s'ha iniciat per la concepció d'una aplicació personal que aprofiti la computació disponible en lloc d'exigir un llindar determinat d'intel·ligència general. Això requereix considerar els recorreguts complets de la funcionalitat: d'on provenen les dades, què necessita el propietari, quina transformació és necessària i com es pot utilitzar el resultat. Els exemples d'utilització serveixen per explorar les possibilitats i comunicar el sentit del producte, no per convertir cada situació en un requisit o limitar-hi l'aplicació.
+
+La investigació del repertori s'ha realitzat des de dues perspectives complementàries. La primera parteix de la funcionalitat d'assistència i examina quines contribucions convencionals i computacionals permeten construir-la. La segona parteix de les tècniques existents: algorismes clàssics i problemes combinatoris, aprenentatge estadístic i processament de senyals, models preentrenats especialitzats i computació generativa. En aquesta segona perspectiva es poden descobrir resultats útils que no estaven explícitament representats en la primera selecció. La comparació entre les dues perspectives ha permès ampliar el repertori sense convertir en requisit cada tecnologia examinada.
+
+Els criteris de selecció són la utilitat del resultat per a altres operacions, la complementarietat de les contribucions, el cost de recursos i integració, la disponibilitat d'implementacions compatibles amb l'entorn de l'usuari, la possibilitat de reutilitzar informació i el cost de manteniment. El resultat de la investigació és una selecció argumentada de capacitats i alternatives, no una enumeració exhaustiva de tècniques d'IA.
+
+\section{Disseny i comprovació de viabilitat}
+A partir de la funcionalitat seleccionada s'han estudiat les relacions necessàries entre crides, execucions, informació, propietari i interfícies. L'arquitectura ha de permetre compondre funcionalitat en programari ordinari, emprar implementacions alternatives quan el significat de la contribució ho permet, executar treball fora de la interacció i inspeccionar els seus valors reals.
+
+La selecció de tecnologies ha tingut en compte el producte complet, no només la necessitat d'executar models locals. Cal que el mateix entorn permeti autoria en un llenguatge de programació natiu, compilació i càrrega del codi, concurrència real, accés a recursos del sistema operatiu, ús de biblioteques computacionals, interfícies d'escriptori i distribució instal·lable. Les alternatives s'han examinat a partir de les seves propietats documentades i dels problemes d'integració que plantegen. No s'ha establert un rànquing de velocitat entre tots els llenguatges.
+
+Les comprovacions de viabilitat han respost a preguntes tècniques acotades sobre compilació i càrrega de Routines, crides i observació, processos i interacció, controls d'interfície i desplegament local de dependències. S'han utilitzat quan era necessari aclarir si una decisió es podia dur a la pràctica, no per convertir el comportament d'una realització experimental en una especificació general. La verificació funcional de l'aplicació ha de comprovar els recorreguts integrats amb els seus valors, efectes i dependències efectius.
+
+\section{Mètode de desenvolupament assistit per IA}
+L'assistència d'IA no s'ha limitat a generar codi. S'ha emprat en investigació bibliogràfica i tècnica, exploració d'alternatives, disseny, comprovació, implementació i elaboració de documentació. La dificultat metodològica ha estat preservar el sentit del treball quan aquestes aportacions procedeixen de sessions que no comparteixen necessàriament un mateix context ni una comprensió equivalent del producte.
+
+L'enginyer ha hagut de desenvolupar una manera de treballar que conservi la distinció entre allò que s'està investigant, allò que s'ha decidit i la realització d'una decisió. Una proposta tècnica ben elaborada no esdevé una necessitat pel fet d'existir. Una tasca d'implementació ha de rebre les decisions que necessita; una investigació sobre una qüestió oberta, en canvi, ha de poder arribar a una solució a partir del problema i de les possibilitats reals. Donar-li una solució prèvia com a premissa condiciona l'espai que examina.
+
+La descomposició s'ha aplicat en funció dels problemes d'enginyeria i les seves dependències. Les contribucions independents es poden desenvolupar en paral·lel; les que necessiten una decisió comuna parteixen del resultat acceptat. S'utilitzen les eines adequades a cada treball, incloent sessions amb accés a repositori, sessions amb capacitat de compilació i execució, i sessions amb accés al sistema operatiu objecte de la comprovació.
+
+El repositori proporciona una base de coneixement compartida i un mitjà per examinar i integrar canvis. Aquesta és la utilitat de Git i GitHub en el mètode. La verificació, però, no es redueix a obtenir revisions correctes o a superar proves. En un producte amb funcionalitat composta cal comprovar tant si les aportacions funcionen conjuntament com si la responsabilitat que implementen és necessària per al producte. Són preguntes diferents. Una resposta afirmativa a la primera no implica una resposta afirmativa a la segona.
+
+L'entorn de desenvolupament resultant explicita aquestes responsabilitats: orientació i decisió amb l'enginyer, coordinació de resultats, realització tècnica, verificació de mantenibilitat, coherència del conjunt i adequació a la finalitat. No corresponen a agents persistents ni a un procés de revisió obligatori per a cada canvi. L'enginyer conserva l'autoritat sobre el producte i les decisions conseqüents; les sessions poden adoptar les responsabilitats pertinents i prendre decisions ordinàries dins la feina encomanada.
+
+\section{Avaluació de l'aplicació}
+L'avaluació ha de diferenciar la correcció del programari i la qualitat de les contribucions computacionals. Una Operation pot completar-se amb el tipus de resultat previst i, tanmateix, donar una selecció semànticament incorrecta. Una altra pot retornar que no ha resolt una petició i haver actuat d'acord amb el seu contracte. Un experiment ha d'interpretar el resultat segons la funcionalitat que es vol estudiar.
+
+Les comparacions que motiva la investigació són:
+\begin{itemize}
+\item Comparar implementacions que ofereixen una contribució compatible, amb les mateixes entrades i criteris de qualitat.
+\item Comparar composicions que persegueixen la mateixa finalitat però distribueixen el treball de manera diferent, incloent una aproximació directa quan sigui pertinent.
+\item Comparar el còmput fet durant la interacció amb la preparació i la reutilització de resultats entre execucions.
+\end{itemize}
+Els casos s'han de preparar de manera que els resultats es puguin interpretar independentment de la tècnica examinada. Per exemple, en selecció cal incloure referents inexistents i casos ambigus; en recuperació cal distingir rellevància i suport efectiu; en classificació cal reservar exemples per avaluar la generalització; en càlcul estructural es poden comprovar les restriccions o el valor objectiu de la solució. En reconeixement, l'anàlisi ha de tenir en compte els errors i les seves conseqüències sobre les computacions posteriors.
+
+Les observacions inclouran la qualitat i consistència, els resultats no resolts, el cost de memòria, els temps de càrrega i execució, les dependències i la quantitat de context que requereixi el recorregut. Quan hi hagi treball preparat, el cost de la preparació, les actualitzacions necessàries i el temps d'espera de la consulta s'han de tractar separadament. Les comparacions de recursos només són interpretables si es coneixen la màquina, les configuracions, els models i la càrrega concurrent. No es pressuposen resultats favorables ni un avantatge en totes les tasques.
+
+\chapter{Resultats}
+\section{Definició funcional i abast d'escorIA}
+EscorIA és un assistent personal de codi obert, experimental i extensible per a l'ordinador d'un únic propietari. El seu propòsit és que la intel·ligència artificial formi part de l'ús del programari personal sense exigir una infraestructura aliena o una capacitat de model que no pugui oferir la màquina. L'aplicació ha de poder donar utilitat amb les contribucions disponibles en cada equip. En una màquina amb menys recursos es poden emprar tècniques més modestes; altres implementacions poden ampliar les possibilitats en una màquina amb recursos diferents.
+
+La funcionalitat va més enllà de respondre preguntes. Una interacció pot retornar una dada, presentar una proposta, efectuar una acció ordinària, sol·licitar una resposta o lliurar el resultat d'un treball anterior. També ha de ser possible utilitzar la funcionalitat sense haver d'expressar-la mitjançant un prompt. L'usuari quotidià no ha de conèixer les tècniques que intervenen en l'acció; qui vol construir i experimentar amb nova funcionalitat ha de disposar d'una interfície que faci accessibles aquestes tècniques i els seus resultats.
+
+L'assistent pot aprofitar informació personal conservada i resultats de treball anterior. La seva utilitat pot evolucionar sense entrenar nous models fundacionals: una associació que es conserva, un conjunt d'exemples que creix, una Routine millorada o una nova implementació d'una Operation poden modificar el comportament posterior. El propietari ha de poder intervenir sobre la informació i les funcionalitats que utilitza el sistema. El programari no és una entitat amb autoritat pròpia sobre l'ordinador ni una intel·ligència que certifiqui la veracitat del que calcula.
+
+El disseny diferencia l'experiència del Companion de la superfície avançada del Dashboard. El primer està orientat a l'assistència quotidiana i a la presentació de funcionalitats seleccionades; el segon permet utilitzar les contribucions, escriure i modificar composicions, configurar les alternatives i examinar els resultats. L'etapa inicial proporciona la base funcional del conjunt i una interfície avançada utilitzable. La selecció i el desenvolupament de l'experiència del Companion constitueixen l'etapa posterior.
+
+\section{Investigació i selecció del repertori}
+La investigació funcional i la descoberta computacional han establert un repertori que combina aportacions de caràcter molt diferent. El valor experimental de la selecció depèn que els resultats es puguin utilitzar conjuntament, que hi hagi tècniques alternatives quan escaigui i que una part significativa es pugui realitzar només amb la CPU. No cal incorporar tots els algorismes disponibles per poder investigar el principi.
+
+\subsection{Funcionalitat ordinària: adquirir, conservar i actuar}
+La utilitat d'una computació depèn de com arriba a les dades reals i de què es fa amb el resultat. Per això s'han seleccionat contribucions ordinàries de descoberta de fitxers i propietats, adquisició de text de documents i d'imatges de pàgines, lectura, escriptura, còpia i moviment de fitxers, descoberta i llançament d'aplicacions, execució de programes, intercanvi de text amb el porta-retalls, adquisició d'imatges i regions de pantalla, observació de processos i recursos del sistema i obtenció d'una resposta o tria del propietari.
+
+Aquestes contribucions no són auxiliars merament instrumentals d'un model. Poden tenir utilitat directa i són els punts a partir dels quals una computació incerta adquireix un significat dins l'aplicació. Descobrir una aplicació permet obtenir la seva identitat real; una selecció semàntica pot identificar-la sense haver de generar una ordre del sistema operatiu. Obtenir text d'un PDF amb una biblioteca de documents és una operació diferent de reconèixer-lo en una imatge; quan el text és accessible, tornar-lo a reconèixer és feina innecessària.
+
+La informació que es produeix en aquests passos conserva les propietats que necessita la funcionalitat consumidora. Una ruta de fitxer, un text, una imatge i una mesura numèrica són valors diferents. No cal reduir-los a una mateixa representació textual per compondre'ls amb altres contribucions.
+
+\subsection{Comparar, representar, recuperar i ordenar}
+La comparació de textos ofereix informació sobre una relació, però les tècniques disponibles no calculen la mateixa relació. La comparació exacta permet verificar identitat segons una normalització coneguda. La distància de Levenshtein calcula el nombre mínim d'insercions, eliminacions i substitucions per transformar una seqüència en una altra. Si $D(i,j)$ és la distància entre dos prefixos de longitud $i$ i $j$, es pot calcular amb
+\[
+D(i,j)=\min\{D(i-1,j)+1,\ D(i,j-1)+1,\ D(i-1,j-1)+c_{ij}\},
+\]
+on $c_{ij}=0$ quan els elements són iguals i $c_{ij}=1$ en cas contrari. Amb $D(i,0)=i$ i $D(0,j)=j$, el càlcul requereix temps proporcional al producte de longituds. Només cal conservar dues files de la taula per obtenir la distància, amb memòria de treball proporcional a la longitud més curta. L'operació seleccionada expressa el resultat com una similitud normalitzada $1-D(m,n)/\max(m,n)$ quan almenys una seqüència no és buida.
+
+La similitud de Jaccard entre conjunts de termes $A$ i $B$ és
+\[
+J(A,B)=\frac{|A\cap B|}{|A\cup B|}.
+\]
+A diferència de la distància d'edició, aquesta mesura ignora l'ordre i la freqüència dels termes. És útil si el que importa és la coincidència lèxica, però no identifica per si sola la sinonímia, la negació ni la satisfacció d'un criteri expressat en llenguatge natural. S'han seleccionat normalització Unicode, tractament coherent de majúscules i segmentació de lletres, marques i dígits conservant els accents. No es pressuposa que aquestes decisions siguin lingüísticament adequades per a totes les llengües.
+
+La recuperació d'informació i l'ordenació d'alternatives comparteixen alguns mecanismes de puntuació, però ofereixen resultats diferents. Recuperar retorna referències a elements o passatges d'una col·lecció; ordenar manté les identitats dels elements i n'estableix l'ordre. Una puntuació baixa no és una prova d'absència d'informació, ni la primera posició constitueix una prova de correcció. S'ha considerat BM25 i la utilització d'índexs quan la mida i la freqüència de consulta ho justifiquin; per a l'abast inicial, una comparació lèxica directa és una base simple que permet estudiar el valor de les alternatives.
+
+La representació densa permet comparar textos a partir d'un model de llenguatge especialitzat en representació. S'ha seleccionat multilingual E5-small perquè pot contribuir a diverses operacions semàntiques i permet preparar vectors reutilitzables. El model transforma el text en una representació de 384 components. La implementació utilitza el tokenitzador corresponent, els prefixos de consulta i passatge indicats pel model, una mitjana de les representacions dels tokens vàlids i normalització L2. El producte escalar de vectors normalitzats $q,p$ correspon al cosinus:
+\[
+\operatorname{cos}(q,p)=\frac{q^{T}p}{\|q\|_2\|p\|_2}=q^Tp.
+\]
+El significat de la mesura depèn de com s'han produït els dos vectors. Un càlcul simètric de semblança no és necessàriament el mateix que puntuar un passatge respecte d'una consulta. Tampoc es poden interpretar com una probabilitat els valors de la similitud. S'ha de mantenir la compatibilitat entre el productor i el consumidor de la representació.
+
+Separar la representació de la recuperació té valor més enllà del cost del model. Permet decidir quina informació derivada es conserva i utilitzar-la en una execució diferent. Una col·lecció de 10.000 vectors de 384 components de precisió simple conté 15.360.000 bytes de components numèrics; la memòria real hi afegeix els identificadors, els objectes, les estructures de cerca i, si escau, el model. Per a col·leccions modestes és possible comparar directament els vectors sense exigir una base de dades vectorial. Un índex més complex es justificaria si el comportament observat demostrés que el cost de cerca ho requereix.
+
+\subsection{Triar i jutjar: diferents problemes semàntics}
+La tria és una decisió sobre alternatives que ja existeixen. El resultat útil és una de les seves identitats o la indicació que no s'ha pogut resoldre. En alguns casos n'hi ha prou amb comparar el nom i els àlies conservats; en altres cal ordenar les descripcions i aplicar un criteri de decisió a les puntuacions. Si hi ha diverses alternatives equivalents o no hi ha evidència suficient, és significatiu no retornar una identitat. En una decisió basada en rànquing es pot considerar tant una puntuació mínima com la diferència respecte de la segona alternativa. Aquests paràmetres depenen de la mesura; no s'han de traslladar arbitràriament d'un mètode lèxic a un model de representació.
+
+Una tria per criteri és un problema diferent. Si es vol identificar quin element compleix una condició sobre la seva hora, mida o altra propietat coneguda, cal avaluar la condició, no la proximitat textual entre la pregunta i el nom de l'element. Quan es disposa de valors estructurats la condició es pot resoldre de manera determinista. Quan la condició o l'evidència s'expressen en prosa, pot ser pertinent un model especialitzat de decisió o una generació restringida.
+
+El judici sobre evidència exigeix encara una altra relació. Considerem les frases «el servei funciona el diumenge» i «el servei no funciona el diumenge». Una cerca de la paraula \emph{diumenge} localitza totes dues. Una mesura semàntica pot considerar-les similars. Però respecte de la proposició que el servei funciona el diumenge, una la sosté i l'altra la contradiu. El disseny distingeix els criteris textuals explícits de l'avaluació del suport semàntic.
+
+La generació restringida pot assegurar que el resultat pertanyi a un conjunt de respostes admissibles, per exemple les identitats numerades dels candidats. El programari pot verificar aquesta propietat i transformar la identitat escollida en la referència original. La restricció no garanteix que el model hagi interpretat bé la condició. Aquest és el motiu pel qual la qualitat es tracta com una qüestió experimental de cada tècnica i composició, i no com una conseqüència de la forma de la resposta.
+
+\subsection{Extracció, resum i reformulació}
+En una extracció d'evidència interessa recuperar informació que ja apareix en la font. Les expressions regulars, els diccionaris i els analitzadors de formats permeten resoldre extraccions amb estructura coneguda. Quan es demana un fragment pertinent a partir d'una condició oberta, una computació semàntica pot proposar-lo. Cal relacionar el resultat amb la font que s'ha proporcionat; si una tècnica proposa una citació, el programari pot verificar que el fragment apareix realment en el text. Aquesta comprovació no acredita per si sola que respongui correctament a la pregunta.
+
+El resum extractiu selecciona frases o fragments existents. Una tècnica de puntuació per focus, amb supressió de redundància i respecte de l'ordre original quan convingui, permet reduir el material sense generar afirmacions noves. Un resum abstractiu pot expressar més informació amb menys text, però introdueix la possibilitat de modificar-ne el significat. La reformulació pot ser una transformació de format resolta amb codi o una nova expressió lingüística. Una plantilla no és un reformulador semàntic universal.
+
+La selecció combina per això transformacions convencionals, extracció exacta, resum extractiu i opcions de generació local per a les contribucions que necessiten flexibilitat lingüística. El model generatiu és opcional. La integració no pressuposa que pugui resoldre totes les responsabilitats o que qualsevol sortida formalment correcta sigui útil.
+
+\subsection{Aprenentatge amb informació conservada}
+L'aprenentatge en una aplicació personal no exigeix entrenar un model de gran escala. Quan es disposa d'exemples etiquetats, es pot estimar quina classe correspon a una entrada posterior. La investigació ha considerat la cerca d'exemples pròxims, els classificadors ajustats i la possibilitat de preparar resultats estadístics per evitar repetir el treball d'ajust.
+
+La primera implementació seleccionada compara una entrada amb els exemples conservats mitjançant similitud lèxica. Es pot agrupar l'evidència per etiqueta i considerar el millor exemple de cadascuna. Si les etiquetes no es poden distingir o no hi ha evidència coneguda, la classificació pot quedar sense resoldre. El procediment permet utilitzar les correccions del propietari directament com a informació sense cap entrenament addicional.
+
+L'alternativa ajustada és un classificador multinomial Naive Bayes \cite{manning2008ir}. Siguin $D_c$ el nombre de documents de la classe $c$, $D$ el nombre total, $N_{ct}$ les ocurrències del terme $t$ a la classe, $T_c$ el nombre total d'ocurrències en la classe i $V$ el vocabulari. Amb suavització de Laplace, el càlcul de la classe es pot fer en escala logarítmica:
+\[
+s(c)=\log\frac{D_c}{D}+
+\sum_{t\in V} n_t\log\frac{N_{ct}+1}{T_c+|V|},
+\qquad \widehat{c}=\arg\max_c s(c).
+\]
+La hipòtesi del model és que les ocurrències dels termes aporten evidència condicional segons la classe. L'ús dels logaritmes evita multiplicar probabilitats petites. El disseny conserva els recomptes necessaris com a informació ordinària, de manera que una Routine pot ajustar el classificador en un moment i aplicar-lo en un altre. No necessita conservar tots els documents en la memòria de cada inferència. Els termes no coneguts no aporten evidència; la decisió pot incorporar un marge de rebuig.
+
+La classificació basada en exemples i la tria entre alternatives arbitràries són problemes diferents. La primera disposa d'una història d'observacions que determina les classes. L'interès experimental és examinar quan aquella informació resulta útil, com afecta la qualitat la distribució dels exemples i quina relació hi ha entre el cost d'ajust i l'aplicació repetida. Un resultat ajustat pot quedar desactualitzat quan canvien les dades.
+
+\subsection{Composició de relacions amb càlcul estructural}
+La recerca algorísmica ha identificat problemes en què resoldre cada decisió aïlladament produeix un resultat inferior. Una correspondència entre dues col·leccions, per exemple, pot requerir trobar una assignació que tingui en compte totes les relacions candidates. Si $w_{ij}$ és el pes de la correspondència entre els elements $i$ i $j$, es pot plantejar
+\[
+\max_{x}\ \sum_{i,j}w_{ij}x_{ij}, \qquad
+\sum_j x_{ij}\leq1,\quad \sum_i x_{ij}\leq1,\quad x_{ij}\in\{0,1\}.
+\]
+El valor del pes pot provenir d'una comparació ordinària o d'una computació semàntica. L'algorisme d'aparellament no necessita saber com s'ha obtingut el pes; necessita pesos amb significat consistent i la relació amb els elements originals.
+
+\pxTable[preset=p3c-data,caption={Exemple analític de pesos competitius en un aparellament},label=tab:pesos]
+ {,X,Y}
+ {A,10,9}
+ {B,9,1}
+
+A la taula~\ref{tab:pesos}, escollir primer la relació de pes màxim $A-X$ deixa $B-Y$ i obté un pes total d'11. La combinació $A-Y$, $B-X$ obté 18. Els pesos són un exemple matemàtic, no mesures d'escorIA. El cas mostra que es poden combinar una tècnica que aporta evidència sobre parelles amb un algorisme que resol exactament la competència entre les relacions. La selecció inicial incorpora correspondències per claus i aparellament ponderat amb JGraphT.
+
+La descoberta complementària també ha motivat la selecció d'una contribució de construcció d'assignacions factibles sota capacitats compartides. Una col·lecció d'elements pot haver de distribuir-se en destinacions amb capacitats diferents, i una destinació pot admetre més d'un element. Si $d_i$ és la demanda de l'element i $C_j$ és la capacitat de la destinació,
+\[
+\sum_j x_{ij}=1,\qquad
+\sum_i d_i x_{ij}\leq C_j,\qquad
+x_{ij}=0\ \text{si la destinació no és admissible}.
+\]
+Aquesta formulació no coincideix amb l'aparellament un a un. Per exemple, si dues destinacions tenen capacitats 4 i 3, un element de demanda 3 hi pot cabre indistintament i un altre de demanda 4 només pot anar a la primera. Una selecció local de la primera destinació per al primer element impedeix una solució que sí existeix. La cerca ha de considerar el conjunt d'assignacions; la solució es pot verificar amb aritmètica i les restriccions originals.
+
+S'han considerat solucions de programació amb restriccions i optimització, com Choco, i la cerca directa amb Java. Per a l'abast concret de la contribució s'ha seleccionat una cerca acotada, que evita incorporar un llenguatge general de restriccions i permet experimentar amb el cost combinatori. Si es troba una assignació factible se'n poden comprovar les propietats. Si la cerca s'interromp sense haver trobat cap assignació, això no constitueix una demostració d'infactibilitat.
+
+\subsection{Estimació i canvis en la informació}
+Una estimació numèrica també permet estudiar la relació entre informació conservada i treball posterior. La mitjana, la mediana i altres estadístics tenen propietats diferents: els valors extrems poden modificar considerablement la mitjana, mentre que la mediana és més robusta en determinades distribucions. Per a una mitjana incremental, conservar el nombre d'observacions $n$ i la seva suma $s$ és suficient per actualitzar l'estimació amb un valor nou $x$:
+\[
+(n,s)\longrightarrow(n+1,s+x),\qquad
+\overline{x}_{\rm nou}=\frac{s+x}{n+1}.
+\]
+El resultat de la preparació és informació numèrica reutilitzable. La seva validesa depèn que les observacions tinguin una base i unes unitats compatibles. Per a estimacions més complexes s'han estudiat representacions estadístiques compactes i biblioteques de còmput numèric, però una aproximació més sofisticada només té sentit quan aporta un resultat útil que no s'obté adequadament amb el càlcul senzill.
+
+Un altre resultat de la descoberta complementària és la distinció entre comparar dos textos i identificar-ne les modificacions. Una puntuació de semblança no indica quines línies s'han eliminat, inserit o substituït. L'algorisme de Myers \cite{myers1986diff} estudia el càlcul de diferències entre seqüències mitjançant camins d'edició. S'ha seleccionat la contribució de diferències entre versions de text, que pot retornar els intervals de les dues versions i permetre que una altra Routine identifiqui quina part del treball anterior es pot reaprofitar. No garanteix per si sola que les descripcions semàntiques de passatges no modificats continuïn essent pertinents quan canvia el context. Tampoc cal un analitzador d'arbres sintàctics per a un resultat que ha de funcionar sobre textos heterogenis.
+
+\subsection{Reconeixement especialitzat}
+Una aplicació personal ha d'aprofitar les formes en què es troba la informació en l'ordinador. En un document escanejat, la informació textual pot no estar disponible en forma de caràcters. Una captura de pantalla proporciona píxels. Una gravació proporciona mostres d'àudio. Les contribucions de reconeixement fan accessible aquest material a altres computacions.
+
+S'ha investigat el reconeixement òptic amb biblioteques especialitzades, inclòs Tesseract \cite{smith2007tesseract}, i alternatives neuronals per al reconeixement d'escena. S'ha seleccionat Tesseract amb dades lingüístiques adequades i la seva integració Java mitjançant Tess4J. Quan la font ja permet obtenir text amb una biblioteca de documents, aquest pas no és necessari. El resultat d'OCR pot associar les paraules a regions de la imatge efectivament processada. Això permet examinar què s'ha reconegut i utilitzar els intervals o regions quan siguin útils.
+
+Per a la parla enregistrada s'han considerat Vosk i els models de Whisper accessibles amb motors locals. S'ha seleccionat Vosk amb models lingüístics petits i resultats que poden relacionar paraules amb posicions temporals. El reconeixement no és una interfície universal de conversa: és una contribució que transforma material sonor en informació textual utilitzable. El desenvolupament de les modalitats d'interacció del Companion pot aprofitar-la, però la seva utilitat com a Operation no en depèn.
+
+\subsection{Síntesi de la selecció}
+La descoberta de tècniques d'optimització, processament de senyals, aprenentatge, visió i generació ha aportat una perspectiva més àmplia que l'elecció d'un model de llenguatge. No totes les tècniques s'han incorporat a la primera etapa. La classificació ajustada, l'estimació preparada, l'aparellament, l'assignació i les diferències de text exemplifiquen capacitats estructuralment diferents de les que proporciona un generador de text. La translació entre llengües, altres models de visió, la síntesi de veu, la predicció de sèries i els solucionadors generals constitueixen possibilitats d'extensió que caldrà valorar segons els resultats que aportin.
+
+La selecció inicial ofereix aportacions en diversos dominis, reutilització de resultats i alternatives computacionals amb una càrrega d'integració proporcionada. Les Operations no han de tenir totes la mateixa granularitat: un algorisme complet pot proporcionar una contribució adequada, de la mateixa manera que una petita transformació pot ser útil com a constituent d'una altra. El criteri és el significat i la utilitat de la funcionalitat.
+
+\section{Arquitectura de l'aplicació}
+\subsection{Relacions estructurals}
+El disseny resultant separa l'execució de funcionalitat i la seva presentació. Una \gls{operacio} pot executar programari convencional, obtenir informació, fer una computació o actuar sobre l'ordinador. Una \gls{rutina} és ella mateixa una Operation: la seva implementació està formada per codi que pot invocar altres Operations, incloses altres Routines. Les famílies només s'estableixen quan diverses implementacions poden oferir una contribució amb contracte comú.
+
+\begin{pxDiagram}[caption={Model funcional i recursos de l'aplicació escorIA},label=fig:mem-sistema,framed=false]
+\begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,rounded corners=2pt,align=center,font=\small,text width=31mm,inner sep=5pt}]
+\node (owner) at (0,3.8) {Propietari};
+\node (dash) at (-3,2.4) {Dashboard};
+\node (comp) at (3,2.4) {Companion};
+\node (core) at (0,.9) {Nucli resident};
+\node (ops) at (0,-.55) {Operations i Routines};
+\node (env) at (-4,-2.2) {Fitxers i recursos del sistema};
+\node (info) at (0,-2.2) {Informació conservada};
+\node (tech) at (4,-2.2) {Algorismes i models};
+\end{scope}
+\draw[<->,>=Stealth] (owner)--(dash);
+\draw[<->,>=Stealth] (owner)--(comp);
+\draw[<->,>=Stealth] (dash)--(core);
+\draw[<->,>=Stealth] (comp)--(core);
+\draw[<->,>=Stealth] (core)--(ops);
+\draw[<->,>=Stealth] (ops)--(env);
+\draw[<->,>=Stealth] (ops)--(info);
+\draw[<->,>=Stealth] (ops)--(tech);
+\end{pxDiagram}
+
+La figura~\ref{fig:mem-sistema} mostra les relacions principals, no una distribució obligatòria de processos per a cada recurs. El \gls{nucli} conserva el cicle de vida de l'execució independentment de les interfícies. Les interfícies presenten funcionalitat, lliuren entrades i respostes i mostren els resultats. Els recursos de l'ordinador es mantenen fora de l'abstracció general del nucli: cada Operation utilitza les biblioteques i els recursos que necessita.
+
+Això permet desenvolupar una nova contribució sense haver de modificar tots els components. Una nova implementació d'un contracte existent ha de poder ser emprada pels consumidors d'aquell contracte. Una nova funcionalitat amb un significat diferent pot definir els seus tipus i, si cal, una forma de presentar el resultat. La possibilitat d'estendre l'aplicació no depèn d'un sistema general de connectors que hagi d'anticipar totes les representacions futures.
+
+\subsection{Model de crida i autoria de comportament}
+L'API estableix una relació tipada entre l'entrada $I$ i la sortida $O$. En Java, el contracte de crida es representa com una interfície genèrica \texttt{OperationCall<I,O>}. Les implementacions defineixen els tipus que necessiten. Una família que ofereix una contribució comuna disposa de la seva interfície concreta. Així es pot distingir l'ús d'una implementació concreta de l'ús de la implementació preferida d'una família.
+
+L'elecció d'escriure el cos del mètode d'execució d'una Routine en Java permet utilitzar variables, expressions, col·leccions, crides, estructures condicionals, iteracions i excepcions sense desenvolupar un llenguatge de composició nou. Una Routine pot utilitzar la sortida d'una Operation com a entrada d'una altra, retenir un valor per a més endavant o establir un comportament determinat segons el resultat de la crida. La mateixa Routine pot ser exposada directament al propietari o formar part d'una composició posterior.
+
+L'aplicació proporciona l'estructura de classe, els tipus i la informació de les crides disponibles. El propietari escriu i desa el cos editable. El nucli compila i carrega les definicions vàlides; el desament del codi i la seva disponibilitat com a funcionalitat executable són dos fets diferents. Una definició incorrecta es pot continuar editant i el compilador pot informar del problema. No cal que el canvi del cos d'una Routine impliqui la redefinició de tots els contractes del sistema.
+
+L'interès del model orientat a objectes és que permet emprar de manera natural els valors i mecanismes del llenguatge. Entre crides executades dins el nucli no cal transformar una imatge o un valor numèric en un format de transport. Les entrades que arriben d'una interfície, en canvi, necessiten conversió o adquisició adequada al tipus d'entrada. La presentació d'un valor observat pot tenir altres necessitats. Distingir aquests tres usos és important perquè cadascun resol un problema real diferent.
+
+\subsection{Execució independent, persistència i interacció}
+Les execucions pertanyen al nucli. Una interfície es pot tancar mentre una Routine està treballant; en tornar-se a connectar pot mostrar l'estat de l'execució i el resultat disponible. L'ús d'una connexió local entre processos separa la disponibilitat del nucli de la vida d'una finestra. Aquesta propietat és la base que permet investigar treball distribuït en el temps.
+
+Si una Routine necessita una dada del propietari, pot cridar una Operation que sol·licita la resposta. El nucli associa la petició a la crida que espera; la interfície la presenta i lliura la resposta corresponent. Una execució diferent pot progressar durant l'espera. No cal interrompre tota l'aplicació ni convertir l'autorització reiterada de cada acció en una part necessària de la funcionalitat.
+
+La persistència de resultats és explícita: la funcionalitat que produeix i consumeix informació determina quina informació convé conservar i en quina forma. Una Routine posterior pot llegir una representació o una dada escrita anteriorment. Després d'un reinici, les dades conservades i el codi desat continuen disponibles, però això no significa que es reprengui el mateix punt d'una crida que ha desaparegut amb el procés.
+
+\subsection{Interfície i observació}
+El \gls{dashboard} posa a disposició del propietari la funcionalitat de l'etapa inicial. S'ha dissenyat una vista d'accions i activitat, una superfície de configuració i autoria i un Playground per experimentar. L'usuari pot executar una contribució directament, escriure una Routine, examinar l'entrada i la sortida reals, seleccionar una implementació compatible i comparar execucions.
+
+La crida comuna d'Operation proporciona el punt d'observació. Permet registrar l'entrada, el resultat o l'excepció, les relacions entre crides niades, la durada i els efectes que la funcionalitat informa explícitament. La durada d'una Routine inclou la feina que realitzen les seves crides; per això no es poden sumar indiscriminadament els temps de totes les files del registre. La inspecció presenta el que s'ha observat, no una interpretació de tots els efectes del codi Java arbitrari.
+
+La visualització de valors reals és rellevant en l'experimentació. Un OCR consumeix una imatge concreta; la seva inspecció ha de permetre examinar aquella imatge i les regions reconegudes, no tornar a llegir una font que pot haver canviat. Els fragments retornats per una extracció de text es relacionen amb la seqüència que s'ha proporcionat. La interfície no ha d'imposar a les crides internes una representació només perquè necessiti mostrar-ne el resultat.
+
+El \gls{companion} exposarà funcionalitat seleccionada per a l'ús quotidià i podrà aprofitar la mateixa base d'execució. L'experiència inclou accions accessibles mitjançant diferents modalitats, notificacions i altres interaccions adequades a la feina. La interpretació d'una petició executable i l'expressió conversacional són capacitats diferents. La concepció del producte permet que la presentació de l'assistència evolucioni sense convertir el xat en el mecanisme universal.
+
+\section{Exemples de relació entre funcionalitat i recerca}
+\subsection{Una contribució semàntica acotada}
+Una petició d'obrir una aplicació és un cas senzill que permet introduir la distribució de responsabilitats. El sistema pot obtenir les aplicacions disponibles i les seves identitats, utilitzar la informació sobre noms i àlies, seleccionar un referent i executar la petició amb la identitat real. Si es coneix una associació exacta, pot no ser necessària la inferència. Si cal interpretar una descripció menys directa, es pot experimentar amb la comparació lèxica, una representació semàntica o una altra Routine de selecció.
+
+\begin{pxDiagram}[caption={Composició il·lustrativa per identificar i obrir una aplicació},label=fig:mem-simple,framed=false]
+\begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,rounded corners=2pt,align=center,font=\small,text width=28mm,inner sep=4pt}]
+\node (query) at (-4,2) {Petició};
+\node (list) at (0,2) {Descoberta real};
+\node (aliases) at (4,2) {Àlies conservats};
+\node (choose) at (0,.55) {Tria};
+\node (launch) at (-2,-1) {Identitat i llançament};
+\node (no) at (2,-1) {Sense resolució};
+\end{scope}
+\draw[->,>=Stealth] (query)--(choose);
+\draw[->,>=Stealth] (list)--(choose);
+\draw[->,>=Stealth] (aliases)--(choose);
+\draw[->,>=Stealth] (choose)--(launch);
+\draw[->,>=Stealth] (choose)--(no);
+\end{pxDiagram}
+
+A la figura~\ref{fig:mem-simple}, la feina del constituent de tria no és controlar l'ordinador, sinó retornar una alternativa adequada. La Routine manté la relació amb l'objecte original i pot actuar sobre ell amb funcionalitat ordinària. La falta de resolució és diferent d'una fallada del procés de llançament; també és diferent de l'èxit de la petició al sistema operatiu quan encara no se sap si l'aplicació oberta ha acabat d'iniciar-se. Aquesta separació permet interpretar millor els resultats de l'experiment. No implica establir una política general d'interacció per a tots els casos.
+
+\subsection{Una composició amb treball preparat}
+Una activitat més complexa pot adquirir material de treball del propietari, obtenir el text quan el format ho permet, reconèixer el text de pàgines escanejades quan cal, preparar representacions i conservar-les associades a les fonts. Una execució posterior pot recuperar els passatges pertinents per a una consulta, extreure una informació i permetre l'accés a la font original. Una modificació de material pot motivar una nova adquisició o una preparació parcial. El recorregut combina diverses modalitats d'entrada, resultats computacionals, decisions convencionals i una distribució temporal de la feina.
+
+\begin{pxDiagram}[caption={Composició il·lustrativa amb preparació i reutilització d'informació},label=fig:mem-preparacio,framed=false]
+\begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,rounded corners=2pt,align=center,font=\small,text width=30mm,inner sep=4pt}]
+\node (src) at (-4,2.5) {Fonts del propietari};
+\node (text) at (0,2.5) {Text o reconeixement};
+\node (rep) at (4,2.5) {Representacions};
+\node (saved) at (4,.5) {Informació conservada};
+\node (q) at (-4,.5) {Consulta posterior};
+\node (ret) at (0,.5) {Recuperació};
+\node (ev) at (0,-1.2) {Extracció / consulta de font};
+\end{scope}
+\draw[->,>=Stealth] (src)--(text);
+\draw[->,>=Stealth] (text)--(rep);
+\draw[->,>=Stealth] (rep)--(saved);
+\draw[->,>=Stealth] (saved)--(ret);
+\draw[->,>=Stealth] (q)--(ret);
+\draw[->,>=Stealth] (ret)--(ev);
+\end{pxDiagram}
+
+La figura~\ref{fig:mem-preparacio} il·lustra com les mateixes contribucions de la base funcional permeten investigar problemes de més complexitat. La qualitat de la recuperació depèn de la manera de preparar els passatges, de la tècnica de representació i de la consulta. Si la recuperació retorna una font incorrecta, una extracció posterior pot ser formalment correcta i poc útil per al propietari. Conservar les fonts i els resultats permet estudiar aquesta propagació d'errors. Una alternativa pot emprar representacions lèxiques, una altra representacions denses, i una altra combinar-les amb informació estructurada.
+
+Els exemples no delimiten el producte ni són afirmacions de funcionalitats ja implementades. Serveixen per relacionar el disseny amb les possibilitats d'investigació i mostrar com es pot passar d'una contribució aïllada a una aplicació composta sense canviar el model arquitectònic.
+
+\section{Selecció de tecnologies}
+\subsection{Llenguatge i entorn d'execució}
+L'elecció tecnològica s'ha realitzat a partir de les necessitats del producte complet. Java i Kotlin permeten emprar l'ecosistema de la JVM, però l'autoria nativa de Routines exigeix distribuir el compilador corresponent al llenguatge escollit. Java proporciona el compilador estàndard i els mecanismes de càrrega de classes \cite{java25compiler}; Kotlin afegiria la necessitat de distribuir i mantenir els seus artefactes de compilació. C\# amb .NET JIT permet una aproximació comparable al codi carregat dinàmicament, però cal examinar també la disponibilitat d'una interfície d'escriptori portable i el conjunt de tecnologies resultant. Una compilació tancada d'aplicacions natives no és una substitució directa d'una màquina virtual que ha de carregar codi que encara no existeix quan es construeix el programa \cite{graalvmclosedworld}.
+
+C++ ofereix accés directe a mecanismes natius i pot ser adequat per a càlcul intensiu; la compilació de funcionalitat escrita per l'usuari planteja requisits sobre el compilador, els binaris i la compatibilitat ABI. Rust presenta propietats interessants de seguretat de memòria i còmput natiu, però caldria resoldre igualment la incorporació dinàmica de funcionalitat dins el model escollit. Python facilita l'ús de biblioteques d'aprenentatge i de codi dinàmic, mentre que l'execució paral·lela de codi Python convencional i els contractes de tipus requereixen considerar el seu entorn. Go proporciona mecanismes de concurrència i compilació, però el suport de connectors dinàmics no cobreix de manera ordinària la plataforma Windows seleccionada.
+
+S'ha seleccionat Java 25 amb OpenJDK HotSpot, no perquè s'hagi demostrat que és el llenguatge més ràpid en tots els problemes, sinó perquè el conjunt de compilació, càrrega, tipus, concurrència, biblioteques i interfícies permet realitzar l'aplicació amb menys mecanismes nous. Una Operation pot aprofitar una biblioteca nativa quan la seva contribució ho justifica. La plataforma comuna no està condicionada per la forma d'execució d'un únic model.
+
+\subsection{Interfícies d'escriptori}
+El Dashboard necessita controls d'edició, presentació d'informació i inspecció. El Companion ha de poder desenvolupar una interfície d'escriptori lleugera i expressiva, amb transparència i comportament de finestra configurable. Les alternatives examinades han inclòs Swing/AWT, SWT, Compose Multiplatform, Qt, Electron, Tauri i interfícies natives diferents per a cada sistema. L'examen ha considerat el cost d'incorporar llenguatges i entorns addicionals, la distribució dels binaris i les possibilitats d'interacció amb l'escriptori.
+
+S'ha seleccionat JavaFX. Els controls i l'escena gràfica permeten realitzar la superfície avançada i les APIs de finestra inclouen possibilitats de transparència i comportament topmost \cite{javafx25stage}. La disponibilitat d'aquestes APIs no acredita un comportament visual idèntic en tots els gestors de finestres. La primera plataforma d'implementació i verificació és Windows; la portabilitat comuna del disseny no elimina els condicionants de cada sistema operatiu.
+
+\subsection{Comunicació, biblioteques i distribució}
+La relació entre el nucli i les interfícies s'ha concretat mitjançant comunicació local TCP i JSON. Les crides entre Operations dins el nucli mantenen els valors Java directament. La separació dels components de construcció en API de crides, protocol local, nucli i Dashboard permet compartir les definicions necessàries sense obligar els consumidors a incloure totes les biblioteques computacionals.
+
+S'han escollit les biblioteques estàndard de Java per a moltes operacions de fitxers, processos, dades i càlcul. Per a documents s'han seleccionat PDFBox i POI; per a diferències, java-diff-utils; per a l'aparellament, JGraphT; per a funcionalitats específiques de Windows i integració nativa, JNA. El codificador semàntic seleccionat utilitza ONNX Runtime i el tokenitzador corresponent; el generador opcional es pot executar en un procés local de llama.cpp. Cada biblioteca té una responsabilitat que es pot justificar a partir del repertori.
+
+La distribució amb Maven, jlink i jpackage permet incloure un runtime que contingui els components Java i el compilador necessaris, i els binaris corresponents al sistema operatiu. Aquesta selecció és especialment important perquè l'autoria de Routines ha de funcionar en una aplicació instal·lada, no sols en el medi de desenvolupament. Cal distingir el runtime de l'aplicació de les eines amb què es construeix.
+
+\section{Caracterització material de l'entorn local}
+El disseny s'adreça a ordinadors personals, inclosos els que no disposen de GPU dedicada. L'equip de referència en què s'han realitzat les comprovacions tècniques és un portàtil MSI P65 Creator 8RD amb processador Intel Core i7-8750H de sis nuclis i dotze fils, 24 GiB de RAM i GPU NVIDIA GTX 1050 Ti. El sistema operatiu és Windows 10 Pro x64, versió 22H2. La configuració de les comprovacions de computació local és de CPU. La presència de la GPU no significa que la inferència hagi utilitzat els seus recursos; tampoc equival a una prova integrada en un equip sense GPU dedicada. No s'ha establert un requisit mínim universal de maquinari.
+
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-18pt\relax,caption={Components i recursos de la configuració de referència i de la integració seleccionada},label=tab:mem-entorn]
+ {Capa,Components,Abast}
+ {{Maquinari},{i7-8750H, 24 GiB RAM, GTX 1050 Ti},{Portàtil de referència; comprovacions d'inferència en CPU.}}
+ {{Sistema},{Windows 10 Pro x64 22H2; permisos del compte propietari},{Primer entorn de verificació; dependència de programari de sistema propietari.}}
+ {{Aplicació},{OpenJDK 25; OpenJFX 25.0.5.1; Jackson 2.19.4},{Execució, interfície, compilació i intercanvi de dades locals.}}
+ {{Biblioteques de propòsit concret},{PDFBox 3.0.8; POI 5.5.1; java-diff-utils 4.12; JGraphT 1.5.3; JNA 5.17.0},{Adquisició de documents, càlcul, accés al sistema i dependències natives.}}
+ {{Reconeixement},{Tess4J 5.16.0, tessdata-fast 4.1.0; Vosk 0.3.45},{Models de llengua locals per a text d'imatges i parla enregistrada.}}
+ {{Representació semàntica},{ONNX Runtime 1.22.0, DJL Tokenizers 0.34.0; multilingual E5-small quantitzat},{Codificador opcional; representacions compatibles de 384 components.}}
+ {{Generació opcional},{llama.cpp, compilació b12835; Qwen3-0.6B GGUF Q8\_0},{Fitxer de pesos local i comunicació amb procés local; no és requisit de funcionament de l'aplicació.}}
+
+Els models de reconeixement seleccionats inclouen dades de llengua catalana, castellana i anglesa de Tesseract i models Vosk \texttt{small-ca-0.4}, \texttt{small-es-0.42} i \texttt{small-en-us-0.15}. El codificador E5 utilitza la conversió ONNX quantitzada de Xenova a la revisió \texttt{761b726d} amb el tokenitzador compatible; el fitxer GGUF de referència correspon al model Qwen3-0.6B Q8\_0. Són identificacions dels recursos de la base d'integració seleccionada i de les comprovacions de viabilitat, no resultats d'un benchmark de qualitat. Les configuracions i els artefactes efectius emprats en l'avaluació integrada s'hauran d'identificar quan es faci cada mesura.
+
+Les biblioteques i els models tenen llicències pròpies. Entre les dependències seleccionades hi ha components amb llicències Apache-2.0, MIT i, en el cas de JGraphT, EPL-2.0 o LGPL-2.1. El model multilingual E5-small original declara MIT; Qwen3-0.6B declara Apache-2.0. Els motors de reconeixement i les dades de llengua seleccionades tenen llicències que permeten la utilització local i la distribució segons les seves condicions. La distribució ha de conservar els avisos corresponents, inclosos els de les dependències transitives i els binaris natius. L'inventari complet s'haurà de verificar sobre els artefactes efectivament distribuïts. L'accés als pesos i el permís d'ús no equivalen a poder reproduir l'entrenament.
+
+L'estructura d'instal·lació seleccionada a Windows separa els executables i biblioteques dins \path{%LOCALAPPDATA%/escorIA-app} de les dades editables i els registres dins \path{%LOCALAPPDATA%/escorIA}. Les dades de treball i els recursos configurats poden romandre a les ubicacions escollides pel propietari. El codi de les Routines s'executa amb els permisos ordinaris d'aquest compte: es tracta de codi que el propietari ha decidit executar, no d'un sistema d'aïllament per executar codi hostil.
+
+\section{Resultats de viabilitat i estat de realització}
+Les comprovacions efectuades durant el disseny han permès contrastar la composició de crides Java, la compilació i càrrega de codi, l'execució de processos independents i l'espera de respostes sense aturar altres feines. S'ha examinat també la relació entre les dades que consumeix la funcionalitat i la seva observació en la interfície, incloses les posicions dels diagnòstics del compilador, el text amb salts de línia i les imatges que consumeixen els reconeixedors.
+
+La realització instal·lada de viabilitat ha comprovat la distribució per usuari a Windows amb el runtime Java/JavaFX i els dos processos, la compilació en el medi instal·lat, la comunicació local i la coexistència de biblioteques de reconeixement i representació semàntica. Les condicions tècniques obtingudes s'han incorporat al disseny de l'aplicació. Aquest resultat permet avançar amb una base d'enginyeria substanciada; no acredita l'execució completa de totes les Operations, l'experiència final del Dashboard o la utilitat de les composicions de recerca.
+
+L'execució local dels constituents examinats no ha necessitat inferència allotjada en un proveïdor extern. La xarxa del sistema de referència continuava disponible en la comprovació instal·lada. Per tant, l'execució de l'aplicació completa sense connectivitat, la distribució en una màquina neta i la mesura integrada de recursos constitueixen verificacions pendents. S'han de distingir d'una prova que aïlli un motor computacional o una biblioteca.
+
+\chapter{Discussió}
+\section{Què aporta la distribució de responsabilitats}
+Els resultats d'aquesta fase permeten establir una distinció essencial entre la capacitat d'una tècnica i la capacitat que el programari pot obtenir quan la utilitza. La comparació, la tria, l'extracció, la classificació i el judici són feines diferents. Un model que pot aportar una relació semàntica no ha de resoldre també el problema de recórrer el sistema de fitxers, conservar identitats o construir una assignació que satisfaci restriccions. Una Routine pot combinar aquestes contribucions i aportar coneixement procedimental a través del codi.
+
+El valor científic del disseny és que fa possible comparar les alternatives sense establir un mecanisme de resolució únic. La substitució d'una tècnica conserva part del context experimental; la modificació d'una composició permet investigar quins canvis en la formulació del problema alteren la qualitat. Aquesta separació no demostra que les composicions siguin millors. Una successió de resultats incerts pot amplificar els errors; una tècnica afegida pot introduir més latència de la que justifica la seva contribució. La recerca haurà d'identificar on es produeix el benefici.
+
+La composició també pot ser útil perquè evita inferència. Un àlies exacte, un resultat anterior o una condició estructurada poden fer innecessària una interpretació més costosa. Això no constitueix una renúncia a la investigació sobre IA. Permet examinar quina part de la capacitat del sistema resulta de l'organització de la informació i del programari, que és precisament la qüestió de partida.
+
+\section{Què aporta preparar informació abans de la interacció}
+Es pot modelar de manera simplificada el cost d'un conjunt de consultes. Suposem $N$ passatges, $K$ consultes, cost de codificació de passatge $E_p$, cost de consulta $E_q$ i cost de cerca $S_N$. Si tots els passatges es codifiquen per a cada consulta, el cost és
+\[
+T_{\rm directe}=K(NE_p+E_q+S_N).
+\]
+Si es preparen una sola vegada i se'n reutilitza la representació,
+\[
+T_{\rm preparat}=NE_p+K(E_q+S_N).
+\]
+La diferència ideal és $(K-1)NE_p$. Cal descomptar-hi els costos de persistència, càrrega, comprovació i actualització de les representacions. Si el material canvia amb freqüència o el treball preparat no s'utilitza, la preparació pot incrementar el cost total. Aquest model és una explicació analítica, no una mesura experimental.
+
+El benefici temporal també pot afectar la qualitat. Una computació que disposa d'informació prèvia pot resoldre un problema més acotat, o fer servir resultats que no seria pràctic preparar mentre l'usuari espera. No és necessari que la preparació sigui generativa. Pot consistir a obtenir i representar text, ajustar recomptes estadístics, preparar relacions o obtenir mesures. La disponibilitat resident del nucli i la persistència ordinària proporcionen les condicions per experimentar amb aquests mecanismes.
+
+\section{Sobirania, sostenibilitat i diversitat}
+L'entorn local caracteritzat mostra que la sobirania no es pot certificar col·locant tots els components dins un rectangle que representa l'ordinador. S'ha d'examinar el control efectiu en les diferents capes. El maquinari pertany al propietari, però hi ha dependències de fabricants i microprogramari. El sistema operatiu seleccionat per a la primera verificació és propietari. L'aplicació i les seves definicions són accessibles; les biblioteques i els models tenen condicions pròpies. La informació conservada i les Routines poden residir en fitxers controlats pel propietari. La utilitat de les contribucions no depèn necessàriament d'un compte d'un proveïdor de models.
+
+El treball pretén reduir una dependència estructural, no afirmar que totes les dependències externes desapareixen. L'assistència d'IA emprada per desenvolupar l'aplicació és una dependència del procés de treball, diferent de les dependències de l'aplicació instal·lada. L'autoritat sobre la selecció i la modificació del comportament s'ha de mantenir també quan es decideixi utilitzar alguna computació externa. Caldrà comprovar què es pot realitzar realment sense xarxa i quines funcionalitats estan disponibles en màquines amb menys recursos.
+
+En la dimensió ètico-social, mantenir informació i mecanismes de govern sota control efectiu de l'usuari respon al problema d'asimetria del qual parteix el treball. No elimina els riscos de resultats incorrectes, de codi que l'usuari decideixi executar o d'una aplicació amb accés a les dades del seu compte. La inspecció ajuda a comprendre què ha passat; no és una certificació universal de seguretat ni de veracitat.
+
+Pel que fa a sostenibilitat, aprofitar ordinadors d'ús general pot ampliar les possibilitats de reutilització del maquinari existent. Utilitzar tècniques més modestes i reutilitzar resultats pot evitar treball, però l'impacte energètic depèn del tipus de computació, la seva freqüència, el maquinari i l'ús efectiu \cite{luccioni2024power}. La computació resident i la preparació d'informació poden consumir recursos que no aporten cap benefici si no es fan servir. Sense mesures d'energia i una comparació definida no es pot afirmar un estalvi ambiental quantitatiu.
+
+En relació amb la diversitat, l'assistència personal no s'ha de restringir a qui disposa de maquinari car ni a qui domina el llenguatge d'interacció d'un model. La separació entre autoria avançada i ús quotidià permet concebre formes d'accés diferents. L'autoria Java requereix coneixements tècnics i és una limitació real d'aquella superfície. La selecció de tècniques multilingües i de recursos de reconeixement en català, castellà i anglès és pertinent per al context del projecte; la disponibilitat d'un model en una llengua no en demostra la qualitat. La verificació de l'accessibilitat del Companion i dels resultats en diferents llengües queda pendent del desenvolupament i l'avaluació corresponents.
+
+\section{L'enginyeria del procés i l'autoria humana}
+La investigació ha posat de manifest una relació entre la concepció de l'aplicació i el seu propi desenvolupament. El treball assistit per IA no s'ha pogut resoldre delegant simplement la descripció del producte a un model generalista. El problema que ha condicionat la fase de disseny ha estat preservar una intenció d'enginyeria pròpia en un conjunt de contribucions generades per sessions diferents.
+
+Durant el desenvolupament, les situacions que servien per explicar una possibilitat d'assistència es podien convertir indegudament en la definició del producte. De manera semblant, una solució tècnica plausible podia passar a formar part de les premisses de les contribucions següents, fins i tot quan la necessitat que suposadament resolia no corresponia al comportament desitjat. La integració de resultats localment consistents no resol aquest problema: totes les peces poden adaptar-se a un supòsit comú incorrecte. També es pot perdre funcionalitat útil si es confon simplificar la implementació amb reduir l'abast del producte.
+
+La intervenció de l'enginyer ha consistit a modificar la manera com es descompon i es transmet el treball. El producte, l'abast d'una etapa, les decisions arquitectòniques, una investigació oberta i una tasca d'implementació no tenen la mateixa autoritat ni han de consumir el mateix context. Els treballs d'investigació independents permeten descobrir alternatives sense condicionar totes les contribucions a una solució anterior. La síntesi ha de consolidar el coneixement útil i les decisions adoptades. Una vegada establert el contracte que necessiten diverses parts, les contribucions dependents es poden realitzar conjuntament i verificar sobre el comportament resultant.
+
+Aquest mètode ha permès establir el disseny actual sense haver d'acceptar una reducció del producte ni una acumulació d'obligacions tècniques alienes al seu propòsit. Les responsabilitats de coherència i adequació a la finalitat complementen la verificació tècnica. El seu valor no és augmentar el nombre de processos administratius, sinó evitar que una activitat s'avaluï exclusivament segons la seva consistència local quan el problema és d'enginyeria del conjunt.
+
+L'autoria del treball s'expressa en la formulació del problema, el posicionament intel·lectual, la concepció del producte, l'elaboració dels criteris, la selecció de les alternatives i la responsabilitat de donar sentit i coherència als resultats. Les sessions d'IA han aportat capacitat d'investigació i de realització, però la utilitat d'aquesta capacitat depèn de la direcció que rep i de les decisions que la relacionen amb l'objectiu. Una aportació generada per un model no es converteix en una decisió de l'autor per la seva extensió, aparent rigor o validació tècnica.
+
+La relació amb la recerca principal és significativa. En el producte, la computació disponible s'utilitza a través de contribucions i informació organitzades; en el procés de desenvolupament, les capacitats de les sessions es combinen amb programari, mecanismes de continuïtat i coneixement d'enginyeria. El paral·lelisme és conceptual i metodològic: l'entorn de desenvolupament no és l'arquitectura d'escorIA, ni l'experiència d'emprar serveis d'IA més potents substitueix els experiments amb còmput local. Tampoc s'ha dut a terme un estudi controlat de productivitat o d'eficàcia general de les tècniques de col·laboració. El coneixement obtingut és el que ha calgut adquirir per realitzar aquest projecte.
+
+\chapter{Conclusions}
+\section{Conclusions provisionals}
+La pregunta de recerca original no queda resolta amb la disponibilitat de models locals ni amb la construcció d'una arquitectura. La investigació ha permès delimitar un conjunt de relacions que s'han de poder examinar sobre programari real. L'estudi dels problemes computacionals ha mostrat que la selecció d'una tècnica depèn del significat del resultat que es necessita. També ha permès identificar contribucions que es poden realitzar amb algorismes convencionals o amb informació preparada, i alternatives en què pot aportar valor una computació semàntica o generativa.
+
+El disseny d'escorIA proporciona un mitjà per combinar-les: crides amb significat funcional, possibilitat de substitució, composició en codi ordinari, execució resident, ús explícit d'informació conservada i observació del comportament. S'ha justificat la selecció de tecnologies a partir dels requisits del producte i s'han comprovat mecanismes tècnics necessaris en l'entorn de referència. Aquest és el resultat d'enginyeria de la fase actual.
+
+La col·laboració amb IA ha requerit aplicar enginyeria al mateix procés de desenvolupament. La necessitat de preservar la intenció i distingir les decisions de les aportacions confirma la importància del coneixement de domini i del judici humà dins aquesta manera de desenvolupar programari. No es pot inferir una mesura general de productivitat a partir de l'experiència obtinguda.
+
+En relació amb els objectius, s'han desenvolupat la motivació, l'estudi de tècniques, la selecció funcional i tecnològica i el disseny que ha de fer possible la investigació experimental. Resta completar i verificar l'aplicació integrada, estudiar les composicions i els seus costos i interpretar els resultats sota les restriccions de recursos i control establertes. Les conclusions sobre la qualitat real de l'assistència i els límits de la compensació computacional són encara provisionals.
+
+\section{Línies de futur}
+La continuació immediata del treball és implementar i verificar la base funcional de l'etapa inicial i emprar-la en la comparació de tècniques, composicions i treball preparat. El desenvolupament del Companion ha de poder aprofitar aquesta base per investigar formes d'assistència que siguin útils sense exigir coneixements sobre models o codi. L'ampliació de tècniques computacionals i plataformes correspondrà a les necessitats i als resultats que s'observin, no a una promesa de compatibilitat universal.
+
+\section{Seguiment de la planificació}
+La planificació inicial ha resultat insuficient per representar el temps necessari per consolidar el disseny i dirigir les aportacions assistides per IA. L'adaptació ha consistit a separar les qüestions d'investigació, realització tècnica i integració, preservant l'objecte de la recerca. El risc del retard és disposar de menys temps per a l'avaluació. La resposta ha de ser concentrar els experiments en comparacions interpretables sobre funcionalitat efectiva, sense atribuir a les comprovacions de viabilitat conclusions sobre l'aplicació que encara no es poden observar. La memòria es desenvolupa acumulativament amb els resultats disponibles i es completarà amb les mesures i conclusions efectives.
+
+\end{document}
