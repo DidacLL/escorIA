@@ -13,7 +13,7 @@
 
 The UOC classroom assignments, supplied memòria template, assessment rubric and tutor requirements govern the academic deliverables. PAC0 and NORTHSTAR.md establish the research motivation; develop the academic account from the actual investigation, the engineer's direction, literature and evidence.
 
-Maintain one cumulative Catalan memòria throughout the TFG. At each delivery, accompany it with the required PAC document or short progress report and the code produced so far, as applicable. Architecture and development-environment reports provide supporting detail.
+Maintain one cumulative Catalan memòria throughout the TFG. At each delivery, accompany it with the required PAC document or short progress report and the code produced so far, as applicable. Develop the architectural, computational and development-methodology contributions within the memòria. Retain supplementary material only where it provides independently useful detail; no standalone architecture or development-environment report is required.
 
 ### Memòria
 

@@ -1,6 +1,6 @@
 # AI-assisted development — findings for the TFG
 
-**Academic source notes, 28 November 2026.** This is a retrospective of the development and design of escorIA, not a product specification, agent workflow, new research objective or implementation assignment. It records observations and methodological decisions already made. Use it when preparing the Catalan academic reports, particularly the existing [development-environment report](../../tex/development/InformeEntornDesenvolupament.tex). Its sources are versioned engineering records; the report itself should reflect the evidence available at the time of writing.
+**Academic source notes, 28 November 2026.** This is a retrospective of the development and design of escorIA, not a product specification, agent workflow, new research objective or implementation assignment. It records observations and methodological decisions already made. Use it when preparing the Catalan academic reports, particularly the engineering-of-development section of the [cumulative memòria](../../tex/Memòria/DidacLlorens_TFG_Memòria.tex). Its sources are versioned engineering records; the report itself should reflect the evidence available at the time of writing.
 
 ## Central insight: system thinking
 
