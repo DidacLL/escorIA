@@ -145,30 +145,29 @@
 
     \textbf{Comparació D --- treball immediat i diferit.} Sobre operacions idèntiques es registraran temps fins al resultat disponible, temps de còmput real, cost total i impacte de la preparació i la reutilització. El treball diferit no es presentarà com una acceleració del model: s'analitzarà si evita bloquejar l'ús del programa i manté la continuïtat del treball.
 
-    També es registrarà el comportament amb casos negatius: referent ambigu o inexistent, cap font pertinent, resultat incorrecte i informació preparada que ha deixat de ser vàlida. No es requerirà perfecció semàntica; sí que el sistema preservi les fonts i documenti els errors.
+    També es registrarà el comportament amb casos negatius: referent ambigu o inexistent, cap font pertinent, resultat incorrecte i informació preparada que ha deixat de ser vàlida. No es requerirà perfecció semàntica; cal que els errors observats es documentin i que els efectes de la composició es puguin contrastar amb els que s'esperaven.
 
     \subsection{Reproduïbilitat i fonts de validesa}
 
-    Cada experiment conservarà identificador del cas, dades d'entrada, model i versió, quantització, paràmetres d'inferència, modalitat de sortida, predicció literal, interpretació, resultat esperat, durada i dades de recursos que el sistema pugui obtenir. L'equip de referència inclourà CPU, RAM, GPU, sistema operatiu i versions de motor i controladors un cop llegits els registres. Cal diferenciar el nombre d'inferències del nombre de casos independents i no barrejar en una mateixa mitjana tasques de dificultat diferent.
+    Cada experiment conservarà identificador del cas, dades d'entrada, tècnica, versió i configuració, resultat obtingut, interpretació, resultat esperat, durada i dades de recursos que el sistema pugui obtenir. Quan hi intervinguin models, s'identificaran també el model, la quantització, els paràmetres d'inferència i la modalitat de sortida. L'equip de referència inclourà CPU, RAM, GPU, sistema operatiu i versions de motor i controladors un cop llegits els registres. Cal diferenciar el nombre d'inferències del nombre de casos independents i no barrejar en una mateixa mitjana tasques de dificultat diferent.
 
     La validesa externa quedarà limitada a les configuracions i dominis provats. Les alternatives amb models remots podran ser un referent teòric, però no són necessàries per demostrar que un flux local executa correctament les responsabilitats que se li han assignat. Els resultats preliminars són motiu per plantejar hipòtesis, no la demostració anticipada d'aquestes.
 
     \section{Planificació amb fites i temporalització}
 
-    Es mantenen la pregunta de recerca i la metodologia de comparació. La previsió inicial del 22 d'octubre es conserva a continuació com a referència de seguiment. La consolidació del disseny l'1 de desembre ha desplaçat la realització i l'avaluació; la PAC2 n'explica la desviació i actualitza les dependències i les fites.
+    Es mantenen la pregunta de recerca i la metodologia de comparació. La consolidació del disseny l'1 de desembre ha desplaçat la realització i l'avaluació; la PAC2 n'explica la desviació respecte del calendari inicial. El cronograma revisat distingeix la fase de disseny ja realitzada de les finestres previstes de treball fins als lliuraments acadèmics. La finalització de la implementació i l'inici de les comparacions integrades depenen de la disponibilitat efectiva de la funcionalitat.
 
     \subsection{Diagrama de Gantt}
 
-    \pxGantt{start=07/10/2026,end=16/01/2027,days-per-block=28,label-max-width=32mm}
-    \pxGanttItem{Definició i PAC1}{07/10/2026}{22/10/2026}
-    \pxGanttItem{Auditoria de proves}{15/10/2026}{05/11/2026}
-    \pxGanttItem{Disseny i base local}{23/10/2026}{14/11/2026}
-    \pxGanttItem{Interfície i persistència}{02/11/2026}{22/11/2026}
-    \pxGanttItem{Composició i DRE}{12/11/2026}{08/12/2026}
-    \pxGanttItem{Comparacions i ablacions}{25/11/2026}{20/12/2026}
-    \pxGanttItem{Memòria i conclusions}{05/11/2026}{10/01/2027}
-    \pxGanttItem{Vídeo i preparació}{11/01/2027}{16/01/2027}
-    \pxGanttEnd
+    \pxGantt{start=07/10/2026,end=25/01/2027,days-per-block=37,label-max-width=40mm}
+\pxGanttItem{Proposta i pla inicial}{07/10/2026}{22/10/2026}
+\pxGanttItem{Recerca i disseny}{23/10/2026}{01/12/2026}
+\pxGanttItem{Implementació i integració}{02/12/2026}{20/12/2026}
+\pxGanttItem{Avaluació experimental}{02/12/2026}{10/01/2027}
+\pxGanttItem{Memòria acumulativa}{07/10/2026}{10/01/2027}
+\pxGanttItem{Presentació i vídeo}{11/01/2027}{16/01/2027}
+\pxGanttItem{Defensa}{18/01/2027}{25/01/2027}
+\pxGanttEnd
 
     \subsection{Tasques, dependències i productes}\label{subsec:tasques}
 
@@ -189,7 +188,7 @@
       \item \textbf{22/11/2026 --- PAC2.} Previsió inicial: base local i primera operació integrada. La desviació respecte d'aquesta fita i els resultats efectius s'expliquen a la PAC2.
       \item \textbf{08/12/2026 --- fita interna.} Fita interna prevista al pla original, afectada pel retard de la realització. El seguiment es farà a partir de la integració efectiva de l'etapa inicial.
       \item \textbf{20/12/2026 --- PAC3.} Estat de la realització, verificació i comparacions disponibles, incloent ablacions quan siguin pertinents, mesures de recursos i anàlisi crítica dels errors; resultats integrats a la memòria.
-      \item \textbf{10/01/2027 --- PAC4.} Memòria revisada amb especificació, implementació, proves, resultats, conclusions, bibliografia i annexos reproduïbles.
+      \item \textbf{10/01/2027 --- PAC4.} Memòria revisada amb especificació, implementació, proves, resultats, conclusions, bibliografia i material complementari pertinent per a la reproduïbilitat.
       \item \textbf{16/01/2027 --- vídeo.} Presentació de fins a 20 minuts.
       \item \textbf{18--25/01/2027 --- defensa pública.} Atenció a les qüestions del tribunal.
     \end{itemize}
@@ -199,12 +198,12 @@
     Els riscos es valoren segons probabilitat (P) i impacte (I): baix, mitjà o alt. La contingència indica què es mantindrà si no és possible assolir una extensió prevista.
 
     \begin{description}
-      \item[Models insuficients --- P alta; I alt.] Les decisions de selecció o les propostes poden ser errònies. \textit{Mitigació:} triar operacions petites a partir dels registres, conservar la font i no fer canvis automàtics derivats d'una sola resposta. \textit{Contingència:} restringir la generació al mínim viable i documentar les tasques que el sistema ha de deixar pendents de revisió humana.
-      \item[Composició més costosa que inferència directa --- P alta; I alt.] Més models i passos poden exigir més temps o recàrregues en 4 GB de VRAM. \textit{Mitigació:} mesurar l'operació completa, incloent càrrega de models i CPU; eliminar passos que no millorin la qualitat. \textit{Contingència:} utilitzar un model per a les operacions que no justifiquin especialització i conservar la comparació com a resultat negatiu.
+      \item[Models insuficients --- P alta; I alt.] Les contribucions semàntiques poden ser errònies. \textit{Mitigació:} delimitar les responsabilitats computacionals, examinar les alternatives i validar els resultats quan el problema ho permeti. \textit{Contingència:} seleccionar tècniques més adequades quan estiguin disponibles, conservar els resultats negatius i documentar les tasques que no es puguin resoldre amb els recursos estudiats.
+      \item[Composició més costosa que inferència directa --- P alta; I alt.] Més models i passos poden exigir més temps o recàrregues en 4 GB de VRAM. \textit{Mitigació:} mesurar l'operació completa, incloent càrrega de models i CPU; eliminar passos que no millorin la qualitat. \textit{Contingència:} utilitzar la tècnica o la composició més adequada per a la contribució i conservar la comparació com a resultat negatiu.
       \item[Persistència o execució resident incorrecta --- P mitjana; I alt.] La desconnexió de la interfície o la reutilització d'informació pot produir pèrdua de resultats o dades desactualitzades. \textit{Mitigació:} verificar la continuïtat del nucli, les crides i l'ús de dades conservades. \textit{Contingència:} corregir el recorregut afectat i no donar per demostrada la continuïtat fins que les proves passin.
       \item[Desviació de la finalitat del producte --- P alta; I alt.] La reducció del producte a un exemple o la incorporació de mecanismes sense necessitat justificada pot consumir el semestre. \textit{Mitigació:} contrastar les aportacions amb les definicions vigents i les dependències reals. \textit{Contingència:} retirar les obligacions no justificades i preservar la funcionalitat i el coneixement útil.
       \item[Comparacions no vàlides --- P alta; I alt.] Els 6.400 registres poden incloure repeticions, tasques no comparables o configuracions diferents. \textit{Mitigació:} auditar identificadors, versions i denominadors; construir conjunts aparellats i separar exploració de validació. \textit{Contingència:} limitar les conclusions a resultats descriptius i executar un conjunt nou més petit però controlat.
-      \item[Control insuficient de dades --- P mitjana; I alt.] Una operació semàntica podria afectar originals o enviar informació a un servei sense autorització. \textit{Mitigació:} fer els canvis sobre resultats derivats, provar el recorregut sense xarxa i identificar dependències. \textit{Contingència:} eliminar el mecanisme incompatible i no considerar assolida la propietat de sobirania afectada.
+      \item[Control insuficient de dades --- P mitjana; I alt.] El comportament o les dependències de la funcionalitat podrien limitar el control efectiu del propietari. \textit{Mitigació:} caracteritzar l'execució, l'accés a les dades, els recursos, la configuració i les dependències; comprovar els recorreguts locals. No es pressuposa una protecció universal envers els efectes del codi que el propietari escull executar. \textit{Contingència:} eliminar el mecanisme incompatible i no considerar assolida la propietat de sobirania afectada.
       \item[Temps insuficient per completar PAC3 i la memòria --- P mitjana; I alt.] La depuració del sistema pot retardar l'avaluació. \textit{Mitigació:} integració de l'etapa inicial, preparació paral·lela de les comparacions i memòria actualitzada. \textit{Contingència:} reduir el nombre de models i casos complementaris, mai suprimir els controls mínims ni presentar resultats sense evidència.
     \end{description}
 
@@ -216,7 +215,7 @@
       \item[PAC1 --- Pla de treball.] Problema i abast, definició del prototip, objectius propis del TFG, requisits, proves preliminars, metodologia i comparacions, planificació i riscos.
       \item[PAC2 --- Desenvolupament.] Informe breu de seguiment respecte del pla, memòria acumulativa i codi i evidència disponibles.
       \item[PAC3 --- Desenvolupament.] Informe de seguiment, memòria acumulativa i codi produït. Incorporació de les proves funcionals, comparacions i anàlisi de costos i errors efectivament disponibles.
-      \item[PAC4 --- Memòria.] Versió completa i revisada amb metodologia, decisions justificades, detall d'implementació, resultats, discussió crítica, conclusions i annexos tècnics.
+      \item[PAC4 --- Memòria.] Versió completa i revisada amb metodologia, decisions justificades, detall d'implementació, resultats, discussió crítica, conclusions i materials complementaris que siguin necessaris.
       \item[Lliurament final i defensa.] Memòria aprovada pel tutor, codi i material experimental pertinent, vídeo de presentació, informe d'autoavaluació i preparació de la defensa pública, segons els canals i requisits del Pla Docent.
     \end{description}
 

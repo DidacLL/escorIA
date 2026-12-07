@@ -225,12 +225,14 @@ L'entorn de desenvolupament resultant explicita aquestes responsabilitats \cite{
 \section{Avaluació de l'aplicació}
 L'avaluació ha de diferenciar la correcció del programari i la qualitat de les contribucions computacionals. Una Operation pot completar-se amb el tipus de resultat previst i, tanmateix, donar una selecció semànticament incorrecta. Una altra pot retornar que no ha resolt una petició i haver actuat d'acord amb el seu contracte. Un experiment ha d'interpretar el resultat segons la funcionalitat que es vol estudiar.
 
-Les comparacions que motiva la investigació són:
-\begin{itemize}
-\item Comparar implementacions que ofereixen una contribució compatible, amb les mateixes entrades i criteris de qualitat.
-\item Comparar composicions que persegueixen la mateixa finalitat però distribueixen el treball de manera diferent, incloent una aproximació directa quan sigui pertinent.
-\item Comparar el còmput fet durant la interacció amb la preparació i la reutilització de resultats entre execucions.
-\end{itemize}
+Les quatre perspectives de comparació de la PAC1 orienten el contrast:
+\begin{description}
+\item[A. Contracte d'inferència.] Comparar la generació oberta i el resultat restringit en casos en què el mateix model i les mateixes entrades permetin contrastar les dues modalitats. Distingir la validesa formal de la qualitat semàntica. Quan es comparin tècniques diferents que ofereixen una mateixa contribució, el criteri de resultat ha de ser igualment compatible.
+\item[B. Treball dividit.] Comparar composicions que persegueixen una mateixa finalitat, incloent una resolució directa quan sigui pertinent. Considerar conjuntament els errors intermedis, el resultat final, el temps, la memòria i el cost de preparar o carregar els recursos.
+\item[C. Aportació de cada mecanisme.] Quan la composició ho permeti, contrastar variants en què es modifiqui una contribució mantenint les altres condicions comparables. L'ablació d'un mecanisme no equival a demostrar la seva utilitat general: delimita la seva aportació al conjunt de casos i a la composició examinats.
+\item[D. Treball immediat i diferit.] Comparar el còmput durant la interacció amb la preparació i reutilització de resultats. Cal distingir el cost total de l'espera que percep la persona usuària, així com la feina preparada que no s'acaba utilitzant.
+\end{description}
+Aquestes perspectives no imposen que tots els problemes es resolguin mitjançant generació de text. Els experiments concrets es determinaran per les propietats i alternatives de la funcionalitat disponible.
 Els casos s'han de preparar de manera que els resultats es puguin interpretar independentment de la tècnica examinada. Per exemple, en selecció cal incloure referents inexistents i casos ambigus; en recuperació cal distingir rellevància i suport efectiu; en classificació cal reservar exemples per avaluar la generalització; en càlcul estructural es poden comprovar les restriccions o el valor objectiu de la solució. En reconeixement, l'anàlisi ha de tenir en compte els errors i les seves conseqüències sobre les computacions posteriors.
 
 Les observacions inclouran la qualitat i consistència, els resultats no resolts, el cost de memòria, els temps de càrrega i execució, les dependències i la quantitat de context que requereixi el recorregut. Quan hi hagi treball preparat, el cost de la preparació, les actualitzacions necessàries i el temps d'espera de la consulta s'han de tractar separadament. Les comparacions de recursos només són interpretables si es coneixen la màquina, les configuracions, els models i la càrrega concurrent. No es pressuposen resultats favorables ni un avantatge en totes les tasques.
@@ -713,7 +715,13 @@ El resultat és el disseny consolidat de l'etapa inicial, la manera de descompon
 
 La memòria és acumulativa. Després de la data de tall de la PAC2, el 6 de desembre s'han incorporat al desenvolupament la base executable de quatre mòduls amb els contractes compartits i una primera invocació real, i la realització comuna del nucli resident. Aquests increments són posteriors als resultats de disseny descrits a l'informe de seguiment. Es troben al repositori de l'aplicació \cite{escoria2026}.
 
-La base comuna permet construir les aportacions dels dominis i de la interfície sobre la mateixa API. El treball del nucli desenvolupa la resolució i execució de crides, les definicions desades de Routines i la seva compilació i càrrega, la comunicació entre processos, les respostes del propietari, la configuració i l'observació. La incorporació dels increments de base i nucli no acredita encara la disponibilitat de tot el repertori, el Dashboard complet ni la verificació del conjunt instal·lat. Aquestes parts i l'avaluació de la funcionalitat integrada es desenvoluparan a partir de les revisions i evidències efectives.
+La base comuna permet construir les aportacions dels dominis i de la interfície sobre la mateixa API. El treball del nucli desenvolupa la resolució i execució de crides, les definicions desades de Routines i la seva compilació i càrrega, la comunicació entre processos, les respostes del propietari, la configuració i l'observació. En el codi incorporat es poden identificar, per exemple, tres realitzacions de les relacions descrites anteriorment:
+\begin{description}
+\item[\texttt{RoutineStore}.] Gestiona les definicions en fitxers i genera les unitats de compilació. El compilador estàndard produeix diagnòstics que es relacionen amb la posició dins el cos editable. Les definicions vàlides es carreguen com a funcionalitat.
+\item[\texttt{ExecutionTrace}.] Manté l'associació de les crides amb l'execució i el seu pare immediat mitjançant context local al fil. El registre conserva les dades que permeten inspeccionar les crides.
+\item[\texttt{OwnerInteractions}.] Associa la petició de resposta a un resultat futur de Java (\texttt{CompletableFuture}); lliurar la resposta resol aquest resultat per a la crida que l'estava esperant.
+\end{description}
+Es tracta ja de codi de producció de l'increment de nucli, a diferència de les realitzacions de viabilitat prèvies. La incorporació dels increments de base i nucli no acredita encara la disponibilitat de tot el repertori, el Dashboard complet ni la verificació del conjunt instal·lat. Aquestes parts i l'avaluació de la funcionalitat integrada es desenvoluparan a partir de les revisions i evidències efectives.
 
 \chapter{Discussió}
 \section{Què aporta la distribució de responsabilitats}
