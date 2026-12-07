@@ -1,116 +1,104 @@
 \input{../TFGPreamble.tex}
 \LoadPreamble[ANX,DIA,PM,diagrams-config={unit=1cm,float=H}]{PAC2}[Informe de seguiment]
-\renewcommand{\pxDEFnoplagi}[1]{Treball concebut i dirigit per Dídac Llorens Bravo. Desenvolupament i elaboració documental amb assistència d'intel·ligència artificial; la memòria descriu la metodologia de treball.}
+
 \begin{document}
 \setcounter{section}{-1}
 \section{Identificació del treball i data de l'informe}
+
 \textbf{Aplicacions \brb{AI-native} amb inferència local i sobirania de l'usuari: Una prova de concepte en maquinari d'ús general.}
 
-Dídac Llorens Bravo. Enginyeria Informàtica, Universitat Oberta de Catalunya. Informe de seguiment amb data de tall de l'1 de desembre de 2026. La revisió incorpora les observacions del tutor i acompanya la memòria acumulativa, el pla de treball revisat i els informes tècnics. Aquest document explica l'avanç respecte del pla, no substitueix el desenvolupament científic i tècnic de la memòria.
+Dídac Llorens Bravo. Enginyeria Informàtica, Universitat Oberta de Catalunya. Informe de seguiment des de la PAC1 fins a la incorporació del disseny detallat d'etapa~1, amb data de tall de l'1 de desembre de 2026. Acompanya la memòria acumulativa i el codi disponible. La revisió del pla i la memòria incorporen les observacions del tutor.
 
 \section{Descripció de l'avanç del projecte}
 \subsection{Grau de compliment dels objectius i resultats previstos en el pla de treball}
-El treball investiga fins a quin punt el programari pot obtenir comportaments útils combinant computacions de capacitat limitada, funcionalitat convencional, informació conservada i treball que es realitza en diferents moments. El resultat del període és el disseny consolidat de l'etapa inicial d'escorIA \cite{escoria2026}, un assistent personal experimental sota control del propietari.
 
-Aquesta etapa constitueix una base funcional per desenvolupar i estudiar composicions. No s'ha definit únicament la connexió d'un model amb una interfície. S'han investigat contribucions de comparació, representació, recuperació, ordenació, selecció, judici, extracció, transformació, classificació, estimació, aparellament, assignació i reconeixement, juntament amb el programari necessari per adquirir material i actuar sobre l'ordinador. El disseny permet que siguin funcionalitats directament utilitzables i constituents de noves funcionalitats. S'han estudiat les alternatives de llenguatge, runtime, interfície, comunicació i biblioteques i se n'han comprovat les condicions de viabilitat principals.
+La fita prevista per a la PAC2 era disposar d'una primera base funcional amb interfície i una operació integrada. No s'ha assolit en el termini inicial. El resultat del període és el disseny consolidat de l'etapa inicial d'escorIA, inclosos el repertori de funcionalitat, els contractes de crida, el disseny del nucli i del Dashboard, la selecció tecnològica i les comprovacions de viabilitat necessàries per realitzar-los. La distinció entre disseny i aplicació implementada és important per al seguiment.
 
-\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-24pt\relax,caption={Estat dels objectius de recerca al tancament del període},label=tab:pac2-estat]
- {Objectiu,Resultat i treball pendent}
- {{Estudi crític i estat de l'art},{La motivació i els antecedents de la PAC0 es desenvolupen a la memòria, amb les relacions entre recursos, tècniques, enginyeria i governança.}}
- {{Computacions locals i especialització},{S'ha obtingut una selecció argumentada de contribucions i tècniques amb mecanismes locals. La qualitat en els recorreguts d'ús requereix avaluació.}}
- {{Composició i informació conservada},{S'han establert el model de crides i Routines, la substitució compatible i l'accés explícit a informació reutilitzable.}}
- {{Esforç temporal},{El disseny del nucli resident permet separar l'execució de la interfície. L'avaluació dels beneficis de preparar i reutilitzar feina resta pendent.}}
- {{Realització i avaluació},{S'ha completat el disseny de la base funcional i s'han comprovat mecanismes de viabilitat. L'aplicació integrada i les comparacions experimentals encara no són resultats del període.}}
- {{Sobirania},{S'ha caracteritzat l'entorn de referència i establert la cadena local d'execució i control. Resta verificar l'aplicació instal·lada en les condicions previstes.}}
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-24pt\relax,caption={Estat dels objectius de la PAC1},label=tab:pac2-objectius]
+ {Objectiu,Resultat del període i feina pendent}
+ {{OE1. Continuïtat del treball},{Disseny del nucli independent de la interfície i comprovacions de reconnexió i finalització de treball. Pendent la realització integrada.}}
+ {{OE2. Separació de comprensió i execució},{Contractes de funcionalitat tipats i responsabilitats de les computacions i del codi consumidor establerts.}}
+ {{OE3. Composició},{Repertori i alternatives seleccionats; autoria Java i crides niades contrastades tècnicament. Pendent la comparació sobre l'aplicació.}}
+ {{OE4. Treball diferit},{Disseny d'execució resident i reutilització de resultats. Pendent mesurar els beneficis i costos de la preparació.}}
+ {{OE5. Sobirania},{Entorn material caracteritzat i desplegament local contrastat en realitzacions acotades. Pendent verificació del conjunt.}}
+ {{OE6. Capacitats locals},{Investigació ampliada a tècniques algorísmiques, estadístiques, especialitzades i generatives. Pendent l'avaluació de qualitat i recursos.}}
+ {{OE7. Límits de la proposta},{S'han identificat limitacions i criteris de contrast; les conclusions comparatives depenen dels experiments.}}
+ {{OE8. Dependència i impactes},{S'han caracteritzat dependències de l'entorn de referència. L'anàlisi crítica es desenvolupa a la memòria.}}
 
 \subsection{Justificació dels canvis}
-El pla de treball inicial va concretar una activitat documental com a recorregut de prova. Aquesta concreció no expressava tota la dimensió del producte ni la varietat de problemes computacionals que es volen estudiar. L'aplicació que resulta del disseny és un assistent personal amb una base extensible de funcionalitat, i no una eina destinada exclusivament a gestionar documents.
 
-La delimitació adoptada separa la construcció de la base funcional i el desenvolupament posterior de l'experiència del Companion. El Dashboard ha de permetre utilitzar la funcionalitat, escriure i modificar Routines i examinar el que ocorre en les seves crides. El Companion aprofitarà aquesta funcionalitat per a l'assistència quotidiana. Es manté la finalitat de la recerca: estudiar la utilitat que s'obté de les composicions, les alternatives i la informació preparada. Els exemples de validació tenen la funció d'examinar aquestes propietats i d'explicar-les al lector, no d'establir tot l'abast del producte.
+La pregunta de recerca i els objectius es mantenen. El pla inicial incloïa compromisos funcionals i de verificació vinculats a una possible activitat documental que no corresponien necessàriament a les propietats del producte que calia realitzar. En consolidar el disseny s'han reconciliat aquests compromisos amb l'etapa inicial: funcionalitat real i composable, autoria, inspecció i execució independent de la interfície. Els exemples experimentals es poden concretar sobre aquesta base.
+
+La causa principal de la desviació de desenvolupament ha estat la necessitat de mantenir la direcció del producte davant aportacions d'IA que introduïen interpretacions i obligacions no justificades. La resolució ha requerit treball d'enginyeria addicional, que s'exposa en l'apartat següent i es desenvolupa a la memòria.
 
 \section{Relació de les activitats realitzades}
 \subsection{Activitats previstes en el pla de treball}
-S'ha treballat en l'estudi de les tècniques computacionals, la definició funcional de l'aplicació, el disseny del sistema, la selecció de tecnologies i les condicions d'avaluació. La recerca de contribucions útils ha conduït a un repertori que combina operacions del sistema operatiu, algorismes convencionals, estadística, tècniques especialitzades i generació opcional. L'interès és disposar de resultats amb significats diferents que es puguin combinar. Per exemple, una comparació pot aportar evidència per a una selecció, però una assignació sota restriccions necessita considerar la relació entre diversos elements; una recuperació de text pot permetre consultar informació sense generar una resposta.
 
-S'ha establert l'arquitectura amb un nucli resident i interfícies que n'exposen la funcionalitat. La composició s'ha concretat en Routines Java que poden invocar Operations i altres Routines. S'han investigat tecnologies adequades al conjunt de necessitats, inclosa la compilació de codi escrit pel propietari, l'accés a recursos reals de l'ordinador, la concurrència, la presentació d'escriptori i la distribució. S'ha seleccionat Java 25 amb HotSpot, JavaFX i biblioteques específiques per a les contribucions que les necessiten \cite{escoriatecnologia2026}.
+\begin{description}
+\item[Investigació computacional.] S'han contrastat les contribucions necessàries per a l'assistència amb les possibilitats de còmput disponibles, mitjançant dues investigacions complementàries. La síntesi del 28 de novembre incorpora, entre altres resultats, les diferències entre versions i l'assignació sota capacitats compartides i amplia les alternatives d'aprenentatge i estimació.
+\item[Arquitectura i disseny tècnic.] S'han establert les relacions entre crides, nucli resident, autoria, informació conservada i interfícies; els contractes dels dominis i el disseny funcional del Dashboard.
+\item[Selecció tecnològica.] S'han examinat alternatives de llenguatge, runtime, interfície i biblioteques. S'ha seleccionat Java~25 amb HotSpot, JavaFX i les dependències específiques del repertori.
+\item[Comprovacions de viabilitat.] S'han exercitat la compilació i càrrega de Routines, les crides Java, l'execució independent, l'observació de valors i el desplegament de biblioteques en una realització instal·lada a Windows. Aquestes comprovacions informen el disseny; no són encara experiments d'utilitat de l'aplicació.
+\end{description}
 
-La memòria explica el fonament, les alternatives, les propietats computacionals i la justificació de les decisions. L'annex~\ref{ann:pac2-arq} mostra les relacions entre les parts a través de recorreguts concrets. L'arquitectura i els contractes de l'aplicació s'han incorporat al disseny tècnic \cite{escoriaarquitectura2026,escoriacrides2026,escoriaaplicacio2026}.
+\subsection{Activitats no previstes}
+\subsubsection{Enginyeria de l'entorn de desenvolupament assistit}
 
-\subsection{Activitats no previstes: desenvolupament i recuperació de la direcció}
-\subsubsection{Establiment de l'entorn de desenvolupament assistit}
-El desenvolupament d'escorIA és dirigit per un únic enginyer amb assistència de diverses sessions d'IA. Ha estat necessari establir una base de treball compartida que permeti comunicar la finalitat, les decisions i les aportacions ja realitzades a les sessions que intervenen en l'enginyeria. Això no forma part de l'arquitectura de l'assistent: és una intervenció sobre el procés amb què es desenvolupa el producte.
+Ha estat necessari establir la continuïtat del treball entre sessions d'IA, amb fonts compartides i responsabilitats diferenciades. La definició del producte, les decisions acceptades i el codi es mantenen al repositori; cada contribució consumeix el coneixement pertinent i retorna resultats comprovables. Git i GitHub proporcionen el suport ordinari de versions i integració. S'han desenvolupat formes de contrast que examinen no només la correcció tècnica, sinó també la necessitat de les solucions i la coherència de les seves relacions.
 
-Durant la fase de disseny, la dificultat ha estat que les contribucions d'IA no sempre preservaven la concepció del producte. Les situacions il·lustratives podien convertir-se en requisits que en reduïen l'abast; propostes tècniques particulars podien incorporar obligacions alienes al comportament desitjat. El treball ha requerit distingir l'exploració de possibilitats, les decisions acceptades i la seva realització, i establir com es recupera el coneixement pertinent en una nova sessió.
+\subsubsection{Contrast arquitectònic i investigació independent}
 
-\subsubsection{Arquitectura i contrast d'alternatives}
-S'han establert les relacions que permeten que una contribució es pugui utilitzar directament i des d'una Routine, que hi pugui haver implementacions compatibles d'una mateixa contribució, i que l'execució sigui independent de les interfícies. L'estudi ha considerat tant les necessitats de l'etapa inicial com la possibilitat de desenvolupar el Companion sense haver de substituir la base.
+S'han examinat els problemes de disseny des de perspectives complementàries, separant les bases de coneixement quan compartir una selecció prèvia podia condicionar les alternatives descobertes. La investigació complementària del repertori és un resultat concret d'aquesta intervenció. El coneixement obtingut s'ha incorporat a les especificacions que consumeix la realització.
 
-La selecció del model de programació i de les tecnologies ha estat objecte de contrast des de perspectives diferents: la funcionalitat, la computació, l'arquitectura, la implementació, la mantenibilitat i les condicions d'ús. La revisió ha de discriminar entre un problema de correcció tècnica, una decisió que encara no s'ha establert i una proposta que no aporta cap comportament necessari. El resultat de l'etapa ha estat una arquitectura que aprofita els mecanismes de programació ordinaris i permet especialitzar les implementacions sense imposar una representació general de totes les seves dades.
+\subsubsection{Comprovació de decisions tècniques}
 
-\subsubsection{Investigació complementària del repertori}
-El treball de selecció s'ha dividit en dues investigacions amb punts de partida diferents. La primera ha examinat les necessitats d'assistència i la funcionalitat ordinària i computacional que permet abordar-les. La segona ha examinat directament les possibilitats de les tècniques algorísmiques, estadístiques, de reconeixement i generatives. Això ha permès considerar contribucions que no apareixien de la mateixa manera quan la investigació partia de les primeres situacions d'ús.
+Les necessitats de compilació, representació dels valors, observació de crides i càrrega de dependències han requerit comprovacions en l'entorn d'execució corresponent. S'ha completat una realització instal·lada que exercita aquests mecanismes, sense presentar-la com el producte acabat.
 
-La selecció incorporada, amb la justificació i les referències a les investigacions que la fonamenten \cite{escoriarepertori2026}, ha incorporat les diferències entre versions de text i l'assignació d'elements sota capacitats compartides i ha reforçat l'aprenentatge amb exemples i l'estimació amb informació preparada. La significació d'aquest treball és ampliar les possibilitats de composició amb resultats computacionals complementaris, no augmentar el nombre de models de l'aplicació. La memòria desenvolupa els principis dels algorismes seleccionats i les seves limitacions.
+\subsubsection{Integració del disseny detallat}
 
-\subsubsection{Disseny de la funcionalitat executable i del Dashboard}
-El disseny detallat ha hagut de convertir la selecció de contribucions en funcionalitat amb entrades, resultats i relacions concretes. Per investigar una selecció semàntica, per exemple, cal poder obtenir les alternatives de l'entorn, preservar la identitat d'allò que es pot seleccionar i utilitzar el resultat d'una manera coherent. Una puntuació de semblança no és encara una decisió; una decisió no és una ordre del sistema operatiu. Per investigar informació preparada, cal que la computació pugui proporcionar una representació que una altra execució interpreti correctament.
+La integració dels contractes dels dominis, l'autoria, el nucli i el Dashboard ha exigit examinar les seves dependències conjuntament. Una obligació introduïda en una part podia afectar tots els consumidors. Per preservar el comportament concebut s'ha distingit el desenvolupament ordinari de noves Operations de l'autoria de Routines, les crides internes de l'adquisició d'arguments des de la interfície i els valors computacionals de la seva observació. Aquest treball ha permès concretar les relacions amb els mecanismes ordinaris de Java i les biblioteques seleccionades.
 
-Això ha motivat l'especificació dels dominis de fitxers i documents, interacció amb l'ordinador i el propietari, selecció semàntica, transformació textual, aprenentatge i computació estructural, i reconeixement. Cada domini estableix resultats funcionals i tècniques d'implementació. La diversitat és necessària perquè una Routine pugui combinar aportacions amb significats diferents i proporcionar una ajuda útil.
+\subsubsection{Recuperació de la direcció}
 
-El Dashboard forma part d'aquest disseny. No és una interfície per a un únic motor d'inferència: permet l'accés a les Operations, l'autoria de Routines, la gestió de les implementacions disponibles i la inspecció de les crides. S'han investigat les necessitats concretes de presentació de textos, imatges, resultats de selecció, valors numèrics i diagnòstics del codi. La finalitat és poder observar tant la contribució d'una tècnica com el resultat de la composició que la utilitza.
+Durant el disseny, les sessions podien convertir possibilitats il·lustratives en una definició del producte, introduir complexitat no necessària o reobrir decisions ja establertes. Les aportacions que compartien una premissa inadequada podien ser coherents entre elles sense realitzar la finalitat desitjada. He intervingut sobre la manera de formular i descompondre els encàrrecs, el coneixement que consumeixen les investigacions i els criteris amb què se n'integren els resultats. La recuperació ha separat la correcció de les definicions compartides, la del disseny tècnic i la seva comprovació, preservant la funcionalitat i els coneixements útils.
 
-En conseqüència, l'arquitectura no es justifica per una dificultat aïllada d'una prova amb un model. Respon a la necessitat d'investigar i utilitzar diferents formes de computació dins una mateixa aplicació, amb dades i efectes reals, i amb una separació que permet comparar les alternatives.
-
-\subsubsection{Recuperació de la direcció del disseny integrat}
-El principal problema del tram final de disseny ha estat l'acumulació de decisions tècniques que no derivaven de necessitats del producte. Quan diverses contribucions parteixen d'una mateixa premissa incorrecta, cadascuna pot desenvolupar una solució coherent a la seva part i, tanmateix, el resultat del conjunt pot allunyar-se de l'objectiu. El problema afecta especialment els mecanismes compartits entre les Operations, l'autoria, el nucli i la interfície: una obligació introduïda en una part pot condicionar totes les altres.
-
-La intervenció de l'enginyer ha estat recuperar la finalitat i les responsabilitats efectives del programari abans de continuar desenvolupant les solucions. S'ha distingit el desenvolupament ordinari de noves Operations de l'autoria de Routines pel propietari; les crides Java de l'adquisició d'entrades des de la interfície; i els valors que consumeix la funcionalitat de la presentació dels valors que s'observen. La composició utilitza les possibilitats del llenguatge amfitrió i les biblioteques corresponents. No cal anticipar mecanismes generals per a funcionalitats que encara no existeixen.
-
-La recuperació s'ha realitzat contrastant una manera de realitzar el comportament establert amb les decisions que havia acumulat el disseny, i reconciliant les aportacions útils amb el producte. S'han separat les correccions de les definicions i de les responsabilitats compartides, les correccions del disseny tècnic i la seva integració. El criteri no ha estat obtenir menys funcionalitat ni tornar a obrir l'arquitectura, sinó establir un disseny proporcionat capaç d'oferir la funcionalitat concebuda. S'ha incorporat al mètode de desenvolupament la distinció entre comprovar la coherència de les parts i comprovar la necessitat del que es realitza.
-
-El període tanca amb la incorporació del disseny d'etapa inicial a l'1 de desembre. La feina de desenvolupament assistit per IA és una contribució metodològica de l'enginyeria del projecte, que s'examina a la memòria i a l'informe d'entorn de desenvolupament. No constitueix encara una mesura general d'eficàcia de l'assistència per IA.
-
-\subsection{Caracterització de l'entorn local i verificació}
-El treball de disseny ha utilitzat com a equip de referència un portàtil MSI P65 Creator 8RD, Intel Core i7-8750H, 24 GiB de RAM, NVIDIA GTX 1050 Ti i Windows 10 Pro x64. Les comprovacions d'inferència local han emprat CPU. L'aplicació es dissenya perquè les contribucions convencionals i les computacions compatibles amb els recursos disponibles puguin funcionar també sense GPU dedicada i sense LLM obligatori.
-
-La base tecnològica seleccionada comprèn Java 25 i JavaFX, biblioteques de documents i còmput estructural, Tesseract i Vosk per al reconeixement, i opcions locals de representació semàntica i generació amb E5 i llama.cpp respectivament. La memòria identifica les versions, els artefactes, les llicències i les seves condicions. L'elecció de Windows com a primera plataforma introdueix una dependència de programari de sistema propietari; la sobirania es refereix a la capacitat efectiva de controlar la funcionalitat, les dades i els recursos, no a una independència absoluta de tots els fabricants.
-
-Les comprovacions de viabilitat han permès exercitar els mecanismes de crides, compilació, processos i interacció, i una realització instal·lada a Windows amb càrrega de biblioteques natives \cite{escoriaviabilitat2026}. La memòria desenvolupa també les observacions de recursos de les proves arquitectòniques, la diferència de cost entre preparar representacions i utilitzar-les, el contrast de càlcul estructural i la incorporació de resultats de reconeixement. Aquestes dades justifiquen l'interès de la selecció i de la composició, sense anticipar els resultats de l'avaluació integrada. S'ha verificat la possibilitat de realitzar aquestes contribucions amb recursos locals en les condicions examinades. No s'ha verificat encara el conjunt de l'aplicació integrada en una màquina neta i amb la xarxa desconnectada. La caracterització i el contrast de l'execució local s'hauran d'actualitzar amb els resultats de la implementació.
+El resultat acceptat a l'1 de desembre és la base de disseny per a la realització. La memòria desenvolupa el treball d'enginyeria, la seva justificació i les implicacions metodològiques i d'autoria humana.
 
 \section{Relació de les desviacions en la temporització i accions de mitigació}
+
 \subsection{Comparació amb el pla de treball}
-La PAC1 inicial preveia una aplicació executable amb una primera interfície i una contribució semàntica integrada durant el novembre. A l'1 de desembre s'ha assolit el disseny detallat de la base funcional i les seves comprovacions tècniques, però no l'aplicació integrada. La desviació està relacionada amb la investigació i consolidació del disseny i, especialment, amb la necessitat de recuperar la direcció de les aportacions assistides per IA.
 
-L'evidència de viabilitat no és una substitució del resultat previst. L'avaluació de la recerca necessita l'aplicació i les composicions que permet examinar, i aquesta dependència condiciona el calendari restant.
+La desviació es concentra en T3 i T4: la construcció de la base i la integració de funcionalitat. Això ajorna les comparacions integrades de T5. T1 ha produït el disseny detallat; T2 ha ampliat la investigació de possibilitats computacionals, però l'auditoria completa de les mesures preliminars i la comparació experimental encara són pendents. T6 es desenvolupa acumulativament amb els resultats obtinguts.
 
-\subsection{Accions de mitigació i actualització del cronograma}
-La recuperació ha permès establir les definicions i el disseny que consumeixen les contribucions següents. La implementació es pot descompondre segons les responsabilitats efectives: la base executable i els contractes compartits; el nucli; la funcionalitat ordinària i de reconeixement; les computacions semàntiques i estructurals; el Dashboard; i la distribució i verificació integrada. La preparació de l'avaluació i la memòria poden avançar en paral·lel sense donar per obtinguts els resultats que depenen de la realització.
+\subsection{Accions de mitigació}
+
+La recuperació del disseny ha establert les dependències que permeten la realització: base executable i contractes compartits; nucli, funcionalitats de domini i Dashboard; distribució i verificació conjunta. Les contribucions independents es poden desenvolupar en paral·lel a partir dels contractes acceptats. La preparació dels experiments i de la memòria pot avançar sense esperar la integració, però no s'atribuiran a les comprovacions de disseny resultats que necessiten el producte.
+
+\subsection{Actualització del cronograma}
 
 \pxGantt{start=02/11/2026,end=01/12/2026,days-per-block=30,label-max-width=42mm}
 \pxGanttItem{Entorn de desenvolupament}{02/11/2026}{15/11/2026}
 \pxGanttItem{Definició i arquitectura}{08/11/2026}{28/11/2026}
 \pxGanttItem{Selecció tecnològica}{22/11/2026}{23/11/2026}
 \pxGanttItem{Investigació del repertori}{28/11/2026}{28/11/2026}
-\pxGanttItem{Disseny de funcionalitat}{28/11/2026}{29/11/2026}
-\pxGanttItem{Integració i recuperació}{29/11/2026}{01/12/2026}
+\pxGanttItem{Disseny detallat}{28/11/2026}{29/11/2026}
+\pxGanttItem{Integració i viabilitat}{29/11/2026}{01/12/2026}
 \pxGanttEnd
 
-El diagrama situa els trams i les fites documentades del període; no representa una mesura d'hores dedicades a cada treball. El pla revisat situa la implementació i integració abans de les comparacions que en depenen. La PAC3 del 20 de desembre ha de recollir la funcionalitat i els experiments disponibles i la PAC4 del 10 de gener ha de desenvolupar les conclusions a partir de l'evidència obtinguda.
+Les barres situen els trams registrats del treball, no les hores dedicades. A partir del disseny incorporat l'1 de desembre, la previsió és concentrar la realització i verificació abans de la PAC3, amb preparació paral·lela de casos i documentació. La data de finalització de la implementació dependrà de la integració efectiva. Es mantenen les dates acadèmiques: 20 de desembre (PAC3), 10 de gener (PAC4), 16 de gener (vídeo) i defensa del 18 al 25 de gener. Les comparacions i conclusions de cada lliurament correspondran a l'evidència disponible.
 
 \section{Llistat dels resultats parcials obtinguts fins al moment}
-\begin{description}
-\item[Investigació i memòria.] Desenvolupament dels fonaments, les tècniques computacionals, la metodologia, els resultats de disseny i la discussió de la contribució i els seus límits.
-\item[Pla de treball revisat.] Objectius mantinguts, abast i tasques reconciliats amb l'aplicació concebuda i la planificació efectiva.
-\item[Disseny d'escorIA.] Arquitectura funcional i tècnica, repertori inicial, contractes de crida, tecnologies, interfície avançada i condicions de verificació. L'informe d'arquitectura en desenvolupa les relacions; l'annex~\ref{ann:pac2-arq} mostra recorreguts representatius.
-\item[Entorn de desenvolupament.] Mètode de treball assistit per IA, amb especialització de les contribucions, gestió del coneixement, contrast, integració i verificació. L'informe corresponent aprofundeix en aquesta aportació; l'annex~\ref{ann:pac2-entorn} identifica breument les eines.
-\item[Viabilitat.] Condicions tècniques comprovades i incorporades al disseny de la base funcional. No són encara l'avaluació de la utilitat de l'aplicació.
-\end{description}
-El codi i les especificacions es mantenen al repositori del projecte \cite{escoria2026}. Els resultats experimentals de l'aplicació i les conclusions definitives es desenvoluparan amb la realització i avaluació efectives.
 
-\pxAddAnnex[label=ann:pac2-arq]{Arquitectura i procediments d'escorIA}{%
-  \pxInput[region=pac-arquitectura]{InformeArquitecturaPAC2.tex}%
-}
-\pxAddAnnex[label=ann:pac2-entorn]{Git i entorn tècnic del disseny}{%
-  \pxInput[region=pac-entorn]{InformeEntornDissenyPAC2.tex}%
-}
+\begin{description}
+\item[Disseny consolidat.] Definició funcional i tècnica, repertori, contractes de domini i Dashboard, selecció de tecnologies i condicions de verificació. Disponibles al \href{https://github.com/DidacLL/escorIA}{repositori d'escorIA}.
+\item[Coneixement computacional i tecnològic.] Investigacions de tècniques i alternatives i comprovacions de viabilitat, desenvolupades acadèmicament a la memòria.
+\item[Entorn de desenvolupament.] Mètode de col·laboració, continuïtat, investigació independent, integració i verificació sota direcció de l'enginyer.
+\end{description}
+
+No es presenta l'aplicació integrada com un resultat assolit durant aquest període.
+
+\section{Comentaris del director particular}
+
+A la PAC1 el director va valorar positivament els enfocaments i va suggerir exemples de complexitat diferent. La memòria desenvolupa exemples senzills de contribucions acotades i composicions de més complexitat, i explica les relacions arquitectòniques que els fan possibles. La revisió de la PAC2 acompanya la memòria acumulativa, contextualitza les dificultats del desenvolupament, caracteritza l'entorn local i limita l'explicació de Git a la seva funció efectiva. La justificació de les decisions i els resultats de la investigació es desenvolupa a la memòria.
+
 \end{document}
