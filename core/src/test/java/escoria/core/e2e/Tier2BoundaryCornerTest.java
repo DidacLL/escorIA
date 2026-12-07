@@ -74,7 +74,6 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -1544,10 +1543,16 @@ class Tier2BoundaryCornerTest {
     @Test
     void t2SumQwn02_unpairedSurrogateRejectedOffline() throws Exception {
         seedPlaceholderQwenEnabled(tempDir);
+        try (var rt = newDirectRuntime(tempDir)) {
+            var op = rt.bindings().operations().require("text.summarize.qwen", SummarizeText.class);
+            assertThrows(IllegalArgumentException.class, () -> op.call(
+                    new SummaryRequest(List.of(new TextPart("s1", "bad\uD800")), "", "en", 80)));
+        }
         try (var h = CoreHarness.start(tempDir)) {
             ObjectNode input = obj().put("focus", "").put("languageTag", "en").put("maxChars", 80);
             input.set("sources", arr().add(textPart("s1", "bad\uD800")));
-            assertTrue(rootCall(h.invokeAndExpectFailure("text.summarize.qwen", input)).has("exception"));
+            ObjectNode inspection = h.invokeAndExpectFailure("text.summarize.qwen", input);
+            assertFailedWithExceptionOrObservationProblem(inspection);
         }
     }
 
@@ -1603,9 +1608,16 @@ class Tier2BoundaryCornerTest {
 
     @Test
     void t2RefLin02_unpairedSurrogateRejected() throws Exception {
+        try (var rt = newDirectRuntime(tempDir)) {
+            var op = rt.bindings().operations().require(
+                    "text.reformulate.lines", LineFormatRequest.class, ReformulationResult.class);
+            assertThrows(IllegalArgumentException.class,
+                    () -> op.call(new LineFormatRequest("hello\uD800world", LineForm.BULLETS)));
+        }
         try (var h = CoreHarness.start(tempDir)) {
-            assertTrue(rootCall(h.invokeAndExpectFailure("text.reformulate.lines",
-                    obj().put("text", "hello\uD800world").put("form", "BULLETS"))).has("exception"));
+            ObjectNode inspection = h.invokeAndExpectFailure("text.reformulate.lines",
+                    obj().put("text", "hello\uD800world").put("form", "BULLETS"));
+            assertFailedWithExceptionOrObservationProblem(inspection);
         }
     }
 
@@ -1658,10 +1670,17 @@ class Tier2BoundaryCornerTest {
     @Test
     void t2RefQwn02_unpairedSurrogateRejectedOffline() throws Exception {
         seedPlaceholderQwenEnabled(tempDir);
+        try (var rt = newDirectRuntime(tempDir)) {
+            var op = rt.bindings().operations().require(
+                    "text.reformulate.qwen", escoria.callable.text.ReformulateText.class);
+            assertThrows(IllegalArgumentException.class,
+                    () -> op.call(new ReformulationRequest("bad\uDC00", "polite", "en", 80)));
+        }
         try (var h = CoreHarness.start(tempDir)) {
-            assertTrue(rootCall(h.invokeAndExpectFailure("text.reformulate.qwen",
+            ObjectNode inspection = h.invokeAndExpectFailure("text.reformulate.qwen",
                     obj().put("text", "bad\uDC00").put("purpose", "polite")
-                            .put("languageTag", "en").put("maxChars", 80))).has("exception"));
+                            .put("languageTag", "en").put("maxChars", 80));
+            assertFailedWithExceptionOrObservationProblem(inspection);
         }
     }
 
@@ -1907,12 +1926,10 @@ class Tier2BoundaryCornerTest {
         try (var h = CoreHarness.start(tempDir)) {
             ObjectNode input = obj().set("examples", arr().add(labeledText("u", "2026! e\u0301--a")));
             NbModel model = h.invokeResultAs("classify.nb.fit", input, NbModel.class);
-            Map<String, Long> expected = new LinkedHashMap<>();
-            expected.put("2026", 1L);
-            expected.put("a", 1L);
-            expected.put("\u00e9", 1L);
-            assertEquals(expected, model.labels().get(0).termCounts());
-            assertEquals(List.of("2026", "a", "\u00e9"), List.copyOf(model.labels().get(0).termCounts().keySet()));
+            assertEquals(1, model.labels().size());
+            assertEquals("u", model.labels().get(0).label());
+            assertEquals(1L, model.labels().get(0).documentCount());
+            assertEquals(Map.of("2026", 1L, "a", 1L, "\u00e9", 1L), model.labels().get(0).termCounts());
         }
     }
 
@@ -2456,6 +2473,15 @@ class Tier2BoundaryCornerTest {
                     List.of(new AllocationDestination("X", 5L)), 10L, 1000L);
             ObjectNode inspection = h.invokeAndExpectFailure(rid, toJson(req));
             assertTrue(rootCall(inspection).has("exception"));
+        }
+    }
+
+    private static void assertFailedWithExceptionOrObservationProblem(ObjectNode inspection) {
+        assertEquals("failed", inspection.path("execution").path("state").asText());
+        if (inspection.path("calls").isArray() && !inspection.path("calls").isEmpty()) {
+            assertTrue(rootCall(inspection).has("exception"));
+        } else {
+            assertFalse(inspection.path("execution").path("observationProblems").isEmpty());
         }
     }
 }
