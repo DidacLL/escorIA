@@ -19,7 +19,7 @@
 \section{Objecte i abast}
 Aquest informe desenvolupa les relacions arquitectòniques i les principals decisions de realització que permeten a escorIA ser una aplicació personal experimental, extensible i governada pel propietari. El problema d'enginyeria és obtenir una base que permeti incorporar i compondre funcionalitats molt diferents, aprofitar-les en l'ús quotidià i examinar-ne el comportament sobre els recursos locals. Una funcionalitat pot ser completament convencional, pot aportar una computació especialitzada o pot combinar aquestes contribucions.
 
-L'arquitectura ha de permetre investigar els efectes de substituir una tècnica, modificar una composició i reaprofitar informació o feina prèvia sense que aquestes variacions impliquin redefinir l'aplicació. Ha de facilitar també el desenvolupament de l'experiència quotidiana del Companion a partir d'una base funcional real. Aquest informe descriu el disseny consolidat de l'etapa inicial a l'1 de desembre de 2026, amb les seves relacions amb el producte complet.
+L'arquitectura ha de permetre investigar els efectes de substituir una tècnica, modificar una composició i reaprofitar informació o feina prèvia sense que aquestes variacions impliquin redefinir l'aplicació. Ha de facilitar també el desenvolupament de l'experiència quotidiana del Companion a partir d'una base funcional real. Aquest informe descriu el disseny consolidat de l'etapa inicial a l'1 de desembre de 2026, amb les seves relacions amb el producte complet. Les especificacions tècniques i els criteris de verificació de la revisió examinada es poden consultar a la \href{https://github.com/DidacLL/escorIA/tree/5561d74537659bb94d6bbfbd4cd5253a244a7c93/documentation/design}{documentació del disseny}.
 
 \section{Frontera del sistema i responsabilitats}
 \begin{pxDiagram}[
@@ -87,7 +87,7 @@ Una \gls{operacio} representa una funcionalitat que es pot cridar. Pot fer una a
 \draw[->,>=Stealth] (builtin)--(op);
 \draw[dashed,->,>=Stealth] (builtin)--(fam);
 \draw[dashed,->,>=Stealth] (routine.east) -- ++(.25,0) |- (fam.west);
-\draw[->,>=Stealth] (routine.west) -- ++(-.65,0) |- (op.west);
+\draw[->,>=Stealth] (routine.south) -- ++(0,-.55) -| node[pos=.25,below,font=\footnotesize]{crida} (builtin.south);
 \end{pxDiagram}
 
 A la figura~\ref{fig:arq-classes}, les línies discontínues representen la possibilitat d'implementar un contracte de família quan el significat de la funcionalitat és compatible. La composició de la Routine és una relació de crida, no una relació d'herència entre totes les Operations que utilitza. Els tipus són valors Java ordinaris.
