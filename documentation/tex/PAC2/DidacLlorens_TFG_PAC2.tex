@@ -13,7 +13,7 @@ El treball investiga fins a quin punt el programari pot obtenir comportaments ú
 
 Aquesta etapa constitueix una base funcional per desenvolupar i estudiar composicions. No s'ha definit únicament la connexió d'un model amb una interfície. S'han investigat contribucions de comparació, representació, recuperació, ordenació, selecció, judici, extracció, transformació, classificació, estimació, aparellament, assignació i reconeixement, juntament amb el programari necessari per adquirir material i actuar sobre l'ordinador. El disseny permet que siguin funcionalitats directament utilitzables i constituents de noves funcionalitats. S'han estudiat les alternatives de llenguatge, runtime, interfície, comunicació i biblioteques i se n'han comprovat les condicions de viabilitat principals.
 
-\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-18pt\relax,caption={Estat dels objectius de recerca al tancament del període},label=tab:pac2-estat]
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-24pt\relax,caption={Estat dels objectius de recerca al tancament del període},label=tab:pac2-estat]
  {Objectiu,Resultat i treball pendent}
  {{Estudi crític i estat de l'art},{La motivació i els antecedents de la PAC0 es desenvolupen a la memòria, amb les relacions entre recursos, tècniques, enginyeria i governança.}}
  {{Computacions locals i especialització},{S'ha obtingut una selecció argumentada de contribucions i tècniques amb mecanismes locals. La qualitat en els recorreguts d'ús requereix avaluació.}}
@@ -74,7 +74,7 @@ El treball de disseny ha utilitzat com a equip de referència un portàtil MSI P
 
 La base tecnològica seleccionada comprèn Java 25 i JavaFX, biblioteques de documents i còmput estructural, Tesseract i Vosk per al reconeixement, i opcions locals de representació semàntica i generació amb E5 i llama.cpp respectivament. La memòria identifica les versions, els artefactes, les llicències i les seves condicions. L'elecció de Windows com a primera plataforma introdueix una dependència de programari de sistema propietari; la sobirania es refereix a la capacitat efectiva de controlar la funcionalitat, les dades i els recursos, no a una independència absoluta de tots els fabricants.
 
-Les comprovacions de viabilitat han permès exercitar els mecanismes de crides, compilació, processos i interacció, i una realització instal·lada a Windows amb càrrega de biblioteques natives \cite{escoriaviabilitat2026}. S'ha verificat la possibilitat de realitzar aquestes contribucions amb recursos locals en les condicions examinades. No s'ha verificat encara el conjunt de l'aplicació integrada en una màquina neta i amb la xarxa desconnectada. La caracterització i el contrast de l'execució local s'hauran d'actualitzar amb els resultats de la implementació.
+Les comprovacions de viabilitat han permès exercitar els mecanismes de crides, compilació, processos i interacció, i una realització instal·lada a Windows amb càrrega de biblioteques natives \cite{escoriaviabilitat2026}. La memòria desenvolupa també les observacions de recursos de les proves arquitectòniques, la diferència de cost entre preparar representacions i utilitzar-les, el contrast de càlcul estructural i la incorporació de resultats de reconeixement. Aquestes dades justifiquen l'interès de la selecció i de la composició, sense anticipar els resultats de l'avaluació integrada. S'ha verificat la possibilitat de realitzar aquestes contribucions amb recursos locals en les condicions examinades. No s'ha verificat encara el conjunt de l'aplicació integrada en una màquina neta i amb la xarxa desconnectada. La caracterització i el contrast de l'execució local s'hauran d'actualitzar amb els resultats de la implementació.
 
 \section{Relació de les desviacions en la temporització i accions de mitigació}
 \subsection{Comparació amb el pla de treball}
@@ -85,7 +85,7 @@ L'evidència de viabilitat no és una substitució del resultat previst. L'avalu
 \subsection{Accions de mitigació i actualització del cronograma}
 La recuperació ha permès establir les definicions i el disseny que consumeixen les contribucions següents. La implementació es pot descompondre segons les responsabilitats efectives: la base executable i els contractes compartits; el nucli; la funcionalitat ordinària i de reconeixement; les computacions semàntiques i estructurals; el Dashboard; i la distribució i verificació integrada. La preparació de l'avaluació i la memòria poden avançar en paral·lel sense donar per obtinguts els resultats que depenen de la realització.
 
-\pxGantt{start=02/11/2026,end=01/12/2026,days-per-block=15,label-max-width=42mm}
+\pxGantt{start=02/11/2026,end=01/12/2026,days-per-block=30,label-max-width=42mm}
 \pxGanttItem{Entorn de desenvolupament}{02/11/2026}{15/11/2026}
 \pxGanttItem{Definició i arquitectura}{08/11/2026}{28/11/2026}
 \pxGanttItem{Selecció tecnològica}{22/11/2026}{23/11/2026}
@@ -107,7 +107,7 @@ El diagrama situa els trams i les fites documentades del període; no representa
 El codi i les especificacions es mantenen al repositori del projecte \cite{escoria2026}. Els resultats experimentals de l'aplicació i les conclusions definitives es desenvoluparan amb la realització i avaluació efectives.
 
 \pxAddAnnex[label=ann:pac2-arq]{Arquitectura i procediments d'escorIA}{%
-  \pxInput[region=pac-arquitectura]{InformeDissenyEscorIA.tex}%
+  \pxInput[region=pac-arquitectura]{InformeArquitecturaPAC2.tex}%
 }
 \pxAddAnnex[label=ann:pac2-entorn]{Git i entorn tècnic del disseny}{%
   \pxInput[region=pac-entorn]{InformeEntornDissenyPAC2.tex}%

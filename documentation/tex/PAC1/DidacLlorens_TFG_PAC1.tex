@@ -24,19 +24,26 @@ La caracterització local inclou el maquinari, el sistema operatiu i les seves d
 
 \section{Objectius generals i específics}
 \subsection{Objectiu general}
-Dissenyar, implementar i analitzar una prova de concepte d'una aplicació \emph{AI-native} orientada a l'usuari que utilitzi principalment inferència local amb models de pesos oberts sobre maquinari d'ús general, amb l'objectiu d'estudiar fins a quin punt l'enginyeria del sistema permet obtenir comportaments agèntics útils mantenint les dades, l'execució i la governança sota el control del seu propietari.
+Dissenyar, implementar i analitzar una prova de concepte d'una aplicació \brb{AI-native} orientada a l'usuari que utilitzi principalment inferència local amb models de pesos oberts sobre maquinari d'ús general, amb l'objectiu d'estudiar fins a quin punt l'enginyeria del sistema permet obtenir comportaments agèntics útils mantenint les dades, l'execució i la governança del sistema sota el control del seu propietari.
 
 \subsection{Objectius específics}
 Es mantenen els objectius de la proposta inicial. L'estudi crític i tecnològic proporciona el fonament; la implementació i les comparacions són els elements centrals que han de permetre respondre les preguntes de recerca. La profunditat de les extensions experimentals dependrà dels resultats i del temps disponible.
 \begin{enumerate}
-\item Analitzar el model predominant de desenvolupament i explotació de la IA generativa, en particular la concentració de recursos, l'opacitat i la governança sobre dades i programari.
-\item Estudiar les possibilitats i limitacions de la inferència local i dels models de pesos oberts sobre ordinadors personals.
-\item Investigar la distribució de responsabilitats entre computacions de caràcter diferent, programari convencional, informació persistent i eines.
-\item Analitzar com la descomposició i l'especialització poden modificar el problema que ha de resoldre una computació de capacitat limitada.
-\item Explorar la distribució de l'esforç en el temps, la reutilització de resultats i, quan sigui pertinent, la repetició i el paral·lelisme.
-\item Desenvolupar escorIA com a aplicació funcional i base d'experimentació en un entorn personal realista.
-\item Avaluar les tècniques i composicions considerant qualitat, consistència, recursos, temps, context i dependències efectives.
-\item Discutir quines responsabilitats són resolubles amb computacions modestes, quines es beneficien de l'enginyeria del sistema i quines requereixen més capacitat.
+\item Analitzar críticament el model predominant de desenvolupament i explotació dels sistemes d'IA generativa, especialment pel que fa a la concentració d'infraestructura, l'opacitat dels proveïdors, l'extracció de dades, la dependència de serveis remots i la pèrdua de governança efectiva de l'usuari.
+
+\item Estudiar l'estat actual de la inferència local, els models de pesos oberts i els \textit{Small Language Models}, així com les seves possibilitats i limitacions en ordinadors personals d'ús general.
+
+\item Estudiar tècniques d'enginyeria agèntica que permetin distribuir la resolució d'un problema entre models, software determinista, memòria persistent, eines i mecanismes de validació.
+
+\item Investigar si la descomposició de tasques i l'especialització permeten obtenir comportaments fiables utilitzant models de menor capacitat que els requerits per una aproximació basada en un únic model generalista.
+
+\item Explorar mecanismes de raonament diferit, repetit o paral·lel que permetin desacoblar part de l'esforç computacional de la interacció immediata amb l'usuari.
+
+\item Desenvolupar una prova de concepte funcional d'una aplicació \brb{AI-native} local que permeti experimentar amb aquestes hipòtesis en un entorn d'ús personal realista.
+
+\item Avaluar experimentalment la proposta considerant la qualitat i consistència dels resultats, els recursos computacionals requerits, els temps d'execució, la quantitat de context necessària, el comportament dels diferents mecanismes de descomposició i el grau de dependència efectiva de serveis externs.
+
+\item Analitzar quines responsabilitats poden ser assumides satisfactòriament per models locals limitats, quines es beneficien de l'enginyeria del sistema i quines continuen requerint models o recursos de major capacitat.
 \end{enumerate}
 
 \subsection{Resultats esperats i criteris d'assoliment}
@@ -75,7 +82,7 @@ Les mesures de recursos han d'identificar l'equip, la versió i configuració de
 \subsection{Diagrama de Gantt}
 La planificació inicial del 22 d'octubre preveia una primera aplicació local durant el novembre. El disseny detallat s'ha consolidat l'1 de desembre, amb les comprovacions de viabilitat necessàries per avançar en la realització. El calendari següent expressa la previsió revisada de treball, no l'assoliment anticipat de les fites futures.
 
-\pxGantt{start=07/10/2026,end=25/01/2027,days-per-block=28,label-max-width=40mm}
+\pxGantt{start=07/10/2026,end=25/01/2027,days-per-block=37,label-max-width=40mm}
 \pxGanttItem{Proposta i PAC1}{07/10/2026}{22/10/2026}
 \pxGanttItem{Recerca i disseny}{23/10/2026}{01/12/2026}
 \pxGanttItem{Base i implementació}{02/12/2026}{20/12/2026}
