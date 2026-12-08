@@ -912,7 +912,7 @@ Per situar cada mesura en el recorregut de la funcionalitat, la figura~\ref{fig:
 \end{scope}
 \draw[->,>=Stealth] (load)--(prepare);
 \draw[->,>=Stealth] (prepare)--(store);
-\draw[->,>=Stealth] (store)|-(scan);
+\draw[->,>=Stealth] (store.south) -- ++(0,-.55) -| (scan.north);
 \draw[->,>=Stealth] (query)--(scan);
 \draw[->,>=Stealth] (scan)--(use);
 \end{pxDiagram}
@@ -984,7 +984,7 @@ Un segon cas va ser la propagació d'un límit d'un MiB d'una prova de comunicac
 
 \begin{pxDiagram}[caption={Propagació d'una restricció de prova i correcció de la seva causa},label=fig:dev-transport,framed=false]
 \begin{scope}[every node/.style={draw=primaryColor!65,rounded corners=2pt,align=center,font=\small,text width=36mm,inner sep=5pt}]
-\node[fill=primaryColor!5] (need) at (0,3.3) {Necessitat: invocar i observar};
+\node[fill=primaryColor!5] (need) at (0,3.3) {Necessitat:\\invocar i observar};
 \node[fill=gray!12] (proto) at (-3,1.3) {Constant d'una prova\\1 MiB};
 \node[fill=gray!12] (limit) at (-3,-.4) {Límit general del protocol};
 \node[fill=gray!12] (effects) at (-3,-2.2) {Restriccions de codi, imatges i interacció};
