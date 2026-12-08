@@ -9,6 +9,7 @@
 
 
 \usepackage{expl3}
+\usepackage{natbib}
 
 \NewDocumentCommand{\LoadPreamble}{s O{PR} m O{#2}}{
 	\def\TFG{Treball Fi de Grau }
@@ -45,8 +46,22 @@
 		offset
 	}
 
-	\PECTeXconfig{bibliography={../references},bibliography-style=unsrturl,bibliography-all=false,bibliography-auto=true}
-	\IfBooleanT{#1}{\PECTeXconfig{bibliography-auto=false}}
+	\def\pxAcademicActivity{#3}
+	\def\pxOriginalProposal{PAC0}
+	\ifx\pxAcademicActivity\pxOriginalProposal
+		% Preserve the proposal's original bibliography as the shared database grows.
+		\IfBooleanF{#1}{\AtEndDocument{
+			\newpage
+			\nocite{pectex,aaaat2026,madre2026,vaswani2017attention,bommasani2021foundation,bender2021stochastic,carlini2021extracting,wan2025fmti,crawford2021atlas,couldry2019costs,longpre2025economies,anand2023gpt4all,zhang2024tinyllama,abdin2024phi3,liu2024mobilellm,lu2024slm,nguyen2025slm,yao2023react,schick2023toolformer,shinn2023reflexion,sumers2023coala,wu2024autogen,deusser2026jev}
+			\addcontentsline{toc}{section}{Referències}
+			\bibliographystyle{abbrvnat}
+			\bibliography{../references}
+		}}
+	\else
+		\setcitestyle{numbers,square}
+		\PECTeXconfig{bibliography={../references},bibliography-style=unsrturl,bibliography-all=false,bibliography-auto=true}
+		\IfBooleanT{#1}{\PECTeXconfig{bibliography-auto=false}}
+	\fi
 }
 \NewDocumentEnvironment{pxQuote}{O{lightColor}}{
 %	\vspace*{1em}

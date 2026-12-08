@@ -1,5 +1,5 @@
 \input{../TFGPreamble.tex}
-\LoadPreamble[ANX,DIA,PM,diagrams-config={unit=1cm,float=H}]{PAC2}[Informe de seguiment]
+\LoadPreamble*[ANX,DIA,PM,diagrams-config={unit=1cm,float=H}]{PAC2}[Informe de seguiment]
 
 \begin{document}
 \setcounter{section}{-1}
@@ -12,7 +12,7 @@ Dídac Llorens Bravo. Enginyeria Informàtica, Universitat Oberta de Catalunya. 
 \section{Descripció de l'avanç del projecte}
 \subsection{Grau de compliment dels objectius i resultats previstos en el pla de treball}
 
-La fita prevista per a la PAC2 era disposar d'una primera base funcional amb interfície i una operació integrada. No s'ha assolit en el termini inicial. El resultat del període és el disseny consolidat de l'etapa inicial d'escorIA, inclosos el repertori de funcionalitat, els contractes de crida, el disseny del nucli i del Dashboard, la selecció tecnològica i les comprovacions de viabilitat necessàries per realitzar-los. La distinció entre disseny i aplicació implementada és important per al seguiment.
+La fita prevista per a la PAC2 era disposar d'una primera base funcional amb interfície i una operació integrada. No s'ha assolit en el termini inicial. El resultat del període és el disseny consolidat de l'etapa inicial d'escorIA, inclosos el repertori de funcionalitat, els contractes de crida, el disseny del nucli i del Dashboard, la selecció tecnològica i les comprovacions de viabilitat necessàries per realitzar-los. La distinció entre disseny i aplicació implementada és important per al seguiment. Els objectius OE1--OE5 constitueixen el nucli del treball; els OE6--OE8 en complementen l'avaluació i la contextualització.
 
 \pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-24pt\relax,caption={Estat dels objectius de la PAC1},label=tab:pac2-objectius]
  {Objectiu,Resultat del període i feina pendent}
@@ -56,11 +56,13 @@ Les necessitats de compilació, representació dels valors, observació de cride
 
 \subsubsection{Integració del disseny detallat}
 
-La integració dels contractes dels dominis, l'autoria, el nucli i el Dashboard ha exigit examinar les seves dependències conjuntament. Una obligació introduïda en una part podia afectar tots els consumidors. Per preservar el comportament concebut s'ha distingit el desenvolupament ordinari de noves Operations de l'autoria de Routines, les crides internes de l'adquisició d'arguments des de la interfície i els valors computacionals de la seva observació. Aquest treball ha permès concretar les relacions amb els mecanismes ordinaris de Java i les biblioteques seleccionades.
+La integració dels dissenys de domini amb el nucli i el Dashboard va requerir contrastar les responsabilitats compartides amb els recorreguts funcionals. Una Routine que obté una imatge i la passa a una Operation de reconeixement necessita utilitzar el valor Java real; la mateixa Operation pot rebre una imatge adquirida des de la interfície. Els dos recorreguts han de compartir la funcionalitat, però no el mecanisme d'adquisició de l'entrada. La relació amb l'observació és diferent: cal poder examinar la imatge que ha consumit la computació i les coordenades del resultat, sense alterar-ne el contracte de crida.
+
+S'han contrastat aquestes relacions entre el model de crides, les definicions dels dominis, l'aplicació i el Dashboard, i s'ha comprovat la viabilitat dels mecanismes Java que les permeten. S'han incorporat al disseny els contractes i responsabilitats que consumeixen els components. El resultat és una base que permet desenvolupar les funcionalitats i les interfícies de manera coherent, sense supeditar les computacions a la seva representació en pantalla.
 
 \subsubsection{Recuperació de la direcció}
 
-Durant el disseny, les sessions podien convertir possibilitats il·lustratives en una definició del producte, introduir complexitat no necessària o reobrir decisions ja establertes. Les aportacions que compartien una premissa inadequada podien ser coherents entre elles sense realitzar la finalitat desitjada. He intervingut sobre la manera de formular i descompondre els encàrrecs, el coneixement que consumeixen les investigacions i els criteris amb què se n'integren els resultats. La recuperació ha separat la correcció de les definicions compartides, la del disseny tècnic i la seva comprovació, preservant la funcionalitat i els coneixements útils.
+Durant el disseny, les sessions podien convertir possibilitats il·lustratives en una definició del producte, introduir complexitat no necessària o reobrir decisions ja establertes. Les aportacions que compartien una premissa inadequada podien ser coherents entre elles sense realitzar la finalitat desitjada. He intervingut sobre la manera de formular i descompondre els encàrrecs, el coneixement que consumeixen les investigacions i els criteris amb què se n'integren els resultats. La descoberta computacional complementària ha permès contrastar la selecció funcional a partir de les possibilitats de les tècniques, sense partir del catàleg que havia de contrastar. En el disseny integrat ha calgut distingir la coherència de les aportacions de la necessitat de les solucions. He establert aquestes responsabilitats en l'entorn de desenvolupament, separat les decisions que consumeixen les realitzacions i contrastat les relacions tècniques amb la funcionalitat que han de proporcionar. Les aportacions útils s'han incorporat a les especificacions que es mantenen com a base del treball següent.
 
 El resultat acceptat a l'1 de desembre és la base de disseny per a la realització. La memòria desenvolupa el treball d'enginyeria, la seva justificació i les implicacions metodològiques i d'autoria humana.
 
@@ -96,7 +98,7 @@ Les barres situen els trams registrats del treball, no les hores dedicades. A pa
 \section{Llistat dels resultats parcials obtinguts fins al moment}
 
 \begin{description}
-\item[Disseny consolidat.] Definició funcional i tècnica, repertori, contractes de domini i Dashboard, selecció de tecnologies i condicions de verificació. Disponibles al repositori d'escorIA \cite{escoria2026}.
+\item[Disseny consolidat.] Definició funcional i tècnica, repertori, contractes de domini i Dashboard, selecció de tecnologies i condicions de verificació. Disponibles al \href{https://github.com/DidacLL/escorIA}{repositori d'escorIA}.
 \item[Coneixement computacional i tecnològic.] Investigacions de tècniques i alternatives i comprovacions de viabilitat, desenvolupades acadèmicament a la memòria.
 \item[Entorn de desenvolupament.] Mètode de col·laboració, continuïtat, investigació independent, integració i verificació sota direcció de l'enginyer.
 \end{description}
@@ -105,6 +107,6 @@ No es presenta l'aplicació integrada com un resultat assolit durant aquest per�
 
 \section{Comentaris del director particular}
 
-A la PAC1 el director va valorar positivament els enfocaments i va suggerir exemples de complexitat diferent. La memòria desenvolupa exemples senzills de contribucions acotades i composicions de més complexitat, i explica les relacions arquitectòniques que els fan possibles. La revisió de la PAC2 acompanya la memòria acumulativa, contextualitza les dificultats del desenvolupament, caracteritza l'entorn local i limita l'explicació de Git a la seva funció efectiva. La justificació de les decisions i els resultats de la investigació es desenvolupa a la memòria.
+A la PAC1 el director va valorar positivament els enfocaments i va suggerir exemples de complexitat diferent. La memòria desenvolupa exemples senzills de contribucions acotades i composicions de més complexitat, i explica les relacions arquitectòniques que els fan possibles. La revisió de la PAC2 acompanya la memòria acumulativa i exposa el context de les dificultats del desenvolupament. La caracterització de l'entorn local, la justificació de les decisions, els exemples i els resultats de la investigació es desenvolupen a la memòria.
 
 \end{document}
