@@ -9,7 +9,6 @@
 
 
 \usepackage{expl3}
-\usepackage{natbib}
 
 \NewDocumentCommand{\LoadPreamble}{s O{PR} m O{#2}}{
 	\def\TFG{Treball Fi de Grau }
@@ -49,6 +48,8 @@
 	\def\pxAcademicActivity{#3}
 	\def\pxOriginalProposal{PAC0}
 	\ifx\pxAcademicActivity\pxOriginalProposal
+		\RequirePackage{natbib}
+		\PECTeXconfig{bibliography-auto=false}
 		% Preserve the proposal's original bibliography as the shared database grows.
 		\IfBooleanF{#1}{\AtEndDocument{
 			\newpage
@@ -58,7 +59,6 @@
 			\bibliography{../references}
 		}}
 	\else
-		\setcitestyle{numbers,square}
 		\PECTeXconfig{bibliography={../references},bibliography-style=unsrturl,bibliography-all=false,bibliography-auto=true}
 		\IfBooleanT{#1}{\PECTeXconfig{bibliography-auto=false}}
 	\fi
