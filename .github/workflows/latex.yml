@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, stage-1, plan/tfg-documentation]
   workflow_dispatch:
 
 concurrency:
@@ -26,7 +26,7 @@ jobs:
         shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          FULL_BUILD: ${{ github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' }}
+          FULL_BUILD: ${{ (github.ref == 'refs/heads/plan/tfg-documentation' || github.ref == 'refs/heads/stage-1') || github.event_name == 'workflow_dispatch' }}
         run: |
           set -euo pipefail
           if [[ "$FULL_BUILD" == "true" || -z "$BASE" || "$BASE" == "0000000000000000000000000000000000000000" ]]; then
@@ -113,7 +113,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Prepare public academic documents
-        if: steps.targets.outputs.build_pdf == 'true' && github.ref == 'refs/heads/main'
+        if: steps.targets.outputs.build_pdf == 'true' && (github.ref == 'refs/heads/plan/tfg-documentation' || github.ref == 'refs/heads/stage-1')
         shell: bash
         run: |
           set -euo pipefail
@@ -121,6 +121,7 @@ jobs:
           cp documentation/*.pdf _site/documentation/
           python3 - <<'PY'
           from pathlib import Path
+          from os import environ
           from html import escape
           from urllib.parse import quote
           files = sorted(Path("_site/documentation").glob("*.pdf"))
@@ -132,7 +133,7 @@ jobs:
               '<!doctype html><html lang="ca"><meta charset="utf-8">'
               '<title>escorIA — Documentació acadèmica</title>'
               '<h1>escorIA — Documentació acadèmica</h1>'
-              '<p><a href="https://github.com/DidacLL/escorIA/tree/main/documentation">Repositori i fonts</a></p>'
+              '<p><a href="https://github.com/DidacLL/escorIA/tree/' + environ["GITHUB_SHA"] + '/documentation">Repositori i fonts</a></p>'
               '<ul>' + links + '</ul></html>', encoding="utf-8")
           Path("_site/index.html").write_text(
               '<!doctype html><html lang="ca"><meta charset="utf-8">'
@@ -142,14 +143,17 @@ jobs:
           PY
 
       - uses: actions/upload-pages-artifact@v3
-        if: steps.targets.outputs.build_pdf == 'true' && github.ref == 'refs/heads/main'
+        if: steps.targets.outputs.build_pdf == 'true' && (github.ref == 'refs/heads/plan/tfg-documentation' || github.ref == 'refs/heads/stage-1')
         with:
           path: _site
 
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: (github.ref == 'refs/heads/plan/tfg-documentation' || github.ref == 'refs/heads/stage-1')
     needs: ci
     runs-on: ubuntu-latest
+    concurrency:
+      group: academic-pages
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write

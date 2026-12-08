@@ -59,4 +59,4 @@ This development environment is itself an example of applying system engineering
 - [AGENTS.md](AGENTS.md): repository instructions and authoritative reading paths for AI collaborators.
 - [Academic documents](documentation/README.md): TFG sources in Catalan and browser-readable compiled PDFs.
 
-Academic documents use [P3CTeX](https://github.com/DidacLL/P3CTeX). GitHub Actions compiles affected LaTeX documents and publishes the complete academic PDF collection from `main` to GitHub Pages; successful compilation is not verification of application behaviour.
+Academic documents use [P3CTeX](https://github.com/DidacLL/P3CTeX). GitHub Actions compiles affected LaTeX documents and publishes the complete academic PDF collection from the TFG work branch and its `stage-1` integration branch to GitHub Pages; successful compilation is not verification of application behaviour.
