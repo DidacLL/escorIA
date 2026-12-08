@@ -4,6 +4,11 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: latex-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -21,18 +26,21 @@ jobs:
         shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          FULL_BUILD: ${{ github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' }}
         run: |
           set -euo pipefail
-          if [[ -n "$BASE" && "$BASE" != "0000000000000000000000000000000000000000" ]]; then
-            git diff --name-only --diff-filter=AM "$BASE" HEAD -- documentation/tex > .changed
-          else
+          if [[ "$FULL_BUILD" == "true" || -z "$BASE" || "$BASE" == "0000000000000000000000000000000000000000" ]]; then
             find documentation/tex -type f -name '*.tex' > .changed
+          else
+            git diff --name-only "$BASE" HEAD -- documentation/tex .github/workflows/latex.yml > .changed
           fi
           python3 - <<'PY'
           from pathlib import Path
           import re
-          changes = [Path(p) for p in Path(".changed").read_text().splitlines()
-                     if p.endswith(".tex")]
+          changed = [Path(p) for p in Path(".changed").read_text().splitlines()]
+          rebuild_all = any(p.suffix == ".bib" or p == Path(".github/workflows/latex.yml")
+                            for p in changed)
+          changes = [p for p in changed if p.suffix == ".tex"]
           entries = [p for p in Path("documentation/tex").rglob("*.tex")
                      if ".agents" not in p.parts
                      and r"\begin{document}" in p.read_text(errors="replace")]
@@ -51,7 +59,9 @@ jobs:
                       pending.append(child.resolve())
               return seen
           changes = {p.resolve() for p in changes}
-          targets = [p for p in entries if sources(p) & changes]
+          targets = sorted(p for p in entries if rebuild_all or sources(p) & changes)
+          if len({p.stem for p in targets}) != len(targets):
+              raise SystemExit("Duplicate PDF output names")
           Path(".targets").write_text("".join(f"{p}\n" for p in targets))
           print("PDF sources:", *targets)
           PY
@@ -101,3 +111,52 @@ jobs:
           name: documentation-pdf
           path: documentation/*.pdf
           if-no-files-found: ignore
+
+      - name: Prepare public academic documents
+        if: steps.targets.outputs.build_pdf == 'true' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _site/documentation
+          cp documentation/*.pdf _site/documentation/
+          python3 - <<'PY'
+          from pathlib import Path
+          from html import escape
+          from urllib.parse import quote
+          files = sorted(Path("_site/documentation").glob("*.pdf"))
+          if not files:
+              raise SystemExit("No PDFs to publish")
+          links = "\n".join(f'<li><a href="{quote(p.name)}">{escape(p.stem)}</a></li>'
+                            for p in files)
+          Path("_site/documentation/index.html").write_text(
+              '<!doctype html><html lang="ca"><meta charset="utf-8">'
+              '<title>escorIA — Documentació acadèmica</title>'
+              '<h1>escorIA — Documentació acadèmica</h1>'
+              '<p><a href="https://github.com/DidacLL/escorIA/tree/main/documentation">Repositori i fonts</a></p>'
+              '<ul>' + links + '</ul></html>', encoding="utf-8")
+          Path("_site/index.html").write_text(
+              '<!doctype html><html lang="ca"><meta charset="utf-8">'
+              '<title>escorIA</title><h1>escorIA</h1>'
+              '<p><a href="documentation/">Documentació acadèmica</a></p></html>',
+              encoding="utf-8")
+          PY
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.targets.outputs.build_pdf == 'true' && github.ref == 'refs/heads/main'
+        with:
+          path: _site
+
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish academic documentation
+        id: deployment
+        uses: actions/deploy-pages@v4

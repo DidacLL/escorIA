@@ -57,6 +57,6 @@ This development environment is itself an example of applying system engineering
 
 - [Development environment](documentation/DEVELOPMENT-ENVIRONMENT.md): how collaboration and verification are organized.
 - [AGENTS.md](AGENTS.md): repository instructions and authoritative reading paths for AI collaborators.
-- [Academic documents](documentation/tex/): TFG sources in Catalan, including the [original research framing](documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex), [work plan](documentation/tex/PAC1/DidacLlorens_TFG_PAC1.tex), [architecture report](documentation/tex/architecture/InformeDissenyEscorIA.tex) and [development-environment report](documentation/tex/development/InformeEntornDesenvolupament.tex).
+- [Academic documents](documentation/README.md): TFG sources in Catalan and browser-readable compiled PDFs.
 
-Academic documents use [P3CTeX](https://github.com/DidacLL/P3CTeX). GitHub Actions compiles affected LaTeX documents; successful compilation is not verification of application behaviour.
+Academic documents use [P3CTeX](https://github.com/DidacLL/P3CTeX). GitHub Actions compiles affected LaTeX documents and publishes the complete academic PDF collection from `main` to GitHub Pages; successful compilation is not verification of application behaviour.
