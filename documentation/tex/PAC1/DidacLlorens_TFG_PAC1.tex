@@ -3,7 +3,7 @@
 \LoadPreamble{PAC1}[Pla de treball]
 \begin{document}
 
-    \noindent\textit{Revisió del pla de treball a partir del disseny consolidat l'1 de desembre de 2026. Es mantenen la pregunta de recerca, els antecedents, les observacions preliminars i el plantejament experimental de la PAC1. S'actualitzen els compromisos de realització i verificació i la planificació.}
+    \noindent\textit{Pla de treball revisat. Es mantenen els objectius de recerca i la planificació acadèmica; s'ajusten l'abast de la prova de concepte, l'avaluació i l'organització de la feina d'acord amb la investigació i les decisions d'enginyeria. L'informe de seguiment explica les desviacions respecte del pla lliurat originalment.}
 
 
     \section{Descripció del TFG}
@@ -11,85 +11,69 @@
 
     \subsection{Plantejament}
 
-    Aquest Treball Final de Grau investiga la viabilitat de desenvolupar aplicacions \emph{AI-native} d'ús personal basades principalment en inferència local, utilitzant models de pesos oberts i maquinari d'ús general, sense dependre estructuralment dels serveis d'intel·ligència artificial de grans proveïdors.
-
-    La disponibilitat de models executables localment permet plantejar alternatives al model predominant de serveis remots, però introdueix limitacions de capacitat, memòria i recursos computacionals. Aquestes limitacions són especialment rellevants en aplicacions que requereixen continuïtat, persistència d'informació i comportaments agèntics.
-
-    La qüestió central del treball és fins a quin punt aquestes limitacions es poden compensar mitjançant l'enginyeria del sistema, en lloc de delegar cada vegada més responsabilitats a models generatius de major capacitat.
+    El pla desenvolupa la proposta de recerca sobre les aplicacions \emph{AI-native} d'ús personal en ordinadors d'ús general: fins a quin punt l'enginyeria del sistema permet compensar les limitacions dels recursos computacionals disponibles i proporcionar assistència útil mantenint la sobirania de l'usuari. La motivació i els antecedents es desenvolupen a la memòria del TFG.
 
     \subsection{Proposta de treball}
 
-    Es proposa dissenyar, implementar i avaluar una prova de concepte d'una aplicació \emph{AI-native} orientada a l'usuari, en què els models d'intel·ligència artificial actuïn com a components del sistema i no com a responsables de tota la seva lògica.
-
-    El treball explorarà la combinació d'inferència local amb mecanismes deterministes, com ara la gestió persistent d'informació, la descomposició de tasques, l'ús d'eines i la validació dels resultats. També s'estudiarà la possibilitat de distribuir l'esforç computacional en el temps, desacoblant determinades operacions de la interacció immediata amb l'usuari.
-
-    La finalitat del prototip es manté. La investigació funcional i computacional permet concretar-ne el repertori, els requisits i les alternatives de realització abans d'implementar-los. No es pressuposa que totes les tècniques estudiades donin bons resultats.
+    Es proposa dissenyar, implementar i avaluar escorIA com a aplicació personal de codi obert. El treball estudiarà la composició de programari convencional, tècniques computacionals especialitzades i informació conservada, i l'aprofitament del temps disponible entre interaccions. La investigació del repertori i l'arquitectura ha de permetre identificar les contribucions i les relacions que poden donar lloc a funcionalitat útil.
 
     \subsection{Entorn local i sobirania de l'usuari}
 
-    En aquest treball, s'entén per \emph{entorn local} un sistema executat sobre maquinari personal controlat pel seu propietari, on resideixen les dades persistents i els mecanismes que governen el comportament de l'aplicació, i on es realitza principalment la inferència.
+    En aquest treball, s'entén per \emph{entorn local} l'ordinador personal del propietari, on resideixen les dades i s'executa el programari que en governa l'ús. El còmput s'ha d'aprofitar d'acord amb els recursos disponibles.
 
-    L'avaluació se centrarà en ordinadors personals d'ús general, de sobretaula o portàtils, sense requerir infraestructura especialitzada pròpia d'un centre de dades. La configuració inicial de referència és l'equip emprat en els assajos del 22 d'octubre, amb GPU NVIDIA GTX 1050 Ti de 4 GB i CPU. La resta de característiques i els límits de recursos quedaran documentats a partir dels registres. No es generalitzaran els resultats a maquinari que no s'hagi provat.
+    L'aplicació s'adreça a ordinadors personals d'ús general, de sobretaula o portàtils, inclosos els que només disposen de CPU. Les tècniques que es poden emprar depenen dels recursos de cada equip. L'avaluació caracteritzarà les configuracions efectivament utilitzades. La configuració inicial de referència és l'equip emprat en els assajos del 22 d'octubre, amb GPU NVIDIA GTX 1050 Ti de 4 GB i CPU. La resta de característiques i els límits de recursos quedaran documentats a partir dels registres. No es generalitzaran els resultats a maquinari que no s'hagi provat.
 
-    La sobirania de l'usuari no exigeix excloure qualsevol forma de computació remota, sinó evitar que els serveis externs esdevinguin indispensables per conservar les dades, l'estat del sistema o l'autoritat sobre el seu funcionament.
+    La sobirania consisteix a mantenir les dades personals i l'autoritat sobre la funcionalitat a l'ordinador del propietari. El coneixement del domini permet seleccionar i transformar la informació que necessita cada computació, també quan el propietari escull aprofitar un recurs extern.
 
 
     \subsection{Prova de concepte: un acompanyant local per al treball personal}
 
-    La prova de concepte es desenvolupa amb escorIA, un assistent personal experimental de codi obert per a l'ordinador de l'usuari. L'etapa inicial proporciona la base resident, un repertori de funcionalitats ordinàries i computacionals, l'autoria de Routines i el Dashboard per utilitzar-les, configurar-les i observar-les. Aquesta base és la que permetrà desenvolupar i estudiar l'assistència quotidiana del Companion.
+    La prova de concepte es desenvolupa amb escorIA, un assistent personal experimental de codi obert. La primera etapa proporciona la base funcional amb el nucli resident, un repertori de contribucions ordinàries i computacionals, l'autoria i composició de Routines i el Dashboard per utilitzar-les, configurar-les i observar-les. Aquesta aplicació permet investigar directament la composició i desenvolupar, en una etapa posterior, l'assistència quotidiana del Companion.
 
-    \textbf{Exemples de validació.} Una activitat documental com la descrita al pla inicial pot servir per estudiar adquisició de material, recuperació i treball preparat. Un cas més senzill pot examinar la selecció d'una aplicació existent i el seu llançament. Els casos es concretaran per contrastar les contribucions i composicions disponibles, no constitueixen una delimitació de la funcionalitat del producte.
-
-    L'abast de l'etapa inicial es correspon amb el disseny consolidat: execució directa i niada de funcionalitat real, autoria i ús de Routines, inspecció, continuïtat amb la interfície tancada, reutilització de resultats i interacció amb el propietari mentre altres feines continuen. No s'exigeix un LLM per executar l'aplicació ni la represa automàtica de qualsevol crida després d'aturar el nucli.
+    \textbf{Exemples de validació.} Una tria entre aplicacions disponibles i el llançament de l'aplicació escollida permeten introduir la relació entre computació i efectes ordinaris. Una activitat documental que aprofiti informació preparada amb anterioritat permet estudiar composicions i resultats de més complexitat. Els exemples són possibilitats d'estudi; els casos i les tècniques pertinents es concretaran sobre la funcionalitat disponible.
 
     \subsection{Abast i resultat esperat}
 
-    El projecte pren com a antecedents les experiències d'AAAAT i MADRE, però no pretén implementar tota l'arquitectura experimental de MADRE, entrenar un model fundacional propi ni reproduir localment un servei comercial d'IA generalista.
-
-    El resultat previst és una prova de concepte funcional, acompanyada d'una avaluació experimental de les capacitats i limitacions observades. L'objectiu no és demostrar que els models locals poden substituir qualsevol model de major escala, sinó identificar quines capacitats poden proporcionar, quines poden millorar mitjançant l'estructura del sistema i quines continuen fora del seu abast.
-
+    El resultat de realització previst és una aplicació funcional i ampliable que permeti construir, utilitzar i examinar composicions. L'avaluació experimental n'estudiarà les capacitats, els costos i les limitacions. La investigació no es limita a una activitat documental ni exigeix la realització completa de les possibilitats del Companion. Windows és la primera realització del programari dependent del sistema operatiu; l'aplicació es concep per poder incorporar altres implementacions.
 
     \section{Objectius generals i específics}
     \subsection{Objectiu general}
 
-    Dissenyar, implementar i analitzar una prova de concepte d'una aplicació \emph{AI-native} orientada a l'usuari que utilitzi principalment inferència local amb models de pesos oberts sobre maquinari d'ús general, amb l'objectiu d'estudiar fins a quin punt l'enginyeria del sistema permet obtenir comportaments agèntics útils mantenint les dades, l'execució i la governança del sistema sota el control del seu propietari.
+    Dissenyar, implementar i analitzar una prova de concepte d'una aplicació \emph{AI-native} orientada a l'usuari que aprofiti els recursos computacionals disponibles en maquinari d'ús general, inclosa la inferència local quan sigui pertinent, amb l'objectiu d'estudiar fins a quin punt l'enginyeria del sistema permet obtenir comportaments d'assistència útils mantenint les dades, l'execució i la governança del sistema sota el control del seu propietari.
 
     \subsection{Objectius específics}
 
-    Els objectius es refereixen a les propietats que es volen obtenir i a les preguntes que ha de resoldre \emph{aquest sistema}. Els cinc primers constitueixen el nucli del TFG; els tres darrers amplien o contextualitzen l'estudi sense substituir-ne la implementació ni l'avaluació.
+    Els objectius de recerca es desenvolupen a la memòria. El pla els concreta en objectius de realització i d'avaluació. Els cinc primers tenen prioritat en la realització de la proposta; els tres darrers n'amplien l'avaluació i la contextualització.
 
     \begin{enumerate}
-      \item \textbf{Fer possible la continuïtat del treball personal sense una conversa permanent amb un LLM.} Construir una aplicació en què el treball pugui continuar independentment de la interfície i una execució pugui utilitzar informació conservada per una altra. Comprovar la continuïtat tancant i reobrint la interfície i recuperant-ne els resultats.
-
-      \item \textbf{Separar la comprensió semàntica de l'execució del programari.} Concentrar les contribucions semàntiques en responsabilitats concretes i mantenir en codi convencional la composició, l'accés a recursos i els efectes que corresponguin a la funcionalitat. Determinar quins errors pot impedir aquesta separació i quins errors semàntics persisteixen.
-
-      \item \textbf{Investigar la composició de computacions locals i operacions convencionals.} Construir i comparar, sobre els mateixos casos, resolucions directes i composicions que distribueixin el treball entre les contribucions adequades. Quan el problema ho permeti, contrastar també la resolució amb un model generatiu. Mesurar si la composició millora el resultat de l'activitat i a quin cost de temps, memòria, preparació de recursos i, quan correspongui, càrrega de models i nombre d'inferències.
-
-      \item \textbf{Comprovar el raonament diferit i la reutilització del treball.} Permetre que la feina es faci en moments diferents de la interacció i que els seus resultats es puguin conservar i reutilitzar. Mesurar el còmput i l'espera durant la interacció, sense confondre treball diferit amb més capacitat semàntica.
-
-      \item \textbf{Mantenir la sobirania efectiva sobre el treball i les dades.} Comprovar l'execució local dels recorreguts seleccionats, la disponibilitat de dades i recursos, l'autoria i configuració sota control del propietari i la possibilitat d'inspeccionar les contribucions.
-
-      \item \textbf{Delimitar les capacitats reals de la inferència local en maquinari modest.} Caracteritzar les tècniques computacionals que s'empraran, inclosos els models de pesos oberts: qualitat per tipus d'operació, memòria, latència i costos de preparació i càrrega de recursos. Els resultats preliminars d'inferència orienten les preguntes experimentals, però no determinen la selecció ni substitueixen els experiments d'integració.
-
-      \item \textbf{Analitzar el límit de la proposta.} Identificar les tasques en què la composició és millor que la inferència directa, les que no aporten cap avantatge i les que continuen requerint més capacitat o una intervenció humana. Incloure resultats negatius i reconèixer els compromisos entre qualitat, despesa computacional i autonomia.
-
-      \item \textbf{Examinar la dependència tecnològica i els efectes de l'enfocament local.} Contrastar la governança del sistema i la transparència dels seus components amb els serveis remots descrits a la PAC0; considerar l'eficiència energètica, les llicències dels models i les limitacions d'accessibilitat. Aquesta anàlisi no serà substitutiva de les proves tècniques.
+      \item \textbf{Continuïtat del treball personal (OE1).} Realitzar una aplicació que pugui continuar treballant independentment de la interfície i aprofitar informació conservada en execucions anteriors.
+      \item \textbf{Distribució de responsabilitats (OE2).} Estudiar com el programari pot aprofitar les aportacions de computacions de naturalesa diferent, amb responsabilitats concretes i resultats utilitzables per altres funcions.
+      \item \textbf{Composició computacional (OE3).} Construir i comparar funcionalitat que combini diverses contribucions, i examinar el que aporta l'especialització, la descomposició i la composició respecte d'altres resolucions pertinents del problema.
+      \item \textbf{Raonament diferit i informació acumulada (OE4).} Explorar com la feina feta entre interaccions pot adquirir coneixement, descobrir relacions i obtenir resultats que ampliïn les possibilitats de funcionalitats posteriors, a més de reduir l'espera.
+      \item \textbf{Sobirania del propietari (OE5).} Mantenir les dades, la funcionalitat i la configuració sota el control del propietari, aprofitant els recursos locals i fent accessible la construcció i inspecció de funcionalitat.
+      \item \textbf{Capacitats computacionals locals (OE6).} Caracteritzar les possibilitats i limitacions de les tècniques que s'estudien en ordinadors d'ús general, inclosos els estudis exploratoris d'inferència local, a partir de la qualitat de les contribucions i dels recursos necessaris.
+      \item \textbf{Límits de la proposta (OE7).} Identificar quines responsabilitats resol el programari, quines es beneficien de les computacions especialitzades i de la composició i quines continuen requerint capacitats superiors a les disponibles. Considerar els resultats negatius.
+      \item \textbf{Dependència tecnològica i impacte (OE8).} Examinar el significat de l'enfocament local en relació amb la concentració de capacitat computacional, el control de les dades, l'aprofitament del maquinari existent i l'accessibilitat.
     \end{enumerate}
+
+    Aquesta concreció manté la línia de la proposta: OE8 recull l'anàlisi crítica del model predominant; OE6, l'estudi de la inferència i altres recursos locals; OE2 i OE3, la distribució de responsabilitats i la composició; OE4, el raonament diferit. La prova de concepte es realitza mitjançant OE1--OE5 i l'avaluació experimental permet estudiar-ne l'aportació i els límits (OE3, OE4, OE6 i OE7). OE5 vincula la realització amb el problema de sobirania.
 
     \subsection{Resultats esperats i criteris d'assoliment}
 
-    El resultat mínim serà un \textbf{programa executable} que realitzi l'etapa inicial, un \textbf{conjunt de proves} amb entrades, sortides esperades i registres originals, i una \textbf{avaluació experimental} de les contribucions i composicions seleccionades. Un resultat semàntic incorrecte no implica automàticament una fallada del mecanisme de crida: cal distingir la correcció del programari de la qualitat de la computació.
-
-    No s'estableix com a condició d'èxit superar models comercials o assolir una precisió arbitrària. L'assoliment es jutjarà per la verificació de la funcionalitat prevista, la reproduïbilitat de les mesures i la capacitat de respondre amb evidència a quines responsabilitats convé assignar a un model petit, a una altra tècnica especialitzada o al programari convencional.
+    El resultat esperat és un \textbf{programa executable} que realitzi l'etapa inicial, amb la funcionalitat, l'autoria i l'observació necessàries per investigar les composicions; una \textbf{avaluació experimental} sobre l'aplicació; i els materials que permetin examinar les decisions, els casos i els resultats. La realització es contrasta amb els requisits de l'apartat de verificació. L'avaluació permet respondre les preguntes de recerca a partir de les contribucions, els efectes i els costos observats. Els resultats negatius tenen valor per determinar l'adequació de les tècniques i de les composicions.
 
     \section{Metodologia de treball}
     \subsection{Estudi previ i decisions de disseny}
 
-    La PAC0 ha identificat els antecedents \textbf{AAAAT} \cite{aaaat2026} i \textbf{MADRE} \cite{madre2026}. AAAAT mostra que una aplicació pot conservar les seves dades i operacions fora d'un servei d'IA, però també posa de manifest les dificultats de reconstruir context i coordinar ajuda semàntica en una aplicació tradicional. MADRE aporta la hipòtesi de distribuir responsabilitats entre models, eines, persistència i treball diferit; la seva arquitectura completa queda fora de l'abast d'aquest TFG.
+    La investigació parteix dels antecedents AAAAT \cite{aaaat2026} i MADRE \cite{madre2026}, desenvolupats a la memòria. Es consideraran les tècniques computacionals disponibles, la composició de programari, la informació conservada i el treball entre interaccions, amb el suport de la literatura i les fonts tècniques.
 
-    L'estat de l'art considerarà la computació especialitzada, la composició de programari, la informació conservada i el treball anticipat, així com models reduïts i inferència local \cite{lu2024slm,nguyen2025slm,liu2024mobilellm}, ús d'eines \cite{schick2023toolformer,yao2023react} i memòria i arquitectura d'agents \cite{sumers2023coala}. Aquestes fonts serviran per justificar decisions i contrastar limitacions, no per substituir el desenvolupament propi.
+    La investigació funcional i la descoberta computacional permeten determinar quins resultats interessa obtenir; el contrast de les alternatives i les comprovacions de viabilitat informen les decisions d'arquitectura i tecnologia. La selecció de contribucions ha de donar lloc a funcionalitat que es pugui utilitzar, substituir quan els contractes siguin compatibles i compondre.
 
-    El disseny partirà de les capacitats observades dels models i de les operacions pròpies de l'aplicació. No s'adoptarà una arquitectura en què un LLM rebi instruccions obertes per controlar tot el programa. \textbf{DRE} (\emph{Delayed Reasoning Effort}) s'entén aquí com la distribució del treball entre computació determinista i inferències especialitzades, amb persistència i possibilitat de preparar o reutilitzar parts de la feina. El retard temporal és una propietat d'aquesta organització, no la seva definició completa.
+    \textbf{DRE} (\emph{Delayed Reasoning Effort}), desenvolupat a MADRE, explora com es pot aprofitar el temps entre interaccions per raonar, investigar i obtenir coneixement que canviï el que el sistema pot fer més endavant. La preparació i la reutilització de dades són una possibilitat d'aprofitament del treball anterior, però diferir una execució no constitueix per si sol raonament diferit. L'etapa inicial estableix la base per explorar aquestes possibilitats.
+
+    \subsection{Desenvolupament assistit per IA}
+
+    El desenvolupament es duu a terme per un únic enginyer amb l'assistència de sessions d'IA de diversos proveïdors. L'organització del treball ha d'assegurar la continuïtat entre sessions i la fidelitat a les decisions d'enginyeria. La realització es distribueix d'acord amb les dependències del programari i el coneixement que necessita cada contribució. Les investigacions independents, el contrast de la necessitat de les solucions, la coherència de les seves relacions i la verificació del comportament formen part de la metodologia. L'enginyeria d'aquest entorn és una activitat pròpia del pla revisat; el seu desenvolupament i els resultats es recullen a la memòria.
 
     \subsection{Observacions preliminars del 22 d'octubre de 2026}
 
@@ -103,7 +87,7 @@
     \hline
     SmolLM2-135M, C01 & 22 encerts de 33 (66,7\%) & Pot seleccionar definicions en un conjunt limitat.\\
     SmolLM2-135M, D06 & 15 de 21 (71,4\%) & Pot identificar evidència en alguns casos acotats.\\
-    Qwen3-0.6B, A07 & 14 de 33 (42,4\%) & L'actualització d'estat no és prou fiable sense comprovacions.\\
+    Qwen3-0.6B, A07 & 14 de 33 (42,4\%) & Resultat de la tasca d'actualització d'estat.\\
     Granite-4.1-3B, A07 & 26 de 33 (78,8\%) & Hi ha diferències substantives entre models per a la mateixa família.\\
     Granite-4.1-3B, B06 & 16 de 24 (66,7\%) & Les transformacions també presenten errors.\\
     Qwen2.5-Coder-3B & 156 de 312 (50,0\%) & La discriminació semàntica no és resolta de manera general.\\
@@ -113,11 +97,11 @@
 
     En les condicions comunicades, SmolLM2-135M va registrar un temps aproximat de 0,08 s per inferència i cap fallada de format o resultat sense resoldre en 678 proves amb sortida restringida. Això no implica un 100\% d'encerts semàntics. Els models quantitzats de fins a aproximadament 3B han pogut executar-se en GPU en les proves indicades; una configuració de 4B ha necessitat utilitzar CPU i ha sofert una penalització rellevant. Aquestes magnituds pertanyen a una configuració concreta i s'han de verificar amb registres de memòria, temps i versions abans de generalitzar-les.
 
-    EuroLLM-1.7B va obtenir 140 encerts de 902 casos en generació oberta (15,5\%, amb 422 casos sense resultat resolt) i 16 de 26 amb discriminació restringida (61,5\%). \textbf{No es poden atribuir 46 punts de diferència a la interfície} perquè els conjunts comparats tenen denominadors diferents. El resultat és un indici que justifica una prova aparellada sobre les mateixes entrades. L'estudi no considerarà encertada una elecció semànticament incorrecta només perquè respecti el format de sortida.
+    EuroLLM-1.7B va obtenir 140 encerts de 902 casos en generació oberta (15,5\%, amb 422 casos sense resultat resolt) i 16 de 26 amb discriminació restringida (61,5\%). \textbf{No es poden atribuir 46 punts de diferència a la interfície} perquè els conjunts comparats tenen denominadors diferents. El resultat orienta la investigació de les tècniques i dels formats de resultat. Aquestes observacions exploratòries no determinen el repertori de l'aplicació.
 
     \subsection{Arquitectura funcional i responsabilitats}
 
-    Les decisions de disseny consolidades es desenvolupen a la memòria i a les especificacions tècniques d'escorIA. El pla de treball considera les responsabilitats del nucli resident, els contractes de crida, l'autoria de Routines, el repertori de funcionalitat i les interfícies. L'execució ordinària i la composició no requereixen la mediació d'un LLM.
+    El disseny distingeix el nucli resident i les interfícies, amb una funcionalitat comuna: les Operations proporcionen resultats o efectes; les Routines componen Operations i són elles mateixes invocables. Les famílies permeten triar implementacions compatibles d'una mateixa contribució. El Dashboard permet utilitzar, compondre i inspeccionar la funcionalitat. La memòria desenvolupa les relacions, les alternatives i la justificació de les decisions.
 
     \subsection{Requisits i verificació}
 
@@ -128,43 +112,42 @@
       \item[R4 --- Execució resident.] Iniciar una feina, tancar el Dashboard i comprovar que continua; recuperar-ne el resultat quan es torni a connectar.
       \item[R5 --- Informació reutilitzable.] Conservar un resultat d'una execució i utilitzar-lo en una altra.
       \item[R6 --- Interacció.] Respondre a la funcionalitat que ha sol·licitat una dada mentre altres execucions poden continuar.
-      \item[R7 --- Entorn local.] Verificar el nucli i el Dashboard funcionals a Windows amb recursos locals i sense requerir un LLM. Caracteritzar les dependències i els recorreguts disponibles sense xarxa.
+      \item[R7 --- Entorn local.] Verificar el nucli i el Dashboard funcionals en la primera implementació del sistema operatiu, amb recursos locals i sense necessitat d'un LLM. Caracteritzar les dependències i els recorreguts disponibles sense xarxa.
     \end{description}
 
-    Aquests requisits recullen les propietats de l'etapa inicial establertes en el disseny acceptat; no defineixen noves obligacions per al producte.
+    Aquests requisits concreten els criteris de realització de l'etapa inicial. La verificació funcional i l'avaluació de la contribució computacional són activitats diferents.
 
     \subsection{Avaluació experimental}
 
-    Es prepararan instàncies de prova dels problemes seleccionats amb entrades, condicions inicials i criteris de resultat esperat. Els casos tindran identificador i es dividiran en exploració i validació. El conjunt usat per triar models i configurar instruccions no servirà com a única prova del resultat final. Per a les decisions categòriques, l'encert es calcularà respecte de les etiquetes de referència; per a les propostes de redacció, es comprovaran conservació de contingut, atribució de fonts, alteracions no autoritzades i utilitat de la proposta amb criteris explícits, sense convertir judicis de qualitat textual en falses precisions numèriques.
+    L'avaluació es prepararà en paral·lel amb el desenvolupament i s'executarà sobre l'aplicació integrada. La selecció dels casos respondrà a les preguntes de recerca i a les aportacions que permeti examinar la funcionalitat realitzada. Es fixaran les condicions inicials, les entrades, els resultats de referència quan correspongui i els criteris d'interpretació.
 
-    \textbf{Comparació A --- el contracte d'inferència.} Quan la tasca admeti una comparació aparellada entre generació oberta i alternatives restringides, es contrastarà el mateix model sobre els mateixos casos. També es compararan tècniques alternatives amb resultats de significat compatible. Es registraran separadament validesa de format, resposta no resolta, encert semàntic, tokens, temps i memòria. L'objectiu és comprovar si part dels errors observats provenen de l'exigència de produir una resposta conversacional.
+    \textbf{Comparació de tècniques.} S'estudiaran alternatives amb resultats de significat compatible, d'acord amb les propietats de cada problema: per exemple, comparació lèxica i semàntica, cerca sobre representacions o mètodes de classificació. Quan sigui pertinent, es podran contrastar modalitats de còmput o variants d'una mateixa tècnica.
 
-    \textbf{Comparació B --- el treball dividit.} Per al mateix conjunt de casos, es compararà una resolució directa (amb un model local quan sigui una alternativa pertinent) amb una composició que distribueix el treball entre les contribucions adequades al problema, incloent preparació d'informació, tècniques especialitzades i comprovacions convencionals quan escaigui. Els encerts del resultat final es mesuraran juntament amb el temps complet, el nombre de crides, els costos de càrrega i la memòria utilitzada. No es deduirà que una composició és millor si només consumeix més recursos per aconseguir el mateix resultat.
+    \textbf{Comparació de composicions.} S'examinarà com canvia el resultat d'una activitat quan es distribueix la feina entre contribucions diferents. La resolució directa, la substitució d'una contribució o l'ablació d'un pas poden proporcionar comparacions útils si mantenen condicions equivalents. No es pressuposa una resolució generativa com a referència de tots els problemes.
 
-    \textbf{Comparació C --- l'aportació de cada mecanisme.} Quan la composició ho permeti, es repetirà una part dels casos modificant o retirant una contribució concreta sense alterar les dades de prova. Això permet estudiar l'aportació de les computacions, la informació conservada i els mecanismes de programari que intervenen en el resultat. Una ablació només permetrà atribuir una millora a un mecanisme si la resta de condicions són comparables. La persistència de resultats, la continuïtat de l'execució i la inspecció es validaran amb proves funcionals específiques.
+    \textbf{Informació acumulada i treball entre interaccions.} S'estudiarà com els resultats conservats, les associacions o la feina preparada influeixen sobre les funcionalitats posteriors. Es distingirà l'efecte d'evitar còmput repetit de l'aportació de coneixement nou a un resultat posterior. Les feines comparades no han de ser execucions idèntiques si la pregunta és què aporta una feina anterior a una altra de diferent.
 
-    \textbf{Comparació D --- treball immediat i diferit.} Sobre operacions idèntiques es registraran temps fins al resultat disponible, temps de còmput real, cost total i impacte de la preparació i la reutilització. El treball diferit no es presentarà com una acceleració del model: s'analitzarà si evita bloquejar l'ús del programa i manté la continuïtat del treball.
-
-    També es registrarà el comportament amb casos negatius: referent ambigu o inexistent, cap font pertinent, resultat incorrecte i informació preparada que ha deixat de ser vàlida. No es requerirà perfecció semàntica; cal que els errors observats es documentin i que els efectes de la composició es puguin contrastar amb els que s'esperaven.
+    Es registraran els resultats obtinguts, els efectes, la qualitat segons el problema i els recursos utilitzats. Les proves de funcionament de l'aplicació permetran verificar les propietats de realització; els experiments permetran examinar la hipòtesi de recerca. S'inclouran els resultats negatius i es respectaran els límits de les comparacions.
 
     \subsection{Reproduïbilitat i fonts de validesa}
 
     Cada experiment conservarà identificador del cas, dades d'entrada, tècnica, versió i configuració, resultat obtingut, interpretació, resultat esperat, durada i dades de recursos que el sistema pugui obtenir. Quan hi intervinguin models, s'identificaran també el model, la quantització, els paràmetres d'inferència i la modalitat de sortida. L'equip de referència inclourà CPU, RAM, GPU, sistema operatiu i versions de motor i controladors un cop llegits els registres. Cal diferenciar el nombre d'inferències del nombre de casos independents i no barrejar en una mateixa mitjana tasques de dificultat diferent.
 
-    La validesa externa quedarà limitada a les configuracions i dominis provats. Les alternatives amb models remots podran ser un referent teòric, però no són necessàries per demostrar que un flux local executa correctament les responsabilitats que se li han assignat. Els resultats preliminars són motiu per plantejar hipòtesis, no la demostració anticipada d'aquestes.
+    La validesa externa quedarà limitada a les configuracions i dominis provats. Les mesures d'exploració i les comprovacions de viabilitat informen el disseny; l'avaluació de l'aplicació examina l'aportació de la funcionalitat realitzada.
 
     \section{Planificació amb fites i temporalització}
 
-    Es mantenen la pregunta de recerca i la metodologia de comparació. La consolidació del disseny l'1 de desembre ha desplaçat la realització i l'avaluació; la PAC2 n'explica la desviació respecte del calendari inicial. El cronograma revisat distingeix la fase de disseny ja realitzada de les finestres previstes de treball fins als lliuraments acadèmics. La finalització de la implementació i l'inici de les comparacions integrades depenen de la disponibilitat efectiva de la funcionalitat.
+    El pla revisat incorpora la investigació i la recuperació del disseny i l'enginyeria de l'entorn de desenvolupament, que han ocupat part del temps previst per a la implementació. L'informe de seguiment explica les causes i les conseqüències respecte del calendari lliurat a la PAC1. El calendari següent representa la previsió adaptada: les fites acadèmiques es mantenen, i l'avaluació de l'aplicació depèn de la integració efectiva de la primera etapa.
 
     \subsection{Diagrama de Gantt}
 
     \noindent\begin{minipage}{\linewidth}
 \pxGantt{start=07/10/2026,end=25/01/2027,days-per-block=28,label-max-width=40mm}
 \pxGanttItem{Proposta i pla inicial}{07/10/2026}{22/10/2026}
+\pxGanttItem{Entorn de desenvolupament}{02/11/2026}{01/12/2026}
 \pxGanttItem{Recerca i disseny}{23/10/2026}{01/12/2026}
 \pxGanttItem{Implementació i integració}{02/12/2026}{20/12/2026}
-\pxGanttItem{Avaluació experimental}{02/12/2026}{10/01/2027}
+\pxGanttItem{Preparació i avaluació}{02/12/2026}{10/01/2027}
 \pxGanttItem{Memòria acumulativa}{07/10/2026}{10/01/2027}
 \pxGanttItem{Presentació i vídeo}{11/01/2027}{16/01/2027}
 \pxGanttItem{Defensa}{18/01/2027}{25/01/2027}
@@ -178,22 +161,27 @@
     \subsection{Tasques, dependències i productes}\label{subsec:tasques}
 
     \begin{description}
-      \item[T1. Especificació i delimitació.] Establir el producte, el repertori i els requisits de l'etapa que permetrà investigar la proposta. Disseny consolidat l'1 de desembre.
-      \item[T2. Revisió de les proves locals.] Inspecció dels registres del 22/10 i identificació de tècniques i modalitats útils. \textit{Producte:} informe de mesures i configuració reproduïble. L'auditoria no determina per si sola la selecció computacional.
+      \item[T1. Especificació i delimitació.] Investigar les possibilitats funcionals i establir el producte, el repertori i el disseny que permetran estudiar la proposta. \textit{Producte:} disseny funcional i tècnic.
+      \item[T2. Investigació computacional.] Recuperació de les observacions preliminars disponibles, estudi de les contribucions i alternatives de còmput, contrast i selecció del repertori. \textit{Producte:} selecció argumentada i evidència de les investigacions.
       \item[T3. Base de l'aplicació.] Realitzar els contractes compartits, el nucli resident i l'entorn d'execució. \textit{Producte:} base executable, autoria i inspecció.
       \item[T4. Computació i composició.] Realitzar el repertori ordinari i computacional i el Dashboard, a partir de la base comuna; integrar les contribucions i verificar l'aplicació instal·lada. \textit{Producte:} funcionalitat real que es pugui utilitzar i compondre.
-      \item[T5. Proves controlades.] Construcció i reserva de casos, comparacions A--D quan siguin pertinents, repeticions, ablacions i mesures de recursos. \textit{Producte:} taules per operació i configuració, fitxers de resultats i anàlisi de fallades. Pot preparar-se en paral·lel amb T3 i T4, però la comparació integrada exigeix el prototip funcional.
+      \item[T5. Avaluació experimental.] Preparar els casos i els criteris d'avaluació, contrastar tècniques, composicions i l'aprofitament d'informació sobre l'aplicació integrada. \textit{Producte:} resultats, mesures i anàlisi de l'aportació i els límits. La preparació pot avançar en paral·lel amb T3 i T4.
       \item[T6. Memòria (durant tot el projecte; tancament 10/01).] Incorporació progressiva de decisions, metodologia, resultats, limitacions, fonts bibliogràfiques, reproduïbilitat i conclusions. \textit{Producte:} memòria final i materials complementaris necessaris, coherents amb el codi.
       \item[T7. Presentació i defensa (11/01--25/01).] Vídeo, síntesi dels resultats i preparació de la defensa. \textit{Producte:} presentació audiovisual i material de suport.
+      \item[T8. Entorn de desenvolupament (activitat incorporada).] Construir i ajustar el mètode de col·laboració entre sessions d'IA, consolidar el coneixement compartit i establir el contrast de les contribucions. \textit{Producte:} entorn de desenvolupament compartit que facilita les investigacions i la realització. És una activitat transversal, que ha requerit un esforç específic durant el disseny i continua donant suport a la implementació.
     \end{description}
+
+    \subsection{Recursos i dedicació}
+
+    El treball correspon a un únic enginyer, assistit per sessions d'IA. Es preveu utilitzar l'ordinador personal de desenvolupament i verificació, les eines de construcció i execució del programari, les biblioteques i els recursos computacionals pertinents, els materials experimentals i els serveis d'assistència a la recerca i al desenvolupament. La col·laboració es distribueix per dependències reals de la feina i segons les possibilitats de cada entorn; les dates del cronograma indiquen finestres d'activitat, no hores de dedicació ni disponibilitat garantida dels serveis.
 
     \subsection{Fites de seguiment}
 
     \begin{itemize}
       \item \textbf{22/10/2026 --- PAC1.} Projecte, objectius, requisits, mètode experimental, riscos i calendari definits.
       \item \textbf{22/11/2026 --- PAC2.} Previsió inicial: base local i primera operació integrada. La desviació respecte d'aquesta fita i els resultats efectius s'expliquen a la PAC2.
-      \item \textbf{08/12/2026 --- fita interna.} Fita interna prevista al pla original, afectada pel retard de la realització. El seguiment es farà a partir de la integració efectiva de l'etapa inicial.
-      \item \textbf{20/12/2026 --- PAC3.} Estat de la realització, verificació i comparacions disponibles, incloent ablacions quan siguin pertinents, mesures de recursos i anàlisi crítica dels errors; resultats integrats a la memòria.
+      \item \textbf{Integració de l'etapa inicial --- fita de realització.} Substitueix la previsió interna del 8 de desembre. La base comuna permet desenvolupar en paral·lel el nucli, les Operations i el Dashboard; la distribució i la verificació del conjunt requereixen la seva integració.
+      \item \textbf{20/12/2026 --- PAC3.} Estat de la realització, de la verificació i de l'avaluació disponible; resultats i discussió incorporats a la memòria.
       \item \textbf{10/01/2027 --- PAC4.} Memòria revisada amb especificació, implementació, proves, resultats, conclusions, bibliografia i material complementari pertinent per a la reproduïbilitat.
       \item \textbf{16/01/2027 --- vídeo.} Presentació de fins a 20 minuts.
       \item \textbf{18--25/01/2027 --- defensa pública.} Atenció a les qüestions del tribunal.
@@ -204,21 +192,21 @@
     Els riscos es valoren segons probabilitat (P) i impacte (I): baix, mitjà o alt. La contingència indica què es mantindrà si no és possible assolir una extensió prevista.
 
     \begin{description}
-      \item[Models insuficients --- P alta; I alt.] Les contribucions semàntiques poden ser errònies. \textit{Mitigació:} delimitar les responsabilitats computacionals, examinar les alternatives i validar els resultats quan el problema ho permeti. \textit{Contingència:} seleccionar tècniques més adequades quan estiguin disponibles, conservar els resultats negatius i documentar les tasques que no es puguin resoldre amb els recursos estudiats.
-      \item[Composició més costosa que inferència directa --- P alta; I alt.] Més computacions i passos poden exigir més temps, memòria o càrregues addicionals de recursos. \textit{Mitigació:} mesurar l'operació completa, incloent càrrega de models i CPU; eliminar passos que no millorin la qualitat. \textit{Contingència:} utilitzar la tècnica o la composició més adequada per a la contribució i conservar la comparació com a resultat negatiu.
+      \item[Capacitat computacional insuficient --- P alta; I alt.] Les tècniques disponibles poden aportar resultats insuficients per a una feina. \textit{Mitigació:} estudiar el problema, les alternatives i l'aportació de les composicions. \textit{Contingència:} documentar les limitacions observades i aprofitar altres tècniques quan siguin pertinents.
+      \item[Cost de la composició --- P alta; I alt.] Més computacions poden requerir més recursos. \textit{Mitigació:} comparar alternatives i mesurar la feina i els costos de preparació i execució. \textit{Contingència:} seleccionar una composició més adequada i conservar el coneixement obtingut de la comparació.
       \item[Persistència o execució resident incorrecta --- P mitjana; I alt.] La desconnexió de la interfície o la reutilització d'informació pot produir pèrdua de resultats o dades desactualitzades. \textit{Mitigació:} verificar la continuïtat del nucli, les crides i l'ús de dades conservades. \textit{Contingència:} corregir el recorregut afectat i no donar per demostrada la continuïtat fins que les proves passin.
       \item[Desviació de la finalitat del producte --- P alta; I alt.] La reducció del producte a un exemple o la incorporació de mecanismes sense necessitat justificada pot consumir el semestre. \textit{Mitigació:} contrastar les aportacions amb les definicions vigents i les dependències reals. \textit{Contingència:} retirar les obligacions no justificades i preservar la funcionalitat i el coneixement útil.
       \item[Comparacions no vàlides --- P alta; I alt.] Els 6.400 registres poden incloure repeticions, tasques no comparables o configuracions diferents. \textit{Mitigació:} auditar identificadors, versions i denominadors; construir conjunts aparellats i separar exploració de validació. \textit{Contingència:} limitar les conclusions a resultats descriptius i executar un conjunt nou més petit però controlat.
-      \item[Control insuficient de dades --- P mitjana; I alt.] El comportament o les dependències de la funcionalitat podrien limitar el control efectiu del propietari. \textit{Mitigació:} caracteritzar l'execució, l'accés a les dades, els recursos, la configuració i les dependències; comprovar els recorreguts locals. No es pressuposa una protecció universal envers els efectes del codi que el propietari escull executar. \textit{Contingència:} eliminar el mecanisme incompatible i no considerar assolida la propietat de sobirania afectada.
-      \item[Retard de la PAC3 i la memòria --- P mitjana; I alt.] La depuració del sistema pot retardar l'avaluació. \textit{Mitigació:} integració de l'etapa inicial, preparació paral·lela de les comparacions i memòria actualitzada. \textit{Contingència:} reduir el nombre de models i casos complementaris, mai suprimir els controls mínims ni presentar resultats sense evidència.
+      \item[Control insuficient de dades --- P mitjana; I alt.] El comportament o les dependències de la funcionalitat podrien limitar el control efectiu del propietari. \textit{Mitigació:} caracteritzar l'execució, l'accés a les dades, els recursos, la configuració i les dependències; comprovar els recorreguts locals. \textit{Contingència:} eliminar el mecanisme incompatible i no considerar assolida la propietat de sobirania afectada.
+      \item[Retard de la PAC3 i la memòria --- P mitjana; I alt.] La depuració del sistema pot retardar l'avaluació. \textit{Mitigació:} integració de l'etapa inicial, preparació paral·lela de les comparacions i memòria actualitzada. \textit{Contingència:} prioritzar els casos que permetin estudiar els objectius principals i deixar les comparacions complementàries com a continuació.
     \end{description}
 
     \section{Contingut de les PACs i del lliurament final}
 
-    Les entregues seran acumulatives: es conservarà la mateixa línia de recerca i s'actualitzaran la memòria i l'estat del desenvolupament. Cada entrega inclourà un resum breu dels canvis respecte de l'anterior i el codi o les evidències disponibles, tal com va indicar el tutor després de la PAC0.
+    La memòria és el document central del TFG i es completa de manera incremental durant el semestre. Cada lliurament a l'aula de la UOC inclourà el PDF actualitzat de la memòria, un informe breu dels canvis respecte del lliurament anterior i el codi o els recursos disponibles que corresponguin. Els materials del repositori Git públic complementen el lliurament acadèmic; no el substitueixen.
 
     \begin{description}
-      \item[PAC1 --- Pla de treball.] Problema i abast, definició del prototip, objectius propis del TFG, requisits, proves preliminars, metodologia i comparacions, planificació i riscos.
+      \item[PAC1 --- Pla de treball.] Pla de treball, amb l'abast, els objectius, la metodologia, les tasques, els recursos, la planificació i els riscos, acompanyat de la memòria en desenvolupament.
       \item[PAC2 --- Desenvolupament.] Informe breu de seguiment respecte del pla, memòria acumulativa i codi i evidència disponibles.
       \item[PAC3 --- Desenvolupament.] Informe de seguiment, memòria acumulativa i codi produït. Incorporació de les proves funcionals, comparacions i anàlisi de costos i errors efectivament disponibles.
       \item[PAC4 --- Memòria.] Versió completa i revisada amb metodologia, decisions justificades, detall d'implementació, resultats, discussió crítica, conclusions i materials complementaris que siguin necessaris.
@@ -227,6 +215,6 @@
 
     \section{Estructura de la memòria del TFG}
 
-    La memòria seguirà la plantilla oficial de la UOC: preliminars bilingües, resum, introducció, estat de l'art, metodologia, resultats, discussió, valoració econòmica si escau, conclusions, glossari i bibliografia. S'hi integraran els requisits, el disseny, la implementació, les investigacions computacionals, el desenvolupament assistit per IA i l'avaluació. Els annexos complementaran l'exposició quan calgui. La redacció serà acumulativa, amb revisions a cada lliurament.
+    La memòria seguirà la plantilla oficial de la UOC: preliminars bilingües, resum, introducció, estat de l'art, metodologia, resultats, discussió, valoració econòmica si escau, conclusions, glossari i bibliografia. S'hi integraran els requisits, el disseny, la implementació, les investigacions computacionals, el desenvolupament assistit per IA i l'avaluació. La memòria exposarà el conjunt del treball de manera suficient per a la seva lectura i avaluació. Els annexos i les referències al repositori aportaran el detall complementari quan sigui útil; els informes de seguiment no hauran de reproduir aquesta exposició.
 
     \end{document}
