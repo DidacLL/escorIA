@@ -511,7 +511,7 @@ return operations()
     .call(input);
 \end{verbatim}
 
-En aquest exemple, una crida explícita identifica la implementació; una crida a \texttt{preferred(ChooseText.class)} permetria obtenir la implementació compatible seleccionada pel propietari. La família defineix què és una selecció i com es representa el resultat, inclosa la possibilitat que no s'hagi pogut resoldre. No prescriu si l'algorisme usa àlies, representacions semàntiques o un model generatiu. El mecanisme comú no reintenta automàticament amb un altre model quan hi ha una fallada; el codi que consumeix la funcionalitat determina què ha de fer.
+La crida explícita identifica la implementació. Amb \texttt{preferred(ChooseText.class)}, en canvi, s'obté la implementació compatible seleccionada pel propietari. La família defineix què és una selecció i com es representa el resultat, inclosa la possibilitat que no s'hagi pogut resoldre. No prescriu si l'algorisme usa àlies, representacions semàntiques o un model generatiu. El mecanisme comú no reintenta automàticament amb un altre model quan hi ha una fallada; el codi que consumeix la funcionalitat determina què ha de fer.
 
 La compilació utilitza l'API estàndard \texttt{JavaCompiler} i la càrrega de classes amb un carregador que té accés a les classes de l'aplicació. El cos editable es desa separadament de la classe generada i de la instància carregada. L'aplicació incorpora la definició vàlida a l'arrencada del nucli. Així s'aprofita la comprovació de tipus i la semàntica del llenguatge, sense desenvolupar un compilador propi o un llenguatge específic. És necessari que la instal·lació inclogui el compilador i que les dependències visibles en compilar coincideixin amb les que podrà utilitzar el codi executat.
 
@@ -767,7 +767,7 @@ La base comuna permet construir les aportacions dels dominis i de la interfície
 \begin{description}
 \item[\texttt{RoutineStore}.] Gestiona les definicions en fitxers i genera les unitats de compilació. El compilador estàndard produeix diagnòstics que es relacionen amb la posició dins el cos editable. Les definicions vàlides es carreguen com a funcionalitat.
 \item[\texttt{ExecutionTrace}.] Manté l'associació de les crides amb l'execució i el seu pare immediat mitjançant context local al fil. El registre conserva les dades que permeten inspeccionar les crides.
-\item[\texttt{OwnerInteractions}.] Associa la petició de resposta a un resultat futur de Java (\texttt{CompletableFuture}); lliurar la resposta resol aquest resultat per a la crida que l'estava esperant.
+\item[\texttt{OwnerInteractions}.] Cada petició crea un \texttt{CompletableFuture} de Java; la resposta completa el futur associat a la crida que espera.
 \end{description}
 Es tracta ja de codi de producció de l'increment de nucli, a diferència de les realitzacions de viabilitat prèvies. La incorporació dels increments de base i nucli no acredita encara la disponibilitat de tot el repertori, el Dashboard complet ni la verificació del conjunt instal·lat. Aquestes parts i l'avaluació de la funcionalitat integrada es desenvoluparan a partir de les revisions i evidències efectives.
 
