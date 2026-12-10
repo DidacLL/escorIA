@@ -2,6 +2,8 @@
 
 Design reference for the accepted initial repertoire and public API, not an installed availability list. Stable IDs, Java input/result types, family membership and initial implementation technique come from the six owning domain specifications. A dash in the family column denotes a standalone Operation; matching signatures do not create a family. Runtime availability depends on installed implementation, OS and configured resources. Direct input representations and result semantics are specified in the owning documents, not inferred from the Java class name.
 
+The five former generated variants are withdrawn as selected implementations. Their semantic contributions and Java contracts remain in the owning specifications; concrete replacement registrations are pending [computational recovery](https://github.com/DidacLL/escorIA/blob/e01d5fa8fa9b3d603f200e3a0a681ecab0d38625/.agents/pm-peer/stage1/COMPUTATIONAL-RECOVERY.md). The catalogue does not establish their availability.
+
 ## Files and documents
 
 [Owning specification](files-documents.md) · [Public class model](models/files-documents.md)
@@ -61,9 +63,7 @@ Design reference for the accepted initial repertoire and public API, not an inst
 | `choose.alias` | `SelectionRequest` | `ChoiceResult` | `ChooseText` | Exact normalized names/aliases |
 | `choose.ranked.lexical` | `SelectionRequest` | `ChoiceResult` | `ChooseText` | Alias and lexical rank/policy |
 | `choose.ranked.e5` | `SelectionRequest` | `ChoiceResult` | `ChooseText` | Optional E5 and explicit policy |
-| `choose.criterion.generated` | `CriterionChoiceRequest` | `ChoiceResult` | — | Choose a supplied candidate for a stated criterion |
 | `judge.text-condition` | `JudgeRequest` | `Judgment` | — | Explicit literal/regex |
-| `judge.support.generated` | `EvidenceClaim` | `EvidenceVerdict` | — | Assess a claim against supplied evidence |
 
 ## Text transformation
 
@@ -73,11 +73,8 @@ Design reference for the accepted initial repertoire and public API, not an inst
 |---|---|---|---|---|
 | `text.extract.regex` | `PatternExtractionRequest` | `EvidenceResult` | — | JDK regex |
 | `text.extract.literal` | `EvidenceRequest` | `EvidenceResult` | `ExtractEvidence` | Literal criterion |
-| `text.extract.generated` | `EvidenceRequest` | `EvidenceResult` | `ExtractEvidence` | Extract exact source excerpts for a criterion |
 | `text.summarize.extractive` | `SummaryRequest` | `SummaryResult` | `SummarizeText` | Sentence/word segmentation and lexical ranking |
-| `text.summarize.generated` | `SummaryRequest` | `SummaryResult` | `SummarizeText` | Summarize supplied sources with bounded abstractive text |
 | `text.reformulate.lines` | `LineFormatRequest` | `ReformulationResult` | — | Deterministic formatting |
-| `text.reformulate.generated` | `ReformulationRequest` | `ReformulationResult` | `ReformulateText` | Reformulate text in the same language for a stated purpose |
 
 ## Learning and structural computation
 
