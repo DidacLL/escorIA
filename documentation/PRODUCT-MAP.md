@@ -9,7 +9,7 @@ Quick reference for [PRODUCT.md](PRODUCT.md). See [ARCHITECTURE.md](ARCHITECTURE
 | Product | Open-source, experimental personal assistant for a single owner's computer. |
 | Machine target | Commodity personal computers, including resource-constrained and CPU-only machines. Dedicated GPU availability is optional. |
 | User target | Any owner, from non-technical users to engineers. |
-| AI-native | Compose specific computational contributions with ordinary software, existing tools and retained information. |
+| AI-native | Compose specific computational contributions with ordinary software, existing tools and retained information; distribute computational responsibilities according to the actual problem rather than delegating it to a prompted model. |
 | Model requirements | A complete installation can run without an LLM. |
 | Engineering focus | Useful assistance through structured combinations on modest hardware under owner control. |
 
