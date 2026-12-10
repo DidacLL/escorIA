@@ -4,90 +4,103 @@ on:
   pull_request:
   push:
     branches: [main, stage-1, plan/tfg-documentation]
+    paths:
+      - 'documentation/tex/**'
+      - '.github/workflows/latex.yml'
+      - '.github/scripts/academic.py'
+      - '.github/scripts/test_academic.py'
   workflow_dispatch:
 
 concurrency:
-  group: latex-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
+# Versions used by the successful 48638867981 academic build.
+env:
+  P3CTEX_REF: c79c7ffcbe08c30828fe501a973f9313d1d6fdbf
+  TEXLIVE_IMAGE: ghcr.io/xu-cheng/texlive-debian@sha256:78ac2204b8df113aca0561e8f173ad5b89ee51e90795173d2fe9bcf0fbce162e
+
 jobs:
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      publish: ${{ steps.targets.outputs.publish }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Select affected documents
+
+      - name: Select affected verification
         id: targets
         shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          FULL_BUILD: ${{ (github.ref == 'refs/heads/plan/tfg-documentation' || github.ref == 'refs/heads/stage-1') || github.event_name == 'workflow_dispatch' }}
+          FULL: ${{ github.event_name == 'workflow_dispatch' }}
+          H_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'plan/tfg-documentation' && github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           set -euo pipefail
-          if [[ "$FULL_BUILD" == "true" || -z "$BASE" || "$BASE" == "0000000000000000000000000000000000000000" ]]; then
-            find documentation/tex -type f -name '*.tex' > .changed
-          else
-            git diff --name-only "$BASE" HEAD -- documentation/tex .github/workflows/latex.yml > .changed
+          export PUBLISH_ALLOWED=false
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            # One publication source at a time: H, then stage-1, then main.
+            refs=$(git ls-remote --heads origin refs/heads/plan/tfg-documentation refs/heads/stage-1)
+            authority=refs/heads/main
+            if grep -Fq refs/heads/plan/tfg-documentation <<< "$refs"; then
+              authority=refs/heads/plan/tfg-documentation
+            elif grep -Fq refs/heads/stage-1 <<< "$refs"; then
+              authority=refs/heads/stage-1
+            fi
+            if [[ "$GITHUB_REF" == "$authority" ]]; then
+              export PUBLISH_ALLOWED=true
+            fi
           fi
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          changed = [Path(p) for p in Path(".changed").read_text().splitlines()]
-          rebuild_all = any(p.suffix == ".bib" or p == Path(".github/workflows/latex.yml")
-                            for p in changed)
-          changes = [p for p in changed if p.suffix == ".tex"]
-          entries = [p for p in Path("documentation/tex").rglob("*.tex")
-                     if ".agents" not in p.parts
-                     and r"\begin{document}" in p.read_text(errors="replace")]
-          def sources(root):
-              seen, pending = set(), [root.resolve()]
-              while pending:
-                  current = pending.pop()
-                  if current in seen or not current.is_file():
-                      continue
-                  seen.add(current)
-                  body = re.sub(r"(?m)(?<!\\)%.*$", "", current.read_text(errors="replace"))
-                  for name in re.findall(r"\\(?:input|include)\s*\{([^}]+)\}", body):
-                      child = current.parent / name
-                      if not child.suffix:
-                          child = child.with_suffix(".tex")
-                      pending.append(child.resolve())
-              return seen
-          changes = {p.resolve() for p in changes}
-          targets = sorted(p for p in entries if rebuild_all or sources(p) & changes)
-          if len({p.stem for p in targets}) != len(targets):
-              raise SystemExit("Duplicate PDF output names")
-          Path(".targets").write_text("".join(f"{p}\n" for p in targets))
-          print("PDF sources:", *targets)
-          PY
-          if [[ -s .targets ]]; then
-            echo "build_pdf=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "build_pdf=false" >> "$GITHUB_OUTPUT"
-            echo "No affected TeX documents; PDF build not needed."
-          fi
+          python3 -m unittest discover -s .github/scripts -p 'test_academic.py'
+          python3 .github/scripts/academic.py plan
+
+      - uses: actions/setup-java@v5
+        if: steps.targets.outputs.java == 'true'
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Compile and run Maven tests
+        if: steps.targets.outputs.java == 'true'
+        run: mvn -B -ntp test
+
+      - name: Restore previously compiled PDFs
+        id: pdfcache
+        if: steps.targets.outputs.publish == 'true' && github.event_name != 'workflow_dispatch'
+        uses: actions/cache/restore@v4
+        with:
+          path: .ci-pdfs
+          key: ${{ steps.targets.outputs.cache_key }}
+          restore-keys: academic-pdf-v1-
+
+      - name: Select PDFs requiring compilation
+        if: steps.targets.outputs.tex == 'true'
+        id: missing
+        run: python3 .github/scripts/academic.py prepare
 
       - uses: actions/checkout@v5
-        if: steps.targets.outputs.build_pdf == 'true'
+        if: steps.missing.outputs.build == 'true'
         with:
           repository: DidacLL/P3CTeX
-          ref: main
+          ref: ${{ env.P3CTEX_REF }}
           path: .p3ctex
 
       - name: Build affected documents
-        if: steps.targets.outputs.build_pdf == 'true'
+        if: steps.missing.outputs.build == 'true'
         shell: bash
         run: |
           set -euo pipefail
           docker run --rm -v "${GITHUB_WORKSPACE}:/work" -w /work \
             -e TEXINPUTS=".:/work/documentation/tex//:/work/.p3ctex/tex/latex//:/work/.p3ctex/tex/code//:" \
             -e BIBINPUTS="/work/documentation/tex//:" \
-            ghcr.io/xu-cheng/texlive-debian:latest bash -euo pipefail -c '
+            "$TEXLIVE_IMAGE" bash -euo pipefail -c '
               while IFS= read -r source; do
                 dir=$(dirname "$source"); name=$(basename "$source"); stem=${name%.tex}
                 (
@@ -103,52 +116,34 @@ jobs:
                   pdflatex -output-directory=/work/documentation -halt-on-error -file-line-error -interaction=nonstopmode "$name"
                 )
                 test -s "documentation/$stem.pdf"
-              done < .targets'
+              done < .ci-academic/targets'
+
+      - name: Check PDFs and prepare publication
+        if: steps.targets.outputs.tex == 'true'
+        env:
+          PUBLISH: ${{ steps.targets.outputs.publish }}
+        run: python3 .github/scripts/academic.py collect
 
       - uses: actions/upload-artifact@v6
-        if: steps.targets.outputs.build_pdf == 'true'
+        if: steps.targets.outputs.tex == 'true'
         with:
           name: documentation-pdf
           path: documentation/*.pdf
-          if-no-files-found: ignore
+          if-no-files-found: error
 
-      - name: Prepare public academic documents
-        if: steps.targets.outputs.build_pdf == 'true' && (github.ref == 'refs/heads/plan/tfg-documentation' || github.ref == 'refs/heads/stage-1')
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p _site/documentation
-          cp documentation/*.pdf _site/documentation/
-          python3 - <<'PY'
-          from pathlib import Path
-          from os import environ
-          from html import escape
-          from urllib.parse import quote
-          files = sorted(Path("_site/documentation").glob("*.pdf"))
-          if not files:
-              raise SystemExit("No PDFs to publish")
-          links = "\n".join(f'<li><a href="{quote(p.name)}">{escape(p.stem)}</a></li>'
-                            for p in files)
-          Path("_site/documentation/index.html").write_text(
-              '<!doctype html><html lang="ca"><meta charset="utf-8">'
-              '<title>escorIA — Documentació acadèmica</title>'
-              '<h1>escorIA — Documentació acadèmica</h1>'
-              '<p><a href="https://github.com/DidacLL/escorIA/tree/' + environ["GITHUB_SHA"] + '/documentation">Repositori i fonts</a></p>'
-              '<ul>' + links + '</ul></html>', encoding="utf-8")
-          Path("_site/index.html").write_text(
-              '<!doctype html><html lang="ca"><meta charset="utf-8">'
-              '<title>escorIA</title><h1>escorIA</h1>'
-              '<p><a href="documentation/">Documentació acadèmica</a></p></html>',
-              encoding="utf-8")
-          PY
+      - uses: actions/cache/save@v4
+        if: steps.targets.outputs.publish == 'true' && steps.pdfcache.outputs.cache-hit != 'true' && github.event_name != 'workflow_dispatch'
+        with:
+          path: .ci-pdfs
+          key: ${{ steps.targets.outputs.cache_key }}
 
       - uses: actions/upload-pages-artifact@v5
-        if: steps.targets.outputs.build_pdf == 'true' && (github.ref == 'refs/heads/plan/tfg-documentation' || github.ref == 'refs/heads/stage-1')
+        if: steps.targets.outputs.publish == 'true'
         with:
           path: _site
 
   publish:
-    if: (github.ref == 'refs/heads/plan/tfg-documentation' || github.ref == 'refs/heads/stage-1')
+    if: needs.ci.outputs.publish == 'true'
     needs: ci
     runs-on: ubuntu-latest
     concurrency:
