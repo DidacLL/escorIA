@@ -28,29 +28,10 @@ Detailed algorithms, boundaries, proposed method IDs where appropriate and broad
 
 Do not turn this comparison into a mandatory experiment matrix. Raw prompting, native structured output, supported reasoning modes, token probabilities, specialized models, embeddings and combinations are possible implementation methods/resources, not exhaustive categories. One model can support several distinct methods. Compare same-model methods where that distinguishes the engineering contribution. Record actual resource/configuration and semantic outcomes on varied cases, not a single demonstration. The original [product exploration](https://github.com/DidacLL/escorIA/blob/dbe722f1a7ced69a8231bc5a7c6f766d1d583186/documentation/PRODUCT.md) explicitly distinguishes illustrative situations from approved requirements. Stage 1 is the accepted repertoire and direct/composed use, not a specific Stage 2 feature or TFG demonstration.
 
-## Replacement Plan proposals — for engineer acceptance
+## Replacement implementation Plans
 
-These are new assignments against integrated A/B and the accepted specifications, not revisions of cancelled C/D or a decision to reuse their implementation. Neither requires reopening the application design. Use actual domain contracts and ordinary development. No PR is authorized by the proposal alone.
+The engineer authorized cancelling and replacing C/D. Fresh draft PRs [J #104](https://github.com/DidacLL/escorIA/pull/104) and [K #105](https://github.com/DidacLL/escorIA/pull/105) establish the replacement assignments against integrated A/B and the accepted specifications. Their PRs and branch briefs own execution scope; neither reuses discarded C/D work or changes application design. They preserve the agreed Stage 1 delivery objective. The technique proposals above are not accepted implementation selections.
 
-### Computer functionality and acquisition
-
-**Objective:** deliver all selected real file/document, application, program, clipboard/image, system observation and recognition functionality, using the accepted contracts and selected native/Java facilities. Owner interaction and file-properties already integrated in A/B are consumed, not reimplemented.
-
-**Scope:** file discovery/read/write/transfer, native document text and PDF raster acquisition; application discovery/launch/open and specified program execution; clipboard and supplied image/screen acquisition; process/system observations; Tesseract OCR and Vosk recorded speech. Coordinate actual domain registration/settings with the existing core and dashboard, and native assembly with F. Text edits belong to the computational assignment below. Work from the current stage-1 branch, not old C/D source.
-
-**Milestones:** (1) implement and verify genuine file/document and OS inputs/effects; (2) implement and verify real recognition results including source positions/times; (3) verify direct and nested use, unavailable resources and actual Windows desktop/native behavior. Use multiple ordinary inputs and distinct compositions, not one example.
-
-**Acceptance:** the owning files/documents, computer and recognition contracts are realized, original identities and result semantics preserved, actual effects and failures observable, and applicable Windows checks pass. No invented macro system, model requirement, or new framework. F retains installed whole-application verification.
-
-### Computational functionality and alternatives
-
-**Objective:** deliver the selected computational repertoire, including genuine deterministic, statistical, structural and model-assisted contributions and meaningful alternatives, using the existing callable architecture.
-
-**Scope:** comparison, representation, retrieval, ranking, referent resolution, criterion/evidence judgment, extraction, summary, reformulation, classification/fit, estimation/prepared statistics, correspondence, allocation and text edits. Implement the accepted JDK/E5/learning/structural paths without revisiting settled choices. Use the corrected candidate designs above to select and substantiate affected methods, including E5 passage/focused-summary proposals and at least a useful realization of each affected functional contribution; optional model-dependent implementations can be unavailable without their resources. Preserve distinctions among computational methods and resources; no universal model, prompt protocol, or inference subsystem. Coordinate only concrete registration, settings, dependencies and presentation with E/F/G. Do not inherit the discarded D source or Plan.
-
-**Milestones:** (1) implement the deterministic and already selected encoder, learning, numerical and structural computations and verify prepared data reuse; (2) execute the small discriminating feasibility/quality trials for affected techniques and select appropriate concrete implementations, then implement and verify them under the existing contracts; (3) verify direct/nested use, alternative selection, retained results, actual failures and representative compositions. The comparison of methods is part of choosing useful implementations, not a demand to implement every candidate.
-
-**Acceptance:** every selected computational contribution has a genuine callable implementation, including optional resource-dependent contributions with explicit availability; actual results respect the contracts, alternative methods are meaningful, the base application works without an LLM, and domain/integration tests demonstrate varied direct and composed use. Model invocations and valid output shapes alone do not satisfy semantic verification. Record actual quality/resource limitations without inventing target accuracy. I retains the separate research evaluation, F the installed product acceptance.
 
 ## Consequences for ongoing work
 
@@ -59,4 +40,4 @@ These are new assignments against integrated A/B and the accepted specifications
 - E/F/G: continue their accepted assignments. Correct only concrete affected settings, registrations, presentation, dependency packaging and documentation. Do not reopen application design.
 - H/I: report actual engineering decisions and evidence, including negative results. Do not narrow experiments to the previously selected prompt method or a single example.
 
-The proposed replacement Plans and consequential implementation selections require engineer acceptance. The E5-based method proposals reuse the selected resource; other candidate methods and model choices require actual trials. No revised contract, new architecture or change to the repertoire is proposed. The remaining limitation is empirical: Windows/native/model execution and semantic quality are not verified here. Consume the working record as accepted choices enter their owning specifications and Plans.
+The replacement assignments are recorded in draft PRs; final acceptance of the assignments, consequential implementation selections and delivery remains with the engineer. The E5-based method proposals reuse the selected resource; candidate methods and model choices require actual trials in K. No revised contract, new architecture or change to the repertoire is proposed. Windows/native/model execution and semantic quality are not verified here. Consume the working record as accepted choices enter their owning specifications and Plans.
