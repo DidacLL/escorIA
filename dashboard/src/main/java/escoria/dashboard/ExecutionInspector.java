@@ -2,7 +2,6 @@ package escoria.dashboard;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import javafx.beans.property.BooleanProperty;
-import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.scene.Node;
@@ -29,6 +28,7 @@ import java.util.function.Function;
 
 /** An execution's actual call tree and selected call. */
 final class ExecutionInspector extends BorderPane {
+    private final DashboardSession session;
     private final Consumer<String> addComparison;
     private final Consumer<String> rerun;
     private final Consumer<String> bookmark;
@@ -46,8 +46,9 @@ final class ExecutionInspector extends BorderPane {
     private JsonNode shownCall;
     private boolean updating;
 
-    ExecutionInspector(Consumer<String> addComparison, Consumer<String> rerun, Consumer<String> bookmark,
-                       Function<String, Node> questionCards, ReadOnlyBooleanProperty connected) {
+    ExecutionInspector(DashboardSession session, Consumer<String> addComparison, Consumer<String> rerun,
+                       Consumer<String> bookmark, Function<String, Node> questionCards) {
+        this.session = session;
         this.addComparison = addComparison;
         this.rerun = rerun;
         this.bookmark = bookmark;
@@ -57,7 +58,7 @@ final class ExecutionInspector extends BorderPane {
         observationProblems.setVisible(false);
         var actions = new HBox(8, compare, runAgain);
         compare.setDisable(true);
-        runAgain.disableProperty().bind(canRerun.not().or(connected.not()));
+        runAgain.disableProperty().bind(canRerun.not().or(session.connectedProperty().not()));
         compare.setOnAction(event -> this.addComparison.accept(executionId));
         runAgain.setOnAction(event -> this.rerun.accept(executionId));
         setTop(OutcomeView.group(title, actions, observationProblems, questions));
@@ -140,7 +141,7 @@ final class ExecutionInspector extends BorderPane {
                 + "\nEnded: " + OutcomeView.display(call.path("endedAt")));
         var details = OutcomeView.group(header, timing, bookmarkControl(call),
                 OutcomeView.section("Actual argument", OutcomeView.argument(call)),
-                OutcomeView.section("Outcome", OutcomeView.render(operation, call)),
+                OutcomeView.section("Outcome", OutcomeView.render(operation, call, session.catalog())),
                 OutcomeView.copyButton("Copy call JSON", call.toPrettyString()));
         showEffects(details, call.path("effects"));
         showLogs(details, call.path("logs"));

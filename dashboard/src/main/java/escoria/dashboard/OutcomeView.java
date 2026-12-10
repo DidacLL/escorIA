@@ -2,6 +2,7 @@ package escoria.dashboard;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import escoria.callable.semantic.EvidenceVerdict;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.transformation.FilteredList;
@@ -42,7 +43,7 @@ import java.util.function.Function;
 final class OutcomeView {
     private OutcomeView() {}
 
-    static Node render(String operationId, JsonNode call) {
+    static Node render(String operationId, JsonNode call, JsonNode catalog) {
         if (call.has("resultProblem")) return notice(display(call.get("resultProblem")));
         if (call.hasNonNull("exception")) return exception(call.path("exception"));
         if (!call.has("result")) return notice(state(call.path("state").asText()));
@@ -52,8 +53,9 @@ final class OutcomeView {
             return section("Bytes (Base64)", value(result));
         }
         if (result.isNull() || result.isMissingNode()) return notice(summary(operationId, call));
-        if (operationId.equals("judge.support.qwen") && result.isTextual()) {
-            return notice("Model assessment · " + result.asText());
+        if (result.isTextual() && EvidenceVerdict.class.getName().equals(
+                CallableTarget.operation(operationId).metadata(catalog).path("outputType").asText())) {
+            return notice("Evidence assessment · " + result.asText());
         }
         if (result.has("completion") && result.has("stdout")) {
             return group(notice(summary(operationId, call)),

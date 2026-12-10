@@ -164,7 +164,7 @@ final class HomeView extends SplitPane {
             if (operation.path("available").asBoolean()) available.add(operation);
         });
         var engines = new ArrayList<String>();
-        String[][] groups = {{"E5", ".e5"}, {"Qwen", ".qwen"}, {"OCR", "recognition.ocr."},
+        String[][] groups = {{"E5", ".e5"}, {"OCR", "recognition.ocr."},
                 {"Speech", "recognition.speech."}};
         for (var group : groups) {
             for (var operation : all) {

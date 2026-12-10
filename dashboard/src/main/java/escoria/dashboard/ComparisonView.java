@@ -22,7 +22,7 @@ import java.util.List;
 final class ComparisonView {
     private ComparisonView() {}
 
-    static Node render(List<JsonNode> inspections) {
+    static Node render(List<JsonNode> inspections, JsonNode catalog) {
         if (inspections.isEmpty()) return OutcomeView.notice("Select executions to compare.");
         var runs = inspections.stream().map(Run::new).toList();
         var input = runs.getFirst().call().path("input");
@@ -42,7 +42,7 @@ final class ComparisonView {
         var panels = new HBox(12);
         panels.setFillHeight(true);
         for (var run : runs) {
-            var panel = runPanel(run, commonInput);
+            var panel = runPanel(run, commonInput, catalog);
             panel.setMinWidth(300);
             panel.setPrefWidth(390);
             panel.setMaxWidth(Double.MAX_VALUE);
@@ -140,14 +140,14 @@ final class ComparisonView {
         return OutcomeView.table(rows, columns.toArray(OutcomeView.Column[]::new));
     }
 
-    private static VBox runPanel(Run run, boolean commonInput) {
+    private static VBox runPanel(Run run, boolean commonInput, JsonNode catalog) {
         var call = run.call();
         var body = OutcomeView.group(
                 OutcomeView.notice(run.operation() + " · " + OutcomeView.state(run.execution().path("state").asText())),
                 OutcomeView.notice(OutcomeView.display(run.execution().path("startedAt"))
                         + " · " + OutcomeView.elapsed(call)));
         if (!commonInput) body.getChildren().add(OutcomeView.section("Recorded input", OutcomeView.argument(call)));
-        body.getChildren().add(OutcomeView.section("Outcome", OutcomeView.render(run.operation(), call)));
+        body.getChildren().add(OutcomeView.section("Outcome", OutcomeView.render(run.operation(), call, catalog)));
         var calls = new TreeTableView<JsonNode>();
         ExecutionInspector.configureTree(calls);
         calls.setRoot(ExecutionInspector.buildTree(OutcomeView.rows(run.inspection().path("calls")),
@@ -160,7 +160,7 @@ final class ComparisonView {
             var nested = selected.getValue();
             selectedCall.getChildren().addAll(OutcomeView.section("Selected call input", OutcomeView.argument(nested)),
                     OutcomeView.section("Selected call outcome",
-                            OutcomeView.render(nested.path("operationId").asText(), nested)));
+                            OutcomeView.render(nested.path("operationId").asText(), nested, catalog)));
         });
         body.getChildren().addAll(OutcomeView.section("Calls", calls), selectedCall);
         return OutcomeView.section(run.name(), body);

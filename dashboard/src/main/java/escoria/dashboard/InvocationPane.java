@@ -217,7 +217,7 @@ final class InvocationPane extends VBox {
         var call = rootCall(inspection);
         String id = execution.path("operationId").asText();
         feedback.setText(DashboardControls.state(execution));
-        if (!call.isMissingNode()) outcome.getChildren().setAll(OutcomeView.render(id, call));
+        if (!call.isMissingNode()) outcome.getChildren().setAll(OutcomeView.render(id, call, session.catalog()));
     }
 
     private void setFeedback(String id, String error) {

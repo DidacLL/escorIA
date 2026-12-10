@@ -99,7 +99,7 @@ final class PlaygroundView extends SplitPane {
                 if (request != comparisonRequest) return;
                 inspections.set(position, result);
                 if (inspections.stream().noneMatch(java.util.Objects::isNull)) {
-                    Node comparison = ComparisonView.render(inspections);
+                    Node comparison = ComparisonView.render(inspections, session.catalog());
                     observation.setCenter(comparison);
                 }
             }, error -> {

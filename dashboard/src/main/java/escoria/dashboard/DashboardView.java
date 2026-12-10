@@ -42,10 +42,10 @@ final class DashboardView extends BorderPane {
     DashboardView(DashboardSession session, DashboardPreferences preferences) {
         this.session = session;
         var cards = new QuestionCards(session, this::inspectActivity);
-        var activityInspector = new ExecutionInspector(this::addComparison, this::rerun,
-                this::bookmark, cards.inspectorCards(), session.connectedProperty());
-        var playgroundInspector = new ExecutionInspector(this::addComparison, this::rerun,
-                this::bookmark, cards.inspectorCards(), session.connectedProperty());
+        var activityInspector = new ExecutionInspector(session, this::addComparison, this::rerun,
+                this::bookmark, cards.inspectorCards());
+        var playgroundInspector = new ExecutionInspector(session, this::addComparison, this::rerun,
+                this::bookmark, cards.inspectorCards());
         activitySelection = new InspectionSelection(activityInspector);
         playgroundSelection = new InspectionSelection(playgroundInspector);
         var everyday = new InvocationPane(session, false, this::pin, this::inspectActivity,
