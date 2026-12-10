@@ -37,10 +37,11 @@ The structural, behavioural, information and requirements views describe the acc
 - [Technical development environment](DEVELOPMENT-ENVIRONMENT.md): tooling, working environments, builds, tests, installation and reproduction.
 - [AI-assisted collaboration](AI-COLLABORATION.md): the design and experience of the collaboration environment, separate from the application.
 - [Agent contributor instructions](../AGENTS.md) and [role workflows](../workflows/): operational sources, not product architecture or human-facing engineering manuals.
+- [Continuous integration](../.github/README.md): selective Maven checks, TeX compilation and academic publication.
 - [Current development progress](https://github.com/DidacLL/escorIA/pulls): Plan branches and integration status.
 
 Installation, user guidance and production extension instructions must describe the delivered software. Historical witnesses establish feasibility, not a released application or verified production build command.
 
 ## Academic work
 
-The [Catalan TFG sources](tex/) document the academic research and engineering work. They can draw on the software design, development methodology and experimental evidence without governing the product independently. Submitted reports describe their historical cutoffs; the evolving product documentation describes current design and implementation.
+The [Catalan TFG sources](tex/) and [published PDFs](https://didacll.github.io/escorIA/documentation/) document the academic research and engineering work. They can draw on the software design, development methodology and experimental evidence without governing the product independently. Submitted reports describe their historical cutoffs; the evolving product documentation describes current design and implementation.

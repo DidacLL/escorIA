@@ -24,7 +24,7 @@ These are design objectives, not claims about features already available.
 
 ## Development status
 
-**The Stage 1 SDD has been accepted and Stage 1 delivery is organized into Plans A–G. There is not yet a complete application to install or run.**
+**The Stage 1 SDD has been accepted. The executable foundation and resident core are integrated in the [Stage 1 development branch](https://github.com/DidacLL/escorIA/tree/stage-1); implementation and verification of the remaining functionality are in progress. There is not yet a complete application to install or run.**
 
 | Stage | Objective |
 | --- | --- |
@@ -63,6 +63,6 @@ This development environment is itself an example of applying system engineering
 - [Technical development environment](documentation/DEVELOPMENT-ENVIRONMENT.md): toolchains, build, platform and reproduction.
 - [AI-assisted collaboration](documentation/AI-COLLABORATION.md): external collaboration architecture and experience.
 - [AGENTS.md](AGENTS.md): repository instructions and authoritative reading paths for AI collaborators.
-- [Academic documents](documentation/tex/): TFG sources in Catalan, including the [original research framing](documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex), [work plan](documentation/tex/PAC1/DidacLlorens_TFG_PAC1.tex), [architecture report](documentation/tex/architecture/InformeDissenyEscorIA.tex) and [development-environment report](documentation/tex/development/InformeEntornDesenvolupament.tex).
+- [Academic documents](https://didacll.github.io/escorIA/documentation/): browser-readable compiled TFG documents in Catalan; [sources](documentation/tex/).
 
-Academic documents use [P3CTeX](https://github.com/DidacLL/P3CTeX). GitHub Actions compiles affected LaTeX documents; successful compilation is not verification of application behaviour.
+Academic documents use [P3CTeX](https://github.com/DidacLL/P3CTeX). [CI](.github/README.md) selects software and academic checks independently; compiled PDFs are published through GitHub Pages.
