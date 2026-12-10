@@ -1,6 +1,6 @@
 # Initial Stage 1 Operation designs
 
-The [accepted repertoire](../INITIAL-REPERTOIRE.md) defines the contributions. The six designs below specify their Java contracts, implementations, registration, applicable direct-input handling and verification cases. [Windows proof results](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md) record what was exercised on the reference laptop.
+The [November repertoire](../INITIAL-REPERTOIRE.md) records the selected contributions. The six designs below record the preceding detailed domain design. Following the 10 December cancellation of Plans C and D, they are not implementation baselines for replacement domain work: re-establish the relevant contributions, data domains, contracts, alternatives, implementation choices and verification from the [computational recovery](../../../.agents/pm-peer/stage1/COMPUTATIONAL-RECOVERY.md). The already established owner interaction in B and common callable architecture remain in scope. [Windows proof results](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md) record what was exercised on the reference laptop.
 
 | Design | Public Java package | Contributions |
 |---|---|---|
