@@ -2,7 +2,7 @@
 
 Accepted by the engineer on 28 November 2026: the [PR #18 recommendation](https://github.com/DidacLL/escorIA/blob/2110d072575d85daed57531bc27b882cac9443e8/.agents/orchestrator/functional-repertoire/SYNTHESIS.md) with the two additions and alternative implementations from [PR #33's comparative synthesis](https://github.com/DidacLL/escorIA/blob/aad7a1e701ccc1f42c1330af17c302e7f6d1e92e/.agents/orchestrator/computational-discovery/SYNTHESIS.md). These are selected functional contributions, not a mandatory number of Java interfaces, exact contracts, model versions or Stage 2 features. Detailed design selects concrete implementations and verifies compatible contracts.
 
-**Recovery status (10 December):** Plans C and D are cancelled. The following selection records the November functional decision; its usefulness, breadth and formulation must be examined independently of the prompt-centric and example-driven detailed design. Neither the former operation inventory nor the previous initial options constitute the replacement design. See [computational recovery](../../.agents/pm-peer/stage1/COMPUTATIONAL-RECOVERY.md).
+**Recovery status (10 December):** The accepted functional repertoire remains in force. Plans C and D are cancelled; correct affected computational implementation choices and specific demonstrated contract defects according to the [computational recovery](../../.agents/pm-peer/stage1/COMPUTATIONAL-RECOVERY.md).
 
 ### Ordinary Operations
 
