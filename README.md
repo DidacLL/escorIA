@@ -57,6 +57,6 @@ This development environment is itself an example of applying system engineering
 
 - [Development environment](documentation/DEVELOPMENT-ENVIRONMENT.md): how collaboration and verification are organized.
 - [AGENTS.md](AGENTS.md): repository instructions and authoritative reading paths for AI collaborators.
-- [Academic documents](documentation/README.md): TFG sources in Catalan and browser-readable compiled PDFs.
+- [Academic documents](https://didacll.github.io/escorIA/documentation/): browser-readable compiled TFG documents in Catalan; [sources](documentation/tex/).
 
-Academic documents use [P3CTeX](https://github.com/DidacLL/P3CTeX). GitHub Actions compiles affected LaTeX documents and publishes the complete academic PDF collection from the TFG work branch and its `stage-1` integration branch to GitHub Pages; successful compilation is not verification of application behaviour.
+Academic documents use [P3CTeX](https://github.com/DidacLL/P3CTeX). [CI](.github/README.md) selects software and academic checks independently; compiled PDFs are published through GitHub Pages.

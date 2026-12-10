@@ -20,7 +20,7 @@ STATE = Path(".ci-academic")
 CACHE = Path(".ci-pdfs")
 OUT = Path("documentation")
 WORKFLOW = Path(".github/workflows/latex.yml")
-SCRIPT = Path(__file__)
+SCRIPT = Path(".github/scripts/academic.py")
 INCLUDE = re.compile(r"\\(?:input|include|pxInput)(?:\[[^\]]*\])?\s*\{([^}]+)\}")
 MODULES = {"callable-api", "local-protocol", "core", "dashboard"}
 
@@ -47,8 +47,9 @@ def entries_and_inputs(paths):
 
 
 def dependencies(source, entries, shared):
-    result = set(shared)
-    pending = [source]
+    result = set()
+    pending = [source, *shared]
+    entry_paths = {p.resolve(): p for p in entries}
     while pending:
         path = pending.pop()
         if path in result:
@@ -59,8 +60,8 @@ def dependencies(source, entries, shared):
         for name in INCLUDE.findall(path.read_text(encoding="utf-8")):
             for candidate in (path.parent / name, ROOT / name):
                 candidate = candidate if candidate.suffix else candidate.with_suffix(".tex")
-                if candidate.resolve() in {p.resolve() for p in entries}:
-                    pending.append(next(p for p in entries if p.resolve() == candidate.resolve()))
+                if candidate.resolve() in entry_paths:
+                    pending.append(entry_paths[candidate.resolve()])
     return result
 
 
@@ -103,7 +104,8 @@ def plan():
     publish = os.environ.get("PUBLISH_ALLOWED") == "true" and (
         full or workflow_changed or any(academic_input(p) for p in changed))
     # H's source revision is compiled by its publication push, not twice.
-    skip_tex = os.environ.get("H_PR") == "true"
+    skip_tex = os.environ.get("H_PR") == "true" or (
+        os.environ.get("GITHUB_EVENT_NAME") == "push" and not publish)
     selected = [] if skip_tex else select(entries, shared, changed, full or publish)
     if publish and not entries:
         raise SystemExit("No academic entry points to publish")
@@ -117,7 +119,7 @@ def plan():
     print("Software verification:", java, "Academic publication:", publish)
     print("Selected academic sources:", *documents)
     if skip_tex:
-        print("Academic branch PDFs are checked on their publishing push.")
+        print("Academic verification is covered by the publishing push or PR check.")
     emit(java=str(java).lower(), tex=str(bool(documents)).lower(),
          publish=str(publish).lower(), cache_key="academic-pdf-v1-" + key)
 
@@ -153,15 +155,14 @@ def collect(publish):
         pdf = OUT / (Path(source).stem + ".pdf")
         if not valid_pdf(pdf):
             raise SystemExit("Missing or invalid PDF: " + str(pdf))
-        if publish:
-            CACHE.mkdir(exist_ok=True)
-            shutil.copyfile(pdf, CACHE / (key + ".pdf"))
-    if not publish:
-        return
+        CACHE.mkdir(exist_ok=True)
+        shutil.copyfile(pdf, CACHE / (key + ".pdf"))
     keep = {key + ".pdf" for key in documents.values()}
     for pdf in CACHE.glob("*.pdf"):
         if pdf.name not in keep:
             pdf.unlink()
+    if not publish:
+        return
     site = Path("_site/documentation")
     site.mkdir(parents=True, exist_ok=True)
     links = []
