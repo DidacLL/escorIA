@@ -2,7 +2,7 @@
 
 Design reference for the accepted initial repertoire and public API, not an installed availability list. Stable IDs, Java input/result types, family membership and initial implementation technique come from the six owning domain specifications. A dash in the family column denotes a standalone Operation; matching signatures do not create a family. Runtime availability depends on installed implementation, OS and configured resources. Direct input representations and result semantics are specified in the owning documents, not inferred from the Java class name.
 
-The prompt-centric approach, including its five former implementation selections, is withdrawn. The functional repertoire remains selected; existing Java contracts are subject to examination of their input domains and functional meaning. Concrete replacement registrations and any consequential contract corrections remain pending [computational recovery](https://github.com/DidacLL/escorIA/blob/181ab19efcc5cac012f49e798689c0033307a4d0/.agents/pm-peer/stage1/COMPUTATIONAL-RECOVERY.md). The catalogue does not establish runtime availability.
+The five former prompt/JSON implementation selections are withdrawn, not their functional contributions or contracts. C/D are cancelled. The [computational recovery](https://github.com/DidacLL/escorIA/blob/stage-1/.agents/pm-peer/stage1/COMPUTATIONAL-RECOVERY.md) and owning domain designs propose concrete alternative methods using the existing contracts. The proposed registration IDs are not selected or installed Operations yet; add actual selected registrations when established. A computational method is not a model name. The catalogue does not establish runtime availability.
 
 ## Files and documents
 
