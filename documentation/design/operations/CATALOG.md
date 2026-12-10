@@ -61,9 +61,9 @@ Design reference for the accepted initial repertoire and public API, not an inst
 | `choose.alias` | `SelectionRequest` | `ChoiceResult` | `ChooseText` | Exact normalized names/aliases |
 | `choose.ranked.lexical` | `SelectionRequest` | `ChoiceResult` | `ChooseText` | Alias and lexical rank/policy |
 | `choose.ranked.e5` | `SelectionRequest` | `ChoiceResult` | `ChooseText` | Optional E5 and explicit policy |
-| `choose.criterion.qwen` | `CriterionChoiceRequest` | `ChoiceResult` | — | Optional bounded generator |
+| `choose.criterion.generated` | `CriterionChoiceRequest` | `ChoiceResult` | — | Choose a supplied candidate for a stated criterion |
 | `judge.text-condition` | `JudgeRequest` | `Judgment` | — | Explicit literal/regex |
-| `judge.support.qwen` | `EvidenceClaim` | `EvidenceVerdict` | — | Optional bounded generator |
+| `judge.support.generated` | `EvidenceClaim` | `EvidenceVerdict` | — | Assess a claim against supplied evidence |
 
 ## Text transformation
 
@@ -73,11 +73,11 @@ Design reference for the accepted initial repertoire and public API, not an inst
 |---|---|---|---|---|
 | `text.extract.regex` | `PatternExtractionRequest` | `EvidenceResult` | — | JDK regex |
 | `text.extract.literal` | `EvidenceRequest` | `EvidenceResult` | `ExtractEvidence` | Literal criterion |
-| `text.extract.qwen` | `EvidenceRequest` | `EvidenceResult` | `ExtractEvidence` | Optional bounded generator |
+| `text.extract.generated` | `EvidenceRequest` | `EvidenceResult` | `ExtractEvidence` | Extract exact source excerpts for a criterion |
 | `text.summarize.extractive` | `SummaryRequest` | `SummaryResult` | `SummarizeText` | Sentence/word segmentation and lexical ranking |
-| `text.summarize.qwen` | `SummaryRequest` | `SummaryResult` | `SummarizeText` | Optional generator |
+| `text.summarize.generated` | `SummaryRequest` | `SummaryResult` | `SummarizeText` | Summarize supplied sources with bounded abstractive text |
 | `text.reformulate.lines` | `LineFormatRequest` | `ReformulationResult` | — | Deterministic formatting |
-| `text.reformulate.qwen` | `ReformulationRequest` | `ReformulationResult` | `ReformulateText` | Optional same-language generator |
+| `text.reformulate.generated` | `ReformulationRequest` | `ReformulationResult` | `ReformulateText` | Reformulate text in the same language for a stated purpose |
 
 ## Learning and structural computation
 
@@ -106,4 +106,4 @@ Design reference for the accepted initial repertoire and public API, not an inst
 | `recognition.ocr.tesseract` | `OcrInput` | `OcrResult` | `RecognizeImageText` | Tesseract/Tess4J CPU |
 | `recognition.speech.vosk` | `TranscribeInput` | `Transcript` | `TranscribeSpeech` | Vosk CPU |
 
-Total: 62 selected registrations. See [composition and representation conventions](README.md), [shared API](../CALLABLES-TECHNICAL.md) and [type models](TYPE-MODELS.md). Actual discovery comes from operation.list, not this design-time table. Reconcile this catalog with real registration and public Javadoc as implementation becomes available.
+The catalog covers 62 selected design IDs, including five optional generative Operations. Use `operation.list` to discover registered Operations and their availability. See [composition and representation conventions](README.md), [shared API](../CALLABLES-TECHNICAL.md) and [type models](TYPE-MODELS.md).

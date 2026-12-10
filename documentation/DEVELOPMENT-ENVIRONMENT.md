@@ -16,7 +16,7 @@ The following environment is the one actually recorded by the [28 November resou
 | Windows installer | WiX 3.14.1 portable binaries, jlink and jpackage |
 | Shell | PowerShell 7 (7.6.9 in the resource proof), Windows PowerShell for applicable OS facilities |
 | Graphics in reference desktop proof | GTX 1050 Ti, JavaFX Direct3D pipeline, 100% scaling |
-| Computation assets | Local OCR traineddata, Vosk small speech models, E5 model/tokenizer, optional CPU Qwen/llama.cpp fixtures |
+| Computation assets | Local OCR traineddata, Vosk small speech models, and compatible E5 model and tokenizer |
 
 The reference host is not a minimum hardware specification. The design includes commodity CPU-only machines and does not require an LLM. A real Windows desktop is required for verification of OS effects, screen acquisition, clipboard, visual layout and installed launch behavior. Headless Linux/WSL and repository-only chat can support other engineering questions but do not substitute for those checks.
 
@@ -33,7 +33,7 @@ The production Maven graph and build entry point were integrated through [Plan A
 | Matching | JGraphT 1.5.3, resolved jheaps/apfloat |
 | Native Windows / recognition | JNA 5.17.0, Tess4J 5.16.0, staged Windows Vosk 0.3.45 native payload |
 | Optional encoder | ONNX Runtime 1.22.0, DJL tokenizers 0.34.0, compatible local E5 assets |
-| Optional generator | Local CPU llama-server (proof b12835), Qwen3-0.6B-Q8_0.gguf; local HTTP |
+| Optional generator | Local CPU llama.cpp with compatible model weights selected and supplied by the owner |
 
 The [owning dependency specification](design/operations/README.md#dependencies-and-packaging) records the selected graph, exclusions, staged DLLs, local assets, notices and tested loading paths. These are the result of concrete integration findings, not additional environment-wide rules. The production Maven dependency tree and installed native loading are verified against actual assembled outputs.
 
@@ -58,7 +58,7 @@ Git preserves source and identifiable revisions; GitHub preserves integration re
 - [JavaFX desktop](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/technical-feasibility/javafx-windows/REPORT.md): real interactive display and controls.
 - [Resource measurements](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/technical-feasibility/resources/REPORT.md): two trials, process memory/CPU boundaries, compiler workload and detached wait.
 - [Dashboard mechanism checks](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/orchestrator/dashboard-design/proofs/README.md): editor/input preservation and JavaFX mechanisms.
-- [Domain proof](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md): actual target-platform fixtures for selected Operation techniques.
+- The [domain proof](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md) records target-platform fixtures for Operation techniques, including a historical local generation experiment with Qwen3-0.6B-Q8_0.gguf and llama.cpp.
 
 The resource report covers two trials on one reference host, using the isolated IPC core, a JavaFX JVM with dashboard and companion fixtures, and a separate compiler JVM. Memory ranges below are the reported trial medians except the compiler peak; CPU percentages are whole-phase averages.
 
