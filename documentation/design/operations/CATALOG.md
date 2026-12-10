@@ -2,7 +2,7 @@
 
 Design reference for the accepted initial repertoire and public API, not an installed availability list. Stable IDs, Java input/result types, family membership and initial implementation technique come from the six owning domain specifications. A dash in the family column denotes a standalone Operation; matching signatures do not create a family. Runtime availability depends on installed implementation, OS and configured resources. Direct input representations and result semantics are specified in the owning documents, not inferred from the Java class name.
 
-The five former generated variants are withdrawn as selected implementations. Their semantic contributions and Java contracts remain in the owning specifications; concrete replacement registrations are pending [computational recovery](https://github.com/DidacLL/escorIA/blob/e01d5fa8fa9b3d603f200e3a0a681ecab0d38625/.agents/pm-peer/stage1/COMPUTATIONAL-RECOVERY.md). The catalogue does not establish their availability.
+The prompt-centric approach, including its five former implementation selections, is withdrawn. The functional repertoire remains selected; existing Java contracts are subject to examination of their input domains and functional meaning. Concrete replacement registrations and any consequential contract corrections remain pending [computational recovery](https://github.com/DidacLL/escorIA/blob/181ab19efcc5cac012f49e798689c0033307a4d0/.agents/pm-peer/stage1/COMPUTATIONAL-RECOVERY.md). The catalogue does not establish runtime availability.
 
 ## Files and documents
 
@@ -103,4 +103,4 @@ The five former generated variants are withdrawn as selected implementations. Th
 | `recognition.ocr.tesseract` | `OcrInput` | `OcrResult` | `RecognizeImageText` | Tesseract/Tess4J CPU |
 | `recognition.speech.vosk` | `TranscribeInput` | `Transcript` | `TranscribeSpeech` | Vosk CPU |
 
-The catalog covers 62 selected design IDs, including five optional generative Operations. Use `operation.list` to discover registered Operations and their availability. See [composition and representation conventions](README.md), [shared API](../CALLABLES-TECHNICAL.md) and [type models](TYPE-MODELS.md).
+The catalog lists the 57 remaining design IDs at this revision; it does not prescribe a final number of Operations. Use `operation.list` to discover registered Operations and their availability. See [composition and representation conventions](README.md), [shared API](../CALLABLES-TECHNICAL.md) and [type models](TYPE-MODELS.md).
