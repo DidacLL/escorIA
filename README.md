@@ -24,14 +24,14 @@ These are design objectives, not claims about features already available.
 
 ## Development status
 
-**Stage 1 is in design and technical verification. There is not yet a complete application to install or run.**
+**The Stage 1 SDD has been accepted. The executable foundation and resident core are integrated in the [Stage 1 development branch](https://github.com/DidacLL/escorIA/tree/stage-1); implementation and verification of the remaining functionality are in progress. There is not yet a complete application to install or run.**
 
 | Stage | Objective |
 | --- | --- |
 | [Stage 1](STAGE-1.md) | Build a working resident core and functional dashboard, with a versatile initial repertoire of real Operations, editable Java Routines and inspectable execution. |
 | Stage 2 | Develop the everyday companion experience and explore, evaluate and select useful behaviours using the Stage 1 application. |
 
-The Stage 1 SDD is ready for engineer review. Isolated experiments and a per-user Windows installation witness have exercised the selected mechanisms. Verification of the completed application and its computational performance follows implementation. [Stage 1 design and verification](documentation/design/READINESS.md)
+The Stage 1 SDD was accepted in [PR #71](https://github.com/DidacLL/escorIA/pull/71). Isolated experiments and a per-user Windows installation witness have exercised the selected mechanisms. Verification of the completed application and its computational performance follows implementation. [Stage 1 design and verification](documentation/design/READINESS.md)
 
 The selected foundation is Java 25, JavaFX, local TCP/JSON communication and ordinary Java concurrency and runtime tooling. Windows is the initial implementation and verification platform; the common application design is intended to remain independent of platform-specific implementations.
 
