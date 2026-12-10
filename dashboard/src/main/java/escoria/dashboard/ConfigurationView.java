@@ -150,8 +150,6 @@ final class ConfigurationView extends BorderPane {
             case "recognition.ocr.tesseract" -> "OCR (Tesseract)";
             case "recognition.speech.vosk" -> "Recorded speech (Vosk)";
             case "text.summarize.extractive" -> "Extractive summary";
-            case "choose.criterion.generated", "judge.support.generated", "text.extract.generated",
-                 "text.summarize.generated", "text.reformulate.generated" -> "Local generator (llama.cpp)";
             default -> operationId.endsWith(".e5") ? "E5 encoder" : "";
         };
         if (!group.isEmpty()) groups.getSelectionModel().select(group);

@@ -90,7 +90,7 @@ final class SettingsPage extends VBox {
     }
 
     static List<String> informationGroups() {
-        return List.of("computerApplications", "encoder.e5", "generator.llamaCpp", "recognition.ocr.tesseract",
+        return List.of("computerApplications", "encoder.e5", "recognition.ocr.tesseract",
                 "recognition.speech.vosk", "summarize.stopwords");
     }
 
@@ -125,17 +125,6 @@ final class SettingsPage extends VBox {
                         spec("enabled", "Enabled", Kind.BOOLEAN),
                         spec("modelDirectory", "Model directory", Kind.DIRECTORY),
                         spec("threads", "Intra-op threads", Kind.POSITIVE_INTEGER))),
-                new Domain("Local generator (llama.cpp)", "generator.llamaCpp", List.of(
-                        spec("enabled", "Enabled", Kind.BOOLEAN),
-                        spec("executablePath", "llama-server executable", Kind.FILE),
-                        spec("modelPath", "Model file", Kind.FILE),
-                        spec("port", "Port (0 for automatic)", Kind.PORT),
-                        spec("contextSize", "Context size", Kind.POSITIVE_INTEGER),
-                        spec("threads", "Threads", Kind.POSITIVE_INTEGER),
-                        spec("maxTokens", "Token cap", Kind.POSITIVE_INTEGER),
-                        spec("startupTimeoutSeconds", "Startup timeout (seconds)", Kind.POSITIVE_INTEGER),
-                        spec("queueTimeoutSeconds", "Queue timeout (seconds)", Kind.POSITIVE_INTEGER),
-                        spec("requestTimeoutSeconds", "Request timeout (seconds)", Kind.POSITIVE_INTEGER))),
                 new Domain("OCR (Tesseract)", "recognition.ocr.tesseract", List.of(
                         spec("traineddataDirectory", "Traineddata directory", Kind.DIRECTORY),
                         spec("languages", "Language tags → traineddata names (JSON object)", Kind.MAP))),
