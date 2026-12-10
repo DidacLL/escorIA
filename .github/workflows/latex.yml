@@ -73,7 +73,7 @@ jobs:
 
       - name: Restore previously compiled PDFs
         id: pdfcache
-        if: steps.targets.outputs.publish == 'true' && github.event_name != 'workflow_dispatch'
+        if: steps.targets.outputs.tex == 'true' && github.event_name != 'workflow_dispatch'
         uses: actions/cache/restore@v4
         with:
           path: .ci-pdfs
@@ -132,7 +132,7 @@ jobs:
           if-no-files-found: error
 
       - uses: actions/cache/save@v4
-        if: steps.targets.outputs.publish == 'true' && steps.pdfcache.outputs.cache-hit != 'true' && github.event_name != 'workflow_dispatch'
+        if: steps.targets.outputs.tex == 'true' && steps.pdfcache.outputs.cache-hit != 'true' && github.event_name != 'workflow_dispatch'
         with:
           path: .ci-pdfs
           key: ${{ steps.targets.outputs.cache_key }}
