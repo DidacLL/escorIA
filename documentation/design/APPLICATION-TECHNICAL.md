@@ -31,6 +31,8 @@ Build four ordinary Maven JARs, not separate services. Their dependencies are:
 
 Keep the public Java contracts under `escoria.callable` and its domain packages as described in the [Operation overview](operations/README.md). Core implementations are organized by the same functional domains; Windows and computational libraries are dependencies of their implementations, not public callable types. Share ordinary implementation helpers when their semantics agree (e.g. lexical tokenization, image acquisition, E5 and the local generator). The core startup constructs and registers built-ins, supplies their dependencies and compiles/loads saved Routines. The compiler and loaded classes use the actual shared API and core classpath.
 
+Register built-ins in `Operations` at startup with their ID, name, description, declared classes and instance. Supply an unavailable reason when a known installation or platform condition excludes an implementation. The registration supplies both Java lookup and direct discovery. Domain implementations can register their settings groups in `Settings` with an owning validator and either immediate or startup activation. The configured-apps and engine groups use their owning domain definitions. Plan C can reuse the same PNG/JPEG decoder in `escoria.core.computer.ImageFiles` that direct OCR acquisition uses.
+
 ## Local messages
 
 Use UTF-8 JSON, one object per newline. Use ordinary JSON handling for these messages and their inputs. Each client has a reader and serialized writer; the core handles requests independently and returns a matching response even when completion order differs. Invalid requests receive an informative error; an unreadable connection can be closed. Use ordinary stream/file I/O where useful.
@@ -53,6 +55,16 @@ A failed request returns `{kind,id,ok:false,error:{message}}`. Request IDs are l
 | `settings.get`, `settings.save` | Get by `group`; save with `{group,value}`. Return the group's saved/effective values, applicable validation problems and restart indication. Fields and defaults belong to the owning functionality. |
 | `core.stop` | No parameters; acknowledge the deliberate stop and end the core, closing owned resources. |
 | `execution.changed`, `interaction.requested` | Notifications identify the changed execution or pending question; refresh relevant state. |
+
+The dashboard connection uses `CoreClient.attach` or `CoreClient.attachOrLaunch` on a background thread. Its `disconnected()` completion also reports idle disconnects. The packaged sibling launches `escoria.core.CoreMain`, which uses the shared `CoreEndpoint.applicationData()` directory by default.
+
+The core returns these payload fields:
+
+- `operation.list` includes `operations` and `families` arrays. Family names are fully qualified interface names. A family row has `availableIds` and nullable `preferredId`. Unavailable registrations expose `reason`.
+- `execution.list` returns `{executions:[...]}`. `execution.inspect` returns `{execution,calls}`. States are `running`, `waitingForAnswer`, `returned`, `failed` and `noRecordedEnd`. Calls appear in entry order with nullable `parentCallId`, `input`, and the applicable `result` or `exception:{type,message,stackTrace}`. Completed calls have `elapsedNanos`. Each call has `effects` and `logs` arrays. An observation problem appears in `execution.observationProblems` when available. Raster references are `{imagePath,width,height}`. Paths are strings, bytes use Base64, and precision-sensitive decimal values use plain decimal strings.
+- `interaction.pending` returns `{interactions:[...]}`. `interaction.requested` carries a pending row and `execution.changed` carries the `executionId` for refresh.
+- `routine.list` returns `{routines:[...]}`. A Routine declaration is `{family}` or `{inputType,outputType}`. `routine.get` also returns the exact `body` and, when the declaration resolves, `wrapper:{prefix,suffix}`. `loaded` and `diagnostics` refer to the current core startup. `restartRequired` indicates a new or changed saved definition. A diagnostic includes `kind` and `message`. When located within the body it also includes one-based `line` and compiler `column`, with a zero-based UTF-16 `offset` for editor selection.
+- `settings.get` and `settings.save` return `{group,saved,effective,problems,restartRequired}`. `familyPreferences` is a JSON object keyed by fully qualified family name, with callable IDs or null, stored in `family-preferences.json`. Explicit selection bypasses the saved preference for that call.
 
 Discovery and replies are independent of frontend presentation. Invocation uses the same lookup as a Java Routine, including a saved preference or explicit override. Return lookup or input acquisition errors before entering the callable. Once an invocation starts, inspect its actual outcome by execution ID. An observer or frontend failure must not change its Java result.
 
@@ -99,5 +111,7 @@ Required implementation checks:
 3. Save and reopen a Routine body, restart the core to compile and load it using the installed compiler, and invoke it directly from the dashboard and from another Routine. Verify an invalid saved body remains editable with compiler diagnostics.
 4. Save/read retained information across calls; configure applications, family preference and an actual startup-loaded setting, then verify the effective behaviour. Stop/restart and inspect earlier work without resuming interrupted calls.
 5. Inspect nested input/output values, timings, thrown failures and effects. Verify that the dashboard displays the actual values and outcomes of representative direct and nested calls, including after reattachment.
+
+The [resident verification script](../../verification/verify-resident.ps1) drives the production core from the dashboard client and can target a packaged CoreMain launcher. It exercises the common execution paths with real file Operations and authored Routines.
 
 Relevant evidence: [PR #19 IPC/compiler proofs](https://github.com/DidacLL/escorIA/pull/19#issuecomment-7241719962), [Windows Operation fixtures](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md) and [JavaFX mechanism checks](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/orchestrator/dashboard-design/proofs/README.md). The [installed Windows witness](READINESS.md#installed-windows-feasibility) exercised the selected mechanisms together. The checks above apply to the Stage 1 implementation and its resource use.
