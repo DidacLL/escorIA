@@ -4,7 +4,7 @@ Start each chat response with `AVE SCVRIA:`; omit it from repository content and
 
 ## Authority and purpose
 
-The engineer defines the product, authorizes work, accepts consequential design decisions and final delivery. Read [NORTHSTAR](NORTHSTAR.md), [PRODUCT](documentation/PRODUCT.md) and [STAGE-1](STAGE-1.md) to understand the purpose and delivery boundary. The accepted specifications govern implementation; the authorized assignment determines which part to deliver. A task assignment narrows the work, not the product.
+The engineer defines the product, authorizes work, accepts consequential design decisions and final delivery. Read [NORTHSTAR](NORTHSTAR.md), [PRODUCT](documentation/PRODUCT.md) and [STAGE-1](STAGE-1.md) to understand the purpose and delivery boundary. The accepted specifications govern implementation; the authorized assignment determines which part to deliver. A task assignment narrows the work, not the product. Examples and verification fixtures illustrate functionality; they do not define its scope or limit its design. Distinguish the functional contribution, its contract, the computational method realizing it and the resources used by that method. The same model can support distinct methods; a model choice or familiar AI-service interface does not settle the implementation.
 
 | Subject | Owning sources |
 |---|---|
