@@ -74,7 +74,7 @@ Retained information is ordinary application or owner-managed data. Files can re
 
 ### Computation and resource availability
 
-Operations can use ordinary software and specific computational techniques for comparing, selecting, extracting, judging against a criterion or reformulating. A technique can be implemented with rules, algorithms, statistics or models. A Routine can compose these contributions through Operations.
+Operations can use ordinary software and specific computational techniques for comparing, selecting, extracting, judging against a criterion or reformulating. A technique can be implemented with rules, algorithms, statistics or models. Select its primitive computation for the required contribution and use ordinary software to reduce the problem, construct domain values and compose results. Do not presume a prompt-driven instruction-following interface or model-generated software contracts. A Routine can compose these contributions through Operations.
 
 Different implementations of a family can serve the same callable contract: for example, a chooser may use regex, embeddings, a small model or an LLM, provided each satisfies the chooser contract. The owner can select an available implementation or express a preference. Different Routines can also reach the same purpose through different compositions. Narrowing a set of options and selecting from the resulting set are distinct contributions. Replacing the technique used to select and changing how a Routine obtains the options are distinct experiments.
 
