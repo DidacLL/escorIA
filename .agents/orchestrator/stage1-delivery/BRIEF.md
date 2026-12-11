@@ -1,5 +1,7 @@
 # Plan F — Windows delivery and integrated verification
 
+**Execution is suspended pending engineer acceptance of the recovered repository.**
+
 [Development roadmap](../../pm-peer/stage1/ROADMAP.md).
 
 ## Bounded work
