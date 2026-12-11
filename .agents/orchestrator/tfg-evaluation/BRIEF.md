@@ -1,5 +1,7 @@
 # Plan I — Experimental evaluation
 
+**Execution is suspended pending engineer acceptance of the recovered repository.**
+
 [Development roadmap](https://github.com/DidacLL/escorIA/blob/stage-1/.agents/pm-peer/stage1/ROADMAP.md).
 
 ## Workstreams
