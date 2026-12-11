@@ -7,7 +7,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 
-/** Shared PNG/JPEG acquisition for direct OCR input and the computer image Operation. */
+/** Shared image acquisition for direct OCR input and the computer image Operation. */
 public final class ImageFiles {
     private ImageFiles() {}
 
@@ -16,14 +16,9 @@ public final class ImageFiles {
         try (ImageInputStream stream = ImageIO.createImageInputStream(path.toFile())) {
             if (stream == null) throw new IOException("Cannot open image: " + path);
             var readers = ImageIO.getImageReaders(stream);
-            if (!readers.hasNext()) throw new IOException("Unrecognized PNG or JPEG image: " + path);
+            if (!readers.hasNext()) throw new IOException("Unrecognized image: " + path);
             var reader = readers.next();
             try {
-                String format = reader.getFormatName();
-                if (!"PNG".equalsIgnoreCase(format) && !"JPEG".equalsIgnoreCase(format)
-                        && !"JPG".equalsIgnoreCase(format)) {
-                    throw new IOException("Unsupported image format " + format + ": " + path);
-                }
                 var warnings = new ArrayList<String>();
                 reader.addIIOReadWarningListener((source, message) -> warnings.add(message));
                 reader.setInput(stream, true, true);
