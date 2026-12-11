@@ -7,8 +7,8 @@ public record DenseText(E5Role role, float[] values) {
     public DenseText {
         Objects.requireNonNull(role, "role");
         values = values.clone();
-        if (values.length != 384) {
-            throw new IllegalArgumentException("Expected 384 E5 vector components");
+        if (values.length == 0) {
+            throw new IllegalArgumentException("Expected a nonempty E5 vector");
         }
         double squaredNorm = 0;
         for (float value : values) {

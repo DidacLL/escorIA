@@ -321,17 +321,23 @@ class ResidentCoreCheck {
     }
 
     private void verifyRaster(CoreClient client, String raster) throws Exception {
-        Path png = data.resolve("source.png");
-        var image = new BufferedImage(3, 5, BufferedImage.TYPE_INT_ARGB);
-        image.setRGB(1, 2, 0x7aff1188);
-        require(ImageIO.write(image, "png", png.toFile()), "Cannot create PNG fixture");
+        verifyRaster(client, raster, "png", BufferedImage.TYPE_INT_ARGB, 0x7aff1188);
+        verifyRaster(client, raster, "bmp", BufferedImage.TYPE_INT_RGB, 0xffff1188);
+    }
+
+    private void verifyRaster(CoreClient client, String raster, String format, int type, int pixel)
+            throws Exception {
+        Path png = data.resolve("source." + format);
+        var image = new BufferedImage(3, 5, type);
+        image.setRGB(1, 2, pixel);
+        require(ImageIO.write(image, format, png.toFile()), "Cannot create " + format + " fixture");
         var input = key("imagePath", png.toString()).put("layout", "AUTO");
         input.putArray("languageTags").add("en");
         var captured = finished(client, invoke(client, target(raster, input))).path("calls").get(0);
         for (var ref : List.of(captured.path("input").path("image"), captured.path("result"))) {
             var actual = ImageIO.read(Path.of(ref.path("imagePath").asText()).toFile());
             require(ref.path("width").asInt() == 3 && ref.path("height").asInt() == 5
-                    && actual.getWidth() == 3 && actual.getHeight() == 5 && actual.getRGB(1, 2) == 0x7aff1188,
+                    && actual.getWidth() == 3 && actual.getHeight() == 5 && actual.getRGB(1, 2) == pixel,
                     "Observed raster changed dimensions or pixel: " + ref);
         }
     }

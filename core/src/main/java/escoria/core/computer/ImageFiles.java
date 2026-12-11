@@ -5,10 +5,12 @@ import javax.imageio.stream.ImageInputStream;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
+import java.util.logging.Logger;
 
-/** Shared PNG/JPEG acquisition for direct OCR input and the computer image Operation. */
+/** Shared image acquisition for direct OCR input and the computer image Operation. */
 public final class ImageFiles {
+    private static final Logger LOG = Logger.getLogger(ImageFiles.class.getName());
+
     private ImageFiles() {}
 
     public static BufferedImage read(Path path) throws IOException {
@@ -16,22 +18,14 @@ public final class ImageFiles {
         try (ImageInputStream stream = ImageIO.createImageInputStream(path.toFile())) {
             if (stream == null) throw new IOException("Cannot open image: " + path);
             var readers = ImageIO.getImageReaders(stream);
-            if (!readers.hasNext()) throw new IOException("Unrecognized PNG or JPEG image: " + path);
+            if (!readers.hasNext()) throw new IOException("Unrecognized image: " + path);
             var reader = readers.next();
             try {
-                String format = reader.getFormatName();
-                if (!"PNG".equalsIgnoreCase(format) && !"JPEG".equalsIgnoreCase(format)
-                        && !"JPG".equalsIgnoreCase(format)) {
-                    throw new IOException("Unsupported image format " + format + ": " + path);
-                }
-                var warnings = new ArrayList<String>();
-                reader.addIIOReadWarningListener((source, message) -> warnings.add(message));
+                reader.addIIOReadWarningListener((source, message) ->
+                        LOG.warning("Image decoding warning for " + path + ": " + message));
                 reader.setInput(stream, true, true);
                 checkDimensions(reader.getWidth(0), reader.getHeight(0), path);
                 BufferedImage image = reader.read(0);
-                if (!warnings.isEmpty()) {
-                    throw new IOException("Image decoding warning for " + path + ": " + warnings.getFirst());
-                }
                 checkDimensions(image.getWidth(), image.getHeight(), path);
                 return image;
             } finally {

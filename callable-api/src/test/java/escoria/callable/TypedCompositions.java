@@ -17,6 +17,8 @@ import escoria.callable.recognition.OcrResult;
 import escoria.callable.recognition.RecognizeImageText;
 import escoria.callable.semantic.ChoiceResult;
 import escoria.callable.semantic.ChooseText;
+import escoria.callable.semantic.DenseText;
+import escoria.callable.semantic.E5Role;
 import escoria.callable.semantic.SelectionRequest;
 import escoria.callable.semantic.TextCandidate;
 import escoria.callable.text.EvidenceRequest;
@@ -66,7 +68,30 @@ final class TypedCompositions {
         return choice.selectedId().map(id -> entries.get(Integer.parseInt(id)).ref());
     }
 
+    private static void verifyDenseText() {
+        for (int dimension : new int[]{1, 3, 384, 768}) {
+            float[] values = new float[dimension];
+            values[0] = 1;
+            var vector = new DenseText(E5Role.QUERY, values);
+            values[0] = 0;
+            vector.values()[0] = 0;
+            if (vector.values().length != dimension || vector.values()[0] != 1
+                    || !vector.equals(new DenseText(E5Role.QUERY, vector.values()))) {
+                throw new AssertionError("Lost vector dimensions, defensive copies or value equality");
+            }
+        }
+        for (float[] invalid : new float[][]{{}, {0}, {2}, {Float.NaN}, {Float.POSITIVE_INFINITY}}) {
+            try {
+                new DenseText(E5Role.QUERY, invalid);
+                throw new AssertionError("Accepted invalid dense vector");
+            } catch (IllegalArgumentException expected) {
+                // Invalid vector is not a computational outcome.
+            }
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        verifyDenseText();
         var source = new SourceRef(Path.of("fixture.pdf").toAbsolutePath(), 2);
         var raster = new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB);
         var page = new PageImage(source, 144, raster);
