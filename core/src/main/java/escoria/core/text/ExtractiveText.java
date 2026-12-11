@@ -8,6 +8,8 @@ import escoria.callable.text.SummaryRequest;
 import escoria.callable.text.SummaryResult;
 import escoria.callable.text.TextPart;
 import escoria.callable.text.TextSpan;
+import escoria.callable.text.WordingEdit;
+import escoria.callable.text.WordingEditsRequest;
 
 import java.text.BreakIterator;
 import java.util.ArrayList;
@@ -161,7 +163,30 @@ public final class ExtractiveText {
         return new ReformulationResult(formatted);
     }
 
-    public static void validateText(String text) {
+    public static ReformulationResult reformulate(WordingEditsRequest input) {
+        String source = input.text();
+        validateText(source);
+        var edits = input.edits().stream().sorted(Comparator.comparingInt(WordingEdit::startInclusive)).toList();
+        var result = new StringBuilder(source.length());
+        int previousStart = -1;
+        int previousEnd = 0;
+        for (var edit : edits) {
+            int start = edit.startInclusive();
+            int end = edit.endExclusive();
+            if (start < previousEnd || start == previousStart || end < start || end > source.length()
+                    || splitsPair(source, start) || splitsPair(source, end)) {
+                throw new IllegalArgumentException("Invalid or overlapping wording range [" + start + ", " + end + ")");
+            }
+            validateText(edit.replacement());
+            result.append(source, previousEnd, start).append(edit.replacement());
+            previousStart = start;
+            previousEnd = end;
+        }
+        result.append(source, previousEnd, source.length());
+        return new ReformulationResult(result.toString());
+    }
+
+    private static void validateText(String text) {
         if (text.codePoints().anyMatch(point -> point >= Character.MIN_SURROGATE && point <= Character.MAX_SURROGATE)) {
             throw new IllegalArgumentException("Expected well-formed Unicode text");
         }

@@ -13,6 +13,7 @@ import escoria.callable.text.ReformulationResult;
 import escoria.callable.text.SummarizeText;
 import escoria.callable.text.SummaryRequest;
 import escoria.callable.text.SummaryResult;
+import escoria.callable.text.WordingEditsRequest;
 import escoria.core.text.ExtractiveText;
 
 import java.io.IOException;
@@ -48,6 +49,9 @@ final class TextOperations {
         operations.register(bindings, "text.reformulate.lines", "Format lines",
                 "Present nonblank lines as bullets, a numbered list, or a paragraph.",
                 LineFormatRequest.class, ReformulationResult.class, ExtractiveText::format);
+        operations.register(bindings, "text.reformulate.edits", "Apply wording edits",
+                "Replace supplied source ranges and preserve the original text between edits.",
+                WordingEditsRequest.class, ReformulationResult.class, ExtractiveText::reformulate);
     }
 
     private static Settings.Assessment assessStopwords(JsonNode saved) {
