@@ -6,6 +6,8 @@ For direct wording, the optional llama.cpp b12835 completion executable and Qwen
 
 Earlier scores, runtime measurements, negative outcomes, resource digests and the withdrawn server-based algorithms are preserved in the [prior verification](https://github.com/DidacLL/escorIA/blob/3d2101ffe20c600de861bc19a8bc5b6ab84841a1/.agents/orchestrator/stage1-computational-functionality/VERIFICATION.md).
 
+The [withdrawal verification revision](https://github.com/DidacLL/escorIA/commit/20e6b1840a88d887986a9d533902921f418c3a90) checks that the packaged core exposes no invented built-in member of the flexible reformulation family. It exercises the line formatter, retained owner wording after restart and the independent model-free, E5 and NLI computation paths.
+
 ## Deterministic and prepared computation
 
 The production witness exercised exact and normalized code-point comparison, stable ranking, lexical retrieval and prepared score parity, alias ambiguity and ranked abstention, deterministic evidence extraction and summaries, line formatting, and Myers edits. It selected alternatives through the actual callable family and executed ranked choice, the edit/mean Routine, and extraction with NLI through ordinary nested calls. It verified that the inspector retained the original IDs, offsets, outcomes, and nested parent IDs. Sparse and dense representations, fitted class counts, and exact prepared numeric state were saved and reused after a restart. Dense prepared retrieval still worked with E5 disabled.
