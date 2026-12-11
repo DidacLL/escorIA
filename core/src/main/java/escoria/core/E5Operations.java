@@ -42,13 +42,13 @@ final class E5Operations {
     private E5Operations() {}
 
     static Registration register(Operations operations, RuntimeBindings bindings, Settings settings) {
-        settings.register(SETTINGS, "e5.json", JSON.objectNode().put("enabled", false).put("threads", 2),
+        settings.register(SETTINGS, "e5.json", JSON.objectNode().put("enabled", false),
                 true, E5Operations::assess);
         var config = settings.effective(SETTINGS);
         boolean enabled = config.path("enabled").asBoolean();
         Path directory = enabled ? Path.of(config.path("modelDirectory").textValue()) : null;
         var encoder = new E5Encoder(directory == null ? null : model(directory),
-                directory == null ? null : directory.resolve("tokenizer.json"), config.path("threads").asInt(2));
+                directory == null ? null : directory.resolve("tokenizer.json"), config.path("threads").asInt());
         String reason = enabled ? TokenizerRuntime.unavailableReason() : "Enable E5 with a readable local model directory";
         operations.register(bindings, "compare.e5", "Compare using E5",
                 "Compare two nonblank texts using multilingual E5 query-vector cosine.",
@@ -73,7 +73,7 @@ final class E5Operations {
     }
 
     private static Settings.Assessment assess(JsonNode saved) {
-        var effective = JSON.objectNode().put("enabled", false).put("threads", 2);
+        var effective = JSON.objectNode().put("enabled", false);
         var problems = new ArrayList<String>();
         if (!saved.isObject()) return new Settings.Assessment(effective, List.of("E5 settings must be an object"));
         var threads = saved.get("threads");

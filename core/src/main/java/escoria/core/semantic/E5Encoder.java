@@ -77,11 +77,8 @@ public final class E5Encoder implements AutoCloseable {
         OrtSession newSession = null;
         try (var options = new OrtSession.SessionOptions()) {
             environment = OrtEnvironment.getEnvironment();
-            options.setExecutionMode(OrtSession.SessionOptions.ExecutionMode.SEQUENTIAL);
-            options.setIntraOpNumThreads(threads);
-            options.setInterOpNumThreads(1);
+            if (threads > 0) options.setIntraOpNumThreads(threads);
             options.addConfigEntry("session.intra_op.allow_spinning", "0");
-            options.addConfigEntry("session.inter_op.allow_spinning", "0");
             newSession = environment.createSession(model.toString(), options);
             checkGraph(newSession);
         } catch (OrtException | IOException | RuntimeException | Error failure) {

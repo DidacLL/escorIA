@@ -58,6 +58,8 @@ final class LocalTextReformulation extends Operation<ReformulationRequest, Refor
 
     @Override
     protected ReformulationResult execute(ReformulationRequest input) throws IOException, InterruptedException {
+        ExtractiveText.validateText(input.text());
+        ExtractiveText.validateText(input.purpose());
         if (input.purpose().isBlank()) throw new IllegalArgumentException("Expected a reformulation purpose");
         ExtractiveText.language(input.languageTag());
         if (input.maxChars() <= 0) throw new IllegalArgumentException("maxChars must be positive");
@@ -87,7 +89,7 @@ final class LocalTextReformulation extends Operation<ReformulationRequest, Refor
                 throw new IOException("Local completion program exited with status " + exitCode
                         + (diagnostic.isEmpty() ? "" : ": " + diagnostic));
             }
-            return outcome(await(output), input.maxChars());
+            return outcome(await(output), input);
         } finally {
             if (process.isAlive()) process.destroyForcibly();
         }
@@ -99,9 +101,9 @@ final class LocalTextReformulation extends Operation<ReformulationRequest, Refor
         command.add(settings.get(setting).asText());
     }
 
-    private static ReformulationResult outcome(String stdout, int maxChars) throws IOException {
+    private static ReformulationResult outcome(String stdout, ReformulationRequest input) throws IOException {
         String frame = stdout.strip();
-        if (!frame.startsWith("> ") || !frame.endsWith(END_OF_TEXT)) {
+        if (!frame.startsWith("> ") || !frame.endsWith(END_OF_TEXT) || frame.length() < 2 + END_OF_TEXT.length()) {
             throw new IOException("Local completion program did not report a complete single-turn result");
         }
         String text = frame.substring(2, frame.length() - END_OF_TEXT.length());
@@ -111,8 +113,9 @@ final class LocalTextReformulation extends Operation<ReformulationRequest, Refor
             if (end < 0) throw new IOException("Local completion ended before producing final wording");
             text = text.substring(end + "</think>".length()).stripLeading();
         }
-        if (text.length() > maxChars) throw new IOException("Reformulation exceeds maxChars: " + maxChars);
-        return new ReformulationResult(text.isBlank() ? "" : text);
+        if (text.isBlank() || text.strip().equals(input.text().strip())) return new ReformulationResult("");
+        if (text.length() > input.maxChars()) throw new IOException("Reformulation exceeds maxChars: " + input.maxChars());
+        return new ReformulationResult(text);
     }
 
     private static FutureTask<String> read(InputStream stream) {

@@ -108,10 +108,18 @@ public final class DebertaEntailment implements AutoCloseable {
 
     private EvidenceVerdict verdict(float[] logits) throws IOException {
         int winner = 0;
+        boolean tied = false;
         for (int i = 0; i < logits.length; i++) {
             if (!Float.isFinite(logits[i])) throw new IOException("mDeBERTa returned nonfinite logits");
-            if (logits[i] > logits[winner]) winner = i;
+            if (logits[i] > logits[winner]) {
+                winner = i;
+                tied = false;
+            } else if (i != winner && logits[i] == logits[winner]) {
+                tied = true;
+            }
         }
+        if (tied) return UNDETERMINED;
+        if (minimumClassScore == 0) return model.labels()[winner];
         double mass = 0;
         for (float value : logits) mass += Math.exp((double) value - logits[winner]);
         if (1 / mass < minimumClassScore) return UNDETERMINED;
@@ -123,8 +131,7 @@ public final class DebertaEntailment implements AutoCloseable {
         var tokenizer = HuggingFaceTokenizer.builder().optTokenizerPath(directory.resolve("tokenizer.json"))
                 .optTruncation(false).optPadding(false).optMaxLength(configuration.positionLimit()).build();
         try (var options = new OrtSession.SessionOptions()) {
-            options.setIntraOpNumThreads(threads);
-            options.setInterOpNumThreads(1);
+            if (threads > 0) options.setIntraOpNumThreads(threads);
             options.addConfigEntry("session.intra_op.allow_spinning", "0");
             var environment = OrtEnvironment.getEnvironment();
             var session = environment.createSession(directory.resolve("model_quantized.onnx").toString(), options);
