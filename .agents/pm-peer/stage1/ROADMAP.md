@@ -12,6 +12,7 @@ Basis: engineer-accepted Stage 1 SDD at [5561d74](https://github.com/DidacLL/esc
 | D | [#88](https://github.com/DidacLL/escorIA/pull/88) | Cancelled and discarded on 10 December; no integration | — |
 | J | [#104](https://github.com/DidacLL/escorIA/pull/104) · plan/stage1-computer-functionality | Computer functionality and acquisition, excluding text-version edits and integrated owner interactions/file properties | A/B integrated |
 | K | [#105](https://github.com/DidacLL/escorIA/pull/105) | Retired without integration. Its branch and trials are historical evidence. | — |
+| Computation | [agentic/stage1-computational-baseline](https://github.com/DidacLL/escorIA/tree/agentic/stage1-computational-baseline) | Selected callable capabilities and retained information, derived from the owning specifications | A/B integrated |
 | E | [#89](https://github.com/DidacLL/escorIA/pull/89) · plan/stage1-dashboard | Complete functional JavaFX dashboard | A integrated |
 | F | [#90](https://github.com/DidacLL/escorIA/pull/90) · plan/stage1-delivery | Windows distribution and integrated Stage 1 verification | A's real build outputs; final acceptance requires the accepted repertoire and dashboard integrated |
 | G | [#91](https://github.com/DidacLL/escorIA/pull/91) · plan/project-documentation | Product, engineering, developer and owner documentation | Immediately; finish against actual delivered application |
