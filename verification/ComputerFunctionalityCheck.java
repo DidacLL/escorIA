@@ -9,6 +9,10 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
+import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 
 import javax.swing.JFrame;
@@ -128,6 +132,7 @@ class ComputerFunctionalityCheck {
             failure(client, "files.copy", path("source", fixture).put("destination", fixture.toString())
                     .put("collision", "REPLACE"));
             verifyLargeBytes(client);
+            verifyReadablePdf(client);
             success(client, "files.move", path("source", fixture).put("destination", moved.toString())
                     .put("collision", "FAIL_IF_EXISTS"));
             require(Files.notExists(fixture) && Files.exists(moved), "Move did not move the actual file");
@@ -448,6 +453,34 @@ class ComputerFunctionalityCheck {
         }
     }
 
+    private void verifyReadablePdf(CoreClient client) throws Exception {
+        Path pdf = data.resolve("readable-document.pdf");
+        String expected = "Readable document text";
+        try (var document = new PDDocument()) {
+            var page = new PDPage(PDRectangle.A4);
+            document.addPage(page);
+            try (var content = new PDPageContentStream(document, page)) {
+                content.beginText();
+                content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 16);
+                content.newLineAtOffset(50, 700);
+                content.showText(expected);
+                content.endText();
+            }
+            var permissions = new AccessPermission();
+            permissions.setCanExtractContent(false);
+            document.protect(new StandardProtectionPolicy("fixture-owner", "", permissions));
+            document.save(pdf.toFile());
+        }
+        var result = success(client, "documents.text",
+                path("path", pdf).put("format", "PDF").putNull("charset"));
+        require(result.path("parts").get(0).path("text").asText().contains(expected),
+                "Readable PDF text was not returned");
+        var page = success(client, "documents.render-pdf-page",
+                path("path", pdf).put("pageNumber", 1).put("dpi", 150));
+        require(page.path("source").path("pageNumber").asInt() == 1
+                && page.path("image").path("imagePath").isTextual(), "Readable PDF raster was not returned");
+    }
+
     private void verifyClipboard() throws Exception {
         start();
         try (var client = attach()) {
@@ -457,6 +490,8 @@ class ComputerFunctionalityCheck {
                     == text.length(), "Wrong clipboard receipt");
             require(text.equals(clipboard.getData(java.awt.datatransfer.DataFlavor.stringFlavor)),
                     "Other process did not observe the actual text");
+            require(success(client, "computer.clipboard.read", JSON.objectNode()).path("text").asText().equals(text),
+                    "Core did not read back the text written to the system clipboard");
             clipboard.setContents(new java.awt.datatransfer.StringSelection(""), null);
             require(success(client, "computer.clipboard.read", JSON.objectNode()).path("text").asText("missing")
                     .equals(""), "Empty text was not present");
