@@ -6,7 +6,7 @@ Establish the academic deliverables corresponding to the completed investigation
 
 - H's [brief](BRIEF.md), which records the supplied classroom assignments and memòria template requirements; tutor rubric and feedback for PAC0–PAC2 and the submitted PAC2 PDF. Consult the original academic materials from the engineer when necessary.
 - [Existing academic sources](https://github.com/DidacLL/escorIA/tree/12ffdaf3c6ce0cd8fe565ff81a8ec1c277e4b1e0/documentation/tex), including PAC0, PAC1, PAC2, the PAC2 annex sources, architecture and development reports, shared preamble and bibliography.
-- [Accepted design](https://github.com/DidacLL/escorIA/tree/5561d74537659bb94d6bbfbd4cd5253a244a7c93), [G's engineering documentation](https://github.com/DidacLL/escorIA/tree/526028c95b203d49ea7331483e341efb1325157f/documentation), `documentation/design/TECHNOLOGY.md`, `documentation/design/READINESS.md`, primary investigation records and `documentation/.agents/latex-expert/AI-ASSISTED-DEVELOPMENT.md`.
+- [Accepted recovered design](https://github.com/DidacLL/escorIA/tree/029d61b42b2bc80482ec94545ce7550e2e4425e5), [G's current engineering documentation](https://github.com/DidacLL/escorIA/tree/plan/project-documentation/documentation), `documentation/design/TECHNOLOGY.md`, `documentation/design/READINESS.md`, primary investigation records and `documentation/.agents/latex-expert/AI-ASSISTED-DEVELOPMENT.md`.
 
 - [Academic findings and source pointers](ACADEMIC-FINDINGS.md): concrete context recovered from the academic assessment and existing investigation. Use these findings to develop the contribution; verify claims against their primary sources.
 

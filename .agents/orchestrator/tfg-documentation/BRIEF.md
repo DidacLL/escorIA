@@ -1,7 +1,5 @@
 # Plan H — Academic development and reports
 
-**Execution is suspended pending engineer acceptance of the recovered repository.**
-
 [Development roadmap](https://github.com/DidacLL/escorIA/blob/stage-1/.agents/pm-peer/stage1/ROADMAP.md).
 
 ## Workstreams
@@ -57,5 +55,5 @@ Explain how escorIA's computational contributions, interchangeable implementatio
 - UOC's *Redacció de textos cientificotècnics* (P08/19018/00445) and *Presentació de documents i elaboració de presentacions* (P08/19018/00446) guide writing, referencing, layout and presentation. Write coherent, precise Catalan for a technically educated reader unfamiliar with escorIA; introduce concepts before using them, maintain technical terminology, substantiate claims with primary sources, and explain figures in the text. Presentation material supports the oral explanation rather than reproducing the memòria.
 
 ## Execution and boundaries
-Start after recovery acceptance. Current assignment: [academic contribution](CORRECTION.md). Follow workflows/LATEX-EXPERT.md; consult P3CTeX and actual primary sources. H owns academic TeX and bibliography. G supplies engineering documentation, I supplies experimental evidence and F supplies installed-product evidence. Reference immutable relevant stage-1 revisions rather than merging unfinished code into academic work. Preserve prior submitted sources; distinguish proposed new text and verified deliverables. Reconcile scope/deadline decisions with the engineer. Compile affected documents using the established toolchain, inspect references and rendered pages where possible, report real limitations. No academic claim of runtime success from CI alone.
+Current assignment: [academic contribution](CORRECTION.md). Follow workflows/LATEX-EXPERT.md; consult P3CTeX and actual primary sources. H owns academic TeX and bibliography. G supplies engineering documentation, I supplies experimental evidence and F supplies installed-product evidence. Reference immutable relevant stage-1 revisions rather than merging unfinished code into academic work. Preserve prior submitted sources; distinguish proposed new text and verified deliverables. Reconcile scope/deadline decisions with the engineer. Compile affected documents using the established toolchain, inspect references and rendered pages where possible, report real limitations. No academic claim of runtime success from CI alone.
 
