@@ -59,8 +59,9 @@ class ComputerFunctionalityCheck {
                     Path resources = args.length >= 3 && !args[1].startsWith("--")
                             ? Path.of(args[1]).toAbsolutePath() : null;
                     Path vosk = resources == null ? null : Path.of(args[2]).toAbsolutePath();
-                    check.verify(resources, vosk, List.of(args).contains("--desktop"),
-                            List.of(args).contains("--dispatch"));
+                    boolean desktop = List.of(args).contains("--desktop");
+                    check.verify(resources, vosk, desktop, List.of(args).contains("--dispatch"));
+                    if (desktop) check.verifyClipboard();
                 }
             } finally {
                 if (check.core != null && check.core.isAlive()) check.core.destroyForcibly().waitFor(TIMEOUT, SECONDS);

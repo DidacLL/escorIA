@@ -1,5 +1,5 @@
 # Run from the repository root with Windows JDK 25.
-# -Desktop launches test apps and captures a visible swatch.
+# -Desktop launches test apps, captures a visible swatch and exercises the system clipboard (replaces current contents).
 # -ClipboardOnly runs the ordinary system clipboard read/write witness (replaces current contents).
 # -Dispatch opens a temporary text file and a loopback URL in their registered handlers.
 param([string] $Maven = 'mvn', [string] $RecognitionFixtures = '', [string] $VoskLibrary = '',
