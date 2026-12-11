@@ -38,7 +38,8 @@ public final class CoreClient implements AutoCloseable {
     private static final Duration STARTUP_TIMEOUT = Duration.ofSeconds(30);
     private final Socket socket;
     private final LocalProtocol connection;
-    private final ExecutorService writer = Executors.newSingleThreadExecutor(Thread.ofVirtual().factory());
+    // A concurrent virtual reader and writer can stall on a large Windows socket frame (JDK-8334574).
+    private final ExecutorService writer = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().factory());
     private final ConcurrentMap<String, CompletableFuture<JsonNode>> pending = new ConcurrentHashMap<>();
     private final AtomicReference<Exception> connectionFailure = new AtomicReference<>();
     private final CompletableFuture<Exception> disconnected = new CompletableFuture<>();
@@ -49,7 +50,7 @@ public final class CoreClient implements AutoCloseable {
         try {
             socket.connect(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), CONNECT_MILLIS);
             connection = new LocalProtocol(socket);
-            Thread.ofVirtual().name("core-client-reader").start(() -> readReplies(onEvent));
+            Thread.ofPlatform().daemon().name("core-client-reader").start(() -> readReplies(onEvent));
         } catch (IOException | RuntimeException e) {
             writer.shutdownNow();
             try {
