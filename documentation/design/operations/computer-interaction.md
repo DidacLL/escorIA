@@ -1,6 +1,6 @@
 # Computer and owner interaction — Operation design
 
-Shell activation and device-relative captures passed on the reference desktop. A physical mixed-DPI pair and clipboard mutation on a disposable interactive desktop remain open. [Windows proof](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
+Shell activation and device-relative captures passed on the reference desktop. Physical mixed-DPI capture and ordinary system clipboard read/write verification remain open. The occupied clipboard in the earlier proof was normal desktop state; isolation is not a prerequisite. [Windows proof](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md) · [Integrated contracts](README.md)
 
 Issue [#40](https://github.com/DidacLL/escorIA/issues/40) · Plan [#38](https://github.com/DidacLL/escorIA/pull/38). Based on the [accepted repertoire](../INITIAL-REPERTOIRE.md), [callable technical design](../CALLABLES-TECHNICAL.md), [application technical design](../APPLICATION-TECHNICAL.md) and [accepted technology](../TECHNOLOGY.md#11-final-technology-selection--accepted). This specifies the computer and owner interaction contracts for Stage 1.
 
@@ -197,7 +197,7 @@ The following are verification cases, not test results. Unit-test parsing/valida
 | Processes/system | Start controlled process, observe PID while running and exit race; compare optional start/CPU fields when available. Compare memory and selected test volume with native observations allowing changing values; unavailable paths and units. Verify screen indices/bounds agree with capture. |
 | Owner | Invoke from Routine, detach/reconnect dashboard, finish unrelated call, reply to same interaction and inspect nested answer. Empty text, duplicate labels (select second), explicit 0, malformed/out-of-range input, rejected stale/wrong-type IPC reply; no automatic retry or incorrect selection. |
 
-The Windows proof exercised actual Win32 and packaged Shell activation, absent identity lookup and AWT capture on two 100% displays, with a supplemental 150% JVM-scale run. Physical mixed DPI and an authorized test clipboard round trip remain implementation checks. Program capture and installed application behavior retain the fixtures above.
+The Windows proof exercised actual Win32 and packaged Shell activation, absent identity lookup and AWT capture on two 100% displays, with a supplemental 150% JVM-scale run. Physical mixed DPI and a read/write round trip on the ordinary interactive desktop remain implementation checks. Use known test content in the actual system clipboard; no isolated station, empty clipboard or extra application authorization is needed. Program capture and installed application behavior retain the fixtures above.
 
 ## Technical evidence
 

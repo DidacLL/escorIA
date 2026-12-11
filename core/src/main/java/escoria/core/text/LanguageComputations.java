@@ -184,9 +184,5 @@ public final class LanguageComputations {
 
     private static void validateModelText(String text) {
         ExtractiveText.validateText(text);
-        if (text.contains("<|im_start|>") || text.contains("<|im_end|>")
-                || text.contains("<think>") || text.contains("</think>")) {
-            throw new IllegalArgumentException("Input contains a local model control marker");
-        }
     }
 }

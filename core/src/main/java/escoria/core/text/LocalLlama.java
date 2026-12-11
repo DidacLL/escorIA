@@ -14,7 +14,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -32,7 +31,6 @@ public final class LocalLlama implements AutoCloseable {
     private final ReentrantLock use = new ReentrantLock();
     private Process child;
     private URI address;
-    private String key;
     private boolean closed;
 
     public LocalLlama(Path executable, Path model, int threads, int contextTokens) {
@@ -75,7 +73,7 @@ public final class LocalLlama implements AutoCloseable {
     private HttpResponse<byte[]> send(String route, ObjectNode body, Duration timeout)
             throws IOException, InterruptedException {
         if (!child.isAlive()) throw new IOException("Local llama.cpp exited with status " + child.exitValue());
-        var request = HttpRequest.newBuilder(address.resolve(route)).header("Authorization", "Bearer " + key)
+        var request = HttpRequest.newBuilder(address.resolve(route))
                 .timeout(timeout);
         if (body != null) {
             request.header("Content-Type", "application/json")
@@ -93,9 +91,8 @@ public final class LocalLlama implements AutoCloseable {
         if (http == null) http = HttpClient.newBuilder().proxy(ProxySelector.of(null))
                 .connectTimeout(Duration.ofSeconds(2)).build();
         address = URI.create("http://" + LOOPBACK + ":" + port + "/");
-        key = UUID.randomUUID().toString();
         child = new ProcessBuilder(executable.toString(), "--model", model.toString(), "--offline",
-                "--host", LOOPBACK, "--port", Integer.toString(port), "--api-key", key, "--no-webui",
+                "--host", LOOPBACK, "--port", Integer.toString(port), "--no-webui",
                 "--parallel", "1", "--ctx-size", Integer.toString(contextTokens), "--no-context-shift",
                 "--threads", Integer.toString(threads), "--threads-batch", Integer.toString(threads),
                 "--n-gpu-layers", "0", "--reasoning-format", "deepseek")
