@@ -43,6 +43,11 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
             }
         } catch (IOException | RuntimeException | Error failure) {
             trace.close();
+            try {
+                operations.close();
+            } catch (IOException closeFailure) {
+                failure.addSuppressed(closeFailure);
+            }
             throw failure;
         }
     }
@@ -136,7 +141,8 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
 
     @Override
     public void close() throws IOException {
-        trace.close();
-        routines.close();
+        try (operations; routines) {
+            trace.close();
+        }
     }
 }
