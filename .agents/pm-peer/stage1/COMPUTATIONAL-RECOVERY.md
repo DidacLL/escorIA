@@ -1,6 +1,6 @@
 # Stage 1 recovery — current disposition
 
-**Status:** Design recovery corrections are prepared for engineer acceptance. All development remains suspended until that acceptance. The [roadmap](ROADMAP.md) describes subsequent work, not permission to execute it.
+**Status: accepted and closed.** On 11 December 2026 the engineer accepted the recovered design at [029d61b](https://github.com/DidacLL/escorIA/commit/029d61b42b2bc80482ec94545ce7550e2e4425e5) and authorized development preparation and resumption under the established [roadmap](ROADMAP.md). The current owning specifications govern implementation.
 
 The [product](../../../documentation/PRODUCT.md), [architecture](../../../documentation/ARCHITECTURE.md), [callable design](../../../documentation/design/CALLABLES.md), [Stage 1 objective](../../../STAGE-1.md) and [accepted functional repertoire](../../../documentation/design/INITIAL-REPERTOIRE.md) remain the basis. The current [domain specifications](../../../documentation/design/operations/README.md) and their dependent engineering definitions specify the recovered initial implementations. This record supplies recovery disposition, not alternative specifications.
 
@@ -24,7 +24,7 @@ Legitimate filesystem link semantics, same-file/collision checks, existing OS pe
 
 ## Remaining development work
 
-The restored implementation is not yet reconciled with the recovered design. The existing public declarations (including DenseText), image decoder, dashboard presentation/comparison, Windows large-result IPC regression, remaining selected repertoire and delivery integration require subsequent authorized development. Actual resource compatibility, computation quality, cost and installed behavior require empirical verification during that work. These are not claims of successful implementation or new product requirements.
+The restored implementation is not yet reconciled with the recovered design. The existing public declarations (including DenseText), image decoder, dashboard presentation/comparison, Windows large-result IPC regression, remaining selected repertoire and delivery integration belong to the authorized development contributions. Actual resource compatibility, computation quality, cost and installed behavior require empirical verification during that work. These are not claims of successful implementation or new product requirements.
 
 ## Historical evidence
 
