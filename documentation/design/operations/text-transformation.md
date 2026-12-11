@@ -68,9 +68,11 @@ Reduce supplied material to a text useful for the given focus (empty focus = gen
 
 **Abstractive summaries:** some tasks benefit from a new expression of the source meaning. The contribution remains reduction to a useful same-language text under the supplied focus and length. Compose known structure when it suffices. Evaluate other techniques by factual preservation and useful compression on representative inputs. A result without original excerpts has an empty excerpts list.
 
+Plan K records the observed extraction and summary queries, the settings used, and a related but irrelevant passage that passed the relevance minimum. [Plan K measurements](../../../.agents/orchestrator/stage1-computational-functionality/VERIFICATION.md)
+
 ## 4. Reformulate
 
-Express existing information in a specified form, rather than infer new facts. Deterministic formatting and flexible linguistic rewriting have different input domains. The former remains useful without a model; do not pretend it can paraphrase arbitrary instructions.
+Express supplied information in the form or wording requested by the caller. The line formatter accepts an explicit structural operation. A flexible implementation must use the supplied purpose to produce a useful change in how the material is expressed.
 
 ~~~java
 public enum LineForm { BULLETS, NUMBERED, PARAGRAPH }
@@ -92,20 +94,11 @@ public interface ReformulateText
 
 ## 5. Implementation selection and resource boundaries
 
-**Owner-defined wording:** `text.reformulate.rules` uses the ordinary settings group of the same name (`reformulation-rules.json`). Under `rulesByLanguage`, use BCP 47 language tags as keys, then exact purpose strings, then an ordered array of forms `{"pattern":"…","replacement":"…"}`. Apply each Java regex replacement to all matches in the result of the preceding edit. Java Matcher replacement syntax supports captured text and literal replacement characters. The existing settings boundary reports invalid profiles and applies edits on subsequent calls. Missing profiles, blank input or output, unchanged wording and results that exceed the length bound yield an empty result. The owner defines the intended changes and can reuse the same profile on new inputs. Complicated or context-dependent transformations can remain ordinary Java.
+Named templates, dictionaries and ordinary edits can express information for an established form or purpose. An owner-authored Routine can compose these techniques or read prior wording from an owner-selected file. The Routine owns its input interpretation, reuse decision and retention format.
 
-Owner-authored Routines can implement `ReformulateText` with ordinary Java and information they choose to retain, such as a prior approved wording keyed by source, language and purpose. The file format and reuse rule belong to the Routine. The callable family is usable from the same lookup and dashboard paths without a model.
+Flexible wording remains a Stage 1 contribution with an open built-in selection. Determine which transformations need flexible linguistic work after accounting for the structure, information and functionality available to the caller. A dedicated sequence transformation, targeted edits to source text, or complete rewriting could make different contributions to the same purpose. Compare methods on substantive inputs for the relevant work. Inspect actual wording for purpose, fidelity and omissions, and assess cost on the resources used. No change and changed meaning both count against usefulness. The owner can inspect the supplied and returned text through ordinary observation.
 
-**Optional direct decoding:** `text.reformulate.local-text` attempts a wording change when the configured compatible executable and model are available. An empty or unchanged answer yields no rewrite. Java supplies the original text, purpose, output language and exact UTF-16 character limit. A compatible owner-selected local decoder reads a single request over stdin and emits the wording over stdout with its normal end-of-generation indication. The executable and model are resources of this Operation; the core and its other Operations start and run independently. A completed result is checked against the caller's length and the decoder's actual message boundary. The owner can inspect the original and the returned wording. Meaning preservation remains a property to evaluate on substantive cases, including constraints, ambiguity and named or numeric details.
-
-The initial adapter uses the non-listening llama.cpp completion program with a local GGUF model compatible with its ChatML input and direct final-text decoding. The existing settings group `text.reformulate.local-text` (reformulation-local-text.json) supplies `executablePath` and `modelPath` at startup. An optional thread count and context size may reflect actual owner resources. Device selection follows the executable and the owner's runtime environment. Effective generation bounds come from the request and actual context. The former HTTP adapter and its fixture bounds remain historical evidence.
-
-The [historical Windows CPU trial](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md) used Qwen3-0.6B-Q8_0 and llama.cpp b12835, returned irrelevant quotations and changed meaning in Catalan. This demonstrates technical integration, not suitability. Original code, fixtures and artifact digests remain in Git history.
-
-### Selected Stage 1 alternatives
-
-Plan K records the observed extraction and summary queries, the settings used, and a related but irrelevant passage that passed the relevance minimum. [Plan K measurements](../../../.agents/orchestrator/stage1-computational-functionality/VERIFICATION.md)
-
+$1
 ## 6. Direct invocation and observations
 
 Use the concrete record classes and family interfaces above with [ordinary registration and direct-input conversion](../CALLABLES-TECHNICAL.md). All records have JSON-object representations with component names as keys, lists as arrays, strings and integers native, LineForm as its exact enum name (explicit conversion); no arbitrary Java type names. Empty successful results are {"spans":[]} or {"text":"","excerpts":[]} or {"text":""} as appropriate. The common call log records actual inputs and results or failures, with execution measurements. No file is written or effect reported by these pure transformations. Model process startup is implementation behavior, not an external effect claimed by the transformation. Describe the model or algorithm in the callable description and useful diagnostic logs; no generated confidence score.
@@ -122,7 +115,7 @@ Actual expected regex result:
 {"spans":[{"sourceId":"note-1","start":5,"end":15,"text":"2026-12-01"}]}
 ~~~
 
-Summary input {"sources":[{"sourceId":"note-1","text":"Due: 2026-12-01. Cost: EUR 50."}],"focus":"Cost","languageTag":"en","maxChars":80}; expected extractive text "Cost: EUR 50." with excerpt at [17,30). Formatter input {"text":"Due: 2026-12-01\nCost: EUR 50","form":"BULLETS"} -> {"text":"- Due: 2026-12-01\n- Cost: EUR 50"}. Flexible rewrite input {"text":"Send the report by Tuesday.","purpose":"make polite","languageTag":"en","maxChars":80}; output object carries proposed wording, not a fixed expected generated string.
+Summary input {"sources":[{"sourceId":"note-1","text":"Due: 2026-12-01. Cost: EUR 50."}],"focus":"Cost","languageTag":"en","maxChars":80}; expected extractive text "Cost: EUR 50." with excerpt at [17,30). Formatter input {"text":"Due: 2026-12-01\nCost: EUR 50","form":"BULLETS"} -> {"text":"- Due: 2026-12-01\n- Cost: EUR 50"}. A Routine or a future built-in that implements ReformulateText uses the publicly declared request and result above.
 
 ## 7. Composition and retained information
 
