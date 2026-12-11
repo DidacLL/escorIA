@@ -1,7 +1,8 @@
 # Run with JDK 25.
 param([string] $Maven = 'mvn', [string] $CoreLauncher)
 
-$ErrorActionPreference = 'Stop'$root = Split-Path -Parent $PSScriptRoot
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
 & $Maven -f "$root/pom.xml" -B -ntp verify dependency:copy-dependencies '-DincludeScope=runtime'
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
