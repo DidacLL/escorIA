@@ -19,7 +19,6 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.function.Consumer;
 
-import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static java.nio.file.StandardOpenOption.CREATE;
 import static java.nio.file.StandardOpenOption.CREATE_NEW;
@@ -62,7 +61,7 @@ public final class FileContents {
         if (input.collision() == Collision.FAIL_IF_EXISTS && exists) throw new FileAlreadyExistsException(path.toString());
         try {
             if (input.collision() == Collision.REPLACE) {
-                Files.write(path, input.bytes(), NOFOLLOW_LINKS, CREATE, TRUNCATE_EXISTING, WRITE);
+                Files.write(path, input.bytes(), CREATE, TRUNCATE_EXISTING, WRITE);
             } else {
                 Files.write(path, input.bytes(), CREATE_NEW, WRITE);
             }

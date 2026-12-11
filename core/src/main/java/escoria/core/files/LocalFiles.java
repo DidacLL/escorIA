@@ -20,9 +20,9 @@ public final class LocalFiles {
         return path;
     }
 
-    /** Reject a known final-component link. Parent links retain their usual OS behaviour. */
+    /** Resolve explicit paths with the ordinary filesystem semantics. */
     public static Path requireRegularFile(Path path) throws IOException {
-        if (!attributes(path).isRegularFile()) {
+        if (!Files.readAttributes(requireAbsolute(path), BasicFileAttributes.class).isRegularFile()) {
             throw new IllegalArgumentException("Expected a regular file: " + path);
         }
         return path;
