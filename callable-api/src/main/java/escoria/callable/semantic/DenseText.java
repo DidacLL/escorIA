@@ -3,9 +3,10 @@ package escoria.callable.semantic;
 import java.util.Arrays;
 import java.util.Objects;
 
-public record DenseText(E5Role role, float[] values) {
+public record DenseText(E5Role role, float[] values, String encoding) {
     public DenseText {
         Objects.requireNonNull(role, "role");
+        if (encoding == null) encoding = "";
         values = values.clone();
         if (values.length != 384) {
             throw new IllegalArgumentException("Expected 384 E5 vector components");
@@ -19,6 +20,10 @@ public record DenseText(E5Role role, float[] values) {
         }
     }
 
+    public DenseText(E5Role role, float[] values) {
+        this(role, values, "");
+    }
+
     @Override
     public float[] values() {
         return values.clone();
@@ -27,11 +32,11 @@ public record DenseText(E5Role role, float[] values) {
     @Override
     public boolean equals(Object other) {
         return other instanceof DenseText vector
-                && role == vector.role && Arrays.equals(values, vector.values);
+                && role == vector.role && encoding.equals(vector.encoding) && Arrays.equals(values, vector.values);
     }
 
     @Override
     public int hashCode() {
-        return 31 * role.hashCode() + Arrays.hashCode(values);
+        return 31 * Objects.hash(role, encoding) + Arrays.hashCode(values);
     }
 }

@@ -6,6 +6,7 @@ import escoria.callable.CheckedWork;
 import escoria.callable.Operation;
 import escoria.callable.OperationLookup;
 import escoria.callable.RuntimeBindings;
+import escoria.core.semantic.E5Encoder;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -22,6 +23,7 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
     private final OwnerInteractions interactions;
     private final Operations operations;
     private final RoutineStore routines;
+    private final E5Encoder encoder;
 
     CoreRuntime(Path applicationData, Consumer<ObjectNode> events) throws IOException {
         var directory = applicationData.toAbsolutePath().normalize();
@@ -33,6 +35,7 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
             LexicalOperations.register(operations, this, settings);
             TextOperations.register(operations, this, settings);
             LearningOperations.register(operations, this, settings);
+            encoder = E5Operations.register(operations, this, settings);
             routines = new RoutineStore(directory, this);
             try {
                 routines.loadInto(operations);
@@ -139,7 +142,8 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
 
     @Override
     public void close() throws IOException {
-        trace.close();
-        routines.close();
+        try (encoder; routines) {
+            trace.close();
+        }
     }
 }
