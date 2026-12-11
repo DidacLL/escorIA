@@ -53,7 +53,6 @@ public final class Documents {
     private static DocumentTextResult pdfText(Path path) throws IOException {
         LocalFiles.requireRegularFile(path);
         try (PDDocument pdf = Loader.loadPDF(path.toFile())) {
-            requireExtractionPermission(pdf);
             var parts = new ArrayList<DocumentPart>(pdf.getNumberOfPages());
             var stripper = new PDFTextStripper();
             stripper.setSortByPosition(true);
@@ -89,7 +88,6 @@ public final class Documents {
         }
         Path path = LocalFiles.requireRegularFile(input.path());
         try (PDDocument pdf = Loader.loadPDF(path.toFile())) {
-            requireExtractionPermission(pdf);
             if (input.pageNumber() > pdf.getNumberOfPages()) {
                 throw new IllegalArgumentException("PDF page " + input.pageNumber() + " is outside the "
                         + pdf.getNumberOfPages() + "-page document: " + path);
@@ -99,12 +97,6 @@ public final class Documents {
         } catch (IOException failure) {
             throw new IOException("Cannot render PDF page " + input.pageNumber() + " from " + path
                     + ": " + failure.getMessage(), failure);
-        }
-    }
-
-    private static void requireExtractionPermission(PDDocument pdf) throws IOException {
-        if (!pdf.getCurrentAccessPermission().canExtractContent()) {
-            throw new IOException("PDF permissions prohibit content extraction");
         }
     }
 
