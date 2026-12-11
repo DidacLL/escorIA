@@ -93,12 +93,12 @@ ChooseByCriterion ..> ChoiceResult : result
 class WeightedCandidate {
     <<record>>
     -String id
-    -Map~String, Double~ attributes
+    -Map attributes
 }
 class WeightedSelectionRequest {
     <<record>>
     -List~WeightedCandidate~ candidates
-    -Map~String, Double~ weights
+    -Map weights
 }
 WeightedSelectionRequest --> "0..*" WeightedCandidate : candidates
 WeightedSelectionRequest ..> RankedResult : rank.weighted result
@@ -109,7 +109,7 @@ class OperationCall {
 note for ChoiceResult "selectedId is absent or identifies a supplied candidate. IDs are unique within that request."
 ~~~
 
-Rank returns every supplied ID ordered by score; retrieve returns at most limit original IDs. Equal rank/retrieval scores preserve input order; choice ties are not resolved by ordering. Scores identify their actual measure, not confidence. Referent selection and criterion-based choice have different input meanings and families. Weighted ranking and choice take actual numeric attributes and signed weights; they are standalone computations with their own input contract. See [callable semantics](../semantic-selection.md#callable-values-and-semantics), [rank and retrieve](../semantic-selection.md#retrieve-and-rank) and [choose](../semantic-selection.md#choose).
+Rank returns every supplied ID ordered by score; retrieve returns at most limit original IDs. Equal rank/retrieval scores preserve input order; choice ties are not resolved by ordering. Scores identify their actual measure, not confidence. Referent selection and criterion-based choice have different input meanings and families. WeightedCandidate.attributes and WeightedSelectionRequest.weights are `Map<String, Double>`; NumericJudgmentRequest.observations is `Map<String, Double>` and its bounds are `Map<String, NumericBounds>`. Weighted ranking and choice take actual numeric attributes and signed weights; they are standalone computations with their own input contract. See [callable semantics](../semantic-selection.md#callable-values-and-semantics), [rank and retrieve](../semantic-selection.md#retrieve-and-rank) and [choose](../semantic-selection.md#choose).
 
 ## Prepared representations
 
@@ -227,8 +227,8 @@ class NumericBounds {
 }
 class NumericJudgmentRequest {
     <<record>>
-    -Map~String, Double~ observations
-    -Map~String, NumericBounds~ bounds
+    -Map observations
+    -Map bounds
 }
 NumericJudgmentRequest --> "1..*" NumericBounds : bounds values
 NumericJudgmentRequest ..> EvidenceVerdict : judge.bounds result

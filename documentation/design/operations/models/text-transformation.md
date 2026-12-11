@@ -112,12 +112,12 @@ LineFormatRequest ..> LineForm : form
 class DictionaryRewriteRequest {
     <<record>>
     -String text
-    -Map~String, String~ replacements
+    -Map replacements
 }
 class TemplateRequest {
     <<record>>
     -String template
-    -Map~String, String~ values
+    -Map values
 }
 DictionaryRewriteRequest ..> ReformulationResult : result
 TemplateRequest ..> ReformulationResult : result
@@ -144,6 +144,6 @@ class OperationCall {
 note for ReformulationResult "Reformulated text is a new text value, not source evidence offsets."
 ~~~
 
-Line formatting, dictionary substitution, template filling and flexible same-language reformulation have different input meanings. Only the two flexible methods implement ReformulateText; the other transformations remain standalone and share the useful text result. See [reformulate](../text-transformation.md#4-reformulate).
+DictionaryRewriteRequest.replacements and TemplateRequest.values are `Map<String, String>`. Line formatting, dictionary substitution, template filling and flexible same-language reformulation have different input meanings. Only the two flexible methods implement ReformulateText; the other transformations remain standalone and share the useful text result. See [reformulate](../text-transformation.md#4-reformulate).
 
 The [callable catalog](../CATALOG.md) associates the actual registered IDs with these types and families. The owning specification defines behavioral contracts, settings, direct representations, initial implementation choices and verification fixtures. See the [cross-domain information model](../../INFORMATION-MODEL.md#cross-domain-semantic-associations) for the meaning of identities, source associations and retained representations.
