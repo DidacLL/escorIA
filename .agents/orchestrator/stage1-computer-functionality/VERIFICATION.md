@@ -10,6 +10,8 @@ Ran on Windows x64 with Temurin Java 25.0.5.1 and the production CoreMain and da
 
 The [verification runner](../../../verification/verify-computer-functionality.ps1) runs the production transport witness. Supply `-Desktop` for the AppsFolder launches and visible swatch. On a host with usable ordinary desktop file and HTTP associations, `-Dispatch` exercises those handlers. For recognition, supply `-RecognitionFixtures` and `-VoskLibrary`. The fixture folder contains `tessdata`, the three pinned small model directories from the [recognition design](../../../documentation/design/operations/recognition.md), 1200×300 printed `en.png`, `es.png`, `ca.png` fixtures, and `test.wav`, `es-pcm16.wav`, `ca-pcm16.wav` and `truncated.wav`. The English printed fixture reads “Invoice total: 123 euros.”.
 
+The resident regression witness initially stalled during a 16 MB byte-result inspection. Both endpoints were parked in Java socket polling, consistent with the [reported Windows virtual-thread polling issue](https://github.com/openjdk/jdk/pull/33297). The core and client socket workers now use platform threads. The existing resident witness and the Plan J production witness passed afterward, including a 16 MB write argument and a 16 MB read result through execution inspection. The clean Java 25 Maven reactor, foundation witness and resident witness passed.
+
 ## E and F integration
 
 The settings groups match Plan E's `computerApplications`, `recognition.ocr.tesseract` and `recognition.speech.vosk` forms. Application configuration reloads per use. Changes to `tesseract.json` or `vosk.json` take effect at core startup. Missing configured resources affect that implementation's availability, and model initialization happens on demand.

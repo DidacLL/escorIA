@@ -127,6 +127,7 @@ class ComputerFunctionalityCheck {
                     .equals(Base64.getEncoder().encodeToString(Files.readAllBytes(fixture))), "Incorrect byte result");
             failure(client, "files.copy", path("source", fixture).put("destination", fixture.toString())
                     .put("collision", "REPLACE"));
+            verifyLargeBytes(client);
             success(client, "files.move", path("source", fixture).put("destination", moved.toString())
                     .put("collision", "FAIL_IF_EXISTS"));
             require(Files.notExists(fixture) && Files.exists(moved), "Move did not move the actual file");
@@ -258,6 +259,19 @@ class ComputerFunctionalityCheck {
             }
             stop(client);
         }
+    }
+
+    private void verifyLargeBytes(CoreClient client) throws Exception {
+        byte[] content = new byte[16_000_000];
+        new java.util.Random(86).nextBytes(content);
+        String encoded = Base64.getEncoder().encodeToString(content);
+        Path file = data.resolve("large.bin");
+        var write = path("path", file).put("bytes", encoded).put("collision", "FAIL_IF_EXISTS");
+        require(success(client, "files.write-bytes", write).asText().equals(file.toString()),
+                "Large byte write returned a different path");
+        require(java.util.Arrays.equals(content, Files.readAllBytes(file)), "Large byte write changed file contents");
+        require(success(client, "files.read-bytes", JSON.textNode(file.toString())).asText().equals(encoded),
+                "Large byte read changed file contents");
     }
 
     private void configureRecognition(Path resources, Path vosk) throws IOException {
