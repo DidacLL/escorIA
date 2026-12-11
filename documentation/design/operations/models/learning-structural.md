@@ -56,7 +56,7 @@ class OperationCall {
 note for Classification "label is absent or a label supplied by the examples or fitted model."
 ~~~
 
-A fitted NbModel holds per-label document and token occurrence counts. NbLabel.termCounts is a `Map<String, Long>` from canonical lexical terms to positive integral occurrence counts. Unique nonblank labels, positive document counts and positive term counts are required; an empty model is valid. Raw classification and fitted classification use different input contracts; repeated examples can contribute counts without establishing certainty. The retained model does not reconstruct the original documents. See [classification](../learning-structural.md#2-classification-from-examples).
+A fitted NbModel holds per-label document and token occurrence counts. NbLabel.termCounts is a `Map<String, Long>` from canonical lexical terms to positive integral occurrence counts. Unique nonblank labels, positive document counts and positive term counts are required; an empty model is valid. ClassifyExamples does not require lexical overlap; the selected lexical methods do. Raw classification and fitted classification use different input contracts; repeated examples can contribute counts without establishing certainty. The retained model does not reconstruct the original documents. See [classification](../learning-structural.md#2-classification-from-examples).
 
 ## Numerical estimation
 

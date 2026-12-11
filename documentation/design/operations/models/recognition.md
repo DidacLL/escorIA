@@ -86,6 +86,6 @@ class OperationCall {
 note for SpeechWord "startSeconds and endSeconds refer to the supplied recording."
 ~~~
 
-TranscribeSpeech reads the supplied recording. The transcript can be retained as text or with its timed words; later text offsets index the supplied text, not recording time. See [recorded speech](../recognition.md#recorded-speech-vosk) and [composition](../recognition.md#composition-and-integration).
+TranscribeSpeech reads the supplied recording. The text may preserve punctuation, capitalization and structure supplied by its recognizer; joining finalized utterances is specific to the Vosk implementation. The transcript can be retained as text or with its timed words; later text offsets index the supplied text, not recording time. See [recorded speech](../recognition.md#recorded-speech-vosk) and [composition](../recognition.md#composition-and-integration).
 
 The [callable catalog](../CATALOG.md) associates the actual registered IDs with these types and families. The owning specification defines behavioral contracts, settings, direct representations, initial implementation choices and verification fixtures. See the [cross-domain information model](../../INFORMATION-MODEL.md#cross-domain-semantic-associations) for the meaning of identities, source associations and retained representations.

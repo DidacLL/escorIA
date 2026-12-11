@@ -106,7 +106,7 @@ flowchart LR
 | Numerical quantity | Exact decimal strings in relevant contracts | BigDecimal and contract-defined calculation |
 | Optional value | Null for absence where specified | Actual Java Optional/OptionalInt/OptionalLong or nullable value according to the particular contract; absence can be a valid outcome |
 
-Nested calls pass Java values directly. Direct acquisition is not inspection. Lookup and direct argument acquisition errors are returned before the call. The applicable domain contract governs actual inputs and results. The observer records the actual result or failure of an entered call. Inspection is independent of direct invocation representations. Observation failure does not alter the actual argument or outcome.
+Nested calls pass Java values directly. Direct acquisition is not inspection. Lookup and direct argument acquisition errors are returned before the call. The applicable domain contract governs actual inputs and results. The observer records the actual executed input/output declaration and result or failure of an entered call. Presentation uses known historical contracts or ordinary observed values, not the current declaration of a changed Routine. Inspection is independent of direct invocation representations. Observation failure does not alter the actual argument or outcome.
 
 ## Cross-domain semantic associations
 

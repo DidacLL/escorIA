@@ -25,7 +25,7 @@ record NbModel(List<NbLabel> labels) {}
 record ClassifyNbRequest(String text, NbModel model) {}
 ~~~
 
-The classification target is one of the labels in the supplied examples (or fitted artifact), rather than a candidate description chosen for a criterion. Examples can repeat: their frequency contributes to fitted statistics. Labels must be nonblank; example text must be nonblank. A query may be empty; a query without known lexical evidence gives no resolution. No examples, ambiguity under the implementation's decision policy, or insufficient evidence yields Optional.empty(), not a fabricated new label or an execution failure. A single supported label is a legitimate result where evidence exists. No claim of calibrated confidence or correctness.
+The classification target is one of the labels in the supplied examples (or fitted artifact), rather than a candidate description chosen for a criterion. Examples can repeat: their frequency contributes to fitted statistics. Labels must be nonblank; example text must be nonblank. A query may be empty. No examples, ambiguity under the implementation's decision policy, or insufficient evidence for the selected method yields Optional.empty(), not a fabricated new label or an execution failure. A single supported label is a legitimate result where evidence exists. No claim of calibrated confidence or correctness.
 
 | ID | Input → output | Initial implementation |
 |---|---|---|
@@ -34,7 +34,7 @@ The classification target is one of the labels in the supplied examples (or fitt
 | classify.nb.fit | FitNbRequest → NbModel | Standalone; produce reusable fitted sufficient statistics. |
 | classify.nb.fitted | ClassifyNbRequest → Classification | Standalone; classify with supplied fitted statistics, without rereading the examples. |
 
-The two raw-example implementations are interchangeable at the ClassifyExamples boundary: they estimate the same kind of label using the same evidence set, not necessarily the same answer. The fitted input is intentionally a different signature; no artificial universal model class or requirement that all classifiers expose fitting.
+The family does not require lexical overlap: a compatible implementation may recognize related meaning with no shared terms. The two selected lexical implementations return no label without known lexical evidence. The two raw-example implementations are interchangeable at the ClassifyExamples boundary: they estimate the same kind of label using the same evidence set, not necessarily the same answer. The fitted input is intentionally a different signature; no artificial universal model class or requirement that all classifiers expose fitting.
 
 ### Nearest lexical example
 

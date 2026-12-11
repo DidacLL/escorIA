@@ -27,6 +27,27 @@ class PatternExtractionRequest {
     -int maxMatches
 }
 PatternExtractionRequest --> "0..*" TextPart : sources
+class LiteralExtractionRequest {
+    <<record>>
+    -List~TextPart~ sources
+    -String expression
+    -int maxMatches
+}
+LiteralExtractionRequest --> "0..*" TextPart : sources
+class DictionaryExtractionRequest {
+    <<record>>
+    -List~TextPart~ sources
+    -String key
+    -int maxMatches
+}
+DictionaryExtractionRequest --> "0..*" TextPart : sources
+class FieldExtractionRequest {
+    <<record>>
+    -List~TextPart~ sources
+    -String field
+    -int maxMatches
+}
+FieldExtractionRequest --> "0..*" TextPart : sources
 class EvidenceRequest {
     <<record>>
     -List~TextPart~ sources
@@ -51,7 +72,7 @@ class OperationCall {
 note for TextSpan "sourceId resolves to one supplied TextPart; text equals its exact substring(start,end)."
 ~~~
 
-Source IDs are unique within the request. Offsets are zero-based, half-open UTF-16 indices within the supplied String; spans are nonempty, within bounds and do not split surrogate pairs. Offsets refer to the exact supplied text. A caller can retain that text with its source association; a later reading of the same file need not contain the same text. See [text and source association](../text-transformation.md#1-text-and-source-association) and [extract source evidence](../text-transformation.md#2-extract-source-evidence).
+Only EvidenceRequest denotes a request for the information described by a criterion; QA and verified quotation implement ExtractEvidence. Pattern, literal, dictionary-key and labelled-field requests are standalone contracts with the same useful source-span result. Source IDs are unique within the request. Offsets are zero-based, half-open UTF-16 indices within the supplied String; spans are nonempty, within bounds and do not split surrogate pairs. Offsets refer to the exact supplied text. A caller can retain that text with its source association; a later reading of the same file need not contain the same text. See [text and source association](../text-transformation.md#1-text-and-source-association) and [extract source evidence](../text-transformation.md#2-extract-source-evidence).
 
 ## Summary
 

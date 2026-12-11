@@ -81,11 +81,11 @@ The prompt-centric selections and discarded C/D/J/K/#106 implementations do not 
 | Registered ID | Java input | Java result | Family | Contribution |
 |---|---|---|---|---|
 | `text.extract.regex` | `PatternExtractionRequest` | `EvidenceResult` | — | JDK regex |
-| `text.extract.literal` | `EvidenceRequest` | `EvidenceResult` | `ExtractEvidence` | Literal criterion |
+| `text.extract.literal` | `LiteralExtractionRequest` | `EvidenceResult` | — | Literal expression occurrences |
 | `text.summarize.extractive` | `SummaryRequest` | `SummaryResult` | `SummarizeText` | Sentence/word segmentation and lexical ranking |
 | `text.reformulate.lines` | `LineFormatRequest` | `ReformulationResult` | — | Deterministic formatting |
-| `text.extract.dictionary` | `EvidenceRequest` | `EvidenceResult` | `ExtractEvidence` | Retained vocabulary |
-| `text.extract.fields` | `EvidenceRequest` | `EvidenceResult` | `ExtractEvidence` | Labelled field parsing |
+| `text.extract.dictionary` | `DictionaryExtractionRequest` | `EvidenceResult` | — | Occurrences of retained vocabulary for a key |
+| `text.extract.fields` | `FieldExtractionRequest` | `EvidenceResult` | — | Labelled field value parsing |
 | `text.extract.qa` | `EvidenceRequest` | `EvidenceResult` | `ExtractEvidence` | Extractive QA spans |
 | `text.extract.quote` | `EvidenceRequest` | `EvidenceResult` | `ExtractEvidence` | Model-proposed verbatim quotation with source matching |
 | `text.summarize.e5` | `SummaryRequest` | `SummaryResult` | `SummarizeText` | Semantic focus ranking and extractive selection |
