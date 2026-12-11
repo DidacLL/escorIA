@@ -140,6 +140,8 @@ References: [JDK FFM](https://docs.oracle.com/en/java/javase/25/core/foreign-fun
 | **gRPC / framework RPC** | Protobuf schemas, typed services, streaming and generated clients. | Runtime/protocol/compiler dependencies; no accepted requirement currently demonstrates that this beats a small local message exchange. |
 | **Shared memory** | Can avoid some large-data copying. | Synchronization and lifecycle complexity; no known need for high-volume tensor transfer between frontend and core. |
 
+The engineer's communication constraint (reaffirmed 11 December) is to avoid unnecessary listening ports in this local application. Use ordinary library calls for in-process dependencies, standard input/output for owned subprocess communication where applicable, and ordinary TCP for the independently attachable core/frontend boundary. A dependency's available server interface is not a reason to create a new listener. Keep access to existing tools through their actual interfaces; this is a constraint on added escorIA infrastructure, not an access policy on the owner or their tools.
+
 For any transport, core/frontend design still must support **call correlation**, owner replies returning to the originating call, detached UI without killing work, reconnect/inspection and nonblocking UI updates. Prefer message exchange for data known to cross the boundary, not language-object serialization by default. **Never use untrusted deserialization as a substitute for a defined local protocol.** Specific message schemas belong to the dependent technical design; don't decide them here. [Java socket channels](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/nio/channels/package-summary.html).
 
 ### Retained information
