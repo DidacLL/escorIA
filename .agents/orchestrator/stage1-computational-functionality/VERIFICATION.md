@@ -2,6 +2,8 @@
 
 The measurements below describe the published pre-recovery source. The server-backed criterion and flexible reformulation implementations and their invocation settings were withdrawn during the 11 December recovery. Those contract paths remain open. The deterministic line formatter is independently callable. Earlier semantic results, including missed selections and rewrite fidelity errors, remain evidence for selecting a replacement.
 
+The 11 December recovery reran the production computational witness on Windows with Java 25, the local E5 and mDeBERTa assets and DJL_OFFLINE=false. Model-free Operations, prepared reuse, local named-asset loading and the E5/NLI calls passed. The old server-backed results below are historical.
+
 Windows x64, Temurin 25.0.5.1, with the production CoreMain and dashboard CoreClient on loopback. The model assets were local and inference ran on CPU. The model-free core ran with no configured models and no llama.cpp process.
 
 ## Deterministic and prepared computation
