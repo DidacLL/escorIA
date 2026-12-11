@@ -2,6 +2,8 @@
 
 Basis: engineer-accepted Stage 1 SDD at [5561d74](https://github.com/DidacLL/escorIA/tree/5561d74537659bb94d6bbfbd4cd5253a244a7c93) after #69–#71. The engineer authorized this decomposition and Git preparation on 1 December 2026. This is a coordination reference, not a new product specification. Follow AGENTS.md, NORTHSTAR.md, STAGE-1.md and the current owning specifications and workflows.
 
+**Current status: project recovery in progress. No development Plan may start or resume until the engineer accepts the complete, coherent and aligned repository following recovery.** The decomposition below records the intended subsequent work, not permission to execute it now.
+
 ## Plans and dependencies
 
 | Plan | Branch | Deliverable | Start condition |
@@ -10,14 +12,14 @@ Basis: engineer-accepted Stage 1 SDD at [5561d74](https://github.com/DidacLL/esc
 | B | plan/stage1-core | Resident execution, callable resolution, Routines, settings, interactions and inspection | A integrated |
 | C | [#87](https://github.com/DidacLL/escorIA/pull/87) | Cancelled and discarded on 10 December; no integration | — |
 | D | [#88](https://github.com/DidacLL/escorIA/pull/88) | Cancelled and discarded on 10 December; no integration | — |
-| L | `plan/stage1-repertoire` | Complete remaining callable repertoire and reconcile affected A/B integration | Authorized 11 December 2026; A/B integrated |
+| L | `plan/stage1-repertoire` | Complete remaining callable repertoire and reconcile affected A/B integration | Prepared; suspended pending recovery acceptance |
 | E | plan/stage1-dashboard | Complete functional JavaFX dashboard | A integrated |
 | F | plan/stage1-delivery | Windows distribution and integrated Stage 1 verification | A's real build outputs; final acceptance requires the accepted repertoire and dashboard integrated |
 | G | plan/project-documentation | Product, engineering, developer and owner documentation | Immediately; finish against actual delivered application |
 | H | plan/tfg-documentation | Academic investigation, cumulative memòria, PACs, reports and defence materials | Immediately; consume implementation and evaluation evidence |
 | I | plan/tfg-evaluation | Experimental cases, comparisons, measurements and analysis | Preparation immediately; substantive evaluation after Stage 1 |
 
-A establishes the production build, public declarations, shared protocol and one actual invocation path. B supplies the full execution, observation and resident lifetime behaviour; E supplies the functional dashboard. A and B are integrated. C and D are cancelled, not paused. The [computational recovery](COMPUTATIONAL-RECOVERY.md) records inherited design defects and the engineer's direction; previous replacement Plan and method proposals are withdrawn. The engineer accepted the recovered design and authorized Plan L on 11 December 2026. Development resumes against the corrected owning specifications; discarded work remains excluded. E and F retain their established responsibilities, subject to reconciliation of affected design decisions. G/H/I advance without waiting for A; documentation and experiments that depend on implemented behaviour use the relevant actual revision. Stage 1 completion requires F's integrated acceptance, not merely acceptance of separate components. Stage 2 companion behaviour, everyday functionality and presentation remain subsequent authorized Plans, informed by Stage 1 and experimental evidence.
+A establishes the production build, public declarations, shared protocol and one actual invocation path. B supplies the full execution, observation and resident lifetime behaviour; E supplies the functional dashboard. A and B are integrated. C and D are cancelled, not paused. The [computational recovery](COMPUTATIONAL-RECOVERY.md) records inherited design defects and the engineer's direction; previous replacement Plan and method proposals are withdrawn. Plan L was prepared with the engineer's authorization, but the engineer clarified that development must not begin before the complete repository recovery is accepted. Recovery remains the current assignment; all subsequent development is suspended. Discarded work remains excluded. E and F retain their established responsibilities, subject to reconciliation of affected design decisions. G/H/I advance without waiting for A; documentation and experiments that depend on implemented behaviour use the relevant actual revision. Stage 1 completion requires F's integrated acceptance, not merely acceptance of separate components. Stage 2 companion behaviour, everyday functionality and presentation remain subsequent authorized Plans, informed by Stage 1 and experimental evidence.
 
 ## Git integration
 
@@ -29,7 +31,7 @@ A establishes four Maven modules, the public callable/domain API, local protocol
 
 G owns product and engineering documentation, not accepted design decisions. H owns academic TeX and bibliography; I owns experimental cases, configurations and results. Implementation authors supply evidence and keep affected owning specifications accurate; deviations from accepted specifications require correction or an engineer-approved decision. Coordinate overlapping edits. I consumes real Operations/Routines and existing inspection facilities, not a new benchmark subsystem in escorIA. F owns installed product verification; I owns research comparisons. H incorporates their evidence without claiming unobserved results.
 
-## Authorized Plan L — Stage 1 callable repertoire
+## Prepared Plan L (suspended) — Stage 1 callable repertoire
 
 **Objective.** Complete the real computer and computational functionality required by Stage 1 using the recovered owning designs, preserving the integrated resident core and the normal Java callable and Routine mechanism.
 
@@ -56,7 +58,7 @@ G owns product and engineering documentation, not accepted design decisions. H o
 | [H #92](https://github.com/DidacLL/escorIA/pull/92) | `01b0c7f` | Continue academic requirements and research foundations; consume actual revised design and verified implementation/evaluation evidence. Preserve prior submissions as historical; do not present abandoned implementation results as current behaviour. |
 | [I #93](https://github.com/DidacLL/escorIA/pull/93) | `5deb18f` | Continue preparation using the actual repertoire and its comparative opportunities. Substantive evaluation consumes delivered Operations/Routines; distinguish effect, format, semantic quality and cost, including negative results. No benchmark subsystem or software delivery gate. |
 
-E and F can progress on unaffected responsibilities and consume L's actual shared declarations as they become available. L's computer and computational contributions do not need to wait for each other except for shared files and genuine computational dependencies. G/H/I retain their accepted independent responsibilities and follow the actual integration evidence. Integration order follows concrete dependencies rather than a new sequence of approval gates. The engineer authorized this scope on 11 December 2026. The existing PR objectives and milestones remain unchanged.
+After recovery acceptance, E and F can progress on unaffected responsibilities and consume L's actual shared declarations as they become available. L's computer and computational contributions do not need to wait for each other except for shared files and genuine computational dependencies. G/H/I retain their accepted independent responsibilities and follow the actual integration evidence. Integration order follows concrete dependencies rather than a new sequence of approval gates. The engineer authorized preparation of this scope; execution remains suspended pending complete recovery acceptance. The existing PR objectives and milestones remain unchanged.
 
 ## Execution
 
