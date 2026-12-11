@@ -1,5 +1,7 @@
 package escoria.core.computer;
 
+import escoria.core.files.LocalFiles;
+
 import javax.imageio.ImageIO;
 import javax.imageio.stream.ImageInputStream;
 import java.awt.image.BufferedImage;
@@ -12,7 +14,7 @@ public final class ImageFiles {
     private ImageFiles() {}
 
     public static BufferedImage read(Path path) throws IOException {
-        if (!path.isAbsolute()) throw new IllegalArgumentException("Expected an absolute image path");
+        LocalFiles.requireRegularFile(path);
         try (ImageInputStream stream = ImageIO.createImageInputStream(path.toFile())) {
             if (stream == null) throw new IOException("Cannot open image: " + path);
             var readers = ImageIO.getImageReaders(stream);

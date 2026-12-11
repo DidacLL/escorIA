@@ -55,6 +55,11 @@ public final class Settings {
         return group(group).effective().deepCopy();
     }
 
+    /** Read current saved settings, or the effective startup settings of a startup-loaded group. */
+    public Assessment assessment(String group) {
+        return group(group).effectiveAssessment();
+    }
+
     JsonNode preferencesForListing() {
         return group(PREFERENCES).effective();
     }
@@ -165,6 +170,11 @@ public final class Settings {
 
         JsonNode effective() {
             return (startup == null ? read() : startup).assessment().effective();
+        }
+
+        Assessment effectiveAssessment() {
+            Assessment value = (startup == null ? read() : startup).assessment();
+            return new Assessment(value.effective(), value.problems());
         }
 
         ObjectNode describe(String name, State current) {

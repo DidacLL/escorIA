@@ -39,6 +39,9 @@ final class Operations implements OperationLookup {
 
     Operations(RuntimeBindings bindings, Settings settings, OwnerInteractions interactions) {
         this.settings = settings;
+        FileOperations.register(this, bindings);
+        ComputerOperations.register(this, bindings, settings);
+        RecognitionOperations.register(this, bindings, settings);
         register(new Entry<>("files.properties", "File properties",
                 "Read the kind, size and timestamps of a local path.",
                 Path.class, FileInfo.class, new FileProperties(bindings)));
@@ -47,6 +50,26 @@ final class Operations implements OperationLookup {
         register(new Entry<>("owner.choose", "Ask the owner to choose",
                 "Ask the owner to select one of the supplied alternatives.",
                 OwnerChoiceRequest.class, OwnerChoice.class, new OwnerChoose(bindings)));
+    }
+
+    @FunctionalInterface
+    interface Body<I, O> {
+        O execute(I input) throws Exception;
+    }
+
+    <I, O> void register(RuntimeBindings bindings, String id, String name, String description, Class<I> inputType,
+                         Class<O> outputType, Body<I, O> body) {
+        register(bindings, id, name, description, inputType, outputType, body, null);
+    }
+
+    <I, O> void register(RuntimeBindings bindings, String id, String name, String description, Class<I> inputType,
+                         Class<O> outputType, Body<I, O> body, String unavailableReason) {
+        register(new Entry<>(id, name, description, inputType, outputType, new Operation<I, O>(bindings) {
+            @Override
+            protected O execute(I input) throws Exception {
+                return body.execute(input);
+            }
+        }, unavailableReason));
     }
 
     /** Registration occurs during startup, before any client can resolve a reference. */
