@@ -46,7 +46,8 @@ final class E5Operations {
         var encoder = new E5Encoder(configured ? Path.of(config.get("modelPath").textValue()) : null,
                 configured ? Path.of(config.get("tokenizerPath").textValue()) : null, config.path("threads").asInt());
         String reason = configured ? TokenizerRuntime.unavailableReason()
-                : "Configure a compatible E5-small graph and its tokenizer in encoder.e5.";        operations.register(bindings, "compare.e5", "Compare using E5",
+                : "Configure a compatible E5-small graph and its tokenizer in encoder.e5.";
+        operations.register(bindings, "compare.e5", "Compare using E5",
                 "Compare two nonblank texts using multilingual E5 query-vector cosine.",
                 TextPair.class, Score.class, input -> new Score("e5-qq-cosine",
                         E5Encoder.cosine(encoder.encode(input.left(), E5Role.QUERY),

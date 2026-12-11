@@ -197,7 +197,7 @@ class ComputationalFunctionalityCheck {
     }
 
     private static void assertFailed(CoreClient client, ObjectNode call, String message) throws Exception {
-        var inspected = waitForInvocation(client, invoke(client, call).path("executionId").asText());
+        var inspected = invoke(client, call);
         require(inspected.path("execution").path("state").asText().equals("failed") && inspected.toString().contains(message),
                 "Expected observed failure " + message + ": " + inspected);
     }
