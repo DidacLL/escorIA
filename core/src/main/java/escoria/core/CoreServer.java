@@ -31,7 +31,8 @@ public final class CoreServer implements AutoCloseable {
     private static final Logger LOG = Logger.getLogger(CoreServer.class.getName());
     private final Object lifetime = new Object();
     private final ConcurrentMap<Socket, Peer> clients = new ConcurrentHashMap<>();
-    private final ExecutorService ipc = Executors.newVirtualThreadPerTaskExecutor();
+    // Keep blocking socket I/O off the virtual-thread scheduler on Windows.
+    private final ExecutorService ipc = Executors.newCachedThreadPool(Thread.ofPlatform().name("core-ipc-", 0).factory());
     private final ExecutorService executions = Executors.newVirtualThreadPerTaskExecutor();
     private final CoreRuntime core;
     private final ServerSocket listener;
@@ -41,7 +42,7 @@ public final class CoreServer implements AutoCloseable {
     /** A slow frontend cannot hold up an accepted invocation or another frontend's notifications. */
     private record Peer(Socket socket, LocalProtocol protocol, ExecutorService writer) {
         Peer(Socket socket) throws IOException {
-            this(socket, new LocalProtocol(socket), Executors.newSingleThreadExecutor(Thread.ofVirtual().factory()));
+            this(socket, new LocalProtocol(socket), Executors.newSingleThreadExecutor(Thread.ofPlatform().name("core-peer-writer").factory()));
         }
 
         Future<?> send(ObjectNode message) {
