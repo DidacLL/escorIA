@@ -16,11 +16,25 @@ import escoria.callable.recognition.OcrLayout;
 import escoria.callable.recognition.OcrResult;
 import escoria.callable.recognition.RecognizeImageText;
 import escoria.callable.semantic.ChoiceResult;
+import escoria.callable.semantic.ChooseByCriterion;
+import escoria.callable.semantic.CriterionChoiceRequest;
+import escoria.callable.semantic.EvidenceClaim;
+import escoria.callable.semantic.EvidenceVerdict;
+import escoria.callable.semantic.JudgeEvidence;
+import escoria.callable.semantic.NumericBounds;
+import escoria.callable.semantic.NumericJudgmentRequest;
+import escoria.callable.semantic.WeightedCandidate;
+import escoria.callable.semantic.WeightedSelectionRequest;
 import escoria.callable.semantic.ChooseText;
 import escoria.callable.semantic.DenseText;
 import escoria.callable.semantic.E5Role;
 import escoria.callable.semantic.SelectionRequest;
 import escoria.callable.semantic.TextCandidate;
+import escoria.callable.text.DictionaryExtractionRequest;
+import escoria.callable.text.DictionaryRewriteRequest;
+import escoria.callable.text.FieldExtractionRequest;
+import escoria.callable.text.LiteralExtractionRequest;
+import escoria.callable.text.TemplateRequest;
 import escoria.callable.text.EvidenceRequest;
 import escoria.callable.text.EvidenceResult;
 import escoria.callable.text.ExtractEvidence;
@@ -31,6 +45,8 @@ import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 
 final class TypedCompositions {
@@ -90,8 +106,52 @@ final class TypedCompositions {
         }
     }
 
+    private static void verifyRecoveredDeclarations() throws Exception {
+        var attributes = new HashMap<>(Map.of("time", 8.0));
+        var candidate = new WeightedCandidate("train", attributes);
+        var candidates = new ArrayList<>(List.of(candidate));
+        var weights = new HashMap<>(Map.of("time", -1.0));
+        var weighted = new WeightedSelectionRequest(candidates, weights);
+        attributes.clear();
+        candidates.clear();
+        weights.clear();
+        if (weighted.candidates().size() != 1
+                || weighted.candidates().getFirst().attributes().size() != 1
+                || weighted.weights().size() != 1) throw new AssertionError("Lost weighted inputs");
+        var observations = new HashMap<>(Map.of("time", 8.0));
+        var bounds = new HashMap<>(Map.of("time", new NumericBounds(Optional.empty(), Optional.of(9.0))));
+        var numerical = new NumericJudgmentRequest(observations, bounds);
+        observations.clear();
+        bounds.clear();
+        if (numerical.observations().size() != 1 || numerical.bounds().size() != 1)
+            throw new AssertionError("Lost bounds");
+        var sources = new ArrayList<>(List.of(new TextPart("p", "Due: Tuesday")));
+        var literal = new LiteralExtractionRequest(sources, "Due", 1);
+        var dictionary = new DictionaryExtractionRequest(sources, "deadline", 1);
+        var field = new FieldExtractionRequest(sources, "Due", 1);
+        sources.clear();
+        if (literal.sources().size() != 1 || dictionary.sources().size() != 1 || field.sources().size() != 1)
+            throw new AssertionError("Lost source parts");
+        var replacements = new HashMap<>(Map.of("Tue", "Tuesday"));
+        var rewrite = new DictionaryRewriteRequest("Tue", replacements);
+        var template = new TemplateRequest("{{Tue}}", replacements);
+        replacements.clear();
+        if (rewrite.replacements().size() != 1 || template.values().size() != 1)
+            throw new AssertionError("Lost replacement maps");
+        ChooseByCriterion choice = input -> new ChoiceResult(Optional.of(input.candidates().getFirst().id()));
+        OperationCall<CriterionChoiceRequest, ChoiceResult> typedChoice = choice;
+        if (!typedChoice.call(new CriterionChoiceRequest("condition",
+                List.of(new TextCandidate("x", "description", List.of())))).selectedId().orElseThrow().equals("x"))
+            throw new AssertionError("Typed criterion choice");
+        JudgeEvidence judge = input -> EvidenceVerdict.UNDETERMINED;
+        OperationCall<EvidenceClaim, EvidenceVerdict> typedJudge = judge;
+        if (typedJudge.call(new EvidenceClaim("material", "claim")) != EvidenceVerdict.UNDETERMINED)
+            throw new AssertionError("Typed evidence judgment");
+    }
+
     public static void main(String[] args) throws Exception {
         verifyDenseText();
+        verifyRecoveredDeclarations();
         var source = new SourceRef(Path.of("fixture.pdf").toAbsolutePath(), 2);
         var raster = new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB);
         var page = new PageImage(source, 144, raster);

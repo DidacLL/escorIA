@@ -17,6 +17,11 @@ import escoria.callable.recognition.TranscribeInput;
 import escoria.callable.recognition.TranscribeSpeech;
 import escoria.callable.recognition.Transcript;
 import escoria.callable.semantic.ChoiceResult;
+import escoria.callable.semantic.ChooseByCriterion;
+import escoria.callable.semantic.CriterionChoiceRequest;
+import escoria.callable.semantic.EvidenceClaim;
+import escoria.callable.semantic.EvidenceVerdict;
+import escoria.callable.semantic.JudgeEvidence;
 import escoria.callable.semantic.ChooseText;
 import escoria.callable.semantic.RankText;
 import escoria.callable.semantic.RankedResult;
@@ -49,6 +54,8 @@ final class Families {
             new Signature<>(RankText.class, SelectionRequest.class, RankedResult.class),
             new Signature<>(RetrieveText.class, RetrievalRequest.class, RetrievedResult.class),
             new Signature<>(ChooseText.class, SelectionRequest.class, ChoiceResult.class),
+            new Signature<>(ChooseByCriterion.class, CriterionChoiceRequest.class, ChoiceResult.class),
+            new Signature<>(JudgeEvidence.class, EvidenceClaim.class, EvidenceVerdict.class),
             new Signature<>(ExtractEvidence.class, EvidenceRequest.class, EvidenceResult.class),
             new Signature<>(SummarizeText.class, SummaryRequest.class, SummaryResult.class),
             new Signature<>(ReformulateText.class, ReformulationRequest.class, ReformulationResult.class));

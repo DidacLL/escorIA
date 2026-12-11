@@ -63,6 +63,7 @@ class FoundationCheck {
                 "escoria.callable.learning.ClassifyExamples", "escoria.callable.recognition.RecognizeImageText",
                 "escoria.callable.recognition.TranscribeSpeech", "escoria.callable.semantic.RankText",
                 "escoria.callable.semantic.RetrieveText", "escoria.callable.semantic.ChooseText",
+                "escoria.callable.semantic.ChooseByCriterion", "escoria.callable.semantic.JudgeEvidence",
                 "escoria.callable.text.ExtractEvidence", "escoria.callable.text.SummarizeText",
                 "escoria.callable.text.ReformulateText")), "Missing public family: " + families);
         expectRequestError(invalid);
