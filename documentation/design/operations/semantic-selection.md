@@ -163,6 +163,16 @@ record Judgment(boolean satisfied, Optional<TextRange> match) {}
 
 judge.text-condition: JudgeRequest → Judgment, standalone JDK Operation. Unlike similarity, evaluate an explicitly specified condition. Pattern.quote for literal containment; Java Pattern for regex; CASE_INSENSITIVE | UNICODE_CASE for ignoreCase, otherwise case sensitive. Use find() for containment, matches() for whole-input condition. No implicit normalization; return first actual match range in original UTF-16 indices, including zero-length match; false with no range when no match. Reject empty literal or invalid regex; valid empty regex and empty evidence are allowed. Java Pattern may have pathological runtime; do not claim a timeout from it. The caller chooses literal or regex semantics. Numeric threshold checks on known measures are ordinary Java, not extra Operations.
 
+**Numerical conditions:** a standalone Operation evaluates supplied observations against explicit inclusive bounds, independently of textual judgment.
+
+~~~java
+record NumericBounds(Optional<Double> minimum, Optional<Double> maximum) {}
+record NumericJudgmentRequest(Map<String, Double> observations,
+                              Map<String, NumericBounds> bounds) {}
+~~~
+
+`judge.bounds`: NumericJudgmentRequest → EvidenceVerdict. Require a nonempty bounds map, nonblank attribute names, finite observations and bounds, at least one bound per specified attribute, and minimum <= maximum when both exist. For every supplied bound, compare the observation directly. A known violation yields CONTRADICTED; if all required observations are present and satisfy their bounds, return SUPPORTED; otherwise return UNDETERMINED. Extra observations are irrelevant to that condition. The caller chooses consistent units and obtains actual attributes from ordinary Operations or other data. This supports reusable threshold checks for resource observations, eligibility and other domain conditions. It is not a natural-language interpreter, does not require a solver, and complements rather than replaces textual judgment.
+
 A regex can establish whether a passage contains “Sunday”. Both “runs on Sunday” and “does not run on Sunday” contain that word. Retrieval relevance likewise cannot settle which claim the passage supports. Keep judge.text-condition for its exact, inspectable result. For a claim expressed in prose, evaluate its relationship to the supplied evidence:
 
 ~~~java
@@ -209,6 +219,7 @@ Register concrete implementations explicitly using their own IDs. Raw rank, raw 
 | Prepared retrieval | query representation record, collection of {id,representation}, limit | Same hits shape |
 | WeightedSelectionRequest | {"candidates":[{"id":"a","attributes":{"cost":10,"quality":4}},{"id":"b","attributes":{"cost":8,"quality":5}}],"weights":{"cost":-1,"quality":3}} | {"selectedId":"b"} for choose.weighted |
 | CriterionChoiceRequest | {"criterion":"prefer the quieter machine","candidates":[{"id":"a","text":"quiet fan","aliases":[]},{"id":"b","text":"loud fan","aliases":[]}]} | {"selectedId":"a"} (illustrative intended result) |
+| NumericJudgmentRequest | {"observations":{"freeGiB":8},"bounds":{"freeGiB":{"minimum":4,"maximum":null}}} | "SUPPORTED" |
 | EvidenceClaim | {"evidence":"The office is closed on Sundays.","claim":"The office is open on Sundays."} | "CONTRADICTED" (illustrative intended result) |
 | JudgeRequest | {"evidence":"ABC-123","criterion":{"mode":"MATCHES_REGEX","expression":"[A-Z]{3}-[0-9]{3}","ignoreCase":false}} | {"satisfied":true,"match":{"startInclusive":0,"endExclusive":7}} |
 
@@ -227,6 +238,7 @@ Absent Optional selectedId/match → JSON null; aliases may be []; all fields re
 |---|---|
 | Comparison | Firefox/firefox → exact 0, edit 1, tokens 1; cat/cut → edit 2/3; a b/b c → Jaccard 1/3; composed/decomposed accent normalize equally, accents not stripped; two empty strings → edit/tokens 1. |
 | Rank/retrieve | Query firefox; a=Mozilla Firefox, b=Firefox, c=Notes, d=Firefox: rank b,d,a,c with 1,1,0.5,0; limit 2 returns b,d. Duplicate descriptions with different IDs remain distinct. A limit above the count returns all candidates. A zero limit returns no hits. With a valid query and an empty collection, rank returns {"items":[]}, raw and prepared retrieval return {"hits":[]}, and either form of choice returns {"selectedId":null}. Reject duplicate IDs even with a zero limit. Reject a null collection, a negative retrieval limit or an invalid query, including an invalid prepared query representation, independently of collection size. |
+| Numerical judgment | Inclusive endpoints, one-sided bounds, known violation with missing unrelated required observation, missing without violation, nonfinite and inverted bounds. |
 | Weighted decisions | Two attributes with signed weights; verify rank and unique best choice, tied maximum/no candidates, missing/nonfinite values, and reuse of retained weights. |
 | Rule-based choice and judgment | Named reusable criteria with required/excluded predicates, multiple signed preferences, unknown criterion, ties, conflicting support/contradiction, and edited owner rules after restart. |
 | Choice | Unique exact alias → original ID; same alias on two IDs → empty; missing name → empty. With test min 0.5/lead 0.2, firefox browser vs Firefox web browser and Notes → first (2/3 vs 0); equal scores or only zero-score item → empty. Check invalid policy rejection, same-ID duplicate aliases, failure propagation. |
