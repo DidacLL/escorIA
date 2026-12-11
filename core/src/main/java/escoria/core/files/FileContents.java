@@ -57,8 +57,11 @@ public final class FileContents {
 
     public static Path writeBytes(WriteBytesInput input, Consumer<String> effect) throws IOException {
         Path path = input.path();
-        boolean exists = checkDestination(path);
-        if (input.collision() == Collision.FAIL_IF_EXISTS && exists) throw new FileAlreadyExistsException(path.toString());
+        var entry = destinationEntry(path);
+        if (entry != null) {
+            if (input.collision() == Collision.FAIL_IF_EXISTS) throw new FileAlreadyExistsException(path.toString());
+            LocalFiles.requireRegularFile(path);
+        }
         try {
             if (input.collision() == Collision.REPLACE) {
                 Files.write(path, input.bytes(), CREATE, TRUNCATE_EXISTING, WRITE);
@@ -86,12 +89,22 @@ public final class FileContents {
     private static Path transfer(TransferFileInput input, Consumer<String> effect, boolean move) throws IOException {
         Path source = LocalFiles.requireRegularFile(input.source());
         Path destination = input.destination();
-        boolean destinationExists = checkDestination(destination);
-        if (destinationExists && Files.isSameFile(source, destination)) {
-            throw new IllegalArgumentException("Source and destination identify the same file: " + destination);
-        }
-        if (destinationExists && input.collision() == Collision.FAIL_IF_EXISTS) {
-            throw new FileAlreadyExistsException(destination.toString());
+        var entry = destinationEntry(destination);
+        if (entry != null) {
+            if (!entry.isRegularFile() && !entry.isSymbolicLink()) {
+                throw new IllegalArgumentException("Expected a file destination: " + destination);
+            }
+            try {
+                if (Files.isSameFile(source, destination)) {
+                    throw new IllegalArgumentException("Source and destination identify the same file: " + destination);
+                }
+            } catch (NoSuchFileException absentTarget) {
+                // A dangling destination link still occupies the directory entry.
+                if (!entry.isSymbolicLink()) throw absentTarget;
+            }
+            if (input.collision() == Collision.FAIL_IF_EXISTS) {
+                throw new FileAlreadyExistsException(destination.toString());
+            }
         }
         CopyOption[] options = input.collision() == Collision.REPLACE
                 ? new CopyOption[]{REPLACE_EXISTING} : new CopyOption[0];
@@ -109,17 +122,16 @@ public final class FileContents {
         return destination;
     }
 
-    private static boolean checkDestination(Path destination) throws IOException {
+    private static BasicFileAttributes destinationEntry(Path destination) throws IOException {
         Path parent = LocalFiles.requireAbsolute(destination).getParent();
         if (parent == null) throw new IllegalArgumentException("Expected a file destination with a parent: " + destination);
         if (!Files.readAttributes(parent, BasicFileAttributes.class).isDirectory()) {
             throw new IllegalArgumentException("File destination parent is not a directory: " + parent);
         }
         try {
-            LocalFiles.requireRegularFile(destination);
-            return true;
+            return LocalFiles.attributes(destination);
         } catch (NoSuchFileException absent) {
-            return false;
+            return null;
         }
     }
 }

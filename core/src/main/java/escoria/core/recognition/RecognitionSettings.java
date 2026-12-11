@@ -3,11 +3,11 @@ package escoria.core.recognition;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.sun.jna.Platform;
 import escoria.core.Settings;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -21,8 +21,6 @@ import static escoria.core.files.LocalFiles.requireAbsolute;
 final class RecognitionSettings {
     private static final JsonNodeFactory JSON = JsonNodeFactory.instance;
     private static final Set<String> INITIAL_TAGS = Set.of("en", "es", "ca");
-    private static final List<String> VOSK_DLLS =
-            List.of("libvosk.dll", "libstdc++-6.dll", "libgcc_s_seh-1.dll", "libwinpthread-1.dll");
 
     private RecognitionSettings() {}
 
@@ -83,14 +81,23 @@ final class RecognitionSettings {
             String tag = configuredTag(entry.getKey(), seen, problems);
             if (tag == null || entry.getValue().isNull()) continue;
             String name = entry.getValue().textValue();
-            if (name == null || !name.matches("[A-Za-z0-9_][A-Za-z0-9_.-]*")) {
-                problems.add("Expected a traineddata name for " + tag);
+            if (name == null || name.isBlank() || name.charAt(0) == '~' || name.indexOf('+') >= 0) {
+                problems.add("Expected a single Tesseract traineddata name for " + tag);
                 continue;
             }
             if (directory != null) {
-                Path file = directory.resolve(name + ".traineddata");
-                if (readableFile(file)) languages.put(tag, name);
-                else problems.add("Tesseract model is unavailable for " + tag + ": " + file);
+                try {
+                    Path relative = Path.of(name + ".traineddata");
+                    if (relative.getRoot() != null) {
+                        problems.add("Tesseract expects a traineddata name relative to its directory for " + tag);
+                    } else {
+                        Path file = directory.resolve(relative);
+                        if (readableFile(file)) languages.put(tag, name);
+                        else problems.add("Tesseract model is unavailable for " + tag + ": " + file);
+                    }
+                } catch (InvalidPathException invalid) {
+                    problems.add("Invalid Tesseract traineddata name for " + tag + ": " + name);
+                }
             }
         }
         return new Settings.Assessment(effective, problems);
@@ -132,17 +139,7 @@ final class RecognitionSettings {
     }
 
     static String nativeLibraryProblem(Path library) {
-        if (!readableFile(library)) return "Vosk native library is unavailable: " + library;
-        if (Platform.isWindows()) {
-            if (!"x86-64".equals(Platform.ARCH) || !library.getFileName().toString().equalsIgnoreCase("libvosk.dll")) {
-                return "Windows Vosk requires the x64 libvosk.dll from the selected distribution";
-            }
-            for (String file : VOSK_DLLS) {
-                Path dependency = library.resolveSibling(file);
-                if (!readableFile(dependency)) return "Vosk Windows native payload is incomplete: " + dependency;
-            }
-        }
-        return null;
+        return readableFile(library) ? null : "Vosk native library is unavailable: " + library;
     }
 
     static boolean voskModelExists(Path directory) {

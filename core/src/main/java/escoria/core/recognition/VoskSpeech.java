@@ -101,7 +101,6 @@ public final class VoskSpeech extends Operation<TranscribeInput, Transcript> imp
                                      AudioInputStream pcm, Path recording) throws IOException {
         double durationSeconds = wave.frames / (double) wave.sourceRate;
         long frames = wave.expectedDecodedFrames();
-        long maximumFrames = wave.sourceRate == WaveRecording.RATE ? frames : frames + 1;
         var transcript = new Utterances();
         byte[] buffer = new byte[8_000];
         long received = 0;
@@ -111,12 +110,11 @@ public final class VoskSpeech extends Operation<TranscribeInput, Transcript> imp
             long chunkFrames = length / WaveRecording.FRAME_BYTES;
             int usable = (int) Math.min(chunkFrames, Math.max(0, frames - received)) * WaveRecording.FRAME_BYTES;
             received += chunkFrames;
-            if (received > maximumFrames) throw new IOException("WAVE conversion exceeded the recording duration");
             if (usable == 0) continue;
             int status = api.vosk_recognizer_accept_waveform(recognizer, buffer, usable);
             if (status == 1) {
                 transcript.append(api.vosk_recognizer_result(recognizer),
-                        Math.min(received / (double) WaveRecording.RATE, durationSeconds));
+                        Math.min(Math.min(received, frames) / (double) WaveRecording.RATE, durationSeconds));
             } else if (status != 0) {
                 throw new IOException("Vosk waveform decoding failed with status " + status);
             }

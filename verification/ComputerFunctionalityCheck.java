@@ -5,6 +5,10 @@ import com.sun.net.httpserver.HttpServer;
 import escoria.dashboard.CoreClient;
 
 import javax.imageio.ImageIO;
+import javax.sound.sampled.AudioFileFormat;
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioInputStream;
+import javax.sound.sampled.AudioSystem;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -21,7 +25,9 @@ import javax.swing.SwingUtilities;
 import java.awt.Color;
 import java.awt.GraphicsEnvironment;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.file.FileSystemException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -134,6 +140,7 @@ class ComputerFunctionalityCheck {
                     .put("collision", "REPLACE"));
             verifyLargeBytes(client);
             verifyReadablePdf(client);
+            verifyFileEntries(client, fixture);
             success(client, "files.move", path("source", fixture).put("destination", moved.toString())
                     .put("collision", "FAIL_IF_EXISTS"));
             require(Files.notExists(fixture) && Files.exists(moved), "Move did not move the actual file");
@@ -267,6 +274,26 @@ class ComputerFunctionalityCheck {
         }
     }
 
+    private void verifyFileEntries(CoreClient client, Path source) throws Exception {
+        Path missing = data.resolve("missing-target.txt");
+        Path link = data.resolve("destination-link");
+        try {
+            Files.createSymbolicLink(link, missing);
+        } catch (FileSystemException | UnsupportedOperationException unavailable) {
+            System.out.println("Skipped symbolic-link entry checks: " + unavailable.getMessage());
+            return;
+        }
+        var write = path("path", link).put("collision", "REPLACE").put("charset", "UTF-8").put("text", "replacement");
+        failure(client, "files.write-text", write);
+        require(Files.isSymbolicLink(link) && Files.notExists(missing), "Write followed a dangling destination link");
+        var copy = path("source", source).put("destination", link.toString()).put("collision", "FAIL_IF_EXISTS");
+        failure(client, "files.copy", copy);
+        require(Files.isSymbolicLink(link), "Collision changed the destination entry");
+        success(client, "files.copy", copy.put("collision", "REPLACE"));
+        require(!Files.isSymbolicLink(link) && Files.mismatch(source, link) == -1 && Files.notExists(missing),
+                "Copy did not replace the entry with the source bytes");
+    }
+
     private void verifyLargeBytes(CoreClient client) throws Exception {
         byte[] content = new byte[16_000_000];
         new java.util.Random(86).nextBytes(content);
@@ -281,8 +308,23 @@ class ComputerFunctionalityCheck {
     }
 
     private void configureRecognition(Path resources, Path vosk) throws IOException {
-        var ocr = path("traineddataDirectory", resources.resolve("tessdata"));
-        var speech = path("nativeLibrary", vosk);
+        Path traineddata = Files.createDirectories(data.resolve("tessdata"));
+        Path alternate = Files.createDirectories(traineddata.resolve("alternate models")).resolve("English print.traineddata");
+        Files.copy(resources.resolve("tessdata/eng.traineddata"), alternate);
+        for (String name : List.of("spa.traineddata", "cat.traineddata")) {
+            Files.copy(resources.resolve("tessdata").resolve(name), traineddata.resolve(name));
+        }
+        var ocr = path("traineddataDirectory", traineddata);
+        ocr.putObject("languages").put("en", "alternate models/English print").put("es", "spa").put("ca", "cat");
+
+        Path nativeDirectory = Files.createDirectories(data.resolve("vosk-native"));
+        try (var files = Files.newDirectoryStream(vosk.getParent(), "*.dll")) {
+            for (Path file : files) {
+                if (!file.equals(vosk)) Files.copy(file, nativeDirectory.resolve(file.getFileName()));
+            }
+        }
+        Path alternateLibrary = Files.copy(vosk, nativeDirectory.resolve("owner-vosk.dll"));
+        var speech = path("nativeLibrary", alternateLibrary);
         speech.putObject("models")
                 .put("en", resources.resolve("vosk-model-small-en-us-0.15").toString())
                 .put("es", resources.resolve("vosk-model-small-es-0.42").toString())
@@ -321,7 +363,20 @@ class ComputerFunctionalityCheck {
         }
     }
 
-    private static void verifyRecognition(CoreClient client, Path resources, Path pdf) throws Exception {
+    private void verifyRecognition(CoreClient client, Path resources, Path pdf) throws Exception {
+        for (var format : List.of(new AudioFormat(16_000, 16, 2, true, false),
+                new AudioFormat(22_050, 16, 1, true, false), new AudioFormat(48_000, 8, 1, false, false))) {
+            int frames = ((int) format.getFrameRate() / 4 + 19) * 2;
+            byte[] silence = new byte[frames * format.getFrameSize()];
+            if (format.getSampleSizeInBits() == 8) java.util.Arrays.fill(silence, (byte) 128);
+            var file = data.resolve("silence-" + (int) format.getSampleRate() + ".wav");
+            try (var stream = new AudioInputStream(new ByteArrayInputStream(silence), format, frames)) {
+                AudioSystem.write(stream, AudioFileFormat.Type.WAVE, file.toFile());
+            }
+            var transcript = success(client, "recognition.speech.vosk", path("recording", file).put("languageTag", "en"));
+            require(transcript.path("text").asText().isEmpty() && transcript.path("words").isEmpty(),
+                    "Silence returned speech for " + format);
+        }
         var part = success(client, "documents.text",
                 path("path", pdf).put("format", "PDF").putNull("charset")).path("parts").get(0);
         require(part.path("source").path("pageNumber").asInt() == 1
@@ -518,7 +573,12 @@ class ComputerFunctionalityCheck {
                             }
                             case "encoding" -> System.out.write(new byte[]{(byte) 0xc3, 0x28});
                             case "sleep" -> Thread.sleep(6500);
-                            case "marker" -> Files.writeString(Path.of(args[1]), args[2]);
+                            case "marker" -> {
+                                Path destination = Path.of(args[1]);
+                                Path draft = Files.createTempFile(destination.getParent(), "marker-", ".tmp");
+                                Files.writeString(draft, args[2]);
+                                Files.move(draft, destination);
+                            }
                             case "descendant" -> new ProcessBuilder(ProcessHandle.current().info().command().orElseThrow(),
                                 "-cp", System.getProperty("java.class.path"), "ProgramFixture", "sleep").inheritIO().start();
                             default -> throw new IllegalArgumentException(args[0]);

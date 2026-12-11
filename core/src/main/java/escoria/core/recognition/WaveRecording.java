@@ -19,20 +19,15 @@ final class WaveRecording {
     private static final AudioFormat TARGET = new AudioFormat(RATE, 16, 1, true, false);
 
     private final CountingSource source;
-    final int sourceRate;
+    final long sourceRate;
     final long frames;
 
     WaveRecording(Path recording, AudioInputStream input) throws IOException {
         var format = input.getFormat();
-        sourceRate = (int) format.getSampleRate();
-        int channels = format.getChannels();
-        boolean canonical = sourceRate == RATE && channels == 1;
-        boolean convertible = (sourceRate == 44_100 || sourceRate == 48_000) && (channels == 1 || channels == 2);
-        if (!AudioFormat.Encoding.PCM_SIGNED.equals(format.getEncoding()) || format.isBigEndian()
-                || format.getSampleSizeInBits() != 16 || (!canonical && !convertible)
-                || format.getSampleRate() != sourceRate || format.getFrameRate() != sourceRate
-                || format.getFrameSize() != FRAME_BYTES * channels) {
-            throw new IOException("Unsupported WAVE format (expected 16-bit PCM): " + format);
+        sourceRate = (long) format.getSampleRate();
+        if (sourceRate <= 0 || format.getSampleRate() != sourceRate
+                || format.getFrameRate() != sourceRate || format.getFrameSize() <= 0) {
+            throw new IOException("Invalid WAVE sample or frame format: " + format);
         }
 
         long dataBytes = dataLength(recording);
@@ -44,7 +39,7 @@ final class WaveRecording {
     }
 
     AudioInputStream pcm() throws IOException {
-        if (sourceRate == RATE) return source;
+        if (TARGET.matches(source.getFormat())) return source;
         if (!AudioSystem.isConversionSupported(TARGET, source.getFormat())) {
             throw new IOException("Java Sound cannot convert WAVE from " + source.getFormat() + " to " + TARGET);
         }
