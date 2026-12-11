@@ -9,18 +9,14 @@ import escoria.callable.computer.OwnerChoiceRequest;
 import escoria.callable.computer.OwnerQuestion;
 import escoria.callable.files.FileInfo;
 import escoria.core.files.FileProperties;
-import escoria.core.semantic.DebertaEntailment;
-import escoria.core.semantic.E5Encoder;
-import escoria.core.text.LocalLlama;
 
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-final class Operations implements OperationLookup, AutoCloseable {
+final class Operations implements OperationLookup {
     record Entry<I, O>(String id, String name, String description, Class<I> inputType,
                        Class<O> outputType, Operation<I, O> operation, String unavailableReason) {
         Entry(String id, String name, String description, Class<I> inputType,
@@ -40,9 +36,6 @@ final class Operations implements OperationLookup, AutoCloseable {
     private final Map<String, Entry<?, ?>> byId = new LinkedHashMap<>();
     private final Map<Operation<?, ?>, Entry<?, ?>> byInstance = new IdentityHashMap<>();
     private final Settings settings;
-    private final E5Encoder encoder;
-    private final DebertaEntailment entailment;
-    private final LocalLlama llama;
 
     Operations(RuntimeBindings bindings, Settings settings, OwnerInteractions interactions) {
         this.settings = settings;
@@ -54,13 +47,6 @@ final class Operations implements OperationLookup, AutoCloseable {
         register(new Entry<>("owner.choose", "Ask the owner to choose",
                 "Ask the owner to select one of the supplied alternatives.",
                 OwnerChoiceRequest.class, OwnerChoice.class, new OwnerChoose(bindings)));
-        LexicalOperations.register(this, bindings, settings);
-        LearningOperations.register(this, bindings, settings);
-        var e5 = E5Operations.register(this, bindings, settings);
-        encoder = e5.encoder();
-        entailment = EvidenceJudgmentOperations.register(this, bindings, settings);
-        TextOperations.register(this, bindings, settings, e5);
-        llama = LocalLanguageOperations.register(this, bindings, settings);
     }
 
     @FunctionalInterface
@@ -160,12 +146,5 @@ final class Operations implements OperationLookup, AutoCloseable {
     @Override
     public <F extends OperationCall<?, ?>> F preferred(Class<F> contract) {
         return contract.cast(select(contract, null).operation());
-    }
-
-    @Override
-    public void close() throws IOException {
-        try (encoder; entailment; llama) {
-            // Close local model resources even if one of them fails.
-        }
     }
 }

@@ -21,6 +21,7 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
     private final ExecutionTrace trace;
     private final OwnerInteractions interactions;
     private final Operations operations;
+    private final ComputationalOperations computations;
     private final RoutineStore routines;
 
     CoreRuntime(Path applicationData, Consumer<ObjectNode> events) throws IOException {
@@ -29,6 +30,7 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
         trace = new ExecutionTrace(new ExecutionLog(directory), events);
         interactions = new OwnerInteractions(trace);
         operations = new Operations(this, settings, interactions);
+        computations = new ComputationalOperations(operations, this, settings);
         try {
             routines = new RoutineStore(directory, this);
             try {
@@ -44,7 +46,7 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
         } catch (IOException | RuntimeException | Error failure) {
             trace.close();
             try {
-                operations.close();
+                computations.close();
             } catch (IOException closeFailure) {
                 failure.addSuppressed(closeFailure);
             }
@@ -141,7 +143,7 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
 
     @Override
     public void close() throws IOException {
-        try (operations; routines) {
+        try (computations; routines) {
             trace.close();
         }
     }
