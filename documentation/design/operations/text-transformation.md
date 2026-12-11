@@ -141,7 +141,7 @@ A source-preserving alternative uses the same evidence result to build a narrowe
 
 ## 8. Verification
 
-These are concrete acceptance cases for implementation, not executed tests.
+Verify selected implementation contracts through their actual callable paths. Evaluate any research method against the purpose and usefulness of the resulting material.
 
 | Area | Cases and checks |
 |---|---|
@@ -149,9 +149,8 @@ These are concrete acceptance cases for implementation, not executed tests.
 | Source integrity | Duplicate IDs/null/malformed Unicode rejected; source excerpt equality and non-splitting surrogate boundaries for every returned span. Retain a span with the original text; verify its offsets against that text, and extract again from edited text. |
 | Extractive summary | Focus Cost example §6; no matching term returns empty; general focus selects higher corpus-frequency sentence, ties by position; repeated normalized sentence appears once; verify ordering and exact maxChars accounting including separator; cap smaller than any candidate yields empty. Exercise English, Spanish and Catalan segmentation/accents and multiline whitespace; inspect offsets against original. |
 | Line formatter | Empty/blank input -> empty; CRLF and blank lines stripped; "a\n\nb" -> "- a\n- b", "1. a\n2. b" or "a b" by mode; preserve numbers, names and accents; unknown enum fails conversion. |
-| Semantic evidence | Use passages from study notes, messages, file descriptions and structured-looking prose, including paraphrases, multiple sources, distractors, absent answers and multilingual cases. For passage selection assess relevant complete passages; for a precise-span method assess the actual answer span (e.g. Tuesday in a postponed-delivery message). Compare against literal/regex where applicable. Always verify original source membership, offsets, order and cap; correctly grounded but irrelevant passages count as quality errors, not validator successes. |
-| Semantic summary/rewrite | Use short and longer notes, document descriptions, correspondence and instructions in English, Spanish and Catalan, with general and focused summaries and different legitimate rewrite purposes. Include dates, quantities, names, negation, uncertainty and competing facts. E.g. "Do not ship 12 units before Tuesday; Anna may confirm." must not assert shipment, change quantity or drop uncertainty in an appropriate rewrite. Compare useful retained information, omissions and unsupported additions, length, actual latency/memory and failures; compare same-model modes when relevant. Exercise empty input, actual context and output limits; do not judge quality from output validity. |
-| Integration | Direct JSON and nested Java calls yield same contract values; switch summary implementation without changing caller, inspect actual source text/results and separate failures; missing optional model leaves deterministic Operations usable; retain/reload evidence with its source text in separate executions. |
+| Wording edits | Exercise out-of-order disjoint edits, insertion, deletion and replacements beside supplementary Unicode characters. Check the original untouched text and report invalid boundaries and overlap. |
+| Owner reformulation | Use an authored Routine to apply retained wording to supplied material. Preserve untouched details, reflect later changes to the retained file and return absence when the Routine has no applicable wording. || Integration | Direct JSON and nested Java calls yield same contract values; switch summary implementation without changing caller, inspect actual source text/results and separate failures; missing optional model leaves deterministic Operations usable; retain/reload evidence with its source text in separate executions. |
 
 The historical CPU proof is negative semantic evidence. Verify the replacement technique on representative source material and original expected meaning. Do not require generated JSON or tests of an abandoned adapter for a technique that does not use it.
 
