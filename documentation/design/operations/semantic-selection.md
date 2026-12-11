@@ -56,6 +56,7 @@ record SparseText(List<String> terms) {}
 A dense representation can independently contribute a reusable encoding. Each producer and consumer needs to agree on the encoding, including the actual weights, tokenizer, role and pooling where applicable. When prepared values are reused after changing resources, the inputs must carry enough information to distinguish incompatible encodings. Equality of length, norm and role alone is insufficient. Verify refusal to score mismatched inputs and parity with scoring the same representations while an encoder is available. The reusable data and its source association belong to the caller. A future selection can carry the necessary encoding identity in its own representation.
 
 The [Windows E5 proof](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md) and [retired K measurements](https://github.com/DidacLL/escorIA/blob/4177e6a9ee3dc7c57e3387435792d21028f3e26d/.agents/orchestrator/stage1-computational-functionality/VERIFICATION.md) describe particular encoders, vocabularies, dimensions, limits and scores. The earlier E5-specific public declarations are preserved for reference. A dense built-in remains open pending evidence of useful retrieval and compatible reuse. Establish the producer's actual resource contract before selecting its dimensions, execution settings or packaging.
+
 ## Retrieve and rank
 
 | ID | Family | Calculation |
@@ -73,6 +74,7 @@ record SparseRetrievalRequest(SparseText query,
 ~~~
 
 `retrieve.prepared.lexical` takes a SparseRetrievalRequest, validates token sets and original candidate IDs and returns the same scores and stable ordering as raw lexical retrieval with the corresponding text. A caller can retain ordinary rows containing an ID, representation and source information. The caller chooses passage boundaries, maps hits back to the material and can reprepare only the changed passages.
+
 ## Choose
 
 Referent choosers implement ChooseText. The result is one original candidate ID or Optional.empty().
@@ -87,6 +89,7 @@ For the initial ranked lexical choice, the owner supplies a minimum in (0,1] and
 A Routine can compose acquisition, extraction, judgment and choice. It can filter by known conditions and compare supplied quantities or other values with ordinary Java. Keep the original identity alongside each item and preserve the caller's meaning of equality, missing information and ties. This contributes the ability to make an exact decision on known data without introducing a public callable for each kind of ordering.
 
 When the criterion is expressed in prose, `CriterionChoiceRequest` and `ChoiceResult` preserve the requested condition and the original alternatives. A method for this input must demonstrate how it applies the condition or relative preference and returns a justified original ID or an unresolved outcome. The standalone built-in remains open. Any composition that uses judgment must identify which aspects the evidence can establish and what unresolved evidence means. A relevance score, a specific classifier's verdict and an exact comparison are independently useful inputs to a decision.
+
 ## Judge evidence against a criterion
 
 ~~~java
@@ -110,6 +113,7 @@ enum EvidenceVerdict { SUPPORTED, CONTRADICTED, UNDETERMINED }
 **Evidence judgment** accepts `EvidenceClaim` and returns `EvidenceVerdict`. Require supplied evidence and a nonblank declarative claim. SUPPORTED means the material supports the claim, CONTRADICTED means it supports the opposite, and UNDETERMINED covers missing, inconclusive or conflicting evidence. Blank evidence yields UNDETERMINED. The judgment concerns the supplied material. Known literal, regex, numeric and other exact conditions can be evaluated directly.
 
 A specialized judge may interpret statements in context using this existing result contract. Selection remains open. Compare judgment against the supplied material on support, contrary statements and insufficient or conflicting evidence. Evaluate recognition of factual relationships and actual limits separately from the format of a returned verdict. The [retired NLI and criterion trials](https://github.com/DidacLL/escorIA/blob/4177e6a9ee3dc7c57e3387435792d21028f3e26d/.agents/orchestrator/stage1-computational-functionality/VERIFICATION.md) preserve observed errors, unresolved cases and artifact details.
+
 ## Registration, direct invocation and observation
 
 Register concrete implementations explicitly using their own IDs. Raw rank, raw retrieve and referent choice use families. Built-in chooser can compose observed rank calls; other implementations can use ordinary shared helpers. No new callable infrastructure. All records have JSON-compatible explicit representations under the application design; nested callers use actual Java values. Examples:
