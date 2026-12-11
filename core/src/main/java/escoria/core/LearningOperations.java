@@ -20,6 +20,8 @@ import escoria.callable.learning.Observations;
 import escoria.callable.learning.UpdateMeanRequest;
 import escoria.callable.learning.WeightedMatch;
 import escoria.callable.learning.WeightedMatchRequest;
+import escoria.callable.semantic.ChoiceResult;
+import escoria.callable.semantic.NumericChoiceRequest;
 import escoria.core.learning.Allocation;
 import escoria.core.learning.Classifiers;
 import escoria.core.learning.Estimates;
@@ -62,6 +64,9 @@ final class LearningOperations {
                 ClassifyNbRequest.class, Classification.class,
                 input -> Classifiers.predict(input, minimumLogLead(settings)));
 
+        operations.register(bindings, "choose.quantity.extreme", "Choose by measured quantity",
+                "Resolve the unique minimum or maximum among comparable supplied quantities.",
+                NumericChoiceRequest.class, ChoiceResult.class, Estimates::extreme);
         operations.register(bindings, "estimate.mean", "Sample mean", "Compute the arithmetic mean of the sample.",
                 Observations.class, Estimate.class, Estimates::mean);
         operations.register(bindings, "estimate.median", "Sample median", "Compute the median of the sample.",

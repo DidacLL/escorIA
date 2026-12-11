@@ -52,6 +52,7 @@ final class TextOperations {
         operations.register(bindings, "text.reformulate.lines", "Format lines",
                 "Present nonblank lines as bullets, a numbered list, or a paragraph.",
                 LineFormatRequest.class, ReformulationResult.class, ExtractiveText::format);
+        LocalTextReformulation.register(operations, bindings, settings);
 
         Double passagesMinimum = minimum(settings, PASSAGES, "e5-passages.json");
         Double focusedMinimum = minimum(settings, FOCUSED, "e5-focused-summary.json");

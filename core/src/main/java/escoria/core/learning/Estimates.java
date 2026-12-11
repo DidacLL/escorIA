@@ -4,10 +4,13 @@ import escoria.callable.learning.Estimate;
 import escoria.callable.learning.MeanState;
 import escoria.callable.learning.Observations;
 import escoria.callable.learning.UpdateMeanRequest;
+import escoria.callable.semantic.ChoiceResult;
+import escoria.callable.semantic.NumericChoiceRequest;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Optional;
 
 public final class Estimates {
@@ -27,6 +30,24 @@ public final class Estimates {
         BigDecimal value = values.get(middle);
         if (values.size() % 2 == 0) value = value.add(values.get(middle - 1)).divide(BigDecimal.TWO);
         return new Estimate(Optional.of(value.round(PRECISION)), values.size());
+    }
+
+    public static ChoiceResult extreme(NumericChoiceRequest input) {
+        Comparator<BigDecimal> order = BigDecimal::compareTo;
+        if (input.direction() == NumericChoiceRequest.Direction.MAXIMUM) order = order.reversed();
+        BigDecimal best = null;
+        String selected = null;
+        for (var entry : input.quantities().entrySet()) {
+            BigDecimal quantity = entry.getValue();
+            int comparison = best == null ? -1 : order.compare(quantity, best);
+            if (comparison < 0) {
+                best = quantity;
+                selected = entry.getKey();
+            } else if (comparison == 0) {
+                selected = null;
+            }
+        }
+        return new ChoiceResult(Optional.ofNullable(selected));
     }
 
     public static MeanState update(UpdateMeanRequest input) {

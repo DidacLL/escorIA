@@ -19,21 +19,27 @@ class ComputationalFunctionalityCheck {
     private static final String CHOOSE_FAMILY = "escoria.callable.semantic.ChooseText";
     private static final long TIMEOUT_SECONDS = 30;
 
-    private final String coreClasspath;
+    private static final String REFORMULATION_FAMILY = "escoria.callable.text.ReformulateText";
+    private static final String LOCAL_REWRITE = "text.reformulate.local-text";
+
+    private final String coreLocation;
+    private final boolean packaged;
     private final Path data;
     private Process core;
 
-    private ComputationalFunctionalityCheck(String coreClasspath, Path data) {
-        this.coreClasspath = coreClasspath;
+    private ComputationalFunctionalityCheck(String coreLocation, boolean packaged, Path data) {
+        this.coreLocation = coreLocation;
+        this.packaged = packaged;
         this.data = data;
     }
 
     public static void main(String[] args) throws Exception {
         Path data = Files.createTempDirectory("escoria-computation-check-");
-        var check = new ComputationalFunctionalityCheck(args[0], data);
+        var check = new ComputationalFunctionalityCheck(args[0], args[1].equals("--core-launcher"), data);
         try {
             check.verify();
-            if (args.length == 3) check.verifyModels(Path.of(args[1]), Path.of(args[2]));
+            if (args.length >= 4 && !args[2].equals("-")) check.verifyModels(Path.of(args[2]), Path.of(args[3]));
+            if (args.length == 6) check.verifyLocalRewrite(Path.of(args[4]), Path.of(args[5]));
         } finally {
             if (check.core != null && check.core.isAlive()) {
                 check.core.destroyForcibly().waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS);
@@ -47,6 +53,7 @@ class ComputationalFunctionalityCheck {
 
     private void verify() throws Exception {
         String routine;
+        String retainedWording;
         String preparedMeanExecution;
         String lexicalExecution;
         JsonNode lexicalResult;
@@ -55,7 +62,8 @@ class ComputationalFunctionalityCheck {
                 """);
 
         try (var client = start()) {
-            require(!available(client, "represent.e5") && !available(client, "judge.evidence.nli"),
+            require(!available(client, "represent.e5") && !available(client, "judge.evidence.nli")
+                            && !available(client, "choose.criterion.evidence") && !available(client, LOCAL_REWRITE),
                     "A model-dependent computation was exposed with no configured resource");
             require(!available(client, "choose.ranked.lexical"), "Ranked choice enabled without owner policy");
             var policy = JSON.createObjectNode().put("minimum", 0.5).put("lead", 0.2);
@@ -85,6 +93,8 @@ class ComputationalFunctionalityCheck {
                     "Prepared sum lost precision: " + mean);
 
             verifyStructural(client);
+            verifyNumericChoice(client);
+            retainedWording = saveRetainedWordingRoutine(client);
             var edits = result(returned(client, target("text.line-edits.myers", versions))).path("edits");
             require(edits.size() == 1 && edits.get(0).equals(JSON.readTree("""
                     {"before":{"startInclusive":1,"endExclusive":2},"after":{"startInclusive":1,"endExclusive":3}}
@@ -128,6 +138,7 @@ class ComputationalFunctionalityCheck {
             var mixed = returned(client, target(routine, versions));
             assertEstimate(result(mixed), 2, "7");
             verifyNested(mixed, "text.line-edits.myers", "estimate.mean");
+            verifyRetainedWording(client, retainedWording);
             stop(client);
         }
     }
@@ -143,6 +154,7 @@ class ComputationalFunctionalityCheck {
         try (var client = start()) {
             require(available(client, "represent.e5"), "Configured E5 is unavailable");
             require(available(client, "judge.evidence.nli"), "Configured NLI is unavailable");
+            verifyEvidencedChoice(client);
 
             var rows = List.of(
                     new LanguageFixture("en", "Where can visitors park their bikes?",
@@ -267,6 +279,111 @@ class ComputationalFunctionalityCheck {
                     "Retained E5 vectors were unusable after disabling the encoder");
             stop(client);
         }
+    }
+
+    private static void verifyNumericChoice(CoreClient client) throws Exception {
+        var request = JSON.createObjectNode().put("direction", "MINIMUM");
+        var quantities = request.putObject("quantities").put("item/α", "-9007199254740993.00001")
+                .put("item/β", "-9007199254740993.00002").put("item/γ", "15.1");
+        assertChoice(client, "choose.quantity.extreme", request, "item/β");
+        assertChoice(client, "choose.quantity.extreme", request.put("direction", "MAXIMUM"), "item/γ");
+        quantities.put("same quantity", "15.100");
+        assertChoice(client, "choose.quantity.extreme", request, null);
+        quantities.removeAll();
+        assertChoice(client, "choose.quantity.extreme", request, null);
+    }
+
+    private String saveRetainedWordingRoutine(CoreClient client) throws Exception {
+        var params = JSON.createObjectNode().put("displayName", "Use retained wording");
+        params.putObject("declaration").put("family", REFORMULATION_FAMILY);
+        String ownerPath = JSON.writeValueAsString(data.resolve("owner-wording.tsv").toString());
+        params.put("body", """
+                for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of(%s))) {
+                    String[] entry = line.split("\\t", 4);
+                    if (entry[0].equals(input.languageTag()) && entry[1].equals(input.purpose())
+                            && entry[2].equals(input.text()) && entry[3].length() <= input.maxChars()) {
+                        return new ReformulationResult(entry[3]);
+                    }
+                }
+                return new ReformulationResult("");
+                """.formatted(ownerPath));
+        return request(client, "routine.save", params).path("routineId").asText();
+    }
+
+    private void verifyRetainedWording(CoreClient client, String routine) throws Exception {
+        var file = data.resolve("owner-wording.tsv");
+        var input = rewriteInput("ca", "avís breu", "La biblioteca obre a les 9.", 75);
+        for (String wording : List.of("Biblioteca: obertura a les 9.", "Obertura de la biblioteca a les 9.")) {
+            Files.writeString(file, "ca\tavís breu\tLa biblioteca obre a les 9.\t" + wording + "\n");
+            var observed = result(returned(client, family(REFORMULATION_FAMILY, routine, input)));
+            require(observed.path("text").asText().equals(wording), "Owner wording did not follow the retained file");
+        }
+        var absent = result(returned(client, family(REFORMULATION_FAMILY, routine,
+                input.put("purpose", "avís per correu"))));
+        require(absent.path("text").asText().isEmpty(), "Routine invented wording for an absent retained entry");
+    }
+
+    private static void verifyEvidencedChoice(CoreClient client) throws Exception {
+        String operation = "choose.criterion.evidence";
+        var choice = JSON.createObjectNode().put("criterion", "The printer can print.");
+        var candidates = choice.putArray("candidates");
+        candidates.addObject().put("id", "available/à").put("text", "The printer is working and can print normal copies.")
+                .putArray("aliases");
+        candidates.addObject().put("id", "unavailable/β").put("text", "The printer is out of toner and cannot print.")
+                .putArray("aliases");
+
+        var inspection = assertChoice(client, operation, choice, "available/à");
+        verifyNested(inspection, "judge.evidence.nli", "judge.evidence.nli");
+
+        candidates.addObject().put("id", "unknown").put("text", "").putArray("aliases");
+        assertChoice(client, operation, choice, null);
+        candidates.remove(2);
+        candidates.addObject().put("id", "also available").put("text", "The printer is printing documents normally.")
+                .putArray("aliases");
+        assertChoice(client, operation, choice, null);
+
+        var second = JSON.createObjectNode().put("criterion", "El servei circula els dissabtes.");
+        second.putArray("candidates").addObject().put("id", "no service")
+                .put("text", "El servei no circula els dissabtes.").putArray("aliases");
+        assertChoice(client, operation, second, null);
+    }
+
+    private static JsonNode assertChoice(CoreClient client, String operation, ObjectNode input, String expected)
+            throws Exception {
+        var inspection = returned(client, target(operation, input));
+        var selected = result(inspection).path("selectedId");
+        require(expected == null ? selected.isNull() : expected.equals(selected.asText()),
+                "Unexpected choice from " + operation + ": " + selected);
+        return inspection;
+    }
+
+    private void verifyLocalRewrite(Path executable, Path model) throws Exception {
+        retain("reformulation-local-text.json", JSON.createObjectNode().put("executablePath", executable.toString())
+                .put("modelPath", model.toString()).put("threads", 4).put("contextTokens", 1024));
+        try (var client = start()) {
+            require(available(client, LOCAL_REWRITE), "Configured local wording method is unavailable");
+            verifyRewrite(client, "en", "Make the instructions suitable for a polite email.",
+                    "The keys must reach Mira by Friday. Do not copy the master key.", "Mira", "Friday", "master key");
+            verifyRewrite(client, "es", "Redacta el aviso en una sola frase.",
+                    "El aula 23 abre a las 9. La entrada norte está cerrada.", "23", "9", "norte");
+            verifyRewrite(client, "ca", "Redacta un avís breu en català.",
+                    "La reunió passa a dijous a les 10. La sala A3 no està disponible.", "dijous", "10", "A3");
+            stop(client);
+        }
+    }
+
+    private static void verifyRewrite(CoreClient client, String language, String purpose, String source,
+                                      String... markers) throws Exception {
+        var input = rewriteInput(language, purpose, source, 155);
+        var text = result(returned(client, family(REFORMULATION_FAMILY, LOCAL_REWRITE, input))).path("text").asText();
+        require(!text.isBlank() && text.length() <= 155, "Missing or overlength final wording: " + text);
+        for (String marker : markers) require(text.contains(marker), "Reformulation lost " + marker + ": " + text);
+        System.out.println("Reformulation " + language + ": " + text);
+    }
+
+    private static ObjectNode rewriteInput(String language, String purpose, String text, int maxChars) {
+        return JSON.createObjectNode().put("languageTag", language).put("purpose", purpose)
+                .put("text", text).put("maxChars", maxChars);
     }
 
     private static void verifyDeterministicText(CoreClient client) throws Exception {
@@ -473,8 +590,10 @@ class ComputationalFunctionalityCheck {
 
     private CoreClient start() throws Exception {
         String java = ProcessHandle.current().info().command().orElseThrow();
-        core = new ProcessBuilder(java, "--enable-native-access=ALL-UNNAMED", "-cp", coreClasspath,
-                "escoria.core.CoreMain", "--data-dir", data.toString()).inheritIO().start();
+        var command = packaged ? List.of(coreLocation, "--data-dir", data.toString())
+                : List.of(java, "--enable-native-access=ALL-UNNAMED", "-cp", coreLocation,
+                           "escoria.core.CoreMain", "--data-dir", data.toString());
+        core = new ProcessBuilder(command).inheritIO().start();
         long deadline = deadline();
         while (System.nanoTime() < deadline) {
             require(core.isAlive(), "Core stopped before connection: " + core);

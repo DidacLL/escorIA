@@ -35,7 +35,6 @@ public final class DebertaEntailment implements AutoCloseable {
     private static final Set<String> INPUTS = Set.of("input_ids", "attention_mask");
     private static final String LOGITS = "logits";
     private static final int CLASS_COUNT = 3;
-    private static final int MAX_TOKENS = 512;
 
     private final Path directory;
     private final int threads;
@@ -91,8 +90,9 @@ public final class DebertaEntailment implements AutoCloseable {
         var encoding = model.tokenizer().encode(premise, hypothesis, true, false);
         long[] ids = encoding.getIds();
         long[] mask = encoding.getAttentionMask();
-        if (ids.length > MAX_TOKENS || encoding.exceedMaxLength()) {
-            throw new IllegalArgumentException("Evidence and claim exceed the 512-token pair limit");
+        if (ids.length > model.positionLimit()) {
+            throw new IllegalArgumentException("Evidence and claim need " + ids.length
+                    + " tokens. This model supports " + model.positionLimit() + " positions.");
         }
         if (ids.length == 0 || ids.length != mask.length) throw new IOException("Invalid mDeBERTa tokenizer output");
         try (var input = OnnxTensor.createTensor(model.environment(), new long[][]{ids});
@@ -119,9 +119,9 @@ public final class DebertaEntailment implements AutoCloseable {
     }
 
     private Model openModel() throws IOException, OrtException {
-        EvidenceVerdict[] labels = labelOrder(directory.resolve("config.json"));
+        var configuration = readConfiguration(directory.resolve("config.json"));
         var tokenizer = HuggingFaceTokenizer.builder().optTokenizerPath(directory.resolve("tokenizer.json"))
-                .optTruncation(false).optPadding(false).build();
+                .optTruncation(false).optPadding(false).optMaxLength(configuration.positionLimit()).build();
         try (var options = new OrtSession.SessionOptions()) {
             options.setIntraOpNumThreads(threads);
             options.setInterOpNumThreads(1);
@@ -130,7 +130,7 @@ public final class DebertaEntailment implements AutoCloseable {
             var session = environment.createSession(directory.resolve("model_quantized.onnx").toString(), options);
             try {
                 checkGraph(session);
-                return new Model(tokenizer, environment, session, labels);
+                return new Model(tokenizer, environment, session, configuration.labels(), configuration.positionLimit());
             } catch (IOException | OrtException | RuntimeException | Error failure) {
                 try {
                     session.close();
@@ -145,10 +145,15 @@ public final class DebertaEntailment implements AutoCloseable {
         }
     }
 
-    private static EvidenceVerdict[] labelOrder(Path configuration) throws IOException {
+    private static Configuration readConfiguration(Path configuration) throws IOException {
         try (var stream = Files.newInputStream(configuration)) {
             var config = JSON.readTree(stream);
             if (config == null) throw new IOException("Empty model configuration: " + configuration);
+            var positionLimit = config.path("max_position_embeddings");
+            if (!positionLimit.isIntegralNumber() || !positionLimit.canConvertToInt()
+                    || positionLimit.intValue() <= 0) {
+                throw new IOException("Missing or invalid model position capacity in " + configuration);
+            }
             var idToLabel = config.path("id2label");
             if (!idToLabel.isObject() || idToLabel.size() != CLASS_COUNT) {
                 throw new IOException("Expected id2label with three classes in " + configuration);
@@ -167,7 +172,7 @@ public final class DebertaEntailment implements AutoCloseable {
                     throw new IOException("Duplicate class in " + configuration);
                 }
             }
-            return labels;
+            return new Configuration(labels, positionLimit.intValue());
         }
     }
 
@@ -201,6 +206,8 @@ public final class DebertaEntailment implements AutoCloseable {
         }
     }
 
+    private record Configuration(EvidenceVerdict[] labels, int positionLimit) {}
+
     private record Model(HuggingFaceTokenizer tokenizer, OrtEnvironment environment, OrtSession session,
-                         EvidenceVerdict[] labels) {}
+                         EvidenceVerdict[] labels, int positionLimit) {}
 }

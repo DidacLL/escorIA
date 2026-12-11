@@ -2,10 +2,15 @@ package escoria.core;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import escoria.callable.OperationLookup;
 import escoria.callable.RuntimeBindings;
+import escoria.callable.semantic.ChoiceResult;
+import escoria.callable.semantic.CriterionChoiceRequest;
 import escoria.callable.semantic.EvidenceClaim;
 import escoria.callable.semantic.EvidenceVerdict;
 import escoria.core.semantic.DebertaEntailment;
+import escoria.callable.semantic.TextCandidate;
+import escoria.core.semantic.LexicalTokens;
 import escoria.core.semantic.TokenizerRuntime;
 
 import java.nio.file.Files;
@@ -13,8 +18,10 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 final class EvidenceJudgmentOperations {
+    private static final String JUDGMENT = "judge.evidence.nli";
     private static final String GROUP = "semantic.nli";
     private static final String MODEL_DIRECTORY = "modelDirectory";
     private static final String THREADS = "threads";
@@ -36,10 +43,33 @@ final class EvidenceJudgmentOperations {
                 effective.path(MINIMUM_CLASS_SCORE).asDouble(DEFAULT_MINIMUM));
         var reason = directory == null ? "Configure a readable local mDeBERTa model directory in semantic.nli"
                 : TokenizerRuntime.unavailableReason();
-        operations.register(bindings, "judge.evidence.nli", "Judge evidence with NLI",
+        operations.register(bindings, JUDGMENT, "Judge evidence with NLI",
                 "Assess whether the supplied material supports or contradicts a declarative claim.",
                 EvidenceClaim.class, EvidenceVerdict.class, entailment::judge, reason);
+        operations.register(bindings, "choose.criterion.evidence", "Choose by evidenced eligibility",
+                "Resolve a unique alternative whose description supports a declarative eligibility condition.",
+                CriterionChoiceRequest.class, ChoiceResult.class, input -> choose(input, operations), reason);
         return entailment;
+    }
+
+    private static ChoiceResult choose(CriterionChoiceRequest input, OperationLookup operations) throws Exception {
+        if (input.criterion().isBlank()) throw new IllegalArgumentException("Expected a declarative eligibility condition");
+        LexicalTokens.validateIds(input.candidates().stream().map(TextCandidate::id).toList());
+        if (input.candidates().isEmpty()) return new ChoiceResult(Optional.empty());
+
+        var judge = operations.require(JUDGMENT, EvidenceClaim.class, EvidenceVerdict.class);
+        String selected = null;
+        for (var candidate : input.candidates()) {
+            switch (judge.call(new EvidenceClaim(candidate.text(), input.criterion()))) {
+                case UNDETERMINED -> { return new ChoiceResult(Optional.empty()); }
+                case SUPPORTED -> {
+                    if (selected != null) return new ChoiceResult(Optional.empty());
+                    selected = candidate.id();
+                }
+                case CONTRADICTED -> { }
+            }
+        }
+        return new ChoiceResult(Optional.ofNullable(selected));
     }
 
     private static Settings.Assessment assess(JsonNode saved) {
