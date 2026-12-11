@@ -1,16 +1,12 @@
 # Run with JDK 25. Optional model checks use explicitly supplied local assets.
 param([string] $Maven = 'mvn', [string] $E5ModelDirectory, [string] $NliModelDirectory,
-    [string] $TokenizerLibrary, [string] $CompletionProgram, [string] $RewriteModel,
-    [string] $CoreLauncher)
+    [string] $TokenizerLibrary, [string] $CoreLauncher)
 
 $ErrorActionPreference = 'Stop'
 if ([bool] $E5ModelDirectory -ne [bool] $NliModelDirectory) {
     throw 'Supply both E5ModelDirectory and NliModelDirectory for the encoder and NLI checks.'
 }
 
-if ([bool] $CompletionProgram -ne [bool] $RewriteModel) {
-    throw 'Supply both CompletionProgram and RewriteModel for the optional local wording check.'
-}
 $root = Split-Path -Parent $PSScriptRoot
 & $Maven -f "$root/pom.xml" -B -ntp verify dependency:copy-dependencies '-DincludeScope=runtime'
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -30,12 +26,6 @@ if ($CoreLauncher) {
 if ($E5ModelDirectory) {
     $arguments += (Resolve-Path -LiteralPath $E5ModelDirectory).Path
     $arguments += (Resolve-Path -LiteralPath $NliModelDirectory).Path
-} elseif ($CompletionProgram) {
-    $arguments += @('-', '-')
-}
-if ($CompletionProgram) {
-    $arguments += (Resolve-Path -LiteralPath $CompletionProgram).Path
-    $arguments += (Resolve-Path -LiteralPath $RewriteModel).Path
 }
 
 $previousLibrary = $env:RUST_LIBRARY_PATH

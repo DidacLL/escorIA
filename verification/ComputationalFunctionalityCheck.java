@@ -20,7 +20,6 @@ class ComputationalFunctionalityCheck {
     private static final long TIMEOUT_SECONDS = 30;
 
     private static final String REFORMULATION_FAMILY = "escoria.callable.text.ReformulateText";
-    private static final String LOCAL_REWRITE = "text.reformulate.local-text";
 
     private final String coreLocation;
     private final boolean packaged;
@@ -38,8 +37,7 @@ class ComputationalFunctionalityCheck {
         var check = new ComputationalFunctionalityCheck(args[0], args[1].equals("--core-launcher"), data);
         try {
             check.verify();
-            if (args.length >= 4 && !args[2].equals("-")) check.verifyModels(Path.of(args[2]), Path.of(args[3]));
-            if (args.length == 6) check.verifyLocalRewrite(Path.of(args[4]), Path.of(args[5]));
+            if (args.length == 4) check.verifyModels(Path.of(args[2]), Path.of(args[3]));
         } finally {
             if (check.core != null && check.core.isAlive()) {
                 check.core.destroyForcibly().waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS);
@@ -63,7 +61,7 @@ class ComputationalFunctionalityCheck {
 
         try (var client = start()) {
             require(!available(client, "represent.e5") && !available(client, "judge.evidence.nli")
-                            && !available(client, "choose.criterion.evidence") && !available(client, LOCAL_REWRITE),
+                            && !available(client, "choose.criterion.evidence"),
                     "A model-dependent computation was exposed with no configured resource");
             require(!available(client, "choose.ranked.lexical"), "Ranked choice enabled without owner policy");
             var policy = JSON.createObjectNode().put("minimum", 0.5).put("lead", 0.2);
@@ -83,7 +81,10 @@ class ComputationalFunctionalityCheck {
 
             verifyLearning(client);
             verifyDeterministicText(client);
-            verifyWordingRules(client);
+            for (var operation : request(client, "operation.list", JSON.createObjectNode()).path("operations")) {
+                require(!REFORMULATION_FAMILY.equals(operation.path("family").asText()),
+                        "Unexpected built-in reformulation family member: " + operation.path("operationId"));
+            }
 
             var mean = returned(client, target("estimate.mean.update", JSON.readTree("""
                     {"previous":{"count":0,"sum":"0"},"added":["0.01","10000000000000000.09","-9999999999999999.95"]}
@@ -312,37 +313,6 @@ class ComputationalFunctionalityCheck {
         return request(client, "routine.save", params).path("routineId").asText();
     }
 
-    private static void verifyWordingRules(CoreClient client) throws Exception {
-        String operation = "text.reformulate.rules";
-        require(available(client, operation), "Wording rules require optional resources");
-        var input = rewriteInput("ca", "desenvolupar quantitats", "Mira: no envieu 2 u. fins dijous.", 100);
-        assertWording(client, operation, input, "");
-        var rules = JSON.createObjectNode();
-        var catalan = rules.putObject("rulesByLanguage").putObject("ca");
-        var edits = catalan.putArray("desenvolupar quantitats");
-        edits.addObject().put("pattern", "(\\d+) u\\.").put("replacement", "$1 unitats");
-        edits.addObject().put("pattern", "(?<!\\d)1 unitats").put("replacement", "1 unitat");
-        catalan.putArray("canviar salutació").addObject().put("pattern", "Mira:").put("replacement", "Benvolguda Mira,");
-        catalan.putArray("invalid").addObject().put("pattern", "(").put("replacement", "unused");
-        var saved = request(client, "settings.save",
-                JSON.createObjectNode().put("group", operation).set("value", rules));
-        require(!saved.path("restartRequired").asBoolean() && !saved.path("problems").isEmpty(),
-                "Wording settings did not report the invalid profile or required restarting: " + saved);
-        assertWording(client, operation, input, "Mira: no envieu 2 unitats fins dijous.");
-        assertWording(client, operation, input.put("text", "En queda 1 u. i en calen 11 u."),
-                "En queda 1 unitat i en calen 11 unitats");
-        assertWording(client, operation, input.put("maxChars", 10), "");
-        assertWording(client, operation, input.put("purpose", "canviar salutació").put("maxChars", 75), "");
-        assertWording(client, operation, input.put("text", "Mira: abans de les 9"), "Benvolguda Mira, abans de les 9");
-        assertWording(client, operation, input.put("languageTag", "en"), "");
-    }
-
-    private static void assertWording(CoreClient client, String operation, ObjectNode input, String expected)
-            throws Exception {
-        var observed = result(returned(client, family(REFORMULATION_FAMILY, operation, input))).path("text").asText();
-        require(expected.equals(observed), "Expected wording " + expected + ", got " + observed);
-    }
-
     private void verifyRetainedWording(CoreClient client, String routine) throws Exception {
         var file = data.resolve("owner-wording.tsv");
         var input = rewriteInput("ca", "avís breu", "La biblioteca obre a les 9.", 75);
@@ -388,37 +358,6 @@ class ComputationalFunctionalityCheck {
         require(expected == null ? selected.isNull() : expected.equals(selected.asText()),
                 "Unexpected choice from " + operation + ": " + selected);
         return inspection;
-    }
-
-    private void verifyLocalRewrite(Path executable, Path model) throws Exception {
-        retain("reformulation-local-text.json", JSON.createObjectNode().put("executablePath", executable.toString())
-                .put("modelPath", model.toString()).put("threads", 4).put("contextTokens", 1024));
-        try (var client = start()) {
-            require(available(client, LOCAL_REWRITE), "Configured local wording method is unavailable");
-            boolean changed = verifyRewrite(client, "en", "Make the instructions suitable for a polite email.",
-                    "The keys must reach Mira by Friday. Do not copy the master key.", "Mira", "Friday", "master key");
-            changed |= verifyRewrite(client, "es", "Redacta el aviso en una sola frase.",
-                    "El aula 23 abre a las 9. La entrada norte está cerrada.", "23", "9", "norte");
-            changed |= verifyRewrite(client, "ca", "Redacta un avís breu en català.",
-                    "La reunió passa a dijous a les 10. La sala A3 no està disponible.", "dijous", "10", "A3");
-            require(changed, "The configured optional method produced no wording changes");
-            stop(client);
-        }
-    }
-
-    private static boolean verifyRewrite(CoreClient client, String language, String purpose, String source,
-                                      String... markers) throws Exception {
-        var input = rewriteInput(language, purpose, source, 155);
-        var text = result(returned(client, family(REFORMULATION_FAMILY, LOCAL_REWRITE, input))).path("text").asText();
-        if (text.isEmpty()) {
-            System.out.println("Reformulation " + language + ": no rewrite");
-            return false;
-        }
-        require(text.length() <= 155 && !text.strip().equals(source.strip()),
-                "Unchanged or overlength final wording: " + text);
-        for (String marker : markers) require(text.contains(marker), "Reformulation lost " + marker + ": " + text);
-        System.out.println("Reformulation " + language + ": " + text);
-        return true;
     }
 
     private static ObjectNode rewriteInput(String language, String purpose, String text, int maxChars) {
