@@ -49,6 +49,21 @@ final class Operations implements OperationLookup {
                 OwnerChoiceRequest.class, OwnerChoice.class, new OwnerChoose(bindings)));
     }
 
+    @FunctionalInterface
+    interface Body<I, O> {
+        O execute(I input) throws Exception;
+    }
+
+    <I, O> void register(RuntimeBindings bindings, String id, String name, String description, Class<I> inputType,
+                         Class<O> outputType, Body<I, O> body) {
+        register(new Entry<>(id, name, description, inputType, outputType, new Operation<I, O>(bindings) {
+            @Override
+            protected O execute(I input) throws Exception {
+                return body.execute(input);
+            }
+        }));
+    }
+
     /** Registration occurs during startup, before any client can resolve a reference. */
     <I, O> void register(Entry<I, O> entry) {
         if (entry.id().isBlank() || byId.containsKey(entry.id()) || byInstance.containsKey(entry.operation())) {

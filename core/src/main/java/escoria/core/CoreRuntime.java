@@ -30,6 +30,9 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
         interactions = new OwnerInteractions(trace);
         operations = new Operations(this, settings, interactions);
         try {
+            LexicalOperations.register(operations, this, settings);
+            TextOperations.register(operations, this, settings);
+            LearningOperations.register(operations, this, settings);
             routines = new RoutineStore(directory, this);
             try {
                 routines.loadInto(operations);
