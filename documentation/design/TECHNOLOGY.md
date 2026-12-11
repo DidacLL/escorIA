@@ -134,7 +134,7 @@ References: [JDK FFM](https://docs.oracle.com/en/java/javase/25/core/foreign-fun
 
 | Transport | Advantages | Meaningful restrictions |
 |---|---|---|
-| **Loopback TCP socket (JDK NIO / standard socket API)** | Portable, straightforward, independent of frontend language and standard debugging tools. | Port ownership, endpoint discovery and restricting local access must be handled. Loopback is not a complete authentication or ownership check. |
+| **Loopback TCP socket (JDK NIO / standard socket API)** | Portable, straightforward, independent of frontend language and standard debugging tools. | Port ownership and endpoint discovery must be handled. Use the existing local core/frontend boundary without additional authentication or access policy. |
 | **Unix-domain socket (JDK NIO where supported)** | Local address and filesystem-based endpoint; no network port. | Windows version/filesystem support, permissions, address cleanup and portable packaging must be checked. |
 | **OS-native named pipes** | Well-established Windows local IPC. | Requires native Win32 integration or platform-specific transport for Unix; unjustified if standard sockets suffice. |
 | **gRPC / framework RPC** | Protobuf schemas, typed services, streaming and generated clients. | Runtime/protocol/compiler dependencies; no accepted requirement currently demonstrates that this beats a small local message exchange. |
