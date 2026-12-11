@@ -16,4 +16,3 @@ public record NumericChoiceRequest(Map<String, BigDecimal> quantities, Direction
 
     public enum Direction { MINIMUM, MAXIMUM }
 }
-
