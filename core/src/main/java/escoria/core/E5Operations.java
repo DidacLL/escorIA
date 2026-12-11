@@ -71,7 +71,7 @@ final class E5Operations {
         var problems = new ArrayList<String>();
         if (!saved.isObject()) return new Settings.Assessment(effective, List.of("E5 settings must be an object"));
         var threads = saved.get("threads");
-        if (threads != null) {
+        if (threads != null && !threads.isNull()) {
             if (threads.isIntegralNumber() && threads.canConvertToInt() && threads.intValue() > 0) {
                 effective.put("threads", threads.intValue());
             } else {

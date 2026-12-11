@@ -37,6 +37,7 @@ class ComputationalFunctionalityCheck {
         var check = new ComputationalFunctionalityCheck(args[0], args[1].equals("--core-launcher"), data);
         try {
             check.verify();
+            if (args.length == 4) check.verifyDenseReuse(Path.of(args[2]), Path.of(args[3]));
         } finally {
             if (check.core != null && check.core.isAlive()) {
                 check.core.destroyForcibly().waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS);
@@ -136,6 +137,71 @@ class ComputationalFunctionalityCheck {
     }
 
 
+    private void verifyDenseReuse(Path model, Path tokenizer) throws Exception {
+        var config = JSON.createObjectNode().put("modelPath", model.toString()).put("tokenizerPath", tokenizer.toString());
+        retain("e5.json", config);
+        var textSearch = (ObjectNode) JSON.readTree("""
+                {"query":"Where can visitors park bicycles?","limit":2,"collection":[
+                    {"id":"opening","text":"La cafeteria tanca a les cinc.","aliases":[]},
+                    {"id":"bikes/β","text":"Els visitants poden deixar la bicicleta als aparcaments de l’entrada.","aliases":[]}
+                ]}
+                """);
+        JsonNode expected;
+        var prepared = JSON.createObjectNode().put("limit", 2);
+        try (var client = start()) {
+            require(available(client, "represent.e5"), "Configured E5 is unavailable");
+            var lexical = result(returned(client, target("retrieve.lexical", textSearch))).path("hits");
+            expected = result(returned(client, target("retrieve.e5", textSearch)));
+            require(lexical.path(0).path("id").asText().equals("opening")
+                            && expected.path("hits").path(0).path("id").asText().equals("bikes/β"),
+                    "Cross-language dense retrieval did not improve on lexical matching");
+            prepared.set("query", encode(client, textSearch.path("query").asText(), "QUERY"));
+            var passages = prepared.putArray("collection");
+            for (var candidate : textSearch.path("collection")) {
+                passages.addObject().put("id", candidate.path("id").asText())
+                        .set("representation", encode(client, candidate.path("text").asText(), "PASSAGE"));
+            }
+            require(result(returned(client, target("retrieve.prepared.e5", prepared))).equals(expected),
+                    "Raw and prepared dense retrieval differed");
+            retain("prepared-e5.json", prepared);
+            stop(client);
+        }
+
+        Path changed = data.resolve("same-words-different-artifact.json");
+        Files.copy(tokenizer, changed);
+        Files.writeString(changed, "\n", java.nio.file.StandardOpenOption.APPEND);
+        retain("e5.json", config.put("tokenizerPath", changed.toString()));
+        try (var client = start()) {
+            var currentQuery = encode(client, textSearch.path("query").asText(), "QUERY");
+            require(!currentQuery.path("encoding").equals(prepared.path("query").path("encoding")),
+                    "A changed resource preserved the old encoding identity");
+            var mixed = prepared.deepCopy().set("query", currentQuery);
+            assertFailed(client, target("retrieve.prepared.e5", mixed), "Incompatible E5 encodings");
+            stop(client);
+        }
+
+        retain("e5.json", JSON.createObjectNode());
+        try (var client = start()) {
+            require(!available(client, "represent.e5"), "Model-specific encoding is available without a resource");
+            require(result(returned(client, target("retrieve.prepared.e5", retained("prepared-e5.json")))).equals(expected),
+                    "Compatible prepared vectors could not be reused without their encoder");
+            var old = prepared.deepCopy();
+            ((ObjectNode) old.path("query")).remove("encoding");
+            assertFailed(client, target("retrieve.prepared.e5", old), "Expected an encoding identity");
+            stop(client);
+        }
+    }
+
+    private static JsonNode encode(CoreClient client, String text, String role) throws Exception {
+        return result(returned(client, target("represent.e5", JSON.createObjectNode().put("text", text).put("role", role))));
+    }
+
+    private static void assertFailed(CoreClient client, ObjectNode call, String message) throws Exception {
+        var inspected = waitForInvocation(client, invoke(client, call).path("executionId").asText());
+        require(inspected.path("execution").path("state").asText().equals("failed") && inspected.toString().contains(message),
+                "Expected observed failure " + message + ": " + inspected);
+    }
+
     private String saveRetainedWordingRoutine(CoreClient client) throws Exception {
         var params = JSON.createObjectNode().put("displayName", "Use retained wording");
         params.putObject("declaration").put("family", REFORMULATION_FAMILY);
@@ -143,10 +209,15 @@ class ComputationalFunctionalityCheck {
         params.put("body", """
                 for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of(%s))) {
                     String[] entry = line.split("\\t", 4);
-                    if (entry[0].equals(input.languageTag()) && entry[1].equals(input.purpose())
-                            && entry[2].equals(input.text()) && entry[3].length() <= input.maxChars()) {
-                        return new ReformulationResult(entry[3]);
-                    }
+                    if (entry.length != 4 || !entry[0].equals(input.languageTag())
+                            || !entry[1].equals(input.purpose()) || entry[2].isEmpty()) continue;
+                    int start = input.text().indexOf(entry[2]);
+                    if (start < 0 || start != input.text().lastIndexOf(entry[2])) continue;
+                    var change = new WordingEdit(start, start + entry[2].length(), entry[3]);
+                    var wording = operations().require("text.reformulate.edits",
+                            WordingEditsRequest.class, ReformulationResult.class)
+                            .call(new WordingEditsRequest(input.text(), java.util.List.of(change)));
+                    if (wording.text().length() <= input.maxChars()) return wording;
                 }
                 return new ReformulationResult("");
                 """.formatted(ownerPath));
@@ -156,10 +227,12 @@ class ComputationalFunctionalityCheck {
     private void verifyRetainedWording(CoreClient client, String routine) throws Exception {
         var file = data.resolve("owner-wording.tsv");
         var input = rewriteInput("ca", "avís breu", "La biblioteca obre a les 9.", 75);
-        for (String wording : List.of("Biblioteca: obertura a les 9.", "Obertura de la biblioteca a les 9.")) {
-            Files.writeString(file, "ca\tavís breu\tLa biblioteca obre a les 9.\t" + wording + "\n");
-            var observed = result(returned(client, family(REFORMULATION_FAMILY, routine, input)));
-            require(observed.path("text").asText().equals(wording), "Owner wording did not follow the retained file");
+        for (String wording : List.of("L'obertura és a les", "La biblioteca obrirà a les")) {
+            Files.writeString(file, "ca\tavís breu\tLa biblioteca obre a les\t" + wording + "\n");
+            var execution = returned(client, family(REFORMULATION_FAMILY, routine, input));
+            require(result(execution).path("text").asText().equals(wording + " 9."),
+                    "Owner wording did not follow the retained file or changed the time");
+            verifyNested(execution, "text.reformulate.edits");
         }
         var absent = result(returned(client, family(REFORMULATION_FAMILY, routine,
                 input.put("purpose", "avís per correu"))));
@@ -192,6 +265,19 @@ class ComputationalFunctionalityCheck {
         var lines = JSON.createObjectNode().put("text", " Cafè\n\n Llet ").put("form", "NUMBERED");
         require(result(returned(client, target("text.reformulate.lines", lines))).path("text").asText()
                 .equals("1. Cafè\n2. Llet"), "Line formatter changed original content");
+        String source = "Mira 🗝 arrives Tuesday.";
+        var edits = JSON.createObjectNode().put("text", source);
+        var replacements = edits.putArray("edits");
+        int day = source.indexOf("Tuesday");
+        replacements.addObject().put("startInclusive", day).put("endExclusive", day + "Tuesday".length())
+                .put("replacement", "Friday");
+        replacements.addObject().put("startInclusive", 0).put("endExclusive", 0).put("replacement", "Reminder: ");
+        require(result(returned(client, target("text.reformulate.edits", edits))).path("text").asText()
+                .equals("Reminder: Mira 🗝 arrives Friday."), "Wording edits modified untouched source text");
+        int middleOfKey = source.indexOf("🗝") + 1;
+        replacements.removeAll().addObject().put("startInclusive", middleOfKey).put("endExclusive", middleOfKey)
+                .put("replacement", "x");
+        assertFailed(client, target("text.reformulate.edits", edits), "Invalid or overlapping wording range");
     }
 
 

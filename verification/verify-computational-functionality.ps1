@@ -1,5 +1,9 @@
 # Run with JDK 25.
-param([string] $Maven = 'mvn', [string] $CoreLauncher)
+param([string] $Maven = 'mvn', [string] $CoreLauncher, [string] $E5ModelPath, [string] $E5TokenizerPath)
+
+if ([bool] $E5ModelPath -ne [bool] $E5TokenizerPath) {
+    throw 'Supply both E5ModelPath and E5TokenizerPath for the dense reuse check.'
+}
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -18,5 +22,8 @@ if ($CoreLauncher) {
     $arguments += @($core, '--classpath')
 }
 
+if ($E5ModelPath) {
+    $arguments += @((Resolve-Path -LiteralPath $E5ModelPath).Path, (Resolve-Path -LiteralPath $E5TokenizerPath).Path)
+}
 & java @arguments
 exit $LASTEXITCODE
