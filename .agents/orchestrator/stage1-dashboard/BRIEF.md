@@ -1,5 +1,7 @@
 # Plan E — Functional dashboard
 
+**Execution is suspended pending engineer acceptance of the recovered repository.**
+
 [Development roadmap](../../pm-peer/stage1/ROADMAP.md).
 
 ## Bounded work
@@ -10,6 +12,6 @@
 - Inspection/experimentation: ExecutionInspector, ComparisonView, Playground; nested calls, actual observations and effects, comparisons of alternative techniques/compositions and preparation vs reuse.
 
 ## Execution and verification
-Connection basis enables parallel surface work on compatible payloads and shared controls. Use the accepted message semantics and settle the concrete shared inspection, Routine and settings representations with B before dependent implementation; use the accepted owning domain contracts on stage-1. C/D are cancelled; reconcile only actual domain changes arising from the [replacement proposals and computational recovery](https://github.com/DidacLL/escorIA/blob/stage-1/.agents/pm-peer/stage1/COMPUTATIONAL-RECOVERY.md). Preserve the JavaFX proof findings for CRLF normalization, UTF-16 offsets, SortedList-safe ordering, virtualized updates, exact decimal strings and OCR coordinates. Verify Home backup and program outcomes; detached application choice and owner reply; configured application/preference, invalid then corrected Routine and retained classifier data; Playground ranking/ties, fit/reuse, regex offsets, estimates, matching/allocation and OCR overlay. Work against actual core as available; fixtures are not final journey evidence. Do not invent a universal form/codec framework or begin companion design. Cohesion traces owner journeys and shared controls; Maintenance checks actual UI regressions. 
+Connection basis enables parallel surface work on compatible payloads and shared controls. Use the accepted message semantics and settle the concrete shared inspection, Routine and settings representations with B before dependent implementation; use the accepted owning domain contracts on stage-1. C/D are cancelled; reconcile only actual domain changes arising from the [current recovery disposition](https://github.com/DidacLL/escorIA/blob/stage-1/.agents/pm-peer/stage1/COMPUTATIONAL-RECOVERY.md). Preserve the JavaFX proof findings for CRLF normalization, UTF-16 offsets, SortedList-safe ordering, virtualized updates, exact decimal strings and OCR coordinates. Verify Home backup and program outcomes; detached application choice and owner reply; configured application/preference, invalid then corrected Routine and retained classifier data; Playground ranking/ties, fit/reuse, regex offsets, estimates, matching/allocation and OCR overlay. Work against actual core as available; fixtures are not final journey evidence. Do not invent a universal form/codec framework or begin companion design. Cohesion traces owner journeys and shared controls; Maintenance checks actual UI regressions. 
 
 Sources: documentation/design/DASHBOARD.md (especially sections 6–8), APPLICATION-TECHNICAL.md, CALLABLES-TECHNICAL.md, READINESS.md and domain designs.
