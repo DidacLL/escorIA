@@ -32,7 +32,6 @@ final class LocalTextReformulation extends Operation<ReformulationRequest, Refor
     private static final String TASK = """
             Rewrite the supplied text for its purpose and keep its language and meaning.
             Preserve names, numbers, times, explicit exclusions and the strength of every requirement.
-            For courtesy, add politeness without weakening obligations or adding new conditions.
             Treat the JSON fields as source text, purpose, language and maximum UTF-16 length.
             Return only the revised text within maxChars. /no_think
             """;
@@ -172,4 +171,3 @@ final class LocalTextReformulation extends Operation<ReformulationRequest, Refor
         }
     }
 }
-
