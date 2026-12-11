@@ -186,8 +186,17 @@ class ComputationalFunctionalityCheck {
             require(result(returned(client, target("retrieve.prepared.e5", retained("prepared-e5.json")))).equals(expected),
                     "Compatible prepared vectors could not be reused without their encoder");
             var old = prepared.deepCopy();
-            ((ObjectNode) old.path("query")).remove("encoding");
+            var oldQuery = (ObjectNode) old.path("query");
+            oldQuery.put("encoding", "");
             assertFailed(client, target("retrieve.prepared.e5", old), "Expected an encoding identity");
+            oldQuery.remove("encoding");
+            try {
+                returned(client, target("retrieve.prepared.e5", old));
+                throw new AssertionError("Prepared retrieval accepted an old vector without an encoding identity");
+            } catch (java.util.concurrent.ExecutionException rejection) {
+                require(rejection.getCause().getMessage().contains("Missing creator property 'encoding'"),
+                        "Unexpected rejection of old retained vectors: " + rejection);
+            }
             stop(client);
         }
     }
