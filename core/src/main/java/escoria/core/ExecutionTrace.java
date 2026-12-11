@@ -95,7 +95,8 @@ final class ExecutionTrace implements AutoCloseable {
         }
     }
 
-    <O> O observe(String operationId, String name, Object input, CheckedWork<O> body) throws Exception {
+    <O> O observe(String operationId, String name, Class<?> inputType, Class<?> outputType,
+                  Object input, CheckedWork<O> body) throws Exception {
         var parent = current.get();
         var execution = parent == null ? submitted.get() : parent.execution();
         boolean ownRoot = execution == null;
@@ -103,6 +104,9 @@ final class ExecutionTrace implements AutoCloseable {
         var call = Call.create(execution, parent, operationId, name);
         var entry = callRecord("entry", call)
                 .put("startedAt", (parent == null ? execution.startedAt() : Instant.now()).toString());
+        if (inputType != null && outputType != null) {
+            entry.put("inputType", inputType.getName()).put("outputType", outputType.getName());
+        }
         present(entry, "input", input, execution);
         append(execution, entry);
         current.set(call);

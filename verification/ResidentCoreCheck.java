@@ -200,6 +200,11 @@ class ResidentCoreCheck {
             var written = finished(client, retainedExecution);
             var parent = written.path("calls").get(0);
             var child = written.path("calls").get(1);
+            require(parent.path("inputType").asText().equals(PATH)
+                    && parent.path("outputType").asText().equals(STRING)
+                    && child.path("inputType").asText().equals(PATH)
+                    && child.path("outputType").asText().equals("escoria.callable.files.FileInfo"),
+                    "Nested calls lost their executed declarations: " + written);
             require(child.path("parentCallId").equals(parent.path("callId"))
                     && child.path("operationId").asText().equals("files.properties")
                     && child.path("input").asText().equals(fixture.toString())
@@ -278,6 +283,8 @@ class ResidentCoreCheck {
 
             verifyLoggingFailure(client, nested, fixture, retained);
 
+            require(save(client, nested, "New signature", declaration(STRING, STRING), "return input;").equals(nested),
+                    "Signature edit changed Routine identity");
             interrupted = invoke(client, target("owner.ask", key("prompt", "Leave this pending")));
             pending(client, interrupted);
         }
@@ -297,6 +304,14 @@ class ResidentCoreCheck {
                     && inspect(client, failed).path("execution").path("state").asText().equals("failed")
                     && result(inspect(client, retainedExecution)).asText().equals(fixture.toString()),
                     "Earlier recorded outcomes were lost after restart");
+            var oldCall = inspect(client, retainedExecution).path("calls").get(0);
+            require(oldCall.path("inputType").asText().equals(PATH)
+                    && oldCall.path("outputType").asText().equals(STRING),
+                    "Earlier observation lost the original executed declaration: " + oldCall);
+            var revised = finished(client, invoke(client, target(nested, JSON.textNode("new signature"))));
+            require(revised.path("calls").get(0).path("inputType").asText().equals(STRING)
+                    && result(revised).asText().equals("new signature"),
+                    "New Routine signature not reflected in its own call: " + revised);
             require(request(client, "settings.get", key("group", "familyPreferences")).path("effective")
                     .path(CHOOSE).asText().equals(preferred), "Family preference did not survive restart");
             stop(client);

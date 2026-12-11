@@ -109,6 +109,9 @@ class FoundationCheck {
             var state = inspection.required("execution").required("state").asText();
             if ("running".equals(state)) continue;
             var observed = inspection.required("calls").get(0);
+            check(observed.required("inputType").asText().equals("java.nio.file.Path")
+                    && observed.required("outputType").asText().equals("escoria.callable.files.FileInfo"),
+                    "Missing executed declaration: " + observed);
             check(observed.required("input").asText().equals(path.toString()), "Unexpected Java input: " + observed);
             if ("MISSING".equals(outcome)) {
                 check("failed".equals(state) && "java.nio.file.NoSuchFileException".equals(

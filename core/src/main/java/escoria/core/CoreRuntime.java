@@ -126,7 +126,8 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
         var entry = operations.entryOf(operation);
         String id = entry == null ? operation.getClass().getName() : entry.id();
         String name = entry == null ? operation.getClass().getSimpleName() : entry.name();
-        return trace.observe(id, name, input, body);
+        return trace.observe(id, name, entry == null ? null : entry.inputType(),
+                entry == null ? null : entry.outputType(), input, body);
     }
 
     @Override
