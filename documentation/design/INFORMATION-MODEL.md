@@ -116,7 +116,7 @@ Nested calls pass Java values directly. Direct acquisition is not inspection. Lo
 | Document acquisition → extraction | SourceRef and request-local TextPart IDs map extracted spans to supplied strings; half-open UTF-16 indices, not file-byte offsets. |
 | PDF raster → OCR | Actual raster and dimensions; retain source/page association where needed. |
 | Recorded speech → evidence | Speech word times refer to recording; later spans refer to supplied text. |
-| Encode → prepared retrieval | Matching representation methods, compatible encoder/preprocessing and roles; scores interpreted under their measure. |
+| Encode → prepared retrieval | Matching representation methods, compatible encoder/preprocessing, equal vector dimensions and roles; scores interpreted under their measure. Dimensions and capacities belong to the configured resource. |
 | Fit classifier → later classification | Supplied NbModel counts satisfy classifier semantics; no implicit training repository. |
 | Update mean → estimate | MeanState count and exact sum are supplied sufficient statistics. |
 | Match or allocate | Returned pair and placement IDs refer to supplied items and constraints. |

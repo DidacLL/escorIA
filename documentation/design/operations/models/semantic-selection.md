@@ -84,13 +84,32 @@ class CriterionChoiceRequest {
     -List~TextCandidate~ candidates
 }
 CriterionChoiceRequest --> "0..*" TextCandidate : candidates
+class ChooseByCriterion {
+    <<interface>>
+}
+OperationCall <|-- ChooseByCriterion : CriterionChoiceRequest, ChoiceResult
+ChooseByCriterion ..> CriterionChoiceRequest : input
+ChooseByCriterion ..> ChoiceResult : result
+class WeightedCandidate {
+    <<record>>
+    -String id
+    -Map~String, Double~ attributes
+}
+class WeightedSelectionRequest {
+    <<record>>
+    -List~WeightedCandidate~ candidates
+    -Map~String, Double~ weights
+}
+WeightedSelectionRequest --> "0..*" WeightedCandidate : candidates
+WeightedSelectionRequest ..> RankedResult : rank.weighted result
+WeightedSelectionRequest ..> ChoiceResult : choose.weighted result
 class OperationCall {
     <<interface>>
 }
 note for ChoiceResult "selectedId is absent or identifies a supplied candidate. IDs are unique within that request."
 ~~~
 
-Rank returns every supplied ID ordered by score; retrieve returns at most limit original IDs. Equal rank/retrieval scores preserve input order; choice ties are not resolved by ordering. Scores identify their actual measure, not confidence. Referent selection and criterion-based choice have different input meanings. See [callable semantics](../semantic-selection.md#callable-values-and-semantics), [rank and retrieve](../semantic-selection.md#retrieve-and-rank) and [choose](../semantic-selection.md#choose).
+Rank returns every supplied ID ordered by score; retrieve returns at most limit original IDs. Equal rank/retrieval scores preserve input order; choice ties are not resolved by ordering. Scores identify their actual measure, not confidence. Referent selection and criterion-based choice have different input meanings and families. Weighted ranking and choice take actual numeric attributes and signed weights; they are standalone computations with their own input contract. See [callable semantics](../semantic-selection.md#callable-values-and-semantics), [rank and retrieve](../semantic-selection.md#retrieve-and-rank) and [choose](../semantic-selection.md#choose).
 
 ## Prepared representations
 
@@ -141,10 +160,10 @@ class DenseRetrievalRequest {
 DenseRetrievalRequest --> DenseText : query
 DenseRetrievalRequest ..> DenseText : collection type argument
 DenseRetrievalRequest --> "0..*" PreparedCandidate : collection (V = DenseText)
-note for DenseRetrievalRequest "Query role QUERY; candidate role PASSAGE. Vectors use compatible E5 encoding."
+note for DenseRetrievalRequest "Query role QUERY; candidate role PASSAGE. Vectors have equal dimensions and compatible E5 encoding."
 ~~~
 
-Sparse representations use sorted distinct terms. Dense representations use finite normalized 384-dimensional vectors. Prepared scoring uses supplied compatible representations, without loading the encoder. Candidate IDs still refer to the caller's original items; the limit and stable ordering retain the raw retrieval semantics. See [represent text](../semantic-selection.md#represent-text) and [prepared retrieval](../semantic-selection.md#prepared-retrieval).
+Sparse representations use sorted distinct terms. Dense representations use nonempty finite normalized vectors with the configured encoder's dimension, not a fixed reference dimension. Dot products require equal dimensions and caller-established compatible encoding. Prepared scoring uses supplied compatible representations, without loading the encoder. Candidate IDs still refer to the caller's original items; the limit and stable ordering retain the raw retrieval semantics. See [represent text](../semantic-selection.md#represent-text) and [prepared retrieval](../semantic-selection.md#prepared-retrieval).
 
 ## Criteria and evidence
 
@@ -192,9 +211,30 @@ class EvidenceVerdict {
     CONTRADICTED
     UNDETERMINED
 }
+class JudgeEvidence {
+    <<interface>>
+}
+class OperationCall {
+    <<interface>>
+}
+OperationCall <|-- JudgeEvidence : EvidenceClaim, EvidenceVerdict
+JudgeEvidence ..> EvidenceClaim : input
+JudgeEvidence ..> EvidenceVerdict : result
+class NumericBounds {
+    <<record>>
+    -Optional~Double~ minimum
+    -Optional~Double~ maximum
+}
+class NumericJudgmentRequest {
+    <<record>>
+    -Map~String, Double~ observations
+    -Map~String, NumericBounds~ bounds
+}
+NumericJudgmentRequest --> "1..*" NumericBounds : bounds values
+NumericJudgmentRequest ..> EvidenceVerdict : judge.bounds result
 note for Judgment "A returned match indexes the supplied evidence string, including a possible zero-length regex match."
 ~~~
 
-The explicit condition has literal/regex semantics, distinct from model-based support judgement. TextRange uses original UTF-16 indices; EvidenceVerdict represents the computational judgement, not certainty about truth. See [judge evidence against a criterion](../semantic-selection.md#judge-evidence-against-a-criterion).
+Explicit text conditions have literal/regex semantics. Numerical bounds evaluate actual observations, while JudgeEvidence evaluates supplied textual material against a claim using conventional or model-based methods. TextRange uses original UTF-16 indices; EvidenceVerdict represents the computational judgement, not certainty about truth. See [judge evidence against a criterion](../semantic-selection.md#judge-evidence-against-a-criterion).
 
 The [callable catalog](../CATALOG.md) associates the actual registered IDs with these types and families. The owning specification defines behavioral contracts, settings, direct representations, initial implementation choices and verification fixtures. See the [cross-domain information model](../../INFORMATION-MODEL.md#cross-domain-semantic-associations) for the meaning of identities, source associations and retained representations.

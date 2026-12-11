@@ -2,7 +2,7 @@
 
 Design reference for the accepted initial repertoire and public API, not an installed availability list. Stable IDs, Java input/result types, family membership and initial implementation technique come from the six owning domain specifications. A dash in the family column denotes a standalone Operation; matching signatures do not create a family. Runtime availability depends on installed implementation, OS and configured resources. Direct input representations and result semantics are specified in the owning documents, not inferred from the Java class name.
 
-The five former prompt/JSON implementation selections are withdrawn, not their functional contributions or contracts. C/D are cancelled. The [computational recovery](https://github.com/DidacLL/escorIA/blob/stage-1/.agents/pm-peer/stage1/COMPUTATIONAL-RECOVERY.md) and owning domain designs propose concrete alternative methods using the existing contracts. The proposed registration IDs are not selected or installed Operations yet; add actual selected registrations when established. A computational method is not a model name. The catalogue does not establish runtime availability.
+The prompt-centric selections and discarded C/D/J/K/#106 implementations do not govern this repertoire. This reference includes the concrete methods and contracts in the recovered owning designs, pending completion and acceptance of the project recovery. Configured resources are not Operation identities. A design registration is not a claim of implementation or runtime availability.
 
 ## Files and documents
 
@@ -64,6 +64,15 @@ The five former prompt/JSON implementation selections are withdrawn, not their f
 | `choose.ranked.lexical` | `SelectionRequest` | `ChoiceResult` | `ChooseText` | Alias and lexical rank/policy |
 | `choose.ranked.e5` | `SelectionRequest` | `ChoiceResult` | `ChooseText` | Optional E5 and explicit policy |
 | `judge.text-condition` | `JudgeRequest` | `Judgment` | — | Explicit literal/regex |
+| `rank.weighted` | `WeightedSelectionRequest` | `RankedResult` | — | Weighted numerical attributes |
+| `choose.weighted` | `WeightedSelectionRequest` | `ChoiceResult` | — | Unique highest weighted score |
+| `choose.criterion.rules` | `CriterionChoiceRequest` | `ChoiceResult` | `ChooseByCriterion` | Retained eligibility and preference rules |
+| `choose.criterion.logits` | `CriterionChoiceRequest` | `ChoiceResult` | `ChooseByCriterion` | Single-pass causal label discrimination |
+| `choose.criterion.constrained` | `CriterionChoiceRequest` | `ChoiceResult` | `ChooseByCriterion` | Constrained decoding with compatible model |
+| `judge.bounds` | `NumericJudgmentRequest` | `EvidenceVerdict` | — | Explicit inclusive numerical bounds |
+| `judge.evidence.rules` | `EvidenceClaim` | `EvidenceVerdict` | `JudgeEvidence` | Retained support/contradiction predicates |
+| `judge.evidence.nli` | `EvidenceClaim` | `EvidenceVerdict` | `JudgeEvidence` | Premise/hypothesis classifier |
+| `judge.evidence.constrained` | `EvidenceClaim` | `EvidenceVerdict` | `JudgeEvidence` | Constrained textual verdict |
 
 ## Text transformation
 
@@ -75,6 +84,16 @@ The five former prompt/JSON implementation selections are withdrawn, not their f
 | `text.extract.literal` | `EvidenceRequest` | `EvidenceResult` | `ExtractEvidence` | Literal criterion |
 | `text.summarize.extractive` | `SummaryRequest` | `SummaryResult` | `SummarizeText` | Sentence/word segmentation and lexical ranking |
 | `text.reformulate.lines` | `LineFormatRequest` | `ReformulationResult` | — | Deterministic formatting |
+| `text.extract.dictionary` | `EvidenceRequest` | `EvidenceResult` | `ExtractEvidence` | Retained vocabulary |
+| `text.extract.fields` | `EvidenceRequest` | `EvidenceResult` | `ExtractEvidence` | Labelled field parsing |
+| `text.extract.qa` | `EvidenceRequest` | `EvidenceResult` | `ExtractEvidence` | Extractive QA spans |
+| `text.extract.quote` | `EvidenceRequest` | `EvidenceResult` | `ExtractEvidence` | Model-proposed verbatim quotation with source matching |
+| `text.summarize.e5` | `SummaryRequest` | `SummaryResult` | `SummarizeText` | Semantic focus ranking and extractive selection |
+| `text.summarize.abstractive` | `SummaryRequest` | `SummaryResult` | `SummarizeText` | Abstractive summary |
+| `text.reformulate.dictionary` | `DictionaryRewriteRequest` | `ReformulationResult` | — | Literal substitutions |
+| `text.reformulate.template` | `TemplateRequest` | `ReformulationResult` | — | Named template placeholders |
+| `text.reformulate.generate` | `ReformulationRequest` | `ReformulationResult` | `ReformulateText` | Direct linguistic transformation |
+| `text.reformulate.edits` | `ReformulationRequest` | `ReformulationResult` | `ReformulateText` | Localized proposed edits and ordinary source composition |
 
 ## Learning and structural computation
 
@@ -103,4 +122,4 @@ The five former prompt/JSON implementation selections are withdrawn, not their f
 | `recognition.ocr.tesseract` | `OcrInput` | `OcrResult` | `RecognizeImageText` | Tesseract/Tess4J CPU |
 | `recognition.speech.vosk` | `TranscribeInput` | `Transcript` | `TranscribeSpeech` | Vosk CPU |
 
-The catalog lists the 57 remaining design IDs at this revision; it does not prescribe a final number of Operations. Use `operation.list` to discover registered Operations and their availability. See [composition and representation conventions](README.md), [shared API](../CALLABLES-TECHNICAL.md) and [type models](TYPE-MODELS.md).
+The catalog indexes the initial design IDs at this revision; it does not prescribe a final number of Operations. Use `operation.list` to discover registered Operations and their availability. See [composition and representation conventions](README.md), [shared API](../CALLABLES-TECHNICAL.md) and [type models](TYPE-MODELS.md).
