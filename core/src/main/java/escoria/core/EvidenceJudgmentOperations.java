@@ -19,17 +19,21 @@ final class EvidenceJudgmentOperations {
     private static final String MODEL_DIRECTORY = "modelDirectory";
     private static final String THREADS = "threads";
     private static final int DEFAULT_THREADS = 2;
+    private static final String MINIMUM_CLASS_SCORE = "minimumClassScore";
+    private static final double DEFAULT_MINIMUM = 0.60;
     private static final List<String> ASSETS = List.of("config.json", "tokenizer.json", "model_quantized.onnx");
 
     private EvidenceJudgmentOperations() {}
 
     static DebertaEntailment register(Operations operations, RuntimeBindings bindings, Settings settings) {
-        var defaults = JsonNodeFactory.instance.objectNode().putNull(MODEL_DIRECTORY).put(THREADS, DEFAULT_THREADS);
+        var defaults = JsonNodeFactory.instance.objectNode().putNull(MODEL_DIRECTORY)
+                .put(THREADS, DEFAULT_THREADS).put(MINIMUM_CLASS_SCORE, DEFAULT_MINIMUM);
         settings.register(GROUP, "nli.json", defaults, true, EvidenceJudgmentOperations::assess);
         var effective = settings.effective(GROUP);
         var directory = effective.path(MODEL_DIRECTORY).isTextual()
                 ? Path.of(effective.path(MODEL_DIRECTORY).textValue()) : null;
-        var entailment = new DebertaEntailment(directory, effective.path(THREADS).asInt(DEFAULT_THREADS));
+        var entailment = new DebertaEntailment(directory, effective.path(THREADS).asInt(DEFAULT_THREADS),
+                effective.path(MINIMUM_CLASS_SCORE).asDouble(DEFAULT_MINIMUM));
         var reason = directory == null ? "Configure a readable local mDeBERTa model directory in semantic.nli"
                 : TokenizerRuntime.unavailableReason();
         operations.register(bindings, "judge.evidence.nli", "Judge evidence with NLI",
@@ -39,7 +43,8 @@ final class EvidenceJudgmentOperations {
     }
 
     private static Settings.Assessment assess(JsonNode saved) {
-        var effective = JsonNodeFactory.instance.objectNode().putNull(MODEL_DIRECTORY).put(THREADS, DEFAULT_THREADS);
+        var effective = JsonNodeFactory.instance.objectNode().putNull(MODEL_DIRECTORY)
+                .put(THREADS, DEFAULT_THREADS).put(MINIMUM_CLASS_SCORE, DEFAULT_MINIMUM);
         if (!saved.isObject()) return new Settings.Assessment(effective, List.of("Expected an object"));
         var problems = new ArrayList<String>();
         var threads = saved.path(THREADS);
@@ -48,6 +53,15 @@ final class EvidenceJudgmentOperations {
                 effective.put(THREADS, threads.intValue());
             } else {
                 problems.add("threads must be a positive integer");
+            }
+        }
+        var minimum = saved.path(MINIMUM_CLASS_SCORE);
+        if (!minimum.isMissingNode()) {
+            double score = minimum.asDouble(Double.NaN);
+            if (minimum.isNumber() && Double.isFinite(score) && score >= 0 && score <= 1) {
+                effective.put(MINIMUM_CLASS_SCORE, score);
+            } else {
+                problems.add("minimumClassScore must be a number from 0 to 1");
             }
         }
         var model = saved.path(MODEL_DIRECTORY);

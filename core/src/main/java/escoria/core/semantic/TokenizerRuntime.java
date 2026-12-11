@@ -1,8 +1,5 @@
 package escoria.core.semantic;
 
-import ai.djl.util.Utils;
-
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -23,10 +20,5 @@ public final class TokenizerRuntime {
             }
         }
         return "Set RUST_LIBRARY_PATH to the installed tokenizers.dll file";
-    }
-
-    public static void ensureOffline() throws IOException {
-        System.setProperty("ai.djl.offline", "true");
-        if (!Utils.isOfflineMode()) throw new IOException("DJL_OFFLINE must allow offline tokenizer loading");
     }
 }

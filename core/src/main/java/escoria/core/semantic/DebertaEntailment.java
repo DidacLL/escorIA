@@ -36,16 +36,17 @@ public final class DebertaEntailment implements AutoCloseable {
     private static final String LOGITS = "logits";
     private static final int CLASS_COUNT = 3;
     private static final int MAX_TOKENS = 512;
-    private static final double DECISIVE = 0.60;
 
     private final Path directory;
     private final int threads;
+    private final double minimumClassScore;
     private Model model;
     private boolean closed;
 
-    public DebertaEntailment(Path directory, int threads) {
+    public DebertaEntailment(Path directory, int threads, double minimumClassScore) {
         this.directory = directory;
         this.threads = threads;
+        this.minimumClassScore = minimumClassScore;
     }
 
     public synchronized EvidenceVerdict judge(EvidenceClaim input) throws IOException {
@@ -113,13 +114,12 @@ public final class DebertaEntailment implements AutoCloseable {
         }
         double mass = 0;
         for (float value : logits) mass += Math.exp((double) value - logits[winner]);
-        if (1 / mass < DECISIVE) return UNDETERMINED;
+        if (1 / mass < minimumClassScore) return UNDETERMINED;
         return model.labels()[winner];
     }
 
     private Model openModel() throws IOException, OrtException {
         EvidenceVerdict[] labels = labelOrder(directory.resolve("config.json"));
-        TokenizerRuntime.ensureOffline();
         var tokenizer = HuggingFaceTokenizer.builder().optTokenizerPath(directory.resolve("tokenizer.json"))
                 .optTruncation(false).optPadding(false).build();
         try (var options = new OrtSession.SessionOptions()) {

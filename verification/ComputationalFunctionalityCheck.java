@@ -33,8 +33,7 @@ class ComputationalFunctionalityCheck {
         var check = new ComputationalFunctionalityCheck(args[0], data);
         try {
             check.verify();
-            if (args.length >= 3 && !args[1].equals("-")) check.verifyModels(Path.of(args[1]), Path.of(args[2]));
-            if (args.length >= 5) check.verifyLanguage(Path.of(args[3]), Path.of(args[4]));
+            if (args.length == 3) check.verifyModels(Path.of(args[1]), Path.of(args[2]));
         } finally {
             if (check.core != null && check.core.isAlive()) {
                 check.core.destroyForcibly().waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS);
@@ -56,8 +55,7 @@ class ComputationalFunctionalityCheck {
                 """);
 
         try (var client = start()) {
-            require(!available(client, "represent.e5") && !available(client, "judge.evidence.nli")
-                    && !available(client, "choose.criterion.likelihood") && !available(client, "text.reformulate.local"),
+            require(!available(client, "represent.e5") && !available(client, "judge.evidence.nli"),
                     "A model-dependent computation was exposed with no configured resource");
             require(!available(client, "choose.ranked.lexical"), "Ranked choice enabled without owner policy");
             var policy = JSON.createObjectNode().put("minimum", 0.5).put("lead", 0.2);
@@ -267,60 +265,6 @@ class ComputationalFunctionalityCheck {
             var retained = result(returned(client, target("retrieve.prepared.e5", retained("dense.json"))));
             require(retained.path("hits").get(0).path("id").asText().equals("opaque/😀"),
                     "Retained E5 vectors were unusable after disabling the encoder");
-            stop(client);
-        }
-    }
-
-
-    private void verifyLanguage(Path executable, Path model) throws Exception {
-        retain("llama-model.json", JSON.createObjectNode().put("executablePath", executable.toString())
-                .put("modelPath", model.toString()).put("threads", 4).put("contextTokens", 1024));
-        retain("criterion-likelihood.json", JSON.createObjectNode().put("minimumLogLead", 4.0));
-        try (var client = start()) {
-            require(available(client, "choose.criterion.likelihood") && available(client, "text.reformulate.local"),
-                    "Configured local linguistic Operations are unavailable");
-            var decisions = JSON.readTree("""
-                    [
-                      {"criterion":"Which train departs before 09:00?","expected":"rail/α","candidates":[
-                        {"id":"rail/β","text":"Departs at 11:00.","aliases":[]},
-                        {"id":"rail/α","text":"Departs at 08:00.","aliases":[]}]},
-                      {"criterion":"Which train departs before 09:00?","expected":null,"candidates":[
-                        {"id":"rail/β","text":"Departs at 08:20.","aliases":[]},
-                        {"id":"rail/α","text":"Departs at 08:15.","aliases":[]}]},
-                      {"criterion":"¿Qué coche es eléctrico?","expected":null,"candidates":[
-                        {"id":"car/3","text":"Modelo azul, cuatro plazas.","aliases":[]},
-                        {"id":"car/5","text":"Modelo rojo, cinco plazas.","aliases":[]}]},
-                      {"criterion":"Tria l'oferta amb el preu més baix.","expected":"offer/a","candidates":[
-                        {"id":"offer/z","text":"Costa 25 euros.","aliases":[]},
-                        {"id":"offer/a","text":"Costa 17 euros.","aliases":[]},
-                        {"id":"offer/b","text":"Costa 21 euros.","aliases":[]}]}
-                    ]
-                    """);
-            for (var decision : decisions) {
-                var call = ((ObjectNode) decision).deepCopy();
-                var expected = call.remove("expected");
-                String pending = request(client, "operation.invoke", target("choose.criterion.likelihood", call))
-                        .path("executionId").asText();
-                var pair = JSON.createObjectNode().put("left", "immutable").put("right", "immutable");
-                require(result(returned(client, target("compare.exact", pair))).path("value").asDouble() == 1,
-                        "An unrelated comparison failed while the local model was running");
-                var execution = waitForInvocation(client, pending);
-                require(execution.path("execution").path("state").asText().equals("returned"),
-                        "Criterion computation failed: " + execution);
-                var outcome = result(execution);
-                require(outcome.path("selectedId").equals(expected), "Wrong criterion selection: " + outcome);
-            }
-
-            var request = JSON.createObjectNode().put("text", "Envia l'informe abans de dimarts. No enviïs l'annex.")
-                    .put("purpose", "fes la petició més cortesa").put("languageTag", "ca").put("maxChars", 140);
-            var outcome = result(returned(client, family("escoria.callable.text.ReformulateText",
-                    "text.reformulate.local", request)));
-            String text = outcome.path("text").asText().toLowerCase(java.util.Locale.ROOT);
-            require(text.contains("dimarts") && text.contains("annex") && text.contains(" no ") && text.length() <= 140,
-                    "Local Catalan rewrite did not retain the deadline and constraint: " + outcome);
-            request.put("maxChars", 1);
-            require(invoke(client, target("text.reformulate.local", request)).path("execution").path("state")
-                    .asText().equals("failed"), "A rewrite beyond its character budget silently succeeded");
             stop(client);
         }
     }

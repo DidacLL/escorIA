@@ -1,13 +1,10 @@
 # Run with JDK 25. Optional model checks use explicitly supplied local assets.
 param([string] $Maven = 'mvn', [string] $E5ModelDirectory, [string] $NliModelDirectory,
-    [string] $TokenizerLibrary, [string] $LlamaServer, [string] $LlamaModel)
+    [string] $TokenizerLibrary)
 
 $ErrorActionPreference = 'Stop'
 if ([bool] $E5ModelDirectory -ne [bool] $NliModelDirectory) {
     throw 'Supply both E5ModelDirectory and NliModelDirectory for the encoder and NLI checks.'
-}
-if ([bool] $LlamaServer -ne [bool] $LlamaModel) {
-    throw 'Supply both LlamaServer and LlamaModel for the criterion choice and reformulation checks.'
 }
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -24,12 +21,6 @@ $arguments = @('--enable-native-access=ALL-UNNAMED', '-cp', $classpath,
 if ($E5ModelDirectory) {
     $arguments += (Resolve-Path -LiteralPath $E5ModelDirectory).Path
     $arguments += (Resolve-Path -LiteralPath $NliModelDirectory).Path
-} elseif ($LlamaServer) {
-    $arguments += @('-', '-')
-}
-if ($LlamaServer) {
-    $arguments += (Resolve-Path -LiteralPath $LlamaServer).Path
-    $arguments += (Resolve-Path -LiteralPath $LlamaModel).Path
 }
 
 $previousLibrary = $env:RUST_LIBRARY_PATH

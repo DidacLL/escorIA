@@ -72,7 +72,6 @@ public final class E5Encoder implements AutoCloseable {
 
     private void initialize() throws OrtException, IOException {
         if (session != null) return;
-        TokenizerRuntime.ensureOffline();
         var newTokenizer = HuggingFaceTokenizer.builder().optTokenizerPath(tokenizerFile)
                 .optAddSpecialTokens(true).optTruncation(false).optPadding(false).build();
         OrtSession newSession = null;
