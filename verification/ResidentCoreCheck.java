@@ -267,6 +267,7 @@ class ResidentCoreCheck {
             require(java.util.Arrays.equals(Base64.getDecoder().decode(raw.asText()), Files.readAllBytes(retained)),
                     "Recorded bytes changed");
             verifyRaster(client, raster);
+            verifyNumerical(client);
             var meanState = result(finished(client, invoke(client, target(mean, JSON.objectNode()))));
             require(meanState.path("sum").asText().equals("1234567890123456789.0012300"),
                     "Recorded decimal lost precision or scale: " + meanState);
@@ -333,6 +334,54 @@ class ResidentCoreCheck {
             Files.deleteIfExists(logs);
             Files.move(backup, logs);
         }
+    }
+
+    private void verifyNumerical(CoreClient client) throws Exception {
+        var sample = JSON.objectNode();
+        sample.putArray("values").add("10").add("12").add("8").add("20");
+        var mean = result(finished(client, invoke(client, target("estimate.mean", sample))));
+        var median = result(finished(client, invoke(client, target("estimate.median", sample))));
+        require(mean.path("count").asLong() == 4 && mean.path("value").asText().equals("12.5")
+                && new java.math.BigDecimal(median.path("value").asText()).compareTo(java.math.BigDecimal.valueOf(11)) == 0,
+                "Incorrect numerical estimates");
+        var update = JSON.objectNode();
+        update.putObject("previous").put("count", 3).put("sum", "30");
+        update.putArray("added").add("20");
+        var retained = result(finished(client, invoke(client, target("estimate.mean.update", update))));
+        require(retained.path("count").asLong() == 4 && retained.path("sum").asText().equals("50"),
+                "Incorrect prepared state");
+        Path stateFile = data.resolve("mean-state.json");
+        Files.writeString(stateFile, retained.toString());
+        var loaded = new com.fasterxml.jackson.databind.ObjectMapper().readTree(Files.readString(stateFile));
+        var prepared = result(finished(client, invoke(client, target("estimate.mean.prepared", loaded))));
+        require(prepared.equals(mean), "Prepared estimate differs from raw computation");
+        var weighted = JSON.objectNode();
+        weighted.putObject("weights").put("time", -2).put("quality", 1);
+        var candidates = weighted.putArray("candidates");
+        candidates.addObject().put("id", "A").putObject("attributes").put("time", 8).put("quality", 3);
+        candidates.addObject().put("id", "B").putObject("attributes").put("time", 10).put("quality", 6);
+        var rank = result(finished(client, invoke(client, target("rank.weighted", weighted))));
+        require(rank.path("items").get(0).path("id").asText().equals("A")
+                && rank.path("items").get(0).path("score").path("value").asDouble() == -13,
+                "Wrong weighted order");
+        require(result(finished(client, invoke(client, target("choose.weighted", weighted))))
+                .path("selectedId").asText().equals("A"), "Wrong weighted choice");
+        weighted.putObject("weights").put("time", -3).put("quality", 2);
+        require(result(finished(client, invoke(client, target("choose.weighted", weighted))))
+                .path("selectedId").isNull(), "A tied maximum must remain unresolved");
+        var judgment = JSON.objectNode();
+        judgment.putObject("observations").put("time", 8).put("quality", 3);
+        var bounds = judgment.putObject("bounds");
+        bounds.putObject("time").putNull("minimum").put("maximum", 9);
+        bounds.putObject("quality").put("minimum", 3).putNull("maximum");
+        require(result(finished(client, invoke(client, target("judge.bounds", judgment))))
+                .asText().equals("SUPPORTED"), "Inclusive numerical bounds failed");
+        judgment.putObject("observations").put("time", 8);
+        require(result(finished(client, invoke(client, target("judge.bounds", judgment))))
+                .asText().equals("UNDETERMINED"), "Missing observation is not a violation");
+        judgment.putObject("observations").put("time", 10);
+        require(result(finished(client, invoke(client, target("judge.bounds", judgment))))
+                .asText().equals("CONTRADICTED"), "Known violation takes precedence over missing observation");
     }
 
     private void verifyRaster(CoreClient client, String raster) throws Exception {

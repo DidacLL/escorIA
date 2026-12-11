@@ -9,6 +9,17 @@ import escoria.callable.computer.OwnerChoiceRequest;
 import escoria.callable.computer.OwnerQuestion;
 import escoria.callable.files.FileInfo;
 import escoria.core.files.FileProperties;
+import escoria.callable.learning.Estimate;
+import escoria.callable.learning.MeanState;
+import escoria.callable.learning.Observations;
+import escoria.callable.learning.UpdateMeanRequest;
+import escoria.callable.semantic.ChoiceResult;
+import escoria.callable.semantic.EvidenceVerdict;
+import escoria.callable.semantic.NumericJudgmentRequest;
+import escoria.callable.semantic.RankedResult;
+import escoria.callable.semantic.WeightedSelectionRequest;
+import escoria.core.learning.NumericalOperations;
+import escoria.core.semantic.WeightedOperations;
 
 import java.nio.file.Path;
 import java.util.Collection;
@@ -47,6 +58,20 @@ final class Operations implements OperationLookup {
         register(new Entry<>("owner.choose", "Ask the owner to choose",
                 "Ask the owner to select one of the supplied alternatives.",
                 OwnerChoiceRequest.class, OwnerChoice.class, new OwnerChoose(bindings)));
+        register(new Entry<>("estimate.mean", "Arithmetic mean", "Mean of supplied decimal observations.",
+                Observations.class, Estimate.class, new NumericalOperations.Mean(bindings)));
+        register(new Entry<>("estimate.median", "Median", "Median of supplied decimal observations.",
+                Observations.class, Estimate.class, new NumericalOperations.Median(bindings)));
+        register(new Entry<>("estimate.mean.update", "Update mean statistics", "Add observations to retained count and sum.",
+                UpdateMeanRequest.class, MeanState.class, new NumericalOperations.UpdateMean(bindings)));
+        register(new Entry<>("estimate.mean.prepared", "Prepared mean", "Estimate from supplied count and sum.",
+                MeanState.class, Estimate.class, new NumericalOperations.PreparedMean(bindings)));
+        register(new Entry<>("rank.weighted", "Weighted ranking", "Rank alternatives by explicitly weighted numerical attributes.",
+                WeightedSelectionRequest.class, RankedResult.class, new WeightedOperations.Rank(bindings)));
+        register(new Entry<>("choose.weighted", "Weighted choice", "Choose the unique highest weighted score.",
+                WeightedSelectionRequest.class, ChoiceResult.class, new WeightedOperations.Choose(bindings)));
+        register(new Entry<>("judge.bounds", "Numerical bounds judgment", "Evaluate supplied observations against explicit inclusive bounds.",
+                NumericJudgmentRequest.class, EvidenceVerdict.class, new WeightedOperations.JudgeBounds(bindings)));
     }
 
     /** Registration occurs during startup, before any client can resolve a reference. */
