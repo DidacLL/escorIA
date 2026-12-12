@@ -546,6 +546,24 @@ class ResidentCoreCheck {
         extraction.put("focus", "cost").put("languageTag", "en").put("maxChars", 80);
         require(call(client, "text.summarize.extractive", extraction).path("text").asText().equals("Cost: EUR 50."),
                 "Focused summary selected the wrong sentence");
+        Path wording = data.resolve("wording-rules.json");
+        var rules = JSON.objectNode();
+        rules.putArray("compress retained currency wording").addObject()
+                .put("pattern", "Cost: EUR ([0-9]+)\\.").put("replacement", "Cost: €$1.");
+        Files.writeString(wording, rules.toString());
+        request(client, "settings.save", key("group", "text.reformulate.rules")
+                .set("value", key("path", wording.toString())));
+        request(client, "settings.save", key("group", "text.summarize.abstractive")
+                .set("value", key("purpose", "compress retained currency wording").put("materialChars", 80)));
+        var composed = finished(client, invoke(client, target("text.summarize.abstractive",
+                extraction.deepCopy().put("maxChars", 10))));
+        require(result(composed).path("text").asText().equals("Cost: €50.")
+                && result(composed).path("excerpts").isEmpty(), "Composed summary changed facts or exceeded its bound");
+        var nested = composed.path("calls");
+        require(nested.size() == 4 && nested.get(1).path("result").path("excerpts").get(0)
+                .path("text").asText().equals("Cost: EUR 50.")
+                && nested.get(3).path("inputType").asText().equals("escoria.callable.text.WordingEditsRequest"),
+                "Composed summary lost original selection or actual edits");
         var substitutions = key("text", "dept. and acct.").set("replacements",
                 key("dept.", "department").put("acct.", "account"));
         require(call(client, "text.reformulate.dictionary", substitutions).path("text").asText().equals("department and account"),
@@ -803,6 +821,17 @@ class ResidentCoreCheck {
         try (var client = attach()) {
             var direct = finished(client, invoke(client, target(qa, qaInput("original", text, question))));
             checkQa(direct.path("calls").get(0), "original", text, 50, 56);
+            String quotation = "text.extract.quote";
+            var quoted = finished(client, invoke(client, target(quotation, qaInput("original", text, question))));
+            var quoteCalls = quoted.path("calls");
+            require(quoteCalls.size() == 2 && quoteCalls.get(1).path("operationId").asText().equals(qa),
+                    "Quotation did not compose the registered QA Operation");
+            checkQa(quoteCalls.get(1), "original", text, 50, 56);
+            checkQa(quoteCalls.get(0), "original", text, text.indexOf("The annual"), text.length());
+            var noQuote = finished(client, invoke(client, target(quotation, qaInput("original", text,
+                    "How many elephants live in the Amazon rainforest?"))));
+            require(result(noQuote).path("spans").isEmpty(), "Quotation selected a passage without an answer");
+            System.out.println("Verified exact contextual quotation from configured QA through the production protocol.");
             System.out.printf("QA direct reference compiled graph %.3fs%n",
                     direct.path("calls").get(0).path("elapsedNanos").asLong() / 1e9);
             for (var pair : List.of(

@@ -177,6 +177,10 @@ final class Operations implements OperationLookup, AutoCloseable {
                 () -> choicePolicy == null ? "Invalid encoder ranking policy" : encoder.unavailableReason()));
         register(new Entry<>("judge.evidence.nli", "Entailment judgment", "Judge evidence with a compatible entailment graph.",
                 EvidenceClaim.class, EvidenceVerdict.class, nli, nli::unavailableReason));
+        register(new Entry<>("choose.criterion.nli", "Choose by evidence of eligibility", "Use individual entailment judgments to resolve a unique eligible alternative.",
+                CriterionChoiceRequest.class, ChoiceResult.class, new EntailmentCompositions.Choose(bindings), nli::unavailableReason));
+        register(new Entry<>("judge.evidence.sentences", "Judge individual evidence sentences", "Combine independent sentence judgments and retain conflicts as undetermined.",
+                EvidenceClaim.class, EvidenceVerdict.class, new EntailmentCompositions.JudgeSentences(bindings), nli::unavailableReason));
         register(new Entry<>("compare.exact", "Exact text comparison", "Compare original text for exact equality.",
                 TextPair.class, Score.class, SemanticOperations.Compare.exact(bindings)));
         register(new Entry<>("compare.edit", "Edit similarity", "Compare normalized text by edit distance.",
@@ -232,11 +236,19 @@ final class Operations implements OperationLookup, AutoCloseable {
     private void registerText(RuntimeBindings bindings) {
         ExtractiveSummary.registerSettings(settings);
         var dictionary = new TextOperations.Dictionary(bindings, settings);
+        var wording = new WordingOperations.ByRules(bindings, settings);
+        register(new Entry<>(WordingOperations.EDITS, "Apply wording edits", "Apply supplied original ranges and preserve the other text.",
+                WordingEditsRequest.class, ReformulationResult.class, new WordingOperations.ApplyEdits(bindings)));
+        register(new Entry<>(WordingOperations.RULES, "Reformulate by wording rules", "Use a retained purpose-specific wording policy.",
+                ReformulationRequest.class, ReformulationResult.class, wording, wording::unavailableReason));
         var lexicalSummary = new ExtractiveSummary(bindings, settings, null);
         var semanticSummary = new ExtractiveSummary(bindings, settings, encoder);
+        var abstractive = new AbstractiveSummary(bindings, settings);
         var qa = new ExtractiveQa(bindings, settings);
         register(new Entry<>("text.extract.qa", "Extract answers", "Find original context spans with an extractive QA graph.",
                 EvidenceRequest.class, EvidenceResult.class, qa, qa::unavailableReason));
+        register(new Entry<>("text.extract.quote", "Extract contextual quotation", "Keep the original sentence context around located evidence.",
+                EvidenceRequest.class, EvidenceResult.class, new ContextualQuotation(bindings), qa::unavailableReason));
         register(new Entry<>("text.extract.regex", "Extract regex matches", "Find original spans using a Java regular expression.",
                 PatternExtractionRequest.class, EvidenceResult.class, new TextOperations.Regex(bindings)));
         register(new Entry<>("text.extract.literal", "Extract literal matches", "Find original spans matching a literal expression.",
@@ -249,6 +261,8 @@ final class Operations implements OperationLookup, AutoCloseable {
                 SummaryRequest.class, SummaryResult.class, lexicalSummary, lexicalSummary::unavailableReason));
         register(new Entry<>("text.summarize.e5", "Encoder extractive summary", "Select original sentences using encoder relevance.",
                 SummaryRequest.class, SummaryResult.class, semanticSummary, semanticSummary::unavailableReason));
+        register(new Entry<>("text.summarize.abstractive", "Summarize selected material in new wording", "Select original statements and reformulate the selected material.",
+                SummaryRequest.class, SummaryResult.class, abstractive, abstractive::unavailableReason));
         register(new Entry<>("text.reformulate.lines", "Format lines", "Format nonblank lines as a list or paragraph.",
                 LineFormatRequest.class, ReformulationResult.class, new TextOperations.Lines(bindings)));
         register(new Entry<>("text.reformulate.dictionary", "Rewrite by dictionary", "Make single-pass literal replacements.",
@@ -314,8 +328,8 @@ final class Operations implements OperationLookup, AutoCloseable {
             }
         }
 
-        var members = entries().stream().filter(Entry::available)
-                .filter(entry -> family.isInstance(entry.operation())).toList();
+        var members = entries().stream().filter(entry -> family.isInstance(entry.operation()))
+                .filter(Entry::available).toList();
         if (members.isEmpty()) throw new IllegalArgumentException("No available member of " + family.getName());
         if (members.size() > 1) throw new IllegalArgumentException("Select an implementation of " + family.getName());
         return members.getFirst();

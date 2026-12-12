@@ -134,6 +134,35 @@ class SemanticCoreCheck {
                         "overlong input was not observed as a resource-limit failure " + overflow);
             }
 
+            if (available(client, "choose.criterion.nli")) {
+                var claim = "The application is compatible with Linux.";
+                var contrary = "The application is not compatible with Linux.";
+                var unknown = "The application was released last year.";
+                var unary = key("criterion", claim);
+                var options = unary.putArray("candidates");
+                candidate(options.addObject(), "NONE", claim);
+                candidate(options.addObject(), "other", contrary);
+                var chosen = call(client, "choose.criterion.nli", unary);
+                require(result(chosen).path("selectedId").asText().equals("NONE"), "original candidate ID");
+                require(chosen.path("calls").size() == 3, "independent observed judgments");
+                require(chosen.path("calls").get(1).path("input").equals(key("evidence", claim).put("claim", claim)),
+                        "original description preserved");
+                require(chosen.path("calls").get(2).path("input").equals(key("evidence", contrary).put("claim", claim)),
+                        "other original description preserved");
+                options.removeAll();
+                candidate(options.addObject(), "unknown", unknown);
+                candidate(options.addObject(), "NONE", claim);
+                var unresolved = call(client, "choose.criterion.nli", unary);
+                require(result(unresolved).path("selectedId").isNull(), "neutral competitor");
+                var competing = key("evidence", claim + " " + contrary).put("claim", claim);
+                var judged = call(client, "judge.evidence.sentences", competing);
+                require(result(judged).asText().equals("UNDETERMINED"), "preserve opposing evidence");
+                require(judged.path("calls").size() == 3
+                        && judged.path("calls").get(1).path("result").asText().equals("SUPPORTED")
+                        && judged.path("calls").get(2).path("result").asText().equals("CONTRADICTED"),
+                        "actual child verdicts for two actual sentences");
+                System.out.println("Native criterion choice and sentence evidence composition passed in production.");
+            }
             var contradiction = key("evidence", "L'oficina tanca diumenge.").put("claim", "L'oficina obre diumenge.");
             observed(client, "judge.evidence.nli", contradiction, "CONTRADICTED");
             observed(client, "judge.evidence.nli", key("evidence", "The machine costs 920 euros.")
