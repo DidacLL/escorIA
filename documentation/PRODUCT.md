@@ -1,22 +1,73 @@
 # escorIA — Product
 
-escorIA is an open-source experimental personal assistant for one owner's computer. It combines everyday assistance with a place to develop and compare computational approaches. It asks how far software engineering can extend limited model capacity, memory and computation on ordinary hardware.
+escorIA is an open-source, experimental, local-first, AI-native personal assistant for a single owner's computer. It accompanies everyday computer use, providing assistance both at the owner's request and on its own initiative.
 
-A useful result can be a selected value, retrieved fact, extracted passage, estimate, organized file or completed action. Ordinary software can retrieve information, narrow alternatives, use installed tools, combine results and apply effects. Algorithms, statistics, specialized models, embeddings and optional language models can contribute where suited to a particular problem. The owner can run the complete application without an LLM.
+The assistant is a unit from the owner's perspective, not a central intelligence that knows or decides everything. Its behaviour comes from ordinary software, computational techniques, established Routines and accumulated information.
 
-## Everyday use and owner control
+## Computational conception
 
-- The owner controls behaviour, retained information, code and computational resources. Owner-authored or deliberately installed code runs with ordinary OS permissions. Files, applications, libraries and tools remain available through their normal interfaces.
-- People can use selected functions without understanding code, prompts or models. Controls, shortcuts, voice and text are possible routes. A result can be an effect, information, a suggestion or a question. Interpreting a request and expressing a conversational response are distinct capabilities.
-- Established work proceeds autonomously. It can ask the owner when it needs an answer and receive that answer while other work continues. The resident Core continues running when the visible interface closes.
-- A computation can return a plausible, incorrect answer. Its caller can use or assess the returned value. Execution errors are reported and can be handled where the work has enough context to act.
+Domain knowledge, problem decomposition and composition allow limited computational resources to provide useful functionality. Ordinary software can obtain information, establish alternatives, resolve known relationships and perform actions. A specialized computation can contribute where needed.
 
-## Retained information and preparation
+Small contributions have value in themselves. Useful assistance does not require general intelligence.
 
-Work can retain useful information in ordinary editable artifacts, including records, files, aliases, preferences, indexes, prepared values and fitted statistics. Earlier work can improve later results and reduce waiting. Owner corrections and accepted mappings can influence future behaviour through lookup, rules or statistical learning. Preserve the information and compatibility that the actual computation needs. Saved information is available after restart. Running work survives frontend disconnection while the Core remains running.
+AI is not synonymous with LLMs, and their availability is not assumed. Different computational techniques can solve the same problem with different quality, speed and resource requirements. escorIA exploits the available hardware, including CPU, GPU and combined computation, and remains useful on computers without a dedicated GPU.
 
-## Authoring and experimentation
+## Functionality
 
-The Dashboard provides direct use, Java Routine authoring, configuration, inspection and comparison of computational approaches. A Routine is itself an Operation. It can use other Operations and Routines, ordinary Java and an optional documented Developer Toolkit. The author can choose available implementations directly. Preference-based and automatic selection are desired extensions.
+Operations are reusable functionalities developed as part of the application. New Operations are implemented through ordinary Java development.
 
-The owner can inspect actual Operation inputs and outputs, nested calls, elapsed time and errors. The Dashboard can examine logs, saved results and editable information. An experiment can compare techniques, prepared versus fresh computation, or how a component changes the useful result of a composition. The Companion presents selected everyday assistance through the same resident application. See [architecture](ARCHITECTURE.md), [delivery commitments](../STAGE-1.md) and [illustrative uses](PRODUCT-MAP.md).
+The owner can write new Operations, called Routines, using Java. Routines can use Operations, other Routines, ordinary Java code, libraries, installed software and the resources of the computer.
+
+Alternative computational implementations can coexist. The owner can choose a particular implementation, establish preferences or let escorIA choose among available alternatives.
+
+## Everyday assistance
+
+The owner can use functionality without understanding its implementation or computational techniques.
+
+The same functionality can be accessed through controls, shortcuts, contextual menus, voice or text. It can use available context, such as selected material, a file, an active application or an established topic.
+
+The assistant can perform actions, provide information, present suggestions, offer choices, notify and ask questions. Established activities can also be initiated by time, events or observations.
+
+Normal operation is autonomous. The owner is not required to supervise execution. A functionality can handle execution errors or retry when appropriate. An incorrect computational result is not an execution failure.
+
+escorIA is not a chatbot. Language generation and conversational interaction are possible computational contributions, not the basis or objective of the application.
+
+## Information and experience
+
+Information belongs to the owner and persists independently of models and their context capacity.
+
+Functionality can acquire, retain, modify and reuse ordinary files, records, lists, documents, preferences, associations and computational results. Information supplied by the owner and information obtained through computation can be used together.
+
+The computational problem is often not storing information but obtaining the information relevant to a particular activity. Ordinary queries, known associations and deterministic transformations can be sufficient.
+
+Corrections, examples, preferences and previous results can improve subsequent behaviour without necessarily training a model.
+
+Work performed between interactions can investigate available material, discover relationships, acquire knowledge and prepare results. This work can expand what subsequent functionality can accomplish, not merely reduce response latency.
+
+## Dashboard
+
+The Dashboard is the advanced interface of escorIA. Through it, the owner can:
+
+- Discover and execute available Operations and Routines.
+- Write, save, reopen and edit Java Routine bodies, with access to Operation contracts and Developer Toolkit documentation.
+- Edit configuration, prompts, defaults and retained information.
+- Consult running activities and ordinary execution logs, including actual Operation inputs, outputs, nested calls, elapsed time and errors.
+- Experiment with computational techniques and compositions, comparing their results and resource costs.
+
+Experimentation is a purpose of escorIA in its own right. It can be practical, scientific, creative or simply fun. Imperfect computational techniques are welcome.
+
+## Companion
+
+The Companion is the everyday interface of escorIA: a desktop companion with configurable transparency and always-on-top behaviour.
+
+It provides convenient access to selected Operations and Routines, presents their results, offers controls and allows the owner to answer questions.
+
+The Dashboard and Companion are independent frontends of the same resident application. Both use the functionality available in the Core. Closing either frontend does not interrupt the application's work.
+
+## Owner sovereignty
+
+The computer, application, information and computational resources belong to the owner. The owner decides how to use them.
+
+Personal ways of organising information, unconventional behaviour, mistakes and experimentation are normal uses of escorIA. The application does not impose security policies on its owner or claim authority over the correctness of computational results.
+
+See [illustrative uses](PRODUCT-MAP.md), [architecture](ARCHITECTURE.md) and [delivery commitments](../STAGE-1.md).
