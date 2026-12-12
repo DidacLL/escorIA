@@ -18,4 +18,4 @@ The research asks how much useful assistance ordinary computers can provide by c
 | [Academic documents](documentation/tex/README.md) | Source history, working memòria and academic preservation |
 | [Development environment](documentation/DEVELOPMENT-ENVIRONMENT.md) and [AGENTS.md](AGENTS.md) | How the engineer and AI-assisted sessions work with the repository |
 
-The application uses Java 25 and JavaFX, with local TCP/JSON for live communication with the resident Core. Java Routines can combine Operations with libraries, files and existing tools, and remain usable with no developer-authored computational implementation. The [product examples](documentation/PRODUCT-MAP.md) illustrate what the same foundation can support.
+The accepted design selects Java 25 and JavaFX, with local TCP/JSON for live communication with the resident Core. In that design, Java Routines can combine Operations with libraries, files and existing tools, and remain usable with no developer-authored computational implementation. The [product examples](documentation/PRODUCT-MAP.md) illustrate what the same foundation can support.

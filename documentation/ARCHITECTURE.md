@@ -18,7 +18,7 @@ The official escorIA Developer Toolkit is an optional documented Java library of
 
 ## Application and communication
 
-Java 25 and JavaFX are the selected foundation. The Core is a resident process. Dashboard and Companion are independent frontend processes and can connect to it over local TCP/JSON when they need live functionality or state. Other surfaces can also connect. Inside the Core, calls use Java references and values. DTOs carry data across the process boundary.
+Java 25 and JavaFX are the selected foundation. The Core is a resident process and can start and run without a Dashboard, Companion or other frontend. Dashboard and Companion are independent frontend processes and can connect to it over local TCP/JSON when they need live functionality or state. Other surfaces can also connect. Inside the Core, calls use Java references and values. DTOs carry data across the process boundary.
 
 | Maven module | Responsibility |
 |---|---|
@@ -27,7 +27,7 @@ Java 25 and JavaFX are the selected foundation. The Core is a resident process. 
 | `dashboard` | JavaFX direct use, authoring, configuration, activity and experimentation. |
 | `companion` | Everyday assistance through a JavaFX window with configurable transparency and always-on-top behaviour. |
 
-The Dashboard offers home, activity, configuration and computational experimentation. It can edit saved Routine source, configuration and retained information and read logs through ordinary file access, including while disconnected. It can compare approaches and retain or analyse experimental results locally. The Core performs computational work requested through its Operations. All parts can use the owner's computing environment directly.
+The Dashboard offers home, activity, configuration and computational experimentation. It can edit saved Routine source, configuration and retained information and read logs through ordinary file access even when the Core is stopped. It can compare approaches and retain or analyse experimental results locally. The Core performs computational work requested through its Operations. All parts can use the owner's computing environment directly.
 
 ## Execution and inspection
 
