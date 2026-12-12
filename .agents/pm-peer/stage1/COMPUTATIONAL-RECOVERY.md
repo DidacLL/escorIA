@@ -1,6 +1,6 @@
 # Stage 1 recovery — current disposition
 
-**Status: accepted and closed.** On 11 December 2026 the engineer accepted the recovered design at [029d61b](https://github.com/DidacLL/escorIA/commit/029d61b42b2bc80482ec94545ce7550e2e4425e5) and authorized development preparation and resumption under the established [roadmap](ROADMAP.md). The current owning specifications govern implementation.
+**Status: recovery disposition retained. Plan L identified and corrected a recurrence of computational-method drift.** On 11 December 2026 the engineer accepted the recovered design at [029d61b](https://github.com/DidacLL/escorIA/commit/029d61b42b2bc80482ec94545ce7550e2e4425e5) and authorized development preparation and resumption under the established [roadmap](ROADMAP.md). The current owning specifications govern implementation.
 
 The [product](../../../documentation/PRODUCT.md), [architecture](../../../documentation/ARCHITECTURE.md), [callable design](../../../documentation/design/CALLABLES.md), [Stage 1 objective](../../../STAGE-1.md) and [accepted functional repertoire](../../../documentation/design/INITIAL-REPERTOIRE.md) remain the basis. The current [domain specifications](../../../documentation/design/operations/README.md) and their dependent engineering definitions specify the recovered initial implementations. This record supplies recovery disposition, not alternative specifications.
 
@@ -10,7 +10,7 @@ C/D (#87/#88), J/K (#104/#105) and #106 are discarded; do not recover their impl
 
 | Finding | Current disposition |
 |---|---|
-| Prompt-centric implementation selection; examples mistaken for scope; feasibility mistaken for usefulness | Complementary independently useful methods, functional contracts independent of examples and resources, quality distinct from format and execution. |
+| Prompt-centric implementation selection; examples mistaken for scope; feasibility mistaken for usefulness | The recovery removed the shared inference machinery, but still assigned whole decisions and transformations to prompted models. Plan L excludes those methods and records the remaining computational work. Complementary independently useful methods, resource-independent contracts and quality evidence remain the basis. |
 | Additional owner policy | Ordinary OS permissions; readable PDF content, owner-supplied patterns and compatible resources are not subject to additional policy. |
 | Unnecessary inference listener and proof-specific dependency settings | Direct local library/executable invocation; justified core/frontend TCP boundary retained; no common offline launcher requirement. |
 | Clipboard, image and audio restrictions | Ordinary interactive clipboard; installed readers and real audio conversion capabilities; actual raster and duration integrity. |

@@ -36,8 +36,7 @@ class SemanticCoreCheck {
         var check = new SemanticCoreCheck(args[0], data);
         try {
             if (args.length >= 2) {
-                for (String group : List.of("encoder.e5", "judge.evidence.nli", "choose.criterion.logits",
-                        "choose.criterion.constrained", "judge.evidence.constrained")) {
+                for (String group : List.of("encoder.e5", "judge.evidence.nli")) {
                     Path config = Path.of(args[1]).resolve(group + ".json");
                     if (Files.isRegularFile(config)) Files.copy(config, data.resolve(config.getFileName()));
                 }
@@ -135,21 +134,10 @@ class SemanticCoreCheck {
                         "overlong input was not observed as a resource-limit failure " + overflow);
             }
 
-            var choice = key("criterion", "Choose a departure before 09:00.");
-            candidate(choice.putArray("candidates").addObject(), "late", "Departs at 10:45");
-            candidate(choice.withArray("candidates").addObject(), "NONE", "Departs at 08:15");
-            var ambiguous = key("criterion", "Tria l'única opció compatible amb Linux.");
-            candidate(ambiguous.putArray("candidates").addObject(), "windows", "Compatible només amb Windows");
-            candidate(ambiguous.withArray("candidates").addObject(), "macos", "Compatible només amb macOS");
             var contradiction = key("evidence", "L'oficina tanca diumenge.").put("claim", "L'oficina obre diumenge.");
-            observed(client, "choose.criterion.logits", choice, "candidate NONE");
-            observed(client, "choose.criterion.logits", ambiguous, "no selection");
-            observed(client, "choose.criterion.constrained", choice, "candidate NONE");
-            observed(client, "choose.criterion.constrained", ambiguous, "no selection");
             observed(client, "judge.evidence.nli", contradiction, "CONTRADICTED");
             observed(client, "judge.evidence.nli", key("evidence", "The machine costs 920 euros.")
                     .put("claim", "The machine is cheaper than 800 euros."), "CONTRADICTED");
-            observed(client, "judge.evidence.constrained", contradiction, "CONTRADICTED");
             stop(client);
         }
         if (alternate != null) {

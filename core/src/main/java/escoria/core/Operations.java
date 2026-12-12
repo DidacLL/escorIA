@@ -63,13 +63,11 @@ final class Operations implements OperationLookup, AutoCloseable {
     private final Settings settings;
     private final E5Encoder encoder;
     private final NliJudgment nli;
-    private final LogitChoice logits;
 
     Operations(RuntimeBindings bindings, Settings settings, OwnerInteractions interactions) {
         this.settings = settings;
         encoder = E5Encoder.register(settings);
         nli = NliJudgment.register(bindings, settings);
-        logits = LogitChoice.register(bindings, settings);
         register(new Entry<>("files.properties", "File properties",
                 "Read the kind, size and timestamps of a local path.",
                 Path.class, FileInfo.class, new FileProperties(bindings)));
@@ -179,10 +177,6 @@ final class Operations implements OperationLookup, AutoCloseable {
                 () -> choicePolicy == null ? "Invalid encoder ranking policy" : encoder.unavailableReason()));
         register(new Entry<>("judge.evidence.nli", "Entailment judgment", "Judge evidence with a compatible entailment graph.",
                 EvidenceClaim.class, EvidenceVerdict.class, nli, nli::unavailableReason));
-        register(new Entry<>("choose.criterion.logits", "Criterion choice by label scores", "Score private choice labels in one forward pass.",
-                CriterionChoiceRequest.class, ChoiceResult.class, logits, logits::unavailableReason));
-        var chooseCompletion = new LocalCompletion(settings, "choose.criterion.constrained");
-        var judgeCompletion = new LocalCompletion(settings, "judge.evidence.constrained");
         register(new Entry<>("compare.exact", "Exact text comparison", "Compare original text for exact equality.",
                 TextPair.class, Score.class, SemanticOperations.Compare.exact(bindings)));
         register(new Entry<>("compare.edit", "Edit similarity", "Compare normalized text by edit distance.",
@@ -212,12 +206,6 @@ final class Operations implements OperationLookup, AutoCloseable {
         register(new Entry<>("judge.evidence.rules", "Rule-based evidence judgment", "Apply configured predicates for support or contradiction.",
                 EvidenceClaim.class, EvidenceVerdict.class, new RuleOperations.Judge(bindings, semantic),
                 () -> semantic.configuredRuleFile(SemanticSettings.JUDGMENT_RULES) == null ? "Configure an evidence rule file" : null));
-        register(new Entry<>("choose.criterion.constrained", "Constrained criterion choice", "Use constrained decoding to choose from supplied candidates.",
-                CriterionChoiceRequest.class, ChoiceResult.class, new DecisionOperations.ChooseConstrained(bindings, chooseCompletion),
-                chooseCompletion::unavailableReason));
-        register(new Entry<>("judge.evidence.constrained", "Constrained evidence judgment", "Use constrained decoding to judge a supplied claim.",
-                EvidenceClaim.class, EvidenceVerdict.class, new DecisionOperations.JudgeConstrained(bindings, judgeCompletion),
-                judgeCompletion::unavailableReason));
     }
 
     private void registerLearning(RuntimeBindings bindings) {
@@ -249,8 +237,6 @@ final class Operations implements OperationLookup, AutoCloseable {
         var qa = new ExtractiveQa(bindings, settings);
         register(new Entry<>("text.extract.qa", "Extract answers", "Find original context spans with an extractive QA graph.",
                 EvidenceRequest.class, EvidenceResult.class, qa, qa::unavailableReason));
-        var abstractive = new LocalCompletion(settings, "text.summarize.abstractive");
-        var generate = new LocalCompletion(settings, "text.reformulate.generate");
         register(new Entry<>("text.extract.regex", "Extract regex matches", "Find original spans using a Java regular expression.",
                 PatternExtractionRequest.class, EvidenceResult.class, new TextOperations.Regex(bindings)));
         register(new Entry<>("text.extract.literal", "Extract literal matches", "Find original spans matching a literal expression.",
@@ -263,21 +249,17 @@ final class Operations implements OperationLookup, AutoCloseable {
                 SummaryRequest.class, SummaryResult.class, lexicalSummary, lexicalSummary::unavailableReason));
         register(new Entry<>("text.summarize.e5", "Encoder extractive summary", "Select original sentences using encoder relevance.",
                 SummaryRequest.class, SummaryResult.class, semanticSummary, semanticSummary::unavailableReason));
-        register(new Entry<>("text.summarize.abstractive", "Abstractive summary", "Generate a same-language summary within the requested bound.",
-                SummaryRequest.class, SummaryResult.class, new GenerativeText.Abstractive(bindings, abstractive), abstractive::unavailableReason));
         register(new Entry<>("text.reformulate.lines", "Format lines", "Format nonblank lines as a list or paragraph.",
                 LineFormatRequest.class, ReformulationResult.class, new TextOperations.Lines(bindings)));
         register(new Entry<>("text.reformulate.dictionary", "Rewrite by dictionary", "Make single-pass literal replacements.",
                 DictionaryRewriteRequest.class, ReformulationResult.class, new TextOperations.Rewrite(bindings)));
         register(new Entry<>("text.reformulate.template", "Fill template", "Substitute literal named placeholders.",
                 TemplateRequest.class, ReformulationResult.class, new TextOperations.Template(bindings)));
-        register(new Entry<>("text.reformulate.generate", "Generate reformulation", "Generate a same-language rewrite.",
-                ReformulationRequest.class, ReformulationResult.class, new GenerativeText.Generate(bindings, generate), generate::unavailableReason));
     }
 
     @Override
     public void close() throws IOException {
-        try (encoder; nli; logits) {
+        try (encoder; nli) {
             // Close the native sessions owned by the registered Operations.
         }
     }
