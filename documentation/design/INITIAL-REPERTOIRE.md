@@ -10,13 +10,15 @@ The original functional and computational investigations identified a broad rang
 |---|---|
 | Compare text | Edit-distance similarity and compatible encoder similarity, providing different evidence for correspondence. |
 | Represent text | Reusable lexical terms and dense embeddings where repeated computation benefits; representations are ordinary values with compatible consumers. |
-| Retrieve / rank | Lexical relevance and compatible semantic relevance over supplied material. Preserve original item identity; ordinary sorting, limiting and filtering are code, not additional mandatory Operations. |
+| Retrieve | Obtain relevant original items from supplied material using lexical or compatible semantic relevance. |
+| Rank | Order alternatives by meaningful evidence; reuse the actual relevance computation where appropriate. Ordinary sorting, limiting and filtering are code, not additional mandatory Operations. |
 | Choose | Resolve an original alternative from a supplied description using lexical/semantic evidence; distinguish obtaining options from selecting among them. Try additional discriminative techniques only for their actual useful contribution. |
 | Judge evidence | Specialized entailment scores with a suitable classifier; ordinary explicit conditions are Java expressions. A semantic verdict is not a truth certificate. |
 | Extract information | Extractive answer-span computation over supplied text. Patterns and field parsing are ordinary code when the caller already knows how to locate the value. |
 | Classify | Nearest labelled examples and naive Bayes; prepared counts can be reused where useful. |
 | Summarize | Sentence selection using lexical or semantic evidence. Other compression and wording techniques can be added independently when they actually contribute. |
-| Reformulate / generate wording | A directly callable plain-text generation capability using an optional compatible linguistic resource and caller-supplied prompt. Flexible or targeted reformulation is a distinct contribution, not a mandatory hardcoded prompt or a disguised regex-policy workflow. |
+| Generate text | A directly callable plain-text generation capability using an optional compatible linguistic resource and caller-supplied prompt. |
+| Reformulate | Express supplied information for a different purpose. A suitable linguistic computation and ordinary code may contribute; neither direct generation alone nor a named regex-policy workflow establishes this contribution. No separate unsubstantiated method is a delivery obligation. |
 | Estimate | Mean and median as interchangeable simple numerical baselines; prepared statistics when reuse provides a real benefit. |
 | Match / allocate | Weighted one-to-one matching and a simple feasible allocation algorithm; exact keys, explicit conditions and placement application are ordinary code. |
 | Identify edits | A line-diff algorithm locating changes between supplied versions. |

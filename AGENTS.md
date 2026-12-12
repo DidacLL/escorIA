@@ -16,7 +16,7 @@ The engineer defines the product, authorizes work, accepts consequential design 
 | Technology and verification | `documentation/design/TECHNOLOGY.md`, `documentation/design/READINESS.md` and relevant evidence |
 | TFG | `documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex` and applicable academic requirements |
 
-Use current accepted sources and the actual working revision. Consult only the workflow and sources needed for the current responsibility; retrieve further context as the work requires. Historical records substantiate particular claims; they do not supply current requirements.
+Check the [current development status](.agents/pm-peer/stage1/ROADMAP.md) before resuming a Stage 1 assignment. Use current owning sources and the actual working revision. Consult only the workflow and sources needed for the current responsibility; retrieve further context as the work requires. Historical records substantiate particular claims; they do not supply current requirements.
 
 ## Work
 
