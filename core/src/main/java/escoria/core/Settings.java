@@ -52,7 +52,11 @@ public final class Settings {
     }
 
     public JsonNode effective(String group) {
-        return group(group).effective().deepCopy();
+        return assessed(group).effective();
+    }
+
+    public Assessment assessed(String group) {
+        return group(group).currentAssessment();
     }
 
     JsonNode preferencesForListing() {
@@ -163,8 +167,13 @@ public final class Settings {
             return saved;
         }
 
+        Assessment currentAssessment() {
+            var assessment = (startup == null ? read() : startup).assessment();
+            return new Assessment(assessment.effective(), assessment.problems());
+        }
+
         JsonNode effective() {
-            return (startup == null ? read() : startup).assessment().effective();
+            return currentAssessment().effective();
         }
 
         ObjectNode describe(String name, State current) {

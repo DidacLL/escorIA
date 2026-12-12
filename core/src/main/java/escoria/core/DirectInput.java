@@ -95,7 +95,7 @@ final class DirectInput {
 
     private static ObjectMapper mapper() {
         var wireTypes = new SimpleModule()
-                .addDeserializer(Path.class, fromString(Path.class, Path::of))
+                .addDeserializer(Path.class, fromString(Path.class, DirectInput::absolutePath))
                 .addDeserializer(URI.class, fromString(URI.class, DirectInput::absoluteUri))
                 .addDeserializer(byte[].class, fromString(byte[].class, Base64.getDecoder()::decode))
                 .addDeserializer(BigDecimal.class, fromString(BigDecimal.class, DirectInput::decimal))
@@ -131,6 +131,12 @@ final class DirectInput {
                         .setCoercion(CoercionInputShape.String, CoercionAction.Fail)
                         .setCoercion(CoercionInputShape.EmptyString, CoercionAction.Fail))
                 .build();
+    }
+
+    private static Path absolutePath(String value) {
+        Path path = Path.of(value);
+        if (!path.isAbsolute()) throw new IllegalArgumentException("Expected an absolute path");
+        return path;
     }
 
     private static URI absoluteUri(String value) {

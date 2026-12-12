@@ -73,11 +73,12 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
         var registrations = result.putArray("operations");
         for (var entry : operations.entries()) {
             var family = Families.forOperation(entry.operation());
+            String unavailable = entry.unavailableReason();
             var item = registrations.addObject().put("operationId", entry.id()).put("name", entry.name())
                     .put("description", entry.description()).put("inputType", entry.inputType().getName())
-                    .put("outputType", entry.outputType().getName()).put("available", entry.available())
+                    .put("outputType", entry.outputType().getName()).put("available", unavailable == null)
                     .put("family", family == null ? null : family.family().getName());
-            if (!entry.available()) item.put("reason", entry.unavailableReason());
+            if (unavailable != null) item.put("reason", unavailable);
         }
         result.set("families", Families.describe(operations.entries(), settings));
         return result;
@@ -114,9 +115,6 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
         }
 
         var input = DirectInput.acquire(entry.inputType(), requireObject(params, "arguments"));
-        if ("files.properties".equals(entry.id()) && !((Path) input).isAbsolute()) {
-            throw new IllegalArgumentException("Expected an absolute path for files.properties");
-        }
         var execution = trace.reserve(entry.id(), entry.name());
         return new Invocation(execution, () -> entry.call(input));
     }
@@ -138,6 +136,8 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
     @Override
     public void close() throws IOException {
         trace.close();
-        routines.close();
+        try (operations; routines) {
+            // Close the installed Routine classes and configured computation resources.
+        }
     }
 }
