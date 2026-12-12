@@ -6,15 +6,13 @@ Start each chat response with `AVE SCVRIA:`; omit it from repository content and
 
 The engineer defines the product, authorizes work, accepts consequential design decisions and final delivery. Read [NORTHSTAR](NORTHSTAR.md), [PRODUCT](documentation/PRODUCT.md) and [STAGE-1](STAGE-1.md) to understand the purpose and delivery boundary. The accepted specifications govern implementation; the authorized assignment determines which part to deliver. A task assignment narrows the work, not the product.
 
+The former Stage 1 SDD and its implementation were withdrawn in December 2026. Prior Plans and PRs affiliated with that implementation are historical, including work shown as paused on GitHub. Begin from the accepted product, delivery and architecture decisions. Detailed design and implementation remain separate authorized work.
+
 | Subject | Owning sources |
 |---|---|
-| System relationships | `documentation/ARCHITECTURE.md` |
-| Callable model and Java design | `documentation/design/CALLABLES.md`, `documentation/design/CALLABLES-TECHNICAL.md` |
-| Application and technical design | `documentation/design/APPLICATION.md`, `documentation/design/APPLICATION-TECHNICAL.md` |
-| Functionality and computation | `documentation/design/INITIAL-REPERTOIRE.md`, `documentation/design/operations/README.md` and owning domain designs |
-| Dashboard | `documentation/design/DASHBOARD.md` |
-| Technology and verification | `documentation/design/TECHNOLOGY.md`, `documentation/design/READINESS.md` and relevant evidence |
-| TFG | `documentation/tex/PAC0/DidacLlorens_TFG_PAC0.tex` and applicable academic requirements |
+| Application boundaries, Operations, Routines and toolkit | [Architecture decisions](documentation/ARCHITECTURE.md) |
+| Project knowledge, feasibility and historical sources | [Research and historical evidence](documentation/RESEARCH.md) and [drift record](.agents/DRIFT.md) |
+| TFG | [Academic record](documentation/tex/README.md) and applicable academic requirements |
 
 Use current accepted sources and the actual working revision. Consult only the workflow and sources needed for the current responsibility; retrieve further context as the work requires. Historical records substantiate particular claims; they do not supply current requirements.
 
