@@ -17,8 +17,8 @@ Quick reference for [PRODUCT.md](PRODUCT.md). See [ARCHITECTURE.md](ARCHITECTURE
 
 | Concept | Definition |
 |---|---|
-| Operation | Callable functionality exposed by escorIA. An OS facility can be exposed as an Operation or used by one. Operations can also use owner files, retained information, installed applications and scripts. |
-| Routine | An Operation composed of Operations, including other Routines. Owner-authored in Java, saved, editable and callable like other Operations. |
+| Operation | A deliberately exposed independently useful capability. Ordinary software and OS facilities are directly usable without an Operation wrapper. |
+| Routine | An owner-authored Operation: ordinary raw Java code, saved, editable and callable like a built-in. It may call other Operations. |
 | Direct action | Run a chosen built-in Operation or saved Routine with the applicable inputs. |
 
 ## Owner experience
