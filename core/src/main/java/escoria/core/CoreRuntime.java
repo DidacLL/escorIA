@@ -9,6 +9,7 @@ import escoria.callable.RuntimeBindings;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.function.Consumer;
 
 import static escoria.protocol.LocalProtocol.requireObject;
@@ -71,6 +72,7 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
     private ObjectNode list() {
         var result = JSON.objectNode();
         var registrations = result.putArray("operations");
+        var availableIds = new HashSet<String>();
         for (var entry : operations.entries()) {
             var family = Families.forOperation(entry.operation());
             String unavailable = entry.unavailableReason();
@@ -78,9 +80,10 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
                     .put("description", entry.description()).put("inputType", entry.inputType().getName())
                     .put("outputType", entry.outputType().getName()).put("available", unavailable == null)
                     .put("family", family == null ? null : family.family().getName());
-            if (unavailable != null) item.put("reason", unavailable);
+            if (unavailable == null) availableIds.add(entry.id());
+            else item.put("reason", unavailable);
         }
-        result.set("families", Families.describe(operations.entries(), settings));
+        result.set("families", Families.describe(operations.entries(), availableIds, settings));
         return result;
     }
 

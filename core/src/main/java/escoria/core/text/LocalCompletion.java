@@ -73,10 +73,7 @@ public final class LocalCompletion {
     }
 
     public String complete(String prompt, String grammar) throws Exception {
-        return complete(prompt, grammar, grammar != null);
-    }
 
-    String complete(String prompt, String grammar, boolean allowExhaustedContext) throws Exception {
         var config = settings.effective(group);
         var unavailable = unavailableReason(config);
         if (unavailable != null) throw new IOException(unavailable);
@@ -96,7 +93,7 @@ public final class LocalCompletion {
                 command.add("--grammar-file");
                 command.add(grammarFile.toString());
             }
-            return run(command, allowExhaustedContext);
+            return run(command, grammar != null);
         } finally {
             if (grammarFile != null) Files.deleteIfExists(grammarFile);
             Files.deleteIfExists(input);

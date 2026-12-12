@@ -41,6 +41,7 @@ import escoria.callable.text.SummaryResult;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 final class Families {
     record Signature<I, O>(Class<? extends OperationCall<I, O>> family,
@@ -80,7 +81,8 @@ final class Families {
         return memberOf;
     }
 
-    static ArrayNode describe(Collection<Operations.Entry<?, ?>> registrations, Settings settings) {
+    static ArrayNode describe(Collection<Operations.Entry<?, ?>> registrations, Set<String> availableIds,
+                              Settings settings) {
         var result = JsonNodeFactory.instance.arrayNode();
         var preferences = settings.preferencesForListing();
         for (var signature : SIGNATURES) {
@@ -90,7 +92,7 @@ final class Families {
             family.put("outputType", signature.outputType().getName());
             var ids = family.putArray("availableIds");
             for (var entry : registrations) {
-                if (entry.available() && signature.family().isInstance(entry.operation())) {
+                if (availableIds.contains(entry.id()) && signature.family().isInstance(entry.operation())) {
                     ids.add(entry.id());
                 }
             }
