@@ -22,7 +22,7 @@ OUT = Path("documentation")
 WORKFLOW = Path(".github/workflows/latex.yml")
 SCRIPT = Path(".github/scripts/academic.py")
 INCLUDE = re.compile(r"\\(?:input|include|pxInput)(?:\[[^\]]*\])?\s*\{([^}]+)\}")
-MODULES = {"callable-api", "local-protocol", "core", "dashboard"}
+MODULES = {"core", "local-protocol", "dashboard", "companion"}
 
 
 def git_paths(*args):
@@ -86,6 +86,13 @@ def emit(**values):
             file.write(f"{key}={value}\n")
 
 
+def publication_allowed(event, ref, requested):
+    if event == "push":
+        return ref == "refs/heads/main"
+    return (event == "workflow_dispatch" and ref.startswith("refs/heads/")
+            and (ref == "refs/heads/main" or requested))
+
+
 def plan():
     STATE.mkdir(exist_ok=True)
     tracked = git_paths("ls-files")
@@ -101,12 +108,11 @@ def plan():
         changed = tracked
     entries, shared = entries_and_inputs(tracked)
     workflow_changed = WORKFLOW in changed or SCRIPT in changed
-    publish = os.environ.get("PUBLISH_ALLOWED") == "true" and (
+    publish = publication_allowed(
+        os.environ.get("GITHUB_EVENT_NAME", ""), os.environ.get("GITHUB_REF", ""),
+        os.environ.get("PUBLISH_REQUESTED") == "true") and (
         full or workflow_changed or any(academic_input(p) for p in changed))
-    # H's source revision is compiled by its publication push, not twice.
-    skip_tex = os.environ.get("H_PR") == "true" or (
-        os.environ.get("GITHUB_EVENT_NAME") == "push" and not publish)
-    selected = [] if skip_tex else select(entries, shared, changed, full or publish)
+    selected = select(entries, shared, changed, full or publish or workflow_changed)
     if publish and not entries:
         raise SystemExit("No academic entry points to publish")
     toolchain = os.environ["P3CTEX_REF"] + "\0" + os.environ["TEXLIVE_IMAGE"]
@@ -118,8 +124,6 @@ def plan():
     java = Path("pom.xml").is_file() and (full or any(software_input(p) for p in changed))
     print("Software verification:", java, "Academic publication:", publish)
     print("Selected academic sources:", *documents)
-    if skip_tex:
-        print("Academic verification is covered by the publishing push or PR check.")
     emit(java=str(java).lower(), tex=str(bool(documents)).lower(),
          publish=str(publish).lower(), cache_key="academic-pdf-v1-" + key)
 

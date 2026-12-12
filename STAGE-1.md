@@ -1,19 +1,29 @@
-# escorIA — Stage 1 and Stage 2
-
-These are the two established academic delivery commitments for the same application. The [reconciled architecture](documentation/ARCHITECTURE.md) provides the accepted direction. The December 2026 implementation effort is historical and a conforming Stage 1 application is pending.
+# escorIA — Delivery stages
 
 ## Stage 1
 
-Deliver a working extensible resident Core and an advanced functional Dashboard, initially on Windows, with a versatile set of Operations suitable for experimentation and Stage 2. Through the Dashboard the owner can:
+### Part 1 — The application
 
-- Discover and run available Operations and compare alternative computational approaches.
-- Author, save, reopen and edit Java Routine bodies with access to Operation contracts and the Developer Toolkit documentation. Run saved Routines directly and compose them in Java. Saved edits take effect on Core restart.
-- Inspect actual calls, including nested Operations, their inputs and outputs, timing and errors.
-- Start work that continues while the Dashboard is closed. Retain information for later work and inspect or edit saved information.
-- Receive and answer a question from running work while unrelated work continues.
+Build the resident Core and Dashboard described in [PRODUCT-MAP](documentation/PRODUCT-MAP.md) and [ARCHITECTURE](documentation/ARCHITECTURE.md).
 
-The foundation is independent of the particular toolkit methods and repertoire. Stage 1 still includes useful initial functionality beyond a foundation demonstration. Selection of the initial repertoire and exact verification require further design. An LLM is optional.
+Develop and verify the complete Core and Dashboard independently of their eventual computational functionality. Simple Operations can exercise the application; the Routine editor allows Routines to be created and tested. No particular Operation, predefined Routine, family, selection strategy, computational technique or model is required.
+
+The application must be working before development of its actual assistance and computational functionality begins. Demonstrate its behaviour using simple Java code: direct execution, Routine authoring and composition, concurrent work, continuation across frontend disconnection, interaction with the owner, execution inspection, configuration, retained information and experimentation. Verification code is not a commitment to particular application functionality.
+
+Windows is the first implementation and verification platform.
+
+### Part 2 — Functionality and experimentation
+
+Develop useful Operations, alternative implementations and Routines using the working application.
+
+Investigate and experiment with computational techniques and compositions. Develop family selection methods where applicable, using the initial strategies described in [ARCHITECTURE](documentation/ARCHITECTURE.md). Use escorIA's Dashboard for experimentation and comparison.
+
+Complete Stage 1 with a sufficiently versatile selection of useful system functionality and computational contributions to begin Stage 2 development and experimentation directly.
 
 ## Stage 2
 
-Develop everyday assistance behaviour and the Companion, and design and refine the product UI. Use the working Stage 1 system and Routines to explore candidate features, evaluate their behaviour and select the ones useful for everyday assistance.
+Develop the Companion and everyday assistance functionality using the Stage 1 application.
+
+Explore and evaluate useful behaviour through Operations and Routines.
+
+Design and refine the product UI.

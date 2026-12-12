@@ -1,6 +1,6 @@
 # AI-assisted development — findings for the TFG
 
-**Academic source notes, 28 November 2026.** This is a retrospective of the development and design of escorIA, not a product specification, agent workflow, new research objective or implementation assignment. It records observations and methodological decisions already made. Use it when preparing the Catalan academic reports, particularly the existing [development-environment report](../../tex/development/InformeEntornDesenvolupament.tex). Its sources are versioned engineering records. The [December 2026 recovery](../../RESEARCH.md) supersedes the former design, implementation and assignments mentioned here.
+**Academic source notes, 28 November 2026.** This is a retrospective of the development and design of escorIA, not a product specification, agent workflow, new research objective or implementation assignment. It records observations and methodological decisions already made. Use it when preparing the Catalan academic reports, particularly the existing [historical development-environment report](https://github.com/DidacLL/escorIA/blob/6a220861b6f5ddda2a827480847d39001aa5b5ac/documentation/tex/development/InformeEntornDesenvolupament.tex). Its sources are versioned engineering records. The [December 2026 recovery](../../RESEARCH.md) supersedes the former design, implementation and assignments mentioned here.
 
 ## Central insight: system thinking
 
@@ -122,6 +122,10 @@ The engineer's retrospective is particularly relevant: the work progressed beyon
 The #57–71 recovery exposed feasibility bias, replacement of removed obligations, locally accepted work with incomplete integration, and consumed files remaining active. See [#76](https://github.com/DidacLL/escorIA/issues/76), [correction ac6e924](https://github.com/DidacLL/escorIA/commit/ac6e92425aba0626ec1ead628d5dada05f6d76b0), [integration dc19f7a](https://github.com/DidacLL/escorIA/commit/dc19f7a0108084bff9f9aa9a4185edfc76ea83bd) and [#81 witness](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/stage1-recovery-sdd/installed-feasibility/REPORT.md). The [closeout](https://github.com/DidacLL/escorIA/commit/3c50bd19beb3c65cad8b0b4399c365746d7be0bd) removed temporary material while preserving evidence. The installed witness is feasibility, not application implementation.
 
 The engineer authorized in-scope delegation and separate cohesion and anti-drift responsibilities to reduce manual coordination. The revised development method uses concise skill entry points, repository-owned instructions and selective retrieval; see the development-environment report. This is a response to observed friction, not a demonstrated improvement in productivity or model reliability. No automated review effectiveness or context savings have yet been measured.
+
+## 12 December: independent review of the reconciliation
+
+On 12 December, an independent review of [PR #110](https://github.com/DidacLL/escorIA/pull/110) at revision `201dcacf57eaa0ec95fd08c99a80883c94d6bad7` reproduced previously identified architectural misconceptions despite the recovered product definitions and anti-drift guidance. The engineer had to clarify the intended application again before the reviewer reached a substantially correct assessment. This demonstrates that correct repository instructions and independent sessions do not, by themselves, ensure effective understanding. The contribution exposed weaknesses in the communication of the project and limitations of the AI-assisted development harness. The respective influence of repository wording, model assumptions and context delivery has not been isolated.
 
 ## Evidence and limits for academic writing
 

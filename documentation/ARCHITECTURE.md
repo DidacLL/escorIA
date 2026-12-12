@@ -1,36 +1,231 @@
-# escorIA — Architecture decisions
+# escorIA — Architecture
 
-These decisions establish the application boundaries and extension model after the December 2026 recovery. Detailed foundation design, the toolkit API, the initial repertoire and the corresponding verification design are still pending.
+escorIA is a cross-platform Java application using Java 25 and JavaFX.
 
-## Operations, families and Routines
+## Operations
 
-An abstract `Operation<I, O>` defines `O execute(I input)`. Both types are ordinary Java reference types, including collections, classes and records with the information the computation needs. A standalone Operation is valid. A family is a Java interface for a functional contribution that interchangeable implementations can provide under the same contract. A family can have any number of implementations. For example, a choice family may have lexical, embedding-based and language-model implementations where they solve the same selection task.
+```java
+abstract class Operation<I, O> {
+    public abstract O execute(I input);
+}
+```
 
-A Routine is an Operation authored by editing the raw Java body of its execution method. It can use other Operations or Routines through Java references and method calls, and can operate entirely through ordinary Java and libraries. The Dashboard saves source edits as Java. Restarting the Core builds the saved source and instantiates the updated Routine.
+Inputs and outputs use ordinary Java reference types, including collections, classes and records containing the information the Operation needs.
 
-A developer adds an implementation by writing a Java class, implementing the family interface where applicable, and rebuilding. Construction uses ordinary Java constructors, factory methods or builders as appropriate. Extensions need no changes in unrelated Core, frontend or communication code. The available implementations coexist as ordinary Java objects and callers may select one directly. Preference-based or automatic selection can later be expressed through ordinary Java, such as a family method or a helper. Exact assembly and persistence choices remain open.
+A Routine is an Operation composed of other Operations, including Routines. Composition uses ordinary Java references, method calls, variables and control structures.
 
-The foundation can start, support authoring and run owner-authored Routines without any developer-authored computational implementation. Particular Dashboard or Companion features can use selected Operations. The repertoire can grow independently of the foundation.
+Operation families are Java interfaces. Different Operation classes can implement the same family interface and provide the same functionality through different techniques. Implementations share the types and functional meaning of the family contract.
+
+An Operation does not need to implement a family.
+
+```mermaid
+classDiagram
+    class Operation {
+        <<abstract>>
+        +execute(I input) O
+    }
+
+    class Family {
+        <<interface>>
+    }
+
+    Operation <|-- ImplementationA
+    Operation <|-- ImplementationB
+    Family <|.. ImplementationA
+    Family <|.. ImplementationB
+
+    Operation <|-- Routine
+    Routine ..> Operation : uses
+```
+
+The implementation classes, family and Routine in the diagram illustrate the structural relationships. The Routine class in the diagram is an example of a class extending Operation; no additional Routine superclass is implied.
+
+### Implementation selection
+
+Families can provide static methods for selecting among their available implementations. Three general selection strategies are:
+
+- `best()`: select the most capable available implementation.
+- `adaptive()`: select a more or less computationally demanding implementation according to current system resource usage.
+- `fastest()`: select the fastest available implementation.
+
+Families establish the criteria appropriate to their functionality. Simple predefined capability and speed orderings can be sufficient; automatic benchmarking and learning are not required for these strategies. Common selection techniques can be reused through ordinary Java and the Developer Toolkit. Selection strategies can themselves be compared through experiments.
+
+The owner can always select a particular implementation directly. Selection methods belong to the families, not to the Core.
+
+### Extension and composition
+
+Operations are instantiated through ordinary Java construction. Code can construct an Operation or use a reference to an existing initialized object. Developers extend escorIA by implementing Java classes and rebuilding the application. Adding functionality may entail ordinary construction, configuration or presentation code where relevant, without modifying unrelated components.
+
+All code can use Java libraries and operating system facilities directly. Only expose functionality as an Operation when doing so is useful.
+
+The application structure is independent of the particular Operations, families, implementations and computational resources available. Platform-specific functionality belongs in the implementations that need it.
+
+## Application structure
+
+```mermaid
+flowchart LR
+    Dashboard <-->|TCP / JSON| Core
+    Companion <-->|TCP / JSON| Core
+    OtherFrontends[Other frontends] <-.->|TCP / JSON| Core
+```
+
+The Core is resident. It runs independently of the Dashboard, Companion and other frontends.
+
+The Dashboard and Companion are independent JavaFX applications. Neither depends on the other.
+
+Communication with the running Core uses local TCP and JSON. Inside each process, code uses ordinary Java objects and methods.
+
+All processes can access the owner's computing environment directly.
+
+## Maven modules
+
+```mermaid
+flowchart TD
+    core --> protocol[local-protocol]
+    dashboard --> protocol
+    companion --> protocol
+```
+
+| Module | Responsibility |
+|---|---|
+| `core` | Resident application, Operations and their execution. |
+| `local-protocol` | Communication code shared by the Core and frontends. |
+| `dashboard` | Direct use, configuration, Routine editing, activity and experimentation. |
+| `companion` | Everyday assistance and interaction. |
+
+## Core
+
+```mermaid
+classDiagram
+    Core o-- Operation
+    Core --> CoreServer
+    CoreServer --> LocalProtocol
+```
+
+The Core instantiates the available Operations at startup. Saved Routine source is built and its resulting Operations instantiated.
+
+The Core maintains the available Operation objects and executes work independently of frontend connections.
+
+CoreServer provides communication with frontends.
+
+### Execution
+
+Operations execute through their Java execution methods.
+
+Independent executions run concurrently. Nested Operations are ordinary Java method calls, with their results returned to the calling code.
+
+```mermaid
+sequenceDiagram
+    participant D as Dashboard
+    participant C as Core
+    participant R as Routine
+    participant O as Operation
+
+    D->>C: Execute Routine
+    C->>R: execute(input)
+    R->>O: execute(value)
+    O-->>R: result
+    R-->>C: result
+    C-->>D: result
+```
+
+Closing or disconnecting a frontend does not interrupt execution in the Core. The owner can start and stop the Core independently of the frontends.
+
+### Owner interaction
+
+Executing code can ask the owner a question using an ordinary Java helper.
+
+The question is presented through an appropriate frontend. The answer returns to the execution that requested it, which can continue with the received value.
+
+Several executions can independently ask questions and receive their respective answers. Waiting for an answer does not prevent other executions from continuing. The choice of ordinary Java concurrency and communication mechanisms belongs to implementation.
+
+### Logging
+
+Operations use ordinary Java logging. Developers and Routine authors can log inputs, outputs, elapsed time, exceptions and any other information useful for understanding their code.
+
+The Developer Toolkit can provide reusable logging methods.
+
+Logs can identify relationships between executions, allowing the Dashboard to reconstruct nested calls by parsing chronological entries.
+
+The Dashboard reads historical logs directly and communicates with the Core to obtain live activity.
+
+Historical logs remain available after the Core stops. Retained information is separate from execution logs and is used by functionality for its own purposes.
+
+## Communication
+
+```mermaid
+classDiagram
+    Dashboard --> CoreClient
+    Companion --> CoreClient
+    CoreClient --> LocalProtocol
+    CoreServer --> LocalProtocol
+```
+
+`CoreClient` and `LocalProtocol` belong to `local-protocol`. `CoreServer` belongs to `core`.
+
+Java DTOs carry the information exchanged through TCP/JSON.
+
+This conversion takes place at the process boundary. Calls between Operations inside the Core use their ordinary Java input and output types.
+
+## Dashboard
+
+The Dashboard provides four destinations:
+
+| Destination | Responsibility |
+|---|---|
+| Home | Direct execution of available Operations. |
+| Activity | Live executions, questions and execution history. |
+| Configuration | Settings, retained information and Routine editing. |
+| Playground | Computational experimentation, comparison and analysis. |
+
+The Dashboard communicates with the Core when executing Operations, consulting live activity or interacting with running executions.
+
+It works directly with local files when editing Routine source, configuration or retained information, reading historical logs or analysing saved experimental results. These activities do not require a running Core.
+
+### Direct execution
+
+The Dashboard represents an Operation's inputs and outputs using their actual types and structures. Ordinary controls and parsing can represent the values without the Dashboard knowing their functional meaning. Specific input controls and result presentations can be developed where useful. Input, result and log views can be reused between direct use, Activity and Playground.
+
+### Routine editor
+
+The editor supplies the surrounding Java class structure. The owner provides the necessary declaration information and writes or modifies the raw Java body of the execution method.
+
+It provides access to available Operations, family contracts and Developer Toolkit documentation.
+
+The Dashboard saves the Java source. The Core builds the saved source and instantiates the corresponding Operations at startup.
+
+Saved source remains editable when compilation fails. Compiler diagnostics are available through the Dashboard.
+
+Routines use the same execution method and ordinary Java calls as other Operations.
+
+### Experimentation
+
+The Dashboard can invoke Operations in the Core and analyse their returned results and recorded execution information.
+
+Comparison, presentation, analysis and retention of experimental results can be performed directly by the Dashboard.
+
+## Companion
+
+The Companion uses a JavaFX window with configurable transparency and always-on-top behaviour.
+
+It uses CoreClient to access the running Core and can use local information and computer resources directly.
+
+Its functionality can invoke the same Operations available to the Dashboard.
 
 ## Developer Toolkit
 
-The official escorIA Developer Toolkit is an optional documented Java library of methods and tools with independent practical value. It can help with files, documents, applications, processes, clipboard, images or audio where shared code is useful. Techniques and helpers can use the JDK, other libraries and OS facilities directly. Shared Toolkit methods are ordinary Java methods and need no Operation registration, invocation DTOs or dedicated presentation. The Routine editor provides access to the Toolkit’s public API documentation and to available Operations and family contracts. Its exact API and Maven packaging remain open.
+The escorIA Developer Toolkit is a collection of reusable Java classes and methods available to Operations and Routine authors.
 
-## Application and communication
+Its use is optional. Ordinary Java, existing libraries and OS facilities remain directly available.
 
-Java 25 and JavaFX are the selected foundation. The Core is a resident process and can start and run without a Dashboard, Companion or other frontend. Dashboard and Companion are independent frontend processes and can connect to it over local TCP/JSON when they need live functionality or state. Other surfaces can also connect. Inside the Core, calls use Java references and values. DTOs carry data across the process boundary.
+The Routine editor provides access to its documentation.
 
-| Maven module | Responsibility |
-|---|---|
-| `core` | Resident application, Operations and Routines. Startup constructs the available objects and loads saved Routines. The Core manages resident work and owns `CoreServer`. |
-| `local-protocol` | Shared TCP/JSON communication code, including `CoreClient` and `LocalProtocol`. |
-| `dashboard` | JavaFX direct use, authoring, configuration, activity and experimentation. |
-| `companion` | Everyday assistance through a JavaFX window with configurable transparency and always-on-top behaviour. |
+## Information and configuration
 
-The Dashboard offers home, activity, configuration and computational experimentation. It can edit saved Routine source, configuration and retained information and read logs through ordinary file access even when the Core is stopped. It can compare approaches and retain or analyse experimental results locally. The Core performs computational work requested through its Operations. All parts can use the owner's computing environment directly.
+Information retained by Operations consists of ordinary data and files. The code that produces and consumes the information determines its meaning and representation.
 
-## Execution and inspection
+Different executions can use information retained by previous executions.
 
-The Core continues work across frontend disconnection. Ordinary Java concurrency lets unrelated execution continue while work waits for the owner's answer. Code can ask the owner through an ordinary helper using the appropriate I/O surface. Ordinary Java logging records the Operation, actual input and output, elapsed time and exceptions, including nested Operation calls. The Dashboard can display historical logs and query live activity from the Core.
+Configuration, parameters, defaults and prompts can be stored in editable files where appropriate.
 
-The [Stage 1 and Stage 2 commitments](../STAGE-1.md) describe delivery. A small useful set of Operations and Routines can exercise the foundation independently; the toolkit and repertoire can develop incrementally. The former SDD and its detailed interfaces, settings, catalogue and implementation obligations are [historical evidence](RESEARCH.md#historical-source-index).
+The Dashboard and other application components can access this information directly.
