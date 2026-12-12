@@ -1,59 +1,13 @@
 # Callable model
 
-## Operations, families and Routines
+An **Operation** exposes an independently useful capability of escorIA. It is an ordinary Java object with a callable method and meaningful input and result types. Built-in Operations are selected and implemented as part of application development. An Operation is not a replacement for a Java method, a standard library, a program or an OS API. The application does not require code to become an Operation in order to use it.
 
-An **Operation** is callable functionality that escorIA exposes for direct invocation or selection as a reference in a Routine. Each Operation defines the inputs and outcomes its caller needs. An Operation can have its own callable contract without implementing an **Operation family**.
+A **family** is an ordinary Java contract for interchangeable implementations of the same functional contribution. It exists when substitution has meaning, not for every class or technique. The input and outcome describe the contribution; the algorithm, model, resource and configuration belong to the implementation. A standalone Operation needs no family. Different methods may give different answers without changing the meaning of the call.
 
-A **family** defines a shared functional contribution: the applicable inputs and the form and meaning of outcomes. Compatible Operations can satisfy the same family contract using different implementations. Matching signatures alone do not establish that two Operations provide the same contribution. Families may be expressed through host-language interfaces or abstract classes where appropriate; conformance is not mandatory for every Operation.
+A **Routine** is an Operation authored by the owner at runtime. The owner writes the raw Java execution-method body in the dashboard. It may contain any ordinary Java code, call libraries and OS APIs, read and write information, and invoke other Operations (including Routines). It need not invoke any other Operation. Once installed it is the same kind of callable Java object as a built-in; a Routine may implement an existing family. The distinction is how it was authored, not another runtime abstraction.
 
-A **Routine** is an Operation whose execution-method body composes Operations, including other Routines. It can satisfy a family contract just as a built-in Operation can, or have its own contract. Once installed, it is callable like a built-in Operation, directly or from another Routine.
+Use ordinary Java references, method calls, values, objects, control flow and dependencies. A caller chooses a concrete Operation or a compatible family implementation (including an owner preference). A failed call does not imply automatic substitution. Retained information is ordinary data, accessible to the code that uses it.
 
-```mermaid
-classDiagram
-    direction LR
+The common call boundary makes actual explicit Operation calls inspectable, including nested calls and their inputs, outputs, failures and elapsed time. Ordinary code inside an Operation or Routine is not independently intercepted. Additional information can be logged by the code itself. No additional application permission system is required.
 
-    class Operation {
-        <<logical role>>
-    }
-    class Routine {
-        <<logical role>>
-    }
-    class StandaloneOperation
-    class Choose {
-        <<example family contract>>
-    }
-    class AskForChoice {
-        <<example family contract>>
-    }
-    class BuiltInChooser
-    class ChooserRoutine
-
-    Operation <|-- Routine : specializes
-    Operation <|-- StandaloneOperation
-    Operation <|-- BuiltInChooser
-    Routine <|-- ChooserRoutine
-    Choose <|.. BuiltInChooser : conforms
-    Choose <|.. ChooserRoutine : conforms
-    ChooserRoutine ..> Choose : calls another chooser
-    ChooserRoutine ..> AskForChoice : calls when needed
-```
-
-The diagram shows logical roles and callable relationships, not mandatory inheritance or interface declarations. The standalone Operation illustrates that family conformance is optional. The [technical callable design](CALLABLES-TECHNICAL.md) and [Operation specifications](operations/README.md) define the Java declarations used by the application.
-
-## Family contracts and interchangeability
-
-A caller supplies the inputs defined by a family and interprets the result according to its functional contract. Implementations, including Routines, can use different techniques or compositions and return different answers while remaining substitutable for the same contribution. When a function completes and finds no answer, that is an ordinary outcome of the call.
-
-A family can use native generic types. For example, `Compare<T>` can cover text or waveforms when the comparison has the same meaning across those types. At a reference typed as `Compare<Text>`, implementations are interchangeable if they provide that functional contract for text.
-
-## Implementation selection
-
-Multiple compatible implementations can coexist. The owner can select an available implementation or express a preference and let the application choose. No automatic ranking or selection policy is prescribed here.
-
-A reference to an implementation that has been removed can no longer resolve. An installed implementation can encounter a temporary resource problem when it is called.
-
-## Routine authoring and caller responsibilities
-
-Built-in Operations, new callable contracts and families are added through ordinary product development. The owner authors Routines using the existing callable API. The dashboard supplies the surrounding class structure; the owner edits the Java execution-method body. The body can call Operation references and use ordinary Java functions, methods, and libraries available in its scope. Calls pass and return ordinary Java values. Internal helpers and standard-library functions need not be Operations.
-
-The Routine author decides how to produce its callable outcome, respecting a family contract when the Routine satisfies one. A `Choose` Routine can call another chooser and ask the owner for a choice when its own logic calls for it. The outer caller uses the same `Choose` contract throughout and decides how to use the returned outcome. Retained information and internal effects are not automatically part of that returned outcome.
+The [Java design](CALLABLES-TECHNICAL.md) specifies the small common mechanism. The [initial repertoire](INITIAL-REPERTOIRE.md) selects useful capabilities, not the architecture.

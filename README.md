@@ -13,7 +13,7 @@ The owner controls the application's behaviour, information and computational re
 escorIA is designed to combine three aspects of personal computing:
 
 - **Everyday assistance:** a desktop companion gives the owner convenient access to useful functionality and its outcomes.
-- **Programmable behaviour:** reusable functions, called **Operations**, can perform ordinary computer actions or computational tasks. Owners can combine them into **Routines** using Java and expose the resulting functionality as another Operation.
+- **Programmable behaviour:** selected independently useful capabilities, called **Operations**, coexist with ordinary Java and libraries. Owners write **Routines** as raw Java method bodies, callable like built-ins, using Operations wherever they contribute value.
 - **Experimentation:** an advanced dashboard makes it possible to run, compose and inspect Operations, compare compatible implementations and examine their actual results and execution measurements.
 
 Different algorithms and models can provide the same functional contribution. For example, a Routine could resolve an application mentioned in a request using an alias, a lexical comparison or a suitable semantic model, then launch the chosen application through ordinary OS functionality.
@@ -44,7 +44,7 @@ Follow the [open pull requests](https://github.com/DidacLL/escorIA/pulls) for cu
 | [Product](documentation/PRODUCT.md) | Intended functionality and owner experience |
 | [Project direction](NORTHSTAR.md) | Research motivation, design principles and constraints |
 | [Architecture](documentation/ARCHITECTURE.md) | Resident core, interfaces, callable functionality and composition |
-| [Initial repertoire](documentation/design/INITIAL-REPERTOIRE.md) | Selected ordinary and computational contributions |
+| [Initial repertoire](documentation/design/INITIAL-REPERTOIRE.md) | Selected useful initial capabilities |
 | [Technology selection](documentation/design/TECHNOLOGY.md#11-final-technology-selection--accepted) | Accepted stack and rationale |
 | [Verification](documentation/design/READINESS.md) | Stage 1 completion checks and their relationship to the design |
 | [Technical feasibility](https://github.com/DidacLL/escorIA/pull/19) | Executable experiments, results and limitations |
