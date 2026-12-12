@@ -26,7 +26,7 @@ Independent executions can run concurrently. Closing an interface does not inter
 
 An Operation can ask the owner a question and wait for an answer. The answer is returned to the execution that requested it, which can then continue. Several executions can independently ask questions and receive answers. Unrelated executions continue normally.
 
-Operations produce execution logs containing their actual inputs, outputs, execution times and exceptions, including those of nested Operations.
+Operations can record their execution through ordinary logs, which the Dashboard can display and analyse.
 
 Operations can read and write information. Results and information obtained by one execution can be used by other executions, including executions performed in another session.
 
@@ -46,7 +46,7 @@ The owner can consult an Operation's documentation, select an implementation dir
 
 The owner can consult running executions and historical execution logs.
 
-The owner can examine the inputs, outputs, execution times and exceptions of Operations, including nested executions.
+The owner can examine recorded execution information, including inputs, outputs, execution times, exceptions and relationships between calls.
 
 The owner can receive and answer questions from running Operations.
 

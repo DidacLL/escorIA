@@ -1,6 +1,6 @@
 # escorIA — Product
 
-escorIA is an open-source, experimental, local-first, AI-native personal assistant for a single owner's computer. It accompanies everyday computer use, providing assistance both at the owner's request and on its own initiative.
+escorIA is an open-source, experimental, local, AI-native personal assistant for a single owner's computer. It accompanies everyday computer use, providing assistance both at the owner's request and on its own initiative.
 
 The assistant is a unit from the owner's perspective, not a central intelligence that knows or decides everything. Its behaviour comes from ordinary software, computational techniques, established Routines and accumulated information.
 
@@ -51,7 +51,7 @@ The Dashboard is the advanced interface of escorIA. Through it, the owner can:
 - Discover and execute available Operations and Routines.
 - Write, save, reopen and edit Java Routine bodies, with access to Operation contracts and Developer Toolkit documentation.
 - Edit configuration, prompts, defaults and retained information.
-- Consult running activities and ordinary execution logs, including actual Operation inputs, outputs, nested calls, elapsed time and errors.
+- Consult running activities and execution logs.
 - Experiment with computational techniques and compositions, comparing their results and resource costs.
 
 Experimentation is a purpose of escorIA in its own right. It can be practical, scientific, creative or simply fun. Imperfect computational techniques are welcome.

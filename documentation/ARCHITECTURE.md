@@ -141,13 +141,15 @@ Several executions can independently ask questions and receive their respective 
 
 ### Logging
 
-Operation executions produce ordinary Java logs containing the Operation, actual input and output, elapsed time and exceptions.
+Operations use ordinary Java logging. Developers and Routine authors can log inputs, outputs, elapsed time, exceptions and any other information useful for understanding their code.
 
-Nested Operations produce their own log entries. Ordinary chronological logs can record the start and end of executions and identify related calls, allowing the Dashboard to reconstruct their relationships by parsing the logs. Java thread information and exception stack traces are available where useful.
+The Developer Toolkit can provide reusable logging methods.
 
-Live executions, historical logs and retained information have different lifetimes. Closing a frontend does not end live Core executions. Historical logs and retained information remain available after the Core stops. Retained information is used by functionality for its own purposes, rather than as an execution history.
+Logs can identify relationships between executions, allowing the Dashboard to reconstruct nested calls by parsing chronological entries.
 
 The Dashboard reads historical logs directly and communicates with the Core to obtain live activity.
+
+Historical logs remain available after the Core stops. Retained information is separate from execution logs and is used by functionality for its own purposes.
 
 ## Communication
 
@@ -191,6 +193,8 @@ The editor supplies the surrounding Java class structure. The owner provides the
 It provides access to available Operations, family contracts and Developer Toolkit documentation.
 
 The Dashboard saves the Java source. The Core builds the saved source and instantiates the corresponding Operations at startup.
+
+Saved source remains editable when compilation fails. Compiler diagnostics are available through the Dashboard.
 
 Routines use the same execution method and ordinary Java calls as other Operations.
 
