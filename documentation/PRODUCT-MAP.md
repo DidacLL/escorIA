@@ -82,9 +82,11 @@ The Companion and Dashboard are independent interfaces to the same application. 
 
 ## Developer Toolkit
 
-The Developer Toolkit is an optional documented Java library of useful tools and methods.
+The escorIA Developer Toolkit is a collection of reusable Java classes and methods available to Operations and Routine authors.
 
-Its methods can be used directly when developing Operations or writing Routines, alongside the JDK, other libraries and operating system facilities.
+Its use is optional. Ordinary Java, existing libraries and OS facilities remain directly available.
+
+The Routine editor provides access to its documentation.
 
 ## Development
 
