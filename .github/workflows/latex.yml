@@ -3,13 +3,18 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, stage-1, plan/tfg-documentation]
+    branches: [main]
     paths:
       - 'documentation/tex/**'
       - '.github/workflows/latex.yml'
       - '.github/scripts/academic.py'
       - '.github/scripts/test_academic.py'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish PDFs from the selected branch (main publishes by default)
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
@@ -40,23 +45,9 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           FULL: ${{ github.event_name == 'workflow_dispatch' }}
-          H_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'plan/tfg-documentation' && github.event.pull_request.head.repo.full_name == github.repository }}
+          PUBLISH_REQUESTED: ${{ inputs.publish == true }}
         run: |
           set -euo pipefail
-          export PUBLISH_ALLOWED=false
-          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
-            # One publication source at a time: H, then stage-1, then main.
-            refs=$(git ls-remote --heads origin refs/heads/plan/tfg-documentation refs/heads/stage-1)
-            authority=refs/heads/main
-            if grep -Fq refs/heads/plan/tfg-documentation <<< "$refs"; then
-              authority=refs/heads/plan/tfg-documentation
-            elif grep -Fq refs/heads/stage-1 <<< "$refs"; then
-              authority=refs/heads/stage-1
-            fi
-            if [[ "$GITHUB_REF" == "$authority" ]]; then
-              export PUBLISH_ALLOWED=true
-            fi
-          fi
           python3 -m unittest discover -s .github/scripts -p 'test_academic.py'
           python3 .github/scripts/academic.py plan
 

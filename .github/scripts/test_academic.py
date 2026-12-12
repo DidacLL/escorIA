@@ -4,7 +4,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from academic import dependencies, entries_and_inputs, fingerprint, select, software_input, valid_pdf
+from academic import (dependencies, entries_and_inputs, fingerprint, publication_allowed,
+                      select, software_input, valid_pdf)
 
 
 class AcademicSelectionTest(unittest.TestCase):
@@ -48,6 +49,21 @@ class AcademicSelectionTest(unittest.TestCase):
         self.assertEqual(select(entries, shared, {self.b}, False), [self.a, self.b])
         self.assertNotEqual(fingerprint(dependencies(self.a, entries, shared), "toolchain"),
                             fingerprint(dependencies(self.a, entries, shared), "new toolchain"))
+
+    def test_publication_authority(self):
+        main = "refs/heads/main"
+        working = "refs/heads/any-working-branch"
+        for requested in (False, True):
+            with self.subTest(requested=requested):
+                self.assertTrue(publication_allowed("push", main, requested))
+                self.assertFalse(publication_allowed("push", working, requested))
+                self.assertFalse(publication_allowed("pull_request", main, requested))
+                self.assertFalse(publication_allowed("pull_request", "refs/pull/42/merge", requested))
+                self.assertTrue(publication_allowed("workflow_dispatch", main, requested))
+                self.assertEqual(publication_allowed("workflow_dispatch", working, requested),
+                                 requested)
+                self.assertFalse(publication_allowed("workflow_dispatch", "refs/tags/example", requested))
+                self.assertFalse(publication_allowed("schedule", main, requested))
 
     def test_software_and_pdf_checks(self):
         self.assertTrue(software_input(Path("core/src/main/java/X.java")))
