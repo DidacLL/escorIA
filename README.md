@@ -16,7 +16,7 @@ escorIA is designed to combine three aspects of personal computing:
 - **Programmable behaviour:** selected independently useful capabilities, called **Operations**, coexist with ordinary Java and libraries. Owners write **Routines** as raw Java method bodies, callable like built-ins, using Operations wherever they contribute value.
 - **Experimentation:** an advanced dashboard makes it possible to run, compose and inspect Operations, compare compatible implementations and examine their actual results and execution measurements.
 
-Different algorithms and models can provide the same functional contribution. For example, a Routine could resolve an application mentioned in a request using an alias, a lexical comparison or a suitable semantic model, then launch the chosen application through ordinary OS functionality.
+Different algorithms and models can provide the same functional contribution; ordinary Java composes their results and performs the required effects.
 
 A resident core can continue work independently of the visible interface. Information prepared in one execution can be retained and reused in another, improving later results or reducing waiting. Intelligence is therefore a property we seek through the combination of computational contributions, software and work performed at appropriate times.
 
@@ -24,14 +24,14 @@ These are design objectives, not claims about features already available.
 
 ## Development status
 
-**The Stage 1 SDD has been accepted. The executable foundation and resident core are integrated in the [Stage 1 development branch](https://github.com/DidacLL/escorIA/tree/stage-1); implementation and verification of the remaining functionality are in progress. There is not yet a complete application to install or run.**
+**Stage 1 development is paused while its engineering foundations are corrected.** The current design and status are on the [Stage 1 branch](https://github.com/DidacLL/escorIA/tree/stage-1). Existing implementations have not yet been reconciled with the correction; there is not yet a complete application to install or run.
 
 | Stage | Objective |
 | --- | --- |
 | [Stage 1](STAGE-1.md) | Build a working resident core and functional dashboard, with a versatile initial repertoire of real Operations, editable Java Routines and inspectable execution. |
 | Stage 2 | Develop the everyday companion experience and explore, evaluate and select useful behaviours using the Stage 1 application. |
 
-The Stage 1 SDD was accepted in [PR #71](https://github.com/DidacLL/escorIA/pull/71). Isolated experiments and a per-user Windows installation witness have exercised the selected mechanisms. Verification of the completed application and its computational performance follows implementation. [Stage 1 design and verification](documentation/design/READINESS.md)
+The [current design](documentation/design/CALLABLES.md) separates useful exposed capabilities from ordinary Java and libraries. Earlier feasibility experiments do not establish conformity to the corrected design. [Stage 1 design and verification](documentation/design/READINESS.md)
 
 The selected foundation is Java 25, JavaFX, local TCP/JSON communication and ordinary Java concurrency and runtime tooling. Windows is the initial implementation and verification platform; the common application design is intended to remain independent of platform-specific implementations.
 
