@@ -18,6 +18,10 @@
 - **Owner-editable information.** Prefer editable information and configuration to hardcoded values where this can be provided straightforwardly.
 - **Proportional engineering.** Develop useful functionality and computational experiments through ordinary Java, using existing libraries and OS facilities directly. Modularity makes functionality easy to develop, replace and combine. Choose the simplest design that delivers the required behaviour and can be maintained by one engineer.
 
+## Current baseline
+
+The [December 2026 baseline](README.md#development-status) retains the [accepted architecture decisions](documentation/ARCHITECTURE.md), both [academic delivery commitments](STAGE-1.md) and the [research evidence](documentation/RESEARCH.md). The former Stage 1 SDD and implementation are historical. The detailed foundation design and conforming application are pending.
+
 ## Evidence and drift
 
 - Technical designs describe solutions to product needs, not additional product requirements. Evaluate mechanisms by the functionality they provide; remove unnecessary mechanisms together with their dependent obligations.

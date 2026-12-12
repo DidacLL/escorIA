@@ -29,3 +29,7 @@ Git and GitHub provide shared revision and status evidence. Prefer focused hando
 Execution and delegation depend on available capabilities. The repository instructions do not require a plugin or a particular provider. The revised approach is intended to reduce intervention and context duplication; its effectiveness must be established through subsequent development, not inferred from publication.
 
 Existing CI builds affected academic PDFs with P3CTeX and TeX Live. Compilation does not establish technical content or runtime correctness. Verify the actual application and collaboration behaviour against the relevant criteria.
+
+## Method and evidence
+
+Derive the behaviour and the need for a mechanism from the purpose and the engineer’s decisions before reading a proposed design as a solution. Different sessions can still share a flawed premise. Assess feasibility, accepted design, actual execution and observed usefulness on their own evidence. The [research record](RESEARCH.md) preserves hardware and resources, Windows feasibility, the installed witness and computational results. Those observations remain useful through future design changes. The [academic record](tex/README.md) distinguishes milestone sources, later working material and prospective PAC3 reporting.

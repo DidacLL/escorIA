@@ -1,25 +1,22 @@
 # escorIA — Product
 
-### Product
+escorIA is an open-source experimental personal assistant for one owner's computer. It combines everyday assistance with a place to develop and compare computational approaches. It asks how far software engineering can extend limited model capacity, memory and computation on ordinary hardware.
 
-escorIA is an open-source, experimental AI-native personal companion for a single owner's computer. It provides direct access to useful functionality, lets the owner compose new behaviour using Java and the functionality the application already exposes, and supports work that can continue between interactions. Built-in Operations can use the owner’s files, retained information, OS facilities, installed applications and scripts. A **Routine is an Operation composed of Operations**, including other Routines.
+A useful result can be a selected value, retrieved fact, extracted passage, estimate, organized file or completed action. Ordinary software can retrieve information, narrow alternatives, use installed tools, combine results and apply effects. Algorithms, statistics, specialized models, embeddings and optional language models can contribute where suited to a particular problem. The owner can run the complete application without an LLM.
 
-**AI-native means combining specific AI contributions with ordinary software, existing tools and retained information.** Ordinary software can retrieve relevant information, narrow the alternatives, use existing tools, retain results, and combine several contributions. An AI technique can then perform the specific work it is suited to, such as comparing, choosing, extracting, judging against a criterion, or reformulating. A complete escorIA installation can run without any LLM.
+## Everyday use and owner control
 
-Relevant information from the owner’s environment, earlier results and owner corrections can narrow what a particular computation needs to solve. Doing work before it is needed can improve a later result while reducing waiting.
+- The owner controls behaviour, retained information, code and computational resources. Owner-authored or deliberately installed code runs with ordinary OS permissions. Files, applications, libraries and tools remain available through their normal interfaces.
+- People can use selected functions without understanding code, prompts or models. Controls, shortcuts, voice and text are possible routes. A result can be an effect, information, a suggestion or a question. Interpreting a request and expressing a conversational response are distinct capabilities.
+- Established work proceeds autonomously. It can ask the owner when it needs an answer and receive that answer while other work continues. The resident Core continues running when the visible interface closes.
+- A computation can return a plausible, incorrect answer. Its caller can use or assess the returned value. Execution errors are reported and can be handled where the work has enough context to act.
 
-### Everyday assistance
+## Retained information and preparation
 
-- **Use functionality directly.** The owner can choose a built-in action or a saved Routine. Where relevant, a control can supply the current selection, file, or other available context. Shortcuts, menus, voice and text are ways to reach functionality. The owner can use an action without understanding its composition, its computational technique, or how to phrase a prompt.
-- **Receive the actual outcome.** An action can take effect directly, return information, present a suggestion or choice, or ask a question. The interaction fits the work. Conversational expression is a capability of its own, separate from interpreting an executable request.
-- **Benefit from earlier computation.** Work can continue while the interface is closed. A later interaction can use results prepared earlier. Computation performed in advance can improve the result as well as reduce the time the owner spends waiting.
-- **Work without routine supervision.** Normal operation is autonomous. Ask for input when the work genuinely needs it. Early use can establish reusable information and preferences so later activity needs fewer questions. Prompting the owner is not the general fallback for work the system should handle itself.
-- **Build on experience.** Information supplied by the owner and results produced by Operations can be used by later functionality. A saved association, a correction or a preference can change a later outcome through ordinary data access. The owner can see and change the information being reused.
+Work can retain useful information in ordinary editable artifacts, including records, files, aliases, preferences, indexes, prepared values and fitted statistics. Earlier work can improve later results and reduce waiting. Owner corrections and accepted mappings can influence future behaviour through lookup, rules or statistical learning. Preserve the information and compatibility that the actual computation needs. Saved information is available after restart. Running work survives frontend disconnection while the Core remains running.
 
-### Control and experimentation
+## Authoring and experimentation
 
-The **companion** presents selected everyday functionality and its outcomes. The **dashboard** lets the owner discover, run and inspect Operations, and author, save, reopen, edit, run and inspect Routines. It also exposes the actual inputs, outputs, reported effects and execution measurements needed for experimentation. The two surfaces use the same application without necessarily exposing the same functionality. A Routine created in the dashboard can become a selected companion action or a constituent of another Routine. Expressive or playful presentation is secondary and belongs to Stage 2.
+The Dashboard provides direct use, Java Routine authoring, configuration, inspection and comparison of computational approaches. A Routine is itself an Operation. It can use other Operations and Routines, ordinary Java and an optional documented Developer Toolkit. The author can choose available implementations directly. Preference-based and automatic selection are desired extensions.
 
-The owner is the authority over the application, its information, its behaviour and the resources it uses. The design treats experimentation, mistakes and personal ways of organising information as normal use. The owner can select an available computational implementation or express a preference and let the application choose.
-
-The target includes computers weaker than the development machine and computers without a dedicated GPU. The functionality available on a particular machine depends on the installed implementations and the resources they can use. Experimentation with imperfect techniques is part of escorIA’s use. The owner can inspect what a technique actually did and decide whether its contribution was useful.
+The owner can inspect actual Operation inputs and outputs, nested calls, elapsed time and errors. The Dashboard can examine logs, saved results and editable information. An experiment can compare techniques, prepared versus fresh computation, or how a component changes the useful result of a composition. The Companion presents selected everyday assistance through the same resident application. See [architecture](ARCHITECTURE.md), [delivery commitments](../STAGE-1.md) and [illustrative uses](PRODUCT-MAP.md).

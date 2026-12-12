@@ -1,62 +1,21 @@
 # escorIA
 
-**A personal assistant that makes computational intelligence useful on your own computer.**
+escorIA is an open-source experimental personal assistant and computational playground for one owner's computer. It is also the subject of a Computer Engineering final degree project (TFG) at the Universitat Oberta de Catalunya.
 
-escorIA is an open-source personal assistant in development as a Computer Engineering final degree project (TFG) at the Universitat Oberta de Catalunya (UOC).
-
-Its central question is how much useful assistance can be achieved on ordinary computers by combining specific computational techniques, conventional software, existing applications and retained information, rather than relying on a single powerful AI model.
-
-The owner controls the application's behaviour, information and computational resources. CPU-only operation is a design target; a large language model is optional.
-
-## What makes escorIA different?
-
-escorIA is designed to combine three aspects of personal computing:
-
-- **Everyday assistance:** a desktop companion gives the owner convenient access to useful functionality and its outcomes.
-- **Programmable behaviour:** reusable functions, called **Operations**, can perform ordinary computer actions or computational tasks. Owners can combine them into **Routines** using Java and expose the resulting functionality as another Operation.
-- **Experimentation:** an advanced dashboard makes it possible to run, compose and inspect Operations, compare compatible implementations and examine their actual results and execution measurements.
-
-Different algorithms and models can provide the same functional contribution. For example, a Routine could resolve an application mentioned in a request using an alias, a lexical comparison or a suitable semantic model, then launch the chosen application through ordinary OS functionality.
-
-A resident core can continue work independently of the visible interface. Information prepared in one execution can be retained and reused in another, improving later results or reducing waiting. Intelligence is therefore a property we seek through the combination of computational contributions, software and work performed at appropriate times.
-
-These are design objectives, not claims about features already available.
+The research asks how much useful assistance ordinary computers can provide by combining conventional software, specific computational techniques, existing applications, retained information and work performed before it is needed. The owner controls the software, information and resources. CPU-only machines are a meaningful target, and the complete application can work without a large language model.
 
 ## Development status
 
-**The Stage 1 SDD has been accepted. The executable foundation and resident core are integrated in the [Stage 1 development branch](https://github.com/DidacLL/escorIA/tree/stage-1); implementation and verification of the remaining functionality are in progress. There is not yet a complete application to install or run.**
+**Baseline reconciliation, 12 December 2026.** The previous Stage 1 software design description (SDD) has been withdrawn. All production implementations from that effort have been discarded as a development basis. The project retains the academic work, accepted product and architecture decisions, and the technical and experimental evidence. A conforming Stage 1 application and its detailed design are still pending.
 
-| Stage | Objective |
-| --- | --- |
-| [Stage 1](STAGE-1.md) | Build a working resident core and functional dashboard, with a versatile initial repertoire of real Operations, editable Java Routines and inspectable execution. |
-| Stage 2 | Develop the everyday companion experience and explore, evaluate and select useful behaviours using the Stage 1 application. |
+[Stage 1 and Stage 2](STAGE-1.md) remain the academic commitments. Stage 1 delivers an extensible resident Core, functional Dashboard and versatile initial repertoire. Stage 2 develops the Companion, everyday assistance behaviour and the product UI.
 
-The Stage 1 SDD was accepted in [PR #71](https://github.com/DidacLL/escorIA/pull/71). Isolated experiments and a per-user Windows installation witness have exercised the selected mechanisms. Verification of the completed application and its computational performance follows implementation. [Stage 1 design and verification](documentation/design/READINESS.md)
+| Start here | What it covers |
+|---|---|
+| [North Star](NORTHSTAR.md) and [Product](documentation/PRODUCT.md) | Purpose, owner control, retained information and everyday use |
+| [Architecture](documentation/ARCHITECTURE.md) | Accepted decisions about Operations, Routines, the Developer Toolkit and application boundaries |
+| [Research and historical evidence](documentation/RESEARCH.md) | Computational alternatives, observed results, engineering lessons and historical source revisions |
+| [Academic documents](documentation/tex/README.md) | Source history, working memòria and academic preservation |
+| [Development environment](documentation/DEVELOPMENT-ENVIRONMENT.md) and [AGENTS.md](AGENTS.md) | How the engineer and AI-assisted sessions work with the repository |
 
-The selected foundation is Java 25, JavaFX, local TCP/JSON communication and ordinary Java concurrency and runtime tooling. Windows is the initial implementation and verification platform; the common application design is intended to remain independent of platform-specific implementations.
-
-Follow the [open pull requests](https://github.com/DidacLL/escorIA/pulls) for current progress.
-
-## Explore the project
-
-| Document | What it explains |
-| --- | --- |
-| [Product](documentation/PRODUCT.md) | Intended functionality and owner experience |
-| [Project direction](NORTHSTAR.md) | Research motivation, design principles and constraints |
-| [Architecture](documentation/ARCHITECTURE.md) | Resident core, interfaces, callable functionality and composition |
-| [Initial repertoire](documentation/design/INITIAL-REPERTOIRE.md) | Selected ordinary and computational contributions |
-| [Technology selection](documentation/design/TECHNOLOGY.md#11-final-technology-selection--accepted) | Accepted stack and rationale |
-| [Verification](documentation/design/READINESS.md) | Stage 1 completion checks and their relationship to the design |
-| [Technical feasibility](https://github.com/DidacLL/escorIA/pull/19) | Executable experiments, results and limitations |
-
-## Research and development
-
-escorIA is developed by one engineer with the assistance of independent AI sessions. Git, GitHub, versioned decisions, bounded assignments, technical experiments and independent reviews coordinate the work. The engineer retains authority over scope and integration.
-
-This development environment is itself an example of applying system engineering to the use of AI. It is separate from the architecture of the personal assistant.
-
-- [Development environment](documentation/DEVELOPMENT-ENVIRONMENT.md): how collaboration and verification are organized.
-- [AGENTS.md](AGENTS.md): repository instructions and authoritative reading paths for AI collaborators.
-- [Academic documents](https://didacll.github.io/escorIA/documentation/): browser-readable compiled TFG documents in Catalan; [sources](documentation/tex/).
-
-Academic documents use [P3CTeX](https://github.com/DidacLL/P3CTeX). [CI](.github/README.md) selects software and academic checks independently; compiled PDFs are published through GitHub Pages.
+The application uses Java 25 and JavaFX, with local TCP/JSON for live communication with the resident Core. Java Routines can combine Operations with libraries, files and existing tools, and remain usable with no developer-authored computational implementation. The [product examples](documentation/PRODUCT-MAP.md) illustrate what the same foundation can support.

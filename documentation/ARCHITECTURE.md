@@ -1,87 +1,36 @@
-# escorIA — Architecture
+# escorIA — Architecture decisions
 
-### System boundary
+These decisions establish the application boundaries and extension model after the December 2026 recovery. Detailed foundation design, the toolkit API, the initial repertoire and the corresponding verification design are still pending.
 
-```mermaid
-flowchart LR
-    Owner[Owner]
-    subgraph PC["Owner's computer"]
-        subgraph App["escorIA"]
-            subgraph Surfaces["Owner-facing presentation"]
-                Companion["Companion: selected everyday functionality (Stage 2)"]
-                Dashboard["Dashboard: author, run and inspect (Stage 1)"]
-            end
-            Core[Resident core process]
-            Operations["Operations, including Routines"]
-            Companion <-->|"Local IPC"| Core
-            Dashboard <-->|"Local IPC"| Core
-            Core -->|"Executes"| Operations
-        end
-        Env["OS facilities, files, applications and scripts"]
-        Information["Retained information"]
-        Compute["Ordinary software and optional computational techniques"]
-        Operations <-->|"Access and effects"| Env
-        Operations <-->|"Read and write"| Information
-        Operations <-->|"Inputs and results"| Compute
-    end
-    Owner <-->|"Everyday interactions"| Companion
-    Owner <-->|"Construction and inspection"| Dashboard
-```
+## Operations, families and Routines
 
-The **resident core** executes Operations, including Routines, independently of attached frontends. Their code reads and writes retained information as needed. A **frontend** presents functionality and state, forwards requests to run functionality, edits and replies, and renders results and interactions from the core. Closing a frontend leaves the running core and its work in place. A frontend can attach again or offer to launch the core if it has stopped.
+An abstract `Operation<I, O>` defines `O execute(I input)`. Both types are ordinary Java reference types, including collections, classes and records with the information the computation needs. A standalone Operation is valid. A family is a Java interface for a functional contribution that interchangeable implementations can provide under the same contract. A family can have any number of implementations. For example, a choice family may have lexical, embedding-based and language-model implementations where they solve the same selection task.
 
-The companion presents selected everyday functionality and outcomes. The dashboard provides direct access to run and inspect Operations and to author Routines. They are different views of the same application, not two identical catalogues of functionality. The diagram describes their roles without requiring separate frontend processes or a particular companion UI design.
+A Routine is an Operation authored by editing the raw Java body of its execution method. It can use other Operations or Routines through Java references and method calls, and can operate entirely through ordinary Java and libraries. The Dashboard saves source edits as Java. Restarting the Core builds the saved source and instantiates the updated Routine.
 
-The boxes outside escorIA are resources. An Operation can use an ordinary file, a system API, an executable, a script, or a particular computational implementation. Common functionality has the same semantics across supported operating systems. Individual Operations can expose platform-specific facilities. An OS facility can itself be exposed as an Operation or used by one. escorIA is cross-platform by design; Windows is the first implementation and verification platform for OS-specific functionality, not a dependency of the common application. Keep particular platform facilities and computational implementations in their respective Operations or focused dependencies; the common application works with the implementations available on the installation.
+A developer adds an implementation by writing a Java class, implementing the family interface where applicable, and rebuilding. Construction uses ordinary Java constructors, factory methods or builders as appropriate. Extensions need no changes in unrelated Core, frontend or communication code. The available implementations coexist as ordinary Java objects and callers may select one directly. Preference-based or automatic selection can later be expressed through ordinary Java, such as a family method or a helper. Exact assembly and persistence choices remain open.
 
-### Callable functionality
+The foundation can start, support authoring and run owner-authored Routines without any developer-authored computational implementation. Particular Dashboard or Companion features can use selected Operations. The repertoire can grow independently of the foundation.
 
-```mermaid
-flowchart LR
-    Routine[Routine]
-    Operation["Operation, including Routine"]
-    Routine -->|Is an| Operation
-    Routine -->|"Code calls as needed"| Operation
-    Family["Operation family contract"]
-    ImplA["Implementation A"]
-    ImplB["Implementation B"]
-    Family -.->|"Refines callable contract"| Operation
-    ImplA -->|"Conforms to"| Family
-    ImplB -->|"Conforms to"| Family
-```
+## Developer Toolkit
 
-| Concept | Definition |
+The official escorIA Developer Toolkit is an optional documented Java library of methods and tools with independent practical value. It can help with files, documents, applications, processes, clipboard, images or audio where shared code is useful. Techniques and helpers can use the JDK, other libraries and OS facilities directly. Shared Toolkit methods are ordinary Java methods and need no Operation registration, invocation DTOs or dedicated presentation. The Routine editor provides access to the Toolkit’s public API documentation and to available Operations and family contracts. Its exact API and Maven packaging remain open.
+
+## Application and communication
+
+Java 25 and JavaFX are the selected foundation. The Core is a resident process. Dashboard and Companion are independent frontend processes and can connect to it over local TCP/JSON when they need live functionality or state. Other surfaces can also connect. Inside the Core, calls use Java references and values. DTOs carry data across the process boundary.
+
+| Maven module | Responsibility |
 |---|---|
-| **Operation** | Callable functionality exposed by escorIA. Each Operation defines the inputs and outcomes its caller needs, at the granularity appropriate to its purpose. Built-in Operations and their public contracts are developed and shipped with the application. They can use ordinary software, existing programs or computational techniques. |
-| **Operation family** | A common callable contract for Operations providing the same kind of contribution, defining applicable inputs and the form and meaning of outcomes. Different implementations can coexist and satisfy the same family contract using different techniques. A family does not prescribe its implementations. |
-| **Routine** | An Operation that composes Operations, including other Routines, using ordinary Java code. The owner edits only the execution-method body; escorIA supplies the class structure. Saved code is compiled and loaded, making the Routine callable like a built-in. |
-| **Composition** | A Routine uses ordinary Java calls, variables and control flow to combine functionality. |
-| **Call** | Invoking an Operation is a call, whether initiated by the owner or from Routine code. Calls within Routines pass and return ordinary Java values. |
+| `core` | Resident application, Operations and Routines. Startup constructs the available objects and loads saved Routines. The Core manages resident work and owns `CoreServer`. |
+| `local-protocol` | Shared TCP/JSON communication code, including `CoreClient` and `LocalProtocol`. |
+| `dashboard` | JavaFX direct use, authoring, configuration, activity and experimentation. |
+| `companion` | Everyday assistance through a JavaFX window with configurable transparency and always-on-top behaviour. |
 
-The [callable design](design/CALLABLES-TECHNICAL.md) specifies Java contracts, references and Routine compilation and loading. The [application design](design/APPLICATION-TECHNICAL.md) specifies core and frontend integration.
+The Dashboard offers home, activity, configuration and computational experimentation. It can edit saved Routine source, configuration and retained information and read logs through ordinary file access, including while disconnected. It can compare approaches and retain or analyse experimental results locally. The Core performs computational work requested through its Operations. All parts can use the owner's computing environment directly.
 
-### Execution, information and interaction
+## Execution and inspection
 
-Results retained from one execution can be used by later Operations. Earlier computation can therefore improve a later outcome without placing all of its cost in the interaction that needs it.
+The Core continues work across frontend disconnection. Ordinary Java concurrency lets unrelated execution continue while work waits for the owner's answer. Code can ask the owner through an ordinary helper using the appropriate I/O surface. Ordinary Java logging records the Operation, actual input and output, elapsed time and exceptions, including nested Operation calls. The Dashboard can display historical logs and query live activity from the Core.
 
-The core can continue executing Operations while the frontend is closed. Use ordinary programming, runtime and OS facilities to establish the required execution behaviour. Activation beyond direct calls remains a choice driven by concrete functionality.
-
-When a Routine needs owner input, its editable code calls an Operation to request it and uses the returned answer. The frontend presents the request and relays the answer to that call. Unrelated work can continue while an answer is pending.
-
-Retained information is ordinary application or owner-managed data. Files can remain ordinary files. A producer and consumer use representations appropriate to their functionality. A later Operation can use relevant data without reconstructing an earlier conversation or computation. Reattaching to a running core preserves its work; restarting loads saved information and Routine source, not interrupted calls.
-
-**All actual Operation inputs and outputs are inspectable**, including calls inside a Routine. Ordinary logs shown in the dashboard can provide this, together with execution measurements and effects reported by Operations. Observed values are presented for understanding and experimentation, independently of the inputs supported by direct invocation. escorIA does not inspect arbitrary owner-authored code or infer its side effects. Routine authors may log additional values.
-
-### Computation and resource availability
-
-Operations can use ordinary software and specific computational techniques for comparing, selecting, extracting, judging against a criterion or reformulating. A technique can be implemented with rules, algorithms, statistics or models. A Routine can compose these contributions through Operations.
-
-Different implementations of a family can serve the same callable contract: for example, a chooser may use regex, embeddings, a small model or an LLM, provided each satisfies the chooser contract. The owner can select an available implementation or express a preference. Different Routines can also reach the same purpose through different compositions. Narrowing a set of options and selecting from the resulting set are distinct contributions. Replacing the technique used to select and changing how a Routine obtains the options are distinct experiments.
-
-A supported GPU can be used by implementations that benefit from it and fit the available resources. CPU-only machines can run ordinary Operations and computational implementations feasible on the CPU. A simpler technique may supply the contribution where it fits. The dependent functionality handles unavailable implementations or failed attempts under its own contract. Keep the core and unrelated functionality available when computation fails. Compatible Operations can reuse a computational resource where the implementation supports it. Device selection, model residency, resource limits and retry policy depend on the actual implementations.
-
-### Authority, security and correctness
-
-- **Authority.** Each Operation defines the meaning of its outcomes. The calling functionality determines how it uses a result. The owner governs the available functionality and the behaviour it runs.
-- **Security.** Execution uses the owner's existing OS permissions. Owner-authored code and programs, scripts or Routines the owner chooses to run are trusted on that choice. 
-- **Correctness.** escorIA itself does not certify the semantic correctness, authority or integrity of information. Particular Operations or compositions may check or interpret information as part of their functionality. Successful execution can produce an incorrect answer. The actual result is inspectable. Each Operation decides how to handle unusable results and failed attempts.
+The [Stage 1 and Stage 2 commitments](../STAGE-1.md) describe delivery. A small useful set of Operations and Routines can exercise the foundation independently; the toolkit and repertoire can develop incrementally. The former SDD and its detailed interfaces, settings, catalogue and implementation obligations are [historical evidence](RESEARCH.md#historical-source-index).

@@ -1,54 +1,19 @@
-# escorIA — Product map
+# escorIA — Illustrative uses
 
-Quick reference for [PRODUCT.md](PRODUCT.md). See [ARCHITECTURE.md](ARCHITECTURE.md) for system relationships.
+The original product exploration considered the situations below. They illustrate the breadth of [escorIA](PRODUCT.md) and provide examples for research and discussion. Delivery commitments are described in [Stage 1 and Stage 2](../STAGE-1.md).
 
-## Identity and targets
-
-| Dimension | Definition |
+| Situation | Useful contribution |
 |---|---|
-| Product | Open-source, experimental personal assistant for a single owner's computer. |
-| Machine target | Commodity personal computers, including resource-constrained and CPU-only machines. Dedicated GPU availability is optional. |
-| User target | Any owner, from non-technical users to engineers. |
-| AI-native | Compose specific computational contributions with ordinary software, existing tools and retained information. |
-| Model requirements | A complete installation can run without an LLM. |
-| Engineering focus | Useful assistance through structured combinations on modest hardware under owner control. |
+| Capture study material or build a personal glossary | Retain actual information with its source and retrieve it in context. |
+| Spot likely writing errors or prepare a brief response | Combine small linguistic contributions with editable preferences and direct controls. |
+| Manage folders and evolving documents | Prepare an editable index, short descriptions and associations as information changes. |
+| Fill forms or collect facts | Extract values from source material, associate fields with known values and retain accepted mappings. |
+| Group approximate reminders or maintain lists | Interpret imprecise descriptions with ordinary scheduling, retained associations and learned aliases. |
+| Organize files or suggest filenames | Use classification, correspondence and naming to provide useful partial results. |
+| Interpret a request for an available action | Narrow plausible actions and subjects, select among them and use existing software. |
+| Have a short conversation on modest hardware | Combine prepared responses, retrieval, selection and generation where useful. |
+| Inspect, intervene and correct | Show actual work and editable data, and reuse owner preferences and corrections. |
 
-## Functionality
+A Routine could resolve an application mentioned in a request using an alias, lexical comparison or a suitable semantic computation, then launch it using ordinary OS facilities. Selecting a supplied option and comparing two values are distinct problems. Narrowing a large set to plausible options before selection can reduce the burden on the selector.
 
-| Concept | Definition |
-|---|---|
-| Operation | Callable functionality exposed by escorIA. An OS facility can be exposed as an Operation or used by one. Operations can also use owner files, retained information, installed applications and scripts. |
-| Routine | An Operation composed of Operations, including other Routines. Owner-authored in Java, saved, editable and callable like other Operations. |
-| Direct action | Run a chosen built-in Operation or saved Routine with the applicable inputs. |
-
-## Owner experience
-
-| Dimension | Definition |
-|---|---|
-| Companion | Present selected everyday functionality and outcomes. Stage 2 determines its behaviour, interaction and presentation. |
-| Entry points | Controls, shortcuts, menus, voice and text. Inputs may include the current selection, file or other available context. |
-| Outcomes | An effect on the computer, information, a suggestion, a choice or a question. |
-| Normal use | Normal operation is autonomous. Owner input is needed only when particular functionality requires an answer. |
-| Owner input | Ask when the work genuinely needs input. Early interactions can establish reusable information and preferences so later activity needs fewer questions. Prompting is not the default response to an inadequate design. |
-| Conversation | Conversational expression and interpretation of executable requests are distinct capabilities. |
-| Dashboard | Discover, run and inspect Operations; author, save, reopen, edit, run and inspect Routines. Examine actual inputs, outputs, reported effects and execution measurements. |
-| Reuse | A Routine built in the dashboard can be selected for the companion or used as a constituent of another Routine. |
-
-## Work over time
-
-| Dimension | Definition |
-|---|---|
-| Resident execution | Operations can continue executing while the dashboard is closed and without continuous owner supervision. |
-| Preparation | Earlier computation can improve later results and reduce waiting. A later execution can reuse retained results. |
-| Adaptation | Later functionality can reuse owner-supplied information and earlier results, including editable associations, corrections and preferences. |
-
-## Computation and authority
-
-| Dimension | Definition |
-|---|---|
-| Ordinary software | Retrieve relevant information, narrow alternatives, use existing tools, retain results and combine contributions. |
-| Computational contributions | Compare, select, extract, judge against a criterion, or reformulate. Implementations can use rules, algorithms, statistics or models. |
-| Availability | Installed implementations and usable resources determine what can run on a given machine. |
-| Owner authority | The owner controls the application, information, established behaviour and computational resources. |
-| Implementation choice | Select an available implementation or set a preference and let escorIA choose. |
-| Experimentation | Inspect what an implementation did and judge its usefulness. Imperfect techniques, mistakes and personal organisation are normal use. |
+See the [original Catalan product exploration](https://github.com/DidacLL/escorIA/blob/dbe722f1a7ced69a8231bc5a7c6f766d1d583186/documentation/PRODUCT.md) and the [research record](RESEARCH.md) for historical examples and evidence.
