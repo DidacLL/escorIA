@@ -4,7 +4,7 @@ One engineer maintains escorIA. AI-assisted sessions can discuss decisions, inve
 
 ## Working context
 
-[AGENTS.md](../AGENTS.md) is the repository entry point and the [workflows](../workflows/) supply task-specific guidance. escorIAdev is an optional shortcut to that guidance. A session can take on the relevant responsibilities directly.
+[AGENTS.md](../AGENTS.md) is the shared contributor guidance. escorIAdev is an optional shortcut to it. A session can take on the work directly.
 
 For an assignment, give the intended result, the decisions that govern it, the revision if it matters, and the evidence that will establish the result. Inspect the work at that revision. Use the current PR, issue or diff to recover progress and remaining scope, and keep durable product and engineering decisions in their owning documents.
 

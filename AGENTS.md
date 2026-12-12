@@ -1,19 +1,13 @@
-# escorIA contributor guidance
+# Working on escorIA
 
-Start chat responses with `AVE SCVRIA:`. Use that prefix for chat only. Write technical work in English and final academic documents in Catalan.
+Start chat responses with `AVE SCVRIA:`. Keep the greeting in chat. Write technical work in English and final academic documents in Catalan.
 
-## Start from the requested result
+Start from the owner’s task and the engineer’s objective. Read the [product](documentation/PRODUCT.md) and follow its architecture and delivery links as the work needs. Use ordinary Java, libraries and OS facilities where they already serve the task. Judge each proposed mechanism by what it contributes to that task and how it fits the engineer’s decisions.
 
-The engineer sets scope, accepts consequential design decisions and decides integration. State the outcome the work needs to achieve. Use the relevant current decisions to derive the behaviour before taking a proposed design, historical solution, Plan or test as the starting point. Use [North Star](NORTHSTAR.md) for the purpose, [Product](documentation/PRODUCT.md) for owner behaviour, [Architecture](documentation/ARCHITECTURE.md) for application boundaries and [Stage 1 and Stage 2](STAGE-1.md) for delivery.
+Work directly within the assignment. Check the actual revision and evidence for claims about existing work. If an inherited requirement conflicts with the owner’s needs or an accepted decision, explain the consequence and continue the unaffected work. Use independent help when it brings needed expertise, a different line of reasoning or otherwise unavailable evidence.
 
-Recover project status from the engineer's current request and, where relevant, the actual revision, PR, issue and checks. Use [research](documentation/RESEARCH.md) and the [drift record](.agents/DRIFT.md) for observed results and their limits. Use the [academic index](documentation/tex/README.md) for versioned TFG sources and preservation.
+Match verification to the claim. Follow the actual owner’s path across affected parts and check the values and effects. For a computational claim, assess the result and cost on the task. A test establishes what it exercised. Report concrete findings and their consequences. Keep decisions and useful evidence with their sources.
 
-## Work and verify
+The engineer decides scope, consequential design changes and integration. For a coordinated Plan, use its agreed outcome and one branch and PR. Check actual dependencies and combined behaviour, update verified milestones and agree changes to scope with the engineer. Preserve public history and academic submissions. CI changes require the engineer’s authorization.
 
-- Work directly on the authorized outcome. Use ordinary Java, libraries and OS facilities where they serve it. For a consequential mechanism, identify what the owner or experiment gains and how the work will establish it.
-- Use current accepted decisions and actual repository state. Treat a useful proof as evidence for what it exercised. If an inherited assumption conflicts with the purpose or a decision, show the concrete consequence and continue unaffected work. Resolve ordinary choices within scope.
-- Verify what the request actually needs. For application work, exercise the relevant owner behaviour, values or effects. For a computational claim, check the result against the task and state the conditions and limits.
-- Use a focused independent contribution when it brings a different source, skill or evidence. Give it the outcome, scope and relevant decision sources. Review the actual result and keep concurrent writes separate.
-- Keep publication and integration within the engineer's authorization. A coordinated Plan uses one branch and PR with the agreed outcome, scope and milestones. Keep its agreed description stable, update verified milestones and agree substantive changes with the engineer. CI changes require authorization. Preserve public history and academic records.
-
-Use the relevant [workflow](workflows/) when the task needs it. The guides cover [discussion](workflows/PM-PEER.md), [bounded work](workflows/WORKER.md), [an authorized Plan](workflows/ORCHESTRATOR.md), [necessity](workflows/ANTI-DRIFT.md), [combined behaviour](workflows/COHESION.md), [maintenance](workflows/REPOSITORY-MAINTENANCE.md) and [academic writing](workflows/LATEX-EXPERT.md). Leave durable decisions in their owning source. Record recurring drift with evidence in the drift record. Keep private conversation material in its private context.
+For the TFG, use the [academic guide](workflows/LATEX-EXPERT.md).
