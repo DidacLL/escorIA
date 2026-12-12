@@ -22,7 +22,7 @@ The technical designs realize the product and delivery needs. They establish sha
 
 ## Engineering investigation and design synthesis
 
-The initial repertoire was selected to offer complementary ordinary and computational functionality. The [accepted repertoire](design/INITIAL-REPERTOIRE.md) and [technology evaluation](design/TECHNOLOGY.md) record the selected contributions, alternatives and suitability considerations. The detailed domain designs connect each selected Operation to its actual Java contract, technique, settings, dependencies and verification cases. They also establish compatible representations and meaningful compositions.
+The [repertoire](design/INITIAL-REPERTOIRE.md) and [technology evaluation](design/TECHNOLOGY.md) establish useful computational contributions and the selected stack. Ordinary Java does not need Operation wrappers. The corrected owning design must guide implementation, not a compulsory catalogue or derived type models.
 
 Research and engineering investigation consider the intended task, available techniques, local resources, actual library interfaces and implementation feasibility. A reported benchmark is evidence about its particular task, metric, inputs and execution conditions. The computational contribution of an implementation is evaluated through its actual outputs and the costs of producing them. A valid computation can produce an imperfect answer.
 
@@ -33,8 +33,8 @@ Shared design choices are substantiated by executable feasibility where material
 | Product or engineering need | Accepted design | Evidence and implementation verification |
 |---|---|---|
 | Compose owner-authored behaviour | Ordinary Java callable API and compiled Routine bodies | [Java design](design/CALLABLES-TECHNICAL.md); [integrated use and extension](design/READINESS.md#integrated-use-and-extension-verification) |
-| Work independently of the visible interface | Independent core and dashboard JVMs, local communication and core-owned execution | [Application design](design/APPLICATION-TECHNICAL.md#processes-and-lifetime); [installed feasibility](design/READINESS.md#installed-windows-feasibility) |
-| Use and inspect established functionality | JavaFX dashboard, actual inputs and outcomes, observed constituent calls | [Dashboard](design/DASHBOARD.md); [requirement-to-verification map](design/READINESS.md#requirement-to-verification-map) |
+| Work independently of the visible interface | Independent core and dashboard JVMs, local communication and core-owned execution | [Application design](design/APPLICATION-TECHNICAL.md#processes-and-lifetime); [installed feasibility](design/READINESS.md) |
+| Use and inspect established functionality | JavaFX dashboard, actual inputs and outcomes, observed constituent calls | [Dashboard](design/DASHBOARD.md); [requirement-to-verification map](design/READINESS.md) |
 | Combine useful techniques on ordinary hardware | Selected ordinary and computational Operations; optional LLM and appropriate local resources | [Repertoire](design/INITIAL-REPERTOIRE.md); [domain verification](design/operations/README.md) |
 | Reuse earlier work | Functionality explicitly retains and reads information meaningful to later computation | [Saved source, settings and retained information](design/APPLICATION-TECHNICAL.md#saved-source-settings-and-retained-information); [advance-preparation verification](design/READINESS.md#integrated-use-and-extension-verification) |
 | Deliver and extend a Windows application | Maven JARs, linked runtime with compiler, installed launchers and selected native libraries | [Installation design](design/APPLICATION-TECHNICAL.md#installation-and-verification); [installed Windows acceptance](design/READINESS.md#installed-windows-acceptance) |
@@ -43,13 +43,13 @@ The [technical development environment](DEVELOPMENT-ENVIRONMENT.md) documents th
 
 ### Observed engineering lessons
 
-The installed Windows witness exercised the compiler, separate launchers and selected native libraries together, beyond isolated checks of their individual capabilities. Its results informed the accepted installer path and native deployment arrangements, as recorded in [installed Windows feasibility](design/READINESS.md#installed-windows-feasibility). The resource measurements also revealed idle frontend CPU use and memory retained after compilation. Such evidence is useful for evaluating actual product suitability, but does not establish additional requirements. In particular, sequential native-load compatibility does not demonstrate concurrent computational performance.
+The installed Windows witness exercised the compiler, separate launchers and selected native libraries together, beyond isolated checks of their individual capabilities. Its results informed the accepted installer path and native deployment arrangements, as recorded in [installed Windows feasibility](design/READINESS.md). The resource measurements also revealed idle frontend CPU use and memory retained after compilation. Such evidence is useful for evaluating actual product suitability, but does not establish additional requirements. In particular, sequential native-load compatibility does not demonstrate concurrent computational performance.
 
 Independent review of the documentation has exposed discrepancies between explanatory representations and the accepted Java and application contracts despite successful document checks. This demonstrates the value of checking semantic relationships and actual examples against their owning sources. The relevant technical definitions remain in the accepted design; verification of explanatory models does not authorize changing those definitions. A successful feasibility proof establishes the exercised behavior, not by itself the necessity of the mechanism.
 
 ## Implementation and integration method
 
-The [Stage 1 integration PR](https://github.com/DidacLL/escorIA/pull/84) coordinates the delivery of the accepted design. The individual Plans establish the shared executable foundation, resident core, functional Operations, dashboard, Windows delivery and documentation. Their approved descriptions define their respective outcomes and dependencies.
+The [Stage 1 integration PR](https://github.com/DidacLL/escorIA/pull/84) records the current delivery status. Previous assignments are paused during the foundational correction; their prior implementation obligations no longer govern the project.
 
 | Plan | Engineering contribution |
 |---|---|
@@ -65,7 +65,7 @@ Work uses the relevant accepted contracts and actual revision. Contributions are
 
 ## Verification and validation
 
-The [requirement-to-verification map](design/READINESS.md#requirement-to-verification-map) relates the delivery requirements to observable checks. The domain specifications define concrete expected outcomes, input constraints, failure cases and verification fixtures. Dashboard verification exercises the actual owner journeys; installed verification combines the application processes, runtime compiler, local communication and native dependencies.
+The [requirement-to-verification map](design/READINESS.md) relates the delivery requirements to observable checks. The domain specifications define concrete expected outcomes, input constraints, failure cases and verification fixtures. Dashboard verification exercises the actual owner journeys; installed verification combines the application processes, runtime compiler, local communication and native dependencies.
 
 | Evidence | What it establishes |
 |---|---|

@@ -22,7 +22,7 @@ The reference host is not a minimum hardware specification. The design includes 
 
 ## Source and build organization
 
-The accepted design selects four ordinary Maven modules: callable-api, local-protocol, core, dashboard. The [structural model](design/STRUCTURAL-MODEL.md#module-and-package-structure) shows dependency directions and public package organization. Java 25 is the language/runtime and the installed Java compiler compiles owner Routine bodies against the same callable API as the core. JavaFX is the desktop frontend. UTF-8 newline-delimited local TCP messages use Jackson; Operations within a Routine call Java objects directly.
+The corrected design uses core, local-protocol and dashboard as described in the [application technical design](design/APPLICATION-TECHNICAL.md#implementation-modules). The existing source and packaging have not yet been reconciled. Java 25 is the language/runtime and the installed Java compiler compiles owner Routine bodies against the same callable API as the core. JavaFX is the desktop frontend. UTF-8 newline-delimited local TCP messages use Jackson; Operations within a Routine call Java objects directly.
 
 The production Maven graph and build entry point were integrated through [Plan A](https://github.com/DidacLL/escorIA/pull/85), and the resident core through [Plan B](https://github.com/DidacLL/escorIA/pull/86). Package assembly remains the responsibility of [Plan F](https://github.com/DidacLL/escorIA/pull/90). Use the actual production POM and module dependency trees; the historical witness Maven POM is not the production POM. The [selected dependency versions](design/operations/README.md#dependencies-and-packaging) are the integration basis, not an assertion that all optional assets are installed.
 

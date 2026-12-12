@@ -1,149 +1,33 @@
-# Stage 1 callable technical architecture
+# Java callable implementation
 
-This document realizes [CALLABLES.md](CALLABLES.md) using Java 25 / OpenJDK HotSpot and the compiler and loading facilities selected in [TECHNOLOGY.md](TECHNOLOGY.md). It defines the Java callable API, reference selection, Routine authoring and installation, and the callable inspection boundary. The [Operation designs](operations/README.md) define the actual functional contracts. [APPLICATION-TECHNICAL.md](APPLICATION-TECHNICAL.md) owns processes, frontend communication and inspection delivery/storage; [DASHBOARD.md](DASHBOARD.md) owns presentation.
+The resident core is an ordinary Java 25 application. Keep the callable mechanism independent of the repertoire. Its only special responsibilities are discovering/resolving exposed functionality, installing owner-authored Java bodies and observing explicit calls. Ordinary Java does everything else.
 
-## Java callable model
+## Operation
 
-An Operation accepts and returns ordinary typed Java values. A Routine specializes Operation; an optional family interface defines an interchangeable functional contract, not merely a matching signature.
+Use one generic abstract Operation class with an ordinary execution method and one common final call method. The latter records entry, invokes the actual method, records return or failure and elapsed time, and returns or propagates the actual outcome. Use the existing observation functionality, not a second invocation engine. No empty Routine subclass, parallel OperationCall interface, custom Callable equivalent, generic RuntimeBindings or lookup abstraction is needed.
 
-~~~java
-public record NoInput() {}
+An Operation has its ordinary dependencies, supplied through its constructor as appropriate. The base has only its identity and the actual observation dependency. Keep the final call method and abstract execute method; use java.util.concurrent.Callable if the observer needs a callback. Reuse the existing ExecutionTrace responsibility, directly in the core. Pass the real Operations collection only to code that needs dynamic lookup. An Operation that needs another Operation can receive its reference directly; one that needs dynamic selection can use the core's concrete catalogue. The catalogue is a collection of actual registered objects. A family is an ordinary Java interface declaring its specific callable signature. The inherited final call method satisfies a compatible interface. No generic family-superinterface or special runtime family representation is required.
 
-public interface OperationCall<I, O> {
-    O call(I input) throws Exception;
-}
+Keep the callable class, family contracts, ordinary value types and implementations in the core module. The separate callable-api artifact and its abstract bindings are not required for owner-authored code compiled against the same core and libraries. Preserve useful package names where appropriate, not redundant types. The frontend communicates with the core, not its Java object model.
 
-@FunctionalInterface
-public interface CheckedWork<O> {
-    O run() throws Exception;
-}
+Use existing Java types directly: strings, numbers, arrays, collections, Path, BufferedImage and ordinary objects. Create a record or class only for meaningful domain data that needs it. A no-input callable can use Void; a single value can be the input or result itself. Do not wrap a single argument or result simply to make every signature look alike. A compound argument can use an ordinary record when the fields belong together. No universal request, result, score, identity, status or validation machinery.
 
-public interface OperationLookup {
-    <F extends OperationCall<?, ?>> F require(String id, Class<F> contract);
-    <I, O> OperationCall<I, O> require(
-            String id, Class<I> inputType, Class<O> outputType);
-    <F extends OperationCall<?, ?>> F preferred(Class<F> contract);
-}
+## Catalogue and invocation
 
-public interface RuntimeBindings {
-    OperationLookup operations();
-    <I, O> O observe(
-            Operation<I, O> operation, I input, CheckedWork<O> body)
-            throws Exception;
-    void reportEffect(String description);
-}
+Register each deliberately exposed built-in instance with a stable ID, display name and its actual input/output declaration. The same catalogue includes installed Routines. The small amount of discovery and direct-input metadata belongs to the registration, not to parallel runtime descriptors. Use a single registration per actual instance and its declared family, if any; derive the discovery and preference lists from that collection rather than maintain another hardcoded Families catalogue. Use the actual Java types, including ordinary generic types where necessary for frontend input conversion. The catalogue provides direct lookup by ID and typed lookup of an existing family interface using ordinary Java Class.cast or an equivalent localized checked cast. Keep the familiar require(id, familyClass) and preferred(familyClass) methods on the concrete Operations collection; standalone lookup returns the Operation itself, not another call interface. The saved preferred ID is resolved against the same collection. Explicit selection overrides a preference. A missing or incompatible reference is an ordinary lookup failure; no implicit retry or fallback.
 
-public abstract class Operation<I, O> implements OperationCall<I, O> {
-    private final RuntimeBindings bindings;
+In-process invocation is a normal Java method call on the resolved object. Direct frontend invocation converts its actual supplied argument once, using Jackson and ordinary type-specific conversion only where necessary, then calls the same object. There is no serialization between Java calls, separate Routine dispatcher, general type system or dynamic proxy.
 
-    protected Operation(RuntimeBindings bindings) {
-        this.bindings = bindings;
-    }
+## Owner-authored Java
 
-    @Override
-    public final O call(I input) throws Exception {
-        return bindings.observe(this, input, () -> execute(input));
-    }
+Save a stable ID, name, callable declaration and the exact Java body as ordinary text/JSON. The editor lets the owner select an existing family or declare the input and result using available Java types. The surrounding class declaration, constructor and execute signature are generated from that declaration; the body is not interpreted or rewritten. Generated classes extend Operation directly and implement the chosen family if any. The generated class can receive the actual catalogue as an ordinary constructor dependency. It has access to the same Java facilities, core code and libraries as other code in the resident process, with normal Java visibility rules and OS permissions.
 
-    protected abstract O execute(I input) throws Exception;
-
-    protected final OperationLookup operations() {
-        return bindings.operations();
-    }
-
-    protected final void reportEffect(String description) {
-        bindings.reportEffect(description);
-    }
-}
-
-public abstract class Routine<I, O> extends Operation<I, O> {
-    protected Routine(RuntimeBindings bindings) { super(bindings); }
-}
-~~~
-
-The core supplies the bindings when constructing callable instances. The common final `call` method is the invocation and inspection boundary for installed Operations, including Routines. `execute` uses ordinary Java control flow, libraries and methods. Internal helpers need not be Operations. A built-in can receive its own dependencies in its constructor; they do not belong in the common bindings. For example, `owner.ask` uses the core's owner-interaction facility, not a special Routine primitive.
-
-The [semantic selection design](operations/semantic-selection.md) defines `ChooseText extends OperationCall<SelectionRequest, ChoiceResult>`. A built-in chooser and a chooser Routine can implement this interface. A successful `ChoiceResult` with an empty selected ID is no resolution, not an execution failure. `ChooseByCriterion` shares the choice result but takes a criterion rather than a referent query; `JudgeEvidence` evaluates a claim from supplied evidence. Each uses the same ordinary family selection and Routine mechanism. Families can use Java generics; for lookup through a class token use a concrete family interface for the applicable specialization. Generic helpers and values remain ordinary Java; no general runtime generic-type description system is needed for the initial repertoire.
-
-## Registration, references and selection
-
-Keep an explicit core collection of available callable instances, keyed by their unique Operation or Routine IDs. Register built-ins in ordinary application source and installed Routines after compilation and loading. A registration identifies the instance, its declared input/output classes and family (if any), and the name/description needed for discovery. A Routine's ID is independent of its generated class name. Derive family membership from the implemented callable interface; check declared types against the registered callable when adding it. Use the same registration for direct invocation and Java lookup. No runtime creation of new built-in contracts is required.
-
-- `require("choose.alias", ChooseText.class)` returns that specific compatible implementation. A missing ID, incompatible contract or known unavailable implementation produces an informative lookup failure.
-- `require("files.read-bytes", Path.class, byte[].class)` returns the standalone callable with those declared classes. This overload checks both classes before exposing the typed reference. A localized cast after the check is sufficient; do not infer generic arguments from an arbitrary runtime object.
-- `preferred(ChooseText.class)` uses the owner's saved compatible implementation choice. With no preference, use the sole available member; if none or several are available, report unavailable or the need for selection respectively. A saved unavailable or removed choice remains visible until changed; report its failure rather than silently substitute a different implementation. The application uses the same resolution for direct family invocation. An explicit selection overrides the preference for that invocation.
-
-The resolved reference calls the actual Java object, not IPC. A computation that fails does not trigger an implicit retry with another implementation. A Routine may deliberately choose another reference or branch on the result according to its own logic.
-
-Direct invocation resolves the same callable, constructs its declared Java argument and calls it. Use ordinary conversion for supported input types and focused acquisition/conversion where the actual frontend input differs from the Java input. Conversion failures occur before the call. Frontend input and observed Java values need not have the same representation. No common codec, round-trip guarantee or transport-specific metadata belongs to the Java API. The application and dashboard designs establish the direct input and presentation for the repertoire. New built-ins are ordinary development: implement and register a class, add any necessary direct input handling and useful presentation, test and build. A compatible new implementation can reuse existing handling.
-
-## Routine authoring and saved source
-
-The owner edits the raw Java body of `execute`. Select an existing family or declare the Routine's input and output types using the available Java API, as for a built-in Operation. Family selection supplies its signature. The application supplies the class declaration, imports, constructor, annotation and method signature. For example, a Routine implementing the existing chooser family could have this entire editable body:
-
-~~~java
-return operations().require("choose.alias", ChooseText.class).call(input);
-~~~
-
-The generated class (imports omitted) is:
-
-~~~java
-public final class Routine_42
-        extends Routine<SelectionRequest, ChoiceResult>
-        implements ChooseText {
-    public Routine_42(RuntimeBindings bindings) {
-        super(bindings);
-    }
-
-    @Override
-    protected ChoiceResult execute(SelectionRequest input) throws Exception {
-        return operations().require("choose.alias", ChooseText.class).call(input);
-    }
-}
-~~~
-
-The owner can call another installed Routine through its ID and family or input/result classes, use variables, branches, loops, ordinary Java helpers and available libraries, and read/write files. Generated source supplies common Java and shipped API imports; fully qualified names are usable from the body. The owner writes code under their existing OS permissions.
-
-Keep one ordinary saved definition per Routine in the user's application data: its ID, display name, declaration and verbatim body. The declaration holds the family or standalone input and output class names, not a new type definition. Generated Java source and compiled classes are artifacts. Saving changes the definition on disk, not the loaded instance. Once loaded, a Routine is an Operation and uses the same invocation mechanism as a built-in.
-
-## Compilation, loading and edits
-
-At core startup:
-
-1. Generate a complete compilation unit using the saved declaration and raw body. Use the selected method signature rather than infer one from the code.
-2. Use the bundled JDK's `JavaCompiler` API (`jdk.compiler`), standard file manager and `DiagnosticCollector` to compile into user-writable storage against the actual core API and available dependencies. The packaged runtime includes the compiler; no separately installed JDK is required. Compiler classpath and runtime class loading must expose the same API and dependencies.
-3. Load the compiled class with a child `URLClassLoader` parented to the core's application class loader. The parent supplies the existing Operation, Routine and family classes. Construct with the core's bindings and register under the saved Routine ID. Java compilation establishes its inheritance and signature; reflection is needed for construction, not invocation.
-4. A failed compilation or load leaves the saved definition editable and uninstalled; other valid Operations still load. Expose actual compiler diagnostics and source locations within the body where available.
-
-Restart the core to apply edits. Present installed status and compilation diagnostics from startup in the dashboard. A changed signature can invalidate callers; typed lookup reports the mismatch rather than converting it. Routine-to-Routine references use IDs and shared API classes, not generated class names.
+Use the bundled JavaCompiler and a standard child class loader against the actual installed classpath. Keep the saved definition editable if compilation fails and show the actual diagnostics. Startup compilation and restart to apply edits are sufficient. Register a successfully loaded instance in the same catalogue as built-ins. There is no special Routine runtime, sandbox, source validator, artifact integrity subsystem or scripting language. Ordinary compiler/load failures are ordinary errors.
 
 ## Invocation and inspection
 
-A top-level call runs in the resident core. Synchronous constituent calls use the same final `call` boundary. The observer records the actual Operation and its executed input/output declaration and input on entry, result or failure on exit, elapsed execution time (monotonic `System.nanoTime()`) and explicitly reported effects. It returns the original Java result or propagates the original failure. Log actual inputs and outcomes without changing the Java argument or result. Measure execution of the callable body, excluding its own log formatting and frontend input acquisition/presentation; a call that waits for the owner includes that wait.
+A top-level invocation belongs to an execution in the resident core. A thread-local scope is sufficient to relate synchronous nested Operation calls to their parent; independent executions remain independent. Record actual input, result or exception, executed declaration, elapsed time and explicit log/effect messages. The declaration identifies the actual observed value for later inspection, even after a Routine is edited. Use ordinary logging and appropriate representations of values. Do not observe every method, helper, Java statement or filesystem action, and do not require a separate Operation merely to log an intermediate value. Logging failures must not replace the actual computation outcome.
 
-A simple thread-local call scope relates nested invocations to their immediate parent and root, restored on return or failure. Concurrent roots are independent; core-managed thread transfers carry the scope when needed. Calls on owner-created threads without a scope are observed as their own roots, not assigned an inferred parent. The application presents ordinary call logs and representations useful for inspecting the actual values. Inspection is independent of direct input handling.
+Owner replies use the core's existing interaction facility through a deliberately exposed owner-input Operation. A waiting call must not block unrelated work. Retained data is read and written directly by the code, with no compulsory persistence abstraction.
 
-`reportEffect` associates an explicit description with the current call; ordinary logging can supply further details. Java statements or arbitrary environmental effects are not independently observed. `owner.ask` takes an `OwnerQuestion` and returns a String to its caller through the ordinary call boundary. The core interaction facility handles waiting and delivery while unrelated work continues. Retaining information across calls is explicit data access.
-
-## Representative repertoire compositions
-
-These use the existing [files/document](operations/files-documents.md), [semantic selection](operations/semantic-selection.md) and [computer/owner](operations/computer-interaction.md) signatures.
-
-Standalone file property inspection (the Routine input is a `Path`):
-
-~~~java
-return operations().require("files.properties", Path.class, FileInfo.class).call(input);
-~~~
-
-An installed chooser Routine is usable through `operations().require("routine-42", ChooseText.class).call(input)` or as the selected family preference. The caller interprets the returned candidate ID under the family contract. To obtain an owner answer where its logic requires one, the body uses:
-
-~~~java
-var answer = operations().require("owner.ask", OwnerQuestion.class, String.class)
-        .call(new OwnerQuestion("Which description should I use?"));
-~~~
-
-These are composition examples, not additional shipped Routines or policies.
-
-## Stage 1 verification
-
-Verify real standalone and family calls from both the dashboard and Routines, a family-conforming owner Routine substituted for a built-in, and explicit reference selection and mismatches. Save, reopen and edit a body; restart and show compilation diagnostics while keeping invalid saved code editable, then correct the body and restart using the packaged Java 25 compiler. Inspect actual entry/exit values, failures, elapsed time, nested calls and explicit effects, including work continuing with the dashboard closed. Confirm an owner answer returns to the originating call while unrelated work proceeds. Application delivery, native implementations and Windows packaging have their own verification in the owning specifications. These are implementation verification targets, not claims of completed production tests.
+Verify direct and nested Java calls, family substitution, raw owner code using ordinary Java APIs, save/reopen/compile/restart, actual observations and independent execution. Verify the installed compiler and actual classpath. The [application design](APPLICATION-TECHNICAL.md) covers the real process and frontend boundary.
