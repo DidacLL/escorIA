@@ -1,0 +1,147 @@
+\input{../TFGPreamble.tex}
+\LoadPreamble*[ANX,DIA,PM,diagrams-config={unit=1cm,float=H}]{PAC2}[Informe de seguiment]
+
+\begin{document}
+\setcounter{section}{-1}
+\section{Identificació del treball i data de l'informe}
+
+\textbf{Aplicacions \brb{AI-native} amb inferència local i sobirania de l'usuari: Una prova de concepte en maquinari d'ús general.}
+
+Dídac Llorens Bravo. Enginyeria Informàtica, Universitat Oberta de Catalunya.
+
+Aquest informe revisa el seguiment de la PAC2 (22 de novembre de 2026) i manté la data de tall de l'actualització de l'informe de l'1 de desembre de 2026. Es distingeix l'avanç a la fita acadèmica del treball posterior. La referència de la comparació és el pla de treball lliurat a la PAC1; el pla revisat incorpora els ajustos resultants de la investigació. La memòria del TFG desenvolupa la justificació de les decisions i la discussió dels resultats.
+
+\section{Descripció de l'avanç del projecte}
+\subsection{Grau de compliment dels objectius i resultats previstos en el pla de treball}
+
+A la fita de la PAC2 es preveia disposar d'una base local amb una activitat documental, persistència, una primera interfície i una operació semàntica integrada. No es disposava encara d'aquest increment executable. La intervenció sobre les propostes de disseny havia permès recuperar la concepció del producte, separar l'etapa inicial de l'experiència quotidiana del Companion i establir l'arquitectura de partida. La feina es concentrava en l'especificació i en la recuperació de la direcció del desenvolupament assistit per IA.
+
+Entre la fita i la data de tall de l'actualització es van completar la selecció tecnològica, la investigació del repertori, el disseny detallat i la seva integració i recuperació. El resultat és la base d'enginyeria que permet començar la realització de l'etapa inicial. Les comprovacions de viabilitat informen les decisions adoptades; els resultats del període són de recerca i disseny, no una aplicació integrada.
+
+La relació amb els objectius del pla revisat és la següent:
+\begin{description}
+\item[OE1 i OE5 --- Continuïtat i sobirania.] La separació entre el nucli i les interfícies permet treballar amb la finestra tancada. L'accés directe a la funcionalitat, l'autoria i la inspecció situen el control de la feina en el propietari. S'han contrastat mecanismes d'execució i desplegament local.
+\item[OE2 i OE3 --- Distribució de responsabilitats i composició.] La investigació del repertori i l'arquitectura han establert contribucions amb resultats de significat concret, contractes compatibles i una manera de compondre-les. És la base necessària per investigar quina capacitat aporta l'enginyeria del sistema.
+\item[OE4 --- Raonament diferit i informació acumulada.] El treball independent de la interfície i la possibilitat de conservar i consumir informació permeten construir funcionalitats que aprofitin la feina anterior. El disseny estableix les condicions de l'estudi; l'avaluació de l'aportació d'aquestes composicions és posterior.
+\item[OE6--OE8 --- Capacitats locals, límits i impacte.] S'han investigat alternatives computacionals, recursos, tecnologies i dependències. S'han obtingut resultats de viabilitat i observacions sobre les diferències entre les tècniques. L'avaluació sobre l'aplicació permetrà ampliar aquesta caracterització.
+\end{description}
+
+\subsection{Justificació dels canvis}
+
+El pla de treball havia concretat la prova de concepte en una activitat documental i havia fixat requisits i comparacions a partir d'aquell exemple. La investigació posterior ha permès distingir la funcionalitat que calia realitzar de les maneres possibles d'utilitzar-la. L'etapa inicial d'escorIA proporciona una aplicació amb un repertori prou versàtil per construir i investigar composicions; el Companion es desenvoluparà sobre aquesta base. Es revisen els compromisos del pla, no la pregunta de recerca.
+
+La desviació principal no prové de les dificultats de còmput en maquinari modest, sinó de les desviacions reiterades de les aportacions d'IA respecte de la concepció del producte. Els exemples exploratoris es convertien en requisits; les sessions substituïen les necessitats de l'assistent personal per estructures habituals del programari industrial, hi afegien mecanismes defensius innecessaris i reobrien decisions ja establertes. En integrar les aportacions, aquestes interpretacions passaven a condicionar la feina de les altres sessions. La recuperació de la direcció i l'enginyeria del procés de col·laboració han ocupat una part substancial del temps que s'havia previst per a la realització.
+
+\section{Relació de les activitats realitzades}
+\subsection{Activitats previstes en el pla de treball}
+
+\begin{description}
+\item[Definició del producte i arquitectura.] Durant el període de seguiment es va establir la separació de les etapes i es va treballar en l'arquitectura comuna. La definició funcional permet que el propietari pugui emprar funcionalitat real, construir noves Routines i observar-ne els resultats.
+\item[Investigació computacional.] En l'avanç posterior a la fita de la PAC2 es van contrastar les contribucions que necessita l'assistència amb les possibilitats que ofereixen les tècniques disponibles. Dues investigacions complementàries van donar lloc al repertori seleccionat, que incorpora còmput convencional, recuperació i transformació d'informació, aprenentatge i càlcul estructural i quantitatiu.
+\item[Disseny tècnic i selecció tecnològica.] S'han concretat els contractes de crida i els dissenys de les Operations, del nucli i del Dashboard. S'ha seleccionat Java~25 amb HotSpot, JavaFX i les biblioteques pertinents. La primera implementació de les funcionalitats dependents del sistema operatiu és Windows. Les comprovacions de viabilitat han permès resoldre qüestions de compilació, crides i integració local.
+\end{description}
+
+\subsection{Activitats no previstes}
+
+La feina addicional no consisteix simplement en la resolució de problemes puntuals de programació. Ha estat necessari modificar la manera com es desenvolupa el producte amb l'assistència de sessions independents. Les intervencions es relacionen entre elles.
+
+\subsubsection{Enginyeria de l'entorn de desenvolupament assistit}
+
+La primera organització del treball ja permetia distribuir investigacions i propostes entre sessions. La continuïtat del coneixement, però, també podia propagar interpretacions incorrectes: exemples convertits en requisits, responsabilitats alienes al producte i decisions que es reobrien reiteradament. S'ha diferenciat l'autoritat de les fonts, consolidat les decisions acceptades i ajustat la informació que consumeix cada encàrrec. El repositori proporciona la continuïtat entre proveïdors i sessions. L'enginyeria del procés diferencia el contrast de la necessitat de les solucions (Anti-Drift), el de la coherència entre contribucions (Cohesion) i la verificació tècnica. Això permet delegar la realització sense delegar la direcció del producte.
+
+\subsubsection{Contrast arquitectònic i investigació independent}
+
+S'ha distingit el treball que necessita compartir contractes del que ha de descobrir alternatives sense adoptar per endavant la proposta que es vol estudiar. El contrast arquitectònic iniciat a la fita de la PAC2 examina les relacions entre responsabilitats. Posteriorment, la investigació funcional i la descoberta computacional es van organitzar per separat, reservant la comparació per a la síntesi. Aquesta segona perspectiva va permetre recuperar les diferències entre versions i l'assignació sota restriccions de capacitat, i reforçar l'aprenentatge i les estimacions preparades. El canvi de mètode va ampliar el coneixement aprofitable per al disseny.
+
+\subsubsection{Comprovació de decisions tècniques}
+
+La decisió d'utilitzar mecanismes ordinaris de Java per compondre funcionalitat requeria comprovar que una Routine es podia compilar i carregar en el mateix entorn de l'aplicació instal·lada. La separació entre el nucli i la interfície requeria comprovar que el treball podia continuar amb el Dashboard tancat. La prova instal·lada completada després de la fita va exercitar aquests mecanismes juntament amb la càrrega de biblioteques de còmput en el mateix procés. Va permetre resoldre qüestions de distribució i integració local. Aquestes comprovacions informen la realització; no són la causa del retard en el disseny.
+
+\subsubsection{Integració del disseny detallat}
+
+L'aplicació havia de permetre emprar la mateixa funcionalitat des del Dashboard i des del codi de les Routines, i observar el resultat real de les crides. En la integració, diferents aportacions van transformar aquesta necessitat concreta en obligacions generals de representació i conversió de valors. Això estenia la feina a totes les Operations, incloses les que no necessitaven aquelles conversions.
+
+Per exemple, una Routine pot passar a una Operation de reconeixement la imatge que ha obtingut, mentre que el Dashboard pot adquirir la imatge a partir d'un fitxer seleccionat. Cal poder veure la imatge realment utilitzada i interpretar el resultat; no cal convertir les crides Java en dades de presentació ni exigir que tota observació sigui una entrada reutilitzable. La recuperació del disseny ha permès mantenir la funcionalitat i retirar les obligacions generals que en dificultaven la realització.
+
+Un altre exemple és el límit d'un MiB emprat en una prova de comunicació. En el disseny integrat es va convertir en un límit del protocol, amb conseqüències sobre les imatges que es podien observar, el codi que es podia desar i les peticions que es podien presentar al propietari. La necessitat era invocar i observar la funcionalitat, no imposar-li aquell límit. La \href{https://github.com/DidacLL/escorIA/pull/57\#issuecomment-7256275611}{correcció del disseny} va retirar la premissa i les obligacions que se'n derivaven. El cas mostra per què corregir només els defectes de cada mecanisme hauria mantingut una ampliació injustificada de l'abast.
+
+\subsubsection{Recuperació de la direcció}
+
+El problema no es resolia afegint més revisions tècniques: les propostes podien ser coherents amb les seves pròpies premisses i continuar allunyant-se del producte. S'ha hagut de recuperar la relació entre la finalitat, les decisions de l'enginyer i les responsabilitats tècniques. La intervenció ha afectat tant la definició dels encàrrecs i les fonts que consumeixen les sessions com la síntesi i la integració dels resultats. També ha calgut conservar les relacions tècniques útils durant la simplificació, perquè retirar complexitat no justifica eliminar funcionalitat.
+
+L'entorn de desenvolupament resultant i el disseny recuperat constitueixen aportacions del treball. Les correccions permeten distingir una solució necessària per al producte d'una solució tècnicament correcta a un problema introduït per la mateixa proposta. Aquesta distinció té conseqüències per a l'agilitat del desenvolupament assistit per IA: la quantitat de feina generada o verificada no és una mesura suficient de l'avanç del producte. La memòria desenvolupa l'anàlisi d'aquest procés.
+
+\subsection{Valoració dels resultats del període}
+
+La pregunta de recerca demana examinar quina capacitat aporta l'enginyeria del programari, més enllà de la capacitat d'una computació aïllada. Les Operations donen accés a recursos i resultats concrets; les famílies permeten substituir contribucions compatibles, i les Routines les componen amb codi ordinari. El nucli resident i les dades conservades permeten aprofitar la feina anterior. El Dashboard permet utilitzar i examinar aquestes composicions en el mateix entorn.
+
+Per exemple, una Routine que obre una aplicació pot consultar la llista real de programes disponibles, resoldre un àlies conegut o emprar una tria semàntica i passar la identitat escollida a l'Operation que l'obre. Una composició més complexa pot examinar documents quan no s'estan utilitzant, conservar-ne representacions o associacions i aprofitar-les en una consulta posterior. En tots dos casos el coneixement del domini redueix la feina que ha de fer la computació i permet reutilitzar els resultats. Són exemples de les possibilitats del disseny, no funcionalitats ja verificades en l'aplicació integrada ni casos obligatoris de la seva realització.
+
+Les comprovacions locals s'han fet en l'ordinador personal de l'enginyer (Intel Core i7-8750H, 24 GiB de RAM i GTX~1050~Ti de 4~GB). La prova d'instal·lació empra Windows~10 x64, Java~25 i JavaFX, amb execució en CPU de les tècniques examinades. L'entorn de prova permet exercitar la lectura, el còmput i la conservació de dades en el mateix ordinador; les dependències del sistema operatiu pertanyen a les implementacions que les necessiten. Els serveis d'IA que s'utilitzen per desenvolupar l'aplicació no formen part del seu entorn d'execució. Aquesta configuració concreta caracteritza les proves, no delimita el maquinari del propietari.
+
+La prova instal·lada ofereix un exemple concret: el reconeixement d'una imatge local va retornar el text i les posicions dels mots amb Tesseract, dins el procés instal·lat. No calia lliurar la imatge a un servei extern. La prova va conservar el codi i els resultats en un directori de dades separat de la instal·lació, que es va mantenir després de desinstal·lar-la. En una composició, el programari pot aprofitar les dades reconegudes i seleccionar només el fragment pertinent per a una altra computació, sense exposar la resta del document. Aquesta darrera composició il·lustra el principi de sobirania d'AAAAT i MADRE; no és un resultat experimental de la prova instal·lada.
+
+L'aportació del període és doble: s'ha obtingut el coneixement necessari per seleccionar i combinar contribucions computacionals, i s'ha desenvolupat un mètode d'enginyeria per realitzar l'aplicació amb sessions d'IA independents. Els principis estudiats --- aprofitar el coneixement del domini, definir el significat dels resultats, especialitzar i compondre funcionalitat, conservar informació i mantenir l'autoritat humana sobre el desenvolupament --- són aplicables a altres aplicacions AI-native. La recerca no pressuposa que aquestes aplicacions hagin d'adoptar l'arquitectura concreta d'escorIA. L'avaluació de l'aportació de les composicions requereix completar la realització.
+
+\section{Relació de les desviacions en la temporització i accions de mitigació}
+
+\subsection{Comparació amb el pla de treball}
+
+La desviació es concentra en el tram que el pla original reservava a la implementació, i ha afectat la preparació i execució de l'avaluació. La comparació següent conserva les tasques i les previsions del pla lliurat i les relaciona amb els resultats del període.
+
+\begin{description}
+\item[T1 --- Especificació (22/10).] El pla va establir un escenari, uns requisits i unes comparacions abans de completar la investigació. S'han revisat aquestes concrecions per conservar la pregunta de recerca i establir l'abast de la prova de concepte.
+\item[T2 --- Investigació (05/11).] En lloc de limitar la selecció a models i modalitats per a l'escenari inicial, s'han investigat contribucions de naturalesa diversa. La selecció del repertori es completa després de la fita de la PAC2.
+\item[T3 i T4 --- Base (14/11) i composició (08/12).] A la fita de la PAC2 no s'havia obtingut la base executable prevista. L'esforç s'ha destinat a recuperar la direcció del producte, establir l'arquitectura i concretar el disseny de les contribucions. La realització de la interfície prevista per al 22/11 també s'ha desplaçat.
+\item[T5 --- Avaluació (20/12).] Les comparacions inicialment previstes s'han de replantejar a partir de les possibilitats de la base funcional. Les investigacions i comprovacions del període aporten coneixement per preparar-les; la seva execució depèn de la disponibilitat de l'aplicació integrada.
+\item[T6 --- Memòria (10/01).] Les investigacions i decisions han generat material tècnic i acadèmic, però la memòria acumulativa no es va adjuntar al lliurament original. La correcció del corpus acadèmic n'estableix el document principal.
+\item[T7 --- Presentació i defensa.] Es mantenen les fites acadèmiques.
+\item[Activitat addicional --- Entorn de desenvolupament (T8 del pla revisat).] La construcció i correcció del mètode de col·laboració, les fonts compartides i la integració han requerit un esforç que no figurava com a tasca diferenciada al pla inicial.
+\end{description}
+
+El pla revisat incorpora l'activitat addicional i adapta les dependències i la previsió de realització. El calendari inicial es conserva com a referència del seguiment.
+
+\subsection{Accions de mitigació}
+
+La recuperació de la direcció ha permès establir un disseny amb responsabilitats compartides i contribucions que es poden realitzar en paral·lel. El desenvolupament de la base executable i els contractes comuns dona pas a la realització del nucli, les funcionalitats de domini i el Dashboard. La integració i distribució han de reunir aquestes aportacions. En paral·lel es poden preparar els casos experimentals i desenvolupar la memòria; l'avaluació substantiva s'executarà sobre l'aplicació integrada.
+
+L'adaptació permet concentrar l'esforç en les necessitats de l'etapa inicial i conservar la investigació i les decisions útils. Es prioritza l'obtenció de l'aplicació i l'avaluació dels objectius principals, sense convertir els casos complementaris en obligacions del producte.
+
+\subsection{Actualització del cronograma}
+
+El cronograma següent situa els trams documentats del treball de disseny, de la intervenció sobre l'entorn de desenvolupament i de l'avanç posterior a la fita de la PAC2. No representa la totalitat de l'esforç de col·laboració des de l'inici del projecte ni les hores de dedicació.
+
+\noindent\begin{minipage}{\linewidth}
+\pxGantt{start=02/11/2026,end=01/12/2026,days-per-block=30,label-max-width=44mm}
+\pxGanttItem{Entorn de desenvolupament}{02/11/2026}{01/12/2026}
+\pxGanttItem{Definició i arquitectura}{08/11/2026}{28/11/2026}
+\pxGanttItem{Fita PAC2}{22/11/2026}{22/11/2026}
+\pxGanttItem{Investigació del repertori}{28/11/2026}{28/11/2026}
+\pxGanttItem{Disseny detallat}{28/11/2026}{29/11/2026}
+\pxGanttItem{Recuperació i integració}{29/11/2026}{01/12/2026}
+\pxGanttEnd
+\end{minipage}
+
+La previsió adaptada del pla de treball reserva el tram fins a la PAC3 (20 de desembre) per avançar en la realització i la verificació integrada. La base compartida permet desenvolupar el nucli, les Operations i el Dashboard en paral·lel; la preparació dels experiments es pot solapar amb aquesta feina. La realització integrada és la dependència de l'avaluació substantiva. La memòria continua desenvolupant-se amb l'evidència disponible fins a la PAC4 (10 de gener). Les fites de presentació (16 de gener) i defensa (18--25 de gener) es mantenen.
+
+\section{Llistat dels resultats parcials obtinguts fins al moment}
+
+Els resultats següents corresponen a la recerca i el disseny acumulats fins a l'1 de desembre. Les comprovacions experimentals descrites es van completar després de la fita de la PAC2. S'indica la seva aportació i es remet a les fonts tècniques per a les condicions i el detall de reproducció.
+
+\begin{description}
+\item[Definició i disseny.] S'ha establert una base funcional ampliable que permet construir i experimentar amb assistència personal. La separació entre el nucli i les interfícies, els contractes i l'autoria de Routines relacionen l'arquitectura amb les preguntes de recerca. \href{https://github.com/DidacLL/escorIA/blob/5561d74537659bb94d6bbfbd4cd5253a244a7c93/STAGE-1.md}{Abast de l'etapa inicial} i \href{https://github.com/DidacLL/escorIA/tree/5561d74537659bb94d6bbfbd4cd5253a244a7c93/documentation/design}{disseny incorporat}.
+\item[Investigació computacional.] La comparació de les dues investigacions del repertori va recuperar les diferències entre versions i l'assignació sota restriccions de capacitat, ampliant les formes de resultat que es poden compondre. \href{https://github.com/DidacLL/escorIA/pull/18}{Investigació funcional}, \href{https://github.com/DidacLL/escorIA/pull/33}{descoberta computacional} i \href{https://github.com/DidacLL/escorIA/blob/5561d74537659bb94d6bbfbd4cd5253a244a7c93/documentation/design/INITIAL-REPERTOIRE.md}{selecció resultant}.
+\item[Comprovacions computacionals.] L'aparellament ponderat amb JGraphT va coincidir amb una enumeració independent en les 512 combinacions d'arestes examinades i dos casos de disseny. En canvi, una prova de tria segons una hora límit va retornar una alternativa incorrecta amb un model generatiu, malgrat el format vàlid de la resposta; la comparació ordinària d'hores resolia el criteri. Aquests resultats exemplifiquen el valor de conèixer el problema i escollir una contribució adequada. En dues execucions de la prova E5, preparar cent passatges va requerir 646 i 561 ms; escanejar els vectors preparats, aproximadament 0,55 ms, sense incloure la codificació de la consulta. Les mesures permeten distingir el cost de preparar informació del de consumir-la. \href{https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/operation-design/windows-proof/REPORT.md}{Informe de les comprovacions}.
+\item[Viabilitat de la realització.] En la prova instal·lada a Windows, una Routine va completar-se després de tancar la interfície i el resultat es va poder consultar en reconnectar al mateix nucli. El reconeixement d'imatges, de parla i la representació semàntica es van exercitar en el mateix procés instal·lat en dos ordres de càrrega de biblioteques natives. Això substancia decisions d'execució i distribució, però no acredita encara la realització integrada de l'aplicació. \href{https://github.com/DidacLL/escorIA/pull/19}{Viabilitat de l'arquitectura} i \href{https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/stage1-recovery-sdd/installed-feasibility/REPORT.md}{prova instal·lada}.
+\item[Entorn de desenvolupament.] Les intervencions sobre les fonts i la integració han permès recuperar el disseny, mantenir-ne les relacions útils i retirar obligacions que no corresponien al producte. S'ha establert una manera de distribuir la investigació i la realització entre sessions amb accés a les decisions comunes. \href{https://github.com/DidacLL/escorIA/blob/5561d74537659bb94d6bbfbd4cd5253a244a7c93/documentation/DEVELOPMENT-ENVIRONMENT.md}{Mètode de col·laboració i entorn compartit}.
+\end{description}
+
+El projecte disposa del \href{https://github.com/DidacLL/escorIA}{repositori Git públic}, on es conserva el codi i la documentació del desenvolupament.
+
+\section{Comentaris del director particular}
+
+El director va valorar positivament el pla de treball i va suggerir proves de concepte de diferents complexitats. En valorar la PAC2 va assenyalar que l'absència de la memòria impedia avaluar part dels criteris de la rúbrica, i va demanar una relació més clara entre els objectius i el disseny, el context dels problemes trobats i exemples concrets d'arquitectura i sobirania local.
+
+El tutor ha confirmat que la memòria és la peça central del TFG i es completa de manera incremental. A cada nou lliurament a Canvas s'ha d'adjuntar el PDF actualitzat, juntament amb els altres materials corresponents. Els annexos poden aportar material complementari i el repositori permet consultar la documentació i el codi. La memòria desenvolupa la investigació i la seva justificació; el pla revisat ajusta els compromisos i aquest informe explica l'avanç, les desviacions i les intervencions.
+
+\end{document}
