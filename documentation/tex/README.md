@@ -23,6 +23,6 @@ Els PDF de [GitHub Pages](https://didacll.github.io/escorIA/documentation/) pode
 
 Els PDF i annexos lliurats s’han d’identificar amb els originals del repositori acadèmic de l’autor.
 
-Els [apunts històrics de metodologia de la branca acadèmica](https://github.com/DidacLL/escorIA/blob/5afcf66a068f5d4ed925ce988ab67ca514a01ac0/documentation/.agents/latex-expert/AI-ASSISTED-DEVELOPMENT.md) conserven les observacions del 10 de desembre sobre la CI i les limitacions dels enfocaments centrats en prompts.
+Els [apunts de metodologia conservats amb la reconciliació](https://github.com/DidacLL/escorIA/blob/62e6aedfcb92898fa4cb7ea459baade3e63a5280/documentation/.agents/latex-expert/AI-ASSISTED-DEVELOPMENT.md) documenten la col·laboració amb IA durant el treball. Els [apunts històrics de metodologia de la branca acadèmica](https://github.com/DidacLL/escorIA/blob/5afcf66a068f5d4ed925ce988ab67ca514a01ac0/documentation/.agents/latex-expert/AI-ASSISTED-DEVELOPMENT.md) conserven les observacions del 10 de desembre sobre la CI i les limitacions dels enfocaments centrats en prompts.
 
 La PAC3 haurà d’explicar l’evolució del projecte i distingir els compromisos del pla original, els lliuraments efectius i els resultats verificats. Els lliuraments anteriors i la memòria històrica conserven el seu text.

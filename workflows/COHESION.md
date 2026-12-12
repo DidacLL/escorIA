@@ -1,7 +1,5 @@
-# Cohesion — combined behaviour
+# Review combined behaviour
 
-Assess whether contributions together realize the accepted behaviour under [AGENTS.md](../AGENTS.md). Establish the expected owner journeys, milestone and shared contracts before inspecting the integration.
+Under [AGENTS.md](../AGENTS.md), derive the intended owner outcome from the product and current decisions before examining the proposed integration. Trace the actual path across the affected parts, including the values, effects, lifetimes and failures that matter.
 
-Trace actual interfaces, values, composition, lifetimes, effects, configuration, retained information and deployment wherever affected. Check the necessity of proposed boundaries and the compatibility of producers and consumers. Identify concrete lost behaviour or unresolved shared decisions.
-
-Use relevant integrated evidence. Distinguish defects from unverified or intentionally unfinished work. Report the affected location, expectation, consequence and evidence needed; if coherent within scope, say so. Review does not authorize changed architecture or constitute final acceptance.
+Check that each boundary has a purpose and that the parts agree where they actually depend on one another. When local checks pass, verify that the assembled work still gives the owner the required result. Report concrete gaps, their impact and the evidence needed to resolve them.

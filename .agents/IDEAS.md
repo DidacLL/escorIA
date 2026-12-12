@@ -1,8 +1,6 @@
 # escorIA — Uncommitted ideas
 
-**Status:** Informal ideas for possible experiments. This file is **not** a product definition, MVP backlog, SDD input, architectural decision or authorization to implement any item.
-
-Keep entries short and faithful to what was proposed. An idea becomes an engineering requirement or worker assignment only after the engineer explicitly selects and evaluates it against `documentation/PRODUCT.md`, `documentation/ARCHITECTURE.md` and the current release scope. Do not automatically include these entries in Plans.
+Use these ideas to explore possible experiments. The engineer selects an idea and establishes its scope before it becomes development work. See the [product](../documentation/PRODUCT.md) and [delivery commitments](../STAGE-1.md).
 
 ## Companion quick affect reaction — proposed 2026-11-15
 

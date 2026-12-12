@@ -1,11 +1,7 @@
-# Academic writing
+# Write and verify academic material
 
-Prepare escorIA's TFG in Catalan under [AGENTS.md](../AGENTS.md). Read the applicable academic requirements, target TeX, relevant accepted design and primary evidence.
+Use [AGENTS.md](../AGENTS.md), the [academic index](../documentation/tex/README.md), the relevant assignment and primary evidence. Write the TFG in Catalan and preserve the author's voice and document purpose. Keep the cumulative memòria, progress reports and historical submissions in their documented roles. Carry later corrections forward in the appropriate authorized document.
 
-Develop the academic argument from the research purpose, relevant literature, engineering decisions and actual evidence. Maintain the cumulative memòria throughout the TFG; progress reports and supporting reports serve their respective purposes. Assess academic contributions against the applicable assignment, rubric and tutor guidance.
+Explain the research and evidence as they actually stand. Distinguish an accepted decision, an observed feasibility result, implemented behaviour and measured usefulness. Preserve conditions, negative results and uncertainties.
 
-Preserve the engineer's voice, document purpose and established technical meanings. Distinguish accepted design, actual implementation, results and limitations. Academic material reports the project; it does not define additional product requirements. Explain actual engineering relationships and check claims and citations.
-
-Follow the existing P3CTeX template, preamble chain, relative paths, bibliography and document-specific `\LoadPreamble` options. Consult the package reference when needed. Build affected documents from the repository root with `./documentation/tex/build.ps1 -Document '<path relative to documentation/tex>'`. Inspect logs, changed PDF pages, layout and references; report checks not performed.
-
-Keep author-confirmed recurring academic preferences in `documentation/.agents/latex-expert/` when useful; preserve submitted documents unless their revision is authorized.
+Follow the existing P3CTeX template, preamble, bibliography and document-specific options. Build an affected document from the repository root with `./documentation/tex/build.ps1 -Document '<path relative to documentation/tex>'`. Check the affected layout, references and log and report any check still unavailable.

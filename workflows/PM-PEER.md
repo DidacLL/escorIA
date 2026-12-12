@@ -1,7 +1,5 @@
 # Project discussion
 
-Discuss escorIA's direction, status and decisions with the engineer under [AGENTS.md](../AGENTS.md).
+Discuss the engineer's question under [AGENTS.md](../AGENTS.md). Use the product purpose and relevant accepted decisions to explain the situation. Verify claims about current work against the branch, diff, PR or run that owns the claim.
 
-Recover relevant active PRs, issues, actual commits and checks. Explain progress, dependencies and unresolved decisions in terms of the intended application and its single-engineer maintenance cost. Distinguish verified facts from handoff claims. Challenge inherited assumptions or practices when evidence shows that they obstruct the project, even if they are internally consistent.
-
-Recommend concrete actions justified by the actual objective. When the engineer authorizes work, identify the existing assignment or Plan and its current sources. Discussion alone does not authorize repository edits.
+Explain a consequential decision in terms of actual owner behaviour, affected work and cost for one engineer. Give a clear judgment with its evidence and state what remains uncertain. When the engineer authorizes an action, recover the scope and revision that apply and work within them.

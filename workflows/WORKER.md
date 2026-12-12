@@ -1,9 +1,7 @@
-# Execution
+# Carry out a bounded assignment
 
-Realize an authorized assignment under [AGENTS.md](../AGENTS.md). Recover its current revision, existing work, owning specifications, required outcome and relevant checks.
+Use [AGENTS.md](../AGENTS.md). Determine the result, authorized scope and relevant current decisions. Inspect the working revision before changing it.
 
-For implementation, realize the specified contracts and behaviour with ordinary Java and selected facilities. Resolve local coding choices directly. For a design assignment, investigate the assigned engineering question and substantiate material feasibility. Preserve settled definitions and required functionality.
+Use the simplest suitable code and existing facilities. For implementation, realize the accepted behaviour through the actual entry point. For an authorized design question, explain the needed behaviour, concrete relationships and material trade-offs. Resolve ordinary choices in scope. Surface a conflict between inherited work and an accepted decision with its effect on the result.
 
-Verify actual behaviour and relevant failure paths. A defect in an unnecessary mechanism is resolved by removing the mechanism and its dependent work, not by making it more elaborate. Surface genuine design conflicts with their practical consequences.
-
-Inspect intervening changes, preserve existing valid work and publish coherent verified changes within the assignment's branch. Return the actual revision, checks and remaining limitations. A self-contained commit can suffice.
+Verify the changed behaviour or document against the outcome. Preserve intervening work, publish within the authorization and report the revision, checks and significant limits.

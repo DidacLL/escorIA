@@ -1,44 +1,19 @@
-# escorIA — Development instructions
+# escorIA contributor guidance
 
-Start each chat response with `AVE SCVRIA:`; omit it from repository content and Git metadata. Use English for technical work and Catalan for final academic documents.
+Start chat responses with `AVE SCVRIA:`. Use that prefix for chat only. Write technical work in English and final academic documents in Catalan.
 
-## Authority and purpose
+## Start from the requested result
 
-The engineer defines the product, authorizes work, accepts consequential design decisions and final delivery. Read [NORTHSTAR](NORTHSTAR.md), [PRODUCT](documentation/PRODUCT.md) and [STAGE-1](STAGE-1.md) to understand the purpose and delivery boundary. The accepted specifications govern implementation; the authorized assignment determines which part to deliver. A task assignment narrows the work, not the product.
+The engineer sets scope, accepts consequential design decisions and decides integration. State the outcome the work needs to achieve. Use the relevant current decisions to derive the behaviour before taking a proposed design, historical solution, Plan or test as the starting point. Use [North Star](NORTHSTAR.md) for the purpose, [Product](documentation/PRODUCT.md) for owner behaviour, [Architecture](documentation/ARCHITECTURE.md) for application boundaries and [Stage 1 and Stage 2](STAGE-1.md) for delivery.
 
-The former Stage 1 SDD and its implementation were withdrawn in December 2026. Prior Plans and PRs affiliated with that implementation are historical, including work shown as paused on GitHub. Begin from the accepted product, delivery and architecture decisions. Detailed design and implementation remain separate authorized work.
+Use [research](documentation/RESEARCH.md) and [drift records](.agents/DRIFT.md) to understand observations and their limits. The withdrawn Stage 1 SDD, its implementation and its assignments are historical. The detailed design and working Stage 1 application are pending. Use the [academic index](documentation/tex/README.md) for versioned TFG sources and preservation.
 
-| Subject | Owning sources |
-|---|---|
-| Application boundaries, Operations, Routines and toolkit | [Architecture decisions](documentation/ARCHITECTURE.md) |
-| Project knowledge, feasibility and historical sources | [Research and historical evidence](documentation/RESEARCH.md) and [drift record](.agents/DRIFT.md) |
-| TFG | [Academic record](documentation/tex/README.md) and applicable academic requirements |
+## Work and verify
 
-Use current accepted sources and the actual working revision. Consult only the workflow and sources needed for the current responsibility; retrieve further context as the work requires. Historical records substantiate particular claims; they do not supply current requirements.
+- Work directly on the authorized outcome. Use ordinary Java, libraries and OS facilities where they serve it. For a consequential mechanism, identify what the owner or experiment gains and how the work will establish it.
+- Use current accepted decisions and actual repository state. Treat a useful proof as evidence for what it exercised. If an inherited assumption conflicts with the purpose or a decision, show the concrete consequence and continue unaffected work. Resolve ordinary choices within scope.
+- Verify what the request actually needs. For application work, exercise the relevant owner behaviour, values or effects. For a computational claim, check the result against the task and state the conditions and limits. For a change to guidance, check what a new contributor would actually read and infer.
+- Use a focused independent contribution when it brings a different source, skill or evidence. Give it the outcome, scope and relevant decision sources. Review the actual result and keep concurrent writes separate.
+- Keep publication and integration within the engineer's authorization. A coordinated Plan uses one branch and PR with the agreed outcome, scope and milestones. Keep its agreed description stable, update verified milestones and agree substantive changes with the engineer. CI changes require authorization. Preserve public history and academic records.
 
-## Work
-
-Realize the authorized outcome using the accepted design and ordinary software. Implementation choices concern how to realize the specified behaviour; a design assignment may investigate the engineering decision it was given. A genuine missing or conflicting consequential decision belongs to the engineer. Continue unaffected work.
-
-Before adding or repairing a mechanism, establish the required behaviour it serves and whether it belongs in the assignment. Preserve required functionality and useful evidence. Evaluate actual behaviour and the cost of the solution, not merely successful tests or completion claims. Evaluate work by its contribution to escorIA's useful behaviour, not its technical novelty, complexity or compliance with an assignment alone.
-
-The following guides describe responsibilities, not separate agents or mandatory stages. Any session can perform the relevant work.
-
-| Responsibility | Guide |
-|---|---|
-| Project discussion and decisions | [PM peer](workflows/PM-PEER.md) |
-| Coordinate an authorized Plan | [Plan coordination](workflows/ORCHESTRATOR.md) |
-| Realize an assignment | [Execution](workflows/WORKER.md) |
-| Assess necessity and fidelity | [Anti-Drift](workflows/ANTI-DRIFT.md) |
-| Assess combined behaviour | [Cohesion](workflows/COHESION.md) |
-| Assess defects and maintenance | [Maintenance](workflows/REPOSITORY-MAINTENANCE.md) |
-| Academic writing | [LaTeX](workflows/LATEX-EXPERT.md) |
-
-## Shared work and publication
-
-- The engineer authorizes the objective. Direct work needs no Plan. A Plan has one branch and PR with its approved outcome, scope, milestones and acceptance. Its working brief is not another specification. Use the current branch and PR, not the original brief revision, to recover active work. Keep the approved PR description fixed except for verified milestone completion and corrections to active references; changes to its agreed content require engineer agreement.
-- Perform work directly or delegate bounded contributions within the authorization when useful. Give contributors the necessary sources, revision, outcome and verification; isolate independent concurrent writes. Distinguish self-review from independent review.
-- Inspect actual changes and relevant checks. Preserve verified progress, check intervening changes and publish coherent related commits on the authorized branch, preparing them locally where practical. Integrate verified contributions into their authorized integration branch and advance dependent work within the approved objective. The engineer accepts final delivery and decides changes to scope or consequential design. CI changes require authorization.
-- GitHub PRs and issues locate work and status. Keep necessary temporary material in scoped `.agents/` folders; handoffs identify evidence and consequential limitations rather than repeating history. If a record is duplicated, misplaced or incomplete, find the underlying commit or run and reconcile it; do not treat imperfect record-keeping as a failed contribution. Remove consumed material when no longer needed for integration or recovery. Incorporate durable accepted knowledge in its owning source; link historical evidence at immutable revisions. Record reusable, evidenced project drift in `.agents/DRIFT.md` without turning every observation into a new rule or task. Keep private conversation logs outside the repository.
-
-These instructions apply to every contributor regardless of provider or available plugin. Repository roles should remain resilient to incomplete compliance with these guidelines.
+Use the relevant [workflow](workflows/) when the task needs it. The guides cover [discussion](workflows/PM-PEER.md), [bounded work](workflows/WORKER.md), [an authorized Plan](workflows/ORCHESTRATOR.md), [necessity](workflows/ANTI-DRIFT.md), [combined behaviour](workflows/COHESION.md), [maintenance](workflows/REPOSITORY-MAINTENANCE.md) and [academic writing](workflows/LATEX-EXPERT.md). Leave durable decisions in their owning source. Record recurring drift with evidence in the drift record. Keep private conversation material in its private context.

@@ -1,21 +1,20 @@
 # escorIA
 
-escorIA is an open-source experimental personal assistant and computational playground for one owner's computer. It is also the subject of a Computer Engineering final degree project (TFG) at the Universitat Oberta de Catalunya.
+escorIA is an open-source experimental personal assistant for one owner's computer. It helps with everyday tasks and gives the owner a place to try different ways of computing a useful result. One engineer develops it with AI assistance as a Computer Engineering final degree project (TFG) at the Universitat Oberta de Catalunya and as a personal project.
 
-The research asks how much useful assistance ordinary computers can provide by combining conventional software, specific computational techniques, existing applications, retained information and work performed before it is needed. The owner controls the software, information and resources. CPU-only machines are a meaningful target, and the complete application can work without a large language model.
+A useful result can be a file opened in the right application, a fact found in a document, or a value prepared for later use. escorIA combines ordinary software, existing applications, saved information and computational techniques chosen for the task. The owner controls the software, information and resources. The application is intended to be useful on ordinary computers, including machines that use only a CPU. Language models are optional.
+
+## Start here
+
+| Read | For |
+|---|---|
+| [Product](documentation/PRODUCT.md) | What the owner can do and what makes the software useful |
+| [Architecture](documentation/ARCHITECTURE.md) | How the application, Java Routines, Operations and Developer Toolkit fit together |
+| [Stage 1 and Stage 2](STAGE-1.md) | The two academic delivery commitments |
+| [Research and historical evidence](documentation/RESEARCH.md) | What was tried, what worked, what failed and where to find the original evidence |
+| [Academic documents](documentation/tex/README.md) | The TFG source record, working memòria and compilation history |
+| [Contributor instructions](AGENTS.md) | How to work with the engineer and the repository |
 
 ## Development status
 
-**Baseline reconciliation, 12 December 2026.** The previous Stage 1 software design description (SDD) has been withdrawn. All production implementations from that effort have been discarded as a development basis. The project retains the academic work, accepted product and architecture decisions, and the technical and experimental evidence. A conforming Stage 1 application and its detailed design are still pending.
-
-[Stage 1 and Stage 2](STAGE-1.md) remain the academic commitments. Stage 1 delivers an extensible resident Core, functional Dashboard and versatile initial repertoire. Stage 2 develops the Companion, everyday assistance behaviour and the product UI.
-
-| Start here | What it covers |
-|---|---|
-| [North Star](NORTHSTAR.md) and [Product](documentation/PRODUCT.md) | Purpose, owner control, retained information and everyday use |
-| [Architecture](documentation/ARCHITECTURE.md) | Accepted decisions about Operations, Routines, the Developer Toolkit and application boundaries |
-| [Research and historical evidence](documentation/RESEARCH.md) | Computational alternatives, observed results, engineering lessons and historical source revisions |
-| [Academic documents](documentation/tex/README.md) | Source history, working memòria and academic preservation |
-| [Development environment](documentation/DEVELOPMENT-ENVIRONMENT.md) and [AGENTS.md](AGENTS.md) | How the engineer and AI-assisted sessions work with the repository |
-
-The accepted design selects Java 25 and JavaFX, with local TCP/JSON for live communication with the resident Core. In that design, Java Routines can combine Operations with libraries, files and existing tools, and remain usable with no developer-authored computational implementation. The [product examples](documentation/PRODUCT-MAP.md) illustrate what the same foundation can support.
+The repository holds the product and architecture decisions, academic work and research evidence. The first Stage 1 SDD and its implementation were withdrawn in December 2026 and remain in Git history. The detailed foundation design and working Stage 1 application are pending.

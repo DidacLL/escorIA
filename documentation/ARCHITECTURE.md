@@ -1,36 +1,40 @@
 # escorIA — Architecture decisions
 
-These decisions establish the application boundaries and extension model after the December 2026 recovery. Detailed foundation design, the toolkit API, the initial repertoire and the corresponding verification design are still pending.
+escorIA is an ordinary Java application with a resident Core and independent interfaces. Its foundation can start, support authoring and run owner-written Routines with any computational repertoire, including an empty developer-authored repertoire. The repertoire grows by adding useful Operations. Individual features use the Operations they need.
 
-## Operations, families and Routines
+## Core and interfaces
 
-An abstract `Operation<I, O>` defines `O execute(I input)`. Both types are ordinary Java reference types, including collections, classes and records with the information the computation needs. A standalone Operation is valid. A family is a Java interface for a functional contribution that interchangeable implementations can provide under the same contract. A family can have any number of implementations. For example, a choice family may have lexical, embedding-based and language-model implementations where they solve the same selection task.
+The Core runs on its own and keeps working when interfaces close. The JavaFX Dashboard supports direct use, authoring, configuration, activity and experimentation. The Companion uses a JavaFX window with configurable transparency and always-on-top behaviour for everyday assistance. Other interfaces can connect to the same Core.
 
-A Routine is an Operation authored by editing the raw Java body of its execution method. It can use other Operations or Routines through Java references and method calls, and can operate entirely through ordinary Java and libraries. The Dashboard saves source edits as Java. Restarting the Core builds the saved source and instantiates the updated Routine.
+Dashboard and Companion use local TCP/JSON when they need the running Core's functionality or state. The communication code uses data-transfer objects at that process boundary. Within a process, code uses ordinary Java objects and calls.
 
-A developer adds an implementation by writing a Java class, implementing the family interface where applicable, and rebuilding. Construction uses ordinary Java constructors, factory methods or builders as appropriate. Extensions need no changes in unrelated Core, frontend or communication code. The available implementations coexist as ordinary Java objects and callers may select one directly. Preference-based or automatic selection can later be expressed through ordinary Java, such as a family method or a helper. Exact assembly and persistence choices remain open.
+The Dashboard can edit saved Routines, settings and retained information and read logs through ordinary file access, including when the Core is stopped. It can compare approaches and retain or analyse experimental results locally. It can call the Core when it needs an Operation's contribution. Each part of the application can use the owner's computing environment directly.
 
-The foundation can start, support authoring and run owner-authored Routines without any developer-authored computational implementation. Particular Dashboard or Companion features can use selected Operations. The repertoire can grow independently of the foundation.
+Java 25 and JavaFX are the selected foundation. The Maven modules express these responsibilities.
 
-## Developer Toolkit
-
-The official escorIA Developer Toolkit is an optional documented Java library of methods and tools with independent practical value. It can help with files, documents, applications, processes, clipboard, images or audio where shared code is useful. Techniques and helpers can use the JDK, other libraries and OS facilities directly. Shared Toolkit methods are ordinary Java methods and need no Operation registration, invocation DTOs or dedicated presentation. The Routine editor provides access to the Toolkit’s public API documentation and to available Operations and family contracts. Its exact API and Maven packaging remain open.
-
-## Application and communication
-
-Java 25 and JavaFX are the selected foundation. The Core is a resident process and can start and run without a Dashboard, Companion or other frontend. Dashboard and Companion are independent frontend processes and can connect to it over local TCP/JSON when they need live functionality or state. Other surfaces can also connect. Inside the Core, calls use Java references and values. DTOs carry data across the process boundary.
-
-| Maven module | Responsibility |
+| Module | Responsibility |
 |---|---|
-| `core` | Resident application, Operations and Routines. Startup constructs the available objects and loads saved Routines. The Core manages resident work and owns `CoreServer`. |
-| `local-protocol` | Shared TCP/JSON communication code, including `CoreClient` and `LocalProtocol`. |
-| `dashboard` | JavaFX direct use, authoring, configuration, activity and experimentation. |
-| `companion` | Everyday assistance through a JavaFX window with configurable transparency and always-on-top behaviour. |
+| `core` | Resident execution, available Operations and Routines, and `CoreServer`. |
+| `local-protocol` | Shared TCP/JSON communication, including `CoreClient` and `LocalProtocol`. |
+| `dashboard` | Direct use, authoring, configuration, activity and experimentation. |
+| `companion` | Everyday assistance and interaction. |
 
-The Dashboard offers home, activity, configuration and computational experimentation. It can edit saved Routine source, configuration and retained information and read logs through ordinary file access even when the Core is stopped. It can compare approaches and retain or analyse experimental results locally. The Core performs computational work requested through its Operations. All parts can use the owner's computing environment directly.
+## Operations and Java Routines
 
-## Execution and inspection
+An Operation exposes a useful contribution, often a computation, that escorIA can run, inspect or combine with other work. An abstract `Operation<I, O>` defines `O execute(I input)` using ordinary Java reference types, including collections, classes and records where the contribution needs them. A family is an interface for implementations that make the same functional contribution. An Operation can also stand on its own.
 
-The Core continues work across frontend disconnection. Ordinary Java concurrency lets unrelated execution continue while work waits for the owner's answer. Code can ask the owner through an ordinary helper using the appropriate I/O surface. Ordinary Java logging records the Operation, actual input and output, elapsed time and exceptions, including nested Operation calls. The Dashboard can display historical logs and query live activity from the Core.
+A Routine is an Operation. The owner edits the raw Java body of its execution method. It can call other Operations or Routines through ordinary Java references, and it can do its work entirely with ordinary Java. The Dashboard saves the source. When the Core starts, it builds the saved source and loads the resulting Routines.
 
-The [Stage 1 and Stage 2 commitments](../STAGE-1.md) describe delivery. A small useful set of Operations and Routines can exercise the foundation independently; the toolkit and repertoire can develop incrementally. The former SDD and its detailed interfaces, settings, catalogue and implementation obligations are [historical evidence](RESEARCH.md#historical-source-index).
+A developer adds an Operation by writing a Java class, implementing the family interface where applicable, and rebuilding. Assemble objects with ordinary constructors, factories or builders as the code needs. The Core starts with the available objects. An additional implementation can be made available without edits to unrelated Core, frontend or protocol code. Callers can choose an implementation directly. Preference-based selection is an extension that can live in ordinary Java where useful.
+
+## Supporting Java code
+
+The Core, interfaces, Operations and Routines use the JDK, libraries and OS directly. File access is an example of ordinary Java that a Routine can perform or share through a helper. The escorIA Developer Toolkit is an optional documented Java library of reusable methods, available to developers and Routine authors. The Routine editor provides access to its public API documentation and to available Operations and family contracts. Shape helper methods around actual reuse. The Toolkit API and its packaging are detailed engineering work.
+
+## Work and inspection
+
+Ordinary Java concurrency lets work proceed independently. Code that needs an answer can use a helper and the appropriate I/O surface. The answer reaches the work that asked while unrelated work continues.
+
+Use ordinary Java logging to record actual Operation inputs, results, elapsed time and exceptions, including nested Operations. The Dashboard can read the logs and ask the Core for live activity. Helpers can log what is useful for their own work.
+
+[Stage 1 and Stage 2](../STAGE-1.md) set the delivery commitments. A small useful set of Operations and Routines can exercise the foundation, and a versatile initial repertoire is part of Stage 1 delivery. The detailed foundation design, Toolkit API, selection of the initial repertoire and corresponding verification remain engineering work.
