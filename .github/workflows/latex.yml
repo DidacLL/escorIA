@@ -6,6 +6,11 @@ on:
     branches: [main]
     paths:
       - 'documentation/tex/**'
+      - 'pom.xml'
+      - 'core/**'
+      - 'local-protocol/**'
+      - 'dashboard/**'
+      - 'companion/**'
       - '.github/workflows/latex.yml'
       - '.github/scripts/academic.py'
       - '.github/scripts/test_academic.py'

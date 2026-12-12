@@ -66,7 +66,11 @@ class AcademicSelectionTest(unittest.TestCase):
                 self.assertFalse(publication_allowed("schedule", main, requested))
 
     def test_software_and_pdf_checks(self):
-        self.assertTrue(software_input(Path("core/src/main/java/X.java")))
+        for module in ("core", "local-protocol", "dashboard", "companion"):
+            with self.subTest(module=module):
+                self.assertTrue(software_input(Path(module) / "src/main/java/X.java"))
+                self.assertTrue(software_input(Path(module) / "pom.xml"))
+        self.assertFalse(software_input(Path("callable-api/src/main/java/X.java")))
         self.assertTrue(software_input(Path("pom.xml")))
         self.assertFalse(software_input(Path("documentation/tex/A/a.tex")))
         self.assertFalse(valid_pdf(Path("missing.pdf")))

@@ -22,7 +22,7 @@ OUT = Path("documentation")
 WORKFLOW = Path(".github/workflows/latex.yml")
 SCRIPT = Path(".github/scripts/academic.py")
 INCLUDE = re.compile(r"\\(?:input|include|pxInput)(?:\[[^\]]*\])?\s*\{([^}]+)\}")
-MODULES = {"callable-api", "local-protocol", "core", "dashboard"}
+MODULES = {"core", "local-protocol", "dashboard", "companion"}
 
 
 def git_paths(*args):
