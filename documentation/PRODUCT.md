@@ -16,7 +16,7 @@ AI is not synonymous with LLMs, and their availability is not assumed. Different
 
 Operations are reusable functionalities developed as part of the application. New Operations are implemented through ordinary Java development.
 
-The owner can write new Operations, called Routines, using Java. Routines can use Operations, other Routines, ordinary Java code, libraries, installed software and the resources of the computer.
+A Routine is an Operation composed of other Operations. The owner can write and edit Routines in Java through the Dashboard. Operations and Routines can use ordinary Java code, libraries, installed software and the resources of the computer.
 
 Alternative computational implementations can coexist. The owner can choose a particular implementation, establish preferences or let escorIA choose among available alternatives.
 
@@ -70,4 +70,4 @@ The computer, application, information and computational resources belong to the
 
 Personal ways of organising information, unconventional behaviour, mistakes and experimentation are normal uses of escorIA. The application does not impose security policies on its owner or claim authority over the correctness of computational results.
 
-See [illustrative uses](PRODUCT-MAP.md), [architecture](ARCHITECTURE.md) and [delivery commitments](../STAGE-1.md).
+See the [product map](PRODUCT-MAP.md), [architecture](ARCHITECTURE.md) and [delivery commitments](../STAGE-1.md).

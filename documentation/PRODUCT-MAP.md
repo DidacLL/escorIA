@@ -1,19 +1,95 @@
-# escorIA — Illustrative uses
+# escorIA — Product map
 
-The original product exploration considered the situations below. They illustrate the breadth of [escorIA](PRODUCT.md) and provide examples for research and discussion. Delivery commitments are described in [Stage 1 and Stage 2](../STAGE-1.md).
+## Operations and Routines
 
-| Situation | Useful contribution |
-|---|---|
-| Capture study material or build a personal glossary | Retain actual information with its source and retrieve it in context. |
-| Spot likely writing errors or prepare a brief response | Combine small linguistic contributions with editable preferences and direct controls. |
-| Manage folders and evolving documents | Prepare an editable index, short descriptions and associations as information changes. |
-| Fill forms or collect facts | Extract values from source material, associate fields with known values and retain accepted mappings. |
-| Group approximate reminders or maintain lists | Interpret imprecise descriptions with ordinary scheduling, retained associations and learned aliases. |
-| Organize files or suggest filenames | Use classification, correspondence and naming to provide useful partial results. |
-| Interpret a request for an available action | Narrow plausible actions and subjects, select among them and use existing software. |
-| Have a short conversation on modest hardware | Combine prepared responses, retrieval, selection and generation where useful. |
-| Inspect, intervene and correct | Show actual work and editable data, and reuse owner preferences and corrections. |
+An Operation is an object with an execution method that receives an input and returns an output.
 
-A Routine could resolve an application mentioned in a request using an alias, lexical comparison or a suitable semantic computation, then launch it using ordinary OS facilities. Selecting a supplied option and comparing two values are distinct problems. Narrowing a large set to plausible options before selection can reduce the burden on the selector.
+A Routine is an Operation composed of other Operations. As an Operation, a Routine can also be used within other Routines.
 
-See the [original Catalan product exploration](https://github.com/DidacLL/escorIA/blob/dbe722f1a7ced69a8231bc5a7c6f766d1d583186/documentation/PRODUCT.md) and the [research record](RESEARCH.md) for historical examples and evidence.
+Operation families are interfaces that allow different implementations of the same functionality to coexist and be used interchangeably.
+
+Operations are ordinary Java objects. Their implementations can use other Operations, Java libraries, the Developer Toolkit and the resources of the computer directly.
+
+The application is independent of which Operations and families exist.
+
+## Core
+
+The Core runs independently of the application's interfaces.
+
+At startup, it instantiates the Operations and builds and instantiates the saved Routines.
+
+Operations can be executed directly or as part of other Operations. Their inputs and outputs are ordinary Java values.
+
+Independent executions can run concurrently. Closing an interface does not interrupt them.
+
+An Operation can ask the owner a question and wait for an answer. The answer is returned to the execution that requested it, which can then continue. Unrelated executions continue normally.
+
+Operations produce execution logs containing their actual inputs, outputs, execution times and exceptions, including those of nested Operations.
+
+Operations can read and write information. Results and information obtained by one execution can be used by other executions, including executions performed in another session.
+
+## Dashboard
+
+The Dashboard gives the owner direct access to escorIA's functionality, configuration, activity and experimentation.
+
+### Home
+
+The owner can discover available Operations, including Routines and alternative implementations of families.
+
+The owner can provide inputs, execute an Operation and consult its result.
+
+### Activity
+
+The owner can consult running executions and historical execution logs.
+
+The owner can examine the inputs, outputs, execution times and exceptions of Operations, including nested executions.
+
+The owner can receive and answer questions from running Operations.
+
+### Configuration
+
+The owner can consult and modify application configuration, Operation parameters, defaults, prompts and retained information.
+
+The owner can create, open, modify and save Routines through a Java code editor. The editor allows the owner to write the execution method body and provides access to the available Operations, family contracts and Developer Toolkit documentation.
+
+Saved Routine modifications take effect when the Core restarts.
+
+### Playground
+
+The owner can experiment directly with Operations and Routines, use different inputs and configurations, compare alternative implementations and examine their results and computational costs.
+
+The owner can retain, consult and analyse experimental results.
+
+Experimentation is also a recreational use of escorIA.
+
+### Independence from the Core
+
+The Dashboard communicates with the Core to execute Operations, consult live activity and interact with running executions.
+
+Saved Routine source, configuration, retained information, historical logs and experimental results are ordinary local information that the Dashboard can access without a running Core.
+
+## Companion
+
+The Companion is the everyday interface of escorIA.
+
+It provides a desktop window with configurable transparency and always-on-top behaviour.
+
+The owner can access selected functionality without needing to understand its implementation.
+
+The Companion can supply available context and owner input to Operations, present their results, offer choices and controls, deliver notifications and receive answers.
+
+The Companion and Dashboard are independent interfaces to the same application. Neither depends on the other.
+
+## Developer Toolkit
+
+The Developer Toolkit is an optional documented Java library of useful tools and methods.
+
+Its methods can be used directly when developing Operations or writing Routines, alongside the JDK, other libraries and operating system facilities.
+
+## Development
+
+Developers can add Operations, families and implementations through ordinary Java development without modifying unrelated application components.
+
+The owner can also develop Routines through the Dashboard.
+
+The particular functionality available in an installation depends on its Operations, Routines and computational resources. None determines the architecture of escorIA.
