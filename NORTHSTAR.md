@@ -25,7 +25,7 @@ escorIA challenges the industry's delegation of engineering, personal informatio
 
 - Technical designs describe solutions to product needs, not additional product requirements. Evaluate mechanisms by the functionality they provide; remove unnecessary mechanisms together with their dependent obligations.
 - Trace a disputed claim to an explicit engineer decision or relevant primary source. Use files, diffs and checks to verify what the implementation does. A merged suggestion, successful document build or confident handoff does not prove runtime behaviour.
-- Preserve the distinction between product requirements, architecture, delivery scope and implementation choices. Settle shared design decisions and substantiate material feasibility before implementation; leave ordinary coding choices to the implementer. Surface consequential conflicts with their source and practical effect.
+- Understand what the application must do and how its parts work together. Resolve ordinary programming decisions during development. Discuss changes to the product or accepted architecture with the engineer.
 - Examples are not requirements.
 - Experimental conditions are not product restrictions.
 - A particular implementation does not define the application.

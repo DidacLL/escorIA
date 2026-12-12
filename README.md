@@ -6,7 +6,9 @@ The research asks how much useful assistance ordinary computers can provide by c
 
 ## Development status
 
-**Baseline reconciliation, 12 December 2026.** The previous Stage 1 software design description (SDD) has been withdrawn. All production implementations from that effort have been discarded as a development basis. The project retains the academic work, accepted product and architecture decisions, and the technical and experimental evidence. A conforming Stage 1 application and its detailed design are still pending.
+**Baseline reconciliation, 12 December 2026.** The previous Stage 1 SDD and its implementation were withdrawn after problems discovered during development. The product and architecture have been reconciled, preserving the academic work, computational research and useful engineering experience.
+
+Development continues within Stage 1 and the established academic plan.
 
 [Stage 1 and Stage 2](STAGE-1.md) remain the academic commitments. Stage 1 first develops and verifies the Core and Dashboard independently of their eventual functionality, then develops useful Operations and experiments with the working application. Stage 2 develops the Companion, everyday assistance behaviour and the product UI.
 

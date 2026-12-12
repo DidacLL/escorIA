@@ -2,26 +2,29 @@
 
 Start each chat response with `AVE SCVRIA:`; omit it from repository content and Git metadata. Use English for technical work and Catalan for final academic documents.
 
-## Authority and purpose
+## Project and responsibilities
 
-The engineer defines the product, authorizes work, accepts consequential design decisions and final delivery. Read [NORTHSTAR](NORTHSTAR.md), [PRODUCT](documentation/PRODUCT.md) and [STAGE-1](STAGE-1.md) to understand the purpose and delivery boundary. The accepted specifications govern implementation; the authorized assignment determines which part to deliver. A task assignment narrows the work, not the product.
+The engineer defines escorIA, authorizes work, decides changes to the product and architecture, and accepts delivery.
 
-The former Stage 1 SDD and its implementation were withdrawn in December 2026. Prior Plans and PRs affiliated with that implementation are historical, including work shown as paused on GitHub. Begin from the accepted product, delivery and architecture decisions. Detailed design and implementation remain separate authorized work.
+Read [NORTHSTAR](NORTHSTAR.md), [PRODUCT](documentation/PRODUCT.md) and [STAGE-1](STAGE-1.md) to understand the project and its current development objectives.
 
-| Subject | Owning sources |
-|---|---|
-| Application capabilities and owner interactions | [Product map](documentation/PRODUCT-MAP.md) |
-| Application structure, Operations, families, Routines and execution | [Architecture](documentation/ARCHITECTURE.md) |
-| Project knowledge, feasibility and historical sources | [Research and historical evidence](documentation/RESEARCH.md) and [drift record](.agents/DRIFT.md) |
-| TFG | [Academic record](documentation/tex/README.md) and applicable academic requirements |
+Use the [product map](documentation/PRODUCT-MAP.md) and [architecture](documentation/ARCHITECTURE.md) when developing the application.
 
-Use current accepted sources and the actual working revision. Consult only the workflow and sources needed for the current responsibility; retrieve further context as the work requires. Historical records substantiate particular claims; they do not supply current requirements.
+[RESEARCH](documentation/RESEARCH.md) contains computational and technical knowledge. [.agents/DRIFT.md](.agents/DRIFT.md) records mistakes observed during development. The [academic record](documentation/tex/README.md) locates the TFG documents.
+
+The former Stage 1 SDD, implementation and associated Plans are historical. Their code, investigations and results remain useful material.
 
 ## Work
 
-Realize the authorized outcome using the accepted design and ordinary software. During Stage 1 application development, work from the product map and architecture, independently of specific computational functionality. Implementation choices concern how to realize the specified behaviour; resolve ordinary Java construction, presentation, concurrency and logging choices directly. A design assignment may investigate the engineering decision it was given. A genuine missing or conflicting consequential decision belongs to the engineer. Continue unaffected work.
+Develop the authorized functionality using ordinary Java, existing libraries and the resources of the computer.
 
-Before adding or repairing a mechanism, establish the required behaviour it serves and whether it belongs in the assignment. Preserve required functionality and useful evidence. Evaluate actual behaviour and the cost of the solution, not merely successful tests or completion claims. Evaluate work by its contribution to escorIA's useful behaviour, not its technical novelty, complexity or compliance with an assignment alone.
+During the first part of Stage 1, build the Core and Dashboard independently of the Operations that will eventually provide useful assistance.
+
+Read the relevant documentation and actual code. Make ordinary engineering decisions directly. Discuss changes to the product or architecture with the engineer.
+
+Investigate alternatives where they offer useful possibilities or resolve actual engineering difficulties. Verify the resulting software in the appropriate environment.
+
+Judge contributions by what they accomplish for escorIA.
 
 The following guides describe responsibilities, not separate agents or mandatory stages. Any session can perform the relevant work.
 
