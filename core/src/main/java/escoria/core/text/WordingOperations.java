@@ -1,7 +1,6 @@
 package escoria.core.text;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import escoria.callable.Operation;
 import escoria.callable.RuntimeBindings;
 import escoria.callable.text.ReformulateText;
@@ -21,7 +20,6 @@ import java.util.regex.Pattern;
 
 import static escoria.core.text.TextOperations.JSON;
 import static escoria.core.text.TextOperations.boundary;
-import static escoria.core.text.TextOperations.file;
 import static escoria.core.text.TextOperations.locale;
 import static escoria.core.text.TextOperations.nonblank;
 import static escoria.core.text.TextOperations.validateText;
@@ -71,17 +69,11 @@ public final class WordingOperations {
         public ByRules(RuntimeBindings bindings, Settings settings) {
             super(bindings);
             this.settings = settings;
-            var defaults = JsonNodeFactory.instance.objectNode().putNull("path");
-            settings.register(RULES, RULES + ".json", defaults, false, saved -> {
-                if (saved.isObject() && saved.has("path") && (saved.get("path").isNull() || file(saved.get("path")) != null)) {
-                    return new Settings.Assessment(saved, List.of());
-                }
-                return new Settings.Assessment(defaults, List.of("Expected an absolute wording rules path or null"));
-            });
+            settings.registerFile(RULES);
         }
 
         public String unavailableReason() {
-            return file(settings.effective(RULES).path("path")) == null ? "Configure a wording rules file" : null;
+            return settings.configuredFile(RULES) == null ? "Configure a wording rules file" : null;
         }
 
         @Override
@@ -92,7 +84,7 @@ public final class WordingOperations {
             if (input.maxChars() <= 0) throw new IllegalArgumentException("Expected a positive character bound");
             if (input.text().isBlank()) return new ReformulationResult("");
 
-            Path path = file(settings.effective(RULES).path("path"));
+            Path path = settings.configuredFile(RULES);
             if (path == null) throw new IOException("No wording rules configured");
             var rules = selectedRules(path, input.purpose());
             var edits = new ArrayList<WordingEdit>();
@@ -126,21 +118,16 @@ public final class WordingOperations {
         var document = JSON.readTree(Files.readString(path));
         if (document == null || !document.isObject()) throw new IOException("Expected a wording policy object in " + path);
         var selected = new ArrayList<Rule>();
-        for (var entry : document.properties()) {
-            nonblank(entry.getKey());
-            if (!entry.getValue().isArray()) throw new IOException("Expected a wording rule array for " + entry.getKey());
-            for (JsonNode rule : entry.getValue()) {
-                if (!rule.isObject() || rule.size() != 2 || !rule.path("pattern").isTextual()
-                        || !rule.path("replacement").isTextual()) {
-                    throw new IOException("Expected pattern and replacement strings for " + entry.getKey());
-                }
-                String pattern = rule.get("pattern").textValue();
-                String replacement = rule.get("replacement").textValue();
-                nonblank(pattern);
-                validateText(replacement);
-                var compiled = new Rule(Pattern.compile(pattern), replacement);
-                if (purpose.equals(entry.getKey())) selected.add(compiled);
+        var configured = document.path(purpose);
+        if (configured.isMissingNode()) return selected;
+        if (!configured.isArray()) throw new IOException("Expected a wording rule array for " + purpose);
+        for (JsonNode rule : configured) {
+            if (!rule.path("pattern").isTextual() || !rule.path("replacement").isTextual()) {
+                throw new IOException("Expected pattern and replacement strings for " + purpose);
             }
+            String replacement = rule.get("replacement").textValue();
+            validateText(replacement);
+            selected.add(new Rule(Pattern.compile(rule.get("pattern").textValue()), replacement));
         }
         return selected;
     }

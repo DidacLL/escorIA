@@ -4,8 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import escoria.core.Settings;
 
-import java.nio.file.InvalidPathException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,8 +24,8 @@ public final class SemanticSettings {
                 saved -> policy(saved, false));
         settings.register(E5_POLICY, E5_POLICY + ".json", JSON.objectNode(), true,
                 saved -> policy(saved, true));
-        settings.register(CHOICE_RULES, CHOICE_RULES + ".json", JSON.objectNode(), false, SemanticSettings::ruleFile);
-        settings.register(JUDGMENT_RULES, JUDGMENT_RULES + ".json", JSON.objectNode(), false, SemanticSettings::ruleFile);
+        settings.registerFile(CHOICE_RULES);
+        settings.registerFile(JUDGMENT_RULES);
     }
 
     private static Settings.Assessment policy(JsonNode saved, boolean e5) {
@@ -53,35 +51,10 @@ public final class SemanticSettings {
         return value.isNumber() ? value.doubleValue() : Double.NaN;
     }
 
-    private static Settings.Assessment ruleFile(JsonNode saved) {
-        var effective = JSON.objectNode();
-        if (!saved.isObject()) {
-            return new Settings.Assessment(effective, List.of("Expected an object with an optional path"));
-        }
-        var path = saved.path("path");
-        if (path.isMissingNode() || path.isNull()) return new Settings.Assessment(effective, List.of());
-        if (!path.isTextual() || path.textValue().isBlank()) {
-            return new Settings.Assessment(effective, List.of("Expected a nonblank path"));
-        }
-        try {
-            var resolved = Path.of(path.textValue());
-            if (!resolved.isAbsolute()) {
-                return new Settings.Assessment(effective, List.of("Expected an absolute rule file path"));
-            }
-            return new Settings.Assessment(effective.put("path", resolved.normalize().toString()), List.of());
-        } catch (InvalidPathException failure) {
-            return new Settings.Assessment(effective, List.of("Invalid rule file path: " + failure.getMessage()));
-        }
-    }
-
     public RankedPolicy rankedPolicy(String group) {
         JsonNode effective = settings.effective(group);
         return effective.has("minimum") ? new RankedPolicy(effective.path("minimum").doubleValue(),
                 effective.path("margin").doubleValue()) : null;
     }
 
-    public Path configuredRuleFile(String group) {
-        JsonNode effective = settings.effective(group);
-        return effective.has("path") ? Path.of(effective.path("path").textValue()) : null;
-    }
 }

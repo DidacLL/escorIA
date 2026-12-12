@@ -118,6 +118,9 @@ final class CoreRuntime implements RuntimeBindings, AutoCloseable {
         }
 
         var input = DirectInput.acquire(entry.inputType(), requireObject(params, "arguments"));
+        if ("files.properties".equals(entry.id()) && !((Path) input).isAbsolute()) {
+            throw new IllegalArgumentException("Expected an absolute path for files.properties");
+        }
         var execution = trace.reserve(entry.id(), entry.name());
         return new Invocation(execution, () -> entry.call(input));
     }

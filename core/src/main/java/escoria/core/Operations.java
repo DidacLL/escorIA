@@ -205,11 +205,11 @@ final class Operations implements OperationLookup, AutoCloseable {
         register(new Entry<>("judge.text-condition", "Judge text condition", "Test a literal or regex condition against supplied text.",
                 JudgeRequest.class, Judgment.class, new SemanticOperations.JudgeText(bindings)));
         register(new Entry<>("choose.criterion.rules", "Rule-based criterion choice", "Apply configured selection rules to the original candidates.",
-                CriterionChoiceRequest.class, ChoiceResult.class, new RuleOperations.Choose(bindings, semantic),
-                () -> semantic.configuredRuleFile(SemanticSettings.CHOICE_RULES) == null ? "Configure a choice rule file" : null));
+                CriterionChoiceRequest.class, ChoiceResult.class, new RuleOperations.Choose(bindings, settings),
+                () -> settings.configuredFile(SemanticSettings.CHOICE_RULES) == null ? "Configure a choice rule file" : null));
         register(new Entry<>("judge.evidence.rules", "Rule-based evidence judgment", "Apply configured predicates for support or contradiction.",
-                EvidenceClaim.class, EvidenceVerdict.class, new RuleOperations.Judge(bindings, semantic),
-                () -> semantic.configuredRuleFile(SemanticSettings.JUDGMENT_RULES) == null ? "Configure an evidence rule file" : null));
+                EvidenceClaim.class, EvidenceVerdict.class, new RuleOperations.Judge(bindings, settings),
+                () -> settings.configuredFile(SemanticSettings.JUDGMENT_RULES) == null ? "Configure an evidence rule file" : null));
     }
 
     private void registerLearning(RuntimeBindings bindings) {

@@ -56,15 +56,12 @@ public final class OnnxText {
         }
         var options = new OrtSession.SessionOptions();
         try {
-            options.setExecutionMode(OrtSession.SessionOptions.ExecutionMode.SEQUENTIAL);
             options.setIntraOpNumThreads(threads);
-            options.setInterOpNumThreads(1);
-            options.addConfigEntry("session.intra_op.allow_spinning", "0");
-            options.addConfigEntry("session.inter_op.allow_spinning", "0");
             switch (selected) {
                 case CPU -> { }
                 case CUDA -> options.addCUDA();
                 case DIRECT_ML -> {
+                    options.setExecutionMode(OrtSession.SessionOptions.ExecutionMode.SEQUENTIAL);
                     options.setMemoryPatternOptimization(false);
                     options.addDirectML(0);
                 }

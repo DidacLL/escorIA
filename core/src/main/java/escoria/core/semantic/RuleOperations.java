@@ -11,14 +11,13 @@ import escoria.callable.semantic.CriterionChoiceRequest;
 import escoria.callable.semantic.EvidenceClaim;
 import escoria.callable.semantic.EvidenceVerdict;
 import escoria.callable.semantic.JudgeEvidence;
+import escoria.core.Settings;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.regex.Pattern;
 
 import static escoria.callable.semantic.EvidenceVerdict.CONTRADICTED;
@@ -105,28 +104,19 @@ public final class RuleOperations {
 
     public static final class Choose extends Operation<CriterionChoiceRequest, ChoiceResult>
             implements ChooseByCriterion {
-        private final SemanticSettings settings;
+        private final Settings settings;
 
-        public Choose(RuntimeBindings bindings, SemanticSettings settings) {
+        public Choose(RuntimeBindings bindings, Settings settings) {
             super(bindings);
             this.settings = settings;
         }
 
         @Override protected ChoiceResult execute(CriterionChoiceRequest input) throws IOException {
             validateAlternatives(input.criterion(), input.candidates());
-            Path file = settings.configuredRuleFile(SemanticSettings.CHOICE_RULES);
-            Map<String, ChoiceRule> rules = new HashMap<>();
-            for (var rule : read(file).properties()) {
-                try {
-                    if (rule.getKey().isBlank()) throw new IllegalArgumentException("Expected nonblank criterion");
-                    rules.put(rule.getKey(), ChoiceRule.parse(rule.getValue()));
-                } catch (IllegalArgumentException failure) {
-                    throw new IllegalArgumentException(file + " criterion " + rule.getKey() + ": " + failure.getMessage(),
-                            failure);
-                }
-            }
-            ChoiceRule rule = rules.get(input.criterion());
-            if (rule == null) return NO_CHOICE;
+            Path file = settings.configuredFile(SemanticSettings.CHOICE_RULES);
+            JsonNode configured = read(file).get(input.criterion());
+            if (configured == null) return NO_CHOICE;
+            ChoiceRule rule = ChoiceRule.parse(configured);
             double highest = Double.NEGATIVE_INFINITY;
             String selected = null;
             for (var candidate : input.candidates()) {
@@ -144,9 +134,9 @@ public final class RuleOperations {
     }
 
     public static final class Judge extends Operation<EvidenceClaim, EvidenceVerdict> implements JudgeEvidence {
-        private final SemanticSettings settings;
+        private final Settings settings;
 
-        public Judge(RuntimeBindings bindings, SemanticSettings settings) {
+        public Judge(RuntimeBindings bindings, Settings settings) {
             super(bindings);
             this.settings = settings;
         }
@@ -154,19 +144,10 @@ public final class RuleOperations {
         @Override protected EvidenceVerdict execute(EvidenceClaim input) throws IOException {
             if (input.claim().isBlank()) throw new IllegalArgumentException("Expected a nonblank claim");
             if (input.evidence().isBlank()) return UNDETERMINED;
-            Path file = settings.configuredRuleFile(SemanticSettings.JUDGMENT_RULES);
-            Map<String, JudgmentRule> rules = new HashMap<>();
-            for (var rule : read(file).properties()) {
-                try {
-                    if (rule.getKey().isBlank()) throw new IllegalArgumentException("Expected nonblank claim");
-                    rules.put(rule.getKey(), JudgmentRule.parse(rule.getValue()));
-                } catch (IllegalArgumentException failure) {
-                    throw new IllegalArgumentException(file + " claim " + rule.getKey() + ": " + failure.getMessage(),
-                            failure);
-                }
-            }
-            JudgmentRule rule = rules.get(input.claim());
-            if (rule == null) return UNDETERMINED;
+            Path file = settings.configuredFile(SemanticSettings.JUDGMENT_RULES);
+            JsonNode configured = read(file).get(input.claim());
+            if (configured == null) return UNDETERMINED;
+            JudgmentRule rule = JudgmentRule.parse(configured);
             boolean supported = matches(rule.support(), input.evidence());
             boolean contradicted = matches(rule.contradict(), input.evidence());
             if (supported == contradicted) return UNDETERMINED;

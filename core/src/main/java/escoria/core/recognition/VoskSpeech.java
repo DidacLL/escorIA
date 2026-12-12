@@ -72,51 +72,41 @@ public final class VoskSpeech extends Operation<TranscribeInput, Transcript> imp
         int rate = language.path("sampleRate").intValue();
         var target = new AudioFormat(rate, 16, 1, true, false);
 
-        try {
-            long declaredFrames;
-            AudioFormat declaredFormat;
-            try (var stream = openRecording(recording)) {
-                var file = AudioSystem.getAudioFileFormat(stream);
-                declaredFrames = file.getFrameLength();
-                declaredFormat = file.getFormat();
+        try (var stream = openRecording(recording); var source = AudioSystem.getAudioInputStream(stream)) {
+            var format = source.getFormat();
+            if (format.getFrameSize() <= 0 || !Float.isFinite(format.getFrameRate()) || format.getFrameRate() <= 0) {
+                throw new IOException("Recording has unspecified source frame metadata: " + format);
             }
-            try (var stream = openRecording(recording); var source = AudioSystem.getAudioInputStream(stream)) {
-                AudioFormat format = source.getFormat();
-                if (!format.matches(declaredFormat) || !declaredFormat.matches(format)
-                        || format.getFrameSize() <= 0 || !Float.isFinite(format.getFrameRate())
-                        || format.getFrameRate() <= 0) {
-                    throw new IOException("Recording has inconsistent or unspecified source frame metadata: " + format);
-                }
-                long sourceFrames = source.getFrameLength();
-                if (declaredFrames >= 0 && sourceFrames >= 0 && declaredFrames != sourceFrames) {
-                    throw new IOException("Recording has inconsistent source frame counts");
-                }
-                var count = new CountingAudio(source);
-                var counted = new AudioInputStream(count, format, sourceFrames);
-                try (var pcm = convert(target, counted)) {
-                    var api = load(library.textValue());
-                    var handle = api.vosk_model_new(model.toString());
-                    if (handle == null) throw new IOException("Cannot initialize the Vosk model: " + model);
-                    try {
-                        var recognizer = api.vosk_recognizer_new(handle, pcm.getFormat().getSampleRate());
-                        if (recognizer == null) throw new IOException("Cannot initialize Vosk at " + rate + " Hz");
-                        try {
-                            var transcript = decode(api, recognizer, pcm);
-                            checkDuration(source, count, sourceFrames >= 0 ? sourceFrames : declaredFrames,
-                                    transcript.frames(), pcm.getFormat().getSampleRate());
-                            return transcript.finish(pcm.getFormat().getSampleRate());
-                        } finally {
-                            api.vosk_recognizer_free(recognizer);
-                        }
-                    } finally {
-                        api.vosk_model_free(handle);
-                    }
-                }
+            var count = new CountingAudio(source);
+            var counted = new AudioInputStream(count, format, source.getFrameLength());
+            try (var pcm = convert(target, counted)) {
+                var speech = recognize(library.textValue(), model, pcm);
+                float rateHz = pcm.getFormat().getSampleRate();
+                checkDuration(source, count, source.getFrameLength(), speech.frames(), rateHz);
+                return speech.finish(rateHz);
             }
         } catch (UnsupportedAudioFileException failure) {
             throw new IOException("Unsupported or damaged recording: " + recording, failure);
         } catch (LinkageError failure) {
             throw new IOException("Cannot load or invoke the Vosk native library: " + library.textValue(), failure);
+        }
+    }
+
+    private static DecodedSpeech recognize(String library, Path model, AudioInputStream pcm) throws IOException {
+        var api = load(library);
+        var handle = api.vosk_model_new(model.toString());
+        if (handle == null) throw new IOException("Cannot initialize the Vosk model: " + model);
+        try {
+            float rate = pcm.getFormat().getSampleRate();
+            var recognizer = api.vosk_recognizer_new(handle, rate);
+            if (recognizer == null) throw new IOException("Cannot initialize Vosk at " + rate + " Hz");
+            try {
+                return decode(api, recognizer, pcm);
+            } finally {
+                api.vosk_recognizer_free(recognizer);
+            }
+        } finally {
+            api.vosk_model_free(handle);
         }
     }
 

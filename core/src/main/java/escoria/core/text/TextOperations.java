@@ -3,7 +3,6 @@ package escoria.core.text;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import escoria.callable.Operation;
 import escoria.callable.RuntimeBindings;
 import escoria.callable.text.*;
@@ -128,23 +127,17 @@ public final class TextOperations {
         public Dictionary(RuntimeBindings bindings, Settings settings) {
             super(bindings);
             this.settings = settings;
-            var defaults = JsonNodeFactory.instance.objectNode().putNull("path");
-            settings.register(DICTIONARY, DICTIONARY + ".json", defaults, false, saved -> {
-                if (saved.isObject() && saved.has("path") && (saved.get("path").isNull() || file(saved.get("path")) != null)) {
-                    return new Settings.Assessment(saved, List.of());
-                }
-                return new Settings.Assessment(defaults, List.of("Expected an absolute dictionary path or null"));
-            });
+            settings.registerFile(DICTIONARY);
         }
 
         public String unavailableReason() {
-            return file(settings.effective(DICTIONARY).path("path")) == null ? "Configure a dictionary path" : null;
+            return settings.configuredFile(DICTIONARY) == null ? "Configure a dictionary path" : null;
         }
 
         @Override protected EvidenceResult execute(DictionaryExtractionRequest input) throws IOException {
             validateSources(input.sources(), input.maxMatches());
             nonblank(input.key());
-            Path location = file(settings.effective(DICTIONARY).path("path"));
+            Path location = settings.configuredFile(DICTIONARY);
             if (location == null) throw new IOException("No dictionary configured");
             var dictionary = JSON.readTree(Files.readString(location));
             if (dictionary == null || !dictionary.isObject()) throw new IOException("Expected a dictionary object in " + location);

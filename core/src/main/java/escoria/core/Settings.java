@@ -51,6 +51,29 @@ public final class Settings {
         groups.put(name, new Group(applicationData.resolve(file), defaults, startupLoaded, assess));
     }
 
+    public void registerFile(String group) {
+        var empty = JSON.createObjectNode().putNull("path");
+        register(group, group + ".json", empty, false, saved -> {
+            var value = saved.path("path");
+            if (saved.isObject() && (value.isMissingNode() || value.isNull())) {
+                return new Assessment(empty, List.of());
+            }
+            if (value.isTextual()) {
+                try {
+                    if (Path.of(value.textValue()).isAbsolute()) return new Assessment(saved, List.of());
+                } catch (IllegalArgumentException ignored) {
+                    // Report the same setting problem for an invalid path.
+                }
+            }
+            return new Assessment(empty, List.of("Expected an absolute file path or null"));
+        });
+    }
+
+    public Path configuredFile(String group) {
+        var value = effective(group).path("path");
+        return value.isTextual() ? Path.of(value.textValue()) : null;
+    }
+
     public JsonNode effective(String group) {
         return assessed(group).effective();
     }
