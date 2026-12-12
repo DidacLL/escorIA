@@ -21,7 +21,16 @@ Els PDF de [GitHub Pages](https://didacll.github.io/escorIA/documentation/) pode
 - Instantània anterior al 10 de desembre. [Branca acadèmica](https://github.com/DidacLL/escorIA/actions/runs/48193065600), [comprovació de la PR](https://github.com/DidacLL/escorIA/actions/runs/48193072373).
 - Revisió del 10 de desembre. [Branca acadèmica](https://github.com/DidacLL/escorIA/actions/runs/48638867981), [comprovació de la PR](https://github.com/DidacLL/escorIA/actions/runs/48638882350).
 
-Els PDF i annexos lliurats s’han d’identificar amb els originals del repositori acadèmic de l’autor.
+### Procedència de les publicacions
+
+- El 8 de novembre de 2026, la [PR #5](https://github.com/DidacLL/escorIA/pull/5) es va integrar a `main` al [commit 5df450c](https://github.com/DidacLL/escorIA/commit/5df450cc40b91ef19f768c08ca6e87a878345354). Els fitxers font de la PAC0 i la PAC1, el preàmbul i la bibliografia són idèntics als de la referència de la PAC1 del 7 de novembre. L’[execució 42506936348](https://github.com/DidacLL/escorIA/actions/runs/42506936348) va generar el ZIP de PDF, identificador d’artefacte `13627369714`.
+- El 8 de desembre, el [commit 1de8afd](https://github.com/DidacLL/escorIA/commit/1de8afdcd3fc1f8ba14d7848999fe5f52b031a05) va habilitar la publicació des de la branca acadèmica i la seva branca d’integració. L’[execució 48124275213](https://github.com/DidacLL/escorIA/actions/runs/48124275213) va publicar amb èxit els PDF de la branca `plan/tfg-documentation` a GitHub Pages; artefacte `16195994891`. Aquesta revisió ja contenia versions de treball de la PAC1, la PAC2 i la memòria, no idèntiques a les referències anteriors dels lliuraments.
+- El mateix dia, el [commit a4fe3e9](https://github.com/DidacLL/escorIA/commit/a4fe3e969e5d8f56db92105773f352f44092a0cc) va precisar que la memòria no es va adjuntar al lliurament original de la PAC2 i acompanyava la revisió. L’[execució 48146844760](https://github.com/DidacLL/escorIA/actions/runs/48146844760) va publicar aquesta revisió; artefacte `16209100530`.
+- El 10 de desembre, la [PR #103](https://github.com/DidacLL/escorIA/pull/103) va integrar la CI selectiva a `main`. Les revisions i execucions de la branca acadèmica es conserven com a evidència històrica.
+
+Els tres artefactes identificats més amunt constaven com a disponibles a GitHub Actions el 12 de desembre de 2026. La identificació prové dels registres d’execució i dels objectes Git; no acredita el contingut exacte dels fitxers lliurats a la UOC. Els PDF i annexos lliurats s’han d’identificar amb els originals del repositori acadèmic de l’autor.
+
+La [CI actual](../../.github/README.md) publica automàticament des de `main` i permet publicar deliberadament una altra branca mitjançant una execució manual del flux actualitzat. L’índex publicat identifica la revisió de les fonts. Una publicació a Pages és una còpia accessible de la documentació, no una confirmació de lliurament acadèmic.
 
 Els [apunts històrics de metodologia de la branca acadèmica](https://github.com/DidacLL/escorIA/blob/5afcf66a068f5d4ed925ce988ab67ca514a01ac0/documentation/.agents/latex-expert/AI-ASSISTED-DEVELOPMENT.md) conserven les observacions del 10 de desembre sobre la CI i les limitacions dels enfocaments centrats en prompts.
 
