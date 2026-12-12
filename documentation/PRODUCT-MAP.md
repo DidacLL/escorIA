@@ -6,7 +6,9 @@ An Operation is an object with an execution method that receives an input and re
 
 A Routine is an Operation composed of other Operations. As an Operation, a Routine can also be used within other Routines.
 
-Operation families are interfaces that allow different implementations of the same functionality to coexist and be used interchangeably.
+Operation families are interfaces that allow different implementations of the same functionality to coexist and be used interchangeably under the same functional contract.
+
+Families can offer different strategies for selecting their implementations. The owner can choose a particular implementation directly or use a selection strategy when composing functionality.
 
 Operations are ordinary Java objects. Their implementations can use other Operations, Java libraries, the Developer Toolkit and the resources of the computer directly.
 
@@ -14,7 +16,7 @@ The application is independent of which Operations and families exist.
 
 ## Core
 
-The Core runs independently of the application's interfaces.
+The Core runs independently of the application's interfaces. The owner can start and stop it independently of opening and closing the interfaces.
 
 At startup, it instantiates the Operations and builds and instantiates the saved Routines.
 
@@ -22,11 +24,13 @@ Operations can be executed directly or as part of other Operations. Their inputs
 
 Independent executions can run concurrently. Closing an interface does not interrupt them.
 
-An Operation can ask the owner a question and wait for an answer. The answer is returned to the execution that requested it, which can then continue. Unrelated executions continue normally.
+An Operation can ask the owner a question and wait for an answer. The answer is returned to the execution that requested it, which can then continue. Several executions can independently ask questions and receive answers. Unrelated executions continue normally.
 
 Operations produce execution logs containing their actual inputs, outputs, execution times and exceptions, including those of nested Operations.
 
 Operations can read and write information. Results and information obtained by one execution can be used by other executions, including executions performed in another session.
+
+Live work, historical execution logs and retained information are distinct. Logs and retained information remain accessible after the Core stops. Retained information can be edited and reused independently of the executions that produced it.
 
 ## Dashboard
 
@@ -36,7 +40,7 @@ The Dashboard gives the owner direct access to escorIA's functionality, configur
 
 The owner can discover available Operations, including Routines and alternative implementations of families.
 
-The owner can provide inputs, execute an Operation and consult its result.
+The owner can consult an Operation's documentation, select an implementation directly, provide inputs, execute it and consult its result. Inputs and outputs are presented according to their actual types and structures.
 
 ### Activity
 
@@ -48,15 +52,15 @@ The owner can receive and answer questions from running Operations.
 
 ### Configuration
 
-The owner can consult and modify application configuration, Operation parameters, defaults, prompts and retained information.
+The owner can consult and modify application configuration, Operation parameters, defaults, prompts and retained information. Configuration belongs to the functionality that uses it, including implementation preferences where that functionality provides them.
 
-The owner can create, open, modify and save Routines through a Java code editor. The editor allows the owner to write the execution method body and provides access to the available Operations, family contracts and Developer Toolkit documentation.
+The owner can create, open, modify and save Routines through a Java code editor. The editor supplies the class structure and allows the owner to write the execution method body. It provides access to the available Operations, family contracts and Developer Toolkit documentation.
 
 Saved Routine modifications take effect when the Core restarts.
 
 ### Playground
 
-The owner can experiment directly with Operations and Routines, use different inputs and configurations, compare alternative implementations and examine their results and computational costs.
+The owner can experiment directly with Operations and Routines, use different inputs and configurations, compare alternative implementations and alternative compositions, and examine their results and computational costs. Where families offer selection strategies, their behaviour can also be compared through experiments.
 
 The owner can retain, consult and analyse experimental results.
 

@@ -10,11 +10,11 @@ abstract class Operation<I, O> {
 }
 ```
 
-Inputs and outputs are ordinary Java types.
+Inputs and outputs use ordinary Java reference types, including collections, classes and records containing the information the Operation needs.
 
 A Routine is an Operation composed of other Operations, including Routines. Composition uses ordinary Java references, method calls, variables and control structures.
 
-Operation families are Java interfaces. Different Operation classes can implement the same family interface and provide the same functionality through different techniques.
+Operation families are Java interfaces. Different Operation classes can implement the same family interface and provide the same functionality through different techniques. Implementations share the types and functional meaning of the family contract.
 
 An Operation does not need to implement a family.
 
@@ -38,9 +38,23 @@ classDiagram
     Routine ..> Operation : uses
 ```
 
-The implementation classes and family in the diagram represent the structural relationship, not particular classes that escorIA must contain.
+The implementation classes, family and Routine in the diagram illustrate the structural relationships. The Routine class in the diagram is an example of a class extending Operation; no additional Routine superclass is implied.
 
-Operations are instantiated through ordinary Java construction. Developers extend escorIA by implementing Java classes and rebuilding the application.
+### Implementation selection
+
+Families can provide static methods for selecting among their available implementations. Three general selection strategies are:
+
+- `best()`: select the most capable available implementation.
+- `adaptive()`: select a more or less computationally demanding implementation according to current system resource usage.
+- `fastest()`: select the fastest available implementation.
+
+Families establish the criteria appropriate to their functionality. Simple predefined capability and speed orderings can be sufficient; automatic benchmarking and learning are not required for these strategies. Common selection techniques can be reused through ordinary Java and the Developer Toolkit. Selection strategies can themselves be compared through experiments.
+
+The owner can always select a particular implementation directly. Selection methods belong to the families, not to the Core.
+
+### Extension and composition
+
+Operations are instantiated through ordinary Java construction. Code can construct an Operation or use a reference to an existing initialized object. Developers extend escorIA by implementing Java classes and rebuilding the application. Adding functionality may entail ordinary construction, configuration or presentation code where relevant, without modifying unrelated components.
 
 All code can use Java libraries and operating system facilities directly. Only expose functionality as an Operation when doing so is useful.
 
@@ -115,7 +129,7 @@ sequenceDiagram
     C-->>D: result
 ```
 
-Closing or disconnecting a frontend does not interrupt execution in the Core.
+Closing or disconnecting a frontend does not interrupt execution in the Core. The owner can start and stop the Core independently of the frontends.
 
 ### Owner interaction
 
@@ -123,13 +137,15 @@ Executing code can ask the owner a question using an ordinary Java helper.
 
 The question is presented through an appropriate frontend. The answer returns to the execution that requested it, which can continue with the received value.
 
-Waiting for an answer does not prevent other executions from continuing.
+Several executions can independently ask questions and receive their respective answers. Waiting for an answer does not prevent other executions from continuing. The choice of ordinary Java concurrency and communication mechanisms belongs to implementation.
 
 ### Logging
 
 Operation executions produce ordinary Java logs containing the Operation, actual input and output, elapsed time and exceptions.
 
-Nested Operations produce their own log entries.
+Nested Operations produce their own log entries. Ordinary chronological logs can record the start and end of executions and identify related calls, allowing the Dashboard to reconstruct their relationships by parsing the logs. Java thread information and exception stack traces are available where useful.
+
+Live executions, historical logs and retained information have different lifetimes. Closing a frontend does not end live Core executions. Historical logs and retained information remain available after the Core stops. Retained information is used by functionality for its own purposes, rather than as an execution history.
 
 The Dashboard reads historical logs directly and communicates with the Core to obtain live activity.
 
@@ -164,9 +180,13 @@ The Dashboard communicates with the Core when executing Operations, consulting l
 
 It works directly with local files when editing Routine source, configuration or retained information, reading historical logs or analysing saved experimental results. These activities do not require a running Core.
 
+### Direct execution
+
+The Dashboard represents an Operation's inputs and outputs using their actual types and structures. Ordinary controls and parsing can represent the values without the Dashboard knowing their functional meaning. Specific input controls and result presentations can be developed where useful. Input, result and log views can be reused between direct use, Activity and Playground.
+
 ### Routine editor
 
-The editor allows the owner to write and modify the raw Java body of a Routine's execution method.
+The editor supplies the surrounding Java class structure. The owner provides the necessary declaration information and writes or modifies the raw Java body of the execution method.
 
 It provides access to available Operations, family contracts and Developer Toolkit documentation.
 

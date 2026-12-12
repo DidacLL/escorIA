@@ -10,7 +10,8 @@ The former Stage 1 SDD and its implementation were withdrawn in December 2026. P
 
 | Subject | Owning sources |
 |---|---|
-| Application boundaries, Operations, Routines and toolkit | [Architecture decisions](documentation/ARCHITECTURE.md) |
+| Application capabilities and owner interactions | [Product map](documentation/PRODUCT-MAP.md) |
+| Application structure, Operations, families, Routines and execution | [Architecture](documentation/ARCHITECTURE.md) |
 | Project knowledge, feasibility and historical sources | [Research and historical evidence](documentation/RESEARCH.md) and [drift record](.agents/DRIFT.md) |
 | TFG | [Academic record](documentation/tex/README.md) and applicable academic requirements |
 
@@ -18,7 +19,7 @@ Use current accepted sources and the actual working revision. Consult only the w
 
 ## Work
 
-Realize the authorized outcome using the accepted design and ordinary software. Implementation choices concern how to realize the specified behaviour; a design assignment may investigate the engineering decision it was given. A genuine missing or conflicting consequential decision belongs to the engineer. Continue unaffected work.
+Realize the authorized outcome using the accepted design and ordinary software. During Stage 1 application development, work from the product map and architecture, independently of specific computational functionality. Implementation choices concern how to realize the specified behaviour; resolve ordinary Java construction, presentation, concurrency and logging choices directly. A design assignment may investigate the engineering decision it was given. A genuine missing or conflicting consequential decision belongs to the engineer. Continue unaffected work.
 
 Before adding or repairing a mechanism, establish the required behaviour it serves and whether it belongs in the assignment. Preserve required functionality and useful evidence. Evaluate actual behaviour and the cost of the solution, not merely successful tests or completion claims. Evaluate work by its contribution to escorIA's useful behaviour, not its technical novelty, complexity or compliance with an assignment alone.
 

@@ -18,7 +18,7 @@ Operations are reusable functionalities developed as part of the application. Ne
 
 A Routine is an Operation composed of other Operations. The owner can write and edit Routines in Java through the Dashboard. Operations and Routines can use ordinary Java code, libraries, installed software and the resources of the computer.
 
-Alternative computational implementations can coexist. The owner can choose a particular implementation, establish preferences or let escorIA choose among available alternatives.
+Alternative implementations of a family can coexist. The owner can select a particular implementation or use the selection strategies provided by the family. Functionality can use owner preferences, available resources or other criteria to select an implementation.
 
 ## Everyday assistance
 
