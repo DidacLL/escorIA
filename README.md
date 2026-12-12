@@ -8,13 +8,13 @@ A useful result can be a file opened in the right application, a fact found in a
 
 | Read | For |
 |---|---|
+| [North Star](NORTHSTAR.md) | Project purpose, research question and design principles |
 | [Product](documentation/PRODUCT.md) | What the owner can do and what makes the software useful |
 | [Architecture](documentation/ARCHITECTURE.md) | How the application, Java Routines, Operations and Developer Toolkit fit together |
 | [Stage 1 and Stage 2](STAGE-1.md) | The two academic delivery commitments |
 | [Research and historical evidence](documentation/RESEARCH.md) | What was tried, what worked, what failed and where to find the original evidence |
 | [Academic documents](documentation/tex/README.md) | The TFG source record, working memòria and compilation history |
+| [Development environment](documentation/DEVELOPMENT-ENVIRONMENT.md) | How contributions and technical evidence are shared and verified |
 | [Contributor instructions](AGENTS.md) | How to work with the engineer and the repository |
 
-## Development status
-
-The repository holds the product and architecture decisions, academic work and research evidence. The first Stage 1 SDD and its implementation were withdrawn in December 2026 and remain in Git history. The detailed foundation design and working Stage 1 application are pending.
+See [GitHub pull requests](https://github.com/DidacLL/escorIA/pulls) for proposed changes and integration status. The [historical source index](documentation/RESEARCH.md#historical-source-index) records earlier design and implementation efforts.
