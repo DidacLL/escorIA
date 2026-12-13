@@ -18,8 +18,12 @@ The runtime must include the Java compiler and the ZIP filesystem provider for J
 
 `CoreClient` sends and receives Java DTOs. The connection carries one UTF-8 JSON request and response per line; JSON conversion happens at the TCP boundary. The request actions are `operations`, `execute`, `execution` and `executions`. An Operation's class name identifies it to a remote caller; the DTO also supplies its input and output types and implemented Java interfaces. The result is a Java value. `CoreClient.convert` can convert a returned value to the Java type expected by a caller.
 
+The DTO definitions are in `LocalProtocol`. For `execute`, set `operation` to the discovered class name and `input` to the Java input value; the response value is the execution id. For `execution`, set `execution` to that id. `executions` lists the tracked executions. Each execution reports `running`, `completed` or `failed`, with its result or failure stack trace when available. `operations` returns class names and Java type names; it does not currently describe the fields of input and output types. The description is currently always null.
+
 An active frontend calls `CoreClient.register` and keeps the returned socket open. Its event listener receives messages from the running Core. Closing the socket unregisters that frontend. Any local client can publish a typed event using `CoreClient.publish`.
 
 `Toolkit.requestText(text)` is an optional asynchronous function for asking for text through active frontends. It returns a `CompletableFuture<String>`. Frontends receive a `text` event and can call `CoreClient.answer` with its id. The first answer completes that request; an `answered` event informs registered frontends. A request still awaiting an answer is sent to a frontend when it registers, including after reconnecting. Other interactions may use Java, OS facilities or libraries directly; this function is not mandatory for Operations.
 
 Live executions and pending interactions belong to the running process. This contribution does not restore them after the Core itself stops.
+
+Completed execution futures and constructed Operation instances currently remain in memory until the Core stops; there is no removal or retention policy. A text event's id identifies the question for answering, but the event does not identify the execution that requested it.
