@@ -1,6 +1,7 @@
 package org.escoria.protocol;
 
 import java.util.List;
+import java.util.Map;
 
 /** Java objects exchanged between a frontend and the Core. */
 public final class LocalProtocol {
@@ -8,6 +9,7 @@ public final class LocalProtocol {
 
     /** Name, input, output and interfaces come from the Java class. */
     public record OperationInfo(String name, String input, String output,
+                                Map<String, String> inputFields, Map<String, String> outputFields,
                                 List<String> interfaces, String description) {}
 
     /** The result is a Java value. JSON is only its representation on the connection. */

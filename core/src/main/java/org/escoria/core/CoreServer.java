@@ -34,13 +34,14 @@ import static org.escoria.protocol.LocalProtocol.*;
 public final class CoreServer implements AutoCloseable {
     private final Core core;
     private final ServerSocket server;
-    private final ExecutorService connections = Executors.newVirtualThreadPerTaskExecutor();
+    private final ExecutorService connections = Executors.newThreadPerTaskExecutor(
+            Thread.ofPlatform().name("core-connection-", 0).factory());
     private final ObjectMapper json = new ObjectMapper().registerModule(new JavaTimeModule())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     private final Object frontendLock = new Object();
     private final Map<Socket, BufferedWriter> frontends = new LinkedHashMap<>();
     private final Map<String, Event> pendingEvents = new LinkedHashMap<>();
-    private final Map<String, CompletableFuture<String>> answers = new LinkedHashMap<>();
+    private final Map<String, CompletableFuture<Object>> replies = new LinkedHashMap<>();
 
     public CoreServer(Core core, int port) throws IOException {
         this.core = core;
@@ -92,9 +93,11 @@ public final class CoreServer implements AutoCloseable {
         return switch (request.action()) {
             case "operations" -> core.operationClasses().stream().map(type -> {
                 JavaType contract = contract(type);
+                JavaType input = contract.containedTypeOrUnknown(0);
+                JavaType output = contract.containedTypeOrUnknown(1);
                 return new OperationInfo(type.getName(),
-                        contract.containedTypeOrUnknown(0).toCanonical(),
-                        contract.containedTypeOrUnknown(1).toCanonical(), interfaces(type), null);
+                        input.toCanonical(), output.toCanonical(),
+                        fields(input, true), fields(output, false), interfaces(type), null);
             }).toList();
             case "execute" -> {
                 Class<? extends Operation<?, ?>> type = core.operationClasses().stream()
@@ -102,19 +105,18 @@ public final class CoreServer implements AutoCloseable {
                         .findFirst().orElseThrow(() -> new IllegalArgumentException("Unknown Operation: " + request.operation()));
                 Object input = json.convertValue(request.input(), contract(type).containedTypeOrUnknown(0));
                 Operation<?, ?> operation = type.getConstructor().newInstance();
-                core.add(operation);
                 yield execute(operation, input).toString();
             }
             case "execution" -> execution(UUID.fromString(request.execution()));
-            case "executions" -> core.executions().keySet().stream().map(this::execution).toList();
-            case "requestText" -> requestText((String) request.input());
-            case "answer" -> { answer(request.id(), (String) request.input()); yield true; }
+            case "executions" -> core.executions().stream().map(this::execution).toList();
+            case "request" -> request(json.convertValue(request.input(), Event.class));
+            case "reply" -> { reply(request.id(), request.input()); yield true; }
             case "publish" -> { broadcast(json.convertValue(request.input(), Event.class)); yield true; }
             default -> throw new IllegalArgumentException("Unknown request: " + request.action());
         };
     }
 
-    /** Register a live frontend and replay text requests that still await an answer. */
+    /** Register a live frontend and send requests that still await a reply. */
     private void register(Socket socket, BufferedReader in, BufferedWriter out) throws IOException {
         try {
             synchronized (frontendLock) {
@@ -129,33 +131,33 @@ public final class CoreServer implements AutoCloseable {
         }
     }
 
-    private String requestText(String text) {
+    private Object request(Event message) {
         String id = UUID.randomUUID().toString();
-        var answer = new CompletableFuture<String>();
+        var response = new CompletableFuture<Object>();
         synchronized (frontendLock) {
-            answers.put(id, answer);
-            Event event = new Event(id, "text", text);
+            replies.put(id, response);
+            Event event = new Event(id, message.type(), message.value());
             pendingEvents.put(id, event);
             broadcast(event);
         }
         try {
-            return answer.join();
+            return response.join();
         } finally {
             synchronized (frontendLock) {
-                answers.remove(id);
+                replies.remove(id);
                 pendingEvents.remove(id);
             }
         }
     }
 
-    private void answer(String id, String text) {
+    private void reply(String id, Object value) {
         synchronized (frontendLock) {
-            CompletableFuture<String> answer = answers.get(id);
-            if (answer == null || !answer.complete(text)) {
-                throw new IllegalArgumentException("Unknown or answered request: " + id);
+            CompletableFuture<Object> response = replies.get(id);
+            if (response == null || !response.complete(value)) {
+                throw new IllegalArgumentException("Unknown or completed request: " + id);
             }
             pendingEvents.remove(id);
-            broadcast(new Event(id, "answered", null));
+            broadcast(new Event(id, "replied", null));
         }
     }
 
@@ -204,6 +206,19 @@ public final class CoreServer implements AutoCloseable {
         return json.getTypeFactory().constructType(type).findSuperType(Operation.class);
     }
 
+    private Map<String, String> fields(JavaType type, boolean input) {
+        if (type.isContainerType() || type.isEnumType()) return Map.of();
+        var description = input ? json.getDeserializationConfig().introspect(type)
+                : json.getSerializationConfig().introspect(type);
+        Map<String, String> fields = new LinkedHashMap<>();
+        for (var property : description.findProperties()) {
+            if (input ? property.couldDeserialize() : property.couldSerialize()) {
+                fields.put(property.getName(), property.getPrimaryType().toCanonical());
+            }
+        }
+        return fields;
+    }
+
     private Execution execution(UUID id) {
         CompletableFuture<?> future = core.execution(id);
         String operation = core.operation(id).getClass().getName();
@@ -225,8 +240,8 @@ public final class CoreServer implements AutoCloseable {
     @Override public void close() throws IOException {
         server.close();
         synchronized (frontendLock) {
-            for (CompletableFuture<String> answer : answers.values()) {
-                answer.completeExceptionally(new IOException("Core server stopped"));
+            for (CompletableFuture<Object> reply : replies.values()) {
+                reply.completeExceptionally(new IOException("Core server stopped"));
             }
             for (Socket frontend : new ArrayList<>(frontends.keySet())) {
                 try { frontend.close(); } catch (IOException ignored) { }

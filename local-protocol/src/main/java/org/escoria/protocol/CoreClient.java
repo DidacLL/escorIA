@@ -70,24 +70,24 @@ public final class CoreClient {
         }
     }
 
-    /** Send an asynchronous text request to the active frontends. */
-    public CompletableFuture<String> requestText(String text) {
-        var answer = new CompletableFuture<String>();
+    /** Send an asynchronous request to the active frontends. */
+    public CompletableFuture<Object> request(String type, Object value) {
+        var reply = new CompletableFuture<Object>();
         Thread.ofVirtual().start(() -> {
             try {
-                Response response = request(new Request("requestText", null, null, text));
+                Response response = request(new Request("request", null, null, new Event(null, type, value)));
                 if (!response.success()) throw new IOException(response.error());
-                answer.complete((String) response.value());
+                reply.complete(response.value());
             } catch (IOException | RuntimeException ex) {
-                answer.completeExceptionally(ex);
+                reply.completeExceptionally(ex);
             }
         });
-        return answer;
+        return reply;
     }
 
-    /** Answer a server-initiated text request using its event id. */
-    public void answer(String id, String text) throws IOException {
-        Response response = request(new Request("answer", null, null, id, text));
+    /** Reply to a server-initiated request using its event id. */
+    public void reply(String id, Object value) throws IOException {
+        Response response = request(new Request("reply", null, null, id, value));
         if (!response.success()) throw new IOException(response.error());
     }
 
