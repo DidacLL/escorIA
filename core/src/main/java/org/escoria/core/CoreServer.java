@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -38,6 +39,7 @@ public final class CoreServer implements AutoCloseable {
             Thread.ofPlatform().name("core-connection-", 0).factory());
     private final ObjectMapper json = new ObjectMapper().registerModule(new JavaTimeModule())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+    private final List<OperationInfo> operations;
     private final Object frontendLock = new Object();
     private final Map<Socket, BufferedWriter> frontends = new LinkedHashMap<>();
     private final Map<String, Event> pendingEvents = new LinkedHashMap<>();
@@ -45,6 +47,13 @@ public final class CoreServer implements AutoCloseable {
 
     public CoreServer(Core core, int port) throws IOException {
         this.core = core;
+        operations = core.operationClasses().stream().map(type -> {
+            JavaType contract = contract(type);
+            JavaType input = contract.containedTypeOrUnknown(0);
+            JavaType output = contract.containedTypeOrUnknown(1);
+            return new OperationInfo(type.getName(), input.toCanonical(), output.toCanonical(),
+                    fields(input, true), fields(output, false), interfaces(type), null);
+        }).toList();
         server = new ServerSocket(port, 50, InetAddress.getLoopbackAddress());
     }
 
@@ -91,14 +100,7 @@ public final class CoreServer implements AutoCloseable {
 
     private Object handle(Request request) throws ReflectiveOperationException, IOException {
         return switch (request.action()) {
-            case "operations" -> core.operationClasses().stream().map(type -> {
-                JavaType contract = contract(type);
-                JavaType input = contract.containedTypeOrUnknown(0);
-                JavaType output = contract.containedTypeOrUnknown(1);
-                return new OperationInfo(type.getName(),
-                        input.toCanonical(), output.toCanonical(),
-                        fields(input, true), fields(output, false), interfaces(type), null);
-            }).toList();
+            case "operations" -> operations;
             case "execute" -> {
                 Class<? extends Operation<?, ?>> type = core.operationClasses().stream()
                         .filter(candidate -> candidate.getName().equals(request.operation()))
