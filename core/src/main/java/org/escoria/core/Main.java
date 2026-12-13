@@ -29,7 +29,7 @@ public final class Main {
                 loader = new URLClassLoader(new URL[]{compiled.toUri().toURL()}, original);
                 Thread.currentThread().setContextClassLoader(loader);
             }
-            try (Core core = new Core(); CoreServer server = new CoreServer(core, port)) {
+            try (Core core = new Core(compiled); CoreServer server = new CoreServer(core, port)) {
                 System.setProperty("escoria.port", Integer.toString(server.port()));
                 System.out.println("Core listening on loopback port " + server.port());
                 server.serve();

@@ -89,7 +89,7 @@ public final class CoreServer implements AutoCloseable {
         }
     }
 
-    private Object handle(Request request) throws ReflectiveOperationException {
+    private Object handle(Request request) throws ReflectiveOperationException, IOException {
         return switch (request.action()) {
             case "operations" -> core.operationClasses().stream().map(type -> {
                 JavaType contract = contract(type);
@@ -109,6 +109,11 @@ public final class CoreServer implements AutoCloseable {
             }
             case "execution" -> execution(UUID.fromString(request.execution()));
             case "executions" -> core.executions().stream().map(this::execution).toList();
+            case "compile" -> {
+                var diagnostics = new StringWriter();
+                boolean compiled = core.compile(request.operation(), (String) request.input(), diagnostics);
+                yield Map.of("compiled", compiled, "diagnostics", diagnostics.toString());
+            }
             case "request" -> request(json.convertValue(request.input(), Event.class));
             case "reply" -> { reply(request.id(), request.input()); yield true; }
             case "publish" -> { broadcast(json.convertValue(request.input(), Event.class)); yield true; }
