@@ -1,22 +1,28 @@
 package org.escoria.toolkit;
 
-import org.escoria.protocol.CoreClient;
-
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BiFunction;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Optional reusable Java functions for Operation authors. */
 public final class Toolkit {
+    private static final AtomicReference<BiFunction<String, Object, CompletableFuture<Object>>> interaction = new AtomicReference<>();
     private Toolkit() {}
 
-    /**
-     * Request text asynchronously through the active local frontends.
-     * Other interaction methods can use Java, OS facilities or libraries directly.
-     */
+    /** Connect the resident application's interaction facility using an ordinary Java call. */
+    public static void configureInteraction(BiFunction<String, Object, CompletableFuture<Object>> handler) {
+        interaction.set(handler);
+    }
+
+    /** Disconnect the same Core without disturbing a later one. */
+    public static void clearInteraction(BiFunction<String, Object, CompletableFuture<Object>> handler) {
+        interaction.compareAndSet(handler, null);
+    }
+
+    /** Request text asynchronously through active frontends. */
     public static CompletableFuture<String> requestText(String text) {
-        String port = System.getProperty("escoria.port");
-        if (port == null) {
-            return CompletableFuture.failedFuture(new IllegalStateException("Local communication port is not configured"));
-        }
-        return new CoreClient(Integer.parseInt(port)).request("text", text).thenApply(String.class::cast);
+        var handler = interaction.get();
+        if (handler == null) return CompletableFuture.failedFuture(new IllegalStateException("Core interaction is not configured"));
+        return handler.apply("text", text).thenApply(String.class::cast);
     }
 }

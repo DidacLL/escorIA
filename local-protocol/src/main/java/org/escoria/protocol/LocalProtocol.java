@@ -12,6 +12,9 @@ public final class LocalProtocol {
                                 Map<String, String> inputFields, Map<String, String> outputFields,
                                 List<String> interfaces, String description) {}
 
+    /** Editable Routine declaration and execution body. */
+    public record Routine(String className, String inputType, String outputType, List<String> interfaces, String body) {}
+
     /** The result is a Java value. JSON is only its representation on the connection. */
     public record Execution(String id, String operation, String state, Object result, String error) {}
 

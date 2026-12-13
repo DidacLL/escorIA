@@ -13,7 +13,6 @@ import java.io.OutputStreamWriter;
 import java.net.InetAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 import static org.escoria.protocol.LocalProtocol.*;
@@ -70,30 +69,9 @@ public final class CoreClient {
         }
     }
 
-    /** Send an asynchronous request to the active frontends. */
-    public CompletableFuture<Object> request(String type, Object value) {
-        var reply = new CompletableFuture<Object>();
-        Thread.ofVirtual().start(() -> {
-            try {
-                Response response = request(new Request("request", null, null, new Event(null, type, value)));
-                if (!response.success()) throw new IOException(response.error());
-                reply.complete(response.value());
-            } catch (IOException | RuntimeException ex) {
-                reply.completeExceptionally(ex);
-            }
-        });
-        return reply;
-    }
-
     /** Reply to a server-initiated request using its event id. */
     public void reply(String id, Object value) throws IOException {
         Response response = request(new Request("reply", null, null, id, value));
-        if (!response.success()) throw new IOException(response.error());
-    }
-
-    /** Publish another kind of message to the active frontends. */
-    public void publish(String type, Object value) throws IOException {
-        Response response = request(new Request("publish", null, null, new Event(null, type, value)));
         if (!response.success()) throw new IOException(response.error());
     }
 
