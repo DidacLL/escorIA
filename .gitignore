@@ -40,3 +40,7 @@ __pycache__/
 node_modules/
 build/
 dist/
+
+# Maven build outputs and local Core data
+**/target/
+/escoria-data/
