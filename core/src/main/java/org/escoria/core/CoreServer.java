@@ -97,12 +97,13 @@ public final class CoreServer implements AutoCloseable {
 
     private Execution execution(UUID id) {
         CompletableFuture<Object> future = core.execution(id);
-        if (!future.isDone()) return new Execution(id.toString(), "running", null, null);
+        String operation = core.operation(id);
+        if (!future.isDone()) return new Execution(id.toString(), operation, "running", null, null);
         try {
-            return new Execution(id.toString(), "completed", future.join(), null);
+            return new Execution(id.toString(), operation, "completed", future.join(), null);
         } catch (CompletionException ex) {
             // Report the exception; Operation code determines its own behavior on failure.
-            return new Execution(id.toString(), "failed", null, ex.getCause().toString());
+            return new Execution(id.toString(), operation, "failed", null, ex.getCause().toString());
         }
     }
 

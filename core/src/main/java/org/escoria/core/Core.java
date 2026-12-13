@@ -11,6 +11,7 @@ import java.util.concurrent.Executors;
 public final class Core implements AutoCloseable {
     private final Map<String, Operation<?, ?>> operations;
     private final Map<UUID, CompletableFuture<Object>> executions = new ConcurrentHashMap<>();
+    private final Map<UUID, String> executionOperations = new ConcurrentHashMap<>();
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     /** Operations are ordinary objects constructed by their application code. */
@@ -30,6 +31,7 @@ public final class Core implements AutoCloseable {
         UUID id = UUID.randomUUID();
         CompletableFuture<Object> future = CompletableFuture.supplyAsync(
                 () -> ((Operation<Object, Object>) operation).execute(input), executor);
+        executionOperations.put(id, name);
         executions.put(id, future);
         return id;
     }
@@ -38,6 +40,12 @@ public final class Core implements AutoCloseable {
         CompletableFuture<Object> future = executions.get(id);
         if (future == null) throw new IllegalArgumentException("Unknown execution: " + id);
         return future;
+    }
+
+    public String operation(UUID id) {
+        String name = executionOperations.get(id);
+        if (name == null) throw new IllegalArgumentException("Unknown execution: " + id);
+        return name;
     }
 
     public Map<UUID, CompletableFuture<Object>> executions() {

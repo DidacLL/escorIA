@@ -66,6 +66,7 @@ public class Client {
                 Response response=client.request(new Request("execution",null,args[2],null));
                 if (!response.success()) throw new AssertionError(response);
                 Execution execution=client.convert(response.value(),Execution.class);
+                if (!execution.operation().equals(args[3])) throw new AssertionError(execution);
                 if (execution.state().equals("completed")) {
                     Example.Output output=client.convert(execution.result(),Example.Output.class);
                     if (!output.numbers().equals(java.util.List.of(1,2))) throw new AssertionError(output);
@@ -92,11 +93,11 @@ public class Client {
         assert client("operations") == "available"
         first = client("execute", "routine", "first")
         second = client("execute", "foo", "second")
-        assert client("execution", second) == "hello second"
-        assert client("execution", first) == "running"
-        for execution, expected in ((second, "hello second"), (first, "hello first")):
+        assert client("execution", second, "foo") == "hello second"
+        assert client("execution", first, "routine") == "running"
+        for execution, operation, expected in ((second, "foo", "hello second"), (first, "routine", "hello first")):
             for _ in range(50):
-                result = client("execution", execution)
+                result = client("execution", execution, operation)
                 if result != "running": break
                 time.sleep(.05)
             assert result == expected, (result, expected)
