@@ -137,7 +137,7 @@ sequenceDiagram
 
 Closing or disconnecting a frontend does not interrupt execution in the Core. The owner can start and stop the Core independently of the frontends.
 
-Long-running work can continue across Core restarts. The Core retains knowledge of unfinished work; the code performing the work determines its progress and how to continue. A Routine can manage continuation of its constituent Operations through ordinary Java. This does not require a separate Operation model or a general execution recovery framework.
+Long-running work can continue across Core restarts. Code determines whether its work should continue across sessions. The Core retains knowledge of unfinished work that is to be continued; the code performing the work determines its progress and how to continue. A Routine can manage continuation of its constituent Operations through ordinary Java. This does not require a separate Operation model or a general execution recovery framework.
 
 ### Owner interaction
 
