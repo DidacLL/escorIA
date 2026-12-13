@@ -10,6 +10,8 @@ abstract class Operation<I, O> {
 }
 ```
 
+An Operation implementation is a Java class extending `Operation`. No separate registration is required.
+
 Inputs and outputs use ordinary Java reference types, including collections, classes and records containing the information the Operation needs.
 
 A Routine is an Operation composed of other Operations, including Routines. Composition uses ordinary Java references, method calls, variables and control structures.
@@ -69,9 +71,9 @@ flowchart LR
     OtherFrontends[Other frontends] <-.->|TCP / JSON| Core
 ```
 
-The Core is resident. It runs independently of the Dashboard, Companion and other frontends.
+The Core is the resident backend of escorIA and executes its functionality independently of any frontend.
 
-The Dashboard and Companion are independent JavaFX applications. Neither depends on the other.
+The Dashboard and Companion are independent JavaFX applications providing different interfaces to the Core. Neither depends on the other.
 
 Communication with the running Core uses local TCP and JSON. Inside each process, code uses ordinary Java objects and methods.
 
@@ -88,23 +90,23 @@ flowchart TD
 
 | Module | Responsibility |
 |---|---|
-| `core` | Resident application, Operations and their execution. |
+| `core` | Resident backend and application functionality. |
 | `local-protocol` | Communication code shared by the Core and frontends. |
-| `dashboard` | Direct use, configuration, Routine editing, activity and experimentation. |
-| `companion` | Everyday assistance and interaction. |
+| `dashboard` | Advanced user interface for direct use, configuration, Routine editing, activity and experimentation. |
+| `companion` | Everyday user interface. |
 
 ## Core
 
 ```mermaid
 classDiagram
-    Core o-- Operation
-    Core --> CoreServer
+    CoreServer --> Core
+    Core ..> Operation : executes
     CoreServer --> LocalProtocol
 ```
 
-The Core instantiates the available Operations at startup. Saved Routine source is built and its resulting Operations instantiated.
+The Core discovers the available Operation classes at startup, including compiled Routines. Operations are instantiated as needed through ordinary Java construction.
 
-The Core maintains the available Operation objects and executes work independently of frontend connections.
+The Core executes work independently of frontend connections and exposes its available functionality and execution information to consumers.
 
 CoreServer provides communication with frontends.
 
@@ -112,16 +114,20 @@ CoreServer provides communication with frontends.
 
 Operations execute through their Java execution methods.
 
-Independent executions run concurrently. Nested Operations are ordinary Java method calls, with their results returned to the calling code.
+Independent executions run concurrently. Nested Operations are ordinary Java method calls, with their results returned to the calling code. The Core can also initiate work without a connected frontend.
+
+Example of execution requested through the Dashboard.
 
 ```mermaid
 sequenceDiagram
     participant D as Dashboard
-    participant C as Core
-    participant R as Routine
-    participant O as Operation
+    box Core process
+        participant C as Core
+        participant R as Routine
+        participant O as Operation
+    end
 
-    D->>C: Execute Routine
+    D->>C: Request Routine execution
     C->>R: execute(input)
     R->>O: execute(value)
     O-->>R: result
@@ -173,12 +179,12 @@ The Dashboard provides four destinations:
 
 | Destination | Responsibility |
 |---|---|
-| Home | Direct execution of available Operations. |
+| Home | Direct access to available Operations. |
 | Activity | Live executions, questions and execution history. |
 | Configuration | Settings, retained information and Routine editing. |
 | Playground | Computational experimentation, comparison and analysis. |
 
-The Dashboard communicates with the Core when executing Operations, consulting live activity or interacting with running executions.
+The Dashboard communicates with the Core to use its functionality.
 
 It works directly with local files when editing Routine source, configuration or retained information, reading historical logs or analysing saved experimental results. These activities do not require a running Core.
 
@@ -188,11 +194,11 @@ The Dashboard represents an Operation's inputs and outputs using their actual ty
 
 ### Routine editor
 
-The editor supplies the surrounding Java class structure. The owner provides the necessary declaration information and writes or modifies the raw Java body of the execution method.
+The editor allows the owner to provide the declaration information and write or modify the raw Java body of the execution method.
 
 It provides access to available Operations, family contracts and Developer Toolkit documentation.
 
-The Dashboard saves the Java source. The Core builds the saved source and instantiates the corresponding Operations at startup.
+The Core retains the editable code, completes the Operation class and compiles it. Successfully compiled classes become available on the next Core start.
 
 Saved source remains editable when compilation fails. Compiler diagnostics are available through the Dashboard.
 
@@ -210,7 +216,7 @@ The Companion uses a JavaFX window with configurable transparency and always-on-
 
 It uses CoreClient to access the running Core and can use local information and computer resources directly.
 
-Its functionality can invoke the same Operations available to the Dashboard.
+It provides access to the same Operations available through the Dashboard.
 
 ## Developer Toolkit
 

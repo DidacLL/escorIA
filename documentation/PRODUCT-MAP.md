@@ -18,7 +18,7 @@ The application is independent of which Operations and families exist.
 
 The Core runs independently of the application's interfaces. The owner can start and stop it independently of opening and closing the interfaces.
 
-At startup, it instantiates the Operations and builds and instantiates the saved Routines.
+At startup, it discovers the available Operation classes. Instances are created as needed.
 
 Operations can be executed directly or as part of other Operations. Their inputs and outputs are ordinary Java values.
 
@@ -54,9 +54,9 @@ The owner can receive and answer questions from running Operations.
 
 The owner can consult and modify application configuration, Operation parameters, defaults, prompts and retained information. Configuration belongs to the functionality that uses it, including implementation preferences where that functionality provides them.
 
-The owner can create, open, modify and save Routines through a Java code editor. The editor supplies the class structure and allows the owner to write the execution method body. It provides access to the available Operations, family contracts and Developer Toolkit documentation.
+The owner can create, open, modify and save Routines through a Java code editor. The editor allows the owner to provide the declaration information and write the execution method body. It provides access to the available Operations, family contracts and Developer Toolkit documentation.
 
-Saved Routine modifications take effect when the Core restarts.
+The Core completes and compiles the class. Successfully compiled modifications take effect when the Core restarts.
 
 ### Playground
 
@@ -66,9 +66,9 @@ The owner can retain, consult and analyse experimental results.
 
 Experimentation is also a recreational use of escorIA.
 
-### Independence from the Core
+### Local access and communication
 
-The Dashboard communicates with the Core to execute Operations, consult live activity and interact with running executions.
+The Dashboard communicates with the Core to request executions, use its Routine authoring capabilities, consult live activity and interact with running executions.
 
 Saved Routine source, configuration, retained information, historical logs and experimental results are ordinary local information that the Dashboard can access without a running Core.
 
