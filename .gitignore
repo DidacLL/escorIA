@@ -40,3 +40,6 @@ __pycache__/
 node_modules/
 build/
 dist/
+/core/target
+*.class
+/local-protocol/target
