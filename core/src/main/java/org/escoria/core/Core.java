@@ -1,54 +1,76 @@
 package org.escoria.core;
 
+import io.github.classgraph.ClassGraph;
+
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Executes supplied Operations independently of frontend connections. */
+/** Keeps Operation objects and runs work independently of frontend connections. */
 public final class Core implements AutoCloseable {
-    private final Map<String, Operation<?, ?>> operations;
-    private final Map<UUID, CompletableFuture<Object>> executions = new ConcurrentHashMap<>();
-    private final Map<UUID, String> executionOperations = new ConcurrentHashMap<>();
+    private final List<Operation<?, ?>> operations = new CopyOnWriteArrayList<>();
+    private final List<Class<? extends Operation<?, ?>>> operationClasses = findOperationClasses();
+    private final Map<UUID, CompletableFuture<?>> executions = new ConcurrentHashMap<>();
+    private final Map<UUID, Operation<?, ?>> executionOperations = new ConcurrentHashMap<>();
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
-    /** Operations are ordinary objects constructed by their application code. */
-    public Core(Map<String, Operation<?, ?>> operations) {
-        this.operations = Map.copyOf(operations);
+    /** Find concrete Operation classes on the application classpath without constructing them. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static List<Class<? extends Operation<?, ?>>> findOperationClasses() {
+        try (var scan = new ClassGraph().enableClassInfo().ignoreClassVisibility().scan()) {
+            List<Class<? extends Operation<?, ?>>> classes = new ArrayList<>();
+            for (Class<?> type : scan.getSubclasses(Operation.class.getName()).loadClasses()) {
+                if (!Modifier.isAbstract(type.getModifiers())) {
+                    classes.add((Class<? extends Operation<?, ?>>) (Class) type);
+                }
+            }
+            return List.copyOf(classes);
+        }
     }
 
-    public Map<String, Operation<?, ?>> operations() {
-        return operations;
+    public List<Class<? extends Operation<?, ?>>> operationClasses() {
+        return operationClasses;
     }
 
-    /** Starts an Operation with an ordinary Java input and retains its future for inspection. */
-    @SuppressWarnings("unchecked")
-    public UUID execute(String name, Object input) {
-        Operation<?, ?> operation = operations.get(name);
-        if (operation == null) throw new IllegalArgumentException("Unknown Operation: " + name);
+    /** Add an already constructed Operation; Java code can also call it directly. */
+    public void add(Operation<?, ?> operation) {
+        operations.add(Objects.requireNonNull(operation));
+    }
+
+    public List<Operation<?, ?>> operations() {
+        return List.copyOf(operations);
+    }
+
+    /** Start work with an ordinary Java input and retain its future for inspection. */
+    public <I, O> UUID execute(Operation<I, O> operation, I input) {
         UUID id = UUID.randomUUID();
-        CompletableFuture<Object> future = CompletableFuture.supplyAsync(
-                () -> ((Operation<Object, Object>) operation).execute(input), executor);
-        executionOperations.put(id, name);
+        CompletableFuture<O> future = CompletableFuture.supplyAsync(() -> operation.execute(input), executor);
+        executionOperations.put(id, operation);
         executions.put(id, future);
         return id;
     }
 
-    public CompletableFuture<Object> execution(UUID id) {
-        CompletableFuture<Object> future = executions.get(id);
+    public CompletableFuture<?> execution(UUID id) {
+        CompletableFuture<?> future = executions.get(id);
         if (future == null) throw new IllegalArgumentException("Unknown execution: " + id);
         return future;
     }
 
-    public String operation(UUID id) {
-        String name = executionOperations.get(id);
-        if (name == null) throw new IllegalArgumentException("Unknown execution: " + id);
-        return name;
+    public Operation<?, ?> operation(UUID id) {
+        Operation<?, ?> operation = executionOperations.get(id);
+        if (operation == null) throw new IllegalArgumentException("Unknown execution: " + id);
+        return operation;
     }
 
-    public Map<UUID, CompletableFuture<Object>> executions() {
+    public Map<UUID, CompletableFuture<?>> executions() {
         return Map.copyOf(executions);
     }
 

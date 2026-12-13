@@ -1,8 +1,22 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0">
     <modelVersion>4.0.0</modelVersion>
-    <parent><groupId>org.escoria</groupId><artifactId>escoria</artifactId><version>0.1-SNAPSHOT</version></parent>
+    <parent>
+        <groupId>org.escoria</groupId>
+        <artifactId>escoria</artifactId>
+        <version>0.1-SNAPSHOT</version>
+    </parent>
     <artifactId>core</artifactId>
+
     <dependencies>
-        <dependency><groupId>org.escoria</groupId><artifactId>local-protocol</artifactId><version>${project.version}</version></dependency>
+        <dependency>
+            <groupId>io.github.classgraph</groupId>
+            <artifactId>classgraph</artifactId>
+            <version>4.8.179</version>
+        </dependency>
+        <dependency>
+            <groupId>org.escoria</groupId>
+            <artifactId>local-protocol</artifactId>
+            <version>${project.version}</version>
+        </dependency>
     </dependencies>
 </project>

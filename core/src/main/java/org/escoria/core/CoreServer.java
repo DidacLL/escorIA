@@ -10,11 +10,18 @@ import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -30,6 +37,10 @@ public final class CoreServer implements AutoCloseable {
     private final ExecutorService connections = Executors.newVirtualThreadPerTaskExecutor();
     private final ObjectMapper json = new ObjectMapper().registerModule(new JavaTimeModule())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+    private final Object frontendLock = new Object();
+    private final Map<Socket, BufferedWriter> frontends = new LinkedHashMap<>();
+    private final Map<String, Event> pendingEvents = new LinkedHashMap<>();
+    private final Map<String, CompletableFuture<String>> answers = new LinkedHashMap<>();
 
     public CoreServer(Core core, int port) throws IOException {
         this.core = core;
@@ -58,11 +69,16 @@ public final class CoreServer implements AutoCloseable {
             if (line == null) return;
             Response response;
             try {
-                response = new Response(true, handle(json.readValue(line, Request.class)), null);
+                Request request = json.readValue(line, Request.class);
+                if ("register".equals(request.action())) {
+                    register(socket, in, out);
+                    return;
+                }
+                response = new Response(true, handle(request), null);
                 // Serialize before writing, so conversion errors can be reported to the client.
                 line = json.writeValueAsString(response);
             } catch (Exception ex) {
-                line = json.writeValueAsString(new Response(false, null, ex.toString()));
+                line = json.writeValueAsString(new Response(false, null, stackTrace(ex)));
             }
             out.write(line);
             out.newLine();
@@ -72,43 +88,151 @@ public final class CoreServer implements AutoCloseable {
         }
     }
 
-    private Object handle(Request request) {
+    private Object handle(Request request) throws ReflectiveOperationException {
         return switch (request.action()) {
-            case "operations" -> core.operations().entrySet().stream().map(entry -> {
-                JavaType contract = contract(entry.getValue());
-                return new OperationInfo(entry.getKey(), contract.containedTypeOrUnknown(0).toCanonical(),
-                        contract.containedTypeOrUnknown(1).toCanonical(), null);
+            case "operations" -> core.operationClasses().stream().map(type -> {
+                JavaType contract = contract(type);
+                return new OperationInfo(type.getName(),
+                        contract.containedTypeOrUnknown(0).toCanonical(),
+                        contract.containedTypeOrUnknown(1).toCanonical(), interfaces(type), null);
             }).toList();
             case "execute" -> {
-                Operation<?, ?> operation = core.operations().get(request.operation());
-                if (operation == null) throw new IllegalArgumentException("Unknown Operation: " + request.operation());
-                Object input = json.convertValue(request.input(), contract(operation).containedTypeOrUnknown(0));
-                yield core.execute(request.operation(), input).toString();
+                Class<? extends Operation<?, ?>> type = core.operationClasses().stream()
+                        .filter(candidate -> candidate.getName().equals(request.operation()))
+                        .findFirst().orElseThrow(() -> new IllegalArgumentException("Unknown Operation: " + request.operation()));
+                Object input = json.convertValue(request.input(), contract(type).containedTypeOrUnknown(0));
+                Operation<?, ?> operation = type.getConstructor().newInstance();
+                core.add(operation);
+                yield execute(operation, input).toString();
             }
             case "execution" -> execution(UUID.fromString(request.execution()));
             case "executions" -> core.executions().keySet().stream().map(this::execution).toList();
+            case "requestText" -> requestText((String) request.input());
+            case "answer" -> { answer(request.id(), (String) request.input()); yield true; }
+            case "publish" -> { broadcast(json.convertValue(request.input(), Event.class)); yield true; }
             default -> throw new IllegalArgumentException("Unknown request: " + request.action());
         };
     }
 
-    private JavaType contract(Operation<?, ?> operation) {
-        return json.getTypeFactory().constructType(operation.getClass()).findSuperType(Operation.class);
+    /** Register a live frontend and replay text requests that still await an answer. */
+    private void register(Socket socket, BufferedReader in, BufferedWriter out) throws IOException {
+        try {
+            synchronized (frontendLock) {
+                write(out, new Response(true, true, null));
+                frontends.put(socket, out);
+                for (Event event : pendingEvents.values()) write(out, event);
+            }
+            // The connection stays open until that frontend disconnects.
+            while (in.readLine() != null) { }
+        } finally {
+            synchronized (frontendLock) { frontends.remove(socket); }
+        }
+    }
+
+    private String requestText(String text) {
+        String id = UUID.randomUUID().toString();
+        var answer = new CompletableFuture<String>();
+        synchronized (frontendLock) {
+            answers.put(id, answer);
+            Event event = new Event(id, "text", text);
+            pendingEvents.put(id, event);
+            broadcast(event);
+        }
+        try {
+            return answer.join();
+        } finally {
+            synchronized (frontendLock) {
+                answers.remove(id);
+                pendingEvents.remove(id);
+            }
+        }
+    }
+
+    private void answer(String id, String text) {
+        synchronized (frontendLock) {
+            CompletableFuture<String> answer = answers.get(id);
+            if (answer == null || !answer.complete(text)) {
+                throw new IllegalArgumentException("Unknown or answered request: " + id);
+            }
+            pendingEvents.remove(id);
+            broadcast(new Event(id, "answered", null));
+        }
+    }
+
+    /** Any local sender can publish an event without a frontend-specific dependency. */
+    private void broadcast(Event event) {
+        synchronized (frontendLock) {
+            for (var entry : new ArrayList<>(frontends.entrySet())) {
+                try {
+                    write(entry.getValue(), event);
+                } catch (IOException ex) {
+                    frontends.remove(entry.getKey());
+                    try { entry.getKey().close(); } catch (IOException ignored) { }
+                }
+            }
+        }
+    }
+
+    private void write(BufferedWriter out, Object value) throws IOException {
+        out.write(json.writeValueAsString(value));
+        out.newLine();
+        out.flush();
+    }
+
+    // Only the TCP boundary converts an untyped received value to an Operation's Java input type.
+    @SuppressWarnings("unchecked")
+    private <I, O> UUID execute(Operation<I, O> operation, Object input) {
+        return core.execute(operation, (I) input);
+    }
+
+    /** Return the Java interfaces actually implemented, including inherited ones. */
+    private static java.util.List<String> interfaces(Class<?> type) {
+        Set<Class<?>> found = new LinkedHashSet<>();
+        collectInterfaces(type, found);
+        return found.stream().map(Class::getName).toList();
+    }
+
+    private static void collectInterfaces(Class<?> type, Set<Class<?>> found) {
+        if (type == null) return;
+        for (Class<?> item : type.getInterfaces()) {
+            if (found.add(item)) collectInterfaces(item, found);
+        }
+        collectInterfaces(type.getSuperclass(), found);
+    }
+
+    private JavaType contract(Class<? extends Operation<?, ?>> type) {
+        return json.getTypeFactory().constructType(type).findSuperType(Operation.class);
     }
 
     private Execution execution(UUID id) {
-        CompletableFuture<Object> future = core.execution(id);
-        String operation = core.operation(id);
+        CompletableFuture<?> future = core.execution(id);
+        String operation = core.operation(id).getClass().getName();
         if (!future.isDone()) return new Execution(id.toString(), operation, "running", null, null);
         try {
             return new Execution(id.toString(), operation, "completed", future.join(), null);
         } catch (CompletionException ex) {
-            // Report the exception; Operation code determines its own behavior on failure.
-            return new Execution(id.toString(), operation, "failed", null, ex.getCause().toString());
+            // Report the original exception without choosing how an Operation handles failure.
+            return new Execution(id.toString(), operation, "failed", null, stackTrace(ex.getCause()));
         }
+    }
+
+    private static String stackTrace(Throwable error) {
+        var text = new StringWriter();
+        error.printStackTrace(new PrintWriter(text));
+        return text.toString();
     }
 
     @Override public void close() throws IOException {
         server.close();
-        connections.shutdown();
+        synchronized (frontendLock) {
+            for (CompletableFuture<String> answer : answers.values()) {
+                answer.completeExceptionally(new IOException("Core server stopped"));
+            }
+            for (Socket frontend : new ArrayList<>(frontends.keySet())) {
+                try { frontend.close(); } catch (IOException ignored) { }
+            }
+            frontends.clear();
+        }
+        connections.shutdownNow();
     }
 }

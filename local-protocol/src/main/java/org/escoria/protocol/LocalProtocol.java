@@ -1,15 +1,25 @@
 package org.escoria.protocol;
 
+import java.util.List;
+
 /** Java objects exchanged between a frontend and the Core. */
 public final class LocalProtocol {
     private LocalProtocol() {}
 
-    /** Input and output are the declared Java types of the Operation. */
-    public record OperationInfo(String name, String input, String output, String description) {}
+    /** Name, input, output and interfaces come from the Java class. */
+    public record OperationInfo(String name, String input, String output,
+                                List<String> interfaces, String description) {}
 
     /** The result is a Java value. JSON is only its representation on the connection. */
     public record Execution(String id, String operation, String state, Object result, String error) {}
 
-    public record Request(String action, String operation, String execution, Object input) {}
+    /** A server-initiated message delivered to registered local frontends. */
+    public record Event(String id, String type, Object value) {}
+
+    public record Request(String action, String operation, String execution, String id, Object input) {
+        public Request(String action, String operation, String execution, Object input) {
+            this(action, operation, execution, null, input);
+        }
+    }
     public record Response(boolean success, Object value, String error) {}
 }
