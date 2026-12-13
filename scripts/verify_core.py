@@ -1,8 +1,10 @@
 """Run the Core and Java clients as separate processes using ordinary Java classes."""
+import json
 import os
 import pathlib
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -18,12 +20,13 @@ with tempfile.TemporaryDirectory(prefix="escoria-core-") as temporary:
     (directory / "Example.java").write_text("""import java.util.Map;
 import org.escoria.core.*;
 public class Example {
-    public record Input(String text) {}
-    public record Output(String text) {}
-    public static class Foo extends Operation<Input,Output> {
+    public record Input(String text, java.util.List<Integer> numbers) {}
+    public record Output(String text, java.util.List<Integer> numbers) {}
+    public abstract static class Base<T> extends Operation<T,Output> {}
+    public static class Foo extends Base<Input> {
         final String prefix;
         Foo(String prefix) { this.prefix=prefix; }
-        public Output execute(Input input) { return new Output(prefix+input.text()); }
+        public Output execute(Input input) { return new Output(prefix+input.text(),input.numbers()); }
     }
     public static class Routine extends Operation<Input,Output> {
         final Foo foo;
@@ -37,7 +40,7 @@ public class Example {
         Foo foo=new Foo("hello ");
         try (Core core=new Core(Map.of("foo",foo,"routine",new Routine(foo)));
              CoreServer server=new CoreServer(core,Integer.parseInt(args[0]))) {
-            Object direct=core.execution(core.execute("foo",new Input("direct"))).join();
+            Object direct=core.execution(core.execute("foo",new Input("direct",java.util.List.of(1,2)))).join();
             if (!(direct instanceof Output result) || !result.text().equals("hello direct")) throw new AssertionError(direct);
             System.out.println("ready "+server.port()); System.out.flush(); server.serve();
         }
@@ -55,7 +58,7 @@ public class Client {
                 System.out.println("available");
             }
             case "execute" -> {
-                Response response=client.request(new Request("execute",args[2],null,new Example.Input(args[3])));
+                Response response=client.request(new Request("execute",args[2],null,new Example.Input(args[3],java.util.List.of(1,2))));
                 if (!response.success()) throw new AssertionError(response);
                 System.out.println(response.value());
             }
@@ -65,6 +68,7 @@ public class Client {
                 Execution execution=client.convert(response.value(),Execution.class);
                 if (execution.state().equals("completed")) {
                     Example.Output output=client.convert(execution.result(),Example.Output.class);
+                    if (!output.numbers().equals(java.util.List.of(1,2))) throw new AssertionError(output);
                     System.out.println(output.text());
                 } else System.out.println(execution.state());
             }
@@ -96,7 +100,42 @@ public class Client {
                 if result != "running": break
                 time.sleep(.05)
             assert result == expected, (result, expected)
-        print("PASS: independent Java processes, Java records, direct composition, concurrent work and reconnection")
+        print("PASS: independent Java processes, Java records and collections, generic inheritance, direct composition, concurrent work and reconnection")
     finally:
         process.terminate()
         process.wait(timeout=10)
+
+# Exercise the application's own entry point with a separately started client.
+with socket.socket() as available:
+    available.bind(("127.0.0.1", 0))
+    port = available.getsockname()[1]
+log_directory = tempfile.TemporaryDirectory(prefix="escoria-log-")
+process = subprocess.Popen(["java", "-cp", classpath, "org.escoria.core.Main", str(port)],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=log_directory.name)
+client_code = """import socket,sys
+with socket.create_connection(('127.0.0.1',int(sys.argv[1])),timeout=5) as s:
+ s.sendall((sys.argv[2]+'\\n').encode()); print(s.makefile('r',encoding='utf-8').readline())
+"""
+def request(payload):
+    result = subprocess.run([sys.executable, "-c", client_code, str(port), json.dumps(payload)],
+                            capture_output=True, text=True, timeout=10, check=True)
+    response = json.loads(result.stdout)
+    assert response["success"], response
+    return response["value"]
+try:
+    assert "Core listening" in process.stdout.readline()
+    assert any(item["name"] == "foo" for item in request({"action":"operations"}))
+    execution = request({"action":"execute", "operation":"foo", "input":"world"})
+    for _ in range(50):
+        result = request({"action":"execution", "execution":execution})
+        if result["state"] != "running": break
+        time.sleep(.05)
+    assert result["result"] == "Hello world", result
+    print("PASS: application entry point and independent client")
+finally:
+    process.terminate()
+    process.wait(timeout=10)
+
+assert "Foo executed" in (pathlib.Path(log_directory.name) / "escoria.log").read_text(encoding="utf-8")
+log_directory.cleanup()
+print("PASS: ordinary Operation log persists after Core termination")
