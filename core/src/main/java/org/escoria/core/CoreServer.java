@@ -220,7 +220,7 @@ public final class CoreServer implements AutoCloseable {
         Map<String, String> fields = new LinkedHashMap<>();
         for (var property : description.findProperties()) {
             if (input ? property.couldDeserialize() : property.couldSerialize()) {
-                fields.put(property.getName(), property.getPrimaryType().toCanonical());
+                fields.put(property.getInternalName(), property.getPrimaryType().toCanonical());
             }
         }
         return fields;
