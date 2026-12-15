@@ -22,7 +22,7 @@ At startup, it discovers the available Operation classes. Instances are created 
 
 A Run is an execution of an Operation managed by the Core. Operations, including Routines, use the same execution mechanism whether invoked directly or as part of other Operations. Their inputs and outputs are ordinary Java values.
 
-The Core maintains Run identities, execution states, relationships between constituent Runs and available results. Running an Operation yields its result to the calling code; available results can also be retrieved by Run identity and used in subsequent work.
+The Core maintains Run identities, execution states, relationships between constituent Runs and available results. Running an Operation returns its Run identity and access to its execution state and result. Calling code can wait for the output or inspect progress independently; available results can also be retrieved by Run identity and used in subsequent work.
 
 Independent Runs can proceed concurrently. Closing an interface does not interrupt them. Long-running work, including Routines, can continue across Core restarts using retained Run information and completed constituent results. Interrupted computations may need to be repeated.
 
@@ -32,7 +32,7 @@ Operations can record their execution through ordinary logs, which the Dashboard
 
 Operations can read and write information. Results and information obtained by one execution can be used by other executions, including executions performed in another session.
 
-Run information, historical execution logs and information retained by functionality serve distinct purposes. Run information needed for continuing work survives sessions; logs and ordinary retained information remain accessible after the Core stops. Information retained by functionality can be edited and reused independently of the Runs that produced it.
+Run information, historical execution logs and information retained by functionality serve distinct purposes. Run information needed for continuing work survives sessions; completed Runs remain available according to editable retention settings. Logs and ordinary retained information remain accessible after the Core stops. Information retained by functionality can be edited and reused independently of the Runs that produced it.
 
 ## Dashboard
 
