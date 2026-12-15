@@ -10,19 +10,17 @@ Operation families are interfaces that allow different implementations of the sa
 
 Families can offer different strategies for selecting their implementations. The owner can choose a particular implementation directly or use a selection strategy when composing functionality.
 
-Operations are ordinary Java objects. Their implementations can use other Operations, Java libraries, the Developer Toolkit and the resources of the computer directly.
+Operations are ordinary Java objects. Their implementations run other Operations through the Core and can use Java libraries, the Developer Toolkit and the resources of the computer directly.
 
 The application is independent of which Operations and families exist.
 
 ## Core
 
-The Core runs independently of the application's interfaces. The owner can start and stop it independently of opening and closing the interfaces.
+The owner can start and stop the Core independently of the application's interfaces.
 
 At startup, it discovers the available Operation classes. Instances are created as needed.
 
-A Run is an execution of an Operation managed by the Core. Operations, including Routines, use the same execution mechanism whether invoked directly or as part of other Operations. Their inputs and outputs are ordinary Java values.
-
-The Core maintains Run identities, execution states, relationships between constituent Runs and available results. Running an Operation returns its Run ID. Calling code uses this ID to obtain execution information or results from the Core. The same ID can be used after restarting the Core while the Run is retained.
+The Core manages each execution of an Operation as a Run, with the same behaviour for independent and constituent work. Inputs and outputs are ordinary Java values. Running an Operation returns a Run ID. The ID provides access to its execution information and results, including after a Core restart while the Run is retained.
 
 Independent Runs can proceed concurrently. Closing an interface does not interrupt them. Operations, including Routines, can be configured to continue across Core restarts. The Core retains the Run IDs, relationships and completed constituent results needed by that work. Routine authors do not need to persist constituent IDs for continuation. Interrupted computations may need to be repeated.
 
@@ -58,7 +56,7 @@ The owner can consult and modify application configuration, Operation parameters
 
 The owner can create, open, modify and save Routines through a Java code editor. The editor allows the owner to provide the declaration information, including the continuation setting, and write the execution method body. It provides access to the available Operations, family contracts and Developer Toolkit documentation.
 
-The Core completes and compiles the class. Successfully compiled modifications take effect when the Core restarts.
+The Core completes and compiles the class. Successfully compiled modifications take effect when the Core restarts. Saved source remains editable if compilation fails, and the owner can consult compiler diagnostics.
 
 ### Playground
 
