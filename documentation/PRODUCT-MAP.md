@@ -20,17 +20,19 @@ The Core runs independently of the application's interfaces. The owner can start
 
 At startup, it discovers the available Operation classes. Instances are created as needed.
 
-Operations can be executed directly or as part of other Operations. Their inputs and outputs are ordinary Java values.
+A Run is an execution of an Operation managed by the Core. Operations, including Routines, use the same execution mechanism whether invoked directly or as part of other Operations. Their inputs and outputs are ordinary Java values.
 
-Independent executions can run concurrently. Closing an interface does not interrupt them.
+The Core maintains Run identities, execution states, relationships between constituent Runs and available results. Running an Operation yields its result to the calling code; available results can also be retrieved by Run identity and used in subsequent work.
 
-An Operation can ask the owner a question and wait for an answer. The answer is returned to the execution that requested it, which can then continue. Several executions can independently ask questions and receive answers. Unrelated executions continue normally.
+Independent Runs can proceed concurrently. Closing an interface does not interrupt them. Long-running work, including Routines, can continue across Core restarts using retained Run information and completed constituent results. Interrupted computations may need to be repeated.
+
+An Operation can ask the owner a question and wait for an answer. The answer is returned to the requesting Run, which can then continue. Several executions can independently ask questions and receive answers. Unrelated executions continue normally.
 
 Operations can record their execution through ordinary logs, which the Dashboard can display and analyse.
 
 Operations can read and write information. Results and information obtained by one execution can be used by other executions, including executions performed in another session.
 
-Live work, historical execution logs and retained information are distinct. Logs and retained information remain accessible after the Core stops. Retained information can be edited and reused independently of the executions that produced it.
+Run information, historical execution logs and information retained by functionality serve distinct purposes. Run information needed for continuing work survives sessions; logs and ordinary retained information remain accessible after the Core stops. Information retained by functionality can be edited and reused independently of the Runs that produced it.
 
 ## Dashboard
 
@@ -44,9 +46,9 @@ The owner can consult an Operation's documentation, select an implementation dir
 
 ### Activity
 
-The owner can consult running executions and historical execution logs.
+The owner can consult running and unfinished work, available Run information and historical execution logs.
 
-The owner can examine recorded execution information, including inputs, outputs, execution times, exceptions and relationships between calls.
+The owner can examine Run identities, inputs, available results, execution states and relationships between constituent Runs, as well as recorded details such as execution times and exceptions.
 
 The owner can receive and answer questions from running Operations.
 
@@ -62,13 +64,13 @@ The Core completes and compiles the class. Successfully compiled modifications t
 
 The owner can experiment directly with Operations and Routines, use different inputs and configurations, compare alternative implementations and alternative compositions, and examine their results and computational costs. Where families offer selection strategies, their behaviour can also be compared through experiments.
 
-The owner can retain, consult and analyse experimental results.
+The owner can distinguish individual experimental Runs and inspect their available constituent results. The owner can retain, consult and analyse experimental results.
 
 Experimentation is also a recreational use of escorIA.
 
 ### Local access and communication
 
-The Dashboard communicates with the Core to request executions, use its Routine authoring capabilities, consult live activity and interact with running executions.
+The Dashboard communicates with the Core to start Runs, obtain available Run information and results, use its Routine authoring capabilities, consult live activity and interact with running executions.
 
 Saved Routine source, configuration, retained information, historical logs and experimental results are ordinary local information that the Dashboard can access without a running Core.
 
