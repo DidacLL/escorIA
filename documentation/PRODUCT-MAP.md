@@ -22,9 +22,9 @@ At startup, it discovers the available Operation classes. Instances are created 
 
 A Run is an execution of an Operation managed by the Core. Operations, including Routines, use the same execution mechanism whether invoked directly or as part of other Operations. Their inputs and outputs are ordinary Java values.
 
-The Core maintains Run identities, execution states, relationships between constituent Runs and available results. Running an Operation returns its Run identity and access to its execution state and result. Calling code can wait for the output or inspect progress independently; available results can also be retrieved by Run identity and used in subsequent work.
+The Core maintains Run identities, execution states, relationships between constituent Runs and available results. Running an Operation returns its Run ID. Calling code uses this ID to obtain execution information or results from the Core. The same ID can be used after restarting the Core while the Run is retained.
 
-Independent Runs can proceed concurrently. Closing an interface does not interrupt them. Operations, including Routines, can be configured to continue across Core restarts. The Core retains the information and completed constituent results needed by that work. Interrupted computations may need to be repeated.
+Independent Runs can proceed concurrently. Closing an interface does not interrupt them. Operations, including Routines, can be configured to continue across Core restarts. The Core retains the Run IDs, relationships and completed constituent results needed by that work. Routine authors do not need to persist constituent IDs for continuation. Interrupted computations may need to be repeated.
 
 An Operation can ask the owner a question and wait for an answer. The answer is returned to the requesting Run, which can then continue. Several executions can independently ask questions and receive answers. Unrelated executions continue normally.
 

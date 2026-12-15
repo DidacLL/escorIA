@@ -15,7 +15,7 @@ An Operation implementation is a Java class extending `Operation`. No separate r
 
 Inputs and outputs use ordinary Java reference types, including collections, classes and records containing the information the Operation needs.
 
-A Routine is an Operation composed of other Operations, including Routines. Composition uses ordinary Java references, method calls, variables and control structures. To run a constituent Operation, the Routine supplies its instance and input to the Core and obtains its Run, through which it can obtain the output.
+A Routine is an Operation composed of other Operations, including Routines. Composition uses ordinary Java references, method calls, variables and control structures. To run a constituent Operation, the Routine supplies its instance and input to the Core. The Core returns the Run ID, which the Routine can use to obtain the output.
 
 Operation families are Java interfaces. Different Operation classes can implement the same family interface and provide the same functionality through different techniques. Implementations share the types and functional meaning of the family contract.
 
@@ -109,8 +109,9 @@ classDiagram
     Core ..> Operation : executes
     CoreServer --> LocalProtocol
     class Core {
-        +run(operation, input) Run~O~
+        +run(operation, input) UUID
         +getRun(id) Run
+        +getResult(id) Object
     }
     class Run {
         id
@@ -121,7 +122,6 @@ classDiagram
         failure
         parentId
         resumable
-        +awaitResult() O
     }
 ```
 
@@ -137,19 +137,21 @@ A `Run` represents a particular execution of an Operation. It identifies the imp
 
 The Core provides the same managed execution mechanism for independent and constituent work, regardless of where execution is requested. It calls the Operation's single `execute(I input)` implementation method. The Operation does not call the Core to execute itself, register its own result, or implement a second execution method.
 
-The Core's `run(operation, input)` accepts an existing or newly constructed Operation instance and returns its typed `Run<O>` without waiting for completion. `getRun(id)` retrieves an existing Run; its state and available result can be inspected through that Run. `awaitResult()` waits for the typed output or propagates failure. Ordinary Java generics preserve the type when starting work; an identifier alone does not establish a result type. No additional result wrapper or separate result-management interface is needed.
+The Core's `run(operation, input)` accepts an existing or newly constructed Operation instance and returns its Run ID (`UUID`) without waiting for completion. The Core owns the Run. `getRun(id)` provides its execution information without waiting for completion. `getResult(id)` obtains its output, waiting for completion if necessary and reporting failure or an unavailable result rather than returning an unrelated value. Java callers use the Operation's output type when consuming the result. Obtaining an already completed result requires neither the original Operation instance nor its execution. The same Run ID identifies the work across sessions for as long as its information is retained.
 
 Java code can access the resident Core through an ordinary application reference, for example:
 
 ```java
 Core core = Core.current();
-String text = core.run(new ExtractText(), document).awaitResult();
-return core.run(analyzer, text).awaitResult();
+UUID extraction = core.run(new ExtractText(), document);
+String text = (String) core.getResult(extraction);
+UUID analysis = core.run(analyzer, text);
+return (Analysis) core.getResult(analysis);
 ```
 
-The accessor illustrates how an Operation or Routine can use the running Core without constructing another Core or introducing an execution binding framework.
+The example uses a reference to the running Core; `UUID` is `java.util.UUID`.
 
-Here, `analyzer` is an already initialized Operation. Routine code determines which Operations to run, with which values and when their outputs are needed. It can inspect their Runs, wait for their results, start independent constituent work concurrently, or use retained results from earlier Runs.
+Here, `analyzer` is an already initialized Operation. Routine code determines which Operations to run, with which values and when their outputs are needed. It can inspect Runs by ID, obtain their results, start independent constituent work concurrently, or reuse retained results from earlier Runs. Code may retain a Run ID for later use, but is not required to persist constituent IDs for continuation.
 
 All Runs use the same execution facility. The Core associates constituent invocations with their enclosing Run before scheduling them. Ordinary Java executors and futures support concurrent work and waiting. The Core can initiate work without a connected frontend.
 
@@ -161,13 +163,13 @@ sequenceDiagram
     participant O as Operation
     A->>C: run(routine, input)
     Note over C: Create and schedule Routine Run
-    C-->>A: Routine Run
+    C-->>A: Routine Run ID
     C->>R: execute(input)
     R->>C: run(operation, value)
     Note over C: Create and schedule constituent Run
-    C-->>R: Constituent Run
+    C-->>R: Constituent Run ID
     C->>O: execute(value)
-    R->>R: Await constituent result
+    R->>C: getResult(constituent ID)
     O-->>C: result
     Note over C: Record constituent outcome
     C-->>R: Available result
@@ -181,7 +183,7 @@ Closing or disconnecting a frontend does not interrupt work in the Core. The own
 
 The Core reads an independent Operation's `resumable` attribute when creating its Run and retains that value. Constituent Runs belong to the enclosing work and are retained when it is resumable, even if the constituent Operation does not independently request continuation.
 
-On startup, the Core continues unfinished resumable work under its existing Run identity. A completed Run is not executed again. An interrupted Routine enters its ordinary execution method again. As it calls `run`, the Core uses its existing ordered constituent Runs: a completed constituent provides its retained result; an interrupted constituent can be executed again with the supplied instance and input. Once the previous invocations have been recovered, further calls create new Runs. New independent work always receives a new identity.
+On startup, the Core continues unfinished resumable work under its existing Run identity. A completed Run is not executed again. An interrupted Routine enters its ordinary execution method again. As it calls `run`, the Core uses its existing ordered constituent Runs and returns their original IDs. A completed constituent provides its retained result through `getResult`; an interrupted constituent can be executed again with the supplied instance and input. The Core retains the IDs and relationships; the Routine uses the same calls without having to save its local variables or persist its constituent IDs. Once the previous invocations have been recovered, further calls create new Runs. New independent work always receives a new identity.
 
 Continuation requires reconstructible independent invocations and repeatable Routine control flow. A previous constituent must correspond to the current invocation; where the implementation or input differs, or the required result is unavailable, the Core must not silently return an unrelated result. Ordinary Java code outside completed constituent calls may execute again. Operations with non-repeatable effects must not claim continuation where repeating their interrupted computation is inappropriate. This is reuse of existing Run information, not JVM checkpointing or a general replay engine.
 
@@ -223,7 +225,7 @@ classDiagram
 
 Java DTOs carry the information exchanged through TCP/JSON.
 
-This conversion takes place at the process boundary. Requests to run Operations, inspect Runs and obtain available results address the same Core-managed execution model that Routine code uses locally. Calls inside the Core use ordinary Java input and output types; the protocol does not define a second execution model.
+This conversion takes place at the process boundary. Requests to run Operations return Run IDs. Inspection and result requests use those same IDs, whether the work was initiated by Java code or through a frontend. Calls inside the Core use ordinary Java input and output types; the protocol does not define a second execution model.
 
 ## Dashboard
 
