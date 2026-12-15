@@ -6,11 +6,12 @@ escorIA is a cross-platform Java application using Java 25 and JavaFX.
 
 ```java
 abstract class Operation<I, O> {
+    public boolean resumable;
     public abstract O execute(I input);
 }
 ```
 
-An Operation implementation is a Java class extending `Operation`. No separate registration is required. Its execution method implements the functionality; the Core invokes that method when running the Operation.
+An Operation implementation is a Java class extending `Operation`. No separate registration is required. Its execution method implements the functionality; the Core invokes that method when running the Operation. The ordinary boolean attribute `resumable` enables continuation after restart. Its value can be set through ordinary Java or editable configuration; the Core reads it when starting work.
 
 Inputs and outputs use ordinary Java reference types, including collections, classes and records containing the information the Operation needs.
 
@@ -24,6 +25,7 @@ An Operation does not need to implement a family.
 classDiagram
     class Operation {
         <<abstract>>
+        +boolean resumable
         +execute(I input) O
     }
 
@@ -109,7 +111,6 @@ classDiagram
     class Core {
         +run(operation, input) Run~O~
         +getRun(id) Run
-        +getResult(id) Object
     }
     class Run {
         id
@@ -119,6 +120,7 @@ classDiagram
         result
         failure
         parentId
+        resumable
         +awaitResult() O
     }
 ```
@@ -131,24 +133,25 @@ CoreServer provides communication with frontends.
 
 ### Runs and execution
 
-A `Run` represents a particular execution of an Operation, rather than the reusable Operation itself. The Core maintains its unique identity, the concrete Operation implementation and input, its execution state, its result or failure, and the identifier of its enclosing Run when there is one. A Routine has a Run like any other Operation; its constituent Runs can themselves contain further Runs. A live invocation uses the supplied Operation instance; retained Run information identifies the implementation without necessarily retaining or serializing that instance.
+A `Run` represents a particular execution of an Operation. It identifies the implementation, input, execution state, result or failure, enclosing Run if any, and whether the work is to continue after restart. Constituent Runs are retained in invocation order. A Routine has a Run like any other Operation. A live invocation uses the supplied Operation instance; a retained Run need not retain that instance.
 
 The Core provides the same managed execution mechanism for independent and constituent work, regardless of where execution is requested. It calls the Operation's single `execute(I input)` implementation method. The Operation does not call the Core to execute itself, register its own result, or implement a second execution method.
 
-The Core's `run(operation, input)` accepts an existing or newly constructed Operation instance, creates a uniquely identified Run and returns that Run without waiting for completion. In Java it returns a typed `Run<O>`, so the caller obtains both the identity and access to the actual output without a second result wrapper. Other callers can locate a Run using its identifier (`getRun`) and retrieve its completed result (`getResult`). A Run exposes its state without waiting; `awaitResult()` waits for completion and returns the typed output or propagates the execution failure. An identifier by itself does not establish a Java result type. A running, failed or unavailable result is not a successful null result. This model leaves room for future functionality to expose partial results without requiring streaming support in Stage 1, Part 1.
+The Core's `run(operation, input)` accepts an existing or newly constructed Operation instance and returns its typed `Run<O>` without waiting for completion. `getRun(id)` retrieves an existing Run; its state and available result can be inspected through that Run. `awaitResult()` waits for the typed output or propagates failure. Ordinary Java generics preserve the type when starting work; an identifier alone does not establish a result type. No additional result wrapper or separate result-management interface is needed.
 
-For example, the following Java statements use a reference to the resident Core:
+Java code can access the resident Core through an ordinary application reference, for example:
 
 ```java
-Run<String> extraction = core.run(new ExtractText(), document);
-String text = extraction.awaitResult();
-Run<Analysis> analysis = core.run(analyzer, text);
-return analysis.awaitResult();
+Core core = Core.current();
+String text = core.run(new ExtractText(), document).awaitResult();
+return core.run(analyzer, text).awaitResult();
 ```
+
+The accessor illustrates how an Operation or Routine can use the running Core without constructing another Core or introducing an execution binding framework.
 
 Here, `analyzer` is an already initialized Operation. Routine code determines which Operations to run, with which values and when their outputs are needed. It can inspect their Runs, wait for their results, start independent constituent work concurrently, or use retained results from earlier Runs.
 
-All Runs use the same execution facility. The Core records the enclosing Run at invocation time, before scheduling the work, and makes that context available to the executing code. The existing Java executor and futures can schedule execution and support waiting without blocking unrelated work. No separate execution model is required for constituent Operations, Routines or requests from frontends. The Core can initiate work without a connected frontend.
+All Runs use the same execution facility. The Core associates constituent invocations with their enclosing Run before scheduling them. Ordinary Java executors and futures support concurrent work and waiting. The Core can initiate work without a connected frontend.
 
 ```mermaid
 sequenceDiagram
@@ -176,17 +179,17 @@ Closing or disconnecting a frontend does not interrupt work in the Core. The own
 
 ### Continuation across sessions
 
-A Run's identity and retained information can outlive its executing thread and the Core process. Long-running Routines can therefore carry useful work across sessions. The Core retains the information needed for work intended to continue after shutdown and continues that work when it starts again. Completed constituent Runs remain completed and their retained results are available to the continuing Routine; an interrupted individual computation may need to execute again. The same model applies to nested Routines. There is no separate Routine execution type.
+The Core reads an independent Operation's `resumable` attribute when creating its Run and retains that value. Constituent Runs belong to the enclosing work and are retained when it is resumable, even if the constituent Operation does not independently request continuation.
 
-A new independent Run always represents new work. Continuation uses the existing Run identity. The Core re-enters the unfinished Routine's execution method and, within that continuing Run, makes its earlier constituent Runs available in invocation order. When the Routine reaches a corresponding constituent invocation, the Core returns the existing Run: completed results remain available and an interrupted computation can be scheduled again. The Core matches the enclosing Run, constituent position, Operation implementation and compatible input; repeated calls with the same input are distinct. If a previously recorded invocation no longer corresponds to the code being executed, continuation reports the discrepancy instead of silently substituting an unrelated result. Once the earlier work has been recovered, new constituent invocations create new Runs. Code can also inspect constituent Runs and retrieve their results explicitly by identity.
+On startup, the Core continues unfinished resumable work under its existing Run identity. A completed Run is not executed again. An interrupted Routine enters its ordinary execution method again. As it calls `run`, the Core uses its existing ordered constituent Runs: a completed constituent provides its retained result; an interrupted constituent can be executed again with the supplied instance and input. Once the previous invocations have been recovered, further calls create new Runs. New independent work always receives a new identity.
 
-This approach requires repeatable Routine control flow and reconstructible invocations for automatic continuation. It does not restore arbitrary Java instructions, mutable instance state or external effects; code outside completed constituent calls may run again. A new independent Run never implicitly reuses a previous computation. Repeated execution of non-repeatable actions is not a general recovery mechanism. The choice to continue an independent Run across restarts is an execution parameter, inherited by its constituent Runs, not a kind of Operation. Normal immediate work defaults to not automatically repeating after restart; long-running work can request continuation when it is initiated. The default is editable Core configuration, not a decision the owner must make at every invocation.
+Continuation requires reconstructible independent invocations and repeatable Routine control flow. A previous constituent must correspond to the current invocation; where the implementation or input differs, or the required result is unavailable, the Core must not silently return an unrelated result. Ordinary Java code outside completed constituent calls may execute again. Operations with non-repeatable effects must not claim continuation where repeating their interrupted computation is inappropriate. This is reuse of existing Run information, not JVM checkpointing or a general replay engine.
 
-### Run storage and lifetime
+### Run storage
 
-Keep the Run's durable information separate from its live future and Operation instance. Use ordinary local Run records, identified by Run ID, with typed invocation and result data where they can be retained; the existing Jackson support and atomic file replacement are sufficient for the first implementation. Record the invocation before scheduling work intended to survive restart, and record a constituent's completed result before making it available to its continuing caller. A completed Run is not restarted. A Run whose invocation or required result cannot be reconstructed must remain identifiable as such; unsupported persistence must not prevent ordinary live Java use or be represented as successful recovery.
+The Core stores Run information and available results locally. Retain the information needed by unfinished resumable work across shutdowns, recording its completed constituent results before returning them to continuing code. Ordinary Java values that cannot be reconstructed may still be used in live executions. An unavailable invocation or result must not be reported as successfully recovered.
 
-Retain the information and results required by unfinished continuing work for as long as that work needs them. Completed independent work and its constituent Runs remain available for inspection and reuse according to an editable retention setting; the initial setting is seven days, measured from completion of the independent work, with expiry disabled when the owner chooses. The Core can remove expired execution records and results without touching ordinary files or information produced and retained by functionality. Experiments and useful information intended for longer-term retention can be saved independently of the Run lifetime. The storage location, retention period and continuation default belong to editable Core configuration. Do not retain completed Java instances or futures indefinitely, impose serialization on every Operation, or introduce a separate workflow engine.
+Completed Runs can be consulted and reused according to editable retention settings. Storage location and retention behaviour are configuration, not fixed architectural constants. Keep unfinished resumable work's required records available. Retained information belonging to functionality and saved experimental results are independent of Run retention. Use ordinary local storage and existing libraries; no separate workflow persistence model or universal object serialization is required.
 
 ### Owner interaction
 
@@ -243,7 +246,7 @@ The Dashboard requests a Run through the Core and obtains its execution informat
 
 ### Routine editor
 
-The editor allows the owner to provide the declaration information and write or modify the raw Java body of the execution method.
+The editor allows the owner to provide the declaration information, including the continuation setting, and write or modify the raw Java body of the execution method.
 
 It provides access to available Operations, family contracts and Developer Toolkit documentation.
 

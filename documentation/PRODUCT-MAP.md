@@ -24,7 +24,7 @@ A Run is an execution of an Operation managed by the Core. Operations, including
 
 The Core maintains Run identities, execution states, relationships between constituent Runs and available results. Running an Operation returns its Run identity and access to its execution state and result. Calling code can wait for the output or inspect progress independently; available results can also be retrieved by Run identity and used in subsequent work.
 
-Independent Runs can proceed concurrently. Closing an interface does not interrupt them. Long-running work, including Routines, can continue across Core restarts using retained Run information and completed constituent results. Interrupted computations may need to be repeated.
+Independent Runs can proceed concurrently. Closing an interface does not interrupt them. Operations, including Routines, can be configured to continue across Core restarts. The Core retains the information and completed constituent results needed by that work. Interrupted computations may need to be repeated.
 
 An Operation can ask the owner a question and wait for an answer. The answer is returned to the requesting Run, which can then continue. Several executions can independently ask questions and receive answers. Unrelated executions continue normally.
 
@@ -56,7 +56,7 @@ The owner can receive and answer questions from running Operations.
 
 The owner can consult and modify application configuration, Operation parameters, defaults, prompts and retained information. Configuration belongs to the functionality that uses it, including implementation preferences where that functionality provides them.
 
-The owner can create, open, modify and save Routines through a Java code editor. The editor allows the owner to provide the declaration information and write the execution method body. It provides access to the available Operations, family contracts and Developer Toolkit documentation.
+The owner can create, open, modify and save Routines through a Java code editor. The editor allows the owner to provide the declaration information, including the continuation setting, and write the execution method body. It provides access to the available Operations, family contracts and Developer Toolkit documentation.
 
 The Core completes and compiles the class. Successfully compiled modifications take effect when the Core restarts.
 
