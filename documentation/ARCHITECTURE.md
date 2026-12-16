@@ -39,7 +39,7 @@ classDiagram
     Core ..> Operation : invokes
 ```
 
-The diagram shows example implementations of `Operation`, including a Routine.
+The diagram shows example implementations of `Operation`. The Routine is an example of a class extending `Operation`, not a separate Routine superclass.
 
 ### Implementation selection
 
@@ -49,11 +49,11 @@ Families can provide static methods for selecting among their available implemen
 - `adaptive()`: select a more or less computationally demanding implementation according to current system resource usage.
 - `fastest()`: select the fastest available implementation.
 
-Selection methods belong to the families. They use criteria appropriate to their functionality and can share code through the Developer Toolkit. Predefined capability and speed orderings can suffice. Their behaviour can be compared through experiments. The owner can always select a particular implementation directly.
+Selection methods belong to the families. They use criteria appropriate to their functionality and can share code through the Developer Toolkit. Simple predefined capability and speed orderings can suffice; automatic benchmarking and learning are not required for these strategies. Their behaviour can be compared through experiments. The owner can always select a particular implementation directly.
 
 ### Extension and composition
 
-Code can construct an instance of the selected Operation class through ordinary Java or reuse an initialized instance. For example, an instance can retain a loaded computational resource. Developers extend escorIA by implementing Java classes and rebuilding the application, adding construction, configuration or presentation code where needed.
+Code can construct an instance of the selected Operation class through ordinary Java or reuse an initialized instance. For example, an instance can retain a loaded computational resource. Developers extend escorIA by implementing Java classes and rebuilding the application, adding construction, configuration or presentation code where needed without modifying unrelated components.
 
 Java libraries and operating system facilities can be used directly. Expose functionality as an Operation where it has independent callable value.
 
@@ -121,13 +121,15 @@ The Core discovers available Operation classes at startup, including compiled Ro
 
 A Run records one execution of an Operation, including its ID, implementation, input, state, result or failure, parent Run if any, and continuation setting.
 
-The Core runs Operations and Routines in the same way, whether called from Java code or requested by a frontend:
+The Core runs Operations and Routines in the same way, whether called from Java code or requested by a frontend. It invokes the single `execute(I input)` method and records the result. Operations do not call the Core to execute themselves or register their own results.
+
+The execution methods provided by the Core are:
 
 - `run(operation, input)`: accept an Operation instance, start its `execute` method and return its Run ID (`UUID`) without waiting for completion.
 - `getRun(id)`: obtain execution information without waiting for completion.
 - `getResult(id)`: obtain the output when available, waiting for the computation to finish if necessary. Report execution failure or an unavailable result.
 
-The Core owns Runs and executes the supplied Operation instances. A stored Run identifies its Operation class. The Core associates constituent Runs with their parent before starting them and retains them in invocation order. It can start work without a frontend. Java executors and futures allow independent computations to proceed concurrently.
+The Core owns Runs and executes the supplied Operation instances. A stored Run identifies its Operation class and need not retain the original Java instance. The Core associates constituent Runs with their parent before starting them and retains them in invocation order. It can start work without a frontend. Java executors and futures allow independent computations to proceed concurrently.
 
 For example, a Routine using the running Core and an initialized `analyzer` Operation can contain:
 
@@ -139,7 +141,7 @@ UUID analysis = core.run(analyzer, text);
 return (Analysis) core.getResult(analysis);
 ```
 
-Java callers use the Operation's output type. They may start several Runs before obtaining their results, inspect their states, or obtain a retained result using its ID without recreating the original Operation.
+Java callers use the Operation's output type. They may start several Runs before obtaining their results, inspect their states, or obtain a retained result using its ID without recreating the original Operation. Code can save a Run ID for later use.
 
 ```mermaid
 sequenceDiagram
@@ -169,9 +171,9 @@ The Operation's `resumable` attribute enables continuation after restart. Its va
 
 On startup the Core recreates unfinished resumable independent invocations and calls their execution methods under their original Run IDs. A completed Run is not executed again. As a resumed Routine calls `run`, the Core returns the original IDs of corresponding constituent Runs in invocation order. Completed constituents supply their retained results; interrupted constituents execute again with the supplied instances and inputs. Once those calls have been recovered, further calls create new Runs. New independent work always receives a new ID.
 
-The Core retains these IDs and relationships. Routine code uses the same calls on initial execution and continuation.
+The Core retains these IDs and relationships. Routine code uses the same calls on initial execution and continuation without having to persist constituent IDs or local variables.
 
-Continuation requires that the Core can recreate the independent Operation and its input, and that the Routine repeats its constituent calls consistently. The Core reports unavailable results or invocations that do not correspond to the retained implementation and input. Ordinary Java statements in an interrupted execution may run again. Enable continuation only where repeating interrupted work is appropriate.
+Continuation requires that the Core can recreate the independent Operation and its input, and that the Routine repeats its constituent calls consistently. The Core reuses a constituent result only when the retained implementation and input correspond to the current invocation. It reports a mismatch or an unavailable result rather than returning an unrelated value. Ordinary Java statements in an interrupted execution may run again. Enable continuation only where repeating interrupted work is appropriate. Continuation reuses retained Runs rather than preserving JVM execution state.
 
 ### Run storage
 
@@ -179,17 +181,17 @@ The Core stores Run information and available results locally using existing sto
 
 Storage location and retention of completed Runs are editable settings. Retained IDs remain usable while their Runs are available. Values that cannot be reconstructed can still be used during live execution; the Core reports when a retained value is unavailable.
 
-Run retention is independent of historical logs, information retained by functionality and saved experimental results.
+Run retention is independent of historical logs, information retained by functionality and saved experimental results. Run storage uses the information recorded by the Core; no separate workflow persistence model or universal object serialization is required.
 
 ### Owner interaction
 
-Executing code can ask the owner a question using an ordinary Java helper. The Core associates each pending question with its requesting Run, sends it to a frontend and returns the answer to the requesting code. Multiple questions can coexist, and other executions can continue while answers are pending.
+Executing code can ask the owner a question using an ordinary Java helper. The Core associates each pending question with its requesting Run, presents it through an appropriate frontend and returns the answer to the requesting code. This distinguishes questions from concurrent and nested executions. Multiple questions can coexist, and other executions can continue while answers are pending.
 
 ### Logging
 
 Operations use ordinary Java logging. Developers and Routine authors can record inputs, outputs, elapsed time, exceptions, Run IDs and other useful details. The Developer Toolkit can provide reusable logging methods.
 
-Logs remain available after the Core stops. The Dashboard reads them directly and obtains Run information and live activity from the Core.
+The Core maintains Run identities, relationships, states and available results independently of developer logging. Logs remain available after the Core stops. The Dashboard reads them directly and obtains Run information and live activity from the Core.
 
 ## Communication
 
@@ -203,7 +205,7 @@ classDiagram
 
 `CoreClient` and `LocalProtocol` belong to `local-protocol`. `CoreServer` belongs to `core`.
 
-Java DTOs carry information across the TCP/JSON boundary. Requests to start work return Run IDs. Frontends use these IDs to inspect executions and obtain results, including those started by Java code.
+Java DTOs carry information across the TCP/JSON boundary. Calls within the Core use ordinary Java input and output types. Requests to start work return Run IDs. Frontends use these IDs to inspect executions and obtain results, including those started by Java code.
 
 ## Dashboard
 
@@ -220,7 +222,7 @@ The Dashboard uses the Core for execution, live activity, interaction and Routin
 
 ### Direct execution
 
-The Dashboard starts an Operation through the Core and uses the returned Run ID to obtain its state and result. Generic input controls and result views represent the actual Java types and structures, with specialized presentations where useful. Input, result and log views can be reused between Home, Activity and Playground.
+The Dashboard starts an Operation through the Core and uses the returned Run ID to obtain its state and result. Generic input controls and result views represent the actual Java types and structures without needing to know the Operation's functional meaning. Specialized controls and presentations can be developed where useful. Input, result and log views can be reused between Home, Activity and Playground.
 
 ### Routine editor
 
