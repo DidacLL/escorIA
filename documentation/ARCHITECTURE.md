@@ -171,7 +171,7 @@ A Run is available in memory immediately, including while its record is being wr
 
 Recording uses the ordinary Java values, not a guaranteed snapshot of all mutable object state at invocation time. Normal Core shutdown records unfinished work and finishes pending storage writes without waiting for all computations to finish. Abrupt termination can lose writes that have not completed; transactional recovery of an entire computation is not required.
 
-The database location is editable. Retained Runs remain available until removed by the owner; continuation does not determine whether a Run is recorded. Run history is independent of logs, information retained by functionality and saved experimental results.
+The database location and retention of completed Runs are editable settings. Retained IDs remain usable while their Runs are available. Records needed for continuation remain available until that work no longer needs them; continuation does not determine whether a Run is recorded. Run history is independent of logs, information retained by functionality and saved experimental results.
 
 ### Continuation across sessions
 

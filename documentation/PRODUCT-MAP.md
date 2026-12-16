@@ -30,7 +30,7 @@ Operations can record their execution through ordinary logs, which the Dashboard
 
 Operations can read and write information. Results and information obtained by one execution can be used by other executions, including executions performed in another session.
 
-Run information, historical execution logs and information retained by functionality serve distinct purposes. Every Run is recorded, including its available input and result, regardless of whether its Operation is resumable. Retained Run information, logs and ordinary retained information remain accessible after the Core stops. Information retained by functionality can be edited and reused independently of the Runs that produced it.
+Run information, historical execution logs and information retained by functionality serve distinct purposes. Every Run is recorded, including its available input and result, regardless of whether its Operation is resumable. Run information needed for continuing work survives sessions; completed Runs remain available according to editable retention settings. Retained Run information, logs and ordinary retained information remain accessible after the Core stops. Information retained by functionality can be edited and reused independently of the Runs that produced it.
 
 ## Dashboard
 
