@@ -26,7 +26,7 @@ Runs have independent identities and can proceed concurrently without waiting fo
 
 An Operation can ask the owner a question asynchronously and use the answer in its computation. Unrelated executions continue normally while answers are awaited.
 
-Operations can record their execution through ordinary logs, which the Dashboard can display.
+Operations can record their execution through ordinary logs, which the owner can consult and analyse through the Dashboard.
 
 Operations can read and write information. Results and information obtained by one execution can be used by other executions, including executions performed in another session.
 
@@ -34,7 +34,7 @@ Every Run is recorded, including its available input, intermediate and final out
 
 ## Dashboard
 
-The Dashboard gives the owner direct access to escorIA's functionality, configuration, activity and experimentation.
+The Dashboard gives the owner direct access to escorIA's functionality, configuration, activity and experimentation. The owner can receive and answer questions from running Operations.
 
 ### Home
 
@@ -44,7 +44,7 @@ The owner can consult an Operation's documentation, select an implementation dir
 
 ### Activity
 
-Activity is a log console extended with Run information. The owner can observe running work and consult recorded execution information.
+Activity is a log console extended with Run information. The owner can observe running and unfinished work and consult recorded execution information, including inputs, available outputs, execution states, times and exceptions.
 
 ### Configuration
 
@@ -56,7 +56,7 @@ The Core saves the editable source and generates and compiles the surrounding cl
 
 ### Playground
 
-The owner can run Operations and Routines with different inputs and configurations and examine their available outputs and Run information. This allows experiments with alternative implementations and compositions, comparison of their results and computational costs, and consultation of previous Runs. Where families offer selection strategies, their behaviour can also be compared through experiments.
+The owner can run Operations and Routines with different inputs and configurations and examine their available outputs and Run information. This allows experiments with alternative implementations and compositions, comparison of their results and computational costs, and consultation of previous Runs. The owner can distinguish individual experimental Runs even when their inputs are identical. Where families offer selection strategies, their behaviour can also be compared through experiments.
 
 Experimentation is also a recreational use of escorIA.
 
