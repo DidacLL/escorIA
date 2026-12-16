@@ -24,7 +24,7 @@ The Core manages each execution of an Operation as a Run, with the same behaviou
 
 Independent Runs can proceed concurrently. Closing an interface does not interrupt them. Operations, including Routines, can be configured to continue across Core restarts. The Core retains the Run IDs, relationships and completed constituent results needed by that work. Routine authors do not need to persist constituent IDs for continuation. Interrupted computations may need to be repeated.
 
-An Operation can ask the owner a question and wait for an answer. The answer is returned to the requesting Run, which can then continue. Several executions can independently ask questions and receive answers. Unrelated executions continue normally.
+An Operation can ask the owner a question and wait for an answer. The Core keeps pending questions available while running, even without a connected interface. The answer is returned to the requesting Run, which can then continue. Several executions can independently ask questions and receive answers. Unrelated executions continue normally.
 
 Operations can record their execution through ordinary logs, which the Dashboard can display and analyse.
 
@@ -56,7 +56,7 @@ The owner can consult and modify application configuration, Operation parameters
 
 The owner can create, open, modify and save Routines through a Java code editor. The editor allows the owner to provide the declaration information, including the continuation setting, and write the execution method body. It provides access to the available Operations, family contracts and Developer Toolkit documentation.
 
-The Core completes and compiles the class. Successfully compiled modifications take effect when the Core restarts. Saved source remains editable if compilation fails, and the owner can consult compiler diagnostics.
+The Dashboard can save the editable source independently of the Core. The Core completes and compiles the class from the saved source. Successfully compiled modifications take effect when the Core restarts. Saved source remains editable if compilation fails, and the owner can consult compiler diagnostics.
 
 ### Playground
 
