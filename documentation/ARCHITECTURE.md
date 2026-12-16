@@ -11,7 +11,7 @@ abstract class Operation<I, O> {
 }
 ```
 
-An Operation is implemented by extending `Operation` and defining `execute`. Inputs and outputs are ordinary Java reference types, including collections, classes and records.
+An Operation is implemented by extending `Operation` and defining `execute`. Inputs and outputs are ordinary Java reference types, including collections, classes and records. Within the Core these values are passed by reference, not converted or copied for execution. Existing local information can be accessed directly and represented by a reference where appropriate; this does not restrict the complexity of inputs or results.
 
 A Routine is an Operation composed of other Operations, including Routines. Its execution method uses ordinary Java control flow and runs its constituent Operations through the Core.
 
@@ -94,9 +94,8 @@ flowchart TD
 classDiagram
     CoreServer --> Core
     Core "1" --> "0..*" Run : manages
-    Run ..> Operation : execution of
+    Run ..> Operation : executes
     Run "0..*" --> "0..1" Run : parent
-    Core ..> Operation : executes
     CoreServer --> LocalProtocol
     class Core {
         +run(operation, input) UUID
@@ -113,26 +112,25 @@ classDiagram
         failure
         parentId
         invocationOrder
-        resumable
+        startedAt
+        finishedAt
     }
 ```
 
-The Core discovers available Operation classes at startup, including compiled Routines. Discovery requires neither registration nor a particular constructor. The Core provides their names, input and output types and structures, family interfaces and available documentation to consumers. This information comes from the Java classes and their documentation. When a frontend requests execution, the Core constructs the selected class using ordinary Java construction appropriate to that class. CoreServer provides communication with frontends.
+The Core discovers available Operation classes at startup, including compiled Routines. Discovery requires neither registration nor a particular constructor. The Core provides their names, input and output types and structures, family interfaces and available documentation to consumers. This information comes from the Java classes and their documentation. For direct execution requested by a frontend, the Core uses the selected class's accessible no-argument constructor. Java callers can use any ordinary constructor or reuse an initialized instance. Discovery is independent of construction. CoreServer provides communication with frontends.
 
 ### Runs and execution
 
-A Run records one execution of an Operation, including its ID, implementation, input, state, result or failure, parent Run if any, and continuation setting.
+A Run is one execution of an Operation. It contains its ID, Operation class, input, state, result or failure, parent Run if any, invocation order and execution times. While executing, it holds the supplied Operation instance and its Java thread. The Operation's configuration, including its continuation attribute, belongs to the Operation.
 
-The Core runs Operations and Routines in the same way, whether called from Java code or requested by a frontend. It invokes the single `execute(I input)` method and records the result. Operations do not call the Core to execute themselves or register their own results.
+The Core creates and starts Runs, tracks them and retrieves their information. A Run invokes the single `execute(I input)` method on its Operation and makes the outcome available. Each active Run uses an ordinary platform thread started directly by the Core. Independent and constituent executions use the same mechanism. Operations do not register their own results or execute themselves through the Core.
 
-The execution methods provided by the Core are:
+- `run(operation, input)`: create and start a Run with the supplied instance and input, returning its UUID without waiting for computation or storage.
+- `getRunIds()`: enumerate available Run IDs, including those started independently of the frontend.
+- `getRun(id)`: obtain execution information without waiting for computation.
+- `getResult(id)`: obtain the result, waiting only for that Run to finish if necessary. Report execution failure, interruption or an unavailable result, distinct from a successful `null`.
 
-- `run(operation, input)`: accept an Operation instance, start its `execute` method and return its Run ID (`UUID`) without waiting for completion.
-- `getRunIds()`: enumerate available Runs, including those started independently of the frontend.
-- `getRun(id)`: obtain execution information without waiting for completion.
-- `getResult(id)`: obtain the output when available, waiting for the computation to finish if necessary. Report execution failure or an unavailable result, distinct from a successfully returned `null`.
-
-The Core owns Runs and executes the supplied Operation instances. A stored Run identifies its Operation class and need not retain the original Java instance. The Core assigns each Run its ID before scheduling its execution and records constituent Runs with their parent and invocation order. It can start work without a frontend. Java executors and futures allow independent computations to proceed concurrently.
+The Core associates each executing thread with its Run so constituent calls have their parent and invocation order. No separate execution or scheduling model is needed. Platform threads allow CPU-intensive and native computations to proceed under ordinary OS scheduling without depending on virtual-thread carrier availability. Computational parallelism and resource selection belong to the implementations and family strategies rather than a global Run scheduler.
 
 For example, a Routine using the running Core and an initialized `analyzer` Operation can contain:
 
@@ -150,41 +148,40 @@ Java callers use the Operation's output type. They may start several Runs before
 sequenceDiagram
     participant A as Calling code
     participant C as Core
-    participant R as Routine
+    participant R as Run
     participant O as Operation
-    A->>C: run(routine, input)
-    Note over C: Create and schedule Routine Run
-    C-->>A: Routine Run ID
-    C->>R: execute(input)
-    R->>C: run(operation, value)
-    Note over C: Create and schedule constituent Run
-    C-->>R: Constituent Run ID
-    C->>O: execute(value)
-    R->>C: getResult(constituent ID)
-    O-->>C: result
-    Note over C: Record constituent outcome
-    C-->>R: Available result
-    R-->>C: result
-    Note over C: Record Routine outcome
+    A->>C: run(operation, input)
+    C->>R: Start on platform thread
+    C-->>A: Run ID
+    R->>O: execute(input)
+    A->>C: getResult(id)
+    O-->>R: result
+    R-->>C: Available result
+    C-->>A: result
+    Note over R,C: Record Run information independently
 ```
-
-### Continuation across sessions
-
-The Operation's `resumable` attribute enables continuation after restart. Its value can be set in Java or through editable configuration. When starting independent work, the Core records that setting in its Run. If the Run is resumable, the Core retains the information needed to continue its constituent work, regardless of the constituents' own settings.
-
-On startup the Core recreates unfinished resumable independent invocations and calls their execution methods under their original Run IDs. A Run that has returned a result or failed is not executed again during continuation. As a resumed Routine calls `run`, the Core returns the original IDs of corresponding constituent Runs in invocation order. Constituents that have returned results or failed supply their recorded outcomes through `getResult`; interrupted constituents execute again with the supplied instances and inputs. Once those calls have been recovered, further calls create new Runs. New independent work always receives a new ID. Work interrupted by shutdown that is not continued remains identifiable as interrupted, not running.
-
-The Core retains these IDs and relationships. Routine code uses the same calls on initial execution and continuation without having to persist constituent IDs or local variables.
-
-Continuation requires that the Core can recreate the independent Operation and its input, and that the Routine repeats its constituent calls consistently. The Core reuses a constituent result only when the retained implementation and input correspond to the current invocation. It reports a mismatch or an unavailable result rather than returning an unrelated value. Ordinary Java statements in an interrupted execution may run again. Enable continuation only where repeating interrupted work is appropriate. Continuation reuses retained Runs rather than preserving JVM execution state.
 
 ### Run storage
 
-The Core stores Run information and available results locally using existing storage libraries and ordinary Java. For resumable work, the Core saves each Run ID, input and relationship before starting the execution and records its outcome on completion, before making it available to continuing code. The required records remain available until the work no longer needs them for continuation.
+All Runs are recorded in a local SQLite database. Use JDBC, ordinary indexed access by ID and parent, WAL mode and short or batched transactions. Database access and conversion do not delay starting an Operation or delivering its live result. There is no application-wide storage lock.
 
-Storage location and retention of completed Runs are editable settings. Retained IDs remain usable while their Runs are available. Values that cannot be reconstructed can still be used during live execution; the Core reports when a retained value is unavailable.
+The Core records the input, outcome and other execution information for every Run independently of the Operation's continuation setting. Complete complex values can be retained; existing local resources remain references rather than duplicate file contents. Use ordinary SQLite values and the existing Jackson conversion for structured data, using the Operation's declared Java input and output types, including generic type arguments. Do not reconstruct values to check them during recording. A value that cannot be retained or reconstructed remains usable during live execution; the unavailable historical value is reported.
 
-Run retention is independent of historical logs, information retained by functionality and saved experimental results. Run storage uses the information recorded by the Core; no separate workflow persistence model or universal object serialization is required.
+A Run is available in memory immediately, including while its record is being written. The Core keeps active and not-yet-recorded Runs accessible and uses ordinary bounded caching for recently completed Runs. Historical records and their values are retrieved as needed, not loaded into memory at startup. Stored Runs require neither an Operation instance nor a thread. Record execution times with the Run; other useful computational measurements can be supplied through ordinary logs.
+
+Recording uses the ordinary Java values, not a guaranteed snapshot of all mutable object state at invocation time. Normal Core shutdown records unfinished work and finishes pending storage writes without waiting for all computations to finish. Abrupt termination can lose writes that have not completed; transactional recovery of an entire computation is not required.
+
+The database location is editable. Retained Runs remain available until removed by the owner; continuation does not determine whether a Run is recorded. Run history is independent of logs, information retained by functionality and saved experimental results.
+
+### Continuation across sessions
+
+The Operation's `resumable` attribute enables continuation after restart. For continuation across sessions its value must be available from ordinary class initialization or editable Operation configuration when the instance is recreated. It is not duplicated as a Run attribute.
+
+At startup the Core identifies unfinished Runs as interrupted. It queries unfinished independent Runs and recreates their Operations where possible. If the recreated Operation is resumable and its input is available, the Core starts its execution under the original Run ID. Work not continued remains interrupted. Completed history is not reconstructed as a prerequisite to startup.
+
+As a resumed Routine calls `run`, the Core finds the corresponding constituent by parent ID and invocation order. Its recorded Operation class must match the supplied Operation class. A completed or failed constituent supplies its retained outcome through `getResult`; an interrupted constituent executes again with the supplied instance and input under its original ID, regardless of its own continuation setting. Once the recorded calls have been recovered, further calls create new Runs. New independent work always receives a new ID.
+
+Continuation relies on the Routine repeating its constituent calls consistently with the same inputs. A class mismatch or unavailable outcome is reported rather than supplying an unrelated result. Consistent inputs are a precondition for replay, not an obligation to compare arbitrary Java object graphs. Do not introduce implementation hashes, general object-equivalence checks or Operation-instance persistence. The Core manages the original IDs and relationships; Routine authors use the same calls without having to persist constituent IDs or local variables. Ordinary Java statements and interrupted computations can run again. Enable continuation where repeating interrupted work is appropriate.
 
 ### Owner interaction
 
@@ -194,7 +191,7 @@ Executing code can ask the owner a question using an ordinary Java helper. The C
 
 Operations use ordinary Java logging. Developers and Routine authors can record inputs, outputs, elapsed time, exceptions, Run IDs and other useful details. The Developer Toolkit can provide reusable logging methods.
 
-The Core maintains Run identities, relationships, states and available results independently of developer logging. Logs remain available after the Core stops. The Dashboard reads them directly and obtains Run information and live activity from the Core.
+The Core records Run information independently of developer logging. Logs and retained Run information are local data; the Dashboard can read them directly and obtains live activity from the Core.
 
 ## Communication
 
@@ -208,7 +205,7 @@ classDiagram
 
 `CoreClient` and `LocalProtocol` belong to `local-protocol`. `CoreServer` belongs to `core`.
 
-Java DTOs carry information across the TCP/JSON boundary. Calls within the Core use ordinary Java input and output types. The Core converts frontend inputs to the selected Operation's Java input type and represents its actual results for the frontend. The connection provides Operation discovery, execution, Run enumeration and inspection, result access, pending questions and answers, and Routine authoring and compilation. Requests to start work return Run IDs; the same IDs provide access to Runs started by Java code. The frontend remains responsive while work or another request is pending.
+Java DTOs carry the information needed across the local TCP/JSON boundary. Calls within the Core use ordinary Java values. Frontends supply owner input and references to selected local resources; Core-side functionality can access files, desktop context and other local resources directly. The Core converts frontend inputs using the Operation's declared Java types and represents results when requested. A list of Runs requires only its displayed execution information, not their complete inputs and results. Retrieve complete values when needed, directly from local storage where available. The connection provides Operation discovery, execution, Run enumeration and inspection, result access, pending questions and answers, and Routine compilation. Requests to start work return Run IDs; the same IDs provide access to Runs started by Java code. Socket handling and frontend requests remain independent of ongoing computation.
 
 ## Dashboard
 
@@ -221,7 +218,7 @@ The Dashboard provides four destinations:
 | Configuration | Settings, retained information and Routine editing. |
 | Playground | Computational experimentation, comparison and analysis. |
 
-The Dashboard uses the Core for execution, live activity, interaction and Routine compilation. It can work directly with local Routine source, configuration, retained information, historical logs and saved experimental results without a running Core.
+The Dashboard uses the Core for execution, live activity, interaction and Routine compilation. It can work directly with local Routine source, configuration, retained information, Run history, historical logs and saved experimental results without a running Core.
 
 ### Direct execution
 
@@ -229,7 +226,7 @@ The Dashboard starts an Operation through the Core and uses the returned Run ID 
 
 ### Activity
 
-Activity enumerates Runs in the Core, presents their states and relationships and obtains their available results. It also presents pending questions and routes answers to the Core. Historical logs remain accessible directly, including when the Core is stopped. Run information and logs serve execution inspection; viewing them does not require the original Operation instances.
+Activity presents live Runs from the Core and retained Run information from local storage. It obtains inputs and results when inspected rather than loading them for the entire history. It also presents pending questions and routes answers to the Core. Historical Run information and logs remain accessible when the Core is stopped, without requiring the original Operation instances.
 
 ### Routine editor
 
@@ -267,4 +264,4 @@ The Dashboard and other application components can access this information direc
 
 ## Distribution
 
-The installed application includes the Java runtime, JavaFX, dependencies and compiler facilities needed to run the Core and Dashboard independently and compile owner-authored Routines against the available Operations and libraries. Editable source, configuration, retained information, logs and Run storage belong in owner-accessible writable locations, independent of the installed application files. Windows is the initial distribution and verification platform.
+The installed application includes the Java runtime, JavaFX, SQLite JDBC support, dependencies and compiler facilities needed to run the Core and Dashboard independently and compile owner-authored Routines against the available Operations and libraries. Editable source, configuration, retained information, logs and Run storage belong in owner-accessible writable locations, independent of the installed application files. Windows is the initial distribution and verification platform.

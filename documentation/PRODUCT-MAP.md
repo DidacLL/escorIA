@@ -22,7 +22,7 @@ At startup, it discovers the available Operation classes. Instances are created 
 
 The Core manages each execution of an Operation as a Run, with the same behaviour for independent and constituent work. Inputs and outputs are ordinary Java values. Running an Operation returns a Run ID. The ID provides access to its execution information and results, including after a Core restart while the Run is retained.
 
-Independent Runs can proceed concurrently. Closing an interface does not interrupt them. Operations, including Routines, can be configured to continue across Core restarts. The Core retains the Run IDs, relationships and completed constituent results needed by that work. Routine authors do not need to persist constituent IDs for continuation. Interrupted computations may need to be repeated.
+Independent Runs can proceed concurrently without waiting for recording or unrelated work. Closing an interface does not interrupt them. Operations, including Routines, can be configured to continue across Core restarts. The Core retains the Run IDs, relationships and completed constituent results needed by that work. Routine authors do not need to persist constituent IDs for continuation. Interrupted computations may need to be repeated.
 
 An Operation can ask the owner a question and wait for an answer. The Core keeps pending questions available while running, even without a connected interface. The answer is returned to the requesting Run, which can then continue. Several executions can independently ask questions and receive answers. Unrelated executions continue normally.
 
@@ -30,7 +30,7 @@ Operations can record their execution through ordinary logs, which the Dashboard
 
 Operations can read and write information. Results and information obtained by one execution can be used by other executions, including executions performed in another session.
 
-Run information, historical execution logs and information retained by functionality serve distinct purposes. Run information needed for continuing work survives sessions; completed Runs remain available according to editable retention settings. Logs and ordinary retained information remain accessible after the Core stops. Information retained by functionality can be edited and reused independently of the Runs that produced it.
+Run information, historical execution logs and information retained by functionality serve distinct purposes. Every Run is recorded, including its available input and result, regardless of whether its Operation is resumable. Retained Run information, logs and ordinary retained information remain accessible after the Core stops. Information retained by functionality can be edited and reused independently of the Runs that produced it.
 
 ## Dashboard
 
@@ -70,7 +70,7 @@ Experimentation is also a recreational use of escorIA.
 
 The Dashboard communicates with the Core to start Runs, obtain available Run information and results, use its Routine authoring capabilities, consult live activity and interact with running executions.
 
-Saved Routine source, configuration, retained information, historical logs and experimental results are ordinary local information that the Dashboard can access without a running Core.
+Saved Routine source, configuration, retained information, Run history, historical logs and experimental results are ordinary local information that the Dashboard can access without a running Core. Local resources are accessed directly rather than copied through the connection unnecessarily.
 
 ## Companion
 
