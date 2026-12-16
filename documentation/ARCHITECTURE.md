@@ -10,7 +10,7 @@ abstract class Operation<I, O> {
 }
 ```
 
-An Operation is implemented by extending `Operation` and defining `execute`. Inputs and outputs are ordinary Java values, including collections, classes and records. Within the Core, calls use the supplied Java objects, without conversion or copying for execution. Existing local information can be accessed directly and represented by a reference where appropriate; this does not restrict the complexity of inputs or outputs.
+An Operation is implemented by extending `Operation` and defining `execute`. Inputs and outputs are mostly ordinary Java types or groups of them. Calls within the Core use ordinary Java values. Existing local resources can be accessed directly, using paths where appropriate. Functionality can use specialized representations when needed.
 
 An Operation can produce intermediate outputs while it executes; its final output is the value returned by `execute`. Its code can also perform actions and create or modify files and other information independently of its outputs.
 
@@ -111,13 +111,13 @@ classDiagram
     }
 ```
 
-The Core discovers available Operation classes at startup, including compiled Routines, without registration or constructing their instances. It provides their names, input and output types and structures, family interfaces and available documentation to consumers. This information comes from the Java classes and their documentation. Instances are obtained through ordinary Java as needed.
+The Core discovers available Operation classes at startup, including compiled Routines, without registration or constructing their instances. It provides their names, input and output types, family interfaces and available documentation to consumers. This information comes from the Java classes and their documentation. Instances are obtained through ordinary Java as needed.
 
 ### Runs and execution
 
 A Run is a class grouping a particular execution's Operation instance, thread, input, execution information and available outputs. The Core executes Operations, manages their threads, records Runs and provides access to their information. Runs form a flat collection, each with its own identity.
 
-The Core starts an Operation with its supplied instance and input and returns the Run ID (UUID) immediately. Runs can proceed concurrently. Callers use the ID to obtain execution information and the outputs currently available without waiting for completion. They can also wait for completion when they need the final output. Execution state and output availability are distinct. A successful `null` output, unavailable output, execution failure and interruption are distinguishable.
+The Core starts an Operation with its supplied instance and input and returns the Run ID (UUID) immediately. Runs can proceed concurrently. Callers use the ID to obtain execution information and the outputs currently available without waiting for completion. They can also wait for completion when they need the final output. Output availability and execution completion are independent.
 
 The Core manages the threads that execute Operations. Directly started platform threads are a straightforward way to support long-running, CPU-intensive and native computations under ordinary OS scheduling. Computational implementations can make effective use of their resources through ordinary Java and library facilities. Evaluate concurrent work and resource use against the actual application.
 
@@ -131,7 +131,7 @@ UUID analysis = core.run(analyzer, text);
 return (Analysis) core.getResult(analysis);
 ```
 
-This example illustrates waiting for final outputs. Java callers use the Operation's output type. They may start several Runs before obtaining their outputs, inspect their states, obtain available intermediate outputs and perform other work. Each constituent Run is accessible independently by ID. Code can save a Run ID to obtain its information later without recreating the original Operation.
+This example illustrates waiting for final outputs. Callers may start several Runs before obtaining their outputs, inspect their states, obtain available intermediate outputs and perform other work. Each Run is accessible independently by ID. Code can save a Run ID to obtain its information later.
 
 ```mermaid
 sequenceDiagram
@@ -153,11 +153,9 @@ sequenceDiagram
 
 ### Application data and Run recording
 
-SQLite stores application data. The Core records every Run, including its available input, intermediate and final outputs and execution information, independently of whether it supports continuation. Ordinary database values and appropriate representations of structured Java data retain useful information, including complex values where useful. A value that cannot be retained or reconstructed remains usable during live execution; the unavailable historical value is reported. Files used or produced by an Operation remain in their normal local locations; paths can provide access to them.
+SQLite stores application data. The Core records every Run, including its available input, intermediate and final outputs and execution information, independently of whether it supports continuation. Files used or produced by an Operation remain in their normal local locations; paths can provide access to them.
 
-Starting an Operation, unrelated execution and live output access proceed independently of recording. A Run is available immediately, including while its record is being written. Use the database's ordinary facilities for efficient access and recording. The Core queries the historical information it needs rather than loading the entire execution history at startup. A recorded Run can be consulted by its ID across sessions without restoring its original Operation instance or thread. Record execution times with the Run; other useful computational measurements can be supplied through ordinary logs. Run information is distinct from logs and information retained by functionality.
-
-Interrupted Runs can be identified across sessions.
+Starting an Operation, unrelated execution and live output access proceed independently of recording. A Run is available immediately, including while its record is being written. Use the database's ordinary facilities for efficient access and recording. The Core queries the historical information it needs rather than loading the entire execution history at startup. Recorded Run information and outputs are accessible by ID across sessions. Record execution times with the Run; other useful computational measurements can be supplied through ordinary logs. Run information is distinct from logs and information retained by functionality.
 
 ### Continuation across sessions
 
@@ -189,9 +187,9 @@ classDiagram
 
 `CoreClient` and `LocalProtocol` belong to `local-protocol`. `CoreServer` belongs to `core`.
 
-Java DTOs carry the information needed across the local TCP/JSON boundary. Calls within the Core use ordinary Java values. Frontends supply owner input and references to selected local resources; each process can access those resources directly. The Core converts frontend inputs using the Operation's declared Java types and represents outputs when requested. A list of Runs requires only its displayed execution information, not their complete inputs and outputs. Retrieve complete values through the Core when needed.
+Java DTOs carry the information needed across the local TCP/JSON boundary. Calls within the Core use ordinary Java values. Frontends supply owner input and references to selected local resources; each process can access those resources directly. The Core provides the requested Run information and available outputs. A list of Runs only needs the information displayed in the list.
 
-CoreServer exposes a common execution endpoint: a request identifies the Operation and provides the information needed for ordinary instance construction or selection and its input. The Core uses the same invocation capability as Java callers and returns the Run ID. The endpoint is independent of the requesting application or means of invocation. The connection also provides Operation discovery, Run enumeration and inspection, output access, owner interaction, application data access and Routine authoring. Socket handling and frontend requests remain independent of ongoing computation.
+CoreServer exposes a common execution endpoint: a request identifies the Operation and supplies its input. The Core uses the same invocation capability as Java callers and returns the Run ID. The endpoint is independent of the requesting application or means of invocation. The connection also provides Operation discovery, Run enumeration and inspection, output access, owner interaction, application data access and Routine authoring. Socket handling and frontend requests remain independent of ongoing computation.
 
 ## Dashboard
 
@@ -208,7 +206,7 @@ The Dashboard is an interface to the Core. It obtains application data and Run i
 
 ### Direct execution
 
-The Dashboard starts an Operation through the Core and uses the returned Run ID to obtain its state and available outputs, including during execution. Generic input controls and output views represent the actual Java types and structures without needing to know the Operation's functional meaning. Specialized controls and presentations can be developed where useful. Input, output and log views can be reused between Home, Activity and Playground. The Dashboard also allows the owner to answer questions from executing functionality.
+The Dashboard starts an Operation through the Core and uses the returned Run ID to obtain its state and available outputs, including during execution. Ordinary input controls and output views can be used across functionality, with specialized presentations where useful. Home, Activity and Playground can share appropriate controls. The Dashboard also allows the owner to answer questions from executing functionality.
 
 ### Activity
 
@@ -218,11 +216,11 @@ Activity is a log console extended with Run information obtained through the Cor
 
 The owner creates a Routine through an ordinary form for the necessary class information, using text fields for information such as its class name and selection controls for available options such as families. The form also supplies the input and output types for the class. The owner writes only the execution method body, using ordinary Java freely within its scope and with the owner's existing OS permissions. The editor provides access to available Operations, family contracts and Developer Toolkit documentation.
 
-The Core saves the editable declaration information and body, generates the surrounding Operation class and compiles it on request. Successfully compiled classes become available at the next Core start. Saved source remains editable after compilation failure, and the Dashboard presents compiler diagnostics.
+The declaration information and body are saved as editable source. The Core generates the surrounding Operation class and compiles it on request. Successfully compiled classes become available at the next Core start. Saved source remains editable after compilation failure, and the Dashboard presents compiler diagnostics.
 
 ### Playground
 
-The owner runs Operations and Routines and examines their available outputs and Run information. Different inputs, implementations and compositions can be compared using the outputs, execution times and other available information of their individual Runs, including relevant details supplied by ordinary logging. Distinct Run IDs allow individual executions to be compared even for identical Operation inputs.
+The owner runs Operations and Routines and examines their available outputs and Run information. The owner can compare different inputs, implementations and compositions using the outputs, execution times and ordinary logs of their Runs.
 
 ## Companion
 
@@ -246,7 +244,7 @@ Different executions can use information retained by previous executions.
 
 Configuration belongs to the functionality that uses it. Configuration, parameters, defaults and prompts can be stored in editable files where appropriate. Values supplied for an individual execution are its input.
 
-Application data is obtained through the Core, using SQLite and appropriate representations. The Dashboard and other application components can also access ordinary local files directly. Configuration and retained information use ordinary editable files and the existing formats appropriate to the functionality where applicable. The Dashboard can provide generic editing and functionality-specific presentation where useful; it does not impose a common information schema.
+Application data is obtained through the Core. The Dashboard and other application components can also access ordinary local files directly. The Dashboard provides editing and presentation appropriate to the information.
 
 ## Distribution
 
