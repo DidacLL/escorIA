@@ -19,9 +19,6 @@ public final class LocalProtocol {
         }
     }
 
-    /** The result is a Java value. JSON is only its representation on the connection. */
-    public record Execution(String id, String operation, String state, Object result, String error) {}
-
     /** A server-initiated message delivered to registered local frontends. */
     public record Event(String id, String type, Object value, String runId) {
         public Event(String id, String type, Object value) { this(id, type, value, null); }

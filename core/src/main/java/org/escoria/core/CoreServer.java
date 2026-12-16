@@ -68,8 +68,6 @@ public final class CoreServer implements AutoCloseable {
             case "runIds" -> core.getRunIds();
             case "run" -> core.getRun(UUID.fromString(request.execution()));
             case "result" -> core.getResult(UUID.fromString(request.execution()));
-            case "execution" -> execution(UUID.fromString(request.execution()), true);
-            case "executions" -> core.executions().stream().map(id -> execution(id, false)).toList();
             case "compile" -> {
                 var diagnostics = new StringWriter();
                 boolean compiled = core.compile(request.operation(), (String) request.input(), diagnostics);
@@ -114,12 +112,8 @@ public final class CoreServer implements AutoCloseable {
         out.write(json.writeValueAsString(value)); out.newLine(); out.flush();
     }
     @SuppressWarnings("unchecked")
-    private <I, O> UUID execute(Operation<I, O> operation, Object input) { return core.execute(operation, (I) input); }
-    private Execution execution(UUID id, boolean includeResult) {
-        Run run = core.getRun(id);
-        Object result = includeResult && run.resultAvailable() ? run.result() : null;
-        return new Execution(id.toString(), run.operationClass(), run.state(), result, run.failure());
-    }    private static String stackTrace(Throwable error) {
+    private <I, O> UUID execute(Operation<I, O> operation, Object input) { return core.run(operation, (I) input); }
+    private static String stackTrace(Throwable error) {
         var text = new StringWriter(); error.printStackTrace(new PrintWriter(text)); return text.toString();
     }
     @Override public void close() throws IOException {

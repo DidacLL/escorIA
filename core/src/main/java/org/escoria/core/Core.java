@@ -44,13 +44,15 @@ public final class Core implements AutoCloseable {
     }
     private static final class Entry {
         volatile Run run;
+        volatile Operation<?, ?> operation;
         final CompletableFuture<Object> future = new CompletableFuture<>();
+        CompletableFuture<Void> stored = CompletableFuture.completedFuture(null);
         Entry(Run run) { this.run = run; }
     }
     private final Map<UUID, Entry> executions = new ConcurrentHashMap<>();
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private final ExecutorService storage = Executors.newVirtualThreadPerTaskExecutor();
     private final RunStore store;
-    private final boolean retainCompleted;
     private volatile boolean stopping;
     private final Map<String, Event> pending = new LinkedHashMap<>();
     private final Map<String, CompletableFuture<Object>> replies = new LinkedHashMap<>();
@@ -68,29 +70,10 @@ public final class Core implements AutoCloseable {
             Path home = routines.toAbsolutePath().getParent();
             Path settings = home.resolve("core.properties");
             if (Files.exists(settings)) try (var reader = Files.newBufferedReader(settings, StandardCharsets.UTF_8)) { configuration.load(reader); }
-            retainCompleted = Boolean.parseBoolean(configuration.getProperty("runs.retainCompleted", "false"));
             Path storage = Path.of(configuration.getProperty("runs.directory", home.resolve("runs").toString()));
             if (!storage.isAbsolute()) storage = home.resolve(storage);
             store = new RunStore(storage);
             List<Run> savedRuns = store.load();
-            if ("false".equalsIgnoreCase(configuration.getProperty("runs.retainCompleted"))) {
-                Map<UUID, Run> byId = new HashMap<>();
-                savedRuns.forEach(run -> byId.put(run.id(), run));
-                Set<UUID> unfinishedRoots = new HashSet<>();
-                for (Run run : savedRuns) {
-                    Run root = run;
-                    while (root.parentId() != null && byId.containsKey(root.parentId())) root = byId.get(root.parentId());
-                    if (run.state().equals("running") || run.state().equals("interrupted")) unfinishedRoots.add(root.id());
-                }
-                Set<UUID> discarded = new HashSet<>();
-                for (Run run : savedRuns) {
-                    Run root = run;
-                    while (root.parentId() != null && byId.containsKey(root.parentId())) root = byId.get(root.parentId());
-                    if (!unfinishedRoots.contains(root.id()) && (root.state().equals("completed") || root.state().equals("failed"))) discarded.add(run.id());
-                }
-                for (UUID id : discarded) store.delete(id);
-                savedRuns = savedRuns.stream().filter(run -> !discarded.contains(run.id())).toList();
-            }
             for (Run saved : savedRuns) {
                 Run restored = saved.state().equals("running") ? withState(saved, "interrupted", null, false, saved.failure()) : saved;
                 Entry entry = new Entry(restored);
@@ -245,17 +228,9 @@ public final class Core implements AutoCloseable {
             int order = parent == null ? 0 : parent.nextOrder++;
             entry = parent != null && parent.recovering ? findChild(parentId, order) : null;
             if (entry == null) {
-                if (parent != null && parent.recovering) {
-                    boolean laterChild = executions.values().stream().map(e -> e.run)
-                            .anyMatch(r -> parentId.equals(r.parentId()) && r.invocationOrder() > order);
-                    if (laterChild) throw new IllegalStateException("Missing retained constituent " + order + " of " + parentId);
-                }
-                String configured = configuration.getProperty("operation." + operation.getClass().getName() + ".resumable");
-                boolean resumable = parent == null ? (configured == null ? operation.resumable : Boolean.parseBoolean(configured))
-                        : executions.get(parentId).run.resumable();
                 UUID id = UUID.randomUUID();
                 entry = new Entry(new Run(id, operation.getClass().getName(), input, true, "running", null, false,
-                        null, parentId, order, resumable));
+                        null, parentId, order));
                 executions.put(id, entry);
             } else {
                 recovering = true;
@@ -263,10 +238,6 @@ public final class Core implements AutoCloseable {
         }
         if (recovering) {
             Run previous = entry.run;
-            if (!previous.operationClass().equals(operation.getClass().getName()) || !previous.inputAvailable()
-                    || !store.matches(previous.input(), input)) {
-                throw new IllegalStateException("Retained constituent does not match invocation " + previous.invocationOrder() + " of " + previous.parentId());
-            }
             if (previous.state().equals("interrupted")) schedule(entry, operation, input, true);
         } else {
             schedule(entry, operation, input, false);
@@ -280,38 +251,22 @@ public final class Core implements AutoCloseable {
     }
 
     private <I, O> void schedule(Entry entry, Operation<I, O> operation, I input, boolean recovering) {
-        synchronized (entry) { entry.run = withState(entry.run, "running", null, false, null); }
+        synchronized (entry) {
+            entry.operation = operation;
+            entry.run = withState(entry.run, "running", null, false, null);
+        }
+        saveLater(entry, entry.run);
         executor.submit(() -> {
             CONTEXT.set(new Context(this, entry.run.id(), recovering));
             try {
-                if (entry.run.resumable()) {
-                    synchronized (entry) {
-                        if (stopping) return;
-                        Run running = withState(entry.run, "running", null, false, null);
-                        RunStore.Value recordedInput = persist(running);
-                        if (recordedInput.available()) {
-                            running = new Run(running.id(), running.operationClass(), recordedInput.value(), true,
-                                    running.state(), null, false, null, running.parentId(), running.invocationOrder(), running.resumable());
-                        }
-                        entry.run = running;
-                    }
-                }
                 if (stopping) return;
                 O result = operation.execute(input);
-                Context context = CONTEXT.get();
                 synchronized (entry) {
-                    if (context.recovering && executions.values().stream().map(e -> e.run)
-                            .anyMatch(child -> context.id.equals(child.parentId()) && child.invocationOrder() >= context.nextOrder)) {
-                        throw new IllegalStateException("Retained constituent invocation was not repeated by " + context.id);
-                    }
                     if (stopping) return;
                     Run completed = withState(entry.run, "completed", result, true, null);
-                    if (completed.resumable()) persist(completed);
-                    else if (retainCompleted) {
-                        try { persist(retained(completed)); }
-                        catch (RuntimeException ex) { java.util.logging.Logger.getLogger(Core.class.getName()).log(java.util.logging.Level.WARNING, "Could not retain Run result", ex); }
-                    }
                     entry.run = completed;
+                    saveLater(entry, completed);
+                    entry.operation = null;
                     entry.future.complete(result);
                 }
             } catch (Throwable failure) {
@@ -320,47 +275,58 @@ public final class Core implements AutoCloseable {
                     var details = new java.io.StringWriter();
                     failure.printStackTrace(new java.io.PrintWriter(details));
                     Run failed = withState(entry.run, "failed", null, false, details.toString());
-                    if (failed.resumable() || retainCompleted) {
-                        try { persist(retained(failed)); } catch (Throwable storageFailure) {
-                            if (storageFailure != failure) failure.addSuppressed(storageFailure);
-                        }
-                    }
                     entry.run = failed;
+                    saveLater(entry, failed);
+                    entry.operation = null;
                     entry.future.completeExceptionally(failure);
                 }
             } finally { CONTEXT.remove(); }
         });
     }
+
+    /** Keep each Run's writes ordered while the Operation continues independently. */
+    private void saveLater(Entry entry, Run run) {
+        Run saved = retained(run);
+        synchronized (entry) {
+            CompletableFuture<Void> previous = entry.stored;
+            entry.stored = CompletableFuture.runAsync(() -> {
+                try { previous.join(); } catch (CompletionException ignored) { }
+                try { store.save(saved); }
+                catch (IOException | RuntimeException ex) {
+                    java.util.logging.Logger.getLogger(Core.class.getName()).log(java.util.logging.Level.WARNING, "Could not retain Run information", ex);
+                }
+            }, storage);
+        }
+    }
     private void resumeUnfinished() {
         for (Entry entry : List.copyOf(executions.values())) {
             Run run = entry.run;
-            if (run.parentId() != null || !run.resumable() || !run.state().equals("interrupted")) continue;
-            if (!run.inputAvailable()) continue;
+            if (run.parentId() != null || !run.state().equals("interrupted") || !run.inputAvailable()) continue;
             try {
-                Class<?> type = Class.forName(run.operationClass(), true, Thread.currentThread().getContextClassLoader());
-                var constructor = type.getDeclaredConstructor();
-                if (!constructor.trySetAccessible()) continue;
-                @SuppressWarnings("unchecked") Operation<Object, Object> operation = (Operation<Object, Object>) constructor.newInstance();
-                schedule(entry, operation, run.input(), true);
+                @SuppressWarnings("unchecked") Operation<Object, Object> operation = (Operation<Object, Object>) createOperation(run.operationClass());
+                if (operation.resumable) schedule(entry, operation, run.input(), true);
             } catch (ReflectiveOperationException | ClassCastException ignored) {
-                // The Run remains visibly interrupted if its Operation cannot be recreated.
+                // The Run remains interrupted if the Operation cannot be constructed.
             }
         }
     }
-
     private static Run withState(Run run, String state, Object result, boolean available, String failure) {
         return new Run(run.id(), run.operationClass(), run.input(), run.inputAvailable(), state, result, available,
-                failure, run.parentId(), run.invocationOrder(), run.resumable());
+                failure, run.parentId(), run.invocationOrder());
     }
-    /** Optional history saves a completed result, without copying an ordinary Run input. */
-    private static Run retained(Run run) {
-        if (run.resumable()) return run;
-        return new Run(run.id(), run.operationClass(), null, false, run.state(), run.result(), run.resultAvailable(),
-                run.failure(), run.parentId(), run.invocationOrder(), false);
+    /** Retain information needed by a continuing Operation and its constituents. */
+    private Run retained(Run run) {
+        Entry current = executions.get(run.id());
+        while (current != null) {
+            Operation<?, ?> operation = current.operation;
+            if (operation != null && operation.resumable) return run;
+            UUID parentId = current.run.parentId();
+            current = parentId == null ? null : executions.get(parentId);
+        }
+        return new Run(run.id(), run.operationClass(), null, false, run.state(),
+                null, false, run.failure(), run.parentId(), run.invocationOrder());
     }
-    private RunStore.Value persist(Run run) {
-        try { return store.save(run); } catch (IOException ex) { throw new java.io.UncheckedIOException(ex); }
-    }
+
     public List<UUID> getRunIds() { return List.copyOf(executions.keySet()); }
     public Run getRun(UUID id) {
         Entry entry = executions.get(id);
@@ -373,11 +339,6 @@ public final class Core implements AutoCloseable {
         return executions.get(id).future.join();
     }
 
-    /** Compatibility with earlier local callers; new code uses Run IDs and getResult. */
-    public <I, O> UUID execute(Operation<I, O> operation, I input) { return run(operation, input); }
-    public CompletableFuture<?> execution(UUID id) { getRun(id); return executions.get(id).future; }
-    public String operation(UUID id) { return getRun(id).operationClass(); }
-    public Set<UUID> executions() { return Set.copyOf(executions.keySet()); }
     /** Register a local delivery function and replay questions still awaiting responses. */
     public synchronized void addInteractionListener(Consumer<Event> listener) {
         listeners.add(listener);
@@ -417,5 +378,6 @@ public final class Core implements AutoCloseable {
         CURRENT.compareAndSet(this, null);
         Toolkit.clearInteraction(interaction);
         executor.shutdownNow();
+        storage.close();
     }
 }
