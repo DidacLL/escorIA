@@ -56,8 +56,13 @@ public class CoreIntegrationTest {
         try {
             awaitCore(client, process);
             List<?> operations = (List<?>) request(client, "operations", null, null).value();
-            assertTrue(operations.stream().map(Object::toString).anyMatch(s -> s.contains(FooOperation.class.getName())));
+            assertTrue(operations.stream().map(Object::toString).anyMatch(s -> s.contains(FooOperation.class.getName()) && s.contains("greeting")));
+            assertTrue(String.valueOf(request(client, "documentation", "org.escoria.toolkit.Toolkit", null).value()).contains("requestText"));
             assertTrue(operations.stream().map(Object::toString).anyMatch(s -> s.contains(ArgsOnly.class.getName())));
+            Path localFile = home.resolve("client-referenced.txt");
+            java.nio.file.Files.writeString(localFile, "read directly in Core");
+            String localId = (String) request(client, "execute", ReadLocalFileOperation.class.getName(), localFile).value();
+            assertEquals("read directly in Core", awaitExecution(client, localId).get("result"));
 
             Routine broken = new Routine("example.Saved", "String", "String", List.of(), "return ;");
             request(client, "saveRoutine", null, broken);
@@ -339,7 +344,7 @@ public class CoreIntegrationTest {
         }
         try (Core core = new Core(classes, routines)) {
             assertFalse(core.getRun(unavailable).resultAvailable());
-            assertFalse(core.getRun(lossy).resultAvailable());
+            assertEquals("different", ((LossyValue) core.getResult(lossy)).hidden);
             assertEquals("ordinary DTO", ((PlainValue) core.getResult(plain)).text);
             assertThrows(java.util.concurrent.CompletionException.class, () -> core.getResult(unavailable));
             assertEquals("Hello Ada", core.getResult(completed));
@@ -470,6 +475,170 @@ public class CoreIntegrationTest {
             assertEquals("failed", run.get("state"));
             assertTrue(String.valueOf(run.get("failure")).contains("was not repeated"));
         } finally { stop(process); }
+    }
+    public static final class ImmutableListOperation extends Operation<String, List<String>> {
+        @Override public List<String> execute(String input) { return List.of(input, "b"); }
+    }
+    public static final class MutableInput {
+        public java.util.ArrayList<String> values = new java.util.ArrayList<>();
+    }
+    public static final class MutateOperation extends Operation<MutableInput, String> {
+        @Override public String execute(MutableInput input) { input.values.add("after"); return "done"; }
+    }
+    public static final class GetterInput {
+        public int counter;
+        public int getNext() { return ++counter; }
+    }
+    public static final class GetterOperation extends Operation<GetterInput, Integer> {
+        @Override public Integer execute(GetterInput input) { return input.counter; }
+    }
+    public static final class SlowInput implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        static final java.util.concurrent.CountDownLatch STARTED = new java.util.concurrent.CountDownLatch(1);
+        static final java.util.concurrent.CountDownLatch RELEASE = new java.util.concurrent.CountDownLatch(1);
+        private final String value;
+        public SlowInput(String value) { this.value = value; }
+        private void writeObject(java.io.ObjectOutputStream out) throws IOException {
+            STARTED.countDown();
+            try { RELEASE.await(); } catch (InterruptedException ex) { Thread.currentThread().interrupt(); throw new IOException(ex); }
+            out.defaultWriteObject();
+        }
+    }
+    public static final class SlowOperation extends Operation<SlowInput, String> {
+        @Override public String execute(SlowInput input) { return input.value; }
+    }
+
+    @Test void storageDoesNotBlockOtherRunsOrOwnerInteraction() throws Exception {
+        try (Core core = new Core(home.resolve("target/classes"), home.resolve("routines"))) {
+            try {
+                java.util.UUID slow = org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(Duration.ofSeconds(2),
+                        () -> core.run(new SlowOperation(), new SlowInput("slow")));
+                assertTrue(SlowInput.STARTED.await(10, TimeUnit.SECONDS));
+                java.util.UUID fast = core.run(new FooOperation(), "Ada");
+                assertEquals("Hello Ada", core.execution(fast).get(5, TimeUnit.SECONDS));
+                var pending = core.requestInteraction("text", "question");
+                var event = core.pendingInteractions().getFirst();
+                core.reply(event.id(), "answer");
+                assertEquals("answer", pending.get(5, TimeUnit.SECONDS));
+                SlowInput.RELEASE.countDown();
+                assertEquals("slow", core.execution(slow).get(5, TimeUnit.SECONDS));
+            } finally { SlowInput.RELEASE.countDown(); }
+        }
+    }
+
+    @Test void inputRecordingDoesNotInvokeGettersOrLoseOriginalMutableInput() throws Exception {
+        Path classes = home.resolve("target/classes"), routines = home.resolve("routines");
+        java.util.UUID id;
+        try (Core core = new Core(classes, routines)) {
+            assertEquals(0, core.getResult(core.run(new GetterOperation(), new GetterInput())));
+            MutableInput input = new MutableInput();
+            input.values.add("before");
+            id = core.run(new MutateOperation(), input);
+            assertEquals("done", core.getResult(id));
+            assertEquals(List.of("before", "after"), input.values);
+            assertEquals(List.of("before"), ((MutableInput) core.getRun(id).input()).values);
+        }
+        try (Core core = new Core(classes, routines)) {
+            assertEquals(List.of("before"), ((MutableInput) core.getRun(id).input()).values);
+        }
+    }
+
+    @Test void immutableCollectionResultRemainsAvailableAfterRestart() throws Exception {
+        Path classes = home.resolve("target/classes"), routines = home.resolve("routines");
+        java.util.UUID id;
+        try (Core core = new Core(classes, routines)) {
+            id = core.run(new ImmutableListOperation(), "a");
+            assertEquals(List.of("a", "b"), core.getResult(id));
+        }
+        try (Core core = new Core(classes, routines)) {
+            assertEquals(List.of("a", "b"), core.getResult(id));
+        }
+    }
+    public static final class CyclicInput implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        public CyclicInput next = this;
+    }
+    public static final class CyclicOperation extends Operation<CyclicInput, Boolean> {
+        @Override public Boolean execute(CyclicInput input) { return input.next == input; }
+    }
+
+    @Test void cyclicInputDoesNotPreventTheOperationFromRunning() throws Exception {
+        try (Core core = new Core(home.resolve("target/classes"), home.resolve("routines"))) {
+            var id = core.run(new CyclicOperation(), new CyclicInput());
+            assertEquals(true, core.execution(id).get(10, TimeUnit.SECONDS));
+        }
+    }
+    public record NestedValue(PlainValue value) {}
+    public static final class NestedOperation extends Operation<String, NestedValue> {
+        @Override public NestedValue execute(String input) { return new NestedValue(new PlainValue(input)); }
+    }
+
+    @Test void nestedRecordResultRemainsAvailable() throws Exception {
+        Path classes = home.resolve("target/classes"), routines = home.resolve("routines");
+        java.util.UUID nested;
+        try (Core core = new Core(classes, routines)) {
+            nested = core.run(new NestedOperation(), "value");
+            assertEquals("value", ((NestedValue) core.getResult(nested)).value().text);
+        }
+        try (Core core = new Core(classes, routines)) {
+            assertEquals("value", ((NestedValue) core.getResult(nested)).value().text);
+        }
+    }
+    public static final class FileReferenceOperation extends Operation<Path, Path> {
+        @Override public Path execute(Path input) { return input; }
+    }
+    public static final class ReadLocalFileOperation extends Operation<Path, String> {
+        @Override public String execute(Path input) {
+            try { return java.nio.file.Files.readString(input); }
+            catch (IOException ex) { throw new java.io.UncheckedIOException(ex); }
+        }
+    }
+
+    @Test void localFileReferenceRemainsAReferenceAcrossRestart() throws Exception {
+        Path classes = home.resolve("target/classes"), routines = home.resolve("routines");
+        Path localFile = home.resolve("local-resource.txt");
+        java.nio.file.Files.writeString(localFile, "local content owned by the Core environment");
+        java.util.UUID id;
+        try (Core core = new Core(classes, routines)) {
+            id = core.run(new FileReferenceOperation(), localFile);
+            assertEquals(localFile, core.getResult(id));
+            String record = java.nio.file.Files.readString(home.resolve("runs").resolve(id + ".properties"));
+            assertFalse(record.contains("local content owned by the Core environment"));
+        }
+        try (Core core = new Core(classes, routines)) {
+            assertEquals(localFile, core.getResult(id));
+            assertEquals("local content owned by the Core environment", core.getResult(core.run(new ReadLocalFileOperation(), localFile)));
+        }
+    }
+    public static final class PathRoutine extends Operation<Path, Path> {
+        public PathRoutine() { resumable = true; }
+        @Override public Path execute(Path input) {
+            Core core = Core.current();
+            Path result = (Path) core.getResult(core.run(new FileReferenceOperation(), input));
+            Toolkit.requestText("continue?").join();
+            return result;
+        }
+    }
+
+    @Test void localFileReferenceMatchesDuringContinuation() throws Exception {
+        Path classes = home.resolve("target/classes"), routines = home.resolve("routines");
+        Path localFile = home.resolve("local-resource.txt");
+        java.nio.file.Files.writeString(localFile, "local resource");
+        java.util.UUID id;
+        try (Core first = new Core(classes, routines)) {
+            id = first.run(new PathRoutine(), localFile);
+            long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+            while (first.pendingInteractions().isEmpty() && System.nanoTime() < deadline) Thread.sleep(25);
+            assertFalse(first.pendingInteractions().isEmpty());
+        }
+        try (Core second = new Core(classes, routines)) {
+            var questions = new LinkedBlockingQueue<Event>();
+            second.addInteractionListener(questions::add);
+            Event question = questions.poll(10, TimeUnit.SECONDS);
+            assertNotNull(question);
+            second.reply(question.id(), "yes");
+            assertEquals(localFile, second.getResult(id));
+        }
     }
     private Process startCore(int port) throws IOException {
         String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));

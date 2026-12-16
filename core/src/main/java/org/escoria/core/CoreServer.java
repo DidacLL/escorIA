@@ -58,6 +58,7 @@ public final class CoreServer implements AutoCloseable {
     private Object handle(Request request) throws ReflectiveOperationException, IOException {
         return switch (request.action()) {
             case "operations" -> core.operations();
+            case "documentation" -> core.documentation(request.operation());
             case "execute" -> {
                 var type = core.operationClass(request.operation());
                 JavaType contract = json.getTypeFactory().constructType(type).findSuperType(Operation.class);

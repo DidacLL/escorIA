@@ -14,14 +14,18 @@ import java.util.UUID;
 /** Stores independent Run records in the owner's application data directory. */
 final class RunStore {
     private final Path directory;
-    private final ObjectMapper values = new ObjectMapper().registerModule(new JavaTimeModule());
+    private final ObjectMapper values = new ObjectMapper().registerModule(new JavaTimeModule())
+            .setVisibility(com.fasterxml.jackson.annotation.PropertyAccessor.GETTER, com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE)
+            .setVisibility(com.fasterxml.jackson.annotation.PropertyAccessor.IS_GETTER, com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE)
+            .setVisibility(com.fasterxml.jackson.annotation.PropertyAccessor.FIELD, com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.ANY)
+            .disable(com.fasterxml.jackson.databind.MapperFeature.USE_ANNOTATIONS);
 
     RunStore(Path directory) throws IOException {
         this.directory = directory;
         Files.createDirectories(directory);
     }
 
-    synchronized void save(Run run) throws IOException {
+    Value save(Run run) throws IOException {
         Properties data = new Properties();
         data.setProperty("id", run.id().toString());
         data.setProperty("operation", run.operationClass());
@@ -30,7 +34,16 @@ final class RunStore {
         data.setProperty("order", Integer.toString(run.invocationOrder()));
         data.setProperty("resumable", Boolean.toString(run.resumable()));
         if (run.failure() != null) data.setProperty("failure", run.failure());
-        writeValue(data, "input", run.input(), run.inputAvailable());
+        Value input = new Value(run.inputAvailable(), run.input());
+        Path existingFile = file(run.id());
+        if (Files.exists(existingFile)) {
+            Properties existing = new Properties();
+            try (var reader = Files.newBufferedReader(existingFile, StandardCharsets.UTF_8)) { existing.load(reader); }
+            for (String key : existing.stringPropertyNames())
+                if (key.startsWith("input.")) data.setProperty(key, existing.getProperty(key));
+        } else {
+            input = writeValue(data, "input", run.input(), run.inputAvailable());
+        }
         writeValue(data, "result", run.result(), run.resultAvailable());
         Path temporary = Files.createTempFile(directory, "run-", ".tmp");
         try {
@@ -38,6 +51,7 @@ final class RunStore {
             try { Files.move(temporary, file(run.id()), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
             catch (AtomicMoveNotSupportedException ex) { Files.move(temporary, file(run.id()), StandardCopyOption.REPLACE_EXISTING); }
         } finally { Files.deleteIfExists(temporary); }
+        return input;
     }
 
     synchronized List<Run> load() throws IOException {
@@ -61,66 +75,88 @@ final class RunStore {
 
     private Path file(UUID id) { return directory.resolve(id + ".properties"); }
 
-    private void writeValue(Properties data, String name, Object value, boolean available) {
-        if (!available) return;
-        if (value == null) { data.setProperty(name + ".type", "null"); return; }
+    private Value writeValue(Properties data, String name, Object value, boolean available) {
+        if (!available) return new Value(false, null);
+        if (value == null) {
+            data.setProperty(name + ".type", "null");
+            return new Value(true, null);
+        }
+        if (value instanceof Path path) {
+            data.setProperty(name + ".type", "path");
+            data.setProperty(name + ".value", path.toString());
+            return new Value(true, path);
+        }
         try {
             String encoded = values.writeValueAsString(value);
-            // Do not claim a retained value unless this runtime can reconstruct it.
+            if (value instanceof String || value instanceof Boolean || value instanceof Character
+                    || value instanceof Byte || value instanceof Short || value instanceof Integer || value instanceof Long) {
+                data.setProperty(name + ".type", value.getClass().getName());
+                data.setProperty(name + ".value", encoded);
+                return new Value(true, value);
+            }
             Object decoded = values.readValue(encoded, value.getClass());
-            if (!sameValue(value, decoded)) return;
-            data.setProperty(name + ".type", value.getClass().getName());
-            data.setProperty(name + ".value", encoded);
+            if (matches(value, decoded, encoded)) {
+                data.setProperty(name + ".type", value.getClass().getName());
+                data.setProperty(name + ".value", encoded);
+                return new Value(true, decoded);
+            }
+        } catch (Exception ignored) { /* Try Java's built-in serialization where supported. */ }
+        try {
+            var bytes = new java.io.ByteArrayOutputStream();
+            try (var out = new java.io.ObjectOutputStream(bytes)) { out.writeObject(value); }
+            byte[] encoded = bytes.toByteArray();
+            Object decoded = readSerialized(encoded);
+            if (matches(value, decoded)) {
+                data.setProperty(name + ".type", value.getClass().getName());
+                data.setProperty(name + ".format", "java");
+                data.setProperty(name + ".value", java.util.Base64.getEncoder().encodeToString(encoded));
+                return new Value(true, decoded);
+            }
         } catch (Exception ignored) { /* The original value remains usable during this process. */ }
+        return new Value(false, null);
     }
-
-    boolean matches(Object retained, Object supplied) {
-        try { return sameValue(retained, supplied); }
-        catch (ReflectiveOperationException ex) { return false; }
+    private static Object readSerialized(byte[] bytes) throws IOException, ClassNotFoundException {
+        try (var input = new java.io.ObjectInputStream(new java.io.ByteArrayInputStream(bytes)) {
+            @Override protected Class<?> resolveClass(java.io.ObjectStreamClass description) throws IOException, ClassNotFoundException {
+                try { return Class.forName(description.getName(), false, Thread.currentThread().getContextClassLoader()); }
+                catch (ClassNotFoundException ex) { return super.resolveClass(description); }
+            }
+        }) { return input.readObject(); }
     }
+    boolean matches(Object left, Object right) { return matches(left, right, null); }
 
-    /** Check Java values without requiring DTO authors to implement equals. */
-    private static boolean sameValue(Object left, Object right) throws ReflectiveOperationException {
+    private boolean matches(Object left, Object right, String encoded) {
         if (left == null || right == null) return left == right;
-        Class<?> type = left.getClass();
-        if (type != right.getClass()) return false;
-        if (type.isArray()) {
-            int length = java.lang.reflect.Array.getLength(left);
-            if (length != java.lang.reflect.Array.getLength(right)) return false;
-            for (int i = 0; i < length; i++)
-                if (!sameValue(java.lang.reflect.Array.get(left, i), java.lang.reflect.Array.get(right, i))) return false;
-            return true;
-        }
-        if (left instanceof List<?> first && right instanceof List<?> second) {
-            if (first.size() != second.size()) return false;
-            for (int i = 0; i < first.size(); i++) if (!sameValue(first.get(i), second.get(i))) return false;
-            return true;
-        }
-        if (left instanceof java.util.Map<?, ?> first && right instanceof java.util.Map<?, ?> second) {
-            if (!first.keySet().equals(second.keySet())) return false;
-            for (Object key : first.keySet()) if (!sameValue(first.get(key), second.get(key))) return false;
-            return true;
-        }
-        if (type.getName().startsWith("java.")) return left.equals(right);
-        boolean hasFields = false;
-        for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
-            for (var field : current.getDeclaredFields()) {
+        if (left instanceof Path && right instanceof Path) return left.equals(right);
+        if (left.getClass() != right.getClass()) return false;
+        if (left.getClass().isArray() || left instanceof java.util.Collection<?> || left instanceof java.util.Map<?, ?>
+                || left.getClass().getName().startsWith("java.")) return java.util.Objects.deepEquals(left, right);
+        // An untyped field does not say which Java type to restore.
+        for (Class<?> type = left.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            for (var field : type.getDeclaredFields()) {
                 if (java.lang.reflect.Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) continue;
-                hasFields = true;
-                if (!field.trySetAccessible() || !sameValue(field.get(left), field.get(right))) return false;
+                if (field.getType() == Object.class) return false;
+                if ((java.util.Collection.class.isAssignableFrom(field.getType()) || java.util.Map.class.isAssignableFrom(field.getType()))
+                        && field.getGenericType() instanceof Class<?>) return false;
             }
         }
-        return hasFields || left.equals(right);
+        try {
+            var original = encoded == null ? values.valueToTree(left) : values.readTree(encoded);
+            return original.equals(values.valueToTree(right));
+        } catch (IOException | IllegalArgumentException ex) { return false; }
     }
     private Value readValue(Properties data, String name) {
         String type = data.getProperty(name + ".type");
         if (type == null) return new Value(false, null);
         if (type.equals("null")) return new Value(true, null);
+        if (type.equals("path")) return new Value(true, Path.of(data.getProperty(name + ".value")));
         try {
+            if ("java".equals(data.getProperty(name + ".format")))
+                return new Value(true, readSerialized(java.util.Base64.getDecoder().decode(data.getProperty(name + ".value"))));
             Class<?> clazz = Class.forName(type, true, Thread.currentThread().getContextClassLoader());
             return new Value(true, values.readValue(data.getProperty(name + ".value"), clazz));
         } catch (Exception ignored) { return new Value(false, null); }
     }
 
-    private record Value(boolean available, Object value) {}
+    record Value(boolean available, Object value) {}
 }
