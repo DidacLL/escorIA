@@ -44,7 +44,7 @@ The owner can consult an Operation's documentation, select an implementation dir
 
 ### Activity
 
-Activity is a log console extended with Run information. The owner can observe running and unfinished work and consult recorded execution information.
+Activity is a log console extended with Run information. The owner can observe running and unfinished work and consult recorded execution information, including inputs, available outputs, execution states, times and exceptions.
 
 ### Configuration
 
@@ -52,7 +52,7 @@ The owner can consult and modify application configuration, Operation parameters
 
 The owner can create, open, modify and save Routines through a Java code editor. A simple form supplies the necessary class information, with ordinary selection controls for available options such as families and free text where appropriate. The owner writes only the execution method body, freely in ordinary Java within its scope. The editor provides access to the available Operations, family contracts and Developer Toolkit documentation.
 
-Editable source is saved, and the Core generates and compiles the surrounding class. Successfully compiled modifications take effect when the Core restarts. Saved source remains editable if compilation fails, and the owner can consult compiler diagnostics.
+The owner can save the editable source, and the Core generates and compiles the surrounding class. Successfully compiled modifications take effect when the Core restarts. Saved source remains editable if compilation fails, and the owner can consult compiler diagnostics.
 
 ### Playground
 

@@ -10,7 +10,7 @@ abstract class Operation<I, O> {
 }
 ```
 
-An Operation is implemented by extending `Operation` and defining `execute`. Inputs and outputs are mostly ordinary Java types or groups of them. Calls within the Core use ordinary Java values. Existing local resources can be accessed directly, using paths where appropriate. Functionality can use specialized representations when needed.
+An Operation is implemented by extending `Operation` and defining `execute`. Inputs and outputs are mostly ordinary Java types or groups of them, including collections and records. Within the Core the supplied values are passed as ordinary Java arguments. Existing local resources can be accessed directly, using paths where appropriate. Functionality can use specialized representations when needed.
 
 An Operation can produce intermediate outputs while it executes; its final output is the value returned by `execute`. Its code can also perform actions and create or modify files and other information independently of its outputs.
 
@@ -111,7 +111,7 @@ classDiagram
     }
 ```
 
-The Core discovers available Operation classes at startup, including compiled Routines, without registration or constructing their instances. It provides their names, input and output types, family interfaces and available documentation to consumers. This information comes from the Java classes and their documentation. Instances are obtained through ordinary Java as needed.
+The Core discovers available Operation classes at startup, including compiled Routines, without registration or constructing their instances. It provides their names, input and output types and structures, family interfaces and available documentation to consumers. This information comes from the Java classes and their documentation. Instances are obtained through ordinary Java as needed.
 
 ### Runs and execution
 
@@ -187,7 +187,7 @@ classDiagram
 
 `CoreClient` and `LocalProtocol` belong to `local-protocol`. `CoreServer` belongs to `core`.
 
-Java DTOs carry the information needed across the local TCP/JSON boundary. Calls within the Core use ordinary Java values. Frontends supply owner input and references to selected local resources; each process can access those resources directly. The Core provides the requested Run information and available outputs. A list of Runs only needs the information displayed in the list.
+Java DTOs carry the information needed across the local TCP/JSON boundary. Calls within the Core use ordinary Java values. Frontends supply owner input and references to selected local resources; each process can access those resources directly. The Core converts frontend inputs using the Operation's declared Java types and represents outputs when requested. A list of Runs only needs the information displayed in the list.
 
 CoreServer exposes a common execution endpoint: a request identifies the Operation and supplies its input. The Core uses the same invocation capability as Java callers and returns the Run ID. The endpoint is independent of the requesting application or means of invocation. The connection also provides Operation discovery, Run enumeration and inspection, output access, owner interaction, application data access and Routine authoring. Socket handling and frontend requests remain independent of ongoing computation.
 
@@ -206,17 +206,17 @@ The Dashboard is an interface to the Core. It obtains application data and Run i
 
 ### Direct execution
 
-The Dashboard starts an Operation through the Core and uses the returned Run ID to obtain its state and available outputs, including during execution. Ordinary input controls and output views can be used across functionality, with specialized presentations where useful. Home, Activity and Playground can share appropriate controls. The Dashboard also allows the owner to answer questions from executing functionality.
+The Dashboard starts an Operation through the Core and uses the returned Run ID to obtain its state and available outputs, including during execution. Generic input controls and output views represent the actual Java types and structures without needing to know the Operation's functional meaning. Specialized controls and presentations can be developed where useful. Home, Activity and Playground can share appropriate controls. The Dashboard also allows the owner to answer questions from executing functionality.
 
 ### Activity
 
-Activity is a log console extended with Run information obtained through the Core. The owner can observe running and unfinished work and consult recorded execution information, obtaining inputs and outputs when needed.
+Activity is a log console extended with Run information obtained through the Core. The owner can observe running and unfinished work and consult recorded execution information, including execution states, times and exceptions, obtaining inputs and outputs when needed.
 
 ### Routine editor
 
 The owner creates a Routine through an ordinary form for the necessary class information, using text fields for information such as its class name and selection controls for available options such as families. The form also supplies the input and output types for the class. The owner writes only the execution method body, using ordinary Java freely within its scope and with the owner's existing OS permissions. The editor provides access to available Operations, family contracts and Developer Toolkit documentation.
 
-The declaration information and body are saved as editable source. The Core generates the surrounding Operation class and compiles it on request. Successfully compiled classes become available at the next Core start. Saved source remains editable after compilation failure, and the Dashboard presents compiler diagnostics.
+The owner can save the declaration information and body as editable source. The Core generates the surrounding Operation class and compiles it on request. Successfully compiled classes become available at the next Core start. Saved source remains editable after compilation failure, and the Dashboard presents compiler diagnostics.
 
 ### Playground
 
@@ -244,7 +244,7 @@ Different executions can use information retained by previous executions.
 
 Configuration belongs to the functionality that uses it. Configuration, parameters, defaults and prompts can be stored in editable files where appropriate. Values supplied for an individual execution are its input.
 
-Application data is obtained through the Core. The Dashboard and other application components can also access ordinary local files directly. The Dashboard provides editing and presentation appropriate to the information.
+Application data is obtained through the Core. The Dashboard and other application components can also access ordinary local files directly. The Dashboard can provide generic editing and functionality-specific presentation where useful.
 
 ## Distribution
 
