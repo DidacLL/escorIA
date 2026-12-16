@@ -6,7 +6,7 @@ An Operation is an object with an execution method that receives an input and re
 
 A Routine is an Operation composed of other Operations. As an Operation, a Routine can also be used within other Routines.
 
-Operation families are interfaces that allow different implementations of the same functionality to coexist and be used interchangeably under the same functional contract.
+An Operation family is an interface for a common functionality. Its alternative implementations are distinct Operation classes that can be used interchangeably under the same functional contract.
 
 Families can offer different strategies for selecting their implementations. The owner can choose a particular implementation directly or use a selection strategy when composing functionality.
 

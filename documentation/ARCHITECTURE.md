@@ -15,7 +15,7 @@ An Operation is implemented by extending `Operation` and defining `execute`. Inp
 
 A Routine is an Operation composed of other Operations, including Routines. Its execution method uses ordinary Java control flow and runs its constituent Operations through the Core.
 
-Operation families are Java interfaces. Their implementations share the types and functional meaning of the family contract and can use different computational techniques. An Operation may implement a family.
+An Operation family is a Java interface defining a common functional contract. Each alternative implementation is a distinct Operation class implementing that interface. These classes share the input and output types and functional meaning of the contract, while using different techniques or computational resources. An Operation may implement a family.
 
 ```mermaid
 classDiagram
@@ -53,7 +53,7 @@ Selection methods belong to the families. They use criteria appropriate to their
 
 ### Extension and composition
 
-Code can construct Operations through ordinary Java or use existing initialized instances. Developers extend escorIA by implementing Java classes and rebuilding the application, adding construction, configuration or presentation code where needed.
+Code can construct an instance of the selected Operation class through ordinary Java or reuse an initialized instance. For example, an instance can retain a loaded computational resource. Developers extend escorIA by implementing Java classes and rebuilding the application, adding construction, configuration or presentation code where needed.
 
 Java libraries and operating system facilities can be used directly. Expose functionality as an Operation where it has independent callable value.
 
@@ -252,6 +252,6 @@ Information retained by Operations consists of ordinary data and files. The code
 
 Different executions can use information retained by previous executions.
 
-Configuration, parameters, defaults and prompts can be stored in editable files where appropriate.
+Configuration belongs to the functionality that uses it. Configuration, parameters, defaults and prompts can be stored in editable files where appropriate. Values supplied for an individual execution are its input.
 
 The Dashboard and other application components can access this information directly.
