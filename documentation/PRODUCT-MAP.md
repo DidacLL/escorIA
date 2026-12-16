@@ -20,7 +20,7 @@ The owner can start and stop the Core independently of the application's interfa
 
 At startup, it discovers the available Operation classes. Instances are created as needed.
 
-The Core manages each execution of an Operation as a Run, with the same behaviour for independent and constituent work. Inputs and outputs are ordinary Java values. Running an Operation returns a Run ID. The ID provides access to its execution information and results, including after a Core restart while the Run is retained.
+The Core manages each execution of an Operation as a Run, with the same behaviour regardless of its origin. A common execution endpoint allows any local consumer to launch an Operation by identifying it and providing its input. Inputs and outputs are ordinary Java values. Running an Operation returns a Run ID. The ID provides access to its execution information and results, including after a Core restart while the Run is retained.
 
 Independent Runs can proceed concurrently without waiting for recording or unrelated work. Closing an interface does not interrupt them. Operations, including Routines, can be configured to continue across Core restarts. The Core retains the Run IDs, relationships and completed constituent results needed by that work. Routine authors do not need to persist constituent IDs for continuation. Interrupted computations may need to be repeated.
 

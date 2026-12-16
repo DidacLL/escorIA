@@ -117,13 +117,13 @@ classDiagram
     }
 ```
 
-The Core discovers available Operation classes at startup, including compiled Routines. Discovery requires neither registration nor a particular constructor. The Core provides their names, input and output types and structures, family interfaces and available documentation to consumers. This information comes from the Java classes and their documentation. For direct execution requested by a frontend, the Core uses the selected class's accessible no-argument constructor. Java callers can use any ordinary constructor or reuse an initialized instance. Discovery is independent of construction. CoreServer provides communication with frontends.
+The Core discovers available Operation classes at startup, including compiled Routines, without registration. It provides their names, input and output types and structures, family interfaces and available documentation to consumers. This information comes from the Java classes and their documentation. Instances are obtained through ordinary Java as needed.
 
 ### Runs and execution
 
 A Run is one execution of an Operation. It contains its ID, Operation class, input, state, result or failure, parent Run if any, invocation order and execution times. While executing, it holds the supplied Operation instance and its Java thread. The Operation's configuration, including its continuation attribute, belongs to the Operation.
 
-The Core creates and starts Runs, tracks them and retrieves their information. A Run invokes the single `execute(I input)` method on its Operation and makes the outcome available. Each active Run uses an ordinary platform thread started directly by the Core. Independent and constituent executions use the same mechanism. Operations do not register their own results or execute themselves through the Core.
+The Core creates and starts Runs, tracks them and retrieves their information. A Run invokes the single `execute(I input)` method on its Operation and makes the outcome available. Each active Run uses an ordinary platform thread started directly by the Core. All executions use the same mechanism, regardless of their origin. Operations do not register their own results or execute themselves through the Core.
 
 - `run(operation, input)`: create and start a Run with the supplied instance and input, returning its UUID without waiting for computation or storage.
 - `getRunIds()`: enumerate available Run IDs, including those started independently of the frontend.
@@ -205,7 +205,7 @@ classDiagram
 
 `CoreClient` and `LocalProtocol` belong to `local-protocol`. `CoreServer` belongs to `core`.
 
-Java DTOs carry the information needed across the local TCP/JSON boundary. Calls within the Core use ordinary Java values. Frontends supply owner input and references to selected local resources; Core-side functionality can access files, desktop context and other local resources directly. The Core converts frontend inputs using the Operation's declared Java types and represents results when requested. A list of Runs requires only its displayed execution information, not their complete inputs and results. Retrieve complete values when needed, directly from local storage where available. The connection provides Operation discovery, execution, Run enumeration and inspection, result access, pending questions and answers, and Routine compilation. Requests to start work return Run IDs; the same IDs provide access to Runs started by Java code. Socket handling and frontend requests remain independent of ongoing computation.
+Java DTOs carry the information needed across the local TCP/JSON boundary. Calls within the Core use ordinary Java values. Frontends supply owner input and references to selected local resources; Core-side functionality can access files, desktop context and other local resources directly. The Core converts frontend inputs using the Operation's declared Java types and represents results when requested. A list of Runs requires only its displayed execution information, not their complete inputs and results. Retrieve complete values when needed, directly from local storage where available. CoreServer exposes a common execution endpoint: a request identifies the Operation and provides its input; the Core obtains the instance, invokes the same Core.run method used by Java callers and returns the Run ID. The endpoint is independent of the requesting application or means of invocation. The connection also provides Operation discovery, Run enumeration and inspection, result access, pending questions and answers, and Routine compilation. Socket handling and frontend requests remain independent of ongoing computation.
 
 ## Dashboard
 
