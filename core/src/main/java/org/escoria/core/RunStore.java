@@ -22,10 +22,10 @@ final class RunStore {
 
     RunStore(Path directory) throws IOException {
         this.directory = directory;
-        Files.createDirectories(directory);
     }
 
     Value save(Run run) throws IOException {
+        Files.createDirectories(directory);
         Properties data = new Properties();
         data.setProperty("id", run.id().toString());
         data.setProperty("operation", run.operationClass());
@@ -55,6 +55,7 @@ final class RunStore {
     }
 
     synchronized List<Run> load() throws IOException {
+        if (!Files.isDirectory(directory)) return List.of();
         List<Run> runs = new ArrayList<>();
         try (var files = Files.list(directory)) {
             for (Path path : files.filter(p -> p.getFileName().toString().endsWith(".properties")).toList()) {

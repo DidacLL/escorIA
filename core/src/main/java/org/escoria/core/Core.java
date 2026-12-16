@@ -50,6 +50,7 @@ public final class Core implements AutoCloseable {
     private final Map<UUID, Entry> executions = new ConcurrentHashMap<>();
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private final RunStore store;
+    private final boolean retainCompleted;
     private volatile boolean stopping;
     private final Map<String, Event> pending = new LinkedHashMap<>();
     private final Map<String, CompletableFuture<Object>> replies = new LinkedHashMap<>();
@@ -67,11 +68,12 @@ public final class Core implements AutoCloseable {
             Path home = routines.toAbsolutePath().getParent();
             Path settings = home.resolve("core.properties");
             if (Files.exists(settings)) try (var reader = Files.newBufferedReader(settings, StandardCharsets.UTF_8)) { configuration.load(reader); }
+            retainCompleted = Boolean.parseBoolean(configuration.getProperty("runs.retainCompleted", "false"));
             Path storage = Path.of(configuration.getProperty("runs.directory", home.resolve("runs").toString()));
             if (!storage.isAbsolute()) storage = home.resolve(storage);
             store = new RunStore(storage);
             List<Run> savedRuns = store.load();
-            if (!Boolean.parseBoolean(configuration.getProperty("runs.retainCompleted", "true"))) {
+            if ("false".equalsIgnoreCase(configuration.getProperty("runs.retainCompleted"))) {
                 Map<UUID, Run> byId = new HashMap<>();
                 savedRuns.forEach(run -> byId.put(run.id(), run));
                 Set<UUID> unfinishedRoots = new HashSet<>();
@@ -282,15 +284,17 @@ public final class Core implements AutoCloseable {
         executor.submit(() -> {
             CONTEXT.set(new Context(this, entry.run.id(), recovering));
             try {
-                synchronized (entry) {
-                    if (stopping) return;
-                    Run running = withState(entry.run, "running", null, false, null);
-                    RunStore.Value recordedInput = persist(running);
-                    if (recordedInput.available()) {
-                        running = new Run(running.id(), running.operationClass(), recordedInput.value(), true,
-                                running.state(), null, false, null, running.parentId(), running.invocationOrder(), running.resumable());
+                if (entry.run.resumable()) {
+                    synchronized (entry) {
+                        if (stopping) return;
+                        Run running = withState(entry.run, "running", null, false, null);
+                        RunStore.Value recordedInput = persist(running);
+                        if (recordedInput.available()) {
+                            running = new Run(running.id(), running.operationClass(), recordedInput.value(), true,
+                                    running.state(), null, false, null, running.parentId(), running.invocationOrder(), running.resumable());
+                        }
+                        entry.run = running;
                     }
-                    entry.run = running;
                 }
                 if (stopping) return;
                 O result = operation.execute(input);
@@ -302,7 +306,11 @@ public final class Core implements AutoCloseable {
                     }
                     if (stopping) return;
                     Run completed = withState(entry.run, "completed", result, true, null);
-                    persist(completed);
+                    if (completed.resumable()) persist(completed);
+                    else if (retainCompleted) {
+                        try { persist(retained(completed)); }
+                        catch (RuntimeException ex) { java.util.logging.Logger.getLogger(Core.class.getName()).log(java.util.logging.Level.WARNING, "Could not retain Run result", ex); }
+                    }
                     entry.run = completed;
                     entry.future.complete(result);
                 }
@@ -312,8 +320,10 @@ public final class Core implements AutoCloseable {
                     var details = new java.io.StringWriter();
                     failure.printStackTrace(new java.io.PrintWriter(details));
                     Run failed = withState(entry.run, "failed", null, false, details.toString());
-                    try { persist(failed); } catch (Throwable storageFailure) {
-                        if (storageFailure != failure) failure.addSuppressed(storageFailure);
+                    if (failed.resumable() || retainCompleted) {
+                        try { persist(retained(failed)); } catch (Throwable storageFailure) {
+                            if (storageFailure != failure) failure.addSuppressed(storageFailure);
+                        }
                     }
                     entry.run = failed;
                     entry.future.completeExceptionally(failure);
@@ -341,6 +351,12 @@ public final class Core implements AutoCloseable {
     private static Run withState(Run run, String state, Object result, boolean available, String failure) {
         return new Run(run.id(), run.operationClass(), run.input(), run.inputAvailable(), state, result, available,
                 failure, run.parentId(), run.invocationOrder(), run.resumable());
+    }
+    /** Optional history saves a completed result, without copying an ordinary Run input. */
+    private static Run retained(Run run) {
+        if (run.resumable()) return run;
+        return new Run(run.id(), run.operationClass(), null, false, run.state(), run.result(), run.resultAvailable(),
+                run.failure(), run.parentId(), run.invocationOrder(), false);
     }
     private RunStore.Value persist(Run run) {
         try { return store.save(run); } catch (IOException ex) { throw new java.io.UncheckedIOException(ex); }

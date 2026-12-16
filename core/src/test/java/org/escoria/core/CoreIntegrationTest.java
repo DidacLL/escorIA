@@ -193,6 +193,7 @@ public class CoreIntegrationTest {
     }
 
     @Test void resumesRootAndReusesConstituentAfterActualCoreRestart() throws Exception {
+        java.nio.file.Files.writeString(home.resolve("core.properties"), "runs.retainCompleted=true\n");
         int port;
         try (ServerSocket free = new ServerSocket(0)) { port = free.getLocalPort(); }
         CoreClient client = new CoreClient(port);
@@ -246,9 +247,7 @@ public class CoreIntegrationTest {
                 Response nullResult = client.request(new Request("result", null, nullId, null));
                 assertTrue(nullResult.success());
                 assertNull(nullResult.value());
-                Map<?, ?> interrupted = (Map<?, ?>) client.request(new Request("run", null, interruptedId, null)).value();
-                assertEquals("interrupted", interrupted.get("state"));
-                assertFalse(client.request(new Request("result", null, interruptedId, null)).success());
+                assertFalse(client.request(new Request("run", null, interruptedId, null)).success());
                 Response failedResult = client.request(new Request("result", null, failureId, null));
                 assertFalse(failedResult.success());
                 assertTrue(failedResult.error().contains("expected failure"));
@@ -327,6 +326,7 @@ public class CoreIntegrationTest {
     }
 
     @Test void reportsUnavailableRetainedValuesAndHonoursRetentionSetting() throws Exception {
+        java.nio.file.Files.writeString(home.resolve("core.properties"), "runs.retainCompleted=true\n");
         Path classes = home.resolve("target/classes"), routines = home.resolve("routines");
         java.util.UUID unavailable;
         java.util.UUID completed;
@@ -512,7 +512,7 @@ public class CoreIntegrationTest {
         try (Core core = new Core(home.resolve("target/classes"), home.resolve("routines"))) {
             try {
                 java.util.UUID slow = org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(Duration.ofSeconds(2),
-                        () -> core.run(new SlowOperation(), new SlowInput("slow")));
+                        () -> { var operation = new SlowOperation(); operation.resumable = true; return core.run(operation, new SlowInput("slow")); });
                 assertTrue(SlowInput.STARTED.await(10, TimeUnit.SECONDS));
                 java.util.UUID fast = core.run(new FooOperation(), "Ada");
                 assertEquals("Hello Ada", core.execution(fast).get(5, TimeUnit.SECONDS));
@@ -530,10 +530,12 @@ public class CoreIntegrationTest {
         Path classes = home.resolve("target/classes"), routines = home.resolve("routines");
         java.util.UUID id;
         try (Core core = new Core(classes, routines)) {
-            assertEquals(0, core.getResult(core.run(new GetterOperation(), new GetterInput())));
+            var getterOperation = new GetterOperation(); getterOperation.resumable = true;
+            assertEquals(0, core.getResult(core.run(getterOperation, new GetterInput())));
             MutableInput input = new MutableInput();
             input.values.add("before");
-            id = core.run(new MutateOperation(), input);
+            var operation = new MutateOperation(); operation.resumable = true;
+            id = core.run(operation, input);
             assertEquals("done", core.getResult(id));
             assertEquals(List.of("before", "after"), input.values);
             assertEquals(List.of("before"), ((MutableInput) core.getRun(id).input()).values);
@@ -547,7 +549,8 @@ public class CoreIntegrationTest {
         Path classes = home.resolve("target/classes"), routines = home.resolve("routines");
         java.util.UUID id;
         try (Core core = new Core(classes, routines)) {
-            id = core.run(new ImmutableListOperation(), "a");
+            var operation = new ImmutableListOperation(); operation.resumable = true;
+            id = core.run(operation, "a");
             assertEquals(List.of("a", "b"), core.getResult(id));
         }
         try (Core core = new Core(classes, routines)) {
@@ -577,7 +580,8 @@ public class CoreIntegrationTest {
         Path classes = home.resolve("target/classes"), routines = home.resolve("routines");
         java.util.UUID nested;
         try (Core core = new Core(classes, routines)) {
-            nested = core.run(new NestedOperation(), "value");
+            var operation = new NestedOperation(); operation.resumable = true;
+            nested = core.run(operation, "value");
             assertEquals("value", ((NestedValue) core.getResult(nested)).value().text);
         }
         try (Core core = new Core(classes, routines)) {
@@ -600,7 +604,8 @@ public class CoreIntegrationTest {
         java.nio.file.Files.writeString(localFile, "local content owned by the Core environment");
         java.util.UUID id;
         try (Core core = new Core(classes, routines)) {
-            id = core.run(new FileReferenceOperation(), localFile);
+            var operation = new FileReferenceOperation(); operation.resumable = true;
+            id = core.run(operation, localFile);
             assertEquals(localFile, core.getResult(id));
             String record = java.nio.file.Files.readString(home.resolve("runs").resolve(id + ".properties"));
             assertFalse(record.contains("local content owned by the Core environment"));
@@ -638,6 +643,61 @@ public class CoreIntegrationTest {
             assertNotNull(question);
             second.reply(question.id(), "yes");
             assertEquals(localFile, second.getResult(id));
+        }
+    }
+    public static final class DirectInput implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        static final java.util.concurrent.atomic.AtomicInteger WRITES = new java.util.concurrent.atomic.AtomicInteger();
+        private final String value;
+        public DirectInput(String value) { this.value = value; }
+        private void writeObject(java.io.ObjectOutputStream out) throws IOException {
+            WRITES.incrementAndGet();
+            out.defaultWriteObject();
+        }
+    }
+    public static final class DirectOperation extends Operation<DirectInput, String> {
+        @Override public String execute(DirectInput input) { return input.value; }
+    }
+
+    @Test void ordinaryRunExecutesWithoutSerializingInputOrResult() throws Exception {
+        DirectInput.WRITES.set(0);
+        try (Core core = new Core(home.resolve("target/classes"), home.resolve("routines"))) {
+            var id = core.run(new DirectOperation(), new DirectInput("immediate"));
+            assertEquals("immediate", core.execution(id).get(5, TimeUnit.SECONDS));
+            assertEquals(0, DirectInput.WRITES.get());
+            assertFalse(java.nio.file.Files.exists(home.resolve("runs").resolve(id + ".properties")));
+        }
+    }
+    @Test void existingHistoryRemainsWhenOrdinaryRetentionIsNotConfigured() throws Exception {
+        Path classes = home.resolve("target/classes"), routines = home.resolve("routines");
+        Path settings = home.resolve("core.properties");
+        java.nio.file.Files.writeString(settings, "runs.retainCompleted=true\n");
+        java.util.UUID retained;
+        try (Core core = new Core(classes, routines)) {
+            retained = core.run(new FooOperation(), "retained");
+            assertEquals("Hello retained", core.getResult(retained));
+        }
+        java.nio.file.Files.delete(settings);
+        java.util.UUID ordinary;
+        try (Core core = new Core(classes, routines)) {
+            assertEquals("Hello retained", core.getResult(retained));
+            assertFalse(core.getRun(retained).inputAvailable());
+            ordinary = core.run(new FooOperation(), "live");
+            assertEquals("Hello live", core.getResult(ordinary));
+        }
+        try (Core core = new Core(classes, routines)) {
+            assertEquals("Hello retained", core.getResult(retained));
+            assertFalse(core.getRunIds().contains(ordinary));
+        }
+    }
+
+    @Test void optionalHistoryFailureDoesNotChangeTheOperationResult() throws Exception {
+        Path unavailable = home.resolve("not-a-directory");
+        java.nio.file.Files.writeString(unavailable, "existing file");
+        java.nio.file.Files.writeString(home.resolve("core.properties"),
+                "runs.retainCompleted=true\nruns.directory=not-a-directory\n");
+        try (Core core = new Core(home.resolve("target/classes"), home.resolve("routines"))) {
+            assertEquals("Hello Ada", core.getResult(core.run(new FooOperation(), "Ada")));
         }
     }
     private Process startCore(int port) throws IOException {
