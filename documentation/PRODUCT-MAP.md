@@ -22,7 +22,7 @@ At startup, it discovers the available Operation classes. Instances are created 
 
 The Core executes Operations and manages each execution as a Run, with the same behaviour regardless of its origin. A common execution endpoint allows any local consumer to launch an Operation by supplying the information needed to invoke it. Inputs and outputs are ordinary Java values. Running an Operation immediately returns a Run ID. The ID provides access to its execution information and available outputs, including while it is still executing and across Core restarts. A caller can use intermediate outputs or wait for the final output as needed.
 
-Runs have independent identities and can proceed concurrently without waiting for recording or unrelated work. Closing an interface does not interrupt them. Operations, including Routines, can support continuation across sessions through explicit checkpoints in their code. At startup the Core checks for interrupted Runs and continues those supporting continuation from their saved checkpoints, using their original IDs and retained checkpoint values.
+Runs have independent identities and can proceed concurrently without waiting for recording or unrelated work. Closing an interface does not interrupt them. Operations, including Routines, can support continuation across sessions through explicit checkpoints in their code. At startup the Core checks for interrupted Runs and wakes those supporting continuation under their original IDs. The Operation continues from its saved checkpoint with its retained values.
 
 An Operation can ask the owner a question asynchronously and use the answer in its computation. Unrelated executions continue normally while answers are awaited.
 
@@ -44,9 +44,7 @@ The owner can consult an Operation's documentation, select an implementation dir
 
 ### Activity
 
-The owner can consult ordinary execution logs and available Run information, including running and unfinished work. Activity presents Run identities, inputs, available outputs, execution states and recorded details such as execution times and exceptions.
-
-The owner can receive and answer questions from running Operations.
+Activity is a log console extended with Run information. The owner can observe running work and consult recorded execution information.
 
 ### Configuration
 

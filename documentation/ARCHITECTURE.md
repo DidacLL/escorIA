@@ -10,7 +10,7 @@ abstract class Operation<I, O> {
 }
 ```
 
-An Operation is implemented by extending `Operation` and defining `execute`. Inputs and outputs are usually ordinary Java values, including collections, records and other objects. Within the Core these values use ordinary Java semantics, without conversion or copying for execution. Existing local resources can be accessed directly and represented by paths or other suitable references.
+An Operation is implemented by extending `Operation` and defining `execute`. Inputs and outputs are usually ordinary Java values, including collections, records and other objects. Within the Core these values use ordinary Java semantics. Existing local resources can be accessed directly and represented by paths or other suitable references.
 
 An Operation can produce intermediate outputs while it executes; its final output is the value returned by `execute`. Its code can also perform actions and create or modify files and other information independently of its outputs.
 
@@ -100,20 +100,14 @@ classDiagram
     CoreServer --> LocalProtocol
     class Core {
         +run(operation, input) UUID
-        +getRunIds() List~UUID~
-        +getRun(id)
-        +getResult(id) Object
     }
     class Run {
         id
         operation
         thread
         input
-        state
         outputs
-        failure
-        startedAt
-        finishedAt
+        executionInformation
     }
 ```
 
@@ -149,10 +143,7 @@ sequenceDiagram
     C->>R: Associate instance and thread
     C-->>A: Run ID
     C->>O: execute(input) on Run's thread
-    opt Intermediate output
-        O-->>C: Output
-        C->>R: Available output
-    end
+    Note over R,O: Intermediate outputs available during execution
     A->>C: Obtain available outputs by ID
     C-->>A: Available outputs
     O-->>C: Final output
@@ -166,15 +157,15 @@ SQLite stores application data. The Core records every Run, including its availa
 
 Starting an Operation, unrelated execution and live output access proceed independently of recording. Use the database's ordinary facilities for efficient access and recording. The Core queries the historical information it needs rather than loading the entire execution history at startup. A recorded Run can be consulted by its ID across sessions without restoring its original Operation instance or thread. Run information is distinct from logs and information retained by functionality.
 
-Normal Core shutdown records unfinished work and completes pending recording without waiting for all computations to finish. Abrupt termination can lose writes that have not completed. Information needed for supported continuation is available across sessions.
+Interrupted Runs can be identified across sessions.
 
 ### Continuation across sessions
 
-An Operation, including a Routine, can use explicit checkpoints in its execution code. A checkpoint call identifies a continuation point and explicitly supplies the local values to retain. The Core records the checkpoint position and those values as information of the Run.
+An Operation, including a Routine, can use explicit checkpoints in its execution code. A checkpoint call identifies a continuation point and explicitly supplies the local values to retain. The Routine's checkpoint method automatically retains the position and supplied values. Retained checkpoint position and values are information of the Run.
 
 escorIA generates the entry dispatch so new execution starts at the beginning and continuation enters at the saved point with the retained values, without executing the preceding part of the body again. Earlier local variables not supplied at the checkpoint are not restored. The existing generation and compilation of Routine classes provide the means to supply this dispatch while the owner writes the execution body in ordinary Java.
 
-At startup the Core checks the database for interrupted Runs and continues those supporting continuation under their original IDs. Checkpoint values can include an earlier Run ID when the executing code needs to obtain its outputs. Runs remain accessible by their IDs independently of continuation.
+At startup the Core checks the database for interrupted Runs and wakes those supporting continuation under their original IDs. The executing Operation handles its continuation; the Core does not interpret checkpoints. Checkpoint values can include an earlier Run ID when the executing code needs to obtain its outputs.
 
 ### Owner interaction
 
@@ -217,7 +208,7 @@ The Dashboard is an interface to the Core. It obtains application data and Run i
 
 ### Direct execution
 
-The Dashboard starts an Operation through the Core and uses the returned Run ID to obtain its state and available outputs, including during execution. Input controls and output views present the actual Java types and structures. Specialized controls and presentations can be developed where useful. Input, output and log views can be reused between Home, Activity and Playground. The Dashboard also allows the owner to answer questions from executing functionality.
+The Dashboard starts an Operation through the Core and uses the returned Run ID to obtain its state and available outputs, including during execution. Input controls and output views present the actual Java types and structures. Specialized controls and presentations can be developed where useful. The Dashboard also allows the owner to answer questions from executing functionality.
 
 ### Activity
 
@@ -255,8 +246,8 @@ Different executions can use information retained by previous executions.
 
 Configuration belongs to the functionality that uses it. Configuration, parameters, defaults and prompts can be stored in editable files where appropriate. Values supplied for an individual execution are its input.
 
-Application data is obtained through the Core, using SQLite and appropriate representations. The Dashboard and other application components can also access ordinary local files directly. Configuration and retained information can use editable files in formats appropriate to the functionality. The Dashboard can provide ordinary editing and functionality-specific presentation where useful.
+Application data is obtained through the Core, using SQLite and appropriate representations. The Dashboard and other application components can also access ordinary local files directly. The Dashboard provides ordinary editing and functionality-specific presentation where useful.
 
 ## Distribution
 
-The installed application includes the Java runtime, JavaFX, SQLite JDBC support, dependencies and compiler facilities needed to run the Core and Dashboard independently and compile owner-authored Routines against the available Operations and libraries. Editable source, configuration, retained information, logs and application data belong in owner-accessible writable locations, independent of the installed application files. Windows is the initial distribution and verification platform.
+The installed application includes the Java runtime, JavaFX, SQLite support, dependencies and compiler facilities needed to run the Core and Dashboard independently and compile owner-authored Routines against the available Operations and libraries. Editable source, configuration, retained information, logs and application data belong in owner-accessible writable locations, independent of the installed application files. Windows is the initial distribution and verification platform.
