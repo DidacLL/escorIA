@@ -23,17 +23,34 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Consumer;
 import java.util.function.BiFunction;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Resident application facilities, usable from ordinary Java without a frontend. */
 public final class Core implements AutoCloseable {
     private final Path compiledClasses;
     private final Path routines;
+    private final Properties configuration = new Properties();
     private final ObjectMapper types = new ObjectMapper();
     private final List<Class<? extends Operation<?, ?>>> operationClasses = findOperationClasses();
     private final List<OperationInfo> operations = operationClasses.stream().map(this::describe).toList();
-    private record Execution(String operation, CompletableFuture<?> result) {}
-    private final Map<UUID, Execution> executions = new ConcurrentHashMap<>();
+    private static final AtomicReference<Core> CURRENT = new AtomicReference<>();
+    private static final ThreadLocal<Context> CONTEXT = new ThreadLocal<>();
+    private static final class Context {
+        final Core core;
+        final UUID id;
+        final boolean recovering;
+        int nextOrder;
+        Context(Core core, UUID id, boolean recovering) { this.core = core; this.id = id; this.recovering = recovering; }
+    }
+    private static final class Entry {
+        volatile Run run;
+        final CompletableFuture<Object> future = new CompletableFuture<>();
+        Entry(Run run) { this.run = run; }
+    }
+    private final Map<UUID, Entry> executions = new ConcurrentHashMap<>();
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private final RunStore store;
+    private volatile boolean stopping;
     private final Map<String, Event> pending = new LinkedHashMap<>();
     private final Map<String, CompletableFuture<Object>> replies = new LinkedHashMap<>();
     private final BiFunction<String, Object, CompletableFuture<Object>> interaction = this::requestInteraction;
@@ -46,7 +63,48 @@ public final class Core implements AutoCloseable {
     public Core(Path compiledClasses, Path routines) {
         this.compiledClasses = compiledClasses;
         this.routines = routines;
+        try {
+            Path home = routines.toAbsolutePath().getParent();
+            Path settings = home.resolve("core.properties");
+            if (Files.exists(settings)) try (var reader = Files.newBufferedReader(settings, StandardCharsets.UTF_8)) { configuration.load(reader); }
+            Path storage = Path.of(configuration.getProperty("runs.directory", home.resolve("runs").toString()));
+            if (!storage.isAbsolute()) storage = home.resolve(storage);
+            store = new RunStore(storage);
+            List<Run> savedRuns = store.load();
+            if (!Boolean.parseBoolean(configuration.getProperty("runs.retainCompleted", "true"))) {
+                Map<UUID, Run> byId = new HashMap<>();
+                savedRuns.forEach(run -> byId.put(run.id(), run));
+                Set<UUID> unfinishedRoots = new HashSet<>();
+                for (Run run : savedRuns) {
+                    Run root = run;
+                    while (root.parentId() != null && byId.containsKey(root.parentId())) root = byId.get(root.parentId());
+                    if (run.state().equals("running") || run.state().equals("interrupted")) unfinishedRoots.add(root.id());
+                }
+                Set<UUID> discarded = new HashSet<>();
+                for (Run run : savedRuns) {
+                    Run root = run;
+                    while (root.parentId() != null && byId.containsKey(root.parentId())) root = byId.get(root.parentId());
+                    if (!unfinishedRoots.contains(root.id()) && (root.state().equals("completed") || root.state().equals("failed"))) discarded.add(run.id());
+                }
+                for (UUID id : discarded) store.delete(id);
+                savedRuns = savedRuns.stream().filter(run -> !discarded.contains(run.id())).toList();
+            }
+            for (Run saved : savedRuns) {
+                Run restored = saved.state().equals("running") ? withState(saved, "interrupted", null, false, saved.failure()) : saved;
+                Entry entry = new Entry(restored);
+                executions.put(restored.id(), entry);
+                if (restored.state().equals("completed")) {
+                    if (restored.resultAvailable()) entry.future.complete(restored.result());
+                    else entry.future.completeExceptionally(new IllegalStateException("Retained result is unavailable: " + restored.id()));
+                } else if (restored.state().equals("failed")) {
+                    entry.future.completeExceptionally(new IllegalStateException(restored.failure()));
+                }
+                if (saved != restored) store.save(restored);
+            }
+        } catch (IOException ex) { throw new java.io.UncheckedIOException(ex); }
+        CURRENT.set(this);
         Toolkit.configureInteraction(interaction);
+        resumeUnfinished();
     }
 
     /** Compile Java supplied as text; report the compiler's ordinary output to the caller. */
@@ -73,6 +131,7 @@ public final class Core implements AutoCloseable {
         data.setProperty("outputType", routine.outputType());
         data.setProperty("interfaces", String.join(",", routine.interfaces()));
         data.setProperty("body", routine.body());
+        data.setProperty("resumable", Boolean.toString(routine.resumable()));
         try (var writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) { data.store(writer, null); }
     }
 
@@ -81,7 +140,7 @@ public final class Core implements AutoCloseable {
         try (var reader = Files.newBufferedReader(routineFile(className), StandardCharsets.UTF_8)) { data.load(reader); }
         String families = data.getProperty("interfaces", "");
         return new Routine(data.getProperty("className"), data.getProperty("inputType"), data.getProperty("outputType"),
-                families.isEmpty() ? List.of() : List.of(families.split(",")), data.getProperty("body"));
+                families.isEmpty() ? List.of() : List.of(families.split(",")), data.getProperty("body"), Boolean.parseBoolean(data.getProperty("resumable", "false")));
     }
 
     public List<String> routines() throws IOException {
@@ -99,6 +158,7 @@ public final class Core implements AutoCloseable {
         String simpleName = className.substring(dot + 1);
         String implemented = routine.interfaces().isEmpty() ? "" : " implements " + String.join(", ", routine.interfaces());
         String source = pkg + "public class " + simpleName + " extends org.escoria.core.Operation<" + routine.inputType() + ", " + routine.outputType() + ">" + implemented + " {\n"
+                + " public " + simpleName + "() { this.resumable = " + routine.resumable() + "; }\n"
                 + " public " + routine.outputType() + " execute(" + routine.inputType() + " input) {\n" + routine.body() + "\n }\n}";
         return compile(className, source, diagnostics);
     }
@@ -113,21 +173,13 @@ public final class Core implements AutoCloseable {
         try (var scan = new ClassGraph().enableClassInfo().ignoreClassVisibility().scan()) {
             List<Class<? extends Operation<?, ?>>> classes = new ArrayList<>();
             for (Class<?> type : scan.getSubclasses(Operation.class.getName()).loadClasses()) {
-                if (!publiclyAccessible(type) || Modifier.isAbstract(type.getModifiers())) continue;
-                try { type.getConstructor(); classes.add((Class<? extends Operation<?, ?>>) (Class) type); }
-                catch (NoSuchMethodException ignored) { /* Not directly invocable. */ }
+                if (!Modifier.isAbstract(type.getModifiers())) classes.add((Class<? extends Operation<?, ?>>) (Class) type);
             }
             return List.copyOf(classes);
         }
     }
 
-    private static boolean publiclyAccessible(Class<?> type) {
-        for (Class<?> current = type; current != null; current = current.getEnclosingClass()) {
-            if (!Modifier.isPublic(current.getModifiers())) return false;
-        }
-        return true;
-    }
-
+    /** Concrete Operation classes discovered without constructing instances. */
     public List<Class<? extends Operation<?, ?>>> operationClasses() { return operationClasses; }
     public List<OperationInfo> operations() { return operations; }
     public Class<? extends Operation<?, ?>> operationClass(String name) {
@@ -135,7 +187,9 @@ public final class Core implements AutoCloseable {
                 .orElseThrow(() -> new IllegalArgumentException("Unknown Operation: " + name));
     }
     public Operation<?, ?> createOperation(String name) throws ReflectiveOperationException {
-        return operationClass(name).getConstructor().newInstance();
+        var constructor = operationClass(name).getDeclaredConstructor();
+        if (!constructor.trySetAccessible()) throw new IllegalAccessException("Cannot access constructor: " + name);
+        return constructor.newInstance();
     }
 
     private OperationInfo describe(Class<? extends Operation<?, ?>> type) {
@@ -159,22 +213,131 @@ public final class Core implements AutoCloseable {
         return fields;
     }
 
-    /** Start independent work; completed entries retain identity and result, not the Operation. */
-    public <I, O> UUID execute(Operation<I, O> operation, I input) {
-        UUID id = UUID.randomUUID();
-        CompletableFuture<O> future = CompletableFuture.supplyAsync(() -> operation.execute(input), executor);
-        executions.put(id, new Execution(operation.getClass().getName(), future));
-        return id;
-    }
-    public CompletableFuture<?> execution(UUID id) { return trackedExecution(id).result(); }
-    public String operation(UUID id) { return trackedExecution(id).operation(); }
-    public Set<UUID> executions() { return Set.copyOf(executions.keySet()); }
-    private Execution trackedExecution(UUID id) {
-        Execution execution = executions.get(id);
-        if (execution == null) throw new IllegalArgumentException("Unknown execution: " + id);
-        return execution;
+    /** The resident Core is available to Java code executing inside it. */
+    public static Core current() {
+        Context context = CONTEXT.get();
+        Core core = context == null ? CURRENT.get() : context.core;
+        if (core == null) throw new IllegalStateException("Core is not running");
+        return core;
     }
 
+    /** Record an invocation before scheduling it, or reuse its matching retained constituent. */
+    public <I, O> UUID run(Operation<I, O> operation, I input) {
+        Objects.requireNonNull(operation, "operation");
+        Context parent = CONTEXT.get();
+        if (parent != null && parent.core != this) parent = null;
+        synchronized (this) {
+            if (stopping) throw new IllegalStateException("Core is stopping");
+            UUID parentId = parent == null ? null : parent.id;
+            int order = parent == null ? 0 : parent.nextOrder++;
+            if (parent != null && parent.recovering) {
+                Entry retained = findChild(parentId, order);
+                if (retained != null) {
+                    Run previous = retained.run;
+                    if (!previous.operationClass().equals(operation.getClass().getName()) || !previous.inputAvailable()
+                            || !store.matches(previous.input(), input)) {
+                        throw new IllegalStateException("Retained constituent does not match invocation " + order + " of " + parentId);
+                    }
+                    if (previous.state().equals("interrupted")) schedule(retained, operation, input, true);
+                    return previous.id();
+                }
+                boolean laterChild = executions.values().stream().map(e -> e.run)
+                        .anyMatch(r -> parentId.equals(r.parentId()) && r.invocationOrder() > order);
+                if (laterChild) throw new IllegalStateException("Missing retained constituent " + order + " of " + parentId);
+            }
+            String configured = configuration.getProperty("operation." + operation.getClass().getName() + ".resumable");
+            boolean resumable = parent == null ? (configured == null ? operation.resumable : Boolean.parseBoolean(configured))
+                    : executions.get(parentId).run.resumable();
+            UUID id = UUID.randomUUID();
+            Run run = new Run(id, operation.getClass().getName(), input, true, "running", null, false,
+                    null, parentId, order, resumable);
+            Entry entry = new Entry(run);
+            persist(run);
+            executions.put(id, entry);
+            schedule(entry, operation, input, false);
+            return id;
+        }
+    }
+
+    private Entry findChild(UUID parent, int order) {
+        return executions.values().stream().filter(e -> parent.equals(e.run.parentId()) && e.run.invocationOrder() == order)
+                .findFirst().orElse(null);
+    }
+
+    private <I, O> void schedule(Entry entry, Operation<I, O> operation, I input, boolean recovering) {
+        entry.run = withState(entry.run, "running", null, false, null);
+        persist(entry.run);
+        executor.submit(() -> {
+            CONTEXT.set(new Context(this, entry.run.id(), recovering));
+            try {
+                O result = operation.execute(input);
+                Context context = CONTEXT.get();
+                synchronized (this) {
+                    if (context.recovering && executions.values().stream().map(e -> e.run)
+                            .anyMatch(child -> context.id.equals(child.parentId()) && child.invocationOrder() >= context.nextOrder)) {
+                        throw new IllegalStateException("Retained constituent invocation was not repeated by " + context.id);
+                    }
+                    if (stopping) return;
+                    Run completed = withState(entry.run, "completed", result, true, null);
+                    persist(completed);
+                    entry.run = completed;
+                    entry.future.complete(result);
+                }
+            } catch (Throwable failure) {
+                synchronized (this) {
+                    if (stopping) return;
+                    var details = new java.io.StringWriter();
+                    failure.printStackTrace(new java.io.PrintWriter(details));
+                    Run failed = withState(entry.run, "failed", null, false, details.toString());
+                    try { persist(failed); } catch (RuntimeException storageFailure) { failure.addSuppressed(storageFailure); }
+                    entry.run = failed;
+                    entry.future.completeExceptionally(failure);
+                }
+            } finally { CONTEXT.remove(); }
+        });
+    }
+
+    private void resumeUnfinished() {
+        for (Entry entry : List.copyOf(executions.values())) {
+            Run run = entry.run;
+            if (run.parentId() != null || !run.resumable() || !run.state().equals("interrupted")) continue;
+            if (!run.inputAvailable()) continue;
+            try {
+                Class<?> type = Class.forName(run.operationClass(), true, Thread.currentThread().getContextClassLoader());
+                var constructor = type.getDeclaredConstructor();
+                if (!constructor.trySetAccessible()) continue;
+                @SuppressWarnings("unchecked") Operation<Object, Object> operation = (Operation<Object, Object>) constructor.newInstance();
+                synchronized (this) { schedule(entry, operation, run.input(), true); }
+            } catch (ReflectiveOperationException | ClassCastException ignored) {
+                // The Run remains visibly interrupted if its Operation cannot be recreated.
+            }
+        }
+    }
+
+    private static Run withState(Run run, String state, Object result, boolean available, String failure) {
+        return new Run(run.id(), run.operationClass(), run.input(), run.inputAvailable(), state, result, available,
+                failure, run.parentId(), run.invocationOrder(), run.resumable());
+    }
+    private void persist(Run run) {
+        try { store.save(run); } catch (IOException ex) { throw new java.io.UncheckedIOException(ex); }
+    }
+    public List<UUID> getRunIds() { return List.copyOf(executions.keySet()); }
+    public Run getRun(UUID id) {
+        Entry entry = executions.get(id);
+        if (entry == null) throw new IllegalArgumentException("Unknown Run: " + id);
+        return entry.run;
+    }
+    public Object getResult(UUID id) {
+        Run run = getRun(id);
+        if (run.state().equals("interrupted")) throw new IllegalStateException("Run is interrupted: " + id);
+        return executions.get(id).future.join();
+    }
+
+    /** Compatibility with earlier local callers; new code uses Run IDs and getResult. */
+    public <I, O> UUID execute(Operation<I, O> operation, I input) { return run(operation, input); }
+    public CompletableFuture<?> execution(UUID id) { getRun(id); return executions.get(id).future; }
+    public String operation(UUID id) { return getRun(id).operationClass(); }
+    public Set<UUID> executions() { return Set.copyOf(executions.keySet()); }
     /** Register a local delivery function and replay questions still awaiting responses. */
     public synchronized void addInteractionListener(Consumer<Event> listener) {
         listeners.add(listener);
@@ -184,7 +347,8 @@ public final class Core implements AutoCloseable {
     public synchronized CompletableFuture<Object> requestInteraction(String type, Object value) {
         String id = UUID.randomUUID().toString();
         var future = new CompletableFuture<Object>();
-        var event = new Event(id, type, value);
+        Context context = CONTEXT.get();
+        var event = new Event(id, type, value, context == null || context.core != this ? null : context.id.toString());
         replies.put(id, future);
         pending.put(id, event);
         listeners.forEach(listener -> listener.accept(event));
@@ -204,11 +368,19 @@ public final class Core implements AutoCloseable {
     @Override public void close() {
         List<CompletableFuture<Object>> waiting;
         synchronized (this) {
+            stopping = true;
+            for (Entry entry : executions.values()) {
+                if (entry.run.state().equals("running")) {
+                    entry.run = withState(entry.run, "interrupted", null, false, null);
+                    persist(entry.run);
+                }
+            }
             waiting = List.copyOf(replies.values());
             replies.clear(); pending.clear();
         }
         waiting.forEach(future -> future.completeExceptionally(new IllegalStateException("Core stopped")));
+        CURRENT.compareAndSet(this, null);
         Toolkit.clearInteraction(interaction);
-        executor.shutdown();
+        executor.shutdownNow();
     }
 }

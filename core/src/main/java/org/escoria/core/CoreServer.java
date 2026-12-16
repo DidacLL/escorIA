@@ -64,6 +64,9 @@ public final class CoreServer implements AutoCloseable {
                 Object input = json.convertValue(request.input(), contract.containedTypeOrUnknown(0));
                 yield execute(core.createOperation(request.operation()), input).toString();
             }
+            case "runIds" -> core.getRunIds();
+            case "run" -> core.getRun(UUID.fromString(request.execution()));
+            case "result" -> core.getResult(UUID.fromString(request.execution()));
             case "execution" -> execution(UUID.fromString(request.execution()), true);
             case "executions" -> core.executions().stream().map(id -> execution(id, false)).toList();
             case "compile" -> {
@@ -112,14 +115,10 @@ public final class CoreServer implements AutoCloseable {
     @SuppressWarnings("unchecked")
     private <I, O> UUID execute(Operation<I, O> operation, Object input) { return core.execute(operation, (I) input); }
     private Execution execution(UUID id, boolean includeResult) {
-        CompletableFuture<?> future = core.execution(id);
-        String operation = core.operation(id);
-        if (!future.isDone()) return new Execution(id.toString(), operation, "running", null, null);
-        if (!includeResult) return new Execution(id.toString(), operation, future.isCompletedExceptionally() ? "failed" : "completed", null, null);
-        try { return new Execution(id.toString(), operation, "completed", future.join(), null); }
-        catch (CompletionException ex) { return new Execution(id.toString(), operation, "failed", null, stackTrace(ex.getCause())); }
-    }
-    private static String stackTrace(Throwable error) {
+        Run run = core.getRun(id);
+        Object result = includeResult && run.resultAvailable() ? run.result() : null;
+        return new Execution(id.toString(), run.operationClass(), run.state(), result, run.failure());
+    }    private static String stackTrace(Throwable error) {
         var text = new StringWriter(); error.printStackTrace(new PrintWriter(text)); return text.toString();
     }
     @Override public void close() throws IOException {
