@@ -2,7 +2,7 @@
 
 ## Operations and Routines
 
-An Operation is an object with an execution method that receives an input and returns an output.
+An Operation is an object with an execution method that receives an input and returns an output. It can also produce intermediate outputs and perform actions independently of its outputs.
 
 A Routine is an Operation composed of other Operations. As an Operation, a Routine can also be used within other Routines.
 
@@ -20,17 +20,17 @@ The owner can start and stop the Core independently of the application's interfa
 
 At startup, it discovers the available Operation classes. Instances are created as needed.
 
-The Core manages each execution of an Operation as a Run, with the same behaviour regardless of its origin. A common execution endpoint allows any local consumer to launch an Operation by identifying it and providing its input. Inputs and outputs are ordinary Java values. Running an Operation returns a Run ID. The ID provides access to its execution information and results, including after a Core restart while the Run is retained.
+The Core executes Operations and manages each execution as a Run, with the same behaviour regardless of its origin. A common execution endpoint allows any local consumer to launch an Operation by supplying the information needed to invoke it. Inputs and outputs are ordinary Java values. Running an Operation immediately returns a Run ID. The ID provides access to its execution information and available outputs, including while it is still executing and across Core restarts. A caller can use intermediate outputs or wait for the final output as needed.
 
-Independent Runs can proceed concurrently without waiting for recording or unrelated work. Closing an interface does not interrupt them. Operations, including Routines, can be configured to continue across Core restarts. The Core retains the Run IDs, relationships and completed constituent results needed by that work. Routine authors do not need to persist constituent IDs for continuation. Interrupted computations may need to be repeated.
+Runs have independent identities and can proceed concurrently without waiting for recording or unrelated work. Closing an interface does not interrupt them. Operations, including Routines, can support continuation across sessions through explicit checkpoints in their code. At startup the Core checks for interrupted Runs and continues those supporting continuation from their saved checkpoints, using their original IDs and retained checkpoint values.
 
-An Operation can ask the owner a question and wait for an answer. The Core keeps pending questions available while running, even without a connected interface. The answer is returned to the requesting Run, which can then continue. Several executions can independently ask questions and receive answers. Unrelated executions continue normally.
+An Operation can ask the owner a question asynchronously and use the answer in its computation. Unrelated executions continue normally while answers are awaited.
 
-Operations can record their execution through ordinary logs, which the Dashboard can display and analyse.
+Operations can record their execution through ordinary logs, which the Dashboard can display.
 
 Operations can read and write information. Results and information obtained by one execution can be used by other executions, including executions performed in another session.
 
-Run information, historical execution logs and information retained by functionality serve distinct purposes. Every Run is recorded, including its available input and result, regardless of whether its Operation is resumable. Run information needed for continuing work survives sessions; completed Runs remain available according to editable retention settings. Retained Run information, logs and ordinary retained information remain accessible after the Core stops. Information retained by functionality can be edited and reused independently of the Runs that produced it.
+Every Run is recorded, including its available input, intermediate and final outputs and execution information, independently of continuation. The Core provides access to recorded Runs by ID. Application data is stored in SQLite; ordinary local files remain in their existing locations. Run information, logs and information retained by functionality serve distinct purposes. Information retained by functionality can be edited and reused independently of the Runs that produced it.
 
 ## Dashboard
 
@@ -40,13 +40,11 @@ The Dashboard gives the owner direct access to escorIA's functionality, configur
 
 The owner can discover available Operations, including Routines and alternative implementations of families.
 
-The owner can consult an Operation's documentation, select an implementation directly, provide inputs, execute it and consult its result. Inputs and outputs are presented according to their actual types and structures.
+The owner can consult an Operation's documentation, select an implementation directly, provide inputs, execute it and consult its available outputs. Inputs and outputs are presented according to their actual types and structures.
 
 ### Activity
 
-The owner can consult running and unfinished work, available Run information and historical execution logs.
-
-The owner can examine Run identities, inputs, available results, execution states and relationships between constituent Runs, as well as recorded details such as execution times and exceptions.
+The owner can consult ordinary execution logs and available Run information, including running and unfinished work. Activity presents Run identities, inputs, available outputs, execution states and recorded details such as execution times and exceptions.
 
 The owner can receive and answer questions from running Operations.
 
@@ -54,23 +52,21 @@ The owner can receive and answer questions from running Operations.
 
 The owner can consult and modify application configuration, Operation parameters, defaults, prompts and retained information. Configuration belongs to the functionality that uses it, including implementation preferences where that functionality provides them.
 
-The owner can create, open, modify and save Routines through a Java code editor. The editor allows the owner to provide the declaration information, including the continuation setting, and write the execution method body. It provides access to the available Operations, family contracts and Developer Toolkit documentation.
+The owner can create, open, modify and save Routines through a Java code editor. A simple form supplies the necessary class information, with ordinary selection controls for available options such as families and free text where appropriate. The owner writes only the execution method body, freely in ordinary Java within its scope. The editor provides access to the available Operations, family contracts and Developer Toolkit documentation.
 
-The Dashboard can save the editable source independently of the Core. The Core completes and compiles the class from the saved source. Successfully compiled modifications take effect when the Core restarts. Saved source remains editable if compilation fails, and the owner can consult compiler diagnostics.
+The Core saves the editable source and generates and compiles the surrounding class. Successfully compiled modifications take effect when the Core restarts. Saved source remains editable if compilation fails, and the owner can consult compiler diagnostics.
 
 ### Playground
 
-The owner can experiment directly with Operations and Routines, use different inputs and configurations, compare alternative implementations and alternative compositions, and examine their results and computational costs. Where families offer selection strategies, their behaviour can also be compared through experiments.
-
-The owner can distinguish individual experimental Runs and inspect their available constituent results. The owner can retain, consult and analyse experimental results.
+The owner can run Operations and Routines with different inputs and configurations and examine their available outputs and Run information. This allows experiments with alternative implementations and compositions, comparison of their results and computational costs, and consultation of previous Runs. Where families offer selection strategies, their behaviour can also be compared through experiments.
 
 Experimentation is also a recreational use of escorIA.
 
 ### Local access and communication
 
-The Dashboard communicates with the Core to start Runs, obtain available Run information and results, use its Routine authoring capabilities, consult live activity and interact with running executions.
+The Dashboard communicates with the Core to start Runs, obtain available Run information and outputs, use its Routine authoring capabilities, access application data, consult live activity and interact with running executions.
 
-Saved Routine source, configuration, retained information, Run history, historical logs and experimental results are ordinary local information that the Dashboard can access without a running Core. Local resources are accessed directly rather than copied through the connection unnecessarily.
+The Dashboard and Core can access ordinary local files directly. Local resources are accessed where they are rather than copied through the connection unnecessarily.
 
 ## Companion
 
