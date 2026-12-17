@@ -30,7 +30,7 @@ public class Core {
         discoverOperations();
 
         // Start server.
-        // Wake interrupted Runs supporting continuation.
+        // Wake interrupted Runs with a recorded checkpoint and supported continuation.
     }
 
     public void stop();
@@ -67,11 +67,11 @@ public class Core {
         return Map.copyOf(operations);
     }
 
-    public <I, O> Run run(Operation<I, O> operation, I input) {
+    public <I, O> UUID run(Operation<I, O> operation, I input) {
         return executor.run(operation, input);
     }
 
-    public <I, O> Run run(Class<? extends Operation<I, O>> type, I input) {
+    public <I, O> UUID run(Class<? extends Operation<I, O>> type, I input) {
         return executor.run(type, input);
     }
 
@@ -79,6 +79,7 @@ public class Core {
         executor.saveCheckpoint(position, values);
     }
 
+    // Active Run only; a completed Run is available from Database.
     public Run getRun(UUID id) {
         return executor.getRun(id);
     }

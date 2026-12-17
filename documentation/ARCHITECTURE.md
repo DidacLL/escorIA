@@ -125,9 +125,9 @@ The Core discovers available Operation classes at startup, including compiled Ro
 
 A Run associates a particular execution's Operation instance and thread with its ID and execution information. The instance holds its input and outputs, accessible through the Run. The Core delegates execution and active Run management to its RunExecutor. The Operation manages its own input and output attributes, and Database handles asynchronous recording and storage errors. Runs form a flat collection, each identified by a UUID.
 
-The Core starts an Operation with its supplied instance and input, or constructs a fresh instance when the caller uses `core.run(OperationName.class, input)`. Both forms return the Run object without waiting for computation. A particular instance is reserved until its Run is released; different instances can run independently. Independent Runs execute concurrently on ordinary platform threads, under OS scheduling. Computational implementations can make use of parallelism and resources through ordinary Java and libraries.
+The Core starts an Operation with its supplied instance and input, or constructs a fresh instance when the caller uses `core.run(OperationName.class, input)`. Both forms return the Run UUID without waiting for computation. A particular instance is reserved until its Run is released; different instances can run independently. Independent Runs execute concurrently on ordinary platform threads, under OS scheduling. Computational implementations can make use of parallelism and resources through ordinary Java and libraries.
 
-Within the Core, callers can use the returned Run and its Operation instance directly, including during execution. They can wait for the execution thread with `run.await()` when needed, or perform other work and obtain further outputs later. Run information remains accessible through the Core by UUID, which is also the identifier returned to external callers. A Routine decides which Operations to run and how to use their outputs through its ordinary Java code. It can retain a Run ID to obtain its information in a subsequent execution.
+Within the Core, callers can obtain an active Run by its UUID and use its Operation instance directly. They can wait for its execution thread with `run.await()` when needed. If a newly submitted Run is no longer active, its computation has already finished; recorded information is accessible from Database. The same UUID identifies the execution across sessions and to external callers. A Routine decides which Operations to run and how to use their outputs through its ordinary Java code. It can retain a Run ID to obtain its information in a subsequent execution.
 
 ```mermaid
 sequenceDiagram
@@ -141,8 +141,8 @@ sequenceDiagram
     C->>E: run(operation, input)
     E->>O: Prepare instance
     E-)R: Start thread
-    E-->>C: Run
-    C-->>A: Run
+    E-->>C: UUID
+    C-->>A: UUID
     R-)D: Record Run
     R->>O: execute(input, consumer)
     Note over R,O: Intermediate outputs available during execution
@@ -167,7 +167,7 @@ Operations, including Routines, can support continuation through explicit checkp
 
 The generated execution code starts at the beginning for a new execution or enters at the saved checkpoint with the explicitly retained values. Earlier statements are not executed again and earlier local variables not supplied at the checkpoint are not restored. The owner writes the execution body in ordinary Java; escorIA supplies the generated entry dispatch when generating the Routine class.
 
-At startup the Core checks the database for interrupted Runs and wakes those supporting continuation under their original IDs. The executing functionality handles its continuation. A checkpoint can retain an earlier Run ID when the code needs its outputs.
+At startup the Core checks the database for interrupted Runs with a recorded checkpoint and wakes those supporting continuation under their original IDs. Runs without a recorded checkpoint remain interrupted; their execution is not restarted. The executing functionality handles its continuation. A checkpoint can retain an earlier Run ID when the code needs its outputs.
 
 The generated Routine uses a fall-through Java switch, with one scoped case for each segment of the original execution body. Case zero begins a fresh execution. Each checkpoint records the position of the following case and the explicitly retained values. Ordinary execution falls through to that case using the Java values already in memory. A resumed execution enters that case directly after restoring its retained values. No preceding segment is replayed.
 
@@ -194,7 +194,7 @@ flowchart TD
     B --> C[Next switch case]
     B --> D[RunExecutor and Database writer]
     D --> E[(SQLite runs)]
-    E -->|Startup recovery| F[Restore using declared Java types]
+    E -->|Interrupted Run with checkpoint| F[Restore using declared Java types]
     F --> G[Continuation constructor]
     G --> H[Original Run ID and input]
     H --> C
@@ -276,8 +276,7 @@ sequenceDiagram
     B->>O: Construct with Core via RunExecutor
     B-)O: execute(input, consumer)
     Note over B,O: Independent execution thread
-    B-->>E: Run
-    Note over E: Obtain Run ID
+    B-->>E: UUID
     E-->>S: Response
     S-->>C: TCP / JSON Response
     C-->>D: UUID

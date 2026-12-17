@@ -311,9 +311,12 @@ public class Database {
             .orElse(null));
     }
 
-    public List<RunDTO> getInterruptedRuns() {
+    public List<RunDTO> getInterruptedRunsWithCheckpoint() {
         return jdbi.withHandle(handle -> handle
-            .createQuery(RUN_SELECT + " WHERE runs.finished_at IS NULL")
+            .createQuery(RUN_SELECT + """
+                WHERE runs.finished_at IS NULL
+                  AND runs.checkpoint_position IS NOT NULL
+                """)
             .mapTo(RunDTO.class)
             .list());
     }

@@ -105,6 +105,6 @@ public class CoreEndpoints {
 
     @SuppressWarnings("unchecked")
     private UUID run(Class<? extends Operation<?, ?>> type, Object input) {
-        return core.run((Class<? extends Operation<Object, Object>>) (Class<?>) type, input).getId();
+        return core.run((Class<? extends Operation<Object, Object>>) (Class<?>) type, input);
     }
 }

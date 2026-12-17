@@ -19,7 +19,7 @@ class RunExecutor {
         this.database = database;
     }
 
-    <I, O> Run run(Class<? extends Operation<I, O>> type, I input) {
+    <I, O> UUID run(Class<? extends Operation<I, O>> type, I input) {
         Operation<I, O> operation;
 
         try {
@@ -41,7 +41,7 @@ class RunExecutor {
         return run(operation, input);
     }
 
-    <I, O> Run run(Operation<I, O> operation, I input) {
+    <I, O> UUID run(Operation<I, O> operation, I input) {
         UUID id = UUID.randomUUID();
         operation.prepare(input);
 
@@ -62,7 +62,7 @@ class RunExecutor {
             activeRuns.put(id, run);
             thread.start();
 
-            return run;
+            return id;
 
         } catch (RuntimeException | Error exception) {
             activeRuns.remove(id);
