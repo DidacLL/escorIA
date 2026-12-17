@@ -1,22 +1,68 @@
 package escoria.core;
 
+import java.lang.reflect.Modifier;
+import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
+import io.github.classgraph.ClassGraph;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.type.TypeFactory;
+
 public class Core {
-    private Set<Class<? extends Operation<?, ?>>> operations;
+
+    private final Map<Class<? extends Operation<?, ?>>, JavaType> operations =
+        new HashMap<>();
+
     private Map<UUID, Run> activeRuns;
     private Database database;
     private CoreServer server;
 
     public static void main(String[] args);
 
-    // Open database, discover Operation classes,
-    // start server and wake interrupted Runs supporting continuation.
-    public void start();
+    public void start() {
+        // Open database.
+        // Include compiled Routines in the startup classpath.
+
+        discoverOperations();
+
+        // Start server.
+        // Wake interrupted Runs supporting continuation.
+    }
 
     public void stop();
+
+    private void discoverOperations() {
+        var typeFactory = TypeFactory.defaultInstance();
+
+        try (var scan = new ClassGraph()
+            .enableClassInfo()
+            .ignoreClassVisibility()
+            .scan()) {
+
+            for (var candidate : scan
+                .getSubclasses(Operation.class.getName())
+                .loadClasses()) {
+
+                if (Modifier.isAbstract(candidate.getModifiers())) {
+                    continue;
+                }
+
+                @SuppressWarnings("unchecked")
+                var type = (Class<? extends Operation<?, ?>>) candidate;
+
+                operations.put(
+                    type,
+                    typeFactory.constructType(type)
+                        .findSuperType(Operation.class)
+                );
+            }
+        }
+    }
+
+    public Map<Class<? extends Operation<?, ?>>, JavaType> getOperations() {
+        return Map.copyOf(operations);
+    }
 
     public <I, O> UUID run(Operation<I, O> operation, I input) {
         // Assign UUID and retain input in the Operation.

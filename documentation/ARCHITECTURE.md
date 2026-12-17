@@ -94,7 +94,9 @@ flowchart TD
 
 ```mermaid
 classDiagram
-    CoreServer --> Core
+    Core *-- CoreServer
+    CoreServer *-- CoreEndpoints
+    CoreEndpoints --> Core
     CoreServer --> LocalProtocol
     Core "1" --> "0..*" Run : manages
     Core ..> Operation : executes
@@ -170,17 +172,71 @@ Run information is recorded independently of developer logging. The Dashboard ca
 
 ```mermaid
 classDiagram
+    Core *-- CoreServer
+    CoreServer *-- CoreEndpoints
+    CoreEndpoints --> Core
+    CoreServer ..> LocalProtocol
+    CoreClient ..> LocalProtocol
+    CoreClient ..> Request
+    CoreClient ..> Response
+    CoreClient ..> RunRequest
+    CoreEndpoints ..> Request
+    CoreEndpoints ..> Response
+    CoreEndpoints ..> RunRequest
+    Core --> Database
+    Core --> Run
+    Run --> Operation
+    Operation --> Core
     Dashboard --> CoreClient
     Companion --> CoreClient
-    CoreClient --> LocalProtocol
-    CoreServer --> LocalProtocol
 ```
 
-`CoreClient` and `LocalProtocol` belong to `local-protocol`. `CoreServer` belongs to `core`.
+`CoreClient`, `LocalProtocol`, `Request`, `Response` and `RunRequest` belong to `local-protocol`. `CoreServer` and `CoreEndpoints` belong to `core`.
+
+| Class | Responsibility |
+|---|---|
+| `CoreServer` | Accept local TCP connections and exchange requests and responses independently for each connection. |
+| `CoreEndpoints` | Dispatch external requests and adapt their arguments and results to ordinary application methods. |
+| `CoreClient` | Expose application actions as Java methods to clients and exchange messages with the server. |
+| `LocalProtocol` | Frame messages and serialize or deserialize JSON. |
+| `Core` | Manage resident application lifecycle, available Operation classes and execution; remain independent of endpoint-specific arguments. |
 
 Java DTOs carry the information exchanged through TCP/JSON using ordinary Java types. Use an existing JSON library to serialize and deserialize these DTOs directly at the process boundary. No application-specific conversion framework or additional restrictions on DTO structure are required. Calls between Operations inside the Core use their ordinary Java input and output types.
 
-CoreServer provides the common execution endpoint: a local consumer identifies the Operation and provides its input, and the Core returns the Run ID. The same execution capability is available regardless of the caller. The connection provides discovery, access to Run information and available outputs, interaction, application data, and saving and compiling Routine code. Communication proceeds independently of ongoing computations.
+A connection exchanges length-prefixed JSON messages (a four-byte length followed by that many JSON bytes). Requests carry a method name and arguments; responses carry a result or an error. Requests and responses are sequential on an individual connection. Different connections are handled independently. Closing a connection does not terminate any Run.
+
+### Discovery and external execution
+
+At startup, ClassGraph discovers concrete Operation subclasses without instantiating them. The Core retains a map from those Java classes to their resolved `Operation<I, O>` generic types using Jackson's `JavaType`. Internal invocation uses the caller's existing Operation instance and ordinary Java input; it does not repeat discovery or JSON conversion.
+
+The common execution endpoint accepts an Operation class name and input. For direct invocation by name, `CoreEndpoints` finds the discovered class, constructs it with the resident Core through its `Core` constructor, converts the input using the discovered declared type, and calls the existing `Core.run(operation, input)` method. The constructor used by this endpoint does not restrict discovery or ordinary Java construction elsewhere.
+
+```mermaid
+sequenceDiagram
+    participant D as Dashboard
+    participant C as CoreClient
+    participant S as CoreServer
+    participant E as CoreEndpoints
+    participant B as Core
+    participant O as Operation
+
+    D->>C: run(className, input)
+    C->>S: TCP / JSON Request
+    S->>E: handle(request)
+    E->>B: getOperations()
+    B-->>E: Discovered classes and types
+    E->>O: Construct with Core
+    Note over E: Convert input to declared Java type
+    E->>B: run(operation, input)
+    B-)O: execute(input, consumer)
+    Note over B,O: Independent execution thread
+    B-->>E: UUID
+    E-->>S: Response
+    S-->>C: TCP / JSON Response
+    C-->>D: UUID
+```
+
+The same execution capability is available regardless of the caller. The connection provides discovery, access to Run information and available outputs, interaction, application data, and saving and compiling Routine code. Communication proceeds independently of ongoing computations. Endpoints can use the appropriate application components directly rather than adding transport-specific methods to Core.
 
 ## Dashboard
 
