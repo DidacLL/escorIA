@@ -32,7 +32,7 @@ Execution through the Core creates a Run regardless of execution duration. Ordin
 
 ## Continuation and inspection
 
-SQLite records every Run's input, intermediate and final outputs, execution information and any explicitly retained checkpoint data. Historical inspection uses the stored values directly, without constructing an Operation instance.
+SQLite records every Run's input, intermediate and final outputs, execution information and any explicitly retained checkpoint data. Historical inspection uses the stored values directly, without constructing an Operation instance. A shared `RunDTO` in `local-protocol` represents Run information for inspection, communication and continuation. It contains the UUID, Operation class name, input, ordered intermediate outputs, final output, execution timestamps, exception text and retained checkpoint information. Computational values use Jackson `JsonNode`; IDs and times use UUID and Instant. Database maps recorded values to the DTO through Jdbi and Jackson. CoreEndpoints constructs the same DTO from an active Run when requested, or reads it from Database when no active Run exists. Live inspection does not wait for persistence; checkpoint information is supplied by the recorded representation. Run itself remains independent of JSON conversion.
 
 For continuation, a new Operation instance is constructed from the information needed from the stored Run, using a constructor that receives the retained values. The Core wakes the execution under its original UUID and supplies a new consumer. Previously recorded outputs remain available. The Routine handles its own checkpoints and generated continuation entry. The consumer and computational object itself are not serialized or reconstructed from an object snapshot.
 

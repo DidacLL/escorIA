@@ -2,8 +2,10 @@ package escoria.core;
 
 import java.io.IOException;
 import java.lang.reflect.Type;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -13,13 +15,16 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import org.jdbi.v3.core.Jdbi;
-import org.jdbi.v3.core.locator.ClasspathSqlLocator;
+import org.jdbi.v3.core.generic.GenericType;
 import org.jdbi.v3.core.mapper.reflect.ConstructorMapper;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
 
+import escoria.protocol.RunDTO;
+
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JavaType;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -27,6 +32,14 @@ public class Database {
 
     private static final Logger logger =
         Logger.getLogger(Database.class.getName());
+
+    private static final String RUN_SELECT = """
+        SELECT runs.*,
+            (SELECT json_group_array(json(value) ORDER BY position)
+             FROM intermediate_outputs WHERE run_id = runs.id)
+            AS intermediate_outputs
+        FROM runs
+        """;
 
     private final Path path;
 
@@ -55,8 +68,36 @@ public class Database {
             ConstructorMapper.factory(RoutineCompiler.Source.class)
         );
 
-        String schema = ClasspathSqlLocator.create()
-            .getResource("schema.sql");
+        // SQLite stores UUIDs, timestamps and JSON values as text.
+        // Jdbi maps the record; Jackson decodes the JSON columns.
+        jdbi.registerColumnMapper(UUID.class,
+            (row, column, context) -> {
+                String value = row.getString(column);
+                return value == null ? null : UUID.fromString(value);
+            });
+        jdbi.registerColumnMapper(Instant.class,
+            (row, column, context) -> {
+                String value = row.getString(column);
+                return value == null ? null : Instant.parse(value);
+            });
+        jdbi.registerColumnMapper(JsonNode.class,
+            (row, column, context) -> {
+                String value = row.getString(column);
+                return value == null ? null : mapper.readTree(value);
+            });
+        jdbi.registerColumnMapper(new GenericType<List<JsonNode>>() {},
+            (row, column, context) -> mapper.readValue(
+                row.getString(column), new TypeReference<List<JsonNode>>() {}
+            ));
+        jdbi.registerRowMapper(ConstructorMapper.factory(RunDTO.class));
+
+        String schema;
+        try (var resource = Database.class.getResourceAsStream("/schema.sql")) {
+            if (resource == null) {
+                throw new IOException("Missing schema.sql");
+            }
+            schema = new String(resource.readAllBytes(), StandardCharsets.UTF_8);
+        }
 
         jdbi.useTransaction(handle ->
             handle.createScript(schema).execute()
@@ -146,10 +187,8 @@ public class Database {
             .execute()));
     }
 
-    Object[] restoreCheckpoint(String json, Type[] types) {
-        var array = mapper.readTree(json);
-
-        if (!array.isArray() || array.size() != types.length) {
+    Object[] restoreCheckpoint(JsonNode array, Type[] types) {
+        if (array == null || !array.isArray() || array.size() != types.length) {
             throw new IllegalArgumentException("Incompatible checkpoint");
         }
 
@@ -263,6 +302,21 @@ public class Database {
         });
     }
 
-    // Historical Run information queries.
-    // Interrupted Run and checkpoint retrieval.
+    public RunDTO getRun(UUID id) {
+        return jdbi.withHandle(handle -> handle
+            .createQuery(RUN_SELECT + " WHERE runs.id = :id")
+            .bind("id", id.toString())
+            .mapTo(RunDTO.class)
+            .findOne()
+            .orElse(null));
+    }
+
+    public List<RunDTO> getInterruptedRuns() {
+        return jdbi.withHandle(handle -> handle
+            .createQuery(RUN_SELECT + " WHERE runs.finished_at IS NULL")
+            .mapTo(RunDTO.class)
+            .list());
+    }
+
+    // Historical Run listing and selection for Activity and Playground.
 }

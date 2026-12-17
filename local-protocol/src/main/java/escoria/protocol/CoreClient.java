@@ -54,6 +54,11 @@ public class CoreClient {
         return response;
     }
 
+    public RunDTO getRun(UUID id) throws IOException {
+        var response = request(new Request("getRun", mapper.valueToTree(id)));
+        return mapper.treeToValue(response.result(), RunDTO.class);
+    }
+
     public UUID run(
         String operationClass,
         Object input

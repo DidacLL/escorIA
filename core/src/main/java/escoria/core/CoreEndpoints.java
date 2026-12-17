@@ -5,7 +5,9 @@ import java.util.UUID;
 import escoria.protocol.Request;
 import escoria.protocol.Response;
 import escoria.protocol.RunRequest;
+import escoria.protocol.RunDTO;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -30,6 +32,10 @@ public class CoreEndpoints {
                     )
                 );
 
+                case "getRun" -> getRun(
+                    mapper.treeToValue(request.arguments(), UUID.class)
+                );
+
                 default -> throw new IllegalArgumentException(
                     "Unknown method: " + request.method()
                 );
@@ -43,6 +49,37 @@ public class CoreEndpoints {
         } catch (Exception exception) {
             return new Response(null, exception.toString());
         }
+    }
+
+    private RunDTO getRun(UUID id) {
+        Run run = core.getRun(id);
+
+        if (run != null) {
+            var operation = run.getOperation();
+
+            synchronized (operation) {
+                if (core.getRun(id) == run) {
+                    var exception = run.getException();
+
+                    return new RunDTO(
+                        id,
+                        operation.getClass().getName(),
+                        mapper.valueToTree(operation.getInput()),
+                        operation.getIntermediateOutputs().stream()
+                            .map(value -> mapper.<JsonNode>valueToTree(value))
+                            .toList(),
+                        mapper.valueToTree(operation.getOutput()),
+                        run.getStartedAt(),
+                        run.getFinishedAt(),
+                        exception == null ? null : exception.toString(),
+                        null, // Checkpoint information belongs to the recorded Run.
+                        null
+                    );
+                }
+            }
+        }
+
+        return core.getDatabase().getRun(id);
     }
 
     private UUID run(RunRequest request) {

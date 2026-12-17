@@ -87,5 +87,4 @@ public class Core {
         return database;
     }
 
-    // Query historical Run information without reconstructing Operations.
 }
