@@ -4,13 +4,7 @@ escorIA is a cross-platform Java application using Java 25 and JavaFX.
 
 ## Operations
 
-```java
-abstract class Operation<I, O> {
-    public abstract O execute(I input);
-}
-```
-
-An Operation is implemented by extending `Operation` and defining `execute`. Inputs and outputs use ordinary Java types, including collections, classes and records. Within the Core, code uses ordinary Java values.
+An Operation is implemented by extending `Operation<I, O>` and defining `execute` according to the [execution contract](TECHNICAL-DECISIONS.md#operation-execution). Inputs and outputs use ordinary Java types, including collections, classes and records. Within the Core, code uses ordinary Java values.
 
 An Operation can produce intermediate outputs during execution; its final output is the value returned by `execute`. The Operation can also perform actions and read or modify information independently of its outputs. Files such as images, audio and documents can remain in their normal locations and be accessed through paths.
 
@@ -24,7 +18,7 @@ An Operation does not need to implement a family.
 classDiagram
     class Operation {
         <<abstract>>
-        +execute(I input) O
+        +execute(...) O
     }
 
     class Family {
@@ -133,7 +127,7 @@ sequenceDiagram
     A->>C: Execute Operation
     C->>R: Associate instance and thread
     C-->>A: Run ID
-    C->>O: execute(input)
+    C->>O: execute
     Note over R,O: Outputs become available during execution
     A->>C: Obtain available outputs by ID
     C-->>A: Available outputs
