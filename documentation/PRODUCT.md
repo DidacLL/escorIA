@@ -62,7 +62,7 @@ The Companion is the everyday interface of escorIA: a desktop companion with con
 
 It provides convenient access to selected Operations and Routines, presents their results, offers controls and allows the owner to answer questions.
 
-The Dashboard and Companion are independent frontends of the same resident application. Both use the functionality available in the Core. Closing either frontend does not interrupt the application's work.
+The Core is the resident application and works independently of its interfaces. The Dashboard and Companion are independent frontends through which the owner uses its functionality.
 
 ## Owner sovereignty
 

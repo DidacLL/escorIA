@@ -57,6 +57,7 @@ The repository provides continuity across contributors, sessions and AI provider
 | Product conception | [Product](PRODUCT.md) |
 | Application capabilities | [Product map](PRODUCT-MAP.md) |
 | Application structure and relationships | [Architecture](ARCHITECTURE.md) |
+| Accepted technical refinements | [Technical decisions](TECHNICAL-DECISIONS.md) |
 | Delivery objectives | [Delivery stages](../STAGE-1.md) |
 | Computational and technical investigations | [Research](RESEARCH.md) |
 | Observed development drift | [Drift record](../.agents/DRIFT.md) |

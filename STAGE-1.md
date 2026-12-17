@@ -6,17 +6,17 @@
 
 Build the resident Core and Dashboard described in [PRODUCT-MAP](documentation/PRODUCT-MAP.md) and [ARCHITECTURE](documentation/ARCHITECTURE.md).
 
-Develop and verify the complete Core and Dashboard independently of their eventual computational functionality. Simple Operations can exercise the application; the Routine editor allows Routines to be created and tested. No particular Operation, predefined Routine, family, selection strategy, computational technique or model is required.
+Develop the complete Core and Dashboard independently of their eventual computational functionality. Use simple Java code as needed during development. No particular Operation, predefined Routine, family, selection strategy, computational technique or model is required.
 
-The application must be working before development of its actual assistance and computational functionality begins. Demonstrate its behaviour using simple Java code: direct execution, Routine authoring and composition, concurrent work, continuation across frontend disconnection, interaction with the owner, execution inspection, configuration, retained information and experimentation. Verification code is not a commitment to particular application functionality.
+The application must be working before development of its actual assistance and computational functionality begins.
 
-Windows is the first implementation and verification platform.
+Windows is the initial implementation platform.
 
 ### Part 2 — Functionality and experimentation
 
 Develop useful Operations, alternative implementations and Routines using the working application.
 
-Investigate and experiment with computational techniques and compositions. Develop family selection methods where applicable, using the initial strategies described in [ARCHITECTURE](documentation/ARCHITECTURE.md). Use escorIA's Dashboard for experimentation and comparison.
+Investigate and experiment with computational techniques and compositions. Develop family selection methods where applicable, drawing on the example strategies described in [ARCHITECTURE](documentation/ARCHITECTURE.md). Use escorIA's Dashboard for experimentation and comparison.
 
 Complete Stage 1 with a sufficiently versatile selection of useful system functionality and computational contributions to begin Stage 2 development and experimentation directly.
 
