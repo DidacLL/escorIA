@@ -44,6 +44,6 @@ Obtain the available Operation classes and their declared types during startup d
 
 The author selects a family or explicitly specifies the input and output types. When a family is selected, the types are obtained from its contract.
 
-Source generation includes checkpoint methods, the continuation constructor and the execution switch, derived from the explicit checkpoints and retained values in the Routine body.
+The Routine creation form provides a resumable option. When enabled, source generation recognizes `checkpoint(...)` calls, automatically assigns their continuation positions and generates the corresponding persistence statements, execution switch and continuation constructor.
 
 Once compiled, a Routine is an ordinary Operation class.

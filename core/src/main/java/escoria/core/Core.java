@@ -35,6 +35,11 @@ public class Core {
         // information is available.
     }
 
+    public void saveCheckpoint(int position, Object... values) {
+        // Identify the Run associated with the executing thread.
+        // Persist the position and retained values through Database.
+    }
+
     public Run getRun(UUID id);
 
     // Retrieve available outputs by Run ID, including recorded outputs.
