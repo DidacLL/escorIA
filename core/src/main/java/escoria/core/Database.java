@@ -1,7 +1,6 @@
 package escoria.core;
 
 import java.io.IOException;
-import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,6 +22,8 @@ import org.sqlite.SQLiteDataSource;
 import escoria.protocol.RunDTO;
 
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.InjectableValues;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -188,22 +189,15 @@ public class Database {
         }
     }
 
-    CompletableFuture<Void> saveCheckpoint(
-        UUID id,
-        int position,
-        Object[] values
-    ) {
+    CompletableFuture<Void> saveCheckpoint(UUID id, Operation<?, ?> operation) {
         try {
-            String json = mapper.writeValueAsString(values);
+            // Capture the annotated, typed fields before execution continues.
+            String json = mapper.writeValueAsString(operation);
 
             return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
-                UPDATE runs
-                SET checkpoint_position = :position,
-                    checkpoint_values = :values
-                WHERE id = :id
+                UPDATE runs SET checkpoint = :checkpoint WHERE id = :id
                 """)
-                .bind("position", position)
-                .bind("values", json)
+                .bind("checkpoint", json)
                 .bind("id", id.toString())
                 .execute()));
         } catch (RuntimeException failure) {
@@ -212,19 +206,17 @@ public class Database {
         }
     }
 
-    Object[] restoreCheckpoint(JsonNode array, Type[] types) {
-        if (array == null || !array.isArray() || array.size() != types.length) {
-            throw new IllegalArgumentException("Incompatible checkpoint");
-        }
+    <T extends Operation<?, ?>> T constructOperation(
+        Class<T> type, Core core, JsonNode checkpoint
+    ) {
+        return mapper.readerFor(type)
+            .with(new InjectableValues.Std().addValue("core", core))
+            .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .readValue(checkpoint == null ? mapper.createObjectNode() : checkpoint);
+    }
 
-        Object[] values = new Object[types.length];
-
-        for (int i = 0; i < types.length; i++) {
-            var type = mapper.getTypeFactory().constructType(types[i]);
-            values[i] = mapper.convertValue(array.get(i), type);
-        }
-
-        return values;
+    <T> T restoreValue(JsonNode value, JavaType type) {
+        return mapper.convertValue(value, type);
     }
 
     public CompletableFuture<Void> saveRoutine(RoutineCompiler.Source source) {
@@ -340,7 +332,7 @@ public class Database {
         return jdbi.withHandle(handle -> handle
             .createQuery(RUN_SELECT + """
                 WHERE runs.finished_at IS NULL
-                  AND runs.checkpoint_position IS NOT NULL
+                  AND runs.checkpoint IS NOT NULL
                 """)
             .mapTo(RunDTO.class)
             .list());

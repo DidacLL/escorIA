@@ -1,11 +1,12 @@
 package escoria.core;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 
 public class Run {
-    private final UUID id = UUID.randomUUID();
+    private final UUID id;
     private final Operation<?, ?> operation;
 
     Thread thread;
@@ -16,10 +17,20 @@ public class Run {
     private volatile Throwable exception;
 
     <I, O> Run(Operation<I, O> operation, I input) {
+        this(UUID.randomUUID(), operation, input, null, List.of());
+    }
+
+    <I, O> Run(
+        UUID id, Operation<I, O> operation, I input,
+        Instant startedAt, List<O> intermediateOutputs
+    ) {
+        this.id = id;
         this.operation = operation;
+        this.startedAt = startedAt;
         operation.input = input;
         operation.output = null;
         operation.intermediateOutputs.clear();
+        operation.intermediateOutputs.addAll(intermediateOutputs);
     }
 
     void execute() {
@@ -41,8 +52,10 @@ public class Run {
         };
 
         consumer = publish;
-        startedAt = Instant.now();
-        database.recordRun(this);
+        if (startedAt == null) {
+            startedAt = Instant.now();
+            database.recordRun(this);
+        }
 
         try {
             operation.output = operation.execute(operation.input, publish);

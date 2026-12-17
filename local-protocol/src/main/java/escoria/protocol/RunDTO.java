@@ -15,6 +15,5 @@ public record RunDTO(
     Instant startedAt,
     Instant finishedAt,
     String exception,
-    Integer checkpointPosition,
-    JsonNode checkpointValues
+    JsonNode checkpoint
 ) {}

@@ -20,7 +20,7 @@ Calling `output.accept(value)` adds an intermediate output to the Operation inst
 
 Operations and Routines use the same contract. The generated Routine class makes the supplied consumer available in the raw Java body. Constituent Operations have their own Runs; a Routine publishes its own intermediate outputs explicitly through the consumer.
 
-Operations receive the resident Core instance through construction. We provide the common constructor accepting Core in concrete Operation classes; RoutineCompiler generates it for Routines. The owner provides the form and Java body, never the constructor. Continuation constructors receive the same reference.
+Operations receive the resident Core instance through construction. For dynamic construction by known class, concrete Operations expose their Core constructor to Jackson using `@JsonCreator` and `@JacksonInject`. RoutineCompiler generates this constructor for Routines. The same constructor serves fresh construction and continuation. The owner provides the form and Java body, never the constructor. Ordinary Java construction remains available.
 
 ## Run information
 
@@ -34,7 +34,7 @@ Execution through the Core creates a Run regardless of execution duration. Ordin
 
 SQLite records every Run's input, intermediate and final outputs, execution information and any explicitly retained checkpoint data. Historical inspection uses the stored values directly, without constructing an Operation instance. A shared `RunDTO` in `local-protocol` represents Run information for inspection, communication and continuation. It contains the UUID, Operation class name, input, ordered intermediate outputs, final output, execution timestamps, exception text and retained checkpoint information. Computational values use Jackson `JsonNode`; IDs and times use UUID and Instant. Database maps recorded values to the DTO through Jdbi and Jackson. CoreEndpoints constructs the same DTO from an active Run when requested, or reads it from Database when no active Run exists. Live inspection does not wait for persistence; checkpoint information is supplied by the recorded representation. Run itself remains independent of JSON conversion.
 
-Only interrupted Runs with a recorded checkpoint are candidates for continuation. An interrupted Run without a checkpoint is not restarted, and its historical information remains available. For continuation, a new Operation instance is constructed from the information needed from the stored Run, using a constructor that receives the retained values. The Core wakes the execution under its original UUID and supplies a new consumer. Previously recorded outputs remain available. The Routine handles its own checkpoints and generated continuation entry. The consumer and computational object itself are not serialized or reconstructed from an object snapshot.
+Only interrupted Runs with a recorded checkpoint are candidates for continuation. An interrupted Run without a checkpoint is not restarted, and its historical information remains available. For continuation, Jackson constructs a new instance of the known Operation subclass from its recorded checkpoint properties and injects the resident Core. The Core wakes the execution under its original UUID and supplies a new consumer. Previously recorded outputs remain available. Only explicitly annotated checkpoint properties are persisted: the Core, ordinary computational resources, execution input and outputs, thread and consumer are not part of this checkpoint object. The input and outputs remain recorded separately as Run information.
 
 Run inputs, outputs and explicitly retained checkpoint values are encoded as JSON at submission for recording, using the existing JSON library. SQL writes proceed asynchronously with the captured values. Recording failures are handled by Database, not by the Run lifecycle. Intermediate outputs preserve their publication order, independently of checkpoints.
 
@@ -42,13 +42,13 @@ Database uses SQLite JDBC (`SQLiteDataSource` and `SQLiteConfig`) with Jdbi Core
 
 ## Class discovery and invocation
 
-Obtain the available Operation classes and their declared types during startup discovery. An external invocation uses that information to obtain the instance and interpret the supplied input. Internal calls supply an Operation instance or its class and ordinary Java input; neither requires repeated discovery or reflection on the Operation's declared input and output types. The class overload uses ordinary reflection only to construct the instance.
+Obtain the available Operation classes and their declared types during startup discovery. An external invocation uses that information to obtain the instance and interpret the supplied input. Internal calls supply an Operation instance or its class and ordinary Java input; neither requires repeated discovery or reflection on the Operation's declared input and output types. The class overload uses Jackson to construct the known class with the resident Core injected; no application-level reflective constructor invocation is needed.
 
 ## Routine generation
 
 The author selects a family or explicitly specifies the input and output types. When a family is selected, the types are obtained from its contract.
 
-The Routine creation form provides a resumable option. When enabled, source generation recognizes `checkpoint(...)` calls, automatically assigns their continuation positions and generates the corresponding persistence statements, execution switch and continuation constructor.
+The Routine creation form provides a resumable option. When enabled, source generation recognizes `checkpoint(...)` calls, automatically assigns their continuation positions and generates the corresponding typed fields, persistence statements and execution switch.
 
 ### Editable source
 
@@ -69,7 +69,7 @@ The type names are text here because they are form contents, not runtime input a
 
 ### Checkpoint generation
 
-For a resumable Routine, the author writes ordinary statements and inserts top-level checkpoint calls with the variables to retain. The compiler recognizes those calls, assigns successive entry positions and obtains the retained variables' types from Java syntax and type analysis. It generates scoped fall-through switch cases, a continuation constructor and calls to record checkpoints. Nested control flow between checkpoints is ordinary Java; jumping into a nested control structure is not part of this flat switch transformation.
+For a resumable Routine, the author writes ordinary statements and inserts top-level checkpoint calls with the variables to retain. The compiler recognizes those calls, assigns successive entry positions and obtains the retained variables' types from Java syntax and type analysis. It generates scoped fall-through switch cases and typed fields annotated with Jackson's `@JsonProperty`. Nested control flow between checkpoints is ordinary Java; jumping into a nested control structure is not part of this flat switch transformation.
 
 For example, the original body for an Operation with input type `String` and output type `Integer` is:
 
@@ -88,83 +88,84 @@ checkpoint(result, text);
 return result + text.length();
 ```
 
-The generated class uses an array of Java values to carry the explicitly retained variables between case scopes. It has one continuation constructor and one method describing the declared types, irrespective of how many checkpoints or retained variables the body contains.
+The generated class retains the position and the original Java types directly. Fields are distinct for each checkpoint so that locals with different types or scopes can be restored without name conflicts.
 
 ```java
 public class Example extends Operation<String, Integer> {
 
-    private int position;
-    private Object[] retainedValues;
+    @JsonProperty private int checkpointPosition;
+    @JsonProperty private String checkpoint1_0_text;
+    @JsonProperty private int checkpoint1_1_length;
+    @JsonProperty private boolean checkpoint1_2_valid;
+    @JsonProperty private int checkpoint2_0_result;
+    @JsonProperty private String checkpoint2_1_text;
 
-    public Example(Core core) {
-        super(core);
-    }
-
-    public Example(Core core, int position, Object[] retainedValues) {
-        this(core);
-        this.position = position;
-        this.retainedValues = retainedValues;
+    @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
+    public Example(@JacksonInject(value = "core", useInput = OptBoolean.FALSE)
+                   Core residentCore) {
+        super(residentCore);
     }
 
     @Override
     public Integer execute(String input, Consumer<Integer> output) {
-        int entry = position;
-        Object[] values = retainedValues;
-        position = 0;
-        retainedValues = null;
+        try {
+            switch (this.checkpointPosition) {
+                case 0: {
+                    String text = input.strip();
+                    int length = text.length();
+                    boolean valid = !text.isEmpty();
 
-        switch (entry) {
-            case 0: {
-                String text = input.strip();
-                int length = text.length();
-                boolean valid = !text.isEmpty();
+                    this.checkpoint1_0_text = text;
+                    this.checkpoint1_1_length = length;
+                    this.checkpoint1_2_valid = valid;
+                    this.checkpointPosition = 1;
+                    this.core.saveCheckpoint();
+                }
 
-                values = new Object[]{text, length, valid};
-                core.saveCheckpoint(1, values);
+                case 1: {
+                    String text = this.checkpoint1_0_text;
+                    int length = this.checkpoint1_1_length;
+                    boolean valid = this.checkpoint1_2_valid;
+                    this.checkpoint1_0_text = null;
+                    this.checkpoint1_1_length = 0;
+                    this.checkpoint1_2_valid = false;
+
+                    int result = valid ? length * 2 : 0;
+                    output.accept(result);
+
+                    this.checkpoint2_0_result = result;
+                    this.checkpoint2_1_text = text;
+                    this.checkpointPosition = 2;
+                    this.core.saveCheckpoint();
+                }
+
+                case 2: {
+                    int result = this.checkpoint2_0_result;
+                    String text = this.checkpoint2_1_text;
+                    this.checkpoint2_0_result = 0;
+                    this.checkpoint2_1_text = null;
+
+                    return result + text.length();
+                }
+
+                default:
+                    throw new IllegalStateException("Unknown checkpoint: " + this.checkpointPosition);
             }
-
-            case 1: {
-                String text = (String) values[0];
-                int length = (Integer) values[1];
-                boolean valid = (Boolean) values[2];
-
-                int result = valid ? length * 2 : 0;
-                output.accept(result);
-
-                values = new Object[]{result, text};
-                core.saveCheckpoint(2, values);
-            }
-
-            case 2: {
-                int result = (Integer) values[0];
-                String text = (String) values[1];
-
-                return result + text.length();
-            }
-
-            default:
-                throw new IllegalStateException(
-                    "Unknown checkpoint: " + entry
-                );
+        } finally {
+            this.checkpointPosition = 0;
+            this.checkpoint1_0_text = null;
+            this.checkpoint1_1_length = 0;
+            this.checkpoint1_2_valid = false;
+            this.checkpoint2_0_result = 0;
+            this.checkpoint2_1_text = null;
         }
-    }
-
-    public static Type[] checkpointTypes(int position) {
-        return switch (position) {
-            case 1 -> new Type[]{String.class, int.class, boolean.class};
-            case 2 -> new Type[]{int.class, String.class};
-            default -> throw new IllegalArgumentException(
-                "Unknown checkpoint: " + position
-            );
-        };
     }
 }
 ```
 
-A fresh execution begins at case zero and falls through; a resumed execution starts at the saved case. The continuation entry is consumed when execution begins, allowing later ordinary reuse of the instance to start at zero. Checkpoint calls can retain zero or more variables of different persistable types. The order of values and declared types is the argument order. Use full generic type information when needed, for example `new TypeReference<List<String>>() {}.getType()` from the existing Jackson library. No additional generated checkpoint classes are needed.
+A fresh instance starts at case zero. On ordinary fall-through, locals are restored from the typed fields and the fields are cleared when no longer needed. On continuation, Jackson reconstructs the annotated properties of the known subclass before execute begins. Earlier segments are not replayed. A checkpoint may retain zero or more variables of different persistable types, including generic types. There is no separate runtime type table, untyped array, generated checkpoint class or continuation constructor. The original execution input is recovered separately from the Run record. The generated fields are reset on exit so sequential reuse starts afresh.
 
-Earlier local variables not retained are not reintroduced. The original execution input is recovered separately from the Run record and passed to execute as usual. Normal execution uses ordinary Java references and casts without reading SQLite or decoding JSON. The Database uses the declared checkpoint types to decode each persisted value when resuming; it does not deserialize an untyped array and assume the original types have survived.
+The base Operation disables automatic property visibility for checkpoint serialization; retained fields are explicitly annotated. The resident Core is injected, not persisted. `Core.saveCheckpoint()` delegates to RunExecutor, which finds the Run by matching the calling thread against its active Runs. Database captures the annotated properties as JSON in the Run's single checkpoint column before the asynchronous write. The entry position is one of those properties and need not be stored separately. Fresh class-based construction reads an empty JSON object; continuation reads the saved checkpoint. Both use the same Jackson reader with Core injection.
 
-Core.saveCheckpoint delegates to RunExecutor, which identifies the Run by matching the calling thread against the threads of its existing active Runs, then submits the position and retained values to the Database writer under that Run's UUID. No separate current-Run state is maintained.
 
 Once compiled, a Routine is an ordinary Operation class.

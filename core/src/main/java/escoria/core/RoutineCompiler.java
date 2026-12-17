@@ -7,7 +7,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import javax.tools.DiagnosticListener;
 import javax.tools.JavaFileObject;
@@ -121,12 +120,17 @@ public class RoutineCompiler {
             import escoria.core.Core;
             import escoria.core.Operation;
             import java.util.function.Consumer;
+            import com.fasterxml.jackson.annotation.JacksonInject;
+            import com.fasterxml.jackson.annotation.JsonCreator;
+            import com.fasterxml.jackson.annotation.JsonProperty;
+            import com.fasterxml.jackson.annotation.OptBoolean;
             %s
 
             public class %s extends Operation<%s, %s>%s {
 
-                public %s(Core core) {
-                    super(core);
+                @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
+                public %s(@JacksonInject(value = "core", useInput = OptBoolean.FALSE) Core residentCore) {
+                    super(residentCore);
                 }
 
                 %s
@@ -176,8 +180,10 @@ public class RoutineCompiler {
         // Preserve the original statements between checkpoints.
         // Each segment ends at a checkpoint except the last segment.
         // Retained variables follow their original argument order.
-        // Diagnose invalid checkpoints and choose non-conflicting
-        // generated identifiers before emitting the execution body.
+        // Resolve their actual types, including var and generic arguments.
+        // Preserve the declarations and scope when reintroducing locals
+        // (the input parameter is assigned rather than redeclared).
+        // Diagnose invalid checkpoints in the original Java source.
     }
 
     private String generateResumable(
@@ -191,30 +197,17 @@ public class RoutineCompiler {
             className, inputType, outputType, family, body
         );
 
-        String name = className.substring(className.lastIndexOf('.') + 1);
-
         var members = new StringBuilder("""
-            private int position;
-            private Object[] retainedValues;
-
-            public %s(Core core, int position, Object[] retainedValues) {
-                this(core);
-                this.position = position;
-                this.retainedValues = retainedValues;
-            }
-
-            public static java.lang.reflect.Type[] checkpointTypes(int position) {
-                return switch (position) {
-            """.formatted(name));
+            @JsonProperty
+            private int checkpointPosition;
+            """);
 
         var execution = new StringBuilder("""
-            int entry = position;
-            Object[] values = retainedValues;
-            position = 0;
-            retainedValues = null;
-
-            switch (entry) {
+            try {
+                switch (this.checkpointPosition) {
             """);
+
+        var reset = new StringBuilder("this.checkpointPosition = 0;\n");
 
         for (int i = 0; i < segments.size(); i++) {
             var segment = segments.get(i);
@@ -226,9 +219,16 @@ public class RoutineCompiler {
 
                 for (int j = 0; j < retained.size(); j++) {
                     var variable = retained.get(j);
+                    String field = "checkpoint" + i + "_" + j + "_" + variable.name();
 
-                    execution.append("%s %s = (%s) values[%d];\n".formatted(
-                        variable.type(), variable.name(), variable.type(), j
+                    String target = variable.name().equals("input")
+                        ? "input" : variable.type() + " " + variable.name();
+
+                    execution.append("%s = this.%s;\n".formatted(target, field));
+                    // The local now holds the value; no obsolete retained
+                    // reference is carried into subsequent checkpoints.
+                    execution.append("this.%s = %s;\n".formatted(
+                        field, defaultValue(variable.type())
                     ));
                 }
             }
@@ -236,37 +236,38 @@ public class RoutineCompiler {
             execution.append(segment.body()).append('\n');
 
             if (i < segments.size() - 1) {
-                String variables = segment.retained().stream()
-                    .map(Variable::name)
-                    .collect(Collectors.joining(", "));
+                var retained = segment.retained();
+                int position = i + 1;
 
-                String types = segment.retained().stream()
-                    .map(Variable::type)
-                    .map(RoutineCompiler::typeExpression)
-                    .collect(Collectors.joining(", "));
+                for (int j = 0; j < retained.size(); j++) {
+                    var variable = retained.get(j);
+                    String field = "checkpoint" + position + "_" + j + "_" + variable.name();
 
-                execution.append("values = new Object[]{%s};\n".formatted(variables));
-                execution.append("core.saveCheckpoint(%d, values);\n".formatted(i + 1));
-                members.append("case %d -> new java.lang.reflect.Type[]{%s};\n"
-                    .formatted(i + 1, types));
+                    members.append("@JsonProperty\nprivate %s %s;\n".formatted(
+                        variable.type(), field
+                    ));
+                    execution.append("this.%s = %s;\n".formatted(
+                        field, variable.name()
+                    ));
+                    reset.append("this.%s = %s;\n".formatted(
+                        field, defaultValue(variable.type())
+                    ));
+                }
+
+                execution.append("this.checkpointPosition = %d;\n".formatted(position));
+                execution.append("this.core.saveCheckpoint();\n");
             }
 
             execution.append("}\n");
         }
 
         execution.append("""
-            default:
-                throw new IllegalStateException("Unknown checkpoint: " + entry);
-            }
+                default:
+                    throw new IllegalStateException("Unknown checkpoint: " + this.checkpointPosition);
+                }
+            } finally {
             """);
-
-        members.append("""
-                default -> throw new IllegalArgumentException(
-                    "Unknown checkpoint: " + position
-                );
-                };
-            }
-            """);
+        execution.append(reset).append("}\n");
 
         return generateClass(
             className, inputType, outputType, family,
@@ -274,14 +275,12 @@ public class RoutineCompiler {
         );
     }
 
-    private static String typeExpression(String type) {
-        if (!type.contains("<")) {
-            return type + ".class";
-        }
-
-        // Preserve the generic arguments of parameterized types.
-        return "new tools.jackson.core.type.TypeReference<" + type
-            + ">() {}.getType()";
+    private static String defaultValue(String type) {
+        return switch (type) {
+            case "boolean" -> "false";
+            case "byte", "short", "char", "int", "long", "float", "double" -> "0";
+            default -> "null";
+        };
     }
 
     public boolean compile(

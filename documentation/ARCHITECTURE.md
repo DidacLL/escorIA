@@ -51,7 +51,7 @@ Selection methods belong to the families and provide instances of their implemen
 
 ### Extension and composition
 
-Operations are instantiated through ordinary Java construction. Code can construct an Operation or use a reference to an existing initialized object, for example one that retains a loaded computational resource. Developers extend escorIA by implementing Java classes and rebuilding the application. Adding functionality may entail ordinary construction, configuration or presentation code where relevant, without modifying unrelated components.
+Code can instantiate Operations through ordinary Java construction or use a reference to an existing initialized object, for example one that retains a loaded computational resource. For class-based invocation and continuation, Jackson constructs the known class with the resident Core injected. Developers extend escorIA by implementing Java classes and rebuilding the application. Adding functionality may entail ordinary construction, configuration or presentation code where relevant, without modifying unrelated components.
 
 All code can use Java libraries and operating system facilities directly. Only expose functionality as an Operation when doing so is useful.
 
@@ -121,7 +121,7 @@ classDiagram
     }
 ```
 
-The Core discovers available Operation classes at startup, including compiled Routines, without registration or constructing their instances. It provides their names, input and output types, family interfaces and available documentation. Instances are obtained through ordinary Java as needed.
+The Core discovers available Operation classes at startup, including compiled Routines, without registration or constructing their instances. It provides their names, input and output types, family interfaces and available documentation. Instances are obtained as needed, without a separate registration or construction framework.
 
 ### Runs and execution
 
@@ -190,7 +190,7 @@ flowchart TD
     I --> J[Return final output]
 ```
 
-Checkpoints used for this transformation are statements at the top level of the body. The statements between them can use ordinary Java control structures. The compiler generates the case positions, typed restoration statements and one method exposing the retained variables' declared Java types at each checkpoint. Each checkpoint can retain any number of variables. The author does not write the switch or continuation constructor. RunExecutor associates its executing thread with the Run ID, and the Database records the position and values asynchronously. On startup, the retained values are reconstructed from storage using the types provided by the Routine. See the [concrete generation example](TECHNICAL-DECISIONS.md#checkpoint-generation).
+Checkpoints used for this transformation are statements at the top level of the body. The statements between them can use ordinary Java control structures. The compiler generates the case positions, typed retained fields annotated for Jackson, and statements transferring values between the fields and ordinary local variables. Each checkpoint can retain any number of variables. The author does not write the switch or the fields. RunExecutor associates its executing thread with the Run ID, and Database captures the annotated checkpoint fields as JSON before submitting the asynchronous write. At startup, Jackson reconstructs the known Routine subclass using the same constructor as a fresh instance, with the resident Core injected. No separate continuation constructor or runtime checkpoint type metadata is needed. See the [concrete generation example](TECHNICAL-DECISIONS.md#checkpoint-generation).
 
 ```mermaid
 flowchart TD
@@ -198,9 +198,8 @@ flowchart TD
     B --> C[Next switch case]
     B --> D[RunExecutor and Database writer]
     D --> E[(SQLite runs)]
-    E -->|Interrupted Run with checkpoint| F[Restore using declared Java types]
-    F --> G[Continuation constructor]
-    G --> H[Original Run ID and input]
+    E -->|Interrupted Run with checkpoint| F[Jackson reconstructs known subclass]
+    F --> H[Original Run ID and input]
     H --> C
 ```
 
@@ -260,7 +259,7 @@ A connection exchanges length-prefixed JSON messages (a four-byte length followe
 
 At startup, ClassGraph discovers concrete Operation subclasses without instantiating them. The Core retains a map from those Java classes to their resolved `Operation<I, O>` generic types using Jackson's `JavaType`. Internal invocation uses the caller's Operation instance or class and ordinary Java input; it does not repeat discovery or JSON conversion.
 
-The common execution endpoint accepts an Operation class name and input. For direct invocation by name, `CoreEndpoints` finds the discovered class, converts the input using the discovered declared type, and calls `Core.run(operationClass, input)`. The RunExecutor constructs the instance with the resident Core and uses the same execution path as an existing instance. The constructor used by this endpoint does not restrict discovery or ordinary Java construction elsewhere.
+The common execution endpoint accepts an Operation class name and input. For direct invocation by name, `CoreEndpoints` finds the discovered class, converts the input using the discovered declared type, and calls `Core.run(operationClass, input)`. RunExecutor obtains the instance through Jackson with the resident Core injected and uses the same execution path as an existing instance. Discovery does not instantiate Operations; ordinary Java construction remains available elsewhere.
 
 ```mermaid
 sequenceDiagram

@@ -6,8 +6,7 @@ CREATE TABLE IF NOT EXISTS runs (
     started_at TEXT,
     finished_at TEXT,
     exception TEXT,
-    checkpoint_position INTEGER,
-    checkpoint_values TEXT
+    checkpoint TEXT
 );
 
 CREATE TABLE IF NOT EXISTS intermediate_outputs (

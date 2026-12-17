@@ -4,12 +4,16 @@ import java.lang.reflect.Modifier;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import io.github.classgraph.ClassGraph;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.type.TypeFactory;
 
 public class Core {
+
+    private static final Logger logger = Logger.getLogger(Core.class.getName());
 
     private final Map<Class<? extends Operation<?, ?>>, JavaType> operations =
         new HashMap<>();
@@ -23,17 +27,27 @@ public class Core {
 
     public void start() {
         // Construct and open database.
-        executor = new RunExecutor(this, database);
+        executor = new RunExecutor(this);
         // Construct RoutineCompiler with the compiled-class directory.
         // Include compiled Routines in the startup classpath.
 
         discoverOperations();
 
         // Start server.
-        // Wake interrupted Runs with a recorded checkpoint and supported continuation.
+        resumeInterruptedRuns();
     }
 
     public void stop();
+
+    private void resumeInterruptedRuns() {
+        for (var saved : database.getInterruptedRunsWithCheckpoint()) {
+            try {
+                executor.resume(saved);
+            } catch (RuntimeException failure) {
+                logger.log(Level.WARNING, "Cannot resume Run " + saved.id(), failure);
+            }
+        }
+    }
 
     private void discoverOperations() {
         var typeFactory = TypeFactory.defaultInstance();
@@ -75,8 +89,8 @@ public class Core {
         return executor.run(type, input);
     }
 
-    public void saveCheckpoint(int position, Object... values) {
-        executor.saveCheckpoint(position, values);
+    public void saveCheckpoint() {
+        executor.saveCheckpoint();
     }
 
     // Active Run only; historical information is read from Database.

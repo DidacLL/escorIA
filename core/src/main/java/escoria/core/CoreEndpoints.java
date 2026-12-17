@@ -72,8 +72,7 @@ public class CoreEndpoints {
                         run.getStartedAt(),
                         run.getFinishedAt(),
                         exception == null ? null : exception.toString(),
-                        null, // Checkpoint information belongs to the recorded Run.
-                        null
+                        null // Checkpoint information belongs to the recorded Run.
                     );
                 }
             }
