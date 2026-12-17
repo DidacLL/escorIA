@@ -4,20 +4,22 @@ import java.io.IOException;
 import java.lang.reflect.Type;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import org.jdbi.v3.core.Jdbi;
+import org.jdbi.v3.core.locator.ClasspathSqlLocator;
+import org.jdbi.v3.core.mapper.reflect.ConstructorMapper;
+import org.sqlite.SQLiteConfig;
+import org.sqlite.SQLiteDataSource;
+
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JavaType;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -31,69 +33,45 @@ public class Database {
     private final ObjectMapper mapper =
         JsonMapper.builder().build();
 
-    private Connection connection;
+    private Jdbi jdbi;
     private ExecutorService writer;
 
     public Database(Path path) {
         this.path = path;
     }
 
-    public void open() throws IOException, SQLException {
-        Files.createDirectories(
-            path.toAbsolutePath().getParent()
+    public void open() throws IOException {
+        Files.createDirectories(path.toAbsolutePath().getParent());
+
+        var config = new SQLiteConfig();
+        config.setJournalMode(SQLiteConfig.JournalMode.WAL);
+        config.enforceForeignKeys(true);
+
+        var source = new SQLiteDataSource(config);
+        source.setUrl("jdbc:sqlite:" + path.toAbsolutePath());
+
+        jdbi = Jdbi.create(source);
+        jdbi.registerRowMapper(
+            ConstructorMapper.factory(RoutineCompiler.Source.class)
         );
 
-        connection = DriverManager.getConnection(
-            "jdbc:sqlite:" + path.toAbsolutePath()
+        String schema = ClasspathSqlLocator.create()
+            .getResource("schema.sql");
+
+        jdbi.useTransaction(handle ->
+            handle.createScript(schema).execute()
         );
-
-        try (var statement = connection.createStatement()) {
-            statement.execute("PRAGMA journal_mode = WAL");
-            statement.execute("PRAGMA foreign_keys = ON");
-
-            statement.execute("""
-                CREATE TABLE IF NOT EXISTS runs (
-                    id TEXT PRIMARY KEY,
-                    operation_class TEXT NOT NULL,
-                    input TEXT,
-                    output TEXT,
-                    started_at TEXT,
-                    finished_at TEXT,
-                    exception TEXT,
-                    checkpoint_position INTEGER,
-                    checkpoint_values TEXT
-                )
-                """);
-
-            statement.execute("""
-                CREATE TABLE IF NOT EXISTS intermediate_outputs (
-                    run_id TEXT NOT NULL,
-                    position INTEGER NOT NULL,
-                    value TEXT,
-                    PRIMARY KEY (run_id, position),
-                    FOREIGN KEY (run_id) REFERENCES runs(id)
-                )
-                """);
-
-            statement.execute("""
-                CREATE TABLE IF NOT EXISTS routines (
-                    class_name TEXT PRIMARY KEY,
-                    family TEXT,
-                    input_type TEXT,
-                    output_type TEXT,
-                    resumable INTEGER NOT NULL,
-                    body TEXT NOT NULL
-                )
-                """);
-        }
 
         writer = Executors.newSingleThreadExecutor();
     }
 
-    public void close() throws SQLException {
+    public void close() {
         writer.close();
-        connection.close();
     }
+
+    // Recording is asynchronous and ordered by the single writer.
+    // TODO: capture mutable inputs, outputs and checkpoint values at
+    // publication rather than serializing changed values later.
 
     CompletableFuture<Void> recordRun(Run run) {
         var id = run.getId();
@@ -102,16 +80,16 @@ public class Database {
         var input = operation.getInput();
         var startedAt = run.getStartedAt();
 
-        return submit(() -> write("""
+        return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
             INSERT INTO runs (
                 id, operation_class, input, started_at
-            ) VALUES (?, ?, ?, ?)
-            """,
-            id.toString(),
-            className,
-            mapper.writeValueAsString(input),
-            startedAt.toString()
-        ));
+            ) VALUES (:id, :className, :input, :startedAt)
+            """)
+            .bind("id", id.toString())
+            .bind("className", className)
+            .bind("input", mapper.writeValueAsString(input))
+            .bind("startedAt", startedAt.toString())
+            .execute()));
     }
 
     CompletableFuture<Void> recordIntermediateOutput(
@@ -119,15 +97,15 @@ public class Database {
         int position,
         Object output
     ) {
-        return submit(() -> write("""
+        return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
             INSERT INTO intermediate_outputs (
                 run_id, position, value
-            ) VALUES (?, ?, ?)
-            """,
-            id.toString(),
-            position,
-            mapper.writeValueAsString(output)
-        ));
+            ) VALUES (:id, :position, :value)
+            """)
+            .bind("id", id.toString())
+            .bind("position", position)
+            .bind("value", mapper.writeValueAsString(output))
+            .execute()));
     }
 
     CompletableFuture<Void> finishRun(Run run) {
@@ -136,20 +114,19 @@ public class Database {
         var finishedAt = run.getFinishedAt();
         var exception = run.getException();
 
-        return submit(() -> write("""
+        return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
             UPDATE runs
-            SET output = ?, finished_at = ?, exception = ?
-            WHERE id = ?
-            """,
-            exception == null
-                ? mapper.writeValueAsString(output)
-                : null,
-            finishedAt.toString(),
-            exception == null
-                ? null
-                : exception.toString(),
-            id.toString()
-        ));
+            SET output = :output, finished_at = :finishedAt,
+                exception = :exception
+            WHERE id = :id
+            """)
+            .bind("output", exception == null
+                ? mapper.writeValueAsString(output) : null)
+            .bind("finishedAt", finishedAt.toString())
+            .bind("exception", exception == null
+                ? null : exception.toString())
+            .bind("id", id.toString())
+            .execute()));
     }
 
     CompletableFuture<Void> saveCheckpoint(
@@ -157,18 +134,16 @@ public class Database {
         int position,
         Object[] values
     ) {
-        // TODO: capture mutable checkpoint values at publication before
-        // the asynchronous writer serializes them.
-        return submit(() -> write("""
+        return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
             UPDATE runs
-            SET checkpoint_position = ?,
-                checkpoint_values = ?
-            WHERE id = ?
-            """,
-            position,
-            mapper.writeValueAsString(values),
-            id.toString()
-        ));
+            SET checkpoint_position = :position,
+                checkpoint_values = :values
+            WHERE id = :id
+            """)
+            .bind("position", position)
+            .bind("values", mapper.writeValueAsString(values))
+            .bind("id", id.toString())
+            .execute()));
     }
 
     Object[] restoreCheckpoint(String json, Type[] types) {
@@ -189,74 +164,87 @@ public class Database {
     }
 
     public CompletableFuture<Void> saveRoutine(RoutineCompiler.Source source) {
-        return submit(() -> write("""
+        return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
             INSERT INTO routines (
                 class_name, family, input_type, output_type, resumable, body
-            ) VALUES (?, ?, ?, ?, ?, ?)
+            ) VALUES (:className, :family, :inputType, :outputType,
+                      :resumable, :body)
             ON CONFLICT(class_name) DO UPDATE SET
                 family = excluded.family,
                 input_type = excluded.input_type,
                 output_type = excluded.output_type,
                 resumable = excluded.resumable,
                 body = excluded.body
-            """,
-            source.className(),
-            source.family(),
-            source.inputType(),
-            source.outputType(),
-            source.resumable() ? 1 : 0,
-            source.body()
-        ));
+            """)
+            .bindMethods(source)
+            .execute()));
     }
 
-    public RoutineCompiler.Source getRoutine(String className)
-        throws SQLException {
-
-        try (var reader = openReader();
-             var statement = reader.prepareStatement(
-                 "SELECT * FROM routines WHERE class_name = ?"
-             )) {
-            statement.setString(1, className);
-
-            try (var rows = statement.executeQuery()) {
-                return rows.next() ? readRoutine(rows) : null;
-            }
-        }
+    public RoutineCompiler.Source getRoutine(String className) {
+        return jdbi.withHandle(handle -> handle
+            .createQuery("SELECT * FROM routines WHERE class_name = :name")
+            .bind("name", className)
+            .mapTo(RoutineCompiler.Source.class)
+            .findOne()
+            .orElse(null));
     }
 
-    public List<RoutineCompiler.Source> getRoutines() throws SQLException {
-        var sources = new ArrayList<RoutineCompiler.Source>();
-
-        try (var reader = openReader();
-             var statement = reader.createStatement();
-             var rows = statement.executeQuery(
-                 "SELECT * FROM routines ORDER BY class_name"
-             )) {
-            while (rows.next()) {
-                sources.add(readRoutine(rows));
-            }
-        }
-
-        return sources;
+    public List<RoutineCompiler.Source> getRoutines() {
+        return jdbi.withHandle(handle -> handle
+            .createQuery("SELECT * FROM routines ORDER BY class_name")
+            .mapTo(RoutineCompiler.Source.class)
+            .list());
     }
 
-    private Connection openReader() throws SQLException {
-        return DriverManager.getConnection(
-            "jdbc:sqlite:" + path.toAbsolutePath()
+    // Read recorded values rather than the live Operation instance.
+    // A completed execution's recording may still be pending.
+
+    public <O> O getOutput(UUID id, Class<O> type) {
+        return readOutput(id, mapper.getTypeFactory().constructType(type));
+    }
+
+    public <O> O getOutput(UUID id, TypeReference<O> type) {
+        return readOutput(id, mapper.getTypeFactory().constructType(type.getType()));
+    }
+
+    private <O> O readOutput(UUID id, JavaType type) {
+        String json = jdbi.withHandle(handle -> handle.createQuery("""
+            SELECT output FROM runs
+            WHERE id = :id AND output IS NOT NULL
+            """)
+            .bind("id", id.toString())
+            .mapTo(String.class)
+            .findOne()
+            .orElseThrow(() -> new IllegalStateException(
+                "No recorded output for Run: " + id
+            )));
+
+        return mapper.readValue(json, type);
+    }
+
+    public <O> List<O> getIntermediateOutputs(UUID id, Class<O> type) {
+        return readIntermediateOutputs(
+            id, mapper.getTypeFactory().constructType(type)
         );
     }
 
-    private RoutineCompiler.Source readRoutine(ResultSet row)
-        throws SQLException {
-
-        return new RoutineCompiler.Source(
-            row.getString("class_name"),
-            row.getString("family"),
-            row.getString("input_type"),
-            row.getString("output_type"),
-            row.getInt("resumable") != 0,
-            row.getString("body")
+    public <O> List<O> getIntermediateOutputs(UUID id, TypeReference<O> type) {
+        return readIntermediateOutputs(
+            id, mapper.getTypeFactory().constructType(type.getType())
         );
+    }
+
+    private <O> List<O> readIntermediateOutputs(UUID id, JavaType type) {
+        return jdbi.withHandle(handle -> handle.createQuery("""
+            SELECT value FROM intermediate_outputs
+            WHERE run_id = :id ORDER BY position
+            """)
+            .bind("id", id.toString())
+            .mapTo(String.class)
+            .list())
+            .stream()
+            .map(json -> mapper.<O>readValue(json, type))
+            .toList();
     }
 
     private CompletableFuture<Void> submit(Runnable task) {
@@ -275,19 +263,6 @@ public class Database {
         });
     }
 
-    private void write(String sql, Object... parameters) {
-        try (var statement = connection.prepareStatement(sql)) {
-            for (int i = 0; i < parameters.length; i++) {
-                statement.setObject(i + 1, parameters[i]);
-            }
-
-            statement.executeUpdate();
-
-        } catch (SQLException exception) {
-            throw new CompletionException(exception);
-        }
-    }
-
-    // Historical Run queries through separate read connections.
+    // Historical Run information queries.
     // Interrupted Run and checkpoint retrieval.
 }

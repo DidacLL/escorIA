@@ -83,6 +83,9 @@ public class Core {
         return executor.getRun(id);
     }
 
-    // Retrieve available outputs by Run ID, including recorded outputs.
+    public Database getDatabase() {
+        return database;
+    }
+
     // Query historical Run information without reconstructing Operations.
 }

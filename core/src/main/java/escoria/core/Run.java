@@ -38,6 +38,7 @@ public class Run {
         return thread;
     }
 
+    // TODO: Review interruption handling for use within Operation.execute().
     public void await() throws InterruptedException {
         thread.join();
     }
