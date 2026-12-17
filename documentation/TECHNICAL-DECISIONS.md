@@ -18,6 +18,8 @@ Calling `output.accept(value)` adds an intermediate output to the Operation inst
 
 Operations and Routines use the same contract. The generated Routine class makes the supplied consumer available in the raw Java body. Constituent Operations have their own Runs; a Routine publishes its own intermediate outputs explicitly through the consumer.
 
+Operations receive the resident Core instance through construction. Generated Routine constructors, including continuation constructors, receive the same reference.
+
 ## Run information
 
 An Operation instance holds its typed input, intermediate outputs, final output and its computational attributes. A Run associates that instance with its UUID, thread and execution information. Live inputs and outputs are obtained from the Operation instance rather than duplicated in the Run. Publishing intermediate outputs does not require the Operation to locate its own Run.
