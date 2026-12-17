@@ -34,6 +34,8 @@ SQLite records every Run's input, intermediate and final outputs, execution info
 
 For continuation, a new Operation instance is constructed from the information needed from the stored Run, using a constructor that receives the retained values. The Core wakes the execution under its original UUID and supplies a new consumer. Previously recorded outputs remain available. The Routine handles its own checkpoints and generated continuation entry. The consumer and computational object itself are not serialized or reconstructed from an object snapshot.
 
+Run inputs, outputs and explicitly retained checkpoint values are stored as JSON using the existing JSON library. Intermediate outputs preserve their publication order, independently of checkpoints.
+
 ## Class discovery and invocation
 
 Obtain the available Operation classes and their declared types during startup discovery. An external invocation uses that information to obtain the instance and interpret the supplied input. Internal calls already supply an Operation instance and ordinary Java input; they do not need repeated discovery or reflection on the Operation's declared types.
