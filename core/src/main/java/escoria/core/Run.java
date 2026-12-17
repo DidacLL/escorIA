@@ -11,4 +11,10 @@ public class Run {
     private Instant startedAt;
     private Instant finishedAt;
     private Throwable exception;
+
+    public UUID getId();
+    public Operation<?, ?> getOperation();
+    public Instant getStartedAt();
+    public Instant getFinishedAt();
+    public Throwable getException();
 }

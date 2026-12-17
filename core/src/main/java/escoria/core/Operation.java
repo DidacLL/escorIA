@@ -9,4 +9,8 @@ public abstract class Operation<I, O> {
     private O output;
 
     public abstract O execute(I input, Consumer<O> output);
+
+    public I getInput();
+    public List<O> getIntermediateOutputs();
+    public O getOutput();
 }

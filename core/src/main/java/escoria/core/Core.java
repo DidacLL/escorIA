@@ -6,7 +6,7 @@ import java.util.UUID;
 
 public class Core {
     private Set<Class<? extends Operation<?, ?>>> operations;
-    private Map<UUID, Run> runs;
+    private Map<UUID, Run> activeRuns;
     private Database database;
     private CoreServer server;
 
@@ -15,4 +15,5 @@ public class Core {
     public void stop();
 
     public <I, O> UUID run(Operation<I, O> operation, I input);
+    public Run getRun(UUID id);
 }

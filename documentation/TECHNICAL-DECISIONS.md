@@ -35,3 +35,11 @@ For continuation, a new Operation instance is constructed from the information n
 ## Class discovery and invocation
 
 Obtain the available Operation classes and their declared types during startup discovery. An external invocation uses that information to obtain the instance and interpret the supplied input. Internal calls already supply an Operation instance and ordinary Java input; they do not need repeated discovery or reflection on the Operation's declared types.
+
+## Routine generation
+
+The author selects a family or explicitly specifies the input and output types. When a family is selected, the types are obtained from its contract.
+
+Source generation includes checkpoint methods, the continuation constructor and the execution switch, derived from the explicit checkpoints and retained values in the Routine body.
+
+Once compiled, a Routine is an ordinary Operation class.

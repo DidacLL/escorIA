@@ -205,7 +205,7 @@ Activity is a log console extended with Run information. The owner can observe r
 
 ### Routine editor
 
-The Dashboard has a simple form for the class name, input and output types and optional family interfaces, and a text editor for the raw Java body of `execute`. The code is unrestricted and runs with the owner's OS permissions.
+The Dashboard has a simple form for the class name, a family interface or explicit input and output types, and a text editor for the raw Java body of `execute`. The code is unrestricted and runs with the owner's OS permissions.
 
 The Core saves the declaration and body, generates the class and compiles it on request. Successfully compiled classes become available at the next Core start. The source remains editable if compilation fails; the Dashboard displays compiler diagnostics.
 
