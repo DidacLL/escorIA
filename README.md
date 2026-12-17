@@ -1,4 +1,4 @@
-> **Historical branch — not an active development baseline.** The material below belongs to withdrawn or completed work. Preserve it as evidence, not current instructions. Start from the [current repository baseline](https://github.com/DidacLL/escorIA/tree/main) and the open Plans [#111](https://github.com/DidacLL/escorIA/pull/111) / [#112](https://github.com/DidacLL/escorIA/pull/112). The original historical tree is preserved at [`d94ea56`](https://github.com/DidacLL/escorIA/tree/d94ea56270efc34188ba8d2843ae1289c8f5a4c7).
+> **Historical branch — not an active development baseline.** The material below belongs to withdrawn or completed work. Preserve it as evidence, not current instructions. Start from the [current repository baseline](https://github.com/DidacLL/escorIA/tree/main); both former Stage 1 Plans are superseded. The original historical tree is preserved at [`d94ea56`](https://github.com/DidacLL/escorIA/tree/d94ea56270efc34188ba8d2843ae1289c8f5a4c7).
 
 # escorIA
 
