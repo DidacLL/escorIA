@@ -79,7 +79,7 @@ public class Core {
         executor.saveCheckpoint(position, values);
     }
 
-    // Active Run only; a completed Run is available from Database.
+    // Active Run only; historical information is read from Database.
     public Run getRun(UUID id) {
         return executor.getRun(id);
     }

@@ -5,25 +5,53 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 public class Run {
-    private final UUID id;
+    private final UUID id = UUID.randomUUID();
     private final Operation<?, ?> operation;
-    private final Thread thread;
-    private final Consumer<?> consumer;
 
-    volatile Instant startedAt;
-    volatile Instant finishedAt;
-    volatile Throwable exception;
+    Thread thread;
+    private Consumer<?> consumer;
 
-    public Run(
-        UUID id,
-        Operation<?, ?> operation,
-        Thread thread,
-        Consumer<?> consumer
-    ) {
-        this.id = id;
+    private volatile Instant startedAt;
+    private volatile Instant finishedAt;
+    private volatile Throwable exception;
+
+    <I, O> Run(Operation<I, O> operation, I input) {
         this.operation = operation;
-        this.thread = thread;
-        this.consumer = consumer;
+        operation.input = input;
+        operation.output = null;
+        operation.intermediateOutputs.clear();
+    }
+
+    void execute() {
+        execute(operation);
+    }
+
+    private <I, O> void execute(Operation<I, O> operation) {
+        var database = operation.core.getDatabase();
+
+        Consumer<O> publish = value -> {
+            synchronized (operation) {
+                operation.intermediateOutputs.add(value);
+                database.recordIntermediateOutput(
+                    id,
+                    operation.intermediateOutputs.size() - 1,
+                    value
+                );
+            }
+        };
+
+        consumer = publish;
+        startedAt = Instant.now();
+        database.recordRun(this);
+
+        try {
+            operation.output = operation.execute(operation.input, publish);
+        } catch (Throwable failure) {
+            exception = failure;
+        } finally {
+            finishedAt = Instant.now();
+            database.finishRun(this);
+        }
     }
 
     public UUID getId() {

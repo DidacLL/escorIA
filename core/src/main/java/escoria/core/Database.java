@@ -110,9 +110,7 @@ public class Database {
         writer.close();
     }
 
-    // Recording is asynchronous and ordered by the single writer.
-    // TODO: capture mutable inputs, outputs and checkpoint values at
-    // publication rather than serializing changed values later.
+    // Capture JSON at publication; SQL writes are asynchronous and ordered.
 
     CompletableFuture<Void> recordRun(Run run) {
         var id = run.getId();
@@ -121,16 +119,23 @@ public class Database {
         var input = operation.getInput();
         var startedAt = run.getStartedAt();
 
-        return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
-            INSERT INTO runs (
-                id, operation_class, input, started_at
-            ) VALUES (:id, :className, :input, :startedAt)
-            """)
-            .bind("id", id.toString())
-            .bind("className", className)
-            .bind("input", mapper.writeValueAsString(input))
-            .bind("startedAt", startedAt.toString())
-            .execute()));
+        try {
+            String json = mapper.writeValueAsString(input);
+
+            return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
+                INSERT INTO runs (
+                    id, operation_class, input, started_at
+                ) VALUES (:id, :className, :input, :startedAt)
+                """)
+                .bind("id", id.toString())
+                .bind("className", className)
+                .bind("input", json)
+                .bind("startedAt", startedAt.toString())
+                .execute()));
+        } catch (RuntimeException failure) {
+            logger.log(Level.SEVERE, "Database recording failed", failure);
+            return CompletableFuture.failedFuture(failure);
+        }
     }
 
     CompletableFuture<Void> recordIntermediateOutput(
@@ -138,15 +143,22 @@ public class Database {
         int position,
         Object output
     ) {
-        return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
-            INSERT INTO intermediate_outputs (
-                run_id, position, value
-            ) VALUES (:id, :position, :value)
-            """)
-            .bind("id", id.toString())
-            .bind("position", position)
-            .bind("value", mapper.writeValueAsString(output))
-            .execute()));
+        try {
+            String json = mapper.writeValueAsString(output);
+
+            return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
+                INSERT INTO intermediate_outputs (
+                    run_id, position, value
+                ) VALUES (:id, :position, :value)
+                """)
+                .bind("id", id.toString())
+                .bind("position", position)
+                .bind("value", json)
+                .execute()));
+        } catch (RuntimeException failure) {
+            logger.log(Level.SEVERE, "Database recording failed", failure);
+            return CompletableFuture.failedFuture(failure);
+        }
     }
 
     CompletableFuture<Void> finishRun(Run run) {
@@ -155,19 +167,25 @@ public class Database {
         var finishedAt = run.getFinishedAt();
         var exception = run.getException();
 
-        return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
-            UPDATE runs
-            SET output = :output, finished_at = :finishedAt,
-                exception = :exception
-            WHERE id = :id
-            """)
-            .bind("output", exception == null
-                ? mapper.writeValueAsString(output) : null)
-            .bind("finishedAt", finishedAt.toString())
-            .bind("exception", exception == null
-                ? null : exception.toString())
-            .bind("id", id.toString())
-            .execute()));
+        try {
+            String json = exception == null ? mapper.writeValueAsString(output) : null;
+            String failure = exception == null ? null : exception.toString();
+
+            return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
+                UPDATE runs
+                SET output = :output, finished_at = :finishedAt,
+                    exception = :exception
+                WHERE id = :id
+                """)
+                .bind("output", json)
+                .bind("finishedAt", finishedAt.toString())
+                .bind("exception", failure)
+                .bind("id", id.toString())
+                .execute()));
+        } catch (RuntimeException failure) {
+            logger.log(Level.SEVERE, "Database recording failed", failure);
+            return CompletableFuture.failedFuture(failure);
+        }
     }
 
     CompletableFuture<Void> saveCheckpoint(
@@ -175,16 +193,23 @@ public class Database {
         int position,
         Object[] values
     ) {
-        return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
-            UPDATE runs
-            SET checkpoint_position = :position,
-                checkpoint_values = :values
-            WHERE id = :id
-            """)
-            .bind("position", position)
-            .bind("values", mapper.writeValueAsString(values))
-            .bind("id", id.toString())
-            .execute()));
+        try {
+            String json = mapper.writeValueAsString(values);
+
+            return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
+                UPDATE runs
+                SET checkpoint_position = :position,
+                    checkpoint_values = :values
+                WHERE id = :id
+                """)
+                .bind("position", position)
+                .bind("values", json)
+                .bind("id", id.toString())
+                .execute()));
+        } catch (RuntimeException failure) {
+            logger.log(Level.SEVERE, "Database recording failed", failure);
+            return CompletableFuture.failedFuture(failure);
+        }
     }
 
     Object[] restoreCheckpoint(JsonNode array, Type[] types) {

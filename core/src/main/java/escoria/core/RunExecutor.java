@@ -1,10 +1,8 @@
 package escoria.core;
 
-import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Consumer;
 
 class RunExecutor {
 
@@ -42,57 +40,28 @@ class RunExecutor {
     }
 
     <I, O> UUID run(Operation<I, O> operation, I input) {
-        UUID id = UUID.randomUUID();
-        operation.prepare(input);
+        synchronized (operation) {
+            Run run = new Run(operation, input);
+            UUID id = run.getId();
 
-        try {
-            Consumer<O> consumer = value -> {
-                synchronized (operation) {
-                    int index = operation.addIntermediateOutput(value);
-                    database.recordIntermediateOutput(id, index, value);
+            run.thread = new Thread(() -> {
+                try {
+                    run.execute();
+                } finally {
+                    activeRuns.remove(id);
                 }
-            };
-
-            Thread thread = new Thread(
-                () -> execute(id, operation, input, consumer)
-            );
-
-            Run run = new Run(id, operation, thread, consumer);
+            });
 
             activeRuns.put(id, run);
-            thread.start();
+
+            try {
+                run.thread.start();
+            } catch (RuntimeException | Error failure) {
+                activeRuns.remove(id);
+                throw failure;
+            }
 
             return id;
-
-        } catch (RuntimeException | Error exception) {
-            activeRuns.remove(id);
-            operation.release();
-            throw exception;
-        }
-    }
-
-    private <I, O> void execute(
-        UUID id,
-        Operation<I, O> operation,
-        I input,
-        Consumer<O> consumer
-    ) {
-        Run run = activeRuns.get(id);
-
-        run.startedAt = Instant.now();
-        database.recordRun(run);
-
-        try {
-            operation.setOutput(operation.execute(input, consumer));
-        } catch (Throwable exception) {
-            run.exception = exception;
-        } finally {
-            run.finishedAt = Instant.now();
-
-            database.finishRun(run).whenComplete((result, error) -> {
-                activeRuns.remove(id, run);
-                operation.release();
-            });
         }
     }
 

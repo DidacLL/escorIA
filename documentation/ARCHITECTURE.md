@@ -101,9 +101,11 @@ classDiagram
     Core *-- RunExecutor
     Core *-- Database
     Core *-- RoutineCompiler
-    RunExecutor --> Database : records
+    RunExecutor --> Database : checkpoints
+    Run ..> Database : submits recording
     RunExecutor "1" --> "0..*" Run : manages
-    RunExecutor ..> Operation : executes
+    RunExecutor ..> Operation : constructs
+    Run ..> Operation : executes
     Run --> Operation : instance
     Run --> Thread
     Run --> Consumer
@@ -123,34 +125,36 @@ The Core discovers available Operation classes at startup, including compiled Ro
 
 ### Runs and execution
 
-A Run associates a particular execution's Operation instance and thread with its ID and execution information. The instance holds its input and outputs, accessible through the Run. The Core delegates execution and active Run management to its RunExecutor. The Operation manages its own input and output attributes, and Database handles asynchronous recording and storage errors. Runs form a flat collection, each identified by a UUID.
+A Run associates a particular execution's Operation instance, consumer and thread with its ID and execution information. The instance holds its input and outputs, accessible through the Run. Run creates its consumer, invokes the Operation and submits execution information for recording through the resident Core's Database. Core delegates thread and active Run collection management to RunExecutor. Database handles recording independently of execution; it does not manage Run or Operation lifetimes. Runs form a flat collection, each identified by a UUID.
 
-The Core starts an Operation with its supplied instance and input, or constructs a fresh instance when the caller uses `core.run(OperationName.class, input)`. Both forms return the Run UUID without waiting for computation. A particular instance is reserved until its Run is released; different instances can run independently. Independent Runs execute concurrently on ordinary platform threads, under OS scheduling. Computational implementations can make use of parallelism and resources through ordinary Java and libraries.
+The Core starts an Operation with its supplied instance and input, or constructs a fresh instance when the caller uses `core.run(OperationName.class, input)`. Both forms return the Run UUID without waiting for computation. An Operation can be reused for successive computations; concurrent Runs use distinct instances. Reuse does not depend on database recording. Independent Runs execute concurrently on ordinary platform threads, under OS scheduling. Computational implementations can make use of parallelism and resources through ordinary Java and libraries.
 
-Within the Core, callers can obtain an active Run by its UUID and use its Operation instance directly. They can wait for its execution thread with `run.await()` when needed. If a newly submitted Run is no longer active, its computation has already finished; recorded information is accessible from Database. The same UUID identifies the execution across sessions and to external callers. A Routine decides which Operations to run and how to use their outputs through its ordinary Java code. It can retain a Run ID to obtain its information in a subsequent execution.
+Within the Core, callers can obtain an active Run by its UUID and use its Operation instance directly. They can wait for its execution thread with `run.await()` when needed. If a newly submitted Run is no longer active, its computation has already finished; recorded information is accessible from Database once the writes complete. The same UUID identifies the execution across sessions and to external callers. A Routine decides which Operations to run and how to use their outputs through its ordinary Java code. It can retain a Run ID to obtain its information in a subsequent execution.
 
 ```mermaid
 sequenceDiagram
     participant A as Caller
     participant C as Core
     participant E as RunExecutor
-    participant R as Run thread
+    participant R as Run
     participant O as Operation
     participant D as Database
     A->>C: run(operation, input)
     C->>E: run(operation, input)
-    E->>O: Prepare instance
+    E->>R: Construct Run with instance and input
+    E->>E: Associate thread and register Run
     E-)R: Start thread
     E-->>C: UUID
     C-->>A: UUID
     R-)D: Record Run
     R->>O: execute(input, consumer)
-    Note over R,O: Intermediate outputs available during execution
+    Note over R,O: Consumer publishes intermediate outputs
+    R-)D: Record intermediate outputs
     O-->>R: Final output
     R-)D: Finish recording
     Note over R,D: Computation does not wait for writes
-    D-->>E: Recording finished
-    E->>O: Release instance
+    R-->>E: Execution returns
+    E->>E: Remove active Run
 ```
 
 Closing or disconnecting a frontend does not interrupt execution in the Core. The owner can start and stop the Core independently of the frontends.
@@ -231,6 +235,7 @@ classDiagram
     Core *-- RunExecutor
     RunExecutor --> Database
     RunExecutor --> Run
+    Run ..> Database
     Run --> Operation
     Operation --> Core
     Dashboard --> CoreClient
