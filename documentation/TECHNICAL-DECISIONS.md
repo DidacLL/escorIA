@@ -165,6 +165,6 @@ A fresh execution begins at case zero and falls through; a resumed execution sta
 
 Earlier local variables not retained are not reintroduced. The original execution input is recovered separately from the Run record and passed to execute as usual. Normal execution uses ordinary Java references and casts without reading SQLite or decoding JSON. The Database uses the declared checkpoint types to decode each persisted value when resuming; it does not deserialize an untyped array and assume the original types have survived.
 
-RunExecutor associates the executing platform thread with its Run ID using a ThreadLocal set for the execution and removed on exit. Core.saveCheckpoint delegates to RunExecutor, which submits the position and retained values to the existing Database writer.
+Core.saveCheckpoint delegates to RunExecutor, which identifies the Run by matching the calling thread against the threads of its existing active Runs, then submits the position and retained values to the Database writer under that Run's UUID. No separate current-Run state is maintained.
 
 Once compiled, a Routine is an ordinary Operation class.

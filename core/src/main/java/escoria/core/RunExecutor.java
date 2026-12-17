@@ -14,8 +14,6 @@ class RunExecutor {
     private final Map<UUID, Run> activeRuns =
         new ConcurrentHashMap<>();
 
-    private final ThreadLocal<UUID> currentRun = new ThreadLocal<>();
-
     RunExecutor(Core core, Database database) {
         this.core = core;
         this.database = database;
@@ -84,14 +82,11 @@ class RunExecutor {
         run.startedAt = Instant.now();
         database.recordRun(run);
 
-        currentRun.set(id);
-
         try {
             operation.setOutput(operation.execute(input, consumer));
         } catch (Throwable exception) {
             run.exception = exception;
         } finally {
-            currentRun.remove();
             run.finishedAt = Instant.now();
 
             database.finishRun(run).whenComplete((result, error) -> {
@@ -102,13 +97,14 @@ class RunExecutor {
     }
 
     void saveCheckpoint(int position, Object[] values) {
-        UUID id = currentRun.get();
+        Thread thread = Thread.currentThread();
 
-        if (id == null) {
-            throw new IllegalStateException("No executing Run");
-        }
+        Run run = activeRuns.values().stream()
+            .filter(r -> r.getThread() == thread)
+            .findFirst()
+            .orElseThrow(() -> new IllegalStateException("No executing Run"));
 
-        database.saveCheckpoint(id, position, values);
+        database.saveCheckpoint(run.getId(), position, values);
     }
 
     // Resume using the stored Run ID, input, continuation constructor
