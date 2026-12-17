@@ -1,0 +1,53 @@
+# Stage 1 application — skeleton handoff
+
+Active assignment: [PR #118](https://github.com/DidacLL/escorIA/pull/118), branch `plan/stage1-application`, targeting Stage 1 integration PR #117. Implementation baseline of this handoff: [e3104a8](https://github.com/DidacLL/escorIA/commit/e3104a837d7f073caf392b299542df76794a7301). The Plan remains open.
+
+Read [AGENTS](../../AGENTS.md), [NORTHSTAR](../../NORTHSTAR.md), [STAGE-1](../../STAGE-1.md), [PRODUCT](../../documentation/PRODUCT.md), [PRODUCT-MAP](../../documentation/PRODUCT-MAP.md), [ARCHITECTURE](../../documentation/ARCHITECTURE.md) and [TECHNICAL-DECISIONS](../../documentation/TECHNICAL-DECISIONS.md). Inspect the current PR head and actual Java sources. This handoff is a temporary continuity record, not another specification. Earlier implementations are historical engineering evidence only.
+
+## Development mode
+
+Continue engineer-led, concrete class-by-class discussion during the explicitly authorized skeleton phase. Propose coherent increments of Java attributes, constructors, methods and relationships, with implementation where clear and precise comments for unresolved work. Discuss and refine the increment before publishing it. The engineer has not closed the skeleton phase; no build or runtime acceptance has been established. Do not write tests, change CI or fill placeholders solely to make the sources compile. The objective remains the working Core and Dashboard of Stage 1 Part 1, independent of the later computational repertoire. The Companion is Stage 2.
+
+## Evidence at the baseline
+
+| Commit | Contribution |
+|---|---|
+| [b765d0a](https://github.com/DidacLL/escorIA/commit/b765d0a) | Ordinary Operation construction and composition. |
+| [69670ba](https://github.com/DidacLL/escorIA/commit/69670ba) | Operation and Run relationships. |
+| [5cf092b](https://github.com/DidacLL/escorIA/commit/5cf092b27fdc7ae93c25da25b2e66715dea2d9a6) | Discovery, endpoint separation and local TCP/JSON communication. |
+| [47befc4](https://github.com/DidacLL/escorIA/commit/47befc432e3e5d31c1b6ec79230db04244e2909a) | Asynchronous SQLite recording. |
+| [3414f4c](https://github.com/DidacLL/escorIA/commit/3414f4c42c70ef82238e6cbf9dc044e3d22ac0eb) | RunExecutor separates execution from Core; typed class-based invocation constructs a fresh instance; Operation owns its state. |
+| [ad29709](https://github.com/DidacLL/escorIA/commit/ad297097eb761f42559d1301029e7ccb1b80e9ba) | Ordinary Routine class template and JDK compilation. |
+| [2aa5898](https://github.com/DidacLL/escorIA/commit/2aa5898bea7b73b09e29ebc51c2411f3614b009d) | Editable source and continuation cascade design, including diagrams. |
+| [e3104a8](https://github.com/DidacLL/escorIA/commit/e3104a837d7f073caf392b299542df76794a7301) | Source record and SQL persistence, shared class template and cascade emission, checkpoint type metadata and typed decoding, thread-local Run identification. |
+
+The branch has core, local-protocol and dashboard Maven modules. The Java sources mix concrete method bodies with declarations and comments. The latest contribution was inspected against its parent and published using a non-forced branch update; no compilation, independent review or runtime test was performed. Local checkout was unavailable during this session, so GitHub's repository tools were used. No milestone was marked complete.
+
+## Programming experience and cohesion
+
+Use the current accepted architecture rather than designing another framework. Keep the owner-facing and developer-facing usage visible when reviewing internals:
+
+```java
+UUID id = core.run(OperationName.class, input);
+UUID other = core.run(existingOperation, anotherInput);
+```
+
+All concrete Operations are developed by us; generated Routines receive their constructor automatically. The owner writes only the form and Java execution body. Java already provides composition and types. Discovery is once at startup, not a prerequisite search for every internal invocation. Use identity-local reservation to reject simultaneous execution of the same instance and constant-time Run lookup by UUID. Separate responsibilities rather than concentrating execution, persistence, networking and generation in Core. Keep errors ordinary and proportionate; avoid adding a framework to repair an unnecessary mechanism.
+
+The continuation design is a scoped fall-through switch with one continuation constructor and one `checkpointTypes(int)` method for any number of checkpoints, each retaining zero or more values of different types. The generator produces the Java restoration declarations. Ordinary fall-through uses Java references; decode persisted values only on recovery. JSON is a boundary encoding, not an internal programming model. The editable Routine source is a Java record mapped to SQLite columns. The owner does not reconstruct the generated class to reopen an edit. Do not add a class per checkpoint, a new serializer, a workflow scheduler, a special owner-interaction domain or a general recovery policy.
+
+These points are guidance derived from the accepted changes, not requirements beyond the owning specifications. Challenge any existing implementation, including this session's, when its necessity, cohesion or correctness is questionable. In particular, do not defend a mechanism just because a prior agent authored it. Explain concrete consequences and present a simpler replacement where justified. Avoid successive patches that repair a problem introduced by the previous patch; review the complete proposed increment and its dependent classes first.
+
+## Actual outstanding work
+
+- **RoutineCompiler:** the Source record, SQL mapping, common class template, JDK compile call and switch/type emission from analyzed segments are present. `resolveFamily`, the family-based generator, `generateImports` and `analyzeBody` remain skeletal. The compiler does not yet produce a usable generated class end to end. Complete syntax-tree/type analysis using the JDK in the generated class context, including full generic types, source positions and correct preservation of ordinary Java statements. Review generated identifiers for collisions with owner code (the emitter currently uses fixed names), restoration of variables and parameter scope, and compiler diagnostics. The two private records Variable and Segment are temporary compiler data, not generated runtime types; their form is open to review. Top-level checkpoint statements are the agreed scope of this transformation. A continuation entry is consumed when execute starts so later sequential reuse does not resume a stale checkpoint. This was an ordinary implementation choice, not a new product requirement.
+- **Core lifecycle and local communication:** Core.start still has no actual database construction/opening, compiler initialization, compiled-class startup classpath, server start or resumption; Core.stop/main and CoreServer lifecycle remain skeletal. The endpoint and client currently implement invocation, not the remaining inspection/editing actions. Use the actual dependencies and installation directories; do not make a new runtime architecture.
+- **Run access and continuation:** the executor starts new Runs, maintains a flat active map, records outputs, and identifies the current executing thread with a ThreadLocal. Database has the Run schema and write methods, but historical queries, final-output waiting, interrupted-Run selection and startup continuation are unfinished. Resume with the existing UUID, original input, previous intermediate-output positions and saved checkpoint instead of inserting a new Run. Preserve recorded history without reconstructing the original live instance. Check continuation compatibility when a Routine's code changes; no elaborate versioning mechanism has been authorized.
+- **Persistence correctness:** the single writer submits asynchronous writes. Capturing a reference is not capturing an immutable value: mutable Run inputs, intermediate outputs and checkpoint objects can change before serialization. Resolve the real publication semantics without imposing an unnecessary global copying framework. Storage failures are logged and active instances are released after final recording attempts, so history may be incomplete on a failed write; no recovery machinery is established. Review these failure paths and shutdown coordination. Source reads use separate connections and must follow completion of the save when immediate read-after-write is needed. The checkpoint decoder is concrete but not verified or wired into startup.
+- **Dashboard:** the JavaFX views remain declarations. Develop the actual UI against established backend capabilities, not a speculative DTO hierarchy. Owner questions are ordinary asynchronous actions; do not infer a special assistant subsystem.
+
+A useful next discussion is the smallest coherent increment connecting Core lifecycle, actual Run retrieval and/or continuation to the existing classes. Alternatively complete the remaining compiler pieces first if that is the dependency the engineer prioritizes. Bring concrete code and relevant evidence from the branch. This is a suggested starting point, not an assignment or authorization to change scope.
+
+## Closeout
+
+The session is closed; PR #118 is not. Keep this handoff only while useful for the next contributor; remove it when consumed or superseded by owning documentation and source. No private conversation transcript is stored here.
