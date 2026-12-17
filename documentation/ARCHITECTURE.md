@@ -178,7 +178,7 @@ classDiagram
 
 `CoreClient` and `LocalProtocol` belong to `local-protocol`. `CoreServer` belongs to `core`.
 
-Java DTOs carry the information exchanged through TCP/JSON using ordinary Java types. Conversion takes place at the process boundary. Calls between Operations inside the Core use their ordinary Java input and output types.
+Java DTOs carry the information exchanged through TCP/JSON using ordinary Java types. Use an existing JSON library to serialize and deserialize these DTOs directly at the process boundary. No application-specific conversion framework or additional restrictions on DTO structure are required. Calls between Operations inside the Core use their ordinary Java input and output types.
 
 CoreServer provides the common execution endpoint: a local consumer identifies the Operation and provides its input, and the Core returns the Run ID. The same execution capability is available regardless of the caller. The connection provides discovery, access to Run information and available outputs, interaction, application data, and saving and compiling Routine code. Communication proceeds independently of ongoing computations.
 
