@@ -48,4 +48,106 @@ The author selects a family or explicitly specifies the input and output types. 
 
 The Routine creation form provides a resumable option. When enabled, source generation recognizes `checkpoint(...)` calls, automatically assigns their continuation positions and generates the corresponding persistence statements, execution switch and continuation constructor.
 
+### Editable source
+
+Keep the original declaration and body together as ordinary typed Java data when manipulating a Routine in the application. For example, the form contents can be represented by a record:
+
+```java
+public record Source(
+    String className,
+    String family,
+    String inputType,
+    String outputType,
+    boolean resumable,
+    String body
+) {}
+```
+
+The type names are text here because they are form contents, not runtime input and output values. Preserve the body as entered, including comments and formatting. Saving and reopening do not depend on resolving the type names or successfully compiling the body. Persist this original source separately from the generated class. Its on-disk encoding is not fixed by this record.
+
+### Checkpoint generation
+
+For a resumable Routine, the author writes ordinary statements and inserts top-level checkpoint calls with the variables to retain. The compiler recognizes those calls, assigns successive entry positions and obtains the retained variables' types from Java syntax and type analysis. It generates scoped fall-through switch cases, a continuation constructor and calls to record checkpoints. Nested control flow between checkpoints is ordinary Java; jumping into a nested control structure is not part of this flat switch transformation.
+
+For example, the original body for an Operation with input type `String` and output type `Integer` is:
+
+```java
+String text = input.strip();
+
+checkpoint(text);
+
+int length = text.length();
+output.accept(length);
+
+checkpoint(length);
+
+return length * 2;
+```
+
+The following illustrates the generated structure using Java references in an array to carry values between case scopes:
+
+```java
+public class Example extends Operation<String, Integer> {
+
+    private int position = 0;
+    private Object[] retainedValues;
+
+    public Example(Core core) {
+        super(core);
+    }
+
+    public Example(
+        Core core,
+        int position,
+        Object[] retainedValues
+    ) {
+        super(core);
+        this.position = position;
+        this.retainedValues = retainedValues;
+    }
+
+    @Override
+    public Integer execute(
+        String input,
+        Consumer<Integer> output
+    ) {
+        Object[] values = retainedValues;
+
+        switch (position) {
+            case 0: {
+                String text = input.strip();
+
+                values = new Object[]{text};
+                core.saveCheckpoint(1, values);
+            }
+
+            case 1: {
+                String text = (String) values[0];
+
+                int length = text.length();
+                output.accept(length);
+
+                values = new Object[]{length};
+                core.saveCheckpoint(2, values);
+            }
+
+            case 2: {
+                int length = (Integer) values[0];
+
+                return length * 2;
+            }
+
+            default:
+                throw new IllegalStateException(
+                    "Unknown checkpoint: " + position
+                );
+        }
+    }
+}
+```
+
+There are deliberately no breaks between cases. A fresh execution computes each segment in order and carries its Java values into the next scope. A resumed execution uses the saved position and values and starts in the corresponding case. Values that were not explicitly retained are not reintroduced as local variables. The original execution input is recovered separately from the Run record and passed to `execute` as usual.
+
+The compiler's knowledge of the retained variable types must also be available for reconstructing the Java values on resumption. For example, deserializing a JSON array to an untyped `Object[]` does not in general restore its original Java classes or generic types. The array in the example illustrates the switch structure, not an untyped persistence contract. Normal fall-through must not depend on JSON conversion or reading from the database.
+
 Once compiled, a Routine is an ordinary Operation class.

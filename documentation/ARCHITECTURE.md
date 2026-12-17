@@ -168,6 +168,25 @@ The generated execution code starts at the beginning for a new execution or ente
 
 At startup the Core checks the database for interrupted Runs and wakes those supporting continuation under their original IDs. The executing functionality handles its continuation. A checkpoint can retain an earlier Run ID when the code needs its outputs.
 
+The generated Routine uses a fall-through Java switch, with one scoped case for each segment of the original execution body. Case zero begins a fresh execution. Each checkpoint records the position of the following case and the explicitly retained values. Ordinary execution falls through to that case using the Java values already in memory. A resumed execution enters that case directly after restoring its retained values. No preceding segment is replayed.
+
+```mermaid
+flowchart TD
+    A["execute(input, output)"] --> B{Entry position}
+    B -->|0| C[Execute initial statements]
+    C --> D[Record checkpoint 1]
+    D --> E[Introduce retained variables into next scope]
+    B -->|1| E
+    E --> F[Execute next statements]
+    F --> G[Record checkpoint 2]
+    G --> H[Introduce retained variables into next scope]
+    B -->|2| H
+    H --> I[Continue execution]
+    I --> J[Return final output]
+```
+
+Checkpoints used for this transformation are statements at the top level of the body. The statements between them can use ordinary Java control structures. The compiler generates the case positions and typed restoration statements; the author does not write the switch or continuation constructor. See the [concrete generation example](TECHNICAL-DECISIONS.md#checkpoint-generation).
+
 ### Owner interaction
 
 Executing code can ask the owner a question through an ordinary asynchronous action and use the returned answer. Several executions can independently ask questions and receive their respective answers. Waiting for an answer does not prevent other executions from continuing.
@@ -277,7 +296,33 @@ Activity is a log console extended with Run information. The owner can observe r
 
 The Dashboard has a simple form for the class name, a family interface or explicit input and output types, and a text editor for the raw Java body of `execute`. The code is unrestricted and runs with the owner's OS permissions.
 
-The Core saves the declaration and body, generates the class and compiles it on request. Successfully compiled classes become available at the next Core start. The source remains editable if compilation fails; the Dashboard displays compiler diagnostics.
+The Core retains the original form contents (class name, family or explicit input and output types, resumable option) and the raw Java body independently of generated Java and compiled classes. Opening an existing Routine restores these contents directly into the form and editor. No reverse transformation of generated Java is needed.
+
+Saving does not require successful compilation. The Core generates the class and compiles it on request. Successfully compiled classes become available at the next Core start. The source remains editable if compilation fails; the Dashboard displays compiler diagnostics.
+
+```mermaid
+flowchart TD
+    A[Routine form and Java body] -->|Save| B[Retained original source]
+    B -->|Open| A
+    B -->|Generate| C[RoutineCompiler]
+    C --> D[Generated Java class]
+    D --> E[JDK compiler]
+    E -->|Success| F[Compiled Operation class]
+    E -->|Diagnostics| A
+    F --> G[Next Core startup]
+```
+
+```mermaid
+classDiagram
+    Core *-- RoutineCompiler
+    RoutineCompiler --> Core : available Operations
+    RoutineCompiler --> JavaCompiler
+    RoutineCompiler ..> Operation : generates subclasses
+    Operation <|-- ExampleRoutine
+    ExampleRoutine --> Core
+```
+
+The generated class supplies its imports, superclass, constructor accepting the Core, optional family interface and execution method signature. The original form and body, generated source and compiled class are distinct representations of the same Routine.
 
 The editor provides access to available Operations, family contracts and Developer Toolkit documentation.
 
