@@ -6,7 +6,7 @@ An Operation is an object with an execution method that receives an input and re
 
 A Routine is an Operation composed of other Operations. As an Operation, a Routine can also be used within other Routines.
 
-An Operation family is an interface for a common functionality. Its alternative implementations are distinct Operation classes that can be used interchangeably under the same functional contract.
+Operation families are Java interfaces for common functionality. Alternative implementations are distinct Operation classes that can be used interchangeably under the same functional contract.
 
 Families can offer different strategies for selecting their implementations. The owner can choose a particular implementation directly or use a selection strategy when composing functionality.
 
@@ -16,21 +16,21 @@ The application is independent of which Operations and families exist.
 
 ## Core
 
-The owner can start and stop the Core independently of the application's interfaces.
+The Core runs independently of the application's interfaces. The owner can start and stop it independently of opening and closing the interfaces.
 
-At startup, it discovers the available Operation classes. Instances are created as needed.
+At startup, it discovers available Operation classes. Instances are created as needed.
 
-The Core executes Operations and manages each execution as a Run, with the same behaviour regardless of its origin. A common execution endpoint allows any local consumer to launch an Operation by identifying it and providing its input. Inputs and outputs are ordinary Java values. Running an Operation immediately returns a Run ID. The ID provides access to its execution information and available outputs, including while it is still executing and across Core restarts. A caller can use intermediate outputs or wait for the final output as needed.
+The Core executes Operations regardless of their origin, including those invoked by other Operations. Each execution is a Run. A common execution endpoint gives local consumers access to the functionality. Inputs and outputs are ordinary Java values. Starting an Operation immediately returns its Run ID, through which callers can obtain execution information and available outputs, including during execution and across sessions. A caller may wait for the final output when needed.
 
-Runs have independent identities and can proceed concurrently without waiting for recording or unrelated work. Closing an interface does not interrupt them. Operations, including Routines, can support continuation across sessions through explicit checkpoints in their code. At startup the Core checks for interrupted Runs and wakes those supporting continuation under their original IDs. The Operation continues from its saved checkpoint with its retained values.
+Runs can execute concurrently, independently of recording or unrelated work. Closing an interface does not interrupt them. Operations, including Routines, can support continuation through explicit checkpoints. At startup the Core checks for interrupted Runs and wakes those supporting continuation under their original IDs. The executing functionality continues from its saved checkpoint with its retained values.
 
-An Operation can ask the owner a question asynchronously and use the answer in its computation. Unrelated executions continue normally while answers are awaited.
+An Operation can ask the owner a question asynchronously. The answer is returned to the execution that requested it, which can then continue. Several executions can independently ask questions and receive answers. Unrelated executions continue normally.
 
-Operations can record their execution through ordinary logs, which the owner can consult through the Dashboard.
+Operations can record their execution through ordinary logs, which the Dashboard can display.
 
 Operations can read and write information. Results and information obtained by one execution can be used by other executions, including executions performed in another session.
 
-Every Run is recorded, including its available input, intermediate and final outputs and execution information, independently of continuation. The Core provides access to recorded Runs by ID. Application data is stored in SQLite; ordinary local files remain in their existing locations. Run information, logs and information retained by functionality serve distinct purposes. Information retained by functionality can be edited and reused independently of the Runs that produced it.
+Every Run is recorded, including its available ordinary input, intermediate and final outputs and execution information, independently of continuation. Application data is stored in SQLite and Run information can be obtained through the Core by ID across sessions. Ordinary local files remain in their normal locations. Run information, logs and information retained by functionality serve distinct purposes. Retained information can be edited and reused independently of the executions that produced it.
 
 ## Dashboard
 
@@ -44,27 +44,27 @@ The owner can consult an Operation's documentation, select an implementation dir
 
 ### Activity
 
-Activity is a log console extended with Run information. The owner can observe running and unfinished work and consult recorded execution information, including inputs, available outputs, execution states, times and exceptions.
+Activity is a log console extended with Run information. The owner can observe running work and inspect recorded execution information, including inputs, available outputs, execution times and exceptions.
 
 ### Configuration
 
 The owner can consult and modify application configuration, Operation parameters, defaults, prompts and retained information. Configuration belongs to the functionality that uses it, including implementation preferences where that functionality provides them.
 
-The owner can create, open, modify and save Routines through a Java code editor. A simple form supplies the necessary class information, with ordinary selection controls for available options such as families and free text where appropriate. The owner writes only the execution method body, freely in ordinary Java within its scope. The editor provides access to the available Operations, family contracts and Developer Toolkit documentation.
+The owner can create, open, modify and save Routines through a Java code editor. A simple form supplies the necessary class information, with ordinary selection controls for available options such as families and free text where appropriate. The owner writes only the execution method body, freely in ordinary Java within its scope. It provides access to the available Operations, family contracts and Developer Toolkit documentation.
 
-The owner can save the editable source, and the Core generates and compiles the surrounding class. Successfully compiled modifications take effect when the Core restarts. Saved source remains editable if compilation fails, and the owner can consult compiler diagnostics.
+The Core generates and compiles the surrounding class. Successfully compiled modifications take effect when the Core restarts. Saved source remains editable if compilation fails, and the owner can consult compiler diagnostics.
 
 ### Playground
 
-The owner can run Operations and Routines with different inputs and configurations and examine their available outputs and Run information. This allows experiments with alternative implementations and compositions, comparison of their results and computational costs, and consultation of previous Runs. Where families offer selection strategies, their behaviour can also be compared through experiments.
+The owner can experiment directly with Operations and Routines, use different inputs and configurations, compare alternative implementations and alternative compositions, and examine their results and computational costs. Where families offer selection strategies, their behaviour can also be compared through experiments.
+
+The owner can consult previous Runs and their outputs for experimentation.
 
 Experimentation is also a recreational use of escorIA.
 
 ### Local access and communication
 
-The Dashboard communicates with the Core to start Runs, obtain available Run information and outputs, use its Routine authoring capabilities, access application data, consult live activity and interact with running executions.
-
-The Dashboard and Core can access ordinary local files directly. Local resources are accessed where they are rather than copied through the connection unnecessarily.
+The Dashboard communicates with the Core to execute Operations, access application data, consult Run information and interact with running executions. The Dashboard and Core can access ordinary local files directly.
 
 ## Companion
 
