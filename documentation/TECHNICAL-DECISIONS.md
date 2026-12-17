@@ -12,7 +12,7 @@ public abstract class Operation<I, O> {
 }
 ```
 
-The caller supplies the Operation instance and input to the Core and receives the Run ID. Alternatively, `core.run(OperationName.class, input)` constructs a fresh instance using the constructor accepting the resident Core and invokes it through the same execution path. The caller does not need to retain that instance. The Core delegates execution to its RunExecutor, which binds the consumer when creating the Run and supplies it to `execute`. The caller does not construct or pass a consumer.
+The caller supplies the Operation instance and input to the Core and receives the Run object immediately, without waiting for execution. Alternatively, `core.run(OperationName.class, input)` constructs a fresh instance using the constructor accepting the resident Core and invokes it through the same execution path. The caller can obtain that instance from the returned Run. The Core delegates execution to its RunExecutor, which binds the consumer when creating the Run and supplies it to `execute`. The caller does not construct or pass a consumer.
 
 An Operation instance can be reused sequentially, but cannot hold the inputs and outputs of overlapping Runs. The instance is reserved until its previous Run is released after recording. Different instances execute independently.
 
@@ -26,7 +26,7 @@ Operations receive the resident Core instance through construction. We provide t
 
 An Operation instance holds its typed input, intermediate outputs, final output and its computational attributes. A Run associates that instance with its UUID, thread and execution information. Live inputs and outputs are obtained from the Operation instance rather than duplicated in the Run. Publishing intermediate outputs does not require the Operation to locate its own Run.
 
-The Operation's type parameters describe its computation and its inputs and outputs. Run is non-generic; Run information is accessed by UUID. Inputs and outputs are ordinary Java values, without `Input<T>` or `Output<T>` wrappers.
+The Operation's type parameters describe its computation and its inputs and outputs. Run is non-generic. Internal callers use the Run and its associated Operation directly. `Run.await()` joins its execution thread and can throw `InterruptedException`; it does not wait for asynchronous database recording. The Run UUID identifies the execution in persistence and communication, and can be retained across sessions. External execution returns the UUID through CoreEndpoints. Inputs and outputs are ordinary Java values, without `Input<T>` or `Output<T>` wrappers.
 
 Execution through the Core creates a Run regardless of execution duration. Ordinary Java methods remain available for composition and supporting computation.
 

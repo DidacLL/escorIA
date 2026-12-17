@@ -20,7 +20,7 @@ The Core runs independently of the application's interfaces. The owner can start
 
 At startup, it discovers available Operation classes. Instances are created as needed.
 
-The Core executes Operations regardless of their origin, including those invoked by other Operations. Each execution is a Run. A common execution endpoint gives local consumers access to the functionality. Inputs and outputs are ordinary Java values. Starting an Operation immediately returns its Run ID, through which callers can obtain execution information and available outputs, including during execution and across sessions. A caller may wait for the final output when needed.
+The Core executes Operations regardless of their origin, including those invoked by other Operations. Each execution is a Run. A common execution endpoint gives local consumers access to the functionality. Inputs and outputs are ordinary Java values. Starting an Operation immediately returns the Run within the Core, or its ID to an external caller. Callers can obtain execution information and available outputs during execution and by ID across sessions. A caller may wait for the execution to finish when needed.
 
 Runs can execute concurrently, independently of recording or unrelated work. Closing an interface does not interrupt them. Operations, including Routines, can support continuation through explicit checkpoints. At startup the Core checks for interrupted Runs and wakes those supporting continuation under their original IDs. The executing functionality continues from its saved checkpoint with its retained values.
 

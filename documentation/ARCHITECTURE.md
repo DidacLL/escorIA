@@ -125,9 +125,9 @@ The Core discovers available Operation classes at startup, including compiled Ro
 
 A Run associates a particular execution's Operation instance and thread with its ID and execution information. The instance holds its input and outputs, accessible through the Run. The Core delegates execution and active Run management to its RunExecutor. The Operation manages its own input and output attributes, and Database handles asynchronous recording and storage errors. Runs form a flat collection, each identified by a UUID.
 
-The Core starts an Operation with its supplied instance and input, or constructs a fresh instance when the caller uses `core.run(OperationName.class, input)`. Both forms return the Run ID without waiting for computation. A particular instance is reserved until its Run is released; different instances can run independently. Independent Runs execute concurrently on ordinary platform threads, under OS scheduling. Computational implementations can make use of parallelism and resources through ordinary Java and libraries.
+The Core starts an Operation with its supplied instance and input, or constructs a fresh instance when the caller uses `core.run(OperationName.class, input)`. Both forms return the Run object without waiting for computation. A particular instance is reserved until its Run is released; different instances can run independently. Independent Runs execute concurrently on ordinary platform threads, under OS scheduling. Computational implementations can make use of parallelism and resources through ordinary Java and libraries.
 
-Callers obtain Run information and currently available outputs through the Core using the Run ID, including during execution. They may wait for the final output when needed, or perform other work and obtain further outputs later. A Routine decides which Operations to run and how to use their outputs through its ordinary Java code. It can retain a Run ID to obtain its information in a subsequent execution.
+Within the Core, callers can use the returned Run and its Operation instance directly, including during execution. They can wait for the execution thread with `run.await()` when needed, or perform other work and obtain further outputs later. Run information remains accessible through the Core by UUID, which is also the identifier returned to external callers. A Routine decides which Operations to run and how to use their outputs through its ordinary Java code. It can retain a Run ID to obtain its information in a subsequent execution.
 
 ```mermaid
 sequenceDiagram
@@ -141,8 +141,8 @@ sequenceDiagram
     C->>E: run(operation, input)
     E->>O: Prepare instance
     E-)R: Start thread
-    E-->>C: Run ID
-    C-->>A: Run ID
+    E-->>C: Run
+    C-->>A: Run
     R-)D: Record Run
     R->>O: execute(input, consumer)
     Note over R,O: Intermediate outputs available during execution
@@ -276,7 +276,8 @@ sequenceDiagram
     B->>O: Construct with Core via RunExecutor
     B-)O: execute(input, consumer)
     Note over B,O: Independent execution thread
-    B-->>E: UUID
+    B-->>E: Run
+    Note over E: Obtain Run ID
     E-->>S: Response
     S-->>C: TCP / JSON Response
     C-->>D: UUID

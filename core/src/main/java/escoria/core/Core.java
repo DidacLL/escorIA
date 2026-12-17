@@ -67,11 +67,11 @@ public class Core {
         return Map.copyOf(operations);
     }
 
-    public <I, O> UUID run(Operation<I, O> operation, I input) {
+    public <I, O> Run run(Operation<I, O> operation, I input) {
         return executor.run(operation, input);
     }
 
-    public <I, O> UUID run(Class<? extends Operation<I, O>> type, I input) {
+    public <I, O> Run run(Class<? extends Operation<I, O>> type, I input) {
         return executor.run(type, input);
     }
 
@@ -84,6 +84,5 @@ public class Core {
     }
 
     // Retrieve available outputs by Run ID, including recorded outputs.
-    // Wait for final output when requested.
     // Query historical Run information without reconstructing Operations.
 }

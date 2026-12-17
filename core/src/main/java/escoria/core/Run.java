@@ -38,6 +38,10 @@ public class Run {
         return thread;
     }
 
+    public void await() throws InterruptedException {
+        thread.join();
+    }
+
     public Instant getStartedAt() {
         return startedAt;
     }
