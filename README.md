@@ -1,3 +1,5 @@
+> **Superseded historical branch — not a development baseline.** The Plan is closed, not completed. Begin new authorized work from [`main`](https://github.com/DidacLL/escorIA/tree/main). The original tree is preserved at [`3386fc7`](https://github.com/DidacLL/escorIA/tree/3386fc7bd4e9114fdea312ca96ca7011db7f8424). Everything below is historical.
+
 # escorIA
 
 escorIA is an open-source experimental personal assistant and computational playground for one owner's computer. It is also the subject of a Computer Engineering final degree project (TFG) at the Universitat Oberta de Catalunya.
