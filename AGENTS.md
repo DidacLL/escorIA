@@ -1,3 +1,5 @@
+> **Historical branch — not an active development baseline.** The material below belongs to withdrawn or completed work. Preserve it as evidence, not current instructions. Start from the [current repository baseline](https://github.com/DidacLL/escorIA/tree/main) and the open Plans [#111](https://github.com/DidacLL/escorIA/pull/111) / [#112](https://github.com/DidacLL/escorIA/pull/112). The original historical tree is preserved at [`ca8e17b`](https://github.com/DidacLL/escorIA/tree/ca8e17bc2b0e1b420cbf3868f63ea2ff37ec0a4a).
+
 # Working on escorIA
 
 Start chat responses with `AVE SCVRIA:`. Keep the greeting in chat. Write technical work in English and final academic documents in Catalan.
