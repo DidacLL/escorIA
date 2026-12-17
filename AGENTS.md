@@ -10,7 +10,7 @@ Read [NORTHSTAR](NORTHSTAR.md), [PRODUCT](documentation/PRODUCT.md) and [STAGE-1
 
 Use the [product map](documentation/PRODUCT-MAP.md), [architecture](documentation/ARCHITECTURE.md) and [technical decisions](documentation/TECHNICAL-DECISIONS.md) when developing the application. The technical decisions record engineer-approved refinements of shared contracts without rewriting the architecture.
 
-[RESEARCH](documentation/RESEARCH.md) contains computational and technical knowledge. [.agents/DRIFT.md](.agents/DRIFT.md) records mistakes observed during development. The [academic record](documentation/tex/README.md) locates the TFG documents.
+[RESEARCH](documentation/RESEARCH.md) contains computational and technical knowledge. [.agents/DRIFT.md](.agents/DRIFT.md) records mistakes observed during development. The [academic record](documentation/tex/README.md) locates the TFG documents. Deferred engineering and owner-experience refinements belong in [TECHDEBT](documentation/TECHDEBT.md) and [UXDEBT](documentation/UXDEBT.md), respectively.
 
 The former Stage 1 SDD, implementation and associated Plans are historical. Their code, investigations and results remain useful material. Start from the current `main` or the current branch of an authorized contribution. Open PRs identify active Plans where they exist. Historical branches and closed assignments do not supply current development instructions.
 
