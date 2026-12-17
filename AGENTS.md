@@ -1,3 +1,5 @@
+> **Superseded historical branch — not a development baseline.** The Plan is closed, not completed. Begin new authorized work from [`main`](https://github.com/DidacLL/escorIA/tree/main). The original tree is preserved at [`3d4c14b`](https://github.com/DidacLL/escorIA/tree/3d4c14bc09b516ec49f80c3f05cf33ed6eedaf68). Everything below is historical.
+
 # escorIA — Development instructions
 
 Start each chat response with `AVE SCVRIA:`; omit it from repository content and Git metadata. Use English for technical work and Catalan for final academic documents.
