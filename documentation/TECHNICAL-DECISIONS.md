@@ -20,7 +20,7 @@ Calling `output.accept(value)` adds an intermediate output to the Operation inst
 
 Operations and Routines use the same contract. The generated Routine class makes the supplied consumer available in the raw Java body. Constituent Operations have their own Runs; a Routine publishes its own intermediate outputs explicitly through the consumer.
 
-Operations receive the resident Core instance through construction. Generated Routine constructors, including continuation constructors, receive the same reference.
+Operations receive the resident Core instance through construction. We provide the common constructor accepting Core in concrete Operation classes; RoutineCompiler generates it for Routines. The owner provides the form and Java body, never the constructor. Continuation constructors receive the same reference.
 
 ## Run information
 
@@ -63,7 +63,7 @@ public record Source(
 ) {}
 ```
 
-The type names are text here because they are form contents, not runtime input and output values. Preserve the body as entered, including comments and formatting. Saving and reopening do not depend on resolving the type names or successfully compiling the body. Persist this original source separately from the generated class. Its on-disk encoding is not fixed by this record.
+The type names are text here because they are form contents, not runtime input and output values. Preserve the body as entered, including comments and formatting. Saving and reopening do not depend on resolving the type names or successfully compiling the body. Persist this original source separately from the generated class. SQLite stores the original form attributes in ordinary columns in the routines table, including the body as text. Database maps these columns directly to the Source record; no JSON encoding is needed. A saved source can be read after the asynchronous write completes.
 
 ### Checkpoint generation
 
@@ -73,81 +73,96 @@ For example, the original body for an Operation with input type `String` and out
 
 ```java
 String text = input.strip();
-
-checkpoint(text);
-
 int length = text.length();
-output.accept(length);
+boolean valid = !text.isEmpty();
 
-checkpoint(length);
+checkpoint(text, length, valid);
 
-return length * 2;
+int result = valid ? length * 2 : 0;
+output.accept(result);
+
+checkpoint(result, text);
+
+return result + text.length();
 ```
 
-The following illustrates the generated structure using Java references in an array to carry values between case scopes:
+The generated class uses an array of Java values to carry the explicitly retained variables between case scopes. It has one continuation constructor and one method describing the declared types, irrespective of how many checkpoints or retained variables the body contains.
 
 ```java
 public class Example extends Operation<String, Integer> {
 
-    private int position = 0;
+    private int position;
     private Object[] retainedValues;
 
     public Example(Core core) {
         super(core);
     }
 
-    public Example(
-        Core core,
-        int position,
-        Object[] retainedValues
-    ) {
-        super(core);
+    public Example(Core core, int position, Object[] retainedValues) {
+        this(core);
         this.position = position;
         this.retainedValues = retainedValues;
     }
 
     @Override
-    public Integer execute(
-        String input,
-        Consumer<Integer> output
-    ) {
+    public Integer execute(String input, Consumer<Integer> output) {
+        int entry = position;
         Object[] values = retainedValues;
+        position = 0;
+        retainedValues = null;
 
-        switch (position) {
+        switch (entry) {
             case 0: {
                 String text = input.strip();
+                int length = text.length();
+                boolean valid = !text.isEmpty();
 
-                values = new Object[]{text};
+                values = new Object[]{text, length, valid};
                 core.saveCheckpoint(1, values);
             }
 
             case 1: {
                 String text = (String) values[0];
+                int length = (Integer) values[1];
+                boolean valid = (Boolean) values[2];
 
-                int length = text.length();
-                output.accept(length);
+                int result = valid ? length * 2 : 0;
+                output.accept(result);
 
-                values = new Object[]{length};
+                values = new Object[]{result, text};
                 core.saveCheckpoint(2, values);
             }
 
             case 2: {
-                int length = (Integer) values[0];
+                int result = (Integer) values[0];
+                String text = (String) values[1];
 
-                return length * 2;
+                return result + text.length();
             }
 
             default:
                 throw new IllegalStateException(
-                    "Unknown checkpoint: " + position
+                    "Unknown checkpoint: " + entry
                 );
         }
+    }
+
+    public static Type[] checkpointTypes(int position) {
+        return switch (position) {
+            case 1 -> new Type[]{String.class, int.class, boolean.class};
+            case 2 -> new Type[]{int.class, String.class};
+            default -> throw new IllegalArgumentException(
+                "Unknown checkpoint: " + position
+            );
+        };
     }
 }
 ```
 
-There are deliberately no breaks between cases. A fresh execution computes each segment in order and carries its Java values into the next scope. A resumed execution uses the saved position and values and starts in the corresponding case. Values that were not explicitly retained are not reintroduced as local variables. The original execution input is recovered separately from the Run record and passed to `execute` as usual.
+A fresh execution begins at case zero and falls through; a resumed execution starts at the saved case. The continuation entry is consumed when execution begins, allowing later ordinary reuse of the instance to start at zero. Checkpoint calls can retain zero or more variables of different persistable types. The order of values and declared types is the argument order. Use full generic type information when needed, for example `new TypeReference<List<String>>() {}.getType()` from the existing Jackson library. No additional generated checkpoint classes are needed.
 
-The compiler's knowledge of the retained variable types must also be available for reconstructing the Java values on resumption. For example, deserializing a JSON array to an untyped `Object[]` does not in general restore its original Java classes or generic types. The array in the example illustrates the switch structure, not an untyped persistence contract. Normal fall-through must not depend on JSON conversion or reading from the database.
+Earlier local variables not retained are not reintroduced. The original execution input is recovered separately from the Run record and passed to execute as usual. Normal execution uses ordinary Java references and casts without reading SQLite or decoding JSON. The Database uses the declared checkpoint types to decode each persisted value when resuming; it does not deserialize an untyped array and assume the original types have survived.
+
+RunExecutor associates the executing platform thread with its Run ID using a ThreadLocal set for the execution and removed on exit. Core.saveCheckpoint delegates to RunExecutor, which submits the position and retained values to the existing Database writer.
 
 Once compiled, a Routine is an ordinary Operation class.

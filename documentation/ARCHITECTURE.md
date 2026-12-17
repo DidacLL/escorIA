@@ -100,6 +100,7 @@ classDiagram
     CoreServer --> LocalProtocol
     Core *-- RunExecutor
     Core *-- Database
+    Core *-- RoutineCompiler
     RunExecutor --> Database : records
     RunExecutor "1" --> "0..*" Run : manages
     RunExecutor ..> Operation : executes
@@ -185,7 +186,19 @@ flowchart TD
     I --> J[Return final output]
 ```
 
-Checkpoints used for this transformation are statements at the top level of the body. The statements between them can use ordinary Java control structures. The compiler generates the case positions and typed restoration statements; the author does not write the switch or continuation constructor. See the [concrete generation example](TECHNICAL-DECISIONS.md#checkpoint-generation).
+Checkpoints used for this transformation are statements at the top level of the body. The statements between them can use ordinary Java control structures. The compiler generates the case positions, typed restoration statements and one method exposing the retained variables' declared Java types at each checkpoint. Each checkpoint can retain any number of variables. The author does not write the switch or continuation constructor. RunExecutor associates its executing thread with the Run ID, and the Database records the position and values asynchronously. On startup, the retained values are reconstructed from storage using the types provided by the Routine. See the [concrete generation example](TECHNICAL-DECISIONS.md#checkpoint-generation).
+
+```mermaid
+flowchart TD
+    A[Execution segment] --> B[Checkpoint position and Java values]
+    B --> C[Next switch case]
+    B --> D[RunExecutor and Database writer]
+    D --> E[(SQLite runs)]
+    E -->|Startup recovery| F[Restore using declared Java types]
+    F --> G[Continuation constructor]
+    G --> H[Original Run ID and input]
+    H --> C
+```
 
 ### Owner interaction
 
@@ -296,13 +309,13 @@ Activity is a log console extended with Run information. The owner can observe r
 
 The Dashboard has a simple form for the class name, a family interface or explicit input and output types, and a text editor for the raw Java body of `execute`. The code is unrestricted and runs with the owner's OS permissions.
 
-The Core retains the original form contents (class name, family or explicit input and output types, resumable option) and the raw Java body independently of generated Java and compiled classes. Opening an existing Routine restores these contents directly into the form and editor. No reverse transformation of generated Java is needed.
+The Core retains the original form contents (class name, family or explicit input and output types, resumable option) and the raw Java body in SQLite columns independently of generated Java and compiled classes. The Database reads these columns into a RoutineCompiler.Source record without JSON conversion. Opening an existing Routine restores these contents directly into the form and editor. No reverse transformation of generated Java is needed.
 
 Saving does not require successful compilation. The Core generates the class and compiles it on request. Successfully compiled classes become available at the next Core start. The source remains editable if compilation fails; the Dashboard displays compiler diagnostics.
 
 ```mermaid
 flowchart TD
-    A[Routine form and Java body] -->|Save| B[Retained original source]
+    A[Routine form and Java body] -->|Save| B[(SQLite routines)]
     B -->|Open| A
     B -->|Generate| C[RoutineCompiler]
     C --> D[Generated Java class]
@@ -315,7 +328,10 @@ flowchart TD
 ```mermaid
 classDiagram
     Core *-- RoutineCompiler
+    Core *-- Database
     RoutineCompiler --> Core : available Operations
+    RoutineCompiler *-- Source
+    Database ..> Source : persists
     RoutineCompiler --> JavaCompiler
     RoutineCompiler ..> Operation : generates subclasses
     Operation <|-- ExampleRoutine

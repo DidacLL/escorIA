@@ -15,6 +15,7 @@ public class Core {
         new HashMap<>();
 
     private RunExecutor executor;
+    private RoutineCompiler routineCompiler;
     private Database database;
     private CoreServer server;
 
@@ -23,6 +24,7 @@ public class Core {
     public void start() {
         // Construct and open database.
         executor = new RunExecutor(this, database);
+        // Construct RoutineCompiler with the compiled-class directory.
         // Include compiled Routines in the startup classpath.
 
         discoverOperations();
@@ -74,8 +76,7 @@ public class Core {
     }
 
     public void saveCheckpoint(int position, Object... values) {
-        // Delegate to the executor to identify the executing Run.
-        // Persist the position and retained values through Database.
+        executor.saveCheckpoint(position, values);
     }
 
     public Run getRun(UUID id) {
