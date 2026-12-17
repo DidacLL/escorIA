@@ -102,9 +102,12 @@ classDiagram
     Run --> Thread
     class Run {
         id
-        input
-        outputs
         executionInformation
+    }
+    class Operation {
+        input
+        intermediateOutputs
+        output
     }
 ```
 
@@ -112,7 +115,7 @@ The Core discovers available Operation classes at startup, including compiled Ro
 
 ### Runs and execution
 
-A Run groups a particular execution's Operation instance, thread, input, execution information and available outputs. The Core executes Operations and manages their threads. Runs form a flat collection, each identified by a UUID.
+A Run associates a particular execution's Operation instance and thread with its ID and execution information. The instance holds its input and outputs, accessible through the Run. The Core executes Operations and manages their threads. Runs form a flat collection, each identified by a UUID.
 
 The Core starts an Operation with its supplied instance and input, returning the Run ID immediately. Independent Runs execute concurrently on ordinary platform threads, under OS scheduling. Computational implementations can make use of parallelism and resources through ordinary Java and libraries.
 
