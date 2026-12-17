@@ -1,3 +1,5 @@
+> **Historical branch — not an active development baseline.** The material below belongs to withdrawn or completed work. Preserve it as evidence, not current instructions. Start from the [current repository baseline](https://github.com/DidacLL/escorIA/tree/main) and the open Plans [#111](https://github.com/DidacLL/escorIA/pull/111) / [#112](https://github.com/DidacLL/escorIA/pull/112). The original historical tree is preserved at [`deaf18a`](https://github.com/DidacLL/escorIA/tree/deaf18a06f3f57ac6c08af5db23ed9a8e4f848ca).
+
 # escorIA
 
 **A personal assistant that makes computational intelligence useful on your own computer.**
