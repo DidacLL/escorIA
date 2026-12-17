@@ -62,7 +62,7 @@ Earlier work can produce information that later functionality could not obtain a
 
 A single method can benefit from prepared inputs, while compositions can change the total amount and difficulty of computation. Compare direct computation with decomposition, the effect of removing a contribution, and preparation with immediate work, as contemplated in [PAC1](tex/PAC1/DidacLlorens_TFG_PAC1.tex). Distinguish the quality of the final result from the cost of obtaining it. Include the cost of preparation and the number of subsequent uses when judging amortization.
 
-The accepted family methods `best()`, `adaptive()` and `fastest()` provide opportunities to investigate quality, resource demand and speed once suitable implementations exist. Simple family-specific knowledge can be sufficient to select among implementations; no learning or automatic benchmark mechanism is required. Later experiments can compare selection strategies as well as computational techniques. This belongs to functionality development, not the application foundation.
+Family selection strategies such as `best()`, `adaptive()` and `fastest()` provide opportunities to investigate quality, resource demand and speed once suitable implementations exist. Simple family-specific knowledge can be sufficient to select among implementations; no learning or automatic benchmark mechanism is required. Later experiments can compare selection strategies as well as computational techniques. This belongs to functionality development, not the application foundation.
 
 ## Computational observations
 

@@ -8,7 +8,7 @@ The engineer defines escorIA, authorizes work, decides changes to the product an
 
 Read [NORTHSTAR](NORTHSTAR.md), [PRODUCT](documentation/PRODUCT.md) and [STAGE-1](STAGE-1.md) to understand the project and its current development objectives.
 
-Use the [product map](documentation/PRODUCT-MAP.md) and [architecture](documentation/ARCHITECTURE.md) when developing the application.
+Use the [product map](documentation/PRODUCT-MAP.md), [architecture](documentation/ARCHITECTURE.md) and [technical decisions](documentation/TECHNICAL-DECISIONS.md) when developing the application. The technical decisions record engineer-approved refinements of shared contracts without rewriting the architecture.
 
 [RESEARCH](documentation/RESEARCH.md) contains computational and technical knowledge. [.agents/DRIFT.md](.agents/DRIFT.md) records mistakes observed during development. The [academic record](documentation/tex/README.md) locates the TFG documents.
 
