@@ -1,14 +1,15 @@
 package escoria.core;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
 public abstract class Operation<I, O> {
     protected final Core core;
 
-    private I input;
-    private List<O> intermediateOutputs;
-    private O output;
+    I input;
+    final List<O> intermediateOutputs = new ArrayList<>();
+    O output;
 
     protected Operation(Core core) {
         this.core = core;
