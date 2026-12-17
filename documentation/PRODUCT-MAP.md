@@ -30,7 +30,7 @@ Operations can record their execution through ordinary logs, which the Dashboard
 
 Operations can read and write information. Results and information obtained by one execution can be used by other executions, including executions performed in another session.
 
-Every Run is recorded, including its available ordinary input, intermediate and final outputs and execution information, independently of continuation. Application data is stored in SQLite and Run information can be obtained through the Core by ID across sessions. Ordinary local files remain in their normal locations. Run information, logs and information retained by functionality serve distinct purposes. Retained information can be edited and reused independently of the executions that produced it.
+Every Run is recorded, including its input, intermediate and final outputs and execution information, independently of continuation. Application data is stored in SQLite. Run information remains accessible through the Core by ID across sessions, independently of the original Operation instance and thread. Ordinary local files remain in their normal locations. Run information, logs and information retained by functionality serve distinct purposes. Retained information can be edited and reused independently of the executions that produced it.
 
 ## Dashboard
 
@@ -50,9 +50,9 @@ Activity is a log console extended with Run information. The owner can observe r
 
 The owner can consult and modify application configuration, Operation parameters, defaults, prompts and retained information. Configuration belongs to the functionality that uses it, including implementation preferences where that functionality provides them.
 
-The owner can create, open, modify and save Routines through a Java code editor. A simple form supplies the necessary class information, with ordinary selection controls for available options such as families and free text where appropriate. The owner writes only the execution method body, freely in ordinary Java within its scope. It provides access to the available Operations, family contracts and Developer Toolkit documentation.
+The owner can create, open, modify and save Routine code. A simple form supplies the class information and a text editor accepts the raw Java body of `execute`, without restrictions on the code. The editor provides access to available Operations, family contracts and Developer Toolkit documentation.
 
-The Core generates and compiles the surrounding class. Successfully compiled modifications take effect when the Core restarts. Saved source remains editable if compilation fails, and the owner can consult compiler diagnostics.
+The Core saves the code, generates the class and compiles it on request. Successfully compiled classes become available at the next Core start. The source remains editable if compilation fails; the Dashboard displays compiler diagnostics.
 
 ### Playground
 

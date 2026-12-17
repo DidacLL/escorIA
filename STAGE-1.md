@@ -6,11 +6,11 @@
 
 Build the resident Core and Dashboard described in [PRODUCT-MAP](documentation/PRODUCT-MAP.md) and [ARCHITECTURE](documentation/ARCHITECTURE.md).
 
-Develop and verify the complete Core and Dashboard independently of their eventual computational functionality. Simple Operations can exercise the application; the Routine editor allows Routines to be created and tested. No particular Operation, predefined Routine, family, selection strategy, computational technique or model is required.
+Develop the complete Core and Dashboard independently of their eventual computational functionality. Use simple Java code as needed during development. No particular Operation, predefined Routine, family, selection strategy, computational technique or model is required.
 
-The application must be working before development of its actual assistance and computational functionality begins. Demonstrate its behaviour using simple Java code: direct execution, Routine authoring and composition, concurrent work, continued execution across frontend disconnection, access to intermediate outputs, continuation from explicit checkpoints across Core restarts, interaction with the owner while unrelated work continues, inspection of recorded Run information and outputs across sessions, configuration, retained information and experimentation. Verify that recording does not delay unrelated execution or live output access, and that historical information is retrieved as needed. Evaluate the application's resource use on ordinary hardware. Verification code is not a commitment to particular application functionality.
+The application must be working before development of its actual assistance and computational functionality begins.
 
-Windows is the first implementation and verification platform.
+Windows is the initial implementation platform.
 
 ### Part 2 — Functionality and experimentation
 

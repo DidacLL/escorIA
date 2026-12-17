@@ -10,7 +10,7 @@ abstract class Operation<I, O> {
 }
 ```
 
-An Operation is implemented by extending `Operation` and defining `execute`. Inputs and outputs are mostly ordinary Java types or groups of them, including collections, classes and records. Within the Core, code uses ordinary Java values.
+An Operation is implemented by extending `Operation` and defining `execute`. Inputs and outputs use ordinary Java types, including collections, classes and records. Within the Core, code uses ordinary Java values.
 
 An Operation can produce intermediate outputs during execution; its final output is the value returned by `execute`. The Operation can also perform actions and read or modify information independently of its outputs. Files such as images, audio and documents can remain in their normal locations and be accessed through paths.
 
@@ -145,7 +145,7 @@ Closing or disconnecting a frontend does not interrupt execution in the Core. Th
 
 ### Application data
 
-SQLite stores application data. The Core records every Run, including its available ordinary input, intermediate and final outputs and execution information such as execution times. Recording is independent of continuation. The Core provides access to recorded Run information and outputs by ID across sessions.
+SQLite stores application data. The Core records every Run: its input, intermediate and final outputs, and execution information such as execution times. Recording is independent of continuation. Run information remains accessible by ID across sessions, independently of the original Operation instance and thread. No information needs to be discarded; no retention policy is needed.
 
 Starting Operations, unrelated execution and live output access proceed independently of recording. Use ordinary database facilities and query historical information as needed rather than loading the entire execution history at startup. Existing files remain in their normal local locations.
 
@@ -181,9 +181,9 @@ classDiagram
 
 `CoreClient` and `LocalProtocol` belong to `local-protocol`. `CoreServer` belongs to `core`.
 
-Java DTOs carry the information exchanged through TCP/JSON. They use mostly ordinary Java types or groups of them. Conversion takes place at the process boundary. Calls between Operations inside the Core use their ordinary Java input and output types.
+Java DTOs carry the information exchanged through TCP/JSON using ordinary Java types. Conversion takes place at the process boundary. Calls between Operations inside the Core use their ordinary Java input and output types.
 
-CoreServer provides the common execution endpoint: a local consumer identifies the Operation and provides its input, and the Core returns the Run ID. The same execution capability is available regardless of the caller. The connection provides discovery, access to Run information and available outputs, interaction, application data and Routine authoring. Communication proceeds independently of ongoing computations.
+CoreServer provides the common execution endpoint: a local consumer identifies the Operation and provides its input, and the Core returns the Run ID. The same execution capability is available regardless of the caller. The connection provides discovery, access to Run information and available outputs, interaction, application data, and saving and compiling Routine code. Communication proceeds independently of ongoing computations.
 
 ## Dashboard
 
@@ -208,15 +208,11 @@ Activity is a log console extended with Run information. The owner can observe r
 
 ### Routine editor
 
-The owner creates a Routine through an ordinary form for the necessary class information, with free text for information such as the class name and selection controls for available options such as families. The form supplies the input and output types. The owner writes or modifies only the execution method body, using ordinary Java freely within its scope.
+The Dashboard has a simple form for the class name, input and output types and optional family interfaces, and a text editor for the raw Java body of `execute`. The code is unrestricted and runs with the owner's OS permissions.
 
-It provides access to available Operations, family contracts and Developer Toolkit documentation.
+The Core saves the declaration and body, generates the class and compiles it on request. Successfully compiled classes become available at the next Core start. The source remains editable if compilation fails; the Dashboard displays compiler diagnostics.
 
-The owner saves the editable declaration information and body. The Core generates the surrounding Operation class and compiles it on request. Successfully compiled classes become available at the next Core start.
-
-Saved source remains editable when compilation fails. Compiler diagnostics are available through the Dashboard.
-
-Routines use the same execution method and ordinary Java calls as other Operations.
+The editor provides access to available Operations, family contracts and Developer Toolkit documentation.
 
 ### Playground
 
@@ -250,4 +246,4 @@ Application data is obtained through the Core. The Dashboard and other applicati
 
 ## Distribution
 
-The installed application includes the Java runtime, JavaFX, SQLite support, dependencies and compiler facilities needed to run the Core and Dashboard independently and compile owner-authored Routines against the available Operations and libraries. Editable source, configuration, retained information, logs and application data belong in owner-accessible writable locations, independent of the installed application files. Windows is the initial distribution and verification platform.
+The installed application includes the Java runtime, JavaFX, SQLite support, dependencies and compiler facilities needed to run the Core and Dashboard independently and compile Routine code against the available Operations and libraries. Editable source, configuration, retained information, logs and application data belong in owner-accessible writable locations, independent of the installed application files. Windows is the initial distribution and verification platform.
