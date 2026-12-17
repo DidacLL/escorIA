@@ -12,7 +12,7 @@ Use the [product map](documentation/PRODUCT-MAP.md), [architecture](documentatio
 
 [RESEARCH](documentation/RESEARCH.md) contains computational and technical knowledge. [.agents/DRIFT.md](.agents/DRIFT.md) records mistakes observed during development. The [academic record](documentation/tex/README.md) locates the TFG documents.
 
-The former Stage 1 SDD, implementation and associated Plans are historical. Their code, investigations and results remain useful material.
+The former Stage 1 SDD, implementation and associated Plans are historical. Their code, investigations and results remain useful material. Locate active Plans through the [README](README.md) and open PRs. Historical branches and closed assignments do not supply current development instructions.
 
 ## Work
 
