@@ -11,11 +11,16 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 public class Database {
+
+    private static final Logger logger =
+        Logger.getLogger(Database.class.getName());
 
     private final Path path;
 
@@ -82,7 +87,7 @@ public class Database {
         var input = operation.getInput();
         var startedAt = run.getStartedAt();
 
-        return CompletableFuture.runAsync(() -> write("""
+        return submit(() -> write("""
             INSERT INTO runs (
                 id, operation_class, input, started_at
             ) VALUES (?, ?, ?, ?)
@@ -91,7 +96,7 @@ public class Database {
             className,
             mapper.writeValueAsString(input),
             startedAt.toString()
-        ), writer);
+        ));
     }
 
     CompletableFuture<Void> recordIntermediateOutput(
@@ -99,7 +104,7 @@ public class Database {
         int position,
         Object output
     ) {
-        return CompletableFuture.runAsync(() -> write("""
+        return submit(() -> write("""
             INSERT INTO intermediate_outputs (
                 run_id, position, value
             ) VALUES (?, ?, ?)
@@ -107,7 +112,7 @@ public class Database {
             id.toString(),
             position,
             mapper.writeValueAsString(output)
-        ), writer);
+        ));
     }
 
     CompletableFuture<Void> finishRun(Run run) {
@@ -116,7 +121,7 @@ public class Database {
         var finishedAt = run.getFinishedAt();
         var exception = run.getException();
 
-        return CompletableFuture.runAsync(() -> write("""
+        return submit(() -> write("""
             UPDATE runs
             SET output = ?, finished_at = ?, exception = ?
             WHERE id = ?
@@ -129,7 +134,7 @@ public class Database {
                 ? null
                 : exception.toString(),
             id.toString()
-        ), writer);
+        ));
     }
 
     CompletableFuture<Void> saveCheckpoint(
@@ -137,7 +142,7 @@ public class Database {
         int position,
         Object[] values
     ) {
-        return CompletableFuture.runAsync(() -> write("""
+        return submit(() -> write("""
             UPDATE runs
             SET checkpoint_position = ?,
                 checkpoint_values = ?
@@ -146,7 +151,23 @@ public class Database {
             position,
             mapper.writeValueAsString(values),
             id.toString()
-        ), writer);
+        ));
+    }
+
+    private CompletableFuture<Void> submit(Runnable task) {
+        CompletableFuture<Void> recording;
+
+        try {
+            recording = CompletableFuture.runAsync(task, writer);
+        } catch (RuntimeException exception) {
+            recording = CompletableFuture.failedFuture(exception);
+        }
+
+        return recording.whenComplete((result, error) -> {
+            if (error != null) {
+                logger.log(Level.SEVERE, "Database write failed", error);
+            }
+        });
     }
 
     private void write(String sql, Object... parameters) {

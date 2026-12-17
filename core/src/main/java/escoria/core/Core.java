@@ -14,14 +14,15 @@ public class Core {
     private final Map<Class<? extends Operation<?, ?>>, JavaType> operations =
         new HashMap<>();
 
-    private Map<UUID, Run> activeRuns;
+    private RunExecutor executor;
     private Database database;
     private CoreServer server;
 
     public static void main(String[] args);
 
     public void start() {
-        // Open database.
+        // Construct and open database.
+        executor = new RunExecutor(this, database);
         // Include compiled Routines in the startup classpath.
 
         discoverOperations();
@@ -65,28 +66,21 @@ public class Core {
     }
 
     public <I, O> UUID run(Operation<I, O> operation, I input) {
-        // Assign UUID and retain input in the Operation.
-        // Create consumer that collects and records intermediate outputs.
-        // Create execution thread and Run.
-        // Add Run to activeRuns.
-        // Start thread and immediately return UUID.
+        return executor.run(operation, input);
+    }
 
-        // Inside the execution thread:
-        // Record starting time.
-        // operation.output = operation.execute(input, consumer);
-        // Retain any execution exception.
-        // Record finishing time.
-        // Record final execution information independently.
-        // Remove completed Run from activeRuns once its recorded
-        // information is available.
+    public <I, O> UUID run(Class<? extends Operation<I, O>> type, I input) {
+        return executor.run(type, input);
     }
 
     public void saveCheckpoint(int position, Object... values) {
-        // Identify the Run associated with the executing thread.
+        // Delegate to the executor to identify the executing Run.
         // Persist the position and retained values through Database.
     }
 
-    public Run getRun(UUID id);
+    public Run getRun(UUID id) {
+        return executor.getRun(id);
+    }
 
     // Retrieve available outputs by Run ID, including recorded outputs.
     // Wait for final output when requested.

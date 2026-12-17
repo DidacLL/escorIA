@@ -98,10 +98,15 @@ classDiagram
     CoreServer *-- CoreEndpoints
     CoreEndpoints --> Core
     CoreServer --> LocalProtocol
-    Core "1" --> "0..*" Run : manages
-    Core ..> Operation : executes
+    Core *-- RunExecutor
+    Core *-- Database
+    RunExecutor --> Database : records
+    RunExecutor "1" --> "0..*" Run : manages
+    RunExecutor ..> Operation : executes
     Run --> Operation : instance
     Run --> Thread
+    Run --> Consumer
+    Operation --> Core
     class Run {
         id
         executionInformation
@@ -117,9 +122,9 @@ The Core discovers available Operation classes at startup, including compiled Ro
 
 ### Runs and execution
 
-A Run associates a particular execution's Operation instance and thread with its ID and execution information. The instance holds its input and outputs, accessible through the Run. The Core executes Operations and manages their threads. Runs form a flat collection, each identified by a UUID.
+A Run associates a particular execution's Operation instance and thread with its ID and execution information. The instance holds its input and outputs, accessible through the Run. The Core delegates execution and active Run management to its RunExecutor. The Operation manages its own input and output attributes, and Database handles asynchronous recording and storage errors. Runs form a flat collection, each identified by a UUID.
 
-The Core starts an Operation with its supplied instance and input, returning the Run ID immediately. Independent Runs execute concurrently on ordinary platform threads, under OS scheduling. Computational implementations can make use of parallelism and resources through ordinary Java and libraries.
+The Core starts an Operation with its supplied instance and input, or constructs a fresh instance when the caller uses `core.run(OperationName.class, input)`. Both forms return the Run ID without waiting for computation. A particular instance is reserved until its Run is released; different instances can run independently. Independent Runs execute concurrently on ordinary platform threads, under OS scheduling. Computational implementations can make use of parallelism and resources through ordinary Java and libraries.
 
 Callers obtain Run information and currently available outputs through the Core using the Run ID, including during execution. They may wait for the final output when needed, or perform other work and obtain further outputs later. A Routine decides which Operations to run and how to use their outputs through its ordinary Java code. It can retain a Run ID to obtain its information in a subsequent execution.
 
@@ -127,17 +132,24 @@ Callers obtain Run information and currently available outputs through the Core 
 sequenceDiagram
     participant A as Caller
     participant C as Core
-    participant R as Run
+    participant E as RunExecutor
+    participant R as Run thread
     participant O as Operation
-    A->>C: Execute Operation
-    C->>R: Associate instance and thread
+    participant D as Database
+    A->>C: run(operation, input)
+    C->>E: run(operation, input)
+    E->>O: Prepare instance
+    E-)R: Start thread
+    E-->>C: Run ID
     C-->>A: Run ID
-    C->>O: execute
-    Note over R,O: Outputs become available during execution
-    A->>C: Obtain available outputs by ID
-    C-->>A: Available outputs
-    O-->>C: Final output
-    Note over C,R: Run information and outputs recorded independently
+    R-)D: Record Run
+    R->>O: execute(input, consumer)
+    Note over R,O: Intermediate outputs available during execution
+    O-->>R: Final output
+    R-)D: Finish recording
+    Note over R,D: Computation does not wait for writes
+    D-->>E: Recording finished
+    E->>O: Release instance
 ```
 
 Closing or disconnecting a frontend does not interrupt execution in the Core. The owner can start and stop the Core independently of the frontends.
@@ -183,8 +195,10 @@ classDiagram
     CoreEndpoints ..> Request
     CoreEndpoints ..> Response
     CoreEndpoints ..> RunRequest
-    Core --> Database
-    Core --> Run
+    Core *-- Database
+    Core *-- RunExecutor
+    RunExecutor --> Database
+    RunExecutor --> Run
     Run --> Operation
     Operation --> Core
     Dashboard --> CoreClient
@@ -207,9 +221,9 @@ A connection exchanges length-prefixed JSON messages (a four-byte length followe
 
 ### Discovery and external execution
 
-At startup, ClassGraph discovers concrete Operation subclasses without instantiating them. The Core retains a map from those Java classes to their resolved `Operation<I, O>` generic types using Jackson's `JavaType`. Internal invocation uses the caller's existing Operation instance and ordinary Java input; it does not repeat discovery or JSON conversion.
+At startup, ClassGraph discovers concrete Operation subclasses without instantiating them. The Core retains a map from those Java classes to their resolved `Operation<I, O>` generic types using Jackson's `JavaType`. Internal invocation uses the caller's Operation instance or class and ordinary Java input; it does not repeat discovery or JSON conversion.
 
-The common execution endpoint accepts an Operation class name and input. For direct invocation by name, `CoreEndpoints` finds the discovered class, constructs it with the resident Core through its `Core` constructor, converts the input using the discovered declared type, and calls the existing `Core.run(operation, input)` method. The constructor used by this endpoint does not restrict discovery or ordinary Java construction elsewhere.
+The common execution endpoint accepts an Operation class name and input. For direct invocation by name, `CoreEndpoints` finds the discovered class, converts the input using the discovered declared type, and calls `Core.run(operationClass, input)`. The RunExecutor constructs the instance with the resident Core and uses the same execution path as an existing instance. The constructor used by this endpoint does not restrict discovery or ordinary Java construction elsewhere.
 
 ```mermaid
 sequenceDiagram
@@ -225,9 +239,9 @@ sequenceDiagram
     S->>E: handle(request)
     E->>B: getOperations()
     B-->>E: Discovered classes and types
-    E->>O: Construct with Core
     Note over E: Convert input to declared Java type
-    E->>B: run(operation, input)
+    E->>B: run(operationClass, input)
+    B->>O: Construct with Core via RunExecutor
     B-)O: execute(input, consumer)
     Note over B,O: Independent execution thread
     B-->>E: UUID

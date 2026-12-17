@@ -10,9 +10,9 @@ public class Run {
     private final Thread thread;
     private final Consumer<?> consumer;
 
-    Instant startedAt;
-    Instant finishedAt;
-    Throwable exception;
+    volatile Instant startedAt;
+    volatile Instant finishedAt;
+    volatile Throwable exception;
 
     public Run(
         UUID id,
@@ -26,10 +26,27 @@ public class Run {
         this.consumer = consumer;
     }
 
-    public UUID getId();
-    public Operation<?, ?> getOperation();
-    public Thread getThread();
-    public Instant getStartedAt();
-    public Instant getFinishedAt();
-    public Throwable getException();
+    public UUID getId() {
+        return id;
+    }
+
+    public Operation<?, ?> getOperation() {
+        return operation;
+    }
+
+    public Thread getThread() {
+        return thread;
+    }
+
+    public Instant getStartedAt() {
+        return startedAt;
+    }
+
+    public Instant getFinishedAt() {
+        return finishedAt;
+    }
+
+    public Throwable getException() {
+        return exception;
+    }
 }

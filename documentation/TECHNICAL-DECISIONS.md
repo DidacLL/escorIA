@@ -12,7 +12,9 @@ public abstract class Operation<I, O> {
 }
 ```
 
-The caller supplies the Operation instance and input to the Core and receives the Run ID. The Core binds the consumer when creating the Run and supplies it to `execute`. The caller does not construct or pass a consumer.
+The caller supplies the Operation instance and input to the Core and receives the Run ID. Alternatively, `core.run(OperationName.class, input)` constructs a fresh instance using the constructor accepting the resident Core and invokes it through the same execution path. The caller does not need to retain that instance. The Core delegates execution to its RunExecutor, which binds the consumer when creating the Run and supplies it to `execute`. The caller does not construct or pass a consumer.
+
+An Operation instance can be reused sequentially, but cannot hold the inputs and outputs of overlapping Runs. The instance is reserved until its previous Run is released after recording. Different instances execute independently.
 
 Calling `output.accept(value)` adds an intermediate output to the Operation instance, making it available through the Run and for recording in SQLite under its ID. The returned value is the final output. Both use the declared type `O`. An Operation that produces no intermediate outputs simply does not use the consumer. Recording remains independent of execution and live output access.
 
@@ -38,7 +40,7 @@ Run inputs, outputs and explicitly retained checkpoint values are stored as JSON
 
 ## Class discovery and invocation
 
-Obtain the available Operation classes and their declared types during startup discovery. An external invocation uses that information to obtain the instance and interpret the supplied input. Internal calls already supply an Operation instance and ordinary Java input; they do not need repeated discovery or reflection on the Operation's declared types.
+Obtain the available Operation classes and their declared types during startup discovery. An external invocation uses that information to obtain the instance and interpret the supplied input. Internal calls supply an Operation instance or its class and ordinary Java input; neither requires repeated discovery or reflection on the Operation's declared input and output types. The class overload uses ordinary reflection only to construct the instance.
 
 ## Routine generation
 

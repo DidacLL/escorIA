@@ -45,8 +45,7 @@ public class CoreEndpoints {
         }
     }
 
-    private UUID run(RunRequest request)
-        throws ReflectiveOperationException {
+    private UUID run(RunRequest request) {
 
         var entry = core.getOperations().entrySet().stream()
             .filter(e -> e.getKey().getName()
@@ -59,29 +58,16 @@ public class CoreEndpoints {
         var type = entry.getKey();
         var inputType = entry.getValue().containedType(0);
 
-        var constructor = type.getDeclaredConstructor(Core.class);
-
-        if (!constructor.trySetAccessible()) {
-            throw new IllegalAccessException(
-                "Cannot access constructor: " + type.getName()
-            );
-        }
-
-        var operation = constructor.newInstance(core);
-
         Object input = mapper.convertValue(
             request.input(),
             inputType
         );
 
-        return run(operation, input);
+        return run(type, input);
     }
 
     @SuppressWarnings("unchecked")
-    private <I, O> UUID run(
-        Operation<I, O> operation,
-        Object input
-    ) {
-        return core.run(operation, (I) input);
+    private UUID run(Class<? extends Operation<?, ?>> type, Object input) {
+        return core.run((Class<? extends Operation<Object, Object>>) (Class<?>) type, input);
     }
 }
