@@ -8,7 +8,9 @@ import java.lang.reflect.ParameterizedType;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.logging.FileHandler;
 import java.util.logging.Level;
+import java.util.logging.SimpleFormatter;
 import java.util.logging.Logger;
 
 import io.github.classgraph.ClassGraph;
@@ -45,6 +47,16 @@ public class Core {
 
         Path classes = directory.resolve("classes");
         Files.createDirectories(classes);
+
+        Path logs = directory.resolve("logs");
+        Files.createDirectories(logs);
+
+        var handler = new FileHandler(
+            logs.resolve("core-%u.log").toString(),
+            true
+        );
+        handler.setFormatter(new SimpleFormatter());
+        Logger.getLogger("").addHandler(handler);
 
         database = new Database(directory.resolve("escoria.db"));
         database.open();

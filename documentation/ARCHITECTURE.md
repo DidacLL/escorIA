@@ -211,6 +211,8 @@ Executing code can ask the owner a question through an ordinary asynchronous act
 
 Operations use ordinary Java logging. Developers and Routine authors can log inputs, outputs, elapsed time, exceptions and any other information useful for understanding their code.
 
+The Core installs a standard Java FileHandler at startup, appending ordinary text logs in the writable application logs directory. The Dashboard can read these files directly, independently of the local protocol.
+
 The Developer Toolkit can provide reusable logging methods.
 
 Run information is recorded independently of developer logging. The Dashboard can display ordinary logs and Run information. Information retained by functionality serves its own purposes, independently of logs and Runs.
