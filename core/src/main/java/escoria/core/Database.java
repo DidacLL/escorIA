@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -301,7 +302,11 @@ public class Database {
 
         try {
             recording = CompletableFuture.runAsync(task, writer);
-        } catch (RuntimeException exception) {
+        } catch (RejectedExecutionException exception) {
+            if (writer.isShutdown()) {
+                return CompletableFuture.failedFuture(exception);
+            }
+
             recording = CompletableFuture.failedFuture(exception);
         }
 

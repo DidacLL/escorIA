@@ -1,6 +1,5 @@
 package escoria.core;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Type;
@@ -387,8 +386,7 @@ public class RoutineCompiler {
     }
 
     private String classpath() {
-        return System.getProperty("java.class.path")
-            + File.pathSeparator + classes.toAbsolutePath();
+        return System.getProperty("java.class.path");
     }
 
     private JavaFileObject sourceUnit(String className, String source) {
