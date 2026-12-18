@@ -23,12 +23,12 @@ import escoria.protocol.RunDTO;
 import escoria.protocol.RoutineSource;
 
 import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.InjectableValues;
+import tools.jackson.databind.DefaultTyping;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 
 public class Database {
 
@@ -47,6 +47,17 @@ public class Database {
 
     private final ObjectMapper mapper =
         JsonMapper.builder().build();
+
+    // Only the owner's stored checkpoint values need polymorphic typing.
+    private final ObjectMapper checkpointMapper =
+        JsonMapper.builder()
+            .activateDefaultTyping(
+                BasicPolymorphicTypeValidator.builder()
+                    .allowIfBaseType(Object.class)
+                    .build(),
+                DefaultTyping.OBJECT_AND_NON_CONCRETE
+            )
+            .build();
 
     private Jdbi jdbi;
     private ExecutorService writer;
@@ -112,19 +123,18 @@ public class Database {
         writer.close();
     }
 
-    // Capture JSON at publication; SQL writes are asynchronous and ordered.
+    // Both JSON encoding and SQL writes run on the writer.
 
     CompletableFuture<Void> recordRun(Run run) {
         var id = run.getId();
-        var operation = run.getOperation();
-        var className = operation.getClass().getName();
-        var input = operation.getInput();
+        var className = run.getOperation().getClass().getName();
+        var input = run.getOperation().getInput();
         var startedAt = run.getStartedAt();
 
-        try {
+        return submit(() -> {
             String json = mapper.writeValueAsString(input);
 
-            return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
+            jdbi.useHandle(handle -> handle.createUpdate("""
                 INSERT INTO runs (
                     id, operation_class, input, started_at
                 ) VALUES (:id, :className, :input, :startedAt)
@@ -133,11 +143,8 @@ public class Database {
                 .bind("className", className)
                 .bind("input", json)
                 .bind("startedAt", startedAt.toString())
-                .execute()));
-        } catch (RuntimeException failure) {
-            logger.log(Level.SEVERE, "Database recording failed", failure);
-            return CompletableFuture.failedFuture(failure);
-        }
+                .execute());
+        });
     }
 
     CompletableFuture<Void> recordIntermediateOutput(
@@ -145,10 +152,10 @@ public class Database {
         int position,
         Object output
     ) {
-        try {
+        return submit(() -> {
             String json = mapper.writeValueAsString(output);
 
-            return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
+            jdbi.useHandle(handle -> handle.createUpdate("""
                 INSERT INTO intermediate_outputs (
                     run_id, position, value
                 ) VALUES (:id, :position, :value)
@@ -156,11 +163,8 @@ public class Database {
                 .bind("id", id.toString())
                 .bind("position", position)
                 .bind("value", json)
-                .execute()));
-        } catch (RuntimeException failure) {
-            logger.log(Level.SEVERE, "Database recording failed", failure);
-            return CompletableFuture.failedFuture(failure);
-        }
+                .execute());
+        });
     }
 
     CompletableFuture<Void> finishRun(Run run) {
@@ -169,11 +173,11 @@ public class Database {
         var finishedAt = run.getFinishedAt();
         var exception = run.getException();
 
-        try {
+        return submit(() -> {
             String json = exception == null ? mapper.writeValueAsString(output) : null;
             String failure = exception == null ? null : exception.toString();
 
-            return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
+            jdbi.useHandle(handle -> handle.createUpdate("""
                 UPDATE runs
                 SET output = :output, finished_at = :finishedAt,
                     exception = :exception
@@ -183,37 +187,25 @@ public class Database {
                 .bind("finishedAt", finishedAt.toString())
                 .bind("exception", failure)
                 .bind("id", id.toString())
-                .execute()));
-        } catch (RuntimeException failure) {
-            logger.log(Level.SEVERE, "Database recording failed", failure);
-            return CompletableFuture.failedFuture(failure);
-        }
+                .execute());
+        });
     }
 
-    CompletableFuture<Void> saveCheckpoint(UUID id, Operation<?, ?> operation) {
-        try {
-            // Capture the annotated, typed fields before execution continues.
-            String json = mapper.writeValueAsString(operation);
+    CompletableFuture<Void> saveCheckpoint(UUID id, Run.Checkpoint checkpoint) {
+        return submit(() -> {
+            String json = checkpointMapper.writeValueAsString(checkpoint);
 
-            return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
+            jdbi.useHandle(handle -> handle.createUpdate("""
                 UPDATE runs SET checkpoint = :checkpoint WHERE id = :id
                 """)
                 .bind("checkpoint", json)
                 .bind("id", id.toString())
-                .execute()));
-        } catch (RuntimeException failure) {
-            logger.log(Level.SEVERE, "Database recording failed", failure);
-            return CompletableFuture.failedFuture(failure);
-        }
+                .execute());
+        });
     }
 
-    <T extends Operation<?, ?>> T constructOperation(
-        Class<T> type, Core core, JsonNode checkpoint
-    ) {
-        return mapper.readerFor(type)
-            .with(new InjectableValues.Std().addValue("core", core))
-            .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-            .readValue(checkpoint == null ? mapper.createObjectNode() : checkpoint);
+    Run.Checkpoint restoreCheckpoint(JsonNode checkpoint) {
+        return checkpointMapper.treeToValue(checkpoint, Run.Checkpoint.class);
     }
 
     <T> T restoreValue(JsonNode value, JavaType type) {

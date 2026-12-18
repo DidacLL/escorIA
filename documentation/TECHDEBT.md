@@ -8,4 +8,4 @@ Record concrete deferred engineering improvements. Keep unfinished application f
 
 ## Persistence
 
-- **Persistence integration and write failures.** Verify the Jdbi/SQLite implementation, schema initialization, shutdown coordination and the effects of failed writes on recorded history. Verify publication-time JSON capture and access to history immediately after computation when recording is pending. Recording completion does not determine execution lifetime; no additional recovery policy is implied.
+- **Persistence integration and write failures.** Verify the Jdbi/SQLite implementation, schema initialization, shutdown coordination and the effects of failed writes on recorded history. Verify asynchronous encoding, reconstruction of heterogeneous checkpoint values and access to history immediately after computation when recording is pending. Recording completion does not determine execution lifetime; no additional recovery policy is implied.

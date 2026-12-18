@@ -12,21 +12,26 @@ public class Run {
     Thread thread;
     private Consumer<?> consumer;
 
+    record Checkpoint(int position, Object[] values) {}
+
+    private Checkpoint checkpoint;
+
     private volatile Instant startedAt;
     private volatile Instant finishedAt;
     private volatile Throwable exception;
 
     <I, O> Run(Operation<I, O> operation, I input) {
-        this(UUID.randomUUID(), operation, input, null, List.of());
+        this(UUID.randomUUID(), operation, input, null, List.of(), null);
     }
 
     <I, O> Run(
         UUID id, Operation<I, O> operation, I input,
-        Instant startedAt, List<O> intermediateOutputs
+        Instant startedAt, List<O> intermediateOutputs, Checkpoint checkpoint
     ) {
         this.id = id;
         this.operation = operation;
         this.startedAt = startedAt;
+        this.checkpoint = checkpoint;
         operation.input = input;
         operation.output = null;
         operation.intermediateOutputs.clear();
@@ -58,7 +63,21 @@ public class Run {
         }
 
         try {
-            operation.output = operation.execute(operation.input, publish);
+            if (operation instanceof ResumableOperation<I, O> resumable) {
+                var entry = checkpoint;
+
+                operation.output = resumable.execute(
+                    operation.input, publish,
+                    entry == null ? 0 : entry.position(),
+                    entry == null ? null : entry.values(),
+                    (position, values) -> {
+                        checkpoint = new Checkpoint(position, values);
+                        database.saveCheckpoint(id, checkpoint);
+                    }
+                );
+            } else {
+                operation.output = operation.execute(operation.input, publish);
+            }
         } catch (Throwable failure) {
             exception = failure;
         } finally {

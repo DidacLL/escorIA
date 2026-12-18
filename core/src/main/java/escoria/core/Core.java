@@ -89,10 +89,6 @@ public class Core {
         return executor.run(type, input);
     }
 
-    public void saveCheckpoint() {
-        executor.saveCheckpoint();
-    }
-
     // Active Run only; historical information is read from Database.
     public Run getRun(UUID id) {
         return executor.getRun(id);

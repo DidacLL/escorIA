@@ -51,7 +51,7 @@ Selection methods belong to the families and provide instances of their implemen
 
 ### Extension and composition
 
-Code can instantiate Operations through ordinary Java construction or use a reference to an existing initialized object, for example one that retains a loaded computational resource. For class-based invocation and continuation, Jackson constructs the known class with the resident Core injected. Developers extend escorIA by implementing Java classes and rebuilding the application. Adding functionality may entail ordinary construction, configuration or presentation code where relevant, without modifying unrelated components.
+Code can instantiate Operations through ordinary Java construction or use a reference to an existing initialized object, for example one that retains a loaded computational resource. For class-based invocation and recovery, RunExecutor invokes the known Core constructor of the selected class. Continuation values are supplied separately by the Run. Developers extend escorIA by implementing Java classes and rebuilding the application. Adding functionality may entail ordinary construction, configuration or presentation code where relevant, without modifying unrelated components.
 
 All code can use Java libraries and operating system facilities directly. Only expose functionality as an Operation when doing so is useful.
 
@@ -101,7 +101,7 @@ classDiagram
     Core *-- RunExecutor
     Core *-- Database
     Core *-- RoutineCompiler
-    RunExecutor --> Database : checkpoints
+    Run --> Checkpoint : retained values
     Run ..> Database : submits recording
     RunExecutor "1" --> "0..*" Run : manages
     RunExecutor ..> Operation : constructs
@@ -163,11 +163,11 @@ Closing or disconnecting a frontend does not interrupt execution in the Core. Th
 
 SQLite stores application data. The Core records every Run: its input, intermediate and final outputs, and execution information such as execution times. Recording is independent of continuation. Run information remains accessible by ID across sessions, independently of the original Operation instance and thread. No information needs to be discarded; no retention policy is needed.
 
-Starting Operations, unrelated execution and live output access proceed independently of recording. Use ordinary database facilities and query historical information as needed rather than loading the entire execution history at startup. Existing files remain in their normal local locations.
+Starting Operations, unrelated execution and live output access proceed independently of recording. Both JSON encoding and SQL writes run on the Database writer. Use ordinary database facilities and query historical information as needed rather than loading the entire execution history at startup. Existing files remain in their normal local locations.
 
 ### Continuation across sessions
 
-Operations, including Routines, can support continuation through explicit checkpoints in their execution code. A checkpoint call identifies a point and passes the variables to retain. The Routine automatically stores the checkpoint information through its own methods. Retained checkpoint position and values are information of the Run.
+Operations, including Routines, can support continuation through explicit checkpoints in their execution code. A checkpoint call identifies a point and passes the variables to retain. The execution supplies the checkpoint position and values to its Run through the recording callback.
 
 The generated execution code starts at the beginning for a new execution or enters at the saved checkpoint with the explicitly retained values. Earlier statements are not executed again and earlier local variables not supplied at the checkpoint are not restored. The owner writes the execution body in ordinary Java; escorIA supplies the generated entry dispatch when generating the Routine class.
 
@@ -190,17 +190,17 @@ flowchart TD
     I --> J[Return final output]
 ```
 
-Checkpoints used for this transformation are statements at the top level of the body. The statements between them can use ordinary Java control structures. The compiler generates the case positions, typed retained fields annotated for Jackson, and statements transferring values between the fields and ordinary local variables. Each checkpoint can retain any number of variables. The author does not write the switch or the fields. RunExecutor associates its executing thread with the Run ID, and Database captures the annotated checkpoint fields as JSON before submitting the asynchronous write. At startup, Jackson reconstructs the known Routine subclass using the same constructor as a fresh instance, with the resident Core injected. No separate continuation constructor or runtime checkpoint type metadata is needed. See the [concrete generation example](TECHNICAL-DECISIONS.md#checkpoint-generation).
+Checkpoints for this transformation are top-level statements. During Routine generation, the compiler resolves retained variable types through javac and generates scoped switch cases, restoration declarations and calls to the checkpoint recording callback. The author need not declare types explicitly for inferred local variables. Only resumable Operations extend `ResumableOperation<I, O>`, itself an Operation. Ordinary Operations retain the existing `execute(input, output)` contract. The Run supplies the entry position, ordered retained values and recording callback directly. On ordinary fall-through, the next case uses the Java values already in memory. The Database writer encodes the checkpoint values and records them under the Run ID. At startup, RunExecutor constructs the Operation using its ordinary Core constructor and reconstructs the Run with the saved checkpoint. Neither Core nor the RunExecutor forwards individual checkpoint recording calls.
 
 ```mermaid
 flowchart TD
     A[Execution segment] --> B[Checkpoint position and Java values]
     B --> C[Next switch case]
-    B --> D[RunExecutor and Database writer]
+    B --> D[Run and Database writer]
     D --> E[(SQLite runs)]
-    E -->|Interrupted Run with checkpoint| F[Jackson reconstructs known subclass]
-    F --> H[Original Run ID and input]
-    H --> C
+    E -->|Interrupted Run with checkpoint| F[Reconstruct retained values]
+    F --> G[Original Run ID and fresh Operation]
+    G --> C
 ```
 
 ### Owner interaction
@@ -259,7 +259,7 @@ A connection exchanges length-prefixed JSON messages (a four-byte length followe
 
 At startup, ClassGraph discovers concrete Operation subclasses without instantiating them. The Core retains a map from those Java classes to their resolved `Operation<I, O>` generic types using Jackson's `JavaType`. Internal invocation uses the caller's Operation instance or class and ordinary Java input; it does not repeat discovery or JSON conversion.
 
-The common execution endpoint accepts an Operation class name and input. For direct invocation by name, `CoreEndpoints` finds the discovered class, converts the input using the discovered declared type, and calls `Core.run(operationClass, input)`. RunExecutor obtains the instance through Jackson with the resident Core injected and uses the same execution path as an existing instance. Discovery does not instantiate Operations; ordinary Java construction remains available elsewhere.
+The common execution endpoint accepts an Operation class name and input. For direct invocation by name, `CoreEndpoints` finds the discovered class, converts the input using the discovered declared type, and calls `Core.run(operationClass, input)`. RunExecutor invokes the selected class's Core constructor and uses the same execution path as an existing instance. Discovery does not instantiate Operations; ordinary Java construction remains available elsewhere.
 
 ```mermaid
 sequenceDiagram

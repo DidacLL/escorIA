@@ -2,17 +2,32 @@ package escoria.core;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.reflect.Type;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
+import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
 import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
 import javax.tools.ToolProvider;
+import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.Modifier;
+import javax.lang.model.element.VariableElement;
+
+import com.sun.source.tree.ClassTree;
+import com.sun.source.tree.ExpressionStatementTree;
+import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.util.JavacTask;
+import com.sun.source.util.TreePath;
+import com.sun.source.util.Trees;
 
 import escoria.protocol.CompilationResult;
 import escoria.protocol.RoutineSource;
@@ -46,7 +61,7 @@ public class RoutineCompiler {
     }
 
     private Class<?> resolveFamily(String name) {
-        // Resolve a selected family among discovered family interfaces.
+        // Resolve a selected family among discovered functional interfaces.
     }
 
     public String generate(
@@ -87,8 +102,18 @@ public class RoutineCompiler {
         }
 
         return generateClass(
-            className, inputType, outputType, family, "", body
+            className, inputType, outputType, family, false,
+            executionMethod(inputType, outputType, body)
         );
+    }
+
+    private String executionMethod(String inputType, String outputType, String body) {
+        return """
+            @Override
+            public %s execute(%s input, Consumer<%s> output) {
+                %s
+            }
+            """.formatted(outputType, inputType, outputType, body);
     }
 
     private String generateClass(
@@ -96,8 +121,8 @@ public class RoutineCompiler {
         String inputType,
         String outputType,
         Class<?> family,
-        String members,
-        String body
+        boolean resumable,
+        String execution
     ) {
         int separator = className.lastIndexOf('.');
         String name = className.substring(separator + 1);
@@ -110,45 +135,35 @@ public class RoutineCompiler {
             ? ""
             : " implements " + family.getCanonicalName();
 
+        String superclass = resumable ? "ResumableOperation" : "Operation";
+
         return """
             %s
 
             import escoria.core.Core;
             import escoria.core.Operation;
+            import escoria.core.ResumableOperation;
             import java.util.function.Consumer;
-            import com.fasterxml.jackson.annotation.JacksonInject;
-            import com.fasterxml.jackson.annotation.JsonCreator;
-            import com.fasterxml.jackson.annotation.JsonProperty;
-            import com.fasterxml.jackson.annotation.OptBoolean;
             %s
 
-            public class %s extends Operation<%s, %s>%s {
+            public class %s extends %s<%s, %s>%s {
 
-                @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
-                public %s(@JacksonInject(value = "core", useInput = OptBoolean.FALSE) Core residentCore) {
-                    super(residentCore);
+                public %s(Core core) {
+                    super(core);
                 }
 
                 %s
-
-                @Override
-                public %s execute(%s input, Consumer<%s> output) {
-                    %s
-                }
             }
             """.formatted(
                 packageDeclaration,
                 generateImports(className),
                 name,
+                superclass,
                 inputType,
                 outputType,
                 interfaces,
                 name,
-                members,
-                outputType,
-                inputType,
-                outputType,
-                body
+                execution
             );
     }
 
@@ -158,28 +173,116 @@ public class RoutineCompiler {
         // Leave ambiguous simple names accessible by qualification.
     }
 
-    // Temporary compiler data, not generated checkpoint classes.
-    private record Variable(String name, String type) {}
+    private record Variable(String name, String type, boolean declaredFinal) {}
 
     private record Segment(String body, List<Variable> retained) {}
 
     private List<Segment> analyzeBody(
-        String className,
-        String inputType,
-        String outputType,
-        Class<?> family,
-        String body
+        String className, String inputType, String outputType,
+        Class<?> family, String body
     ) {
-        // Use the JDK compiler's syntax trees and type analysis in the
-        // generated class context, including its imports and signature.
-        // Identify top-level checkpoint calls and resolve their variables.
-        // Preserve the original statements between checkpoints.
-        // Each segment ends at a checkpoint except the last segment.
-        // Retained variables follow their original argument order.
-        // Resolve their actual types, including var and generic arguments.
-        // Preserve the declarations and scope when reintroducing locals
-        // (the input parameter is assigned rather than redeclared).
-        // Diagnose invalid checkpoints in the original Java source.
+        // Attribute the original Java body in its real compilation context.
+        // This marker exists only in the analysis source, never in the class file.
+        String source = generateClass(
+            className, inputType, outputType, family, false,
+            executionMethod(inputType, outputType, body)
+                + "\nprivate void checkpoint(Object... values) {}"
+        );
+
+        var compiler = ToolProvider.getSystemJavaCompiler();
+        var diagnostics = new DiagnosticCollector<JavaFileObject>();
+
+        if (compiler == null) {
+            throw new IllegalStateException("JDK compiler unavailable");
+        }
+
+        try (var manager = compiler.getStandardFileManager(
+            diagnostics, null, StandardCharsets.UTF_8
+        )) {
+            var task = (JavacTask) compiler.getTask(
+                null, manager, diagnostics,
+                List.of("-classpath", classpath(), "-proc:none"), null,
+                List.of(sourceUnit(className, source))
+            );
+
+            var unit = task.parse().iterator().next();
+            requireValidSource(diagnostics);
+            var declaration = (ClassTree) unit.getTypeDecls().getFirst();
+            var method = declaration.getMembers().stream()
+                .filter(MethodTree.class::isInstance)
+                .map(MethodTree.class::cast)
+                .filter(m -> m.getName().contentEquals("execute"))
+                .findFirst().orElseThrow();
+
+            task.analyze();
+            requireValidSource(diagnostics);
+
+            var trees = Trees.instance(task);
+            var positions = trees.getSourcePositions();
+            var segments = new ArrayList<Segment>();
+            int start = (int) positions.getStartPosition(unit, method.getBody()) + 1;
+            int end = (int) positions.getEndPosition(unit, method.getBody()) - 1;
+
+            for (var statement : method.getBody().getStatements()) {
+                if (!(statement instanceof ExpressionStatementTree expression
+                    && expression.getExpression() instanceof MethodInvocationTree call
+                    && call.getMethodSelect() instanceof IdentifierTree name
+                    && name.getName().contentEquals("checkpoint"))) {
+                    continue;
+                }
+
+                var retained = new ArrayList<Variable>();
+
+                for (var argument : call.getArguments()) {
+                    if (!(argument instanceof IdentifierTree)) {
+                        throw new IllegalArgumentException(
+                            "Checkpoint requires a variable: " + argument
+                        );
+                    }
+
+                    var element = trees.getElement(TreePath.getPath(unit, argument));
+                    if (!(element instanceof VariableElement variable)
+                        || !(variable.getKind() == ElementKind.LOCAL_VARIABLE
+                            || (variable.getKind() == ElementKind.PARAMETER
+                                && variable.getSimpleName().contentEquals("input")))) {
+                        throw new IllegalArgumentException(
+                            "Checkpoint requires a local variable or input: " + argument
+                        );
+                    }
+
+                    var retainedVariable = new Variable(
+                        variable.getSimpleName().toString(),
+                        variable.asType().toString(),
+                        variable.getModifiers().contains(Modifier.FINAL)
+                    );
+
+                    if (retained.contains(retainedVariable)) {
+                        throw new IllegalArgumentException(
+                            "Duplicate checkpoint variable: " + argument
+                        );
+                    }
+                    retained.add(retainedVariable);
+                }
+
+                segments.add(new Segment(source.substring(start,
+                    (int) positions.getStartPosition(unit, statement)), retained));
+                start = (int) positions.getEndPosition(unit, statement);
+            }
+
+            segments.add(new Segment(source.substring(start, end), List.of()));
+            return segments;
+
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
+    }
+
+    private void requireValidSource(DiagnosticCollector<JavaFileObject> diagnostics) {
+        if (diagnostics.getDiagnostics().stream()
+            .anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR)) {
+            throw new IllegalArgumentException(String.join("\n",
+                diagnostics.getDiagnostics().stream().map(Object::toString).toList()));
+        }
     }
 
     private String generateResumable(
@@ -189,100 +292,90 @@ public class RoutineCompiler {
         Class<?> family,
         String body
     ) {
-        var segments = analyzeBody(
-            className, inputType, outputType, family, body
-        );
+        var segments = analyzeBody(className, inputType, outputType, family, body);
 
         var members = new StringBuilder("""
-            @JsonProperty
-            private int checkpointPosition;
-            """);
+            @Override
+            public %s execute(%s input, Consumer<%s> output,
+                int __escoriaPosition, Object[] __escoriaValues,
+                java.util.function.BiConsumer<Integer, Object[]> __escoriaRecorder) {
 
-        var execution = new StringBuilder("""
-            try {
-                switch (this.checkpointPosition) {
-            """);
-
-        var reset = new StringBuilder("this.checkpointPosition = 0;\n");
+                switch (__escoriaPosition) {
+            """.formatted(outputType, inputType, outputType));
 
         for (int i = 0; i < segments.size(); i++) {
             var segment = segments.get(i);
-
-            execution.append("case ").append(i).append(": {\n");
+            members.append("case ").append(i).append(": {\n");
 
             if (i > 0) {
                 var retained = segments.get(i - 1).retained();
 
                 for (int j = 0; j < retained.size(); j++) {
                     var variable = retained.get(j);
-                    String field = "checkpoint" + i + "_" + j + "_" + variable.name();
-
                     String target = variable.name().equals("input")
-                        ? "input" : variable.type() + " " + variable.name();
+                        ? "input"
+                        : (variable.declaredFinal() ? "final " : "")
+                            + variable.type() + " " + variable.name();
 
-                    execution.append("%s = this.%s;\n".formatted(target, field));
-                    // The local now holds the value; no obsolete retained
-                    // reference is carried into subsequent checkpoints.
-                    execution.append("this.%s = %s;\n".formatted(
-                        field, defaultValue(variable.type())
+                    members.append("%s = (%s) __escoriaValues[%d];\n".formatted(
+                        target, variable.type(), j
                     ));
                 }
             }
 
-            execution.append(segment.body()).append('\n');
+            members.append(segment.body()).append('\n');
 
             if (i < segments.size() - 1) {
-                var retained = segment.retained();
-                int position = i + 1;
+                String variables = String.join(", ", segment.retained().stream()
+                    .map(Variable::name).toList());
 
-                for (int j = 0; j < retained.size(); j++) {
-                    var variable = retained.get(j);
-                    String field = "checkpoint" + position + "_" + j + "_" + variable.name();
-
-                    members.append("@JsonProperty\nprivate %s %s;\n".formatted(
-                        variable.type(), field
-                    ));
-                    execution.append("this.%s = %s;\n".formatted(
-                        field, variable.name()
-                    ));
-                    reset.append("this.%s = %s;\n".formatted(
-                        field, defaultValue(variable.type())
-                    ));
-                }
-
-                execution.append("this.checkpointPosition = %d;\n".formatted(position));
-                execution.append("this.core.saveCheckpoint();\n");
+                members.append("__escoriaValues = new Object[]{%s};\n".formatted(variables));
+                members.append("__escoriaRecorder.accept(%d, __escoriaValues);\n".formatted(i + 1));
             }
 
-            execution.append("}\n");
+            members.append("}\n");
         }
 
-        execution.append("""
+        members.append("""
                 default:
-                    throw new IllegalStateException("Unknown checkpoint: " + this.checkpointPosition);
+                    throw new IllegalStateException("Unknown checkpoint: " + __escoriaPosition);
                 }
-            } finally {
+            }
             """);
-        execution.append(reset).append("}\n");
 
         return generateClass(
-            className, inputType, outputType, family,
-            members.toString(), execution.toString()
+            className, inputType, outputType, family, true,
+            members.toString()
         );
     }
 
-    private static String defaultValue(String type) {
-        return switch (type) {
-            case "boolean" -> "false";
-            case "byte", "short", "char", "int", "long", "float", "double" -> "0";
-            default -> "null";
+    private String classpath() {
+        return System.getProperty("java.class.path")
+            + File.pathSeparator + classes.toAbsolutePath();
+    }
+
+    private JavaFileObject sourceUnit(String className, String source) {
+        return new SimpleJavaFileObject(
+            URI.create("string:///" + className.replace('.', '/') + ".java"),
+            JavaFileObject.Kind.SOURCE
+        ) {
+            @Override
+            public CharSequence getCharContent(boolean ignoreEncodingErrors) {
+                return source;
+            }
         };
     }
 
     public synchronized CompilationResult compile(RoutineSource source)
         throws IOException {
 
-        String generated = generate(source);
+        String generated;
+        try {
+            generated = generate(source);
+        } catch (IllegalArgumentException failure) {
+            return new CompilationResult(false, List.of(failure.toString()));
+        }
+
         var compiler = ToolProvider.getSystemJavaCompiler();
         var diagnostics = new DiagnosticCollector<JavaFileObject>();
 
@@ -290,21 +383,9 @@ public class RoutineCompiler {
             throw new IllegalStateException("JDK compiler unavailable");
         }
 
-        var unit = new SimpleJavaFileObject(
-            URI.create("string:///" +
-                source.className().replace('.', '/') + ".java"),
-            JavaFileObject.Kind.SOURCE
-        ) {
-            @Override
-            public CharSequence getCharContent(boolean ignoreEncodingErrors) {
-                return generated;
-            }
-        };
+        var unit = sourceUnit(source.className(), generated);
 
         Files.createDirectories(classes);
-
-        String classpath = System.getProperty("java.class.path")
-            + File.pathSeparator + classes.toAbsolutePath();
 
         try (var manager = compiler.getStandardFileManager(
             diagnostics, null, StandardCharsets.UTF_8
@@ -313,7 +394,7 @@ public class RoutineCompiler {
                 null,
                 manager,
                 diagnostics,
-                List.of("-classpath", classpath, "-d", classes.toString()),
+                List.of("-classpath", classpath(), "-d", classes.toString()),
                 null,
                 List.of(unit)
             ).call();

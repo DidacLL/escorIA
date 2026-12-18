@@ -20,7 +20,7 @@ class RunExecutor {
     }
 
     <I, O> UUID run(Class<? extends Operation<I, O>> type, I input) {
-        var operation = core.getDatabase().constructOperation(type, core, null);
+        var operation = constructOperation(type);
         return run(operation, input);
     }
 
@@ -53,15 +53,14 @@ class RunExecutor {
         return id;
     }
 
-    void saveCheckpoint() {
-        Thread thread = Thread.currentThread();
-
-        Run run = activeRuns.values().stream()
-            .filter(r -> r.getThread() == thread)
-            .findFirst()
-            .orElseThrow(() -> new IllegalStateException("No executing Run"));
-
-        core.getDatabase().saveCheckpoint(run.getId(), run.getOperation());
+    private <T extends Operation<?, ?>> T constructOperation(Class<T> type) {
+        try {
+            return type.getConstructor(Core.class).newInstance(core);
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalArgumentException(
+                "Cannot construct " + type.getName(), failure
+            );
+        }
     }
 
     void resume(RunDTO saved) {
@@ -72,20 +71,29 @@ class RunExecutor {
                 "Unknown Operation: " + saved.operationClass()
             ));
 
-        var operation = core.getDatabase().constructOperation(
-            entry.getKey(), core, saved.checkpoint()
-        );
-        resume(operation, entry.getValue(), saved);
+        if (!ResumableOperation.class.isAssignableFrom(entry.getKey())) {
+            throw new IllegalStateException(
+                "Operation does not support continuation: " + saved.operationClass()
+            );
+        }
+
+        var database = core.getDatabase();
+        var checkpoint = database.restoreCheckpoint(saved.checkpoint());
+        var operation = constructOperation(entry.getKey());
+        resume(operation, entry.getValue(), saved, checkpoint);
     }
 
-    private <I, O> void resume(Operation<I, O> operation, JavaType type, RunDTO saved) {
+    private <I, O> void resume(
+        Operation<I, O> operation, JavaType type, RunDTO saved,
+        Run.Checkpoint checkpoint
+    ) {
         var database = core.getDatabase();
         I input = database.restoreValue(saved.input(), type.containedType(0));
         List<O> outputs = saved.intermediateOutputs().stream()
             .map(value -> database.<O>restoreValue(value, type.containedType(1)))
             .toList();
 
-        start(new Run(saved.id(), operation, input, saved.startedAt(), outputs));
+        start(new Run(saved.id(), operation, input, saved.startedAt(), outputs, checkpoint));
     }
 
     Run getRun(UUID id) {
