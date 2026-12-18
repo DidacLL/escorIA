@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 
 import escoria.protocol.CoreClient;
 import escoria.protocol.RoutineSource;
+import javafx.beans.binding.Bindings;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
@@ -58,6 +59,15 @@ public class RoutineEditor extends BorderPane {
 
         // Until family discovery is exposed by the Core, allow typing its name.
         family.setEditable(true);
+
+        var hasFamily = Bindings.createBooleanBinding(
+            () -> !family.getEditor().getText().isBlank(),
+            family.getEditor().textProperty()
+        );
+
+        inputType.disableProperty().bind(hasFamily);
+        outputType.disableProperty().bind(hasFamily);
+
         diagnostics.setEditable(false);
         diagnostics.setPrefRowCount(6);
 
@@ -104,7 +114,7 @@ public class RoutineEditor extends BorderPane {
         setPadding(new Insets(8));
         setCenter(split);
 
-        // Dashboard constructs views after its CoreClient connects.
+        // Load saved sources asynchronously; no existing connection is required.
         refresh();
     }
 
@@ -184,7 +194,13 @@ public class RoutineEditor extends BorderPane {
         var task = new Task<T>() {
             @Override
             protected T call() throws Exception {
-                return action.call();
+                client.connect();
+
+                try {
+                    return action.call();
+                } finally {
+                    client.disconnect();
+                }
             }
         };
 
