@@ -84,12 +84,12 @@ public class RoutineCompiler {
             );
         }
 
-        var types = contract.getActualTypeArguments();
-
+        // Provisional: canonical names may not be valid Java source spellings.
+        // Reflection Type remains a valid alternative; verify arrays and nested classes.
         return generate(
             className,
-            types[0].getTypeName(),
-            types[1].getTypeName(),
+            contract.containedType(0).toCanonical(),
+            contract.containedType(1).toCanonical(),
             family,
             body,
             resumable

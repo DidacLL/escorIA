@@ -108,12 +108,12 @@ public class CoreEndpoints {
     private List<FamilyDTO> getFamilies() {
         return core.getFamilies().entrySet().stream()
             .map(entry -> {
-                var types = entry.getValue().getActualTypeArguments();
+                var contract = entry.getValue();
 
                 return new FamilyDTO(
                     entry.getKey().getName(),
-                    types[0].getTypeName(),
-                    types[1].getTypeName()
+                    contract.containedType(0).toCanonical(),
+                    contract.containedType(1).toCanonical()
                 );
             })
             .sorted(Comparator.comparing(FamilyDTO::className))

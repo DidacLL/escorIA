@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.lang.reflect.Modifier;
-import java.lang.reflect.ParameterizedType;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -26,7 +25,7 @@ public class Core {
     private final Map<Class<? extends Operation<?, ?>>, JavaType> operations =
         new HashMap<>();
 
-    private final Map<Class<?>, ParameterizedType> families = new HashMap<>();
+    private final Map<Class<?>, JavaType> families = new HashMap<>();
 
     private RunExecutor executor;
     private RoutineCompiler routineCompiler;
@@ -59,7 +58,7 @@ public class Core {
         handler.setFormatter(new SimpleFormatter());
         Logger.getLogger("").addHandler(handler);
 
-        database = new Database(directory.resolve("escoria.db"));
+        database = new Database(this, directory.resolve("escoria.db"));
         database.open();
 
         executor = new RunExecutor(this);
@@ -119,18 +118,21 @@ public class Core {
 
                 var family = candidate.loadClass();
 
-                for (var parent : family.getGenericInterfaces()) {
-                    if (parent instanceof ParameterizedType contract
-                        && contract.getRawType() == Family.class) {
-
-                        families.put(family, contract);
+                for (var parent : family.getInterfaces()) {
+                    if (parent == Family.class) {
+                        families.put(
+                            family,
+                            typeFactory.constructType(family)
+                                .findSuperType(Family.class)
+                        );
+                        break;
                     }
                 }
             }
         }
     }
 
-    public Map<Class<?>, ParameterizedType> getFamilies() {
+    public Map<Class<?>, JavaType> getFamilies() {
         return Map.copyOf(families);
     }
 

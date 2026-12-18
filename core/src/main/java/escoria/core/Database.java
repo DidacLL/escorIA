@@ -44,6 +44,7 @@ public class Database {
         FROM runs
         """;
 
+    private final Core core;
     private final Path path;
 
     private final ObjectMapper mapper =
@@ -63,7 +64,8 @@ public class Database {
     private Jdbi jdbi;
     private ExecutorService writer;
 
-    public Database(Path path) {
+    public Database(Core core, Path path) {
+        this.core = core;
         this.path = path;
     }
 
@@ -248,6 +250,39 @@ public class Database {
 
     // Read recorded values rather than the live Operation instance.
     // A completed execution's recording may still be pending.
+
+    // Provisional: current contracts may differ from historical declarations.
+    // Caller-inferred O is not statically checked against the recorded contract.
+    // This adds a query and registry scan; a combined query is an alternative.
+    private JavaType getOutputType(UUID id) {
+        String className = jdbi.withHandle(handle -> handle
+            .createQuery("""
+                SELECT operation_class FROM runs
+                WHERE id = :id
+                """)
+            .bind("id", id.toString())
+            .mapTo(String.class)
+            .findOne()
+            .orElseThrow(() -> new IllegalArgumentException(
+                "Unknown Run: " + id
+            )));
+
+        return core.getOperations().entrySet().stream()
+            .filter(entry -> entry.getKey().getName().equals(className))
+            .map(entry -> entry.getValue().containedType(1))
+            .findFirst()
+            .orElseThrow(() -> new IllegalStateException(
+                "Unknown Operation: " + className
+            ));
+    }
+
+    public <O> O getOutput(UUID id) {
+        return readOutput(id, getOutputType(id));
+    }
+
+    public <O> List<O> getIntermediateOutputs(UUID id) {
+        return readIntermediateOutputs(id, getOutputType(id));
+    }
 
     public <O> O getOutput(UUID id, Class<O> type) {
         return readOutput(id, mapper.getTypeFactory().constructType(type));
