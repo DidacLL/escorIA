@@ -52,10 +52,10 @@ The Routine creation form provides a resumable option. When enabled, source gene
 
 ### Editable source
 
-Keep the original declaration and body together as ordinary typed Java data when manipulating a Routine in the application. For example, the form contents can be represented by a record:
+Keep the original declaration and body together as ordinary typed Java data when manipulating a Routine in the application. `RoutineSource` belongs to `local-protocol` so the editor, compiler, database and communication code can use the same record:
 
 ```java
-public record Source(
+public record RoutineSource(
     String className,
     String family,
     String inputType,
@@ -65,7 +65,7 @@ public record Source(
 ) {}
 ```
 
-The type names are text here because they are form contents, not runtime input and output values. Preserve the body as entered, including comments and formatting. Saving and reopening do not depend on resolving the type names or successfully compiling the body. Persist this original source separately from the generated class. SQLite stores the original form attributes in ordinary columns in the routines table, including the body as text. Database maps these columns directly to the Source record; no JSON encoding is needed. A saved source can be read after the asynchronous write completes.
+The type names are text here because they are form contents, not runtime input and output values. Preserve the body as entered, including comments and formatting. Saving and reopening do not depend on resolving the type names or successfully compiling the body. Persist this original source separately from the generated class. SQLite stores the original form attributes in ordinary columns in the routines table, including the body as text. Database maps these columns directly to the `RoutineSource` record; no JSON encoding is needed for storage. Saving and compiling through the Core endpoints wait for the source write to complete on the requesting connection. A compile request saves the supplied source before attempting compilation. `RoutineCompiler` generates the Java source in memory and passes it directly to the JDK compiler, returning a `CompilationResult` containing success and diagnostics. Compilation requests are serialized relative to each other; execution does not wait for them.
 
 ### Checkpoint generation
 

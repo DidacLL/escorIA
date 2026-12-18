@@ -20,6 +20,7 @@ import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
 
 import escoria.protocol.RunDTO;
+import escoria.protocol.RoutineSource;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
@@ -66,7 +67,7 @@ public class Database {
 
         jdbi = Jdbi.create(source);
         jdbi.registerRowMapper(
-            ConstructorMapper.factory(RoutineCompiler.Source.class)
+            ConstructorMapper.factory(RoutineSource.class)
         );
 
         // SQLite stores UUIDs, timestamps and JSON values as text.
@@ -219,7 +220,7 @@ public class Database {
         return mapper.convertValue(value, type);
     }
 
-    public CompletableFuture<Void> saveRoutine(RoutineCompiler.Source source) {
+    public CompletableFuture<Void> saveRoutine(RoutineSource source) {
         return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
             INSERT INTO routines (
                 class_name, family, input_type, output_type, resumable, body
@@ -236,19 +237,19 @@ public class Database {
             .execute()));
     }
 
-    public RoutineCompiler.Source getRoutine(String className) {
+    public RoutineSource getRoutine(String className) {
         return jdbi.withHandle(handle -> handle
             .createQuery("SELECT * FROM routines WHERE class_name = :name")
             .bind("name", className)
-            .mapTo(RoutineCompiler.Source.class)
+            .mapTo(RoutineSource.class)
             .findOne()
             .orElse(null));
     }
 
-    public List<RoutineCompiler.Source> getRoutines() {
+    public List<RoutineSource> getRoutines() {
         return jdbi.withHandle(handle -> handle
             .createQuery("SELECT * FROM routines ORDER BY class_name")
-            .mapTo(RoutineCompiler.Source.class)
+            .mapTo(RoutineSource.class)
             .list());
     }
 

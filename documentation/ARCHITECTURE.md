@@ -313,9 +313,9 @@ Activity is a log console extended with Run information. The owner can observe r
 
 The Dashboard has a simple form for the class name, a family interface or explicit input and output types, and a text editor for the raw Java body of `execute`. The code is unrestricted and runs with the owner's OS permissions.
 
-The Core retains the original form contents (class name, family or explicit input and output types, resumable option) and the raw Java body in SQLite columns independently of generated Java and compiled classes. The Database reads these columns into a RoutineCompiler.Source record without JSON conversion. Opening an existing Routine restores these contents directly into the form and editor. No reverse transformation of generated Java is needed.
+The Core retains the original form contents (class name, family or explicit input and output types, resumable option) and the raw Java body in SQLite columns independently of generated Java and compiled classes. The Database reads these columns into a `RoutineSource` record shared through `local-protocol` without JSON conversion. Opening an existing Routine restores these contents directly into the form and editor. No reverse transformation of generated Java is needed.
 
-Saving does not require successful compilation. The Core generates the class and compiles it on request. Successfully compiled classes become available at the next Core start. The source remains editable if compilation fails; the Dashboard displays compiler diagnostics.
+Saving does not require successful compilation. A compile request also saves the supplied source before attempting generation or compilation. The Core generates the class in memory and supplies it to the JDK compiler directly. Successfully compiled classes become available at the next Core start. The source remains editable if compilation fails; the Dashboard displays compiler diagnostics.
 
 ```mermaid
 flowchart TD
@@ -334,8 +334,9 @@ classDiagram
     Core *-- RoutineCompiler
     Core *-- Database
     RoutineCompiler --> Core : available Operations
-    RoutineCompiler *-- Source
-    Database ..> Source : persists
+    RoutineEditor ..> RoutineSource : edits
+    RoutineCompiler ..> RoutineSource : generates from
+    Database ..> RoutineSource : persists
     RoutineCompiler --> JavaCompiler
     RoutineCompiler ..> Operation : generates subclasses
     Operation <|-- ExampleRoutine

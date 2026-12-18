@@ -3,25 +3,21 @@ package escoria.core;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Type;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import javax.tools.DiagnosticListener;
+import javax.tools.DiagnosticCollector;
 import javax.tools.JavaFileObject;
+import javax.tools.SimpleJavaFileObject;
 import javax.tools.ToolProvider;
 
-public class RoutineCompiler {
+import escoria.protocol.CompilationResult;
+import escoria.protocol.RoutineSource;
 
-    public record Source(
-        String className,
-        String family,
-        String inputType,
-        String outputType,
-        boolean resumable,
-        String body
-    ) {}
+public class RoutineCompiler {
 
     private final Core core;
     private final Path classes;
@@ -31,7 +27,7 @@ public class RoutineCompiler {
         this.classes = classes;
     }
 
-    public String generate(Source source) {
+    public String generate(RoutineSource source) {
         if (source.family() != null && !source.family().isBlank()) {
             return generate(
                 source.className(), resolveFamily(source.family()),
@@ -283,34 +279,53 @@ public class RoutineCompiler {
         };
     }
 
-    public boolean compile(
-        Path source,
-        DiagnosticListener<? super JavaFileObject> diagnostics
-    ) throws IOException {
+    public synchronized CompilationResult compile(RoutineSource source)
+        throws IOException {
 
+        String generated = generate(source);
         var compiler = ToolProvider.getSystemJavaCompiler();
+        var diagnostics = new DiagnosticCollector<JavaFileObject>();
+
+        if (compiler == null) {
+            throw new IllegalStateException("JDK compiler unavailable");
+        }
+
+        var unit = new SimpleJavaFileObject(
+            URI.create("string:///" +
+                source.className().replace('.', '/') + ".java"),
+            JavaFileObject.Kind.SOURCE
+        ) {
+            @Override
+            public CharSequence getCharContent(boolean ignoreEncodingErrors) {
+                return generated;
+            }
+        };
 
         Files.createDirectories(classes);
 
-        String classpath =
-            System.getProperty("java.class.path")
-            + File.pathSeparator
-            + classes.toAbsolutePath();
+        String classpath = System.getProperty("java.class.path")
+            + File.pathSeparator + classes.toAbsolutePath();
 
         try (var manager = compiler.getStandardFileManager(
             diagnostics, null, StandardCharsets.UTF_8
         )) {
-            return compiler.getTask(
+            boolean successful = compiler.getTask(
                 null,
                 manager,
                 diagnostics,
-                List.of(
-                    "-classpath", classpath,
-                    "-d", classes.toString()
-                ),
+                List.of("-classpath", classpath, "-d", classes.toString()),
                 null,
-                manager.getJavaFileObjects(source)
+                List.of(unit)
             ).call();
+
+            // Diagnostics currently refer to the generated Java class.
+            // Map these positions to the original body during generator development.
+            return new CompilationResult(
+                successful,
+                diagnostics.getDiagnostics().stream()
+                    .map(Object::toString)
+                    .toList()
+            );
         }
     }
 }

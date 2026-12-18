@@ -6,6 +6,7 @@ import escoria.protocol.Request;
 import escoria.protocol.Response;
 import escoria.protocol.RunRequest;
 import escoria.protocol.RunDTO;
+import escoria.protocol.RoutineSource;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -35,6 +36,24 @@ public class CoreEndpoints {
                 case "getRun" -> getRun(
                     mapper.treeToValue(request.arguments(), UUID.class)
                 );
+
+                case "getRoutines" -> core.getDatabase().getRoutines();
+
+                case "saveRoutine" -> {
+                    var source = mapper.treeToValue(
+                        request.arguments(), RoutineSource.class
+                    );
+                    core.getDatabase().saveRoutine(source).join();
+                    yield null;
+                }
+
+                case "compileRoutine" -> {
+                    var source = mapper.treeToValue(
+                        request.arguments(), RoutineSource.class
+                    );
+                    core.getDatabase().saveRoutine(source).join();
+                    yield core.getRoutineCompiler().compile(source);
+                }
 
                 default -> throw new IllegalArgumentException(
                     "Unknown method: " + request.method()

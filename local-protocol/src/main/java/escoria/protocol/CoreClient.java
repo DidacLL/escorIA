@@ -2,6 +2,7 @@ package escoria.protocol;
 
 import java.io.IOException;
 import java.net.Socket;
+import java.util.List;
 import java.util.UUID;
 
 import tools.jackson.databind.ObjectMapper;
@@ -57,6 +58,22 @@ public class CoreClient {
     public RunDTO getRun(UUID id) throws IOException {
         var response = request(new Request("getRun", mapper.valueToTree(id)));
         return mapper.treeToValue(response.result(), RunDTO.class);
+    }
+
+    public List<RoutineSource> getRoutines() throws IOException {
+        var response = request(new Request("getRoutines", null));
+        return List.of(mapper.treeToValue(response.result(), RoutineSource[].class));
+    }
+
+    public void saveRoutine(RoutineSource source) throws IOException {
+        request(new Request("saveRoutine", mapper.valueToTree(source)));
+    }
+
+    public CompilationResult compileRoutine(RoutineSource source) throws IOException {
+        var response = request(
+            new Request("compileRoutine", mapper.valueToTree(source))
+        );
+        return mapper.treeToValue(response.result(), CompilationResult.class);
     }
 
     public UUID run(

@@ -98,6 +98,10 @@ public class Core {
         return executor.getRun(id);
     }
 
+    public RoutineCompiler getRoutineCompiler() {
+        return routineCompiler;
+    }
+
     public Database getDatabase() {
         return database;
     }
