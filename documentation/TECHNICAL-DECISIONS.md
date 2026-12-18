@@ -42,7 +42,13 @@ Database uses SQLite JDBC (`SQLiteDataSource` and `SQLiteConfig`) with Jdbi Core
 
 ## Class discovery and invocation
 
-Obtain the available Operation classes and their declared types during startup discovery. An external invocation uses that information to obtain the instance and interpret the supplied input. Internal calls supply an Operation instance or its class and ordinary Java input; neither requires repeated discovery or reflection on the Operation's declared input and output types. The class overload invokes the known public Core constructor directly using Java reflection. Instance-based invocation needs no constructor invocation or lookup.
+Obtain the available Operation classes and their declared types during startup discovery. ClassGraph discovers concrete Operation subclasses without instantiating them; Core retains their classes and resolved `Operation<I, O>` types as Jackson `JavaType` values. An external invocation uses that information to obtain the instance and interpret the supplied input. Internal calls supply an Operation instance or its class and ordinary Java input; neither requires repeated discovery or reflection on the Operation's declared input and output types. The class overload invokes the known public Core constructor directly using Java reflection. Instance-based invocation needs no constructor invocation or lookup. Discovery also supplies names, declared types and family memberships through `OperationDTO` and `FamilyDTO`; neither discovery nor documentation needs a registration mechanism.
+
+## Local communication
+
+`CoreServer` handles loopback TCP connections independently, using the port defined in `LocalProtocol`. `CoreEndpoints` dispatches external requests and adapts arguments and results to the appropriate application components; it does not add transport-specific methods to Core. `CoreClient` exposes Java methods to the frontends. `LocalProtocol`, `CoreClient`, `Request`, `Response`, `RunRequest` and the shared DTOs belong to `local-protocol`; `CoreServer` and `CoreEndpoints` belong to `core`.
+
+Messages consist of a four-byte length followed by that many JSON bytes. A request carries a method name and arguments; a response carries a result or error. Requests and responses are sequential on one connection; different connections are independent. Jackson handles JSON encoding and decoding at the process boundary, without an application-specific conversion framework. For invocation by class name, CoreEndpoints selects the discovered class, converts the input to its declared Java type and invokes the class overload of `Core.run`. It returns the Run UUID. CoreClient exposes discovery, Run inspection and Routine source and compilation requests. Closing a connection does not terminate Runs.
 
 ## Routine generation
 
@@ -118,4 +124,10 @@ public class Example extends ResumableOperation<String, String> {
 
 RoutineCompiler uses javac's syntax and type analysis in the original class context to find top-level checkpoint calls and resolve the retained variables' types, including inferred local types. This work occurs only when generating or recompiling a Routine. The analysis source exists only in memory and is not emitted as a class; only the final transformed source is compiled to disk. The original statements between checkpoints are preserved. Ordinary fall-through uses Java references; only a recovered Run uses values reconstructed from storage. There is no generated persistence metadata, continuation constructor, checkpoint state stored in Operation, or runtime class discovery for individual retained values. The initial execution input is recovered separately from the Run record.
 
-Once compiled, a Routine is an ordinary Operation class.
+Once compiled, a Routine is an ordinary Operation class. The generated template supplies the imports, superclass, Core constructor, optional family interface and execution method signature. Compiled classes are discovered at the next Core startup.
+
+## Local logging and distribution documentation
+
+Core installs an ordinary Java `FileHandler` at startup, appending text logs in the writable application logs directory. The Dashboard can read the files directly, independently of the local protocol.
+
+Generate static Javadoc for shipped Operations, family contracts and Developer Toolkit classes during distribution assembly using `mvn -pl core javadoc:javadoc` after its dependencies have been built and installed in the local Maven repository. Copy the complete generated HTML tree to the installation's `documentation/` directory alongside `runtime/` and `lib/`, preserving the index, class pages and assets. The Dashboard opens the appropriate local pages directly using Java class names. Core startup and Routine compilation do not generate or serve documentation; no HTTP server or documentation endpoint is needed. Owner-written Routine source remains accessible through the editor.
