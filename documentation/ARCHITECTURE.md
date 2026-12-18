@@ -243,4 +243,4 @@ Application data is obtained through the Core. The Dashboard and other applicati
 
 ## Distribution
 
-The installed application includes the Java runtime, JavaFX, SQLite support, dependencies and compiler facilities needed to run the Core and Dashboard independently and compile Routine code against the available Operations and libraries. Editable source, configuration, retained information, logs and application data belong in owner-accessible writable locations, independent of the installed application files. Windows is the initial distribution and verification platform.
+The installed application includes the Java runtime, JavaFX, SQLite support, dependencies and compiler facilities needed to run the Core and Dashboard independently and compile Routine code against the available Operations and libraries. Editable source, configuration, retained information, logs and application data belong in owner-accessible writable locations. Windows is the initial distribution and verification platform.

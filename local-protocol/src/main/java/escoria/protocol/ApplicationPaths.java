@@ -4,20 +4,20 @@ import java.nio.file.Path;
 
 public final class ApplicationPaths {
 
-    public static final Path HOME =
-        Path.of(System.getProperty("user.home"), "escoria");
+    public static final Path ROOT =
+        Path.of(System.getProperty("escoria.root"));
 
     public static final Path CONFIGURATION =
-        HOME.resolve("configuration");
+        ROOT.resolve("configuration");
 
     public static final Path INFORMATION =
-        HOME.resolve("information");
+        ROOT.resolve("information");
 
     public static final Path CLASSES =
-        HOME.resolve("classes");
+        ROOT.resolve("classes");
 
     public static final Path LOGS =
-        HOME.resolve("logs");
+        ROOT.resolve("logs");
 
     private ApplicationPaths() {}
 }

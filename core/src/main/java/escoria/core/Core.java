@@ -43,7 +43,7 @@ public class Core {
     }
 
     public void start() throws IOException {
-        Path directory = ApplicationPaths.HOME;
+        Path directory = ApplicationPaths.ROOT;
         Path classes = ApplicationPaths.CLASSES;
         Path logs = ApplicationPaths.LOGS;
 
