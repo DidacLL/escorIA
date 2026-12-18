@@ -13,6 +13,8 @@ import java.util.logging.Level;
 import java.util.logging.SimpleFormatter;
 import java.util.logging.Logger;
 
+import escoria.protocol.ApplicationPaths;
+
 import io.github.classgraph.ClassGraph;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.type.TypeFactory;
@@ -41,14 +43,13 @@ public class Core {
     }
 
     public void start() throws IOException {
-        Path directory = Path.of(
-            System.getProperty("user.home"), "escoria"
-        );
+        Path directory = ApplicationPaths.HOME;
+        Path classes = ApplicationPaths.CLASSES;
+        Path logs = ApplicationPaths.LOGS;
 
-        Path classes = directory.resolve("classes");
+        Files.createDirectories(ApplicationPaths.CONFIGURATION);
+        Files.createDirectories(ApplicationPaths.INFORMATION);
         Files.createDirectories(classes);
-
-        Path logs = directory.resolve("logs");
         Files.createDirectories(logs);
 
         var handler = new FileHandler(
