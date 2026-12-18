@@ -1,6 +1,7 @@
 package escoria.protocol;
 
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.Socket;
 import java.util.List;
 import java.util.UUID;
@@ -10,21 +11,16 @@ import tools.jackson.databind.json.JsonMapper;
 
 public class CoreClient {
 
-    private final String host;
-    private final int port;
-
     private final ObjectMapper mapper =
         JsonMapper.builder().build();
 
     private Socket socket;
 
-    public CoreClient(String host, int port) {
-        this.host = host;
-        this.port = port;
-    }
-
     public void connect() throws IOException {
-        socket = new Socket(host, port);
+        socket = new Socket(
+            InetAddress.getLoopbackAddress(),
+            LocalProtocol.PORT
+        );
     }
 
     public void disconnect() throws IOException {

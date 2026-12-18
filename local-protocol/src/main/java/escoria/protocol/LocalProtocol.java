@@ -11,6 +11,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 public class LocalProtocol {
 
+    public static final int PORT = 8765;
+
     private static final ObjectMapper mapper =
         JsonMapper.builder().build();
 

@@ -1,5 +1,8 @@
 package escoria.core;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.util.HashMap;
@@ -26,21 +29,41 @@ public class Core {
     private Database database;
     private CoreServer server;
 
-    public static void main(String[] args);
+    public static void main(String[] args) throws IOException {
+        var core = new Core();
+        core.start();
 
-    public void start() {
-        // Construct and open database.
+        Runtime.getRuntime().addShutdownHook(
+            new Thread(core::stop)
+        );
+    }
+
+    public void start() throws IOException {
+        Path directory = Path.of(
+            System.getProperty("user.home"), "escoria"
+        );
+
+        Path classes = directory.resolve("classes");
+        Files.createDirectories(classes);
+
+        database = new Database(directory.resolve("escoria.db"));
+        database.open();
+
         executor = new RunExecutor(this);
-        // Construct RoutineCompiler with the compiled-class directory.
-        // Include compiled Routines in the startup classpath.
+        routineCompiler = new RoutineCompiler(this, classes);
 
         discoverOperations();
 
-        // Start server.
         resumeInterruptedRuns();
+
+        server = new CoreServer(this);
+        server.start();
     }
 
-    public void stop();
+    public void stop() {
+        server.stop();
+        database.close();
+    }
 
     private void resumeInterruptedRuns() {
         for (var saved : database.getInterruptedRunsWithCheckpoint()) {
