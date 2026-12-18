@@ -48,6 +48,8 @@ Obtain the available Operation classes and their declared types during startup d
 
 The author selects a family or explicitly specifies the input and output types. When a family is selected, the types are obtained from its contract.
 
+Developers define and ship concrete family interfaces by directly extending `Family<I, O>`. The Core discovers these contracts during its existing startup classpath scan. RoutineCompiler obtains the input and output types from the selected family contract and imports the packages containing available Operations and families. The owner authors Routines, not family definitions.
+
 The Routine creation form provides a resumable option. When enabled, source generation recognizes top-level `checkpoint(...)` statements, automatically assigns their continuation positions and generates the corresponding switch and restoration declarations.
 
 ### Editable source

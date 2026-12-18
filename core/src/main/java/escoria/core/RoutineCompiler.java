@@ -10,6 +10,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
@@ -61,7 +63,12 @@ public class RoutineCompiler {
     }
 
     private Class<?> resolveFamily(String name) {
-        // Resolve a selected family among discovered functional interfaces.
+        return core.getFamilies().keySet().stream()
+            .filter(family -> family.getName().equals(name))
+            .findFirst()
+            .orElseThrow(() ->
+                new IllegalArgumentException("Unknown family: " + name)
+            );
     }
 
     public String generate(
@@ -70,8 +77,24 @@ public class RoutineCompiler {
         String body,
         boolean resumable
     ) {
-        // Obtain input and output types from the family contract.
-        // Generate the class implementing the family.
+        var contract = core.getFamilies().get(family);
+
+        if (contract == null) {
+            throw new IllegalArgumentException(
+                "Unknown family: " + family.getName()
+            );
+        }
+
+        var types = contract.getActualTypeArguments();
+
+        return generate(
+            className,
+            types[0].getTypeName(),
+            types[1].getTypeName(),
+            family,
+            body,
+            resumable
+        );
     }
 
     public String generate(
@@ -168,9 +191,23 @@ public class RoutineCompiler {
     }
 
     private String generateImports(String className) {
-        // Import available Operation classes and their families
-        // using core.getOperations().
-        // Leave ambiguous simple names accessible by qualification.
+        int separator = className.lastIndexOf('.');
+
+        String ownPackage = separator < 0
+            ? ""
+            : className.substring(0, separator);
+
+        return Stream.concat(
+                core.getOperations().keySet().stream(),
+                core.getFamilies().keySet().stream()
+            )
+            .map(Class::getPackageName)
+            .filter(name -> !name.isEmpty())
+            .filter(name -> !name.equals(ownPackage))
+            .distinct()
+            .sorted()
+            .map(name -> "import " + name + ".*;")
+            .collect(Collectors.joining("\n"));
     }
 
     private record Variable(String name, String type, boolean declaredFinal) {}

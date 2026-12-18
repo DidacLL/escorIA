@@ -1,6 +1,7 @@
 package escoria.core;
 
 import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -17,6 +18,8 @@ public class Core {
 
     private final Map<Class<? extends Operation<?, ?>>, JavaType> operations =
         new HashMap<>();
+
+    private final Map<Class<?>, ParameterizedType> families = new HashMap<>();
 
     private RunExecutor executor;
     private RoutineCompiler routineCompiler;
@@ -74,7 +77,25 @@ public class Core {
                         .findSuperType(Operation.class)
                 );
             }
+
+            for (var candidate : scan.getClassesImplementing(Family.class.getName())) {
+                if (!candidate.isInterface()) continue;
+
+                var family = candidate.loadClass();
+
+                for (var parent : family.getGenericInterfaces()) {
+                    if (parent instanceof ParameterizedType contract
+                        && contract.getRawType() == Family.class) {
+
+                        families.put(family, contract);
+                    }
+                }
+            }
         }
+    }
+
+    public Map<Class<?>, ParameterizedType> getFamilies() {
+        return Map.copyOf(families);
     }
 
     public Map<Class<? extends Operation<?, ?>>, JavaType> getOperations() {
