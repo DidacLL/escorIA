@@ -1,6 +1,11 @@
 package escoria.core;
 
 import java.util.UUID;
+import java.util.List;
+import java.util.Comparator;
+
+import escoria.protocol.OperationDTO;
+import escoria.protocol.FamilyDTO;
 
 import escoria.protocol.Request;
 import escoria.protocol.Response;
@@ -37,6 +42,10 @@ public class CoreEndpoints {
                     mapper.treeToValue(request.arguments(), UUID.class)
                 );
 
+                case "getOperations" -> getOperations();
+
+                case "getFamilies" -> getFamilies();
+
                 case "getRoutines" -> core.getDatabase().getRoutines();
 
                 case "saveRoutine" -> {
@@ -68,6 +77,44 @@ public class CoreEndpoints {
         } catch (Exception exception) {
             return new Response(null, exception.toString());
         }
+    }
+
+    private List<OperationDTO> getOperations() {
+        var families = core.getFamilies().keySet();
+
+        return core.getOperations().entrySet().stream()
+            .map(entry -> {
+                var type = entry.getKey();
+                var contract = entry.getValue();
+
+                return new OperationDTO(
+                    type.getName(),
+                    contract.containedType(0).toCanonical(),
+                    contract.containedType(1).toCanonical(),
+                    families.stream()
+                        .filter(family -> family.isAssignableFrom(type))
+                        .map(Class::getName)
+                        .sorted()
+                        .toList()
+                );
+            })
+            .sorted(Comparator.comparing(OperationDTO::className))
+            .toList();
+    }
+
+    private List<FamilyDTO> getFamilies() {
+        return core.getFamilies().entrySet().stream()
+            .map(entry -> {
+                var types = entry.getValue().getActualTypeArguments();
+
+                return new FamilyDTO(
+                    entry.getKey().getName(),
+                    types[0].getTypeName(),
+                    types[1].getTypeName()
+                );
+            })
+            .sorted(Comparator.comparing(FamilyDTO::className))
+            .toList();
     }
 
     private RunDTO getRun(UUID id) {

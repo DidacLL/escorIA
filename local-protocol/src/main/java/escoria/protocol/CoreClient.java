@@ -51,6 +51,26 @@ public class CoreClient {
         return response;
     }
 
+    public List<OperationDTO> getOperations() throws IOException {
+        var response = request(new Request("getOperations", null));
+
+        return List.of(
+            mapper.treeToValue(
+                response.result(), OperationDTO[].class
+            )
+        );
+    }
+
+    public List<FamilyDTO> getFamilies() throws IOException {
+        var response = request(new Request("getFamilies", null));
+
+        return List.of(
+            mapper.treeToValue(
+                response.result(), FamilyDTO[].class
+            )
+        );
+    }
+
     public RunDTO getRun(UUID id) throws IOException {
         var response = request(new Request("getRun", mapper.valueToTree(id)));
         return mapper.treeToValue(response.result(), RunDTO.class);
