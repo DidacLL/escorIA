@@ -121,7 +121,7 @@ classDiagram
     }
 ```
 
-The Core discovers available Operation classes at startup, including compiled Routines, without registration or constructing their instances. It provides their names, input and output types, family interfaces and available documentation. Instances are obtained as needed, without a separate registration or construction framework.
+The Core discovers available Operation classes at startup, including compiled Routines, without registration or constructing their instances. It provides their names, input and output types and family interfaces. Documentation for shipped Java classes is installed separately as static Javadoc. Instances are obtained as needed, without a separate registration or construction framework.
 
 ### Runs and execution
 
@@ -347,7 +347,7 @@ classDiagram
 
 The generated class supplies its imports, superclass, constructor accepting the Core, optional family interface and execution method signature. The original form and body, generated source and compiled class are distinct representations of the same Routine.
 
-The editor provides access to available Operations, family contracts and Developer Toolkit documentation.
+The editor provides access to available Operations, family contracts and Developer Toolkit documentation. The Dashboard opens the installed Javadoc for shipped classes directly from local files, using their Java class names. No documentation endpoint or HTTP server is needed. Owner-authored Routines remain accessible through their editable source.
 
 ### Playground
 
@@ -382,3 +382,5 @@ Application data is obtained through the Core. The Dashboard and other applicati
 ## Distribution
 
 The installed application includes the Java runtime, JavaFX, SQLite support, dependencies and compiler facilities needed to run the Core and Dashboard independently and compile Routine code against the available Operations and libraries. Editable source, configuration, retained information, logs and application data belong in owner-accessible writable locations, independent of the installed application files. Windows is the initial distribution and verification platform.
+
+During distribution assembly, generate the Core module's Javadoc using `mvn -pl core javadoc:javadoc` after its dependencies have been built and installed in the local Maven repository. Include the generated HTML tree in `documentation/` beside `runtime/` and `lib/`, preserving its index, class pages and assets. This is a build-time action, not part of Core startup or Routine compilation.
