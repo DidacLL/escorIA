@@ -96,6 +96,10 @@ class RunExecutor {
         start(new Run(saved.id(), operation, input, saved.startedAt(), outputs, checkpoint));
     }
 
+    List<Run> getActiveRuns() {
+        return List.copyOf(activeRuns.values());
+    }
+
     Run getRun(UUID id) {
         return activeRuns.get(id);
     }

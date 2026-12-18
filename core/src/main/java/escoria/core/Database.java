@@ -336,5 +336,12 @@ public class Database {
             .list());
     }
 
-    // Historical Run listing and selection for Activity and Playground.
+    public List<RunDTO> getRuns() {
+        return jdbi.withHandle(handle -> handle
+            .createQuery(RUN_SELECT + """
+                ORDER BY runs.started_at DESC
+                """)
+            .mapTo(RunDTO.class)
+            .list());
+    }
 }

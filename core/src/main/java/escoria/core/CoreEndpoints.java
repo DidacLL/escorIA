@@ -42,6 +42,10 @@ public class CoreEndpoints {
                     mapper.treeToValue(request.arguments(), UUID.class)
                 );
 
+                case "getActiveRuns" -> getActiveRuns();
+
+                case "getRuns" -> core.getDatabase().getRuns();
+
                 case "getOperations" -> getOperations();
 
                 case "getFamilies" -> getFamilies();
@@ -117,34 +121,49 @@ public class CoreEndpoints {
             .toList();
     }
 
+    private RunDTO describe(Run run) {
+        var operation = run.getOperation();
+
+        synchronized (operation) {
+            var exception = run.getException();
+
+            return new RunDTO(
+                run.getId(),
+                operation.getClass().getName(),
+                mapper.valueToTree(operation.getInput()),
+                operation.getIntermediateOutputs().stream()
+                    .map(value -> mapper.<JsonNode>valueToTree(value))
+                    .toList(),
+                mapper.valueToTree(operation.getOutput()),
+                run.getStartedAt(),
+                run.getFinishedAt(),
+                exception == null ? null : exception.toString(),
+                null
+            );
+        }
+    }
+
     private RunDTO getRun(UUID id) {
-        Run run = core.getRun(id);
+        var executor = core.getRunExecutor();
+        var run = executor.getRun(id);
 
         if (run != null) {
-            var operation = run.getOperation();
-
-            synchronized (operation) {
-                if (core.getRun(id) == run) {
-                    var exception = run.getException();
-
-                    return new RunDTO(
-                        id,
-                        operation.getClass().getName(),
-                        mapper.valueToTree(operation.getInput()),
-                        operation.getIntermediateOutputs().stream()
-                            .map(value -> mapper.<JsonNode>valueToTree(value))
-                            .toList(),
-                        mapper.valueToTree(operation.getOutput()),
-                        run.getStartedAt(),
-                        run.getFinishedAt(),
-                        exception == null ? null : exception.toString(),
-                        null // Checkpoint information belongs to the recorded Run.
-                    );
+            synchronized (run.getOperation()) {
+                if (executor.getRun(id) == run) {
+                    return describe(run);
                 }
             }
         }
 
         return core.getDatabase().getRun(id);
+    }
+
+    private List<RunDTO> getActiveRuns() {
+        return core.getRunExecutor().getActiveRuns().stream()
+            .map(Run::getId)
+            .map(this::getRun)
+            .filter(java.util.Objects::nonNull)
+            .toList();
     }
 
     private UUID run(RunRequest request) {

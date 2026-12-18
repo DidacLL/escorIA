@@ -71,6 +71,22 @@ public class CoreClient {
         );
     }
 
+    public List<RunDTO> getActiveRuns() throws IOException {
+        var response = request(new Request("getActiveRuns", null));
+
+        return List.of(
+            mapper.treeToValue(response.result(), RunDTO[].class)
+        );
+    }
+
+    public List<RunDTO> getRuns() throws IOException {
+        var response = request(new Request("getRuns", null));
+
+        return List.of(
+            mapper.treeToValue(response.result(), RunDTO[].class)
+        );
+    }
+
     public RunDTO getRun(UUID id) throws IOException {
         var response = request(new Request("getRun", mapper.valueToTree(id)));
         return mapper.treeToValue(response.result(), RunDTO.class);

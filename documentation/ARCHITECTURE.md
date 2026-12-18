@@ -129,7 +129,7 @@ A Run associates a particular execution's Operation instance, consumer and threa
 
 The Core starts an Operation with its supplied instance and input, or constructs a fresh instance when the caller uses `core.run(OperationName.class, input)`. Both forms return the Run UUID without waiting for computation. An Operation can be reused for successive computations; concurrent Runs use distinct instances. Reuse does not depend on database recording. Independent Runs execute concurrently on ordinary platform threads, under OS scheduling. Computational implementations can make use of parallelism and resources through ordinary Java and libraries.
 
-Within the Core, callers can obtain an active Run by its UUID and use its Operation instance directly. They can wait for its execution thread with `run.await()` when needed. If a newly submitted Run is no longer active, its computation has already finished; recorded information is accessible from Database once the writes complete. The same UUID identifies the execution across sessions and to external callers. A Routine decides which Operations to run and how to use their outputs through its ordinary Java code. It can retain a Run ID to obtain its information in a subsequent execution.
+RunExecutor manages active Run lookup and enumeration internally. External callers obtain live execution information through CoreEndpoints, or recorded information from Database once writes complete. The same UUID identifies the execution across sessions and to external callers. Core does not expose active Run management to Operation or Routine authors.
 
 ```mermaid
 sequenceDiagram

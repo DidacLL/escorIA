@@ -133,9 +133,8 @@ public class Core {
         return executor.run(type, input);
     }
 
-    // Active Run only; historical information is read from Database.
-    public Run getRun(UUID id) {
-        return executor.getRun(id);
+    RunExecutor getRunExecutor() {
+        return executor;
     }
 
     public RoutineCompiler getRoutineCompiler() {
