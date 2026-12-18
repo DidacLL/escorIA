@@ -119,7 +119,7 @@ A Run associates a particular execution's Operation instance, consumer and threa
 
 The Core starts an Operation with its supplied instance or class and input, returning the Run ID immediately. Independent Runs execute concurrently on ordinary platform threads, under OS scheduling. Computational implementations can make use of parallelism and resources through ordinary Java and libraries.
 
-Callers obtain execution information and currently available outputs through the Core using the Run ID, including during execution, without accessing live Run objects. They may wait for the final output when needed, or perform other work and obtain further outputs later. A Routine decides which Operations to run and how to use their outputs through its ordinary Java code. It can retain a Run ID to obtain its information in a subsequent execution.
+Callers obtain execution information and currently available outputs through the Core using the Run ID, including during execution, without accessing live Run objects. A Routine decides which Operations to run and how to use their outputs through its ordinary Java code. It can retain a Run ID to obtain its information in a subsequent execution.
 
 ```mermaid
 sequenceDiagram

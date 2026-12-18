@@ -124,7 +124,7 @@ public class Example extends ResumableOperation<String, String> {
 
 RoutineCompiler uses javac's syntax and type analysis in the original class context to find top-level checkpoint calls and resolve the retained variables' types, including inferred local types. This work occurs only when generating or recompiling a Routine. The analysis source exists only in memory and is not emitted as a class; only the final transformed source is compiled to disk. The original statements between checkpoints are preserved. Ordinary fall-through uses Java references; only a recovered Run uses values reconstructed from storage. There is no generated persistence metadata, continuation constructor, checkpoint state stored in Operation, or runtime class discovery for individual retained values. The initial execution input is recovered separately from the Run record.
 
-Once compiled, a Routine is an ordinary Operation class. The generated template supplies the imports, superclass, Core constructor, optional family interface and execution method signature. Compiled classes are discovered at the next Core startup.
+RoutineCompiler generates the subclass corresponding to the Routine authored by the owner. The generated template supplies the imports, superclass, Core constructor, optional family interface and execution method signature. Compiled classes are discovered at the next Core startup.
 
 ## Local logging and distribution documentation
 
