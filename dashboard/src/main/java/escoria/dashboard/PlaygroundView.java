@@ -15,6 +15,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.layout.BorderPane;
@@ -116,7 +117,10 @@ public class PlaygroundView extends BorderPane {
 
         details.setPadding(new Insets(8));
 
-        var split = new SplitPane(discovery, details);
+        var scroll = new ScrollPane(details);
+        scroll.setFitToWidth(true);
+
+        var split = new SplitPane(discovery, scroll);
         split.setDividerPositions(0.35);
 
         setPadding(new Insets(8));
@@ -162,10 +166,10 @@ public class PlaygroundView extends BorderPane {
             ? "" : operation.className());
 
         inputType.setText(operation == null
-            ? "" : operation.inputType());
+            ? "" : operation.inputType().name());
 
         outputType.setText(operation == null
-            ? "" : operation.outputType());
+            ? "" : operation.outputType().name());
 
         families.setText(operation == null
             ? "" : String.join(", ", operation.families()));
@@ -228,8 +232,8 @@ public class PlaygroundView extends BorderPane {
 
         try {
             value = input.getValue();
-        } catch (NumberFormatException failure) {
-            status.setText("Invalid numeric input.");
+        } catch (IllegalArgumentException failure) {
+            status.setText(failure.getMessage());
             return;
         }
 
@@ -259,8 +263,6 @@ public class PlaygroundView extends BorderPane {
         thread.setDaemon(true);
         thread.start();
     }
-
-    // TODO: Support structured inputs following PRQ-001.
 
     private void refreshResult() {
         if (runId == null || loadingResult) {

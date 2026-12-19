@@ -1,110 +1,304 @@
 package escoria.dashboard;
 
+import escoria.protocol.TypeDTO;
+
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.UUID;
+
+import javafx.geometry.Insets;
+import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 public class OperationInput extends VBox {
 
-    private final TextField text = new TextField();
-    private final CheckBox bool = new CheckBox();
-    private final Label message = new Label();
+    private TypeDTO type;
 
-    private String type;
+    private final TextField text = new TextField();
+    private final CheckBox checkbox = new CheckBox();
+    private final ComboBox<String> enumeration = new ComboBox<>();
+
+    private final List<OperationInput> children =
+        new ArrayList<>();
 
     public OperationInput() {
-        setSpacing(8);
+        setSpacing(6);
     }
 
-    public void show(String type) {
+    public void show(TypeDTO type) {
         this.type = type;
 
         getChildren().clear();
+        children.clear();
+
         text.clear();
-        bool.setSelected(false);
+        checkbox.setSelected(false);
+        enumeration.getItems().clear();
 
         if (type == null) {
             return;
         }
 
-        switch (type) {
-            case "java.lang.Void", "void" -> {
-                message.setText("No input required.");
-                getChildren().add(message);
-            }
+        if (type.fields() != null) {
+            showRecord();
+        } else if (type.elementType() != null) {
+            showCollection();
+        } else if (type.enumValues() != null) {
+            showEnumeration();
+        } else {
+            showScalar();
+        }
+    }
 
-            case "java.lang.Boolean", "boolean" ->
-                getChildren().add(bool);
+    private void showRecord() {
+        for (var field : type.fields()) {
+            var input = new OperationInput();
+            input.show(field.type());
 
-            case "java.lang.String",
-                 "java.lang.Byte", "byte",
-                 "java.lang.Short", "short",
-                 "java.lang.Integer", "int",
-                 "java.lang.Long", "long",
-                 "java.lang.Float", "float",
-                 "java.lang.Double", "double" ->
-                getChildren().add(text);
+            children.add(input);
+
+            var component = new VBox(
+                4,
+                new Label(field.name()),
+                input
+            );
+
+            component.setPadding(new Insets(0, 0, 0, 8));
+
+            getChildren().add(component);
+        }
+    }
+
+    private void showCollection() {
+        var elements = new VBox(6);
+
+        var add = new Button("Add element");
+
+        add.setOnAction(event -> {
+            var input = new OperationInput();
+            input.show(type.elementType());
+
+            var remove = new Button("Remove");
+            var row = new HBox(6, input, remove);
+
+            HBox.setHgrow(input, Priority.ALWAYS);
+
+            children.add(input);
+            elements.getChildren().add(row);
+
+            remove.setOnAction(action -> {
+                children.remove(input);
+                elements.getChildren().remove(row);
+            });
+        });
+
+        getChildren().addAll(elements, add);
+    }
+
+    private void showEnumeration() {
+        enumeration.getItems().setAll(type.enumValues());
+        enumeration.setPromptText("Select value");
+
+        getChildren().add(enumeration);
+    }
+
+    private void showScalar() {
+        switch (type.name()) {
+            case "void", "java.lang.Void" ->
+                getChildren().add(new Label("No input"));
+
+            case "boolean", "java.lang.Boolean" ->
+                getChildren().add(checkbox);
 
             default -> {
-                message.setText(
-                    "Input control not yet implemented for " + type
-                );
-                getChildren().add(message);
+                if (isSupported()) {
+                    text.setPromptText(type.name());
+                    getChildren().add(text);
+                } else {
+                    getChildren().add(new Label(
+                        "Unsupported input type: " + type.name()
+                    ));
+                }
             }
         }
     }
 
     public boolean isSupported() {
+        return isSupported(type);
+    }
+
+    private static boolean isSupported(TypeDTO type) {
         if (type == null) {
             return false;
         }
 
-        return switch (type) {
-            case "java.lang.Void", "void",
-                 "java.lang.Boolean", "boolean",
+        if (type.fields() != null) {
+            return type.fields().stream()
+                .allMatch(field -> isSupported(field.type()));
+        }
+
+        if (type.elementType() != null) {
+            return isSupported(type.elementType());
+        }
+
+        if (type.enumValues() != null) {
+            return true;
+        }
+
+        return switch (type.name()) {
+            case "void", "java.lang.Void",
+                 "boolean", "java.lang.Boolean",
+                 "byte", "java.lang.Byte",
+                 "short", "java.lang.Short",
+                 "int", "java.lang.Integer",
+                 "long", "java.lang.Long",
+                 "float", "java.lang.Float",
+                 "double", "java.lang.Double",
+                 "char", "java.lang.Character",
                  "java.lang.String",
-                 "java.lang.Byte", "byte",
-                 "java.lang.Short", "short",
-                 "java.lang.Integer", "int",
-                 "java.lang.Long", "long",
-                 "java.lang.Float", "float",
-                 "java.lang.Double", "double" -> true;
+                 "java.math.BigInteger",
+                 "java.math.BigDecimal",
+                 "java.nio.file.Path",
+                 "java.util.UUID" -> true;
 
             default -> false;
         };
     }
 
     public Object getValue() {
-        return switch (type) {
-            case "java.lang.Void", "void" -> null;
+        if (!isSupported()) {
+            throw new IllegalArgumentException(
+                "Unsupported input type."
+            );
+        }
 
-            case "java.lang.Boolean", "boolean" ->
-                bool.isSelected();
+        if (type.fields() != null) {
+            return getRecordValue();
+        }
 
-            case "java.lang.String" ->
-                text.getText();
+        if (type.elementType() != null) {
+            return getCollectionValue();
+        }
 
-            case "java.lang.Byte", "byte" ->
-                Byte.valueOf(text.getText());
+        if (type.enumValues() != null) {
+            var value = enumeration.getValue();
 
-            case "java.lang.Short", "short" ->
-                Short.valueOf(text.getText());
+            if (value == null) {
+                throw new IllegalArgumentException(
+                    "Select a value for " + type.name()
+                );
+            }
 
-            case "java.lang.Integer", "int" ->
-                Integer.valueOf(text.getText());
+            return value;
+        }
 
-            case "java.lang.Long", "long" ->
-                Long.valueOf(text.getText());
+        return getScalarValue();
+    }
 
-            case "java.lang.Float", "float" ->
-                Float.valueOf(text.getText());
+    private Object getRecordValue() {
+        var values = new LinkedHashMap<String, Object>();
 
-            case "java.lang.Double", "double" ->
-                Double.valueOf(text.getText());
+        for (int i = 0; i < children.size(); i++) {
+            var field = type.fields().get(i);
 
-            default ->
-                throw new IllegalStateException(type);
+            try {
+                values.put(
+                    field.name(),
+                    children.get(i).getValue()
+                );
+            } catch (IllegalArgumentException failure) {
+                throw new IllegalArgumentException(
+                    field.name() + ": " + failure.getMessage(),
+                    failure
+                );
+            }
+        }
+
+        return values;
+    }
+
+    private Object getCollectionValue() {
+        var values = new ArrayList<Object>();
+
+        for (int i = 0; i < children.size(); i++) {
+            try {
+                values.add(children.get(i).getValue());
+            } catch (IllegalArgumentException failure) {
+                throw new IllegalArgumentException(
+                    "Element " + (i + 1) + ": "
+                        + failure.getMessage(),
+                    failure
+                );
+            }
+        }
+
+        return values;
+    }
+
+    private Object getScalarValue() {
+        var value = text.getText();
+
+        return switch (type.name()) {
+            case "void", "java.lang.Void" -> null;
+
+            case "boolean", "java.lang.Boolean" ->
+                checkbox.isSelected();
+
+            case "java.lang.String" -> value;
+
+            case "byte", "java.lang.Byte" ->
+                Byte.valueOf(value);
+
+            case "short", "java.lang.Short" ->
+                Short.valueOf(value);
+
+            case "int", "java.lang.Integer" ->
+                Integer.valueOf(value);
+
+            case "long", "java.lang.Long" ->
+                Long.valueOf(value);
+
+            case "float", "java.lang.Float" ->
+                Float.valueOf(value);
+
+            case "double", "java.lang.Double" ->
+                Double.valueOf(value);
+
+            case "java.math.BigInteger" ->
+                new BigInteger(value);
+
+            case "java.math.BigDecimal" ->
+                new BigDecimal(value);
+
+            case "java.util.UUID" ->
+                UUID.fromString(value).toString();
+
+            case "java.nio.file.Path" ->
+                Path.of(value).toString();
+
+            case "char", "java.lang.Character" -> {
+                if (value.length() != 1) {
+                    throw new IllegalArgumentException(
+                        "Expected one character."
+                    );
+                }
+
+                yield value;
+            }
+
+            default -> throw new IllegalArgumentException(
+                "Unsupported input type: " + type.name()
+            );
         };
     }
 }
