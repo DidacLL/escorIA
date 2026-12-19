@@ -3,6 +3,7 @@ package escoria.dashboard;
 import escoria.protocol.CoreClient;
 import escoria.protocol.OperationDTO;
 
+import java.io.IOException;
 import java.util.UUID;
 
 import javafx.animation.KeyFrame;
@@ -35,6 +36,9 @@ public class HomeView extends BorderPane {
     private final Button run = new Button("Run");
     private final RunDetails result = new RunDetails();
     private final Button refreshResult = new Button("Refresh result");
+
+    private final Button operationDocumentation =
+        new Button("Operation documentation");
 
     private UUID runId;
     private boolean observing;
@@ -72,8 +76,18 @@ public class HomeView extends BorderPane {
         var refresh = new Button("Refresh");
         refresh.setOnAction(event -> refresh());
 
+        var documentation = new Button("Documentation");
+        documentation.setOnAction(event -> openDocumentation(null));
+        operationDocumentation.setDisable(true);
+        operationDocumentation.setOnAction(event -> {
+            var operation = operations.getSelectionModel().getSelectedItem();
+            if (operation != null) {
+                openDocumentation(operation.className());
+            }
+        });
+
         var discovery = new BorderPane();
-        discovery.setTop(refresh);
+        discovery.setTop(new HBox(8, refresh, documentation));
         discovery.setCenter(operations);
 
         run.setDisable(true);
@@ -89,6 +103,7 @@ public class HomeView extends BorderPane {
             new Label("Input type"), inputType,
             new Label("Output type"), outputType,
             new Label("Families"), families,
+            operationDocumentation,
             new Label("Input"), input,
             new HBox(8, run, refreshResult),
             new Label("Execution"), result
@@ -135,11 +150,25 @@ public class HomeView extends BorderPane {
         input.show(operation == null
             ? null : operation.inputType());
 
+        operationDocumentation.setDisable(operation == null);
         run.setDisable(!input.isSupported());
         runId = null;
         finished = false;
         refreshResult.setDisable(true);
         result.clear();
+    }
+
+    private void openDocumentation(String className) {
+        try {
+            if (className == null) {
+                Documentation.open();
+            } else {
+                Documentation.open(className);
+            }
+            status.setText("");
+        } catch (IOException | UnsupportedOperationException failure) {
+            status.setText(failure.getMessage());
+        }
     }
 
     private void refresh() {
