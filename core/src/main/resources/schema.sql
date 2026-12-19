@@ -4,6 +4,7 @@
 -- Flat Run history; finished_at IS NULL AND checkpoint IS NOT NULL identifies startup recovery candidates.
 CREATE TABLE IF NOT EXISTS runs (
     id TEXT PRIMARY KEY,
+    caller_id TEXT,
     operation_class TEXT NOT NULL,
     input TEXT,
     output TEXT,

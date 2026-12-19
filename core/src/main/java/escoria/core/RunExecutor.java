@@ -8,17 +8,25 @@ import java.util.concurrent.ConcurrentHashMap;
 import escoria.protocol.RunDTO;
 
 /**
- * Manages Run threads, the flat collection of currently active Runs, and startup recovery.
+ * Manages Run threads, the in-memory session Run map, caller attribution and startup recovery.
  *
- * <p>Each Run executes on its own ordinary platform thread under OS scheduling and is removed
- * from {@code activeRuns} as soon as computation ends (independently of pending SQLite writes).
- * Callers holding the returned {@link Run} keep direct in-memory access to its output until GC.
+ * <p>Each Run executes on its own ordinary platform thread under OS scheduling, with its UUID
+ * bound to {@link #CURRENT_RUN} (Java 25 {@link ScopedValue}) so nested {@code core.run(...)}
+ * calls automatically record the enclosing Run's UUID as {@code callerId} without touching
+ * {@link Operation} or {@link Core#run}'s public API.
+ *
+ * <p>Session Runs remain in {@code runs} after completion so same-session lookups and frontend
+ * queries read directly from memory without hitting SQLite or deserializing JSON.
  */
 class RunExecutor {
 
+    // Immutable, auto-scoped binding of the Run currently executing on a Run thread.
+    private static final ScopedValue<UUID> CURRENT_RUN = ScopedValue.newInstance();
+
     private final Core core;
 
-    private final Map<UUID, Run> activeRuns =
+    // TODO: Define a cleanup/eviction criterion for finished, persisted session Runs once real workloads inform memory use.
+    private final Map<UUID, Run> runs =
         new ConcurrentHashMap<>();
 
     RunExecutor(Core core) {
@@ -30,22 +38,38 @@ class RunExecutor {
         return run(constructOperation(type), input);
     }
 
-    /** Starts a new Run on an existing Operation instance. */
+    /** Starts a new Run on an existing Operation instance, attributing any enclosing Run as caller. */
     <I, O> Run run(Operation<I, O> operation, I input) {
-        return start(new Run(operation, input));
+        return start(new Run(operation, input, currentCaller()));
     }
 
     /** Untyped entry point used by {@link CoreEndpoints} after decoding JSON input to the concrete class. */
-    Run runRaw(Class<? extends Operation<?, ?>> type, Object input) {
-        return start(new Run(constructOperation(type), input));
+    Run runRaw(Class<? extends Operation<?, ?>> type, Object input, String callerId) {
+        String caller = callerId == null || callerId.isBlank() ? null : callerId;
+        return start(new Run(constructOperation(type), input, caller));
     }
 
-    /** Waits for active Runs, including Runs started by ongoing computation. */
+    private String currentCaller() {
+        return CURRENT_RUN.isBound() ? CURRENT_RUN.get().toString() : null;
+    }
+
+    /**
+     * Waits for all active Runs (including child Runs started while waiting) until their threads
+     * exit, ensuring every finishing Run has submitted {@code finishRun} before persistence closes.
+     */
     void awaitCompletion() {
         boolean interrupted = false;
 
-        while (!activeRuns.isEmpty()) {
-            for (Run run : activeRuns.values()) {
+        while (true) {
+            var running = runs.values().stream()
+                .filter(run -> run.getFinishedAt() == null || run.getThread().isAlive())
+                .toList();
+
+            if (running.isEmpty()) {
+                break;
+            }
+
+            for (Run run : running) {
                 while (true) {
                     try {
                         run.getThread().join();
@@ -65,20 +89,17 @@ class RunExecutor {
     private Run start(Run run) {
         UUID id = run.getId();
 
-        run.thread = new Thread(() -> {
-            try {
-                run.execute();
-            } finally {
-                activeRuns.remove(id);
-            }
-        });
+        run.thread = new Thread(
+            () -> ScopedValue.where(CURRENT_RUN, id).run(run::execute),
+            "run-" + id
+        );
 
-        activeRuns.put(id, run);
+        runs.put(id, run);
 
         try {
             run.thread.start();
         } catch (RuntimeException | Error failure) {
-            activeRuns.remove(id);
+            runs.remove(id);
             throw failure;
         }
 
@@ -97,8 +118,8 @@ class RunExecutor {
     }
 
     /**
-     * Reconstructs and restarts an interrupted {@link ResumableOperation} under its original UUID.
-     * Only invoked at Core startup for database rows that have a recorded checkpoint.
+     * Reconstructs and restarts an interrupted {@link ResumableOperation} under its original UUID
+     * and caller identity. Only invoked at Core startup for rows that have a recorded checkpoint.
      */
     void resume(RunDTO saved) {
         var info = core.getOperations().get(saved.operationClass());
@@ -122,14 +143,26 @@ class RunExecutor {
             .map(value -> (Object) database.restoreValue(value, info.outputType()))
             .toList();
 
-        start(new Run(saved.id(), operation, input, saved.startedAt(), outputs, checkpoint));
+        start(new Run(
+            saved.id(), saved.callerId(), operation, input,
+            saved.startedAt(), outputs, checkpoint
+        ));
     }
 
+    /** Returns Runs whose computation has not finished yet. */
     List<Run> getActiveRuns() {
-        return List.copyOf(activeRuns.values());
+        return runs.values().stream()
+            .filter(run -> run.getFinishedAt() == null)
+            .toList();
     }
 
+    /** Returns all Runs retained in memory for the current session. */
+    List<Run> getRuns() {
+        return List.copyOf(runs.values());
+    }
+
+    /** Returns the in-memory session Run for {@code id}, or {@code null} if from an earlier session. */
     Run getRun(UUID id) {
-        return activeRuns.get(id);
+        return runs.get(id);
     }
 }

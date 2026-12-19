@@ -160,6 +160,7 @@ public class Database {
 
     CompletableFuture<Void> recordRun(Run run) {
         var id = run.getId();
+        var callerId = run.getCallerId();
         var className = run.getOperation().getClass().getName();
         var input = run.getInput();
         var startedAt = run.getStartedAt();
@@ -169,10 +170,11 @@ public class Database {
 
             jdbi.useHandle(handle -> handle.createUpdate("""
                 INSERT INTO runs (
-                    id, operation_class, input, started_at
-                ) VALUES (:id, :className, :input, :startedAt)
+                    id, caller_id, operation_class, input, started_at
+                ) VALUES (:id, :callerId, :className, :input, :startedAt)
                 """)
                 .bind("id", id.toString())
+                .bind("callerId", callerId)
                 .bind("className", className)
                 .bind("input", json)
                 .bind("startedAt", startedAt.toString())

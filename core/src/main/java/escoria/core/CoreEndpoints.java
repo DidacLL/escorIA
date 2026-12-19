@@ -1,8 +1,8 @@
 package escoria.core;
 
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 import escoria.protocol.FamilyDTO;
@@ -13,6 +13,7 @@ import escoria.protocol.RoutineSource;
 import escoria.protocol.RunDTO;
 import escoria.protocol.RunRequest;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -51,7 +52,7 @@ public class CoreEndpoints {
 
                 case "getActiveRuns" -> getActiveRuns();
 
-                case "getRuns" -> core.getDatabase().getRuns();
+                case "getRuns" -> getRuns();
 
                 case "getOperations" -> getOperations();
 
@@ -124,18 +125,63 @@ public class CoreEndpoints {
             .toList();
     }
 
-    /** Reads recorded Run state from SQLite; transparency uses persisted records and logs, no live-DTO layer. */
+    /** Returns the session Run from memory when present, falling back to SQLite for earlier sessions. */
     private RunDTO getRun(UUID id) {
-        return core.getDatabase().getRun(id);
+        var run = core.getRunExecutor().getRun(id);
+        return run != null
+            ? toDTO(run)
+            : core.getDatabase().getRun(id);
     }
 
-    /** Returns recorded snapshots for Runs currently tracked as active in {@link RunExecutor}. */
+    /** Builds DTOs directly from currently active in-memory Runs. */
     private List<RunDTO> getActiveRuns() {
         return core.getRunExecutor().getActiveRuns().stream()
-            .map(Run::getId)
-            .map(core.getDatabase()::getRun)
-            .filter(Objects::nonNull)
+            .map(this::toDTO)
+            .sorted(Comparator.comparing(
+                RunDTO::startedAt,
+                Comparator.nullsLast(Comparator.reverseOrder())
+            ))
             .toList();
+    }
+
+    /** Merges historical SQLite Runs with fresher in-memory session Runs, newest first. */
+    private List<RunDTO> getRuns() {
+        var byId = new LinkedHashMap<UUID, RunDTO>();
+
+        for (var recorded : core.getDatabase().getRuns()) {
+            byId.put(recorded.id(), recorded);
+        }
+        for (var sessionRun : core.getRunExecutor().getRuns()) {
+            byId.put(sessionRun.getId(), toDTO(sessionRun));
+        }
+
+        return byId.values().stream()
+            .sorted(Comparator.comparing(
+                RunDTO::startedAt,
+                Comparator.nullsLast(Comparator.reverseOrder())
+            ))
+            .toList();
+    }
+
+    /** Converts an in-memory Run to its wire DTO on the socket thread (never on the Run thread). */
+    private RunDTO toDTO(Run run) {
+        var failure = run.getException();
+        var checkpoint = run.getCheckpoint();
+
+        return new RunDTO(
+            run.getId(),
+            run.getCallerId(),
+            run.getOperation().getClass().getName(),
+            mapper.valueToTree(run.getInput()),
+            run.getIntermediateOutputs().stream()
+                .map(value -> mapper.<JsonNode>valueToTree(value))
+                .toList(),
+            failure == null ? mapper.valueToTree(run.getOutput()) : null,
+            run.getStartedAt(),
+            run.getFinishedAt(),
+            failure == null ? null : failure.toString(),
+            checkpoint == null ? null : mapper.valueToTree(checkpoint)
+        );
     }
 
     /** Decodes JSON input into the discovered concrete {@code inputType} and starts the Operation. */
@@ -151,6 +197,10 @@ public class CoreEndpoints {
             ? null
             : mapper.treeToValue(request.input(), info.inputType());
 
-        return core.getRunExecutor().runRaw(info.type(), input).getId();
+        return core.getRunExecutor().runRaw(
+            info.type(),
+            input,
+            request.callerId()
+        ).getId();
     }
 }

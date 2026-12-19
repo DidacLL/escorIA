@@ -5,6 +5,7 @@ Record concrete deferred engineering improvements. Keep unfinished application f
 ## Execution
 
 - **Bounded waiting on `Run.await()`.** `Run.await()` currently joins the Run thread unconditionally, with no timeout or alternative waiting method. Keep it simple until real Operations or Routines require bounded waiting; treat timeout/cancellation support as an expansion point for future passes.
+- **Session Run memory cleanup.** `RunExecutor` currently retains all session `Run` objects in `Map<UUID, Run> runs` so finished Runs remain reusable in memory without SQLite/JSON overhead. Once real Stage 1 Part 2 workloads exist, determine a suitable cleanup criterion (e.g. age, memory budget, or count) for completed, persisted Runs.
 
 ## Routine compilation and continuation
 
