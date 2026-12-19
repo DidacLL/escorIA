@@ -13,6 +13,7 @@ import escoria.protocol.OperationDTO;
 import escoria.protocol.RoutineSource;
 import escoria.protocol.TypeDTO;
 import javafx.geometry.Insets;
+import javafx.geometry.Orientation;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -22,14 +23,20 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 public class RoutineEditor extends BorderPane {
@@ -52,6 +59,9 @@ public class RoutineEditor extends BorderPane {
     private final TextArea body = new TextArea();
     private final TextArea contract = new TextArea();
     private final TextArea diagnostics = new TextArea();
+    private final TabPane bottomTabs = new TabPane();
+    private final Tab diagnosticsTab;
+    private final Tab contractTab;
     private static final RoutineSource EMPTY = new RoutineSource(
         "", null, "", "", false, List.of(), ""
     );
@@ -109,40 +119,63 @@ public class RoutineEditor extends BorderPane {
         );
 
         var clearFamily = new Button("Clear");
+        clearFamily.setMinWidth(Region.USE_PREF_SIZE);
         clearFamily.setOnAction(event -> family.setValue(null));
+
+        family.setMaxWidth(Double.MAX_VALUE);
+        family.setMinWidth(0);
+        HBox.setHgrow(family, Priority.ALWAYS);
 
         operationPicker.setPromptText("Select Operation to import");
         operationPicker.setMaxWidth(Double.MAX_VALUE);
+        operationPicker.setMinWidth(0);
         operationPicker.setCellFactory(view -> operationCell());
         operationPicker.setButtonCell(operationCell());
         HBox.setHgrow(operationPicker, Priority.ALWAYS);
 
         var addOperation = new Button("Add import");
+        addOperation.setMinWidth(Region.USE_PREF_SIZE);
         addOperation.setOnAction(event -> addSelectedOperationImport());
 
         var clearOperation = new Button("Clear");
+        clearOperation.setMinWidth(Region.USE_PREF_SIZE);
         clearOperation.setOnAction(event -> operationPicker.setValue(null));
 
         var openOperationDocs = new Button("Docs");
+        openOperationDocs.setMinWidth(Region.USE_PREF_SIZE);
         openOperationDocs.setOnAction(event -> openDocumentation());
 
         contract.setEditable(false);
-        contract.setPrefRowCount(9);
+        contract.setMinHeight(0);
         family.valueProperty().addListener((o, previous, selected) -> updateContract());
         operationPicker.valueProperty().addListener((o, previous, selected) -> updateContract());
         inputType.textProperty().addListener((o, previous, value) -> updateContract());
         outputType.textProperty().addListener((o, previous, value) -> updateContract());
         resumable.selectedProperty().addListener((o, previous, value) -> updateContract());
 
-        imports.setPrefRowCount(3);
+        imports.setPrefRowCount(2);
+        imports.setMinHeight(Region.USE_PREF_SIZE);
         imports.setPromptText("One fully qualified Java class per line");
 
+        body.setMinHeight(0);
+        body.setPrefRowCount(10);
+
         diagnostics.setEditable(false);
-        diagnostics.setPrefRowCount(6);
+        diagnostics.setMinHeight(0);
+
+        var labelColumn = new ColumnConstraints();
+        labelColumn.setMinWidth(Region.USE_PREF_SIZE);
+        var valueColumn = new ColumnConstraints();
+        valueColumn.setHgrow(Priority.ALWAYS);
+        valueColumn.setMinWidth(0);
+
+        var operationActions = new FlowPane(6, 4, addOperation, clearOperation, openOperationDocs);
 
         var fields = new GridPane();
+        fields.getColumnConstraints().addAll(labelColumn, valueColumn);
         fields.setHgap(8);
-        fields.setVgap(8);
+        fields.setVgap(6);
+        fields.setPadding(new Insets(4));
         fields.addRow(0, new Label("Class name"), className);
         fields.addRow(1, new Label("Family"),
             new HBox(8, family, clearFamily));
@@ -151,37 +184,56 @@ public class RoutineEditor extends BorderPane {
         fields.addRow(4, new Label("Resumable"), resumable);
         fields.addRow(5, new Label("Imports"),
             new VBox(6,
-                new HBox(8, operationPicker, addOperation, clearOperation, openOperationDocs),
+                operationPicker,
+                operationActions,
                 imports
             ));
-        GridPane.setHgrow(className, Priority.ALWAYS);
-        GridPane.setHgrow(inputType, Priority.ALWAYS);
-        GridPane.setHgrow(outputType, Priority.ALWAYS);
+
+        var fieldsScroll = new ScrollPane(fields);
+        fieldsScroll.setFitToWidth(true);
+        fieldsScroll.setMinHeight(0);
 
         var create = new Button("New");
+        create.setMinWidth(Region.USE_PREF_SIZE);
         create.setOnAction(event -> beforeLeaving(() -> presentSource(null)));
 
         var refresh = new Button("Refresh");
+        refresh.setMinWidth(Region.USE_PREF_SIZE);
         refresh.setOnAction(event -> refresh());
 
         var save = new Button("Save");
+        save.setMinWidth(Region.USE_PREF_SIZE);
         save.setOnAction(event -> save());
 
         var compile = new Button("Compile");
+        compile.setMinWidth(Region.USE_PREF_SIZE);
         compile.setOnAction(event -> compile());
 
-        var list = new VBox(8, new HBox(8, create, refresh), routines);
+        editState.setWrapText(true);
+
+        var listToolbar = new FlowPane(6, 4, create, refresh);
+        var list = new VBox(8, listToolbar, routines);
+        list.setMinWidth(0);
         VBox.setVgrow(routines, Priority.ALWAYS);
 
-        var editor = new VBox(8,
-            fields, new Label("Java body"), body,
-            new Label("Callable reference"), contract,
-            new HBox(8, save, compile, editState),
-            new Label("Compiler diagnostics"), diagnostics
-        );
+        var actionsBar = new FlowPane(8, 4, save, compile, editState);
+        var bodyPane = new VBox(6, new Label("Java body"), body, actionsBar);
+        bodyPane.setMinHeight(0);
+        bodyPane.setPadding(new Insets(4));
         VBox.setVgrow(body, Priority.ALWAYS);
 
-        var split = new SplitPane(list, editor);
+        diagnosticsTab = new Tab("Diagnostics", diagnostics);
+        contractTab = new Tab("Callable reference", contract);
+        bottomTabs.getTabs().addAll(diagnosticsTab, contractTab);
+        bottomTabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        bottomTabs.setMinHeight(0);
+
+        var editorSplit = new SplitPane(fieldsScroll, bodyPane, bottomTabs);
+        editorSplit.setOrientation(Orientation.VERTICAL);
+        editorSplit.setDividerPositions(0.32, 0.74);
+        editorSplit.setMinWidth(0);
+
+        var split = new SplitPane(list, editorSplit);
         split.setDividerPositions(0.25);
         setPadding(new Insets(8));
         setCenter(split);
@@ -555,6 +607,7 @@ public class RoutineEditor extends BorderPane {
                 ? "Compiled. Available at the next Core start."
                 : "Compilation failed. Source saved.";
             diagnostics.setText(status + (messages.isEmpty() ? "" : "\n\n" + messages));
+            bottomTabs.getSelectionModel().select(diagnosticsTab);
             if (!result.successful()) {
                 // A Core diagnostic starts with the editable location when one exists.
                 var matcher = java.util.regex.Pattern.compile(

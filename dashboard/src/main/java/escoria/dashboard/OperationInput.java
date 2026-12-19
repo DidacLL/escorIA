@@ -10,6 +10,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import javafx.geometry.Insets;
@@ -29,6 +30,7 @@ public class OperationInput extends VBox {
     private TextField text;
     private CheckBox checkbox;
     private ComboBox<String> enumeration;
+    private VBox collectionElements;
 
     private final List<OperationInput> children =
         new ArrayList<>();
@@ -46,6 +48,7 @@ public class OperationInput extends VBox {
         text = null;
         checkbox = null;
         enumeration = null;
+        collectionElements = null;
 
         if (type == null) {
             return;
@@ -82,29 +85,31 @@ public class OperationInput extends VBox {
     }
 
     private void showCollection() {
-        var elements = new VBox(6);
+        collectionElements = new VBox(6);
 
         var add = new Button("Add element");
+        add.setOnAction(event -> addCollectionElement());
 
-        add.setOnAction(event -> {
-            var input = new OperationInput();
-            input.show(type.elementType());
+        getChildren().addAll(collectionElements, add);
+    }
 
-            var remove = new Button("Remove");
-            var row = new HBox(6, input, remove);
+    private OperationInput addCollectionElement() {
+        var input = new OperationInput();
+        input.show(type.elementType());
 
-            HBox.setHgrow(input, Priority.ALWAYS);
+        var remove = new Button("Remove");
+        var row = new HBox(6, input, remove);
 
-            children.add(input);
-            elements.getChildren().add(row);
+        HBox.setHgrow(input, Priority.ALWAYS);
 
-            remove.setOnAction(action -> {
-                children.remove(input);
-                elements.getChildren().remove(row);
-            });
+        children.add(input);
+        collectionElements.getChildren().add(row);
+
+        remove.setOnAction(action -> {
+            children.remove(input);
+            collectionElements.getChildren().remove(row);
         });
-
-        getChildren().addAll(elements, add);
+        return input;
     }
 
     private void showEnumeration() {
@@ -136,6 +141,74 @@ public class OperationInput extends VBox {
                     ));
                 }
             }
+        }
+    }
+
+    /** Captures the current raw form state so compatible Operations can reuse it. */
+    public Object captureDraft() {
+        if (type == null) {
+            return null;
+        }
+        if (type.fields() != null) {
+            var values = new LinkedHashMap<String, Object>();
+            for (int i = 0; i < children.size() && i < type.fields().size(); i++) {
+                values.put(type.fields().get(i).name(), children.get(i).captureDraft());
+            }
+            return values;
+        }
+        if (type.elementType() != null) {
+            var values = new ArrayList<Object>(children.size());
+            for (var child : children) {
+                values.add(child.captureDraft());
+            }
+            return values;
+        }
+        if (type.enumValues() != null) {
+            return enumeration == null ? null : enumeration.getValue();
+        }
+        if (checkbox != null) {
+            return checkbox.isSelected();
+        }
+        if (text != null) {
+            return text.getText();
+        }
+        return null;
+    }
+
+    /** Restores a previously captured form state when compatible with the current type. */
+    public void restoreDraft(Object draft) {
+        if (type == null || draft == null) {
+            return;
+        }
+        if (type.fields() != null && draft instanceof Map<?, ?> values) {
+            for (int i = 0; i < children.size() && i < type.fields().size(); i++) {
+                var field = type.fields().get(i);
+                if (values.containsKey(field.name())) {
+                    children.get(i).restoreDraft(values.get(field.name()));
+                }
+            }
+            return;
+        }
+        if (type.elementType() != null && collectionElements != null && draft instanceof List<?> values) {
+            children.clear();
+            collectionElements.getChildren().clear();
+            for (var element : values) {
+                addCollectionElement().restoreDraft(element);
+            }
+            return;
+        }
+        if (type.enumValues() != null && enumeration != null && draft instanceof String value) {
+            if (enumeration.getItems().contains(value)) {
+                enumeration.setValue(value);
+            }
+            return;
+        }
+        if (checkbox != null && draft instanceof Boolean value) {
+            checkbox.setSelected(value);
+            return;
+        }
+        if (text != null && draft instanceof String value) {
+            text.setText(value);
         }
     }
 

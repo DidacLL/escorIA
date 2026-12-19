@@ -17,9 +17,13 @@ import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 
 public class LogView extends BorderPane {
 
@@ -39,19 +43,48 @@ public class LogView extends BorderPane {
 
     public LogView() {
         content.setEditable(false);
+        content.setMinHeight(0);
         follow.setSelected(true);
+        follow.setMinWidth(Region.USE_PREF_SIZE);
 
+        files.setCellFactory(view -> logFileCell());
+        files.setButtonCell(logFileCell());
+        files.setMaxWidth(Double.MAX_VALUE);
+        files.setMinWidth(0);
+        HBox.setHgrow(files, Priority.ALWAYS);
         files.setOnAction(event -> readLog());
 
         var refresh = new Button("Refresh");
+        refresh.setMinWidth(Region.USE_PREF_SIZE);
         refresh.setOnAction(event -> refresh());
 
+        var toolbar = new HBox(8, files, refresh, follow);
+        toolbar.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        toolbar.setPadding(new Insets(0, 0, 6, 0));
+
+        setMinHeight(0);
         setPadding(new Insets(8));
-        setTop(new HBox(8, files, refresh, follow));
+        setTop(toolbar);
         setCenter(content);
         setBottom(status);
 
         timer.setCycleCount(Timeline.INDEFINITE);
+    }
+
+    private ListCell<Path> logFileCell() {
+        return new ListCell<>() {
+            @Override
+            protected void updateItem(Path path, boolean empty) {
+                super.updateItem(path, empty);
+                if (empty || path == null) {
+                    setText(null);
+                    setTooltip(null);
+                } else {
+                    setText(path.getFileName().toString());
+                    setTooltip(new Tooltip(path.toString()));
+                }
+            }
+        };
     }
 
     public void setObserving(boolean observing) {

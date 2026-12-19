@@ -18,8 +18,9 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
@@ -102,6 +103,11 @@ public class HomeView extends BorderPane {
             new Label("No recent session activity.")
         );
 
+        coreStatus.setWrapText(true);
+        startCore.setMinWidth(Region.USE_PREF_SIZE);
+        restartCore.setMinWidth(Region.USE_PREF_SIZE);
+        stopCore.setMinWidth(Region.USE_PREF_SIZE);
+
         startCore.setDisable(true);
         startCore.setOnAction(event -> launchCore());
 
@@ -111,11 +117,16 @@ public class HomeView extends BorderPane {
         stopCore.setDisable(true);
         stopCore.setOnAction(event -> stopCore(false));
 
-        var statusRow = new HBox(8, coreStatus, startCore, restartCore, stopCore);
+        var statusRow = new FlowPane(8, 6, coreStatus, startCore, restartCore, stopCore);
         statusRow.setAlignment(Pos.CENTER_LEFT);
 
-        var shortcuts = new HBox(
-            8, activity, configuration, playground, documentation
+        activity.setMinWidth(Region.USE_PREF_SIZE);
+        configuration.setMinWidth(Region.USE_PREF_SIZE);
+        playground.setMinWidth(Region.USE_PREF_SIZE);
+        documentation.setMinWidth(Region.USE_PREF_SIZE);
+
+        var shortcuts = new FlowPane(
+            8, 6, activity, configuration, playground, documentation
         );
 
         var overview = new VBox(
@@ -223,6 +234,7 @@ public class HomeView extends BorderPane {
         stopCore.setDisable(true);
         coreStatus.setText(relaunch ? "Core: Restarting..." : "Core: Stopping...");
 
+        var stopAttempted = new java.util.concurrent.atomic.AtomicBoolean();
         var task = new javafx.concurrent.Task<Void>() {
             @Override
             protected Void call() throws Exception {
@@ -230,6 +242,7 @@ public class HomeView extends BorderPane {
                 long pid;
                 try {
                     client.connect();
+                    stopAttempted.set(true);
                     pid = client.stopCore();
                 } finally {
                     client.disconnect();
@@ -261,10 +274,16 @@ public class HomeView extends BorderPane {
         task.setOnFailed(event -> {
             CoreRequest.close();
             transitioning = false;
-            shutdownUnconfirmed = true;
-            coreStatus.setText("Core: Shutdown not confirmed (" + task.getException().getMessage() + ")");
-            // A failed request is not permission to start a replacement.
-            startCore.setDisable(true);
+            if (stopAttempted.get()) {
+                shutdownUnconfirmed = true;
+                coreStatus.setText("Core: Shutdown not confirmed (" + task.getException().getMessage() + ")");
+                // A failed request after sending stop is not permission to start a replacement.
+                startCore.setDisable(true);
+            } else {
+                shutdownUnconfirmed = false;
+                coreStatus.setText("Core: Not reachable");
+                startCore.setDisable(false);
+            }
             refresh();
         });
 

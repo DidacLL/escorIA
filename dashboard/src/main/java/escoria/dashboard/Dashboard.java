@@ -16,11 +16,8 @@ public class Dashboard extends Application {
     @Override
     public void start(Stage stage) {
 
-        var activity = new ActivityView();
         var configuration = new ConfigurationView();
         var playground = new PlaygroundView();
-
-        var activityTab = new Tab("Activity", activity);
 
         var configurationTab = new Tab(
             "Configuration", configuration
@@ -31,6 +28,12 @@ public class Dashboard extends Application {
         );
 
         var navigation = new TabPane();
+
+        var activity = new ActivityView(runId -> {
+            navigation.getSelectionModel().select(playgroundTab);
+            playground.compareRun(runId);
+        });
+        var activityTab = new Tab("Activity", activity);
 
         var home = new HomeView(
             () -> navigation.getSelectionModel().select(activityTab),

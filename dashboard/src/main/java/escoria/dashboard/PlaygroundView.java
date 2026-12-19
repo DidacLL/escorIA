@@ -2,9 +2,12 @@ package escoria.dashboard;
 
 import escoria.protocol.CoreClient;
 import escoria.protocol.OperationDTO;
+import escoria.protocol.TypeDTO;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 import javafx.animation.KeyFrame;
@@ -25,7 +28,10 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 /**
@@ -50,13 +56,20 @@ public class PlaygroundView extends BorderPane {
     private final Label status = new Label();
     private final OperationInput input = new OperationInput();
     private final Button run = new Button("Run");
+    private final Button clearInput = new Button("Clear input");
     private final RunDetails result = new RunDetails();
     private final Button refreshResult = new Button("Refresh result");
+    private final Button compareResult = new Button("Compare");
 
     private final Button operationDocumentation =
         new Button("Operation documentation");
 
     private final RunComparison comparison = new RunComparison();
+    private final TabPane workspace;
+    private final Tab comparisonTab;
+
+    private final Map<TypeDTO, Object> savedInputs = new HashMap<>();
+    private OperationDTO activeOperation;
 
     private UUID runId;
     private boolean loaded;
@@ -78,6 +91,8 @@ public class PlaygroundView extends BorderPane {
 
         familyFilter.setPromptText("All families");
         familyFilter.setMaxWidth(Double.MAX_VALUE);
+        familyFilter.setMinWidth(0);
+        HBox.setHgrow(familyFilter, Priority.ALWAYS);
         familyFilter.setCellFactory(view -> familyCell());
         familyFilter.setButtonCell(familyCell());
         familyFilter.valueProperty().addListener(
@@ -90,6 +105,7 @@ public class PlaygroundView extends BorderPane {
         );
 
         var clearFamily = new Button("All");
+        clearFamily.setMinWidth(Region.USE_PREF_SIZE);
         clearFamily.setOnAction(event -> familyFilter.setValue(null));
 
         operations.setCellFactory(view -> new ListCell<>() {
@@ -113,10 +129,13 @@ public class PlaygroundView extends BorderPane {
                 showOperation(selected));
 
         var refresh = new Button("Refresh");
+        refresh.setMinWidth(Region.USE_PREF_SIZE);
         refresh.setOnAction(event -> refresh());
 
         var documentation = new Button("Documentation");
+        documentation.setMinWidth(Region.USE_PREF_SIZE);
         documentation.setOnAction(event -> openDocumentation(null));
+        operationDocumentation.setMinWidth(Region.USE_PREF_SIZE);
         operationDocumentation.setDisable(true);
         operationDocumentation.setOnAction(event -> {
             var operation = operations.getSelectionModel().getSelectedItem();
@@ -126,21 +145,48 @@ public class PlaygroundView extends BorderPane {
         });
 
         var discovery = new BorderPane();
+        discovery.setMinWidth(0);
+        discovery.setMinHeight(0);
         discovery.setTop(new VBox(
             8,
-            new HBox(8, refresh, documentation),
+            new FlowPane(8, 4, refresh, documentation),
             new HBox(8, familyFilter, clearFamily),
             search
         ));
         discovery.setCenter(operations);
 
+        run.setMinWidth(Region.USE_PREF_SIZE);
         run.setDisable(true);
         run.setOnAction(event -> execute());
 
-        result.setPrefHeight(320);
+        clearInput.setMinWidth(Region.USE_PREF_SIZE);
+        clearInput.setDisable(true);
+        clearInput.setOnAction(event -> {
+            if (activeOperation != null) {
+                savedInputs.remove(activeOperation.inputType());
+                input.show(activeOperation.inputType());
+            }
+        });
 
+        result.setPrefHeight(260);
+        result.setMinHeight(140);
+
+        refreshResult.setMinWidth(Region.USE_PREF_SIZE);
         refreshResult.setDisable(true);
         refreshResult.setOnAction(event -> refreshResult());
+
+        compareResult.setMinWidth(Region.USE_PREF_SIZE);
+        compareResult.setDisable(true);
+        compareResult.setOnAction(event -> {
+            if (runId != null) {
+                compareRun(runId);
+            }
+        });
+
+        className.setWrapText(true);
+        inputType.setWrapText(true);
+        outputType.setWrapText(true);
+        families.setWrapText(true);
 
         var details = new VBox(8,
             new Label("Operation"), className,
@@ -149,7 +195,7 @@ public class PlaygroundView extends BorderPane {
             new Label("Families"), families,
             operationDocumentation,
             new Label("Input"), input,
-            new HBox(8, run, refreshResult),
+            new FlowPane(8, 6, run, clearInput, refreshResult, compareResult),
             new Label("Execution"), result
         );
 
@@ -157,15 +203,17 @@ public class PlaygroundView extends BorderPane {
 
         var scroll = new ScrollPane(details);
         scroll.setFitToWidth(true);
+        scroll.setMinWidth(0);
+        scroll.setMinHeight(0);
 
         var split = new SplitPane(discovery, scroll);
         split.setDividerPositions(0.35);
 
         setPadding(new Insets(8));
         var executionTab = new Tab("Execution", split);
-        var comparisonTab = new Tab("Comparison", comparison);
+        comparisonTab = new Tab("Comparison", comparison);
 
-        var workspace = new TabPane(
+        workspace = new TabPane(
             executionTab,
             comparisonTab
         );
@@ -184,6 +232,15 @@ public class PlaygroundView extends BorderPane {
         setBottom(status);
 
         resultTimer.setCycleCount(Timeline.INDEFINITE);
+    }
+
+    /** Switches to the Comparison tab and brings the given Run into view. */
+    public void compareRun(UUID id) {
+        if (id == null) {
+            return;
+        }
+        workspace.getSelectionModel().select(comparisonTab);
+        comparison.openRun(id);
     }
 
     public void setObserving(boolean observing) {
@@ -211,6 +268,11 @@ public class PlaygroundView extends BorderPane {
     }
 
     private void showOperation(OperationDTO operation) {
+        if (activeOperation != null && input.isSupported()) {
+            savedInputs.put(activeOperation.inputType(), input.captureDraft());
+        }
+        activeOperation = operation;
+
         className.setText(operation == null
             ? "" : ClassNames.display(operation.className()));
         className.setTooltip(operation == null ? null
@@ -234,12 +296,17 @@ public class PlaygroundView extends BorderPane {
 
         input.show(operation == null
             ? null : operation.inputType());
+        if (operation != null && savedInputs.containsKey(operation.inputType())) {
+            input.restoreDraft(savedInputs.get(operation.inputType()));
+        }
 
         operationDocumentation.setDisable(operation == null);
         run.setDisable(!input.isSupported());
+        clearInput.setDisable(operation == null || !input.isSupported());
         runId = null;
         finished = false;
         refreshResult.setDisable(true);
+        compareResult.setDisable(true);
         result.clear();
     }
 
@@ -323,6 +390,7 @@ public class PlaygroundView extends BorderPane {
             status.setText(failure.getMessage());
             return;
         }
+        savedInputs.put(operation.inputType(), input.captureDraft());
 
         var task = CoreRequest.create(client ->
             client.run(operation.className(), value, "dashboard")
@@ -336,6 +404,7 @@ public class PlaygroundView extends BorderPane {
             finished = false;
 
             refreshResult.setDisable(false);
+            compareResult.setDisable(false);
             setDisable(false);
 
             refreshResult();

@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -22,7 +23,8 @@ import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.Region;
 import javafx.util.Duration;
 
 /** Continuous Run inspection alongside the Core log console. */
@@ -35,6 +37,8 @@ public class ActivityView extends BorderPane {
     private final RunDetails details = new RunDetails();
     private final Label status = new Label();
     private final ComboBox<String> runSelection = new ComboBox<>();
+    private final Button compare = new Button("Compare");
+    private final Consumer<UUID> openInComparison;
 
     private boolean loadingRuns;
     private boolean loadingDetails;
@@ -46,7 +50,8 @@ public class ActivityView extends BorderPane {
         new KeyFrame(Duration.millis(250), event -> refresh())
     );
 
-    public ActivityView() {
+    public ActivityView(Consumer<UUID> openInComparison) {
+        this.openInComparison = openInComparison;
         root.setExpanded(true);
         runs.setShowRoot(false);
         runs.setCellFactory(view -> new TreeCell<>() {
@@ -70,6 +75,7 @@ public class ActivityView extends BorderPane {
         runs.getSelectionModel().selectedItemProperty()
             .addListener((observable, previous, selected) -> {
                 inspected = null;
+                compare.setDisable(selected == null);
                 details.clear();
                 refreshDetails();
             });
@@ -79,14 +85,33 @@ public class ActivityView extends BorderPane {
         runSelection.setOnAction(event -> requestReload());
 
         var refresh = new Button("Refresh");
+        refresh.setMinWidth(Region.USE_PREF_SIZE);
         refresh.setOnAction(event -> requestReload());
 
+        compare.setMinWidth(Region.USE_PREF_SIZE);
+        compare.setDisable(true);
+        compare.setOnAction(event -> {
+            var selected = runs.getSelectionModel().getSelectedItem();
+            if (selected != null && openInComparison != null) {
+                openInComparison.accept(selected.getValue().id());
+            }
+        });
+
+        var toolbar = new FlowPane(8, 4, runSelection, refresh, compare);
+        toolbar.setPadding(new Insets(0, 0, 6, 0));
+
         var history = new BorderPane();
-        history.setTop(new HBox(8, runSelection, refresh));
+        history.setMinWidth(0);
+        history.setMinHeight(0);
+        history.setTop(toolbar);
         history.setCenter(runs);
+
+        details.setMinWidth(0);
+        details.setMinHeight(0);
 
         var split = new SplitPane(history, details);
         split.setDividerPositions(0.35);
+        split.setMinHeight(0);
         var activity = new SplitPane(split, logs);
         activity.setOrientation(Orientation.VERTICAL);
         activity.setDividerPositions(0.6);

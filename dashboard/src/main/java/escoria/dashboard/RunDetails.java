@@ -7,24 +7,35 @@ import java.util.ArrayList;
 import java.util.List;
 
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
 import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import tools.jackson.databind.JsonNode;
 
 public class RunDetails extends ScrollPane {
 
-    private final Label id = new Label();
+    private final TextField id = new TextField();
     private final Label caller = new Label();
     private final Label operation = new Label();
+    private final Button copyOperation = new Button("Copy");
     private final Label started = new Label();
     private final Label finished = new Label();
     private final Label duration = new Label();
+    private String operationClassName;
 
     private final Label message = new Label();
 
@@ -43,14 +54,43 @@ public class RunDetails extends ScrollPane {
     private final VBox content;
 
     public RunDetails() {
-        var metadata = new GridPane();
+        var labelColumn = new ColumnConstraints();
+        labelColumn.setMinWidth(Region.USE_PREF_SIZE);
+        var valueColumn = new ColumnConstraints();
+        valueColumn.setHgrow(Priority.ALWAYS);
+        valueColumn.setMinWidth(0);
 
+        var metadata = new GridPane();
+        metadata.getColumnConstraints().addAll(labelColumn, valueColumn);
         metadata.setHgap(12);
         metadata.setVgap(6);
 
+        id.setEditable(false);
+        id.setMaxWidth(Double.MAX_VALUE);
+        id.setStyle("-fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0;");
+
+        caller.setWrapText(true);
+        operation.setWrapText(true);
+        started.setWrapText(true);
+        finished.setWrapText(true);
+        duration.setWrapText(true);
+
+        copyOperation.setMinWidth(Region.USE_PREF_SIZE);
+        copyOperation.setDisable(true);
+        copyOperation.setOnAction(event -> {
+            if (operationClassName != null) {
+                var clip = new ClipboardContent();
+                clip.putString(operationClassName);
+                Clipboard.getSystemClipboard().setContent(clip);
+            }
+        });
+        var operationRow = new HBox(8, operation, copyOperation);
+        operationRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(operation, Priority.ALWAYS);
+
         metadata.addRow(0, new Label("Run"), id);
         metadata.addRow(1, new Label("Called by"), caller);
-        metadata.addRow(2, new Label("Operation"), operation);
+        metadata.addRow(2, new Label("Operation"), operationRow);
         metadata.addRow(3, new Label("Started"), started);
         metadata.addRow(4, new Label("Finished"), finished);
         metadata.addRow(5, new Label("Duration"), duration);
@@ -109,8 +149,11 @@ public class RunDetails extends ScrollPane {
             ? "Unspecified"
             : run.callerId());
 
+        operationClassName = run.operationClass();
         operation.setText(ClassNames.display(run.operationClass()));
         operation.setTooltip(new Tooltip(run.operationClass()));
+        copyOperation.setDisable(false);
+        copyOperation.setTooltip(new Tooltip("Copy " + run.operationClass()));
 
         started.setText(run.startedAt() == null
             ? "Not started"
@@ -173,8 +216,11 @@ public class RunDetails extends ScrollPane {
     public void clear() {
         id.setText("");
         caller.setText("");
+        operationClassName = null;
         operation.setText("");
         operation.setTooltip(null);
+        copyOperation.setDisable(true);
+        copyOperation.setTooltip(null);
         started.setText("");
         finished.setText("");
         duration.setText("");

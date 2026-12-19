@@ -11,7 +11,8 @@ import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.Region;
 
 /**
  * Configuration destination: Routine editing,
@@ -26,14 +27,16 @@ public class ConfigurationView extends BorderPane {
         routineEditor = new RoutineEditor();
 
         var configuration = new Button("Configuration files");
+        configuration.setMinWidth(Region.USE_PREF_SIZE);
         configuration.setOnAction(event ->
             open(ApplicationPaths.CONFIGURATION));
 
         var information = new Button("Retained information");
+        information.setMinWidth(Region.USE_PREF_SIZE);
         information.setOnAction(event ->
             open(ApplicationPaths.INFORMATION));
 
-        var controls = new HBox(8, configuration, information);
+        var controls = new FlowPane(8, 6, configuration, information);
         controls.setPadding(new Insets(8));
 
         setTop(controls);
