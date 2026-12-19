@@ -55,8 +55,6 @@ public class OperationInput extends VBox {
         }
     }
 
-    // TODO: Consolidate duplicated type enumeration in show() and
-    // isSupported() when structured input presentation is designed (PRQ-001).
     public boolean isSupported() {
         if (type == null) {
             return false;

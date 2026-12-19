@@ -222,9 +222,4 @@ public class LogView extends BorderPane {
         thread.start();
     }
 
-    // TODO: Evaluate bounded log presentation for large files.
-    // TODO: Handle replacement or truncation of an opened log file.
-    // TODO: Verify character encoding against the Core FileHandler.
-    // TODO: Evaluate distinct Core log sources and source-specific parsing
-    // for richer Dashboard rendering. Deferred beyond this skeleton.
 }

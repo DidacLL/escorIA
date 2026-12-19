@@ -52,7 +52,6 @@ public class RoutineEditor extends BorderPane {
             }
         );
 
-        // TODO: Consider an optional simple record generator (see UXDEBT.md).
         // TODO: Add links to Operations, family contracts and local Javadoc.
         family.setCellFactory(view -> familyCell());
         family.setButtonCell(familyCell());

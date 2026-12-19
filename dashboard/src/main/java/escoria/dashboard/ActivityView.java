@@ -41,7 +41,6 @@ public class ActivityView extends BorderPane {
     private boolean observing;
     private RunSummary inspected;
 
-    // TODO: Evaluate polling frequency and full summary transfer with real workloads.
     private final Timeline timer = new Timeline(
         new KeyFrame(Duration.millis(250), event -> refresh())
     );

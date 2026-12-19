@@ -62,8 +62,4 @@ public class RunDetails extends TextArea {
         }
     }
 
-    // TODO: Replace this provisional single TextArea with a structured Run
-    // inspection interface, with distinct metadata, input, intermediate outputs,
-    // output, exception and checkpoint presentation. Coordinate computational
-    // value controls with structured input/output presentation.
 }

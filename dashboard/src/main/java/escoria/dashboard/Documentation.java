@@ -28,7 +28,4 @@ public final class Documentation {
 
         Desktop.getDesktop().browse(page.toUri());
     }
-
-    // TODO: Reconcile class-page resolution with the generated
-    // Javadoc layout when distribution assembly is implemented.
 }

@@ -6,3 +6,7 @@ Record deferred improvements to the owner's experience, including writing Routin
 
 - **Input/output record helper in the Routine form.** Keeping Operation contracts as concrete `Class<?>` (simple types, arrays or plain `record`s) eliminates type and serialization complexity across the Core. Later, adding a small input/output `record` generator to the Dashboard's Routine form can make defining multi-field Routine contracts even simpler without adding any machinery to the Core.
 - **Authoring shortcuts.** Routine composition works directly with `core.run(...)` and `run.await()`. Optional static helper methods in the Developer Toolkit can be added later if desired, once real Routines are being written.
+
+## Run inspection
+
+- **Structured Run details.** The current single text area is provisional. Replace it with an inspection interface presenting metadata, input, intermediate outputs, output, exception and checkpoint separately, coordinated with computational value presentation. The precise interface remains to be designed.
