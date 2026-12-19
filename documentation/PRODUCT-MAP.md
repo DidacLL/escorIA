@@ -38,9 +38,9 @@ The Dashboard gives the owner direct access to escorIA's functionality, configur
 
 ### Home
 
-The owner can discover available Operations, including Routines and alternative implementations of families.
+Home is the welcome and overview surface of escorIA. It presents application state, relevant recent activity, convenient shortcuts and direct functionality triggers.
 
-The owner can consult an Operation's documentation, select an implementation directly, provide inputs, execute it and consult its available outputs. Inputs and outputs are presented according to their actual types and structures.
+Information and functionality contributed by Routines can also be presented here as escorIA develops.
 
 ### Activity
 
@@ -56,7 +56,9 @@ The Core saves the code, generates the class and compiles it on request. Success
 
 ### Playground
 
-The owner can experiment directly with Operations and Routines, use different inputs and configurations, compare alternative implementations and alternative compositions, and examine their results and computational costs. Where families offer selection strategies, their behaviour can also be compared through experiments.
+The owner can discover available Operations, including Routines and alternative implementations of families, consult their documentation, select implementations, provide inputs, execute them and examine their outputs. Inputs and outputs are presented according to their actual types and structures.
+
+The owner can experiment with different inputs, configurations, implementations and compositions, comparing their results and computational costs. Where families offer selection strategies, their behaviour can also be compared through experiments.
 
 The owner can consult previous Runs and their outputs for experimentation.
 

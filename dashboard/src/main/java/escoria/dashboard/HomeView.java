@@ -1,280 +1,173 @@
 package escoria.dashboard;
 
 import escoria.protocol.CoreClient;
-import escoria.protocol.OperationDTO;
+import escoria.protocol.RunSummary;
 
 import java.io.IOException;
-import java.util.UUID;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
-import javafx.util.Duration;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
-import javafx.scene.control.SplitPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 
-/**
- * Direct discovery and execution of available Operations and Routines.
- */
 public class HomeView extends BorderPane {
 
-    private final ListView<OperationDTO> operations =
-        new ListView<>();
+    private final Label coreStatus = new Label("Core: Not checked");
+    private final Label sessionActivity = new Label();
+    private final ListView<RunSummary> recentRuns = new ListView<>();
 
-    private final Label className = new Label();
-    private final Label inputType = new Label();
-    private final Label outputType = new Label();
-    private final Label families = new Label();
-    private final Label status = new Label();
-    private final OperationInput input = new OperationInput();
-    private final Button run = new Button("Run");
-    private final RunDetails result = new RunDetails();
-    private final Button refreshResult = new Button("Refresh result");
-
-    private final Button operationDocumentation =
-        new Button("Operation documentation");
-
-    private UUID runId;
     private boolean observing;
-    private boolean loadingResult;
-    private boolean finished;
+    private boolean loading;
 
-    private final Timeline resultTimer = new Timeline(
-        new KeyFrame(Duration.millis(250), event -> {
-            if (observing && !finished) {
-                refreshResult();
-            }
-        })
+    private final Timeline timer = new Timeline(
+        new KeyFrame(Duration.seconds(1), event -> refresh())
     );
 
-    public HomeView() {
+    public HomeView(
+        Runnable openActivity,
+        Runnable openConfiguration,
+        Runnable openPlayground
+    ) {
+        var title = new Label("escorIA");
+        title.setStyle("-fx-font-size: 28px;");
 
-        operations.setCellFactory(view -> new ListCell<>() {
-            @Override
-            protected void updateItem(
-                OperationDTO operation, boolean empty
-            ) {
-                super.updateItem(operation, empty);
+        var activity = new Button("Activity");
+        activity.setOnAction(event -> openActivity.run());
 
-                setText(empty || operation == null
-                    ? null
-                    : operation.className());
-            }
-        });
+        var configuration = new Button("Configuration");
+        configuration.setOnAction(event -> openConfiguration.run());
 
-        operations.getSelectionModel()
-            .selectedItemProperty()
-            .addListener((observable, previous, selected) ->
-                showOperation(selected));
-
-        var refresh = new Button("Refresh");
-        refresh.setOnAction(event -> refresh());
+        var playground = new Button("Playground");
+        playground.setOnAction(event -> openPlayground.run());
 
         var documentation = new Button("Documentation");
-        documentation.setOnAction(event -> openDocumentation(null));
-        operationDocumentation.setDisable(true);
-        operationDocumentation.setOnAction(event -> {
-            var operation = operations.getSelectionModel().getSelectedItem();
-            if (operation != null) {
-                openDocumentation(operation.className());
+        documentation.setOnAction(event -> {
+            try {
+                Documentation.open();
+            } catch (IOException | UnsupportedOperationException failure) {
+                var alert = new javafx.scene.control.Alert(
+                    javafx.scene.control.Alert.AlertType.ERROR,
+                    failure.getMessage()
+                );
+                alert.show();
             }
         });
 
-        var discovery = new BorderPane();
-        discovery.setTop(new HBox(8, refresh, documentation));
-        discovery.setCenter(operations);
+        recentRuns.setCellFactory(view -> new ListCell<>() {
+            @Override
+            protected void updateItem(RunSummary run, boolean empty) {
+                super.updateItem(run, empty);
 
-        run.setDisable(true);
-        run.setOnAction(event -> execute());
+                if (empty || run == null) {
+                    setText(null);
+                    return;
+                }
 
-        result.setPrefRowCount(5);
+                String state = run.failed() ? "Failed"
+                    : run.finishedAt() != null ? "Completed"
+                    : run.startedAt() == null ? "Queued"
+                    : "Unfinished";
 
-        refreshResult.setDisable(true);
-        refreshResult.setOnAction(event -> refreshResult());
+                setText(
+                    run.operationClass()
+                    + "\n" + state
+                    + (run.startedAt() == null
+                        ? ""
+                        : " | " + run.startedAt())
+                );
+            }
+        });
 
-        var details = new VBox(8,
-            new Label("Operation"), className,
-            new Label("Input type"), inputType,
-            new Label("Output type"), outputType,
-            new Label("Families"), families,
-            operationDocumentation,
-            new Label("Input"), input,
-            new HBox(8, run, refreshResult),
-            new Label("Execution"), result
+        recentRuns.setPlaceholder(
+            new Label("No recent session activity.")
         );
 
-        details.setPadding(new Insets(8));
+        var shortcuts = new HBox(
+            8, activity, configuration, playground, documentation
+        );
 
-        var split = new SplitPane(discovery, details);
-        split.setDividerPositions(0.35);
+        var overview = new VBox(
+            12,
+            title,
+            coreStatus,
+            sessionActivity,
+            shortcuts,
+            new Label("Recent activity"),
+            recentRuns
+        );
 
-        setPadding(new Insets(8));
-        setCenter(split);
-        setBottom(status);
+        VBox.setVgrow(recentRuns, Priority.ALWAYS);
 
-        resultTimer.setCycleCount(Timeline.INDEFINITE);
-        refresh();
+        setPadding(new Insets(16));
+        setCenter(overview);
+
+        timer.setCycleCount(Timeline.INDEFINITE);
     }
 
     public void setObserving(boolean observing) {
         this.observing = observing;
+
         if (observing) {
-            if (!finished) {
-                refreshResult();
-            }
-            resultTimer.play();
+            refresh();
+            timer.play();
         } else {
-            resultTimer.stop();
-        }
-    }
-
-    private void showOperation(OperationDTO operation) {
-        className.setText(operation == null
-            ? "" : operation.className());
-
-        inputType.setText(operation == null
-            ? "" : operation.inputType());
-
-        outputType.setText(operation == null
-            ? "" : operation.outputType());
-
-        families.setText(operation == null
-            ? "" : String.join(", ", operation.families()));
-
-        input.show(operation == null
-            ? null : operation.inputType());
-
-        operationDocumentation.setDisable(operation == null);
-        run.setDisable(!input.isSupported());
-        runId = null;
-        finished = false;
-        refreshResult.setDisable(true);
-        result.clear();
-    }
-
-    private void openDocumentation(String className) {
-        try {
-            if (className == null) {
-                Documentation.open();
-            } else {
-                Documentation.open(className);
-            }
-            status.setText("");
-        } catch (IOException | UnsupportedOperationException failure) {
-            status.setText(failure.getMessage());
+            timer.stop();
         }
     }
 
     private void refresh() {
-        var task = CoreRequest.create(CoreClient::getOperations);
-
-        setDisable(true);
-        status.setText("Loading Operations...");
-
-        task.setOnSucceeded(event -> {
-            operations.getItems().setAll(task.getValue());
-            setDisable(false);
-            status.setText("");
-        });
-
-        task.setOnFailed(event -> {
-            setDisable(false);
-            status.setText(task.getException().toString());
-        });
-
-        var thread = new Thread(task, "Operation discovery");
-        thread.setDaemon(true);
-        thread.start();
-    }
-
-    private void execute() {
-        var operation =
-            operations.getSelectionModel().getSelectedItem();
-
-        if (operation == null || !input.isSupported()) {
+        if (!observing || loading) {
             return;
         }
 
-        Object value;
-
-        try {
-            value = input.getValue();
-        } catch (NumberFormatException failure) {
-            status.setText("Invalid numeric input.");
-            return;
-        }
-
-        var task = CoreRequest.create(client ->
-            client.run(operation.className(), value, "dashboard")
+        var task = CoreRequest.create(
+            CoreClient::getSessionRunSummaries
         );
 
-        setDisable(true);
-        status.setText("Submitting Run...");
+        loading = true;
 
         task.setOnSucceeded(event -> {
-            runId = task.getValue();
-            finished = false;
+            loading = false;
 
-            refreshResult.setDisable(false);
-            setDisable(false);
+            var runs = task.getValue();
 
-            refreshResult();
+            long unfinished = runs.stream()
+                .filter(run -> run.finishedAt() == null)
+                .count();
+
+            coreStatus.setText("Core: Available");
+
+            sessionActivity.setText(
+                runs.size() + " session Runs"
+                + " | " + unfinished + " unfinished"
+            );
+
+            var recent = runs.stream()
+                .limit(10)
+                .toList();
+
+            if (!recent.equals(recentRuns.getItems())) {
+                recentRuns.getItems().setAll(recent);
+            }
         });
 
         task.setOnFailed(event -> {
-            setDisable(false);
-            status.setText(task.getException().toString());
+            loading = false;
+
+            coreStatus.setText("Core: Not reachable");
+            sessionActivity.setText("");
+            recentRuns.getItems().clear();
         });
 
-        var thread = new Thread(task, "Operation request");
-        thread.setDaemon(true);
-        thread.start();
-    }
-
-    // TODO: Support structured inputs following PRQ-001.
-
-    private void refreshResult() {
-        if (runId == null || loadingResult) {
-            return;
-        }
-
-        var id = runId;
-        var task = CoreRequest.create(client -> client.getRun(id));
-        loadingResult = true;
-
-        task.setOnSucceeded(event -> {
-            loadingResult = false;
-
-            // Ignore responses belonging to a previously selected or submitted Run.
-            if (!id.equals(runId)) {
-                return;
-            }
-
-            var recorded = task.getValue();
-            if (recorded == null) {
-                result.setText("Run: " + id + "\nRun information not available.");
-            } else {
-                result.show(recorded);
-                finished = recorded.finishedAt() != null;
-            }
-
-            status.setText("");
-        });
-
-        task.setOnFailed(event -> {
-            loadingResult = false;
-            if (id.equals(runId)) {
-                status.setText(task.getException().toString());
-            }
-        });
-
-        var thread = new Thread(task, "Run result");
+        var thread = new Thread(task, "Home overview");
         thread.setDaemon(true);
         thread.start();
     }

@@ -14,34 +14,60 @@ public class Dashboard extends Application {
 
     @Override
     public void start(Stage stage) {
-        var home = new HomeView();
-        var homeTab = new Tab("Home", home);
 
         var activity = new ActivityView();
+        var playground = new PlaygroundView();
+
         var activityTab = new Tab("Activity", activity);
-        var navigation = new TabPane(
+
+        var configurationTab = new Tab(
+            "Configuration", new ConfigurationView()
+        );
+
+        var playgroundTab = new Tab(
+            "Playground", playground
+        );
+
+        var navigation = new TabPane();
+
+        var home = new HomeView(
+            () -> navigation.getSelectionModel().select(activityTab),
+            () -> navigation.getSelectionModel().select(configurationTab),
+            () -> navigation.getSelectionModel().select(playgroundTab)
+        );
+
+        var homeTab = new Tab("Home", home);
+
+        navigation.getTabs().addAll(
             homeTab,
             activityTab,
-            new Tab("Configuration", new ConfigurationView()),
-            new Tab("Playground", new PlaygroundView())
+            configurationTab,
+            playgroundTab
         );
 
         navigation.setTabClosingPolicy(
             TabPane.TabClosingPolicy.UNAVAILABLE
         );
 
-        stage.setTitle("escorIA");
-        stage.setScene(new Scene(navigation));
-        navigation.getSelectionModel().selectedItemProperty()
+        navigation.getSelectionModel()
+            .selectedItemProperty()
             .addListener((observable, previous, selected) -> {
                 home.setObserving(selected == homeTab);
                 activity.setObserving(selected == activityTab);
+                playground.setObserving(selected == playgroundTab);
             });
+
         stage.setOnHidden(event -> {
             home.setObserving(false);
             activity.setObserving(false);
+            playground.setObserving(false);
         });
+
+        stage.setTitle("escorIA");
+        stage.setScene(new Scene(navigation));
+
         home.setObserving(true);
+
         stage.show();
     }
 }
