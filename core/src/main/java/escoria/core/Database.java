@@ -20,12 +20,11 @@ import org.jdbi.v3.core.mapper.reflect.ConstructorMapper;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
 
-import escoria.protocol.RunDTO;
 import escoria.protocol.RoutineSource;
+import escoria.protocol.RunDTO;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DefaultTyping;
-import tools.jackson.databind.JavaType;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -44,7 +43,6 @@ public class Database {
         FROM runs
         """;
 
-    private final Core core;
     private final Path path;
 
     private final ObjectMapper mapper =
@@ -64,8 +62,7 @@ public class Database {
     private Jdbi jdbi;
     private ExecutorService writer;
 
-    public Database(Core core, Path path) {
-        this.core = core;
+    public Database(Path path) {
         this.path = path;
     }
 
@@ -126,12 +123,12 @@ public class Database {
         writer.close();
     }
 
-    // Both JSON encoding and SQL writes run on the writer.
+    // Both JSON encoding and SQL writes run on the writer thread, never on execution threads.
 
     CompletableFuture<Void> recordRun(Run run) {
         var id = run.getId();
         var className = run.getOperation().getClass().getName();
-        var input = run.getOperation().getInput();
+        var input = run.getInput();
         var startedAt = run.getStartedAt();
 
         return submit(() -> {
@@ -172,7 +169,7 @@ public class Database {
 
     CompletableFuture<Void> finishRun(Run run) {
         var id = run.getId();
-        var output = run.getOperation().getOutput();
+        var output = run.getOutput();
         var finishedAt = run.getFinishedAt();
         var exception = run.getException();
 
@@ -211,8 +208,11 @@ public class Database {
         return checkpointMapper.treeToValue(checkpoint, Run.Checkpoint.class);
     }
 
-    <T> T restoreValue(JsonNode value, JavaType type) {
-        return mapper.convertValue(value, type);
+    <T> T restoreValue(JsonNode value, Class<T> type) {
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        return mapper.treeToValue(value, type);
     }
 
     public CompletableFuture<Void> saveRoutine(RoutineSource source) {
@@ -248,51 +248,9 @@ public class Database {
             .list());
     }
 
-    // Read recorded values rather than the live Operation instance.
-    // A completed execution's recording may still be pending.
-
-    // Provisional: current contracts may differ from historical declarations.
-    // Caller-inferred O is not statically checked against the recorded contract.
-    // This adds a query and registry scan; a combined query is an alternative.
-    private JavaType getOutputType(UUID id) {
-        String className = jdbi.withHandle(handle -> handle
-            .createQuery("""
-                SELECT operation_class FROM runs
-                WHERE id = :id
-                """)
-            .bind("id", id.toString())
-            .mapTo(String.class)
-            .findOne()
-            .orElseThrow(() -> new IllegalArgumentException(
-                "Unknown Run: " + id
-            )));
-
-        return core.getOperations().entrySet().stream()
-            .filter(entry -> entry.getKey().getName().equals(className))
-            .map(entry -> entry.getValue().containedType(1))
-            .findFirst()
-            .orElseThrow(() -> new IllegalStateException(
-                "Unknown Operation: " + className
-            ));
-    }
-
-    public <O> O getOutput(UUID id) {
-        return readOutput(id, getOutputType(id));
-    }
-
-    public <O> List<O> getIntermediateOutputs(UUID id) {
-        return readIntermediateOutputs(id, getOutputType(id));
-    }
-
+    // Read recorded historical values by Run ID and concrete output class.
+    // Returns null if no recorded output is available yet.
     public <O> O getOutput(UUID id, Class<O> type) {
-        return readOutput(id, mapper.getTypeFactory().constructType(type));
-    }
-
-    public <O> O getOutput(UUID id, TypeReference<O> type) {
-        return readOutput(id, mapper.getTypeFactory().constructType(type.getType()));
-    }
-
-    private <O> O readOutput(UUID id, JavaType type) {
         String json = jdbi.withHandle(handle -> handle.createQuery("""
             SELECT output FROM runs
             WHERE id = :id AND output IS NOT NULL
@@ -300,26 +258,16 @@ public class Database {
             .bind("id", id.toString())
             .mapTo(String.class)
             .findOne()
-            .orElseThrow(() -> new IllegalStateException(
-                "No recorded output for Run: " + id
-            )));
+            .orElse(null));
+
+        if (json == null) {
+            return null;
+        }
 
         return mapper.readValue(json, type);
     }
 
     public <O> List<O> getIntermediateOutputs(UUID id, Class<O> type) {
-        return readIntermediateOutputs(
-            id, mapper.getTypeFactory().constructType(type)
-        );
-    }
-
-    public <O> List<O> getIntermediateOutputs(UUID id, TypeReference<O> type) {
-        return readIntermediateOutputs(
-            id, mapper.getTypeFactory().constructType(type.getType())
-        );
-    }
-
-    private <O> List<O> readIntermediateOutputs(UUID id, JavaType type) {
         return jdbi.withHandle(handle -> handle.createQuery("""
             SELECT value FROM intermediate_outputs
             WHERE run_id = :id ORDER BY position
@@ -328,7 +276,7 @@ public class Database {
             .mapTo(String.class)
             .list())
             .stream()
-            .map(json -> mapper.<O>readValue(json, type))
+            .map(json -> mapper.readValue(json, type))
             .toList();
     }
 

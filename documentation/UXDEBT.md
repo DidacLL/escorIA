@@ -4,4 +4,5 @@ Record deferred improvements to the owner's experience, including writing Routin
 
 ## Routine authoring
 
-- **Historical output retrieval is verbose.** A Routine currently uses `core.getDatabase().getOutput(id, String.class)` to retrieve a recorded result. Explore a shorter, natural Java expression or a small convenience wrapper without changing the underlying persistence or execution design. Defer the choice until the programming experience can be assessed with actual Routines.
+- **Input/output record helper in the Routine form.** Keeping Operation contracts as concrete `Class<?>` (simple types, arrays or plain `record`s) eliminates type and serialization complexity across the Core. Later, adding a small input/output `record` generator to the Dashboard's Routine form can make defining multi-field Routine contracts even simpler without adding any machinery to the Core.
+- **Authoring shortcuts.** Routine composition works directly with `core.run(...)` and `run.await()`. Optional static helper methods in the Developer Toolkit can be added later if desired, once real Routines are being written.

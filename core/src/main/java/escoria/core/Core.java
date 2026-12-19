@@ -1,31 +1,40 @@
 package escoria.core;
 
 import java.io.IOException;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.lang.reflect.Modifier;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.UUID;
 import java.util.logging.FileHandler;
 import java.util.logging.Level;
-import java.util.logging.SimpleFormatter;
 import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
 
 import escoria.protocol.ApplicationPaths;
 
 import io.github.classgraph.ClassGraph;
-import tools.jackson.databind.JavaType;
-import tools.jackson.databind.type.TypeFactory;
 
 public class Core {
 
     private static final Logger logger = Logger.getLogger(Core.class.getName());
 
-    private final Map<Class<? extends Operation<?, ?>>, JavaType> operations =
-        new HashMap<>();
+    public record OperationInfo(
+        Class<? extends Operation<?, ?>> type,
+        Class<?> inputType,
+        Class<?> outputType
+    ) {}
 
-    private final Map<Class<?>, JavaType> families = new HashMap<>();
+    public record FamilyInfo(
+        Class<?> type,
+        Class<?> inputType,
+        Class<?> outputType
+    ) {}
+
+    private final Map<String, OperationInfo> operations = new HashMap<>();
+    private final Map<String, FamilyInfo> families = new HashMap<>();
 
     private RunExecutor executor;
     private RoutineCompiler routineCompiler;
@@ -58,7 +67,7 @@ public class Core {
         handler.setFormatter(new SimpleFormatter());
         Logger.getLogger("").addHandler(handler);
 
-        database = new Database(this, directory.resolve("escoria.db"));
+        database = new Database(directory.resolve("escoria.db"));
         database.open();
 
         executor = new RunExecutor(this);
@@ -88,8 +97,6 @@ public class Core {
     }
 
     private void discoverOperations() {
-        var typeFactory = TypeFactory.defaultInstance();
-
         try (var scan = new ClassGraph()
             .enableClassInfo()
             .ignoreClassVisibility()
@@ -106,45 +113,88 @@ public class Core {
                 @SuppressWarnings("unchecked")
                 var type = (Class<? extends Operation<?, ?>>) candidate;
 
-                operations.put(
-                    type,
-                    typeFactory.constructType(type)
-                        .findSuperType(Operation.class)
-                );
+                try {
+                    operations.put(type.getName(), resolveOperation(type));
+                } catch (IllegalStateException failure) {
+                    logger.log(Level.WARNING, failure.getMessage());
+                }
             }
 
             for (var candidate : scan.getClassesImplementing(Family.class.getName())) {
-                if (!candidate.isInterface()) continue;
+                if (!candidate.isInterface()) {
+                    continue;
+                }
 
                 var family = candidate.loadClass();
-
-                for (var parent : family.getInterfaces()) {
-                    if (parent == Family.class) {
-                        families.put(
-                            family,
-                            typeFactory.constructType(family)
-                                .findSuperType(Family.class)
-                        );
-                        break;
+                try {
+                    var info = resolveFamily(family);
+                    if (info != null) {
+                        families.put(family.getName(), info);
                     }
+                } catch (IllegalStateException failure) {
+                    logger.log(Level.WARNING, failure.getMessage());
                 }
             }
         }
     }
 
-    public Map<Class<?>, JavaType> getFamilies() {
+    private static OperationInfo resolveOperation(Class<? extends Operation<?, ?>> type) {
+        for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
+            if (current.getGenericSuperclass() instanceof ParameterizedType pt
+                && (pt.getRawType() == Operation.class || pt.getRawType() == ResumableOperation.class)) {
+                Type[] args = pt.getActualTypeArguments();
+                if (args[0] instanceof Class<?> in && args[1] instanceof Class<?> out) {
+                    return new OperationInfo(type, in, out);
+                }
+            }
+        }
+
+        // Subclass of a custom generic base: inspect the concrete execute signature.
+        for (var method : type.getMethods()) {
+            if (!method.isBridge() && !method.isSynthetic()
+                && method.getName().equals("execute")
+                && (method.getParameterCount() == 2 || method.getParameterCount() == 5)) {
+                Type[] params = method.getGenericParameterTypes();
+                Type ret = method.getGenericReturnType();
+                if (params[0] instanceof Class<?> in && ret instanceof Class<?> out) {
+                    return new OperationInfo(type, in, out);
+                }
+            }
+        }
+
+        throw new IllegalStateException(
+            "Operation input and output types must be concrete classes: " + type.getName()
+        );
+    }
+
+    private static FamilyInfo resolveFamily(Class<?> family) {
+        for (Type iface : family.getGenericInterfaces()) {
+            if (iface instanceof ParameterizedType pt && pt.getRawType() == Family.class) {
+                Type[] args = pt.getActualTypeArguments();
+                if (args[0] instanceof Class<?> in && args[1] instanceof Class<?> out) {
+                    return new FamilyInfo(family, in, out);
+                }
+                throw new IllegalStateException(
+                    "Family input and output types must be concrete classes: " + family.getName()
+                );
+            }
+        }
+        return null;
+    }
+
+    public Map<String, FamilyInfo> getFamilies() {
         return Map.copyOf(families);
     }
 
-    public Map<Class<? extends Operation<?, ?>>, JavaType> getOperations() {
+    public Map<String, OperationInfo> getOperations() {
         return Map.copyOf(operations);
     }
 
-    public <I, O> UUID run(Operation<I, O> operation, I input) {
+    public <I, O> Run run(Operation<I, O> operation, I input) {
         return executor.run(operation, input);
     }
 
-    public <I, O> UUID run(Class<? extends Operation<I, O>> type, I input) {
+    public <I, O> Run run(Class<? extends Operation<I, O>> type, I input) {
         return executor.run(type, input);
     }
 
@@ -159,5 +209,4 @@ public class Core {
     public Database getDatabase() {
         return database;
     }
-
 }

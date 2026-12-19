@@ -1,17 +1,17 @@
 package escoria.core;
 
-import java.util.UUID;
-import java.util.List;
 import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
 
-import escoria.protocol.OperationDTO;
 import escoria.protocol.FamilyDTO;
-
+import escoria.protocol.OperationDTO;
 import escoria.protocol.Request;
 import escoria.protocol.Response;
-import escoria.protocol.RunRequest;
-import escoria.protocol.RunDTO;
 import escoria.protocol.RoutineSource;
+import escoria.protocol.RunDTO;
+import escoria.protocol.RunRequest;
 
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -83,39 +83,31 @@ public class CoreEndpoints {
     }
 
     private List<OperationDTO> getOperations() {
-        var families = core.getFamilies().keySet();
+        var families = core.getFamilies().values();
 
-        return core.getOperations().entrySet().stream()
-            .map(entry -> {
-                var type = entry.getKey();
-                var contract = entry.getValue();
-
-                return new OperationDTO(
-                    type.getName(),
-                    contract.containedType(0).toCanonical(),
-                    contract.containedType(1).toCanonical(),
-                    families.stream()
-                        .filter(family -> family.isAssignableFrom(type))
-                        .map(Class::getName)
-                        .sorted()
-                        .toList()
-                );
-            })
+        return core.getOperations().values().stream()
+            .map(info -> new OperationDTO(
+                info.type().getName(),
+                info.inputType().getCanonicalName(),
+                info.outputType().getCanonicalName(),
+                families.stream()
+                    .map(Core.FamilyInfo::type)
+                    .filter(family -> family.isAssignableFrom(info.type()))
+                    .map(Class::getName)
+                    .sorted()
+                    .toList()
+            ))
             .sorted(Comparator.comparing(OperationDTO::className))
             .toList();
     }
 
     private List<FamilyDTO> getFamilies() {
-        return core.getFamilies().entrySet().stream()
-            .map(entry -> {
-                var contract = entry.getValue();
-
-                return new FamilyDTO(
-                    entry.getKey().getName(),
-                    contract.containedType(0).toCanonical(),
-                    contract.containedType(1).toCanonical()
-                );
-            })
+        return core.getFamilies().values().stream()
+            .map(info -> new FamilyDTO(
+                info.type().getName(),
+                info.inputType().getCanonicalName(),
+                info.outputType().getCanonicalName()
+            ))
             .sorted(Comparator.comparing(FamilyDTO::className))
             .toList();
     }
@@ -128,33 +120,22 @@ public class CoreEndpoints {
         return core.getRunExecutor().getActiveRuns().stream()
             .map(Run::getId)
             .map(core.getDatabase()::getRun)
-            .filter(java.util.Objects::nonNull)
+            .filter(Objects::nonNull)
             .toList();
     }
 
     private UUID run(RunRequest request) {
-
-        var entry = core.getOperations().entrySet().stream()
-            .filter(e -> e.getKey().getName()
-                .equals(request.operationClass()))
-            .findFirst()
-            .orElseThrow(() -> new IllegalArgumentException(
+        var info = core.getOperations().get(request.operationClass());
+        if (info == null) {
+            throw new IllegalArgumentException(
                 "Unknown Operation: " + request.operationClass()
-            ));
+            );
+        }
 
-        var type = entry.getKey();
-        var inputType = entry.getValue().containedType(0);
+        Object input = request.input() == null || request.input().isNull()
+            ? null
+            : mapper.treeToValue(request.input(), info.inputType());
 
-        Object input = mapper.convertValue(
-            request.input(),
-            inputType
-        );
-
-        return run(type, input);
-    }
-
-    @SuppressWarnings("unchecked")
-    private UUID run(Class<? extends Operation<?, ?>> type, Object input) {
-        return core.run((Class<? extends Operation<Object, Object>>) (Class<?>) type, input);
+        return core.getRunExecutor().runRaw(info.type(), input).getId();
     }
 }

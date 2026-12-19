@@ -1,6 +1,6 @@
 # escorIA — Technical decisions
 
-This document records engineer-approved technical refinements of the [architecture](ARCHITECTURE.md). Keep the current decision under its relevant topic, rather than accumulating successive proposals. Ordinary implementation choices remain part of development.
+This document records engineer-approved technical refinements of the [architecture](ARCHITECTURE.md) and the reasons behind them. Keep the current decision under its relevant topic, rather than accumulating successive proposals or mirroring ordinary implementation details.
 
 ## Operation execution
 
@@ -12,130 +12,65 @@ public abstract class Operation<I, O> {
 }
 ```
 
-The caller supplies the Operation instance and input to the Core and receives the Run UUID immediately, without waiting for execution. Alternatively, `core.run(OperationName.class, input)` constructs a fresh instance using the constructor accepting the resident Core and invokes it through the same execution path. Core delegates collective Run and thread management to RunExecutor. Run constructs its own output consumer and supplies it to `execute`. The executor removes the Run from the active collection when its execution ends, independently of database recording. The caller does not construct or pass a consumer.
+The caller supplies an Operation instance (or its class) and input to `Core.run(...)` and receives the `Run` immediately, without waiting for execution. For class-based invocation, `RunExecutor` constructs a fresh instance through its public `(Core)` constructor; `RoutineCompiler` generates that constructor for Routines.
 
-An Operation instance can be reused sequentially, retaining its computational attributes. Its input and output attributes describe the current execution. Concurrent Runs use distinct instances; no reservation or release mechanism is imposed.
+An `Operation` holds only its computation and any computational resources it retains (such as a loaded model). It does **not** hold Run inputs, intermediate outputs or final output. Keeping execution values on `Run` avoids mutating shared Operation instances and eliminates reservation or locking machinery.
 
-Calling `output.accept(value)` adds an intermediate output to the Operation instance, making it available through the Run and for recording in SQLite under its ID. The returned value is the final output. Both use the declared type `O`. An Operation that produces no intermediate outputs simply does not use the consumer. Recording remains independent of execution and live output access.
+Calling `output.accept(value)` adds an intermediate output to the `Run` and submits it for asynchronous recording under the Run ID. The returned value is the final output. Both use the declared type `O`. An Operation that produces no intermediate outputs simply ignores the consumer.
 
-Operations and Routines use the same contract. The generated Routine class makes the supplied consumer available in the raw Java body. Constituent Operations have their own Runs; a Routine publishes its own intermediate outputs explicitly through the consumer.
+Operations and Routines use the same contract. `Operation` does not inherit execution-management or waiting helpers; execution orchestration belongs to `RunExecutor` and `Run` (any future Routine authoring shortcuts belong in optional static helpers in the Developer Toolkit).
 
-Operations receive the resident Core instance through construction. For class-based invocation, RunExecutor invokes the concrete Operation's public Core constructor by its known signature. RoutineCompiler generates this constructor for Routines. The same constructor serves fresh construction and recovery; it does not accept a checkpoint. The owner provides the form and Java body, never the constructor. Ordinary Java construction remains available.
+## Run ownership, waiting and non-generic `Run`
 
-## Run information
+`Run` owns the data of a single execution: its UUID, Operation instance, input, intermediate outputs, final output, thread, timestamps, exception and latest checkpoint.
 
-An Operation instance holds its typed input, intermediate outputs, final output and its computational attributes. A Run associates that instance with its UUID, thread, consumer and execution information. Live inputs and outputs are obtained from the Operation instance rather than duplicated in the Run. Publishing intermediate outputs does not require the Operation to locate its own Run.
+`Run` is intentionally **non-generic** (`public class Run`, not `Run<I, O>` or `Run<O>`), and `Core.run(...)` returns `Run` directly:
 
-The Operation's type parameters describe its computation and its inputs and outputs. Run is non-generic. Internal and external invocation both return the Run UUID. Active Run lookup and enumeration are internal to RunExecutor. CoreEndpoints exposes execution information to external consumers without exposing live Run objects to Operation or Routine authors. When a Run leaves the active collection, its computation has ended; recording may still be pending. The UUID is an ordinary persistable value, including in checkpoints, and identifies the same computation across sessions. The live Run object is not retained as a checkpoint value. Inputs and outputs are ordinary Java values, without `Input<T>` or `Output<T>` wrappers.
+- **Why `core.run(...)` returns `Run` instead of only `UUID`:** returning only a `UUID` after `RunExecutor` removes finished Runs forced Routines on computational threads to read results back through SQLite and JSON. That introduced races with the asynchronous writer, slowed sub-millisecond operations, and drove reflection and type-lookup machinery in `Database`. Returning `Run` keeps results in memory as ordinary Java values: `run.await()` joins the thread, rethrows any failure and returns the output directly in RAM, with zero JSON, zero database reads and zero reflection on the execution path.
+- **Why `Run` is non-generic:** keeping `Run` without type parameters keeps `Run`, `RunExecutor` (`Map<UUID, Run>`) and Routine authoring in plain, basic Java — the author does not need to navigate parameterized Run types to compose Operations.
+- **Cross-session references:** a `Run` object is in-memory only and is not saved in a checkpoint. When a Routine wants to refer to an earlier execution across sessions, it saves `run.getId()` (a plain `UUID`).
 
-Execution through the Core creates a Run regardless of execution duration. Ordinary Java methods remain available for composition and supporting computation.
+## Concrete input and output types
 
-## Continuation and inspection
+Every Operation's `I` and `O` (and every `Family<I, O>` contract) must be a **concrete Java `Class<?>`**: primitive wrappers, `String`, arrays (e.g. `String[]`), `Void`, or a plain Java `record` grouping simple values. Top-level parameterized types such as `List<String>` or `Map<String, Foo>` are not used directly as `I` or `O` (wrap them in a 1-line `record` or use an array).
 
-SQLite records every Run's input, intermediate and final outputs, execution information and any explicitly retained checkpoint data. Historical inspection uses the stored values directly, without constructing an Operation instance. A shared `RunDTO` in `local-protocol` represents Run information for inspection, communication and continuation. It contains the UUID, Operation class name, input, ordered intermediate outputs, final output, execution timestamps, exception text and retained checkpoint information. Computational values use Jackson `JsonNode`; IDs and times use UUID and Instant. Database maps recorded values to the DTO through Jdbi and Jackson. CoreEndpoints constructs the same DTO from an active Run when requested, or reads it from Database when no active Run exists. Live inspection does not wait for persistence; checkpoint information is supplied by the recorded representation. Run itself remains independent of JSON conversion and owns its latest checkpoint.
-
-Only interrupted Runs with a recorded checkpoint are candidates for continuation. An interrupted Run without a checkpoint is not restarted, and its historical information remains available. A checkpoint is the entry position and an ordered array of explicitly retained Java values. Database restores that payload using Jackson's built-in polymorphic typing for checkpoint data. RunExecutor constructs the ordinary Operation using its Core constructor and starts the recovered Run under its original UUID, with its input, previous outputs and checkpoint. If the class no longer extends ResumableOperation, it cannot be continued.
-
-Run inputs, outputs and checkpoints are submitted as Java values. The existing single writer performs JSON encoding and SQL writes in submission order. Execution does not wait for either. Recording failures are handled by Database, not by the Run lifecycle. Intermediate outputs preserve their publication order, independently of checkpoints.
-
-Database uses SQLite JDBC (`SQLiteDataSource` and `SQLiteConfig`) with Jdbi Core for managed connections, SQL binding, transactions and row mapping. Jackson handles the JSON values. Keep the table definitions in `core/src/main/resources/schema.sql`, initialized through Jdbi. A single Java writer executes recording tasks in submission order; reads use separate managed handles. No ORM or custom JDBC infrastructure is needed. Internal callers can access Database through `core.getDatabase()` and retrieve recorded final and intermediate outputs by UUID and their Java type (including parameterized types). These reads concern persisted values, not live Operation state. A read immediately after an execution finishes may precede its pending writes.
+- **Why:** Operation inputs and outputs in escorIA are simple values or small wrappers around simple values. Allowing arbitrary nested generic types as `I`/`O` drags Jackson `JavaType`, `TypeReference`, custom reflection walkers and canonical-name hacks across the entire application. Restricting `I`/`O` to concrete `Class<?>` keeps discovery, JSON boundary conversion, historical reads and Routine source generation (`Class.getCanonicalName()`) dead simple across the whole app, and makes a future Dashboard input/output record generator trivial to add.
+- No `Input<T>` or `Output<T>` wrapper hierarchy, custom serialization framework or schema generator is needed.
+- `Family<I, O>` declares `O execute(I input, Consumer<O> output);` so `javac` enforces at compile time that every Operation implementing a family matches its `<I, O>` types, with zero extra code in families or implementations.
 
 ## Class discovery and invocation
 
-Obtain the available Operation classes and their declared types during startup discovery. ClassGraph discovers concrete Operation subclasses without instantiating them; Core retains their classes and resolved `Operation<I, O>` types as Jackson `JavaType` values. An external invocation uses that information to obtain the instance and interpret the supplied input. Internal calls supply an Operation instance or its class and ordinary Java input; neither requires repeated discovery or reflection on the Operation's declared input and output types. The class overload invokes the known public Core constructor directly using Java reflection. Instance-based invocation needs no constructor invocation or lookup. Discovery also supplies names, declared types and family memberships through `OperationDTO` and `FamilyDTO`; neither discovery nor documentation needs a registration mechanism.
+`Core` discovers concrete `Operation` subclasses and `Family` interfaces once at startup with ClassGraph (no registration mechanism), resolving each class's concrete `(Class<?> inputType, Class<?> outputType)` with ordinary Java reflection into name-keyed maps (`OperationInfo`, `FamilyInfo`).
+
+`Core`, `RunExecutor` and `RoutineCompiler` do not depend on Jackson `JavaType`. JSON conversion exists strictly at the process boundary (`CoreEndpoints`) and in `Database` (background writer, startup recovery and explicit historical reads) — never on computational threads.
+
+## Persistence, continuation and transparency
+
+SQLite stores application data (Runs, Routine sources, and other persisted application data alongside ordinary owner files) through SQLite JDBC and Jdbi Core, with schema definitions in `core/src/main/resources/schema.sql`. A single background writer thread performs JSON encoding and SQL writes in submission order; execution threads never wait for JSON encoding or disk writes. Recording failures are logged independently of execution.
+
+`Database` does **not** depend on `Core` and does not guess output types from discovery. Historical reads by Run ID (`getOutput(UUID, Class<O>)`, `getIntermediateOutputs(UUID, Class<O>)`) take the concrete `Class<O>` explicitly and return `null` if no output is recorded yet.
+
+- **Transparency, not live-inspection machinery:** escorIA exposes what is known through ordinary Java log files (read directly by the Dashboard) and recorded Run data in SQLite (`RunDTO`). No separate live-DTO construction machinery is maintained.
+- **Continuation without parent-run machinery:** only interrupted Runs of a `ResumableOperation` with a recorded checkpoint are resumed at startup under their original UUID. A checkpoint holds the entry position and an ordered array of retained values; `RunExecutor` restores the Run's input, intermediate outputs and checkpoint from SQLite and resumes it. No parent-child Run graph or invocation-order replay exists — when a Routine wants to avoid recomputing an expensive sub-Operation across a restart, it saves that sub-Operation's `UUID` and checks `getOutput(id, OutputClass.class)` before running it again. Protecting the hot path of fast operations matters more than avoiding rerunning a cheap operation after a crash.
 
 ## Local communication
 
-`CoreServer` handles loopback TCP connections independently, using the port defined in `LocalProtocol`. `CoreEndpoints` dispatches external requests and adapts arguments and results to the appropriate application components; it does not add transport-specific methods to Core. `CoreClient` exposes Java methods to the frontends. `LocalProtocol`, `CoreClient`, `Request`, `Response`, `RunRequest` and the shared DTOs belong to `local-protocol`; `CoreServer` and `CoreEndpoints` belong to `core`.
+`CoreServer` handles loopback TCP connections on `LocalProtocol.PORT` using **platform threads** (virtual-thread socket workers stalled on Windows Java 25 with large payloads in [RESEARCH](RESEARCH.md)). Messages use a four-byte length prefix followed by UTF-8 JSON (`Request`/`Response` and shared DTOs in `local-protocol`).
 
-Messages consist of a four-byte length followed by that many JSON bytes. A request carries a method name and arguments; a response carries a result or error. Requests and responses are sequential on one connection; different connections are independent. Jackson handles JSON encoding and decoding at the process boundary, without an application-specific conversion framework. For invocation by class name, CoreEndpoints selects the discovered class, converts the input to its declared Java type and invokes the class overload of `Core.run`. It returns the Run UUID. CoreClient exposes discovery, Run inspection and Routine source and compilation requests. Closing a connection does not terminate Runs.
+`CoreEndpoints` dispatches requests, converts `RunRequest.input` using the discovered concrete `inputType`, invokes `RunExecutor`, and returns the Run UUID to external callers. Closing a connection does not terminate Runs.
 
 ## Routine generation
 
-The author selects a family or explicitly specifies the input and output types. When a family is selected, the types are obtained from its contract.
+The author fills a simple form (class name, family or explicit concrete input/output type names, optional resumable flag) and edits the raw Java body of `execute`. `RoutineSource` (in `local-protocol`) is stored as ordinary columns in SQLite, preserving the entered source independently of compilation success.
 
-Developers define and ship concrete family interfaces by directly extending `Family<I, O>`. The Core discovers these contracts during its existing startup classpath scan. RoutineCompiler obtains the input and output types from the selected family contract and imports the packages containing available Operations and families. The owner authors Routines, not family definitions.
+When a family is selected, `RoutineCompiler` obtains the concrete `inputType` and `outputType` from the discovered `FamilyInfo` and emits valid Java source names via `Class.getCanonicalName()`. It compiles the generated class in memory with the JDK compiler into the writable classes directory and returns `CompilationResult` diagnostics; compiled Routines are discovered at the next Core start.
 
-The Routine creation form provides a resumable option. When enabled, source generation recognizes top-level `checkpoint(...)` statements, automatically assigns their continuation positions and generates the corresponding switch and restoration declarations.
+When `resumable` is enabled, `RoutineCompiler` recognizes top-level `checkpoint(...)` statements in the `execute` body using `javac`'s Trees API (`com.sun.source.*`), resolves retained variable types at compile time, and emits a fall-through `switch` in a `ResumableOperation` subclass. Top-level-only placement is an explicit, simple rule for Routine authors. Ordinary fall-through stays in memory with Java references; JSON reconstruction runs only on startup recovery.
 
-### Editable source
+## Local logging, documentation and installed paths
 
-Keep the original declaration and body together as ordinary typed Java data when manipulating a Routine in the application. `RoutineSource` belongs to `local-protocol` so the editor, compiler, database and communication code can use the same record:
+Core installs an ordinary Java `FileHandler` appending text logs in the writable logs directory; the Dashboard reads log files directly.
 
-```java
-public record RoutineSource(
-    String className,
-    String family,
-    String inputType,
-    String outputType,
-    boolean resumable,
-    String body
-) {}
-```
+Static Javadoc for shipped Operations, families and Developer Toolkit classes is generated at distribution assembly (`mvn -pl core javadoc:javadoc`) and copied to the installation's `documentation/` directory.
 
-The type names are text here because they are form contents, not runtime input and output values. Preserve the body as entered, including comments and formatting. Saving and reopening do not depend on resolving the type names or successfully compiling the body. Persist this original source separately from the generated class. SQLite stores the original form attributes in ordinary columns in the routines table, including the body as text. Database maps these columns directly to the `RoutineSource` record; no JSON encoding is needed for storage. Saving and compiling through the Core endpoints wait for the source write to complete on the requesting connection. A compile request saves the supplied source before attempting compilation. `RoutineCompiler` generates the Java source in memory and passes it directly to the JDK compiler, returning a `CompilationResult` containing success and diagnostics. Compilation requests are serialized relative to each other; execution does not wait for them.
-
-### Checkpoint generation
-
-`ResumableOperation<I, O>` extends Operation for hand-written and generated computations supporting continuation. It defines an execution method receiving the entry position, ordered Java values and a `BiConsumer<Integer, Object[]>` recording callback alongside the ordinary input and output consumer. Its ordinary execute method delegates to entry zero. Run invokes the extended method only for a ResumableOperation. The callback records directly through the Run and Database.
-
-The owner writes the execution body, for example:
-
-```java
-var text = input.strip();
-int length = text.length();
-checkpoint(text, length);
-return text.repeat(length);
-```
-
-The generated resumable class extends ResumableOperation. Its inherited ordinary execute method starts at position zero without recording when called outside a Run. Run supplies the recording callback and, on recovery, the saved entry arguments.
-
-```java
-public class Example extends ResumableOperation<String, String> {
-
-    public Example(Core core) {
-        super(core);
-    }
-
-    @Override
-    public String execute(
-        String input, Consumer<String> output,
-        int position, Object[] values,
-        BiConsumer<Integer, Object[]> checkpointRecorder
-    ) {
-        switch (position) {
-            case 0: {
-                String text = input.strip();
-                int length = text.length();
-                values = new Object[]{text, length};
-                checkpointRecorder.accept(1, values);
-            }
-            case 1: {
-                String text = (String) values[0];
-                int length = (int) values[1];
-                return text.repeat(length);
-            }
-            default:
-                throw new IllegalStateException("Unknown checkpoint: " + position);
-        }
-    }
-}
-```
-
-RoutineCompiler uses javac's syntax and type analysis in the original class context to find top-level checkpoint calls and resolve the retained variables' types, including inferred local types. This work occurs only when generating or recompiling a Routine. The analysis source exists only in memory and is not emitted as a class; only the final transformed source is compiled to disk. The original statements between checkpoints are preserved. Ordinary fall-through uses Java references; only a recovered Run uses values reconstructed from storage. There is no generated persistence metadata, continuation constructor, checkpoint state stored in Operation, or runtime class discovery for individual retained values. The initial execution input is recovered separately from the Run record.
-
-RoutineCompiler generates the subclass corresponding to the Routine authored by the owner. The generated template supplies the imports, superclass, Core constructor, optional family interface and execution method signature. Compiled classes are discovered at the next Core startup.
-
-## Local logging and distribution documentation
-
-Core installs an ordinary Java `FileHandler` at startup, appending text logs in the writable application logs directory. The Dashboard can read the files directly, independently of the local protocol.
-
-Generate static Javadoc for shipped Operations, family contracts and Developer Toolkit classes during distribution assembly using `mvn -pl core javadoc:javadoc` after its dependencies have been built and installed in the local Maven repository. Copy the complete generated HTML tree to the installation's `documentation/` directory alongside `runtime/` and `app/`, preserving the index, class pages and assets. The Dashboard opens the appropriate local pages directly using Java class names. Core startup and Routine compilation do not generate or serve documentation; no HTTP server or documentation endpoint is needed. Owner-written Routine source remains accessible through the editor.
-
-## Installed application paths
-
-escorIA is installed as an ordinary application, not a portable distribution. The installation establishes the application directory and launchers. Windows is the initial implementation; use a per-user installation so the application can write its compiled classes and data without elevation. There is no requirement to separate writable data from installed files or resolve the owner's home directory.
-
-The native launchers supply the installation root through the JVM property `escoria.root` using jpackage's `$ROOTDIR` macro. ApplicationPaths provides ordinary paths shared by Core and Dashboard. Compiled Routines are ordinary Java classes available at the next Core startup. The Core launcher includes the installation's classes directory alongside the shipped JARs on the standard application classpath; RoutineCompiler uses that same classpath. No additional class loader or changes to discovery or persistence are needed.
-
-The [installed feasibility witness](https://github.com/DidacLL/escorIA/blob/ef9deb33041b3076d7d66e23cba70b91d9952225/.agents/worker/stage1-recovery-sdd/installed-feasibility/REPORT.md) demonstrated linked runtimes, independent native launchers and per-user MSI installation. It did not verify this writable installation layout or startup classpath extension. Verify these during application integration, including preservation of owner data during upgrades and removal. The Core-only assembly precedes Dashboard integration.
+escorIA installs per-user on Windows with native launchers passing `escoria.root` (`$ROOTDIR`). `ApplicationPaths` exposes shared writable paths; the Core launcher includes the writable compiled Routine classes directory on the standard classpath so no custom class loader is needed.

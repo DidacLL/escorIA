@@ -1,6 +1,7 @@
 package escoria.core;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -8,9 +9,12 @@ import java.util.function.Consumer;
 public class Run {
     private final UUID id;
     private final Operation<?, ?> operation;
+    private final Object input;
+
+    private final List<Object> intermediateOutputs = new ArrayList<>();
+    private volatile Object output;
 
     Thread thread;
-    private Consumer<?> consumer;
 
     record Checkpoint(int position, Object[] values) {}
 
@@ -20,54 +24,53 @@ public class Run {
     private volatile Instant finishedAt;
     private volatile Throwable exception;
 
-    <I, O> Run(Operation<I, O> operation, I input) {
+    Run(Operation<?, ?> operation, Object input) {
         this(UUID.randomUUID(), operation, input, null, List.of(), null);
     }
 
-    <I, O> Run(
-        UUID id, Operation<I, O> operation, I input,
-        Instant startedAt, List<O> intermediateOutputs, Checkpoint checkpoint
+    Run(
+        UUID id, Operation<?, ?> operation, Object input,
+        Instant startedAt, List<?> intermediateOutputs, Checkpoint checkpoint
     ) {
         this.id = id;
         this.operation = operation;
+        this.input = input;
         this.startedAt = startedAt;
         this.checkpoint = checkpoint;
-        operation.input = input;
-        operation.output = null;
-        operation.intermediateOutputs.clear();
-        operation.intermediateOutputs.addAll(intermediateOutputs);
+        this.intermediateOutputs.addAll(intermediateOutputs);
     }
 
     void execute() {
         execute(operation);
     }
 
+    @SuppressWarnings("unchecked")
     private <I, O> void execute(Operation<I, O> operation) {
         var database = operation.core.getDatabase();
 
         Consumer<O> publish = value -> {
-            synchronized (operation) {
-                operation.intermediateOutputs.add(value);
+            synchronized (intermediateOutputs) {
+                intermediateOutputs.add(value);
                 database.recordIntermediateOutput(
                     id,
-                    operation.intermediateOutputs.size() - 1,
+                    intermediateOutputs.size() - 1,
                     value
                 );
             }
         };
 
-        consumer = publish;
         if (startedAt == null) {
             startedAt = Instant.now();
             database.recordRun(this);
         }
 
         try {
+            I typedInput = (I) input;
             if (operation instanceof ResumableOperation<I, O> resumable) {
                 var entry = checkpoint;
 
-                operation.output = resumable.execute(
-                    operation.input, publish,
+                output = resumable.execute(
+                    typedInput, publish,
                     entry == null ? 0 : entry.position(),
                     entry == null ? null : entry.values(),
                     (position, values) -> {
@@ -76,7 +79,7 @@ public class Run {
                     }
                 );
             } else {
-                operation.output = operation.execute(operation.input, publish);
+                output = operation.execute(typedInput, publish);
             }
         } catch (Throwable failure) {
             exception = failure;
@@ -94,13 +97,41 @@ public class Run {
         return operation;
     }
 
+    public Object getInput() {
+        return input;
+    }
+
+    public Object getOutput() {
+        return output;
+    }
+
+    public List<Object> getIntermediateOutputs() {
+        synchronized (intermediateOutputs) {
+            return new ArrayList<>(intermediateOutputs);
+        }
+    }
+
     public Thread getThread() {
         return thread;
     }
 
-    // TODO: Review interruption handling for use within Operation.execute().
-    public void await() throws InterruptedException {
-        thread.join();
+    public Object await() {
+        try {
+            thread.join();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException(interrupted);
+        }
+        if (exception != null) {
+            if (exception instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            if (exception instanceof Error error) {
+                throw error;
+            }
+            throw new RuntimeException(exception);
+        }
+        return output;
     }
 
     public Instant getStartedAt() {

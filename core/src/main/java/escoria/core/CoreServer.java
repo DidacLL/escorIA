@@ -60,9 +60,9 @@ public class CoreServer {
 
                 clients.add(client);
 
-                Thread.startVirtualThread(
+                new Thread(
                     () -> handleConnection(client)
-                );
+                ).start();
 
             } catch (IOException exception) {
                 if (!socket.isClosed()) {

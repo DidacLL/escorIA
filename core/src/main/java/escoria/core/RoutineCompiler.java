@@ -2,7 +2,6 @@ package escoria.core;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.lang.reflect.Type;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -45,9 +44,20 @@ public class RoutineCompiler {
 
     public String generate(RoutineSource source) {
         if (source.family() != null && !source.family().isBlank()) {
+            var info = core.getFamilies().get(source.family());
+            if (info == null) {
+                throw new IllegalArgumentException(
+                    "Unknown family: " + source.family()
+                );
+            }
+
             return generate(
-                source.className(), resolveFamily(source.family()),
-                source.body(), source.resumable()
+                source.className(),
+                info.inputType().getCanonicalName(),
+                info.outputType().getCanonicalName(),
+                info.type(),
+                source.body(),
+                source.resumable()
             );
         }
 
@@ -61,51 +71,26 @@ public class RoutineCompiler {
         );
     }
 
-    private Class<?> resolveFamily(String name) {
-        return core.getFamilies().keySet().stream()
-            .filter(family -> family.getName().equals(name))
-            .findFirst()
-            .orElseThrow(() ->
-                new IllegalArgumentException("Unknown family: " + name)
-            );
-    }
-
     public String generate(
         String className,
         Class<?> family,
         String body,
         boolean resumable
     ) {
-        var contract = core.getFamilies().get(family);
-
-        if (contract == null) {
+        var info = core.getFamilies().get(family.getName());
+        if (info == null) {
             throw new IllegalArgumentException(
                 "Unknown family: " + family.getName()
             );
         }
 
-        // Provisional: canonical names may not be valid Java source spellings.
-        // Reflection Type remains a valid alternative; verify arrays and nested classes.
         return generate(
             className,
-            contract.containedType(0).toCanonical(),
-            contract.containedType(1).toCanonical(),
-            family,
+            info.inputType().getCanonicalName(),
+            info.outputType().getCanonicalName(),
+            info.type(),
             body,
             resumable
-        );
-    }
-
-    public String generate(
-        String className,
-        Type inputType,
-        Type outputType,
-        String body,
-        boolean resumable
-    ) {
-        return generate(
-            className, inputType.getTypeName(), outputType.getTypeName(),
-            null, body, resumable
         );
     }
 
@@ -197,8 +182,8 @@ public class RoutineCompiler {
             : className.substring(0, separator);
 
         return Stream.concat(
-                core.getOperations().keySet().stream(),
-                core.getFamilies().keySet().stream()
+                core.getOperations().values().stream().map(Core.OperationInfo::type),
+                core.getFamilies().values().stream().map(Core.FamilyInfo::type)
             )
             .map(Class::getPackageName)
             .filter(name -> !name.isEmpty())

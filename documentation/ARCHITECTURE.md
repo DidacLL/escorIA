@@ -102,24 +102,25 @@ classDiagram
     Run --> Thread
     class Run {
         id
-        executionInformation
-    }
-    class Operation {
         input
         intermediateOutputs
         output
+        executionInformation
+    }
+    class Operation {
+        +execute(...) O
     }
 ```
 
-The Core discovers available Operation classes at startup, including compiled Routines, without registration or constructing their instances. It provides their names, input and output types and family interfaces. Instances are obtained through ordinary Java as needed.
+The Core discovers available Operation classes at startup, including compiled Routines, without registration or constructing their instances. It provides their names, concrete input and output classes and family interfaces. Instances are obtained through ordinary Java as needed.
 
 ### Runs and execution
 
-A Run associates a particular execution's Operation instance, consumer and thread with its ID and execution information. The instance holds its input and outputs, accessible through the Run. The Run executes its Operation; the Core manages Runs and their threads. Runs form a flat collection, each identified by a UUID.
+A Run represents a single execution: it holds its UUID, Operation instance, thread, input, intermediate outputs, final output and execution information. An Operation holds only its computation and any computational resources it retains, never Run values. The Run executes its Operation; the Core manages Runs and their threads. Runs form a flat collection, each identified by a UUID.
 
-The Core starts an Operation with its supplied instance or class and input, returning the Run ID immediately. Independent Runs execute concurrently on ordinary platform threads, under OS scheduling. Computational implementations can make use of parallelism and resources through ordinary Java and libraries.
+The Core starts an Operation with its supplied instance or class and input, returning the `Run` immediately. Independent Runs execute concurrently on ordinary platform threads, under OS scheduling. Computational implementations can make use of parallelism and resources through ordinary Java and libraries.
 
-Callers obtain execution information and currently available outputs through the Core using the Run ID, including during execution, without accessing live Run objects. A Routine decides which Operations to run and how to use their outputs through its ordinary Java code. It can retain a Run ID to obtain its information in a subsequent execution.
+Inside the Core, callers may wait for a Run to finish (`run.await()`) and obtain its output directly in memory as an ordinary Java value, without touching SQLite or JSON. External consumers receive the Run UUID and inspect recorded Run information through the Core. A Routine decides which Operations to run and how to use their outputs through its ordinary Java code; when it needs to refer to a Run across sessions, it retains `run.getId()` (a plain UUID) and checks recorded results when needed.
 
 ```mermaid
 sequenceDiagram
@@ -128,14 +129,13 @@ sequenceDiagram
     participant R as Run
     participant O as Operation
     A->>C: Execute Operation
-    C->>R: Associate instance and thread
-    C-->>A: Run ID
+    C->>R: Create Run and start thread
+    C-->>A: Run (or Run ID over TCP)
     R->>O: execute
     Note over R,O: Outputs become available during execution
-    A->>C: Obtain available outputs by ID
-    C-->>A: Available outputs
+    A->>R: await / read outputs in memory
     O-->>R: Final output
-    Note over C,R: Run information and outputs recorded independently
+    Note over C,R: Run information and outputs recorded asynchronously
 ```
 
 Closing or disconnecting a frontend does not interrupt execution in the Core. The owner can start and stop the Core independently of the frontends.
@@ -144,7 +144,7 @@ Closing or disconnecting a frontend does not interrupt execution in the Core. Th
 
 SQLite stores application data. The Core records every Run: its input, intermediate and final outputs, and execution information such as execution times. Recording is independent of continuation. Run information remains accessible by ID across sessions, independently of the original Operation instance and thread. No information needs to be discarded; no retention policy is needed.
 
-Starting Operations, unrelated execution and live output access proceed independently of recording. Use ordinary database facilities and query historical information as needed rather than loading the entire execution history at startup. Existing files remain in their normal local locations.
+Starting Operations and unrelated execution proceed independently of recording. Use ordinary database facilities and query historical information as needed rather than loading the entire execution history at startup. Existing files remain in their normal local locations.
 
 ### Continuation across sessions
 

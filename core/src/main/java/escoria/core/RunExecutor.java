@@ -6,7 +6,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import escoria.protocol.RunDTO;
-import tools.jackson.databind.JavaType;
 
 class RunExecutor {
 
@@ -19,18 +18,19 @@ class RunExecutor {
         this.core = core;
     }
 
-    <I, O> UUID run(Class<? extends Operation<I, O>> type, I input) {
-        var operation = constructOperation(type);
-        return run(operation, input);
+    <I, O> Run run(Class<? extends Operation<I, O>> type, I input) {
+        return run(constructOperation(type), input);
     }
 
-    <I, O> UUID run(Operation<I, O> operation, I input) {
-        synchronized (operation) {
-            return start(new Run(operation, input));
-        }
+    <I, O> Run run(Operation<I, O> operation, I input) {
+        return start(new Run(operation, input));
     }
 
-    private UUID start(Run run) {
+    Run runRaw(Class<? extends Operation<?, ?>> type, Object input) {
+        return start(new Run(constructOperation(type), input));
+    }
+
+    private Run start(Run run) {
         UUID id = run.getId();
 
         run.thread = new Thread(() -> {
@@ -50,7 +50,7 @@ class RunExecutor {
             throw failure;
         }
 
-        return id;
+        return run;
     }
 
     private <T extends Operation<?, ?>> T constructOperation(Class<T> type) {
@@ -64,14 +64,14 @@ class RunExecutor {
     }
 
     void resume(RunDTO saved) {
-        var entry = core.getOperations().entrySet().stream()
-            .filter(e -> e.getKey().getName().equals(saved.operationClass()))
-            .findFirst()
-            .orElseThrow(() -> new IllegalArgumentException(
+        var info = core.getOperations().get(saved.operationClass());
+        if (info == null) {
+            throw new IllegalArgumentException(
                 "Unknown Operation: " + saved.operationClass()
-            ));
+            );
+        }
 
-        if (!ResumableOperation.class.isAssignableFrom(entry.getKey())) {
+        if (!ResumableOperation.class.isAssignableFrom(info.type())) {
             throw new IllegalStateException(
                 "Operation does not support continuation: " + saved.operationClass()
             );
@@ -79,18 +79,10 @@ class RunExecutor {
 
         var database = core.getDatabase();
         var checkpoint = database.restoreCheckpoint(saved.checkpoint());
-        var operation = constructOperation(entry.getKey());
-        resume(operation, entry.getValue(), saved, checkpoint);
-    }
-
-    private <I, O> void resume(
-        Operation<I, O> operation, JavaType type, RunDTO saved,
-        Run.Checkpoint checkpoint
-    ) {
-        var database = core.getDatabase();
-        I input = database.restoreValue(saved.input(), type.containedType(0));
-        List<O> outputs = saved.intermediateOutputs().stream()
-            .map(value -> database.<O>restoreValue(value, type.containedType(1)))
+        var operation = constructOperation(info.type());
+        Object input = database.restoreValue(saved.input(), info.inputType());
+        List<Object> outputs = saved.intermediateOutputs().stream()
+            .map(value -> (Object) database.restoreValue(value, info.outputType()))
             .toList();
 
         start(new Run(saved.id(), operation, input, saved.startedAt(), outputs, checkpoint));
