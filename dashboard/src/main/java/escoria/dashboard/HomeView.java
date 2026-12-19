@@ -1,13 +1,17 @@
 package escoria.dashboard;
 
+import escoria.protocol.ApplicationPaths;
 import escoria.protocol.CoreClient;
 import escoria.protocol.RunSummary;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
@@ -21,6 +25,7 @@ import javafx.util.Duration;
 public class HomeView extends BorderPane {
 
     private final Label coreStatus = new Label("Core: Not checked");
+    private final Button startCore = new Button("Start Core");
     private final Label sessionActivity = new Label();
     private final ListView<RunSummary> recentRuns = new ListView<>();
 
@@ -90,6 +95,12 @@ public class HomeView extends BorderPane {
             new Label("No recent session activity.")
         );
 
+        startCore.setDisable(true);
+        startCore.setOnAction(event -> launchCore());
+
+        var statusRow = new HBox(8, coreStatus, startCore);
+        statusRow.setAlignment(Pos.CENTER_LEFT);
+
         var shortcuts = new HBox(
             8, activity, configuration, playground, documentation
         );
@@ -97,7 +108,7 @@ public class HomeView extends BorderPane {
         var overview = new VBox(
             12,
             title,
-            coreStatus,
+            statusRow,
             sessionActivity,
             shortcuts,
             new Label("Recent activity"),
@@ -144,6 +155,7 @@ public class HomeView extends BorderPane {
                 .count();
 
             coreStatus.setText("Core: Available");
+            startCore.setDisable(true);
 
             sessionActivity.setText(
                 runs.size() + " session Runs"
@@ -164,10 +176,32 @@ public class HomeView extends BorderPane {
 
             // Keep the last known session state visible until the Core becomes reachable again.
             coreStatus.setText("Core: Not reachable");
+            startCore.setDisable(false);
         });
 
         var thread = new Thread(task, "Home overview");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    private void launchCore() {
+        Path windowsLauncher = ApplicationPaths.ROOT.resolve("escorIA.exe");
+        Path unixLauncher = ApplicationPaths.ROOT.resolve("bin").resolve("escorIA");
+        Path launcher = Files.isRegularFile(windowsLauncher) ? windowsLauncher : unixLauncher;
+
+        if (!Files.isRegularFile(launcher)) {
+            coreStatus.setText("Core: Launcher not found (" + launcher + ")");
+            return;
+        }
+
+        try {
+            new ProcessBuilder(launcher.toString())
+                .directory(ApplicationPaths.ROOT.toFile())
+                .start();
+            coreStatus.setText("Core: Starting...");
+            startCore.setDisable(true);
+        } catch (IOException failure) {
+            coreStatus.setText("Core: Failed to start (" + failure.getMessage() + ")");
+        }
     }
 }

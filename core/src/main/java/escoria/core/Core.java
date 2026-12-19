@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.logging.FileHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -231,6 +232,11 @@ public class Core {
     /** Constructs a fresh instance of {@code type} and starts it, returning its {@link Run} immediately. */
     public <I, O> Run run(Class<? extends Operation<I, O>> type, I input) {
         return executor.run(type, input);
+    }
+
+    /** Returns the in-memory session {@link Run} for {@code id}, or {@code null} if from an earlier session. */
+    public Run getRun(UUID id) {
+        return executor.getRun(id);
     }
 
     RunExecutor getRunExecutor() {

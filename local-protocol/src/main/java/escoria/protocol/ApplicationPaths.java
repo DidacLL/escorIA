@@ -11,9 +11,16 @@ import java.nio.file.Path;
  */
 public final class ApplicationPaths {
 
-    /** Installation root supplied by the launcher via the {@code escoria.root} JVM property. */
-    public static final Path ROOT =
-        Path.of(System.getProperty("escoria.root"));
+    /**
+     * Installation root supplied by the launcher via the {@code escoria.root} JVM property
+     * (falling back to {@code ./.escoria} when launched outside an installed image).
+     */
+    public static final Path ROOT = Path.of(
+        System.getProperty(
+            "escoria.root",
+            Path.of(System.getProperty("user.dir"), ".escoria").toString()
+        )
+    );
 
     /** Editable configuration files (settings, prompts, defaults). */
     public static final Path CONFIGURATION =

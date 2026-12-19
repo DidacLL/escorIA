@@ -20,9 +20,9 @@ The Core runs independently of the application's interfaces. The owner can start
 
 At startup, it discovers available Operation classes. Instances are created as needed.
 
-The Core executes Operations regardless of their origin, including those invoked by other Operations. Each execution is a Run. A common execution endpoint gives local consumers access to the functionality. Inputs and outputs are ordinary Java values. Starting an Operation immediately returns its Run ID, regardless of the caller. Callers can obtain execution information and available outputs during execution and by ID across sessions. A caller may wait for the execution to finish when needed.
+The Core executes Operations regardless of their origin, including those invoked by Routines. Each execution is a Run. A common execution endpoint gives local consumers access to the functionality. Inputs and outputs are ordinary Java values. Starting an Operation immediately returns its Run in memory (or Run ID over the local protocol). Callers can obtain execution information and available outputs during execution and by ID across sessions. A caller may wait for the execution to finish when needed.
 
-Runs can execute concurrently, independently of recording or unrelated work. Closing an interface does not interrupt them. Operations, including Routines, can support continuation through explicit checkpoints. At startup the Core checks for interrupted Runs with a recorded checkpoint and wakes those supporting continuation under their original IDs. Interrupted Runs without a checkpoint are not restarted. The executing functionality continues from its saved checkpoint with its retained values.
+Runs can execute concurrently, independently of recording or unrelated work. Closing an interface does not interrupt them. Routines can opt into continuation through explicit checkpoints. At startup the Core checks for interrupted Runs with a recorded checkpoint and wakes those supporting continuation under their original IDs. Interrupted Runs without a checkpoint are not restarted. The executing Routine continues from its saved checkpoint with its retained values.
 
 Operations can record their execution through ordinary logs, which the Dashboard can display.
 

@@ -191,7 +191,7 @@ public class RoutineCompiler {
         if (normalized.endsWith(";")) {
             normalized = normalized.substring(0, normalized.length() - 1).strip();
         }
-        return normalized;
+        return normalized.replace('$', '.');
     }
 
     private record Variable(String name, String type, boolean declaredFinal) {}

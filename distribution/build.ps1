@@ -1,5 +1,7 @@
 param(
-    [Parameter(Mandatory)][string]$Jdk
+    [Parameter(Mandatory)][string]$Jdk,
+    [string]$Mvn = 'mvn.cmd',
+    [switch]$SkipMsi
 )
 $ErrorActionPreference = 'Stop'
 $Jdk = (Resolve-Path $Jdk).Path
@@ -7,6 +9,7 @@ $env:JAVA_HOME = $Jdk
 $root = Split-Path $PSScriptRoot -Parent
 $build = Join-Path $root 'target\distribution'
 $inputDir = Join-Path $build 'input'
+$javafxDir = Join-Path $build 'javafx'
 $runtime = Join-Path $build 'runtime'
 $image = Join-Path $build 'image'
 $package = Join-Path $build 'package'
@@ -19,21 +22,45 @@ function Run([string]$exe, [string[]]$arguments) {
 
 if (Test-Path $build) { Remove-Item $build -Recurse -Force }
 New-Item -ItemType Directory $inputDir -Force | Out-Null
+New-Item -ItemType Directory $javafxDir -Force | Out-Null
 Push-Location $root
 try {
-    Run 'mvn.cmd' @('-pl','core','-am','install','-DskipTests')
-    Run 'mvn.cmd' @('-pl','core','dependency:copy-dependencies',
+    Run $Mvn @('install','-DskipTests')
+    Run $Mvn @('-pl','core','dependency:copy-dependencies',
         '-DincludeScope=runtime',"-DoutputDirectory=$inputDir")
+    Run $Mvn @('-pl','dashboard','dependency:copy-dependencies',
+        '-DincludeScope=runtime','-DincludeGroupIds=org.openjfx',
+        "-DoutputDirectory=$javafxDir")
+
     $pom = [xml](Get-Content 'pom.xml' -Raw)
-    $jar = "core-$($pom.project.version).jar"
-    Copy-Item "core\target\$jar" $inputDir
-    Run 'mvn.cmd' @('-pl','core','javadoc:javadoc',
-        "-DreportOutputDirectory=$build\documentation")
+    $version = $pom.project.version
+    $coreJar = "core-$version.jar"
+    $dashboardJar = "dashboard-$version.jar"
+    Copy-Item "core\target\$coreJar" $inputDir
+    Copy-Item "dashboard\target\$dashboardJar" $inputDir
+
+    # Keep only platform-classified JavaFX jars on the module path (empty aggregator jars have duplicate module names).
+    Get-ChildItem $javafxDir -Filter 'javafx-*.jar' |
+        Where-Object { $_.BaseName -notmatch '-(win|linux|mac)' } |
+        Remove-Item -Force
+
+    Run $Mvn @('-pl','core','javadoc:javadoc')
     Run "$bin\jlink.exe" @('--add-modules',
         'java.se,jdk.management,jdk.compiler,jdk.charsets,jdk.localedata,jdk.zipfs,jdk.crypto.ec,jdk.unsupported',
         '--output',$runtime)
+
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    $dashboardLauncher = Join-Path $build 'dashboard.properties'
+    [System.IO.File]::WriteAllText($dashboardLauncher, @"
+main-jar=$dashboardJar
+main-class=escoria.dashboard.Dashboard
+win-console=false
+java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enable-native-access=javafx.graphics --module-path `$APPDIR/javafx --add-modules javafx.controls
+"@, $utf8NoBom)
+
     Run "$bin\jpackage.exe" @('--type','app-image','--name','escorIA',
-        '--input',$inputDir,'--main-jar',$jar,'--main-class','escoria.core.Core',
+        '--input',$inputDir,'--main-jar',$coreJar,'--main-class','escoria.core.Core',
+        '--add-launcher',"escorIA-dashboard=$dashboardLauncher",
         '--runtime-image',$runtime,'--win-console',
         '--java-options','-Descoria.root=$ROOTDIR',
         '--java-options','--enable-native-access=ALL-UNNAMED','--dest',$image)
@@ -45,12 +72,17 @@ try {
         throw 'Missing generated application classpath'
     }
     $content = $content.Replace('[Application]', "[Application]" + [Environment]::NewLine + 'app.classpath=$ROOTDIR/classes')
-    Set-Content -LiteralPath $cfg -Value $content -Encoding utf8NoBOM
+    [System.IO.File]::WriteAllText($cfg, $content, $utf8NoBom)
+
+    Copy-Item $javafxDir "$installedImage\app\javafx" -Recurse
     New-Item -ItemType Directory "$installedImage\classes" -Force | Out-Null
-    Copy-Item "$build\documentation\apidocs" "$installedImage\documentation" -Recurse
-    Run "$bin\jpackage.exe" @('--type','msi','--name','escorIA',
-        '--app-image',$installedImage,'--win-per-user-install',
-        '--install-dir','escorIA','--dest',$package)
+    Copy-Item "core\target\reports\apidocs" "$installedImage\documentation" -Recurse
+
+    if (-not $SkipMsi) {
+        Run "$bin\jpackage.exe" @('--type','msi','--name','escorIA',
+            '--app-image',$installedImage,'--win-per-user-install',
+            '--install-dir','escorIA','--dest',$package)
+    }
 } finally {
     Pop-Location
 }

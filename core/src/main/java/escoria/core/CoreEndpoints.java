@@ -223,18 +223,22 @@ public class CoreEndpoints {
     }
 
     private RunSummary toSummary(Run run) {
+        var finishedAt = run.getFinishedAt();
         return new RunSummary(
             run.getId(),
             run.getCallerId(),
             run.getOperation().getClass().getName(),
             run.getStartedAt(),
-            run.getFinishedAt(),
+            finishedAt,
             run.getException() != null
         );
     }
 
     /** Converts an in-memory Run to its wire DTO on the socket thread (never on the Run thread). */
     private RunDTO toDTO(Run run) {
+        // Read finishedAt first (volatile) so happens-before guarantees output, exception and startedAt are visible.
+        var finishedAt = run.getFinishedAt();
+        var startedAt = run.getStartedAt();
         var input = run.getInput();
         var output = run.getOutput();
         var failure = run.getException();
@@ -249,8 +253,8 @@ public class CoreEndpoints {
                 .map(value -> mapper.<JsonNode>valueToTree(value))
                 .toList(),
             failure == null && output != null ? mapper.valueToTree(output) : null,
-            run.getStartedAt(),
-            run.getFinishedAt(),
+            startedAt,
+            finishedAt,
             failure == null ? null : failure.toString(),
             checkpoint == null ? null : mapper.valueToTree(checkpoint)
         );

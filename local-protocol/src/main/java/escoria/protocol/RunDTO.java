@@ -34,4 +34,10 @@ public record RunDTO(
     Instant finishedAt,
     String exception,
     JsonNode checkpoint
-) {}
+) {
+    public RunDTO {
+        if (input != null && input.isNull()) input = null;
+        if (output != null && output.isNull()) output = null;
+        if (checkpoint != null && checkpoint.isNull()) checkpoint = null;
+    }
+}

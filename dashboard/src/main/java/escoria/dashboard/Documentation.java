@@ -17,7 +17,7 @@ public final class Documentation {
 
     public static void open(String className) throws IOException {
         openPage(ApplicationPaths.DOCUMENTATION.resolve(
-            className.replace('.', '/') + ".html"
+            className.replace('.', '/').replace('$', '.') + ".html"
         ));
     }
 
