@@ -5,8 +5,6 @@ import escoria.protocol.TypeDTO;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.file.Path;
-import java.time.Instant;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -171,7 +169,6 @@ public class OperationInput extends VBox {
                  "java.math.BigInteger",
                  "java.math.BigDecimal",
                  "java.nio.file.Path",
-                 "java.time.Instant",
                  "java.util.UUID" -> true;
 
             default -> false;
@@ -288,17 +285,6 @@ public class OperationInput extends VBox {
 
             case "java.nio.file.Path" ->
                 Path.of(value).toString();
-
-            case "java.time.Instant" -> {
-                try {
-                    yield Instant.parse(value).toString();
-                } catch (DateTimeParseException failure) {
-                    throw new IllegalArgumentException(
-                        "Expected ISO-8601 instant (e.g. 2026-12-19T12:00:00Z).",
-                        failure
-                    );
-                }
-            }
 
             case "char", "java.lang.Character" -> {
                 if (value.length() != 1) {
