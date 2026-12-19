@@ -3,14 +3,16 @@ package escoria.dashboard;
 import escoria.protocol.CoreClient;
 import escoria.protocol.OperationDTO;
 
+import java.util.UUID;
+
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.SplitPane;
-import javafx.scene.control.TextArea;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 
 /**
@@ -28,7 +30,10 @@ public class HomeView extends BorderPane {
     private final Label status = new Label();
     private final OperationInput input = new OperationInput();
     private final Button run = new Button("Run");
-    private final TextArea result = new TextArea();
+    private final RunDetails result = new RunDetails();
+    private final Button refreshResult = new Button("Refresh result");
+
+    private UUID runId;
 
     public HomeView() {
 
@@ -60,8 +65,10 @@ public class HomeView extends BorderPane {
         run.setDisable(true);
         run.setOnAction(event -> execute());
 
-        result.setEditable(false);
         result.setPrefRowCount(5);
+
+        refreshResult.setDisable(true);
+        refreshResult.setOnAction(event -> refreshResult());
 
         var details = new VBox(8,
             new Label("Operation"), className,
@@ -69,7 +76,7 @@ public class HomeView extends BorderPane {
             new Label("Output type"), outputType,
             new Label("Families"), families,
             new Label("Input"), input,
-            run,
+            new HBox(8, run, refreshResult),
             new Label("Execution"), result
         );
 
@@ -102,6 +109,8 @@ public class HomeView extends BorderPane {
             ? null : operation.inputType());
 
         run.setDisable(!input.isSupported());
+        runId = null;
+        refreshResult.setDisable(true);
         result.clear();
     }
 
@@ -152,13 +161,12 @@ public class HomeView extends BorderPane {
         status.setText("Submitting Run...");
 
         task.setOnSucceeded(event -> {
-            result.setText(
-                "Run: " + task.getValue()
-                + "\nSee Activity for execution results."
-            );
+            runId = task.getValue();
 
+            refreshResult.setDisable(false);
             setDisable(false);
-            status.setText("");
+
+            refreshResult();
         });
 
         task.setOnFailed(event -> {
@@ -173,5 +181,46 @@ public class HomeView extends BorderPane {
 
     // TODO: Support structured inputs following PRQ-001.
 
-    // TODO: Present recorded outputs directly in Home.
+    private void refreshResult() {
+        if (runId == null) {
+            return;
+        }
+
+        var id = runId;
+
+        var task = CoreRequest.create(client ->
+            client.getRun(id)
+        );
+
+        setDisable(true);
+        status.setText("Reading Run...");
+
+        task.setOnSucceeded(event -> {
+            var recorded = task.getValue();
+
+            if (recorded == null) {
+                result.setText(
+                    "Run: " + id
+                    + "\nRecorded information not yet available."
+                );
+            } else {
+                result.show(recorded);
+            }
+
+            setDisable(false);
+            status.setText("");
+        });
+
+        task.setOnFailed(event -> {
+            setDisable(false);
+            status.setText(task.getException().toString());
+        });
+
+        var thread = new Thread(task, "Run result");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    // TODO: Refresh displayed Run information periodically
+    // while the owner is observing it.
 }

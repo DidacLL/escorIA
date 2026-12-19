@@ -10,7 +10,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.SplitPane;
-import javafx.scene.control.TextArea;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 
@@ -21,13 +20,11 @@ import javafx.scene.layout.HBox;
 public class ActivityView extends BorderPane {
 
     private final ListView<RunDTO> runs = new ListView<>();
-    private final TextArea details = new TextArea();
+    private final RunDetails details = new RunDetails();
     private final Label status = new Label();
     private final ComboBox<String> runSelection = new ComboBox<>();
 
     public ActivityView() {
-        details.setEditable(false);
-
         runs.setCellFactory(view -> new ListCell<>() {
             @Override
             protected void updateItem(
@@ -45,7 +42,7 @@ public class ActivityView extends BorderPane {
         runs.getSelectionModel()
             .selectedItemProperty()
             .addListener((observable, previous, selected) ->
-                showRun(selected));
+                details.show(selected));
 
         runSelection.getItems().addAll(
             "Active Runs",
@@ -74,45 +71,6 @@ public class ActivityView extends BorderPane {
         setBottom(status);
 
         refresh();
-    }
-
-    private void showRun(RunDTO run) {
-        if (run == null) {
-            details.clear();
-            return;
-        }
-
-        details.setText("""
-            Run: %s
-            Operation: %s
-            Started: %s
-            Finished: %s
-
-            Input:
-            %s
-
-            Intermediate outputs:
-            %s
-
-            Output:
-            %s
-
-            Exception:
-            %s
-
-            Checkpoint:
-            %s
-            """.formatted(
-                run.id(),
-                run.operationClass(),
-                run.startedAt(),
-                run.finishedAt(),
-                run.input(),
-                run.intermediateOutputs(),
-                run.output(),
-                run.exception(),
-                run.checkpoint()
-            ));
     }
 
     private void refresh() {
