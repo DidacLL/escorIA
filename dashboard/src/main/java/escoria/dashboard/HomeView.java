@@ -162,9 +162,8 @@ public class HomeView extends BorderPane {
         task.setOnFailed(event -> {
             loading = false;
 
+            // Keep the last known session state visible until the Core becomes reachable again.
             coreStatus.setText("Core: Not reachable");
-            sessionActivity.setText("");
-            recentRuns.getItems().clear();
         });
 
         var thread = new Thread(task, "Home overview");

@@ -40,6 +40,10 @@ public class ConfigurationView extends BorderPane {
         setBottom(status);
     }
 
+    public void ensureLoaded() {
+        routineEditor.ensureLoaded();
+    }
+
     private void open(Path directory) {
         try {
             Desktop.getDesktop().open(directory.toFile());

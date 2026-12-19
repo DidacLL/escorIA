@@ -33,6 +33,7 @@ public class RoutineEditor extends BorderPane {
     private final CheckBox resumable = new CheckBox();
     private final TextArea body = new TextArea();
     private final TextArea diagnostics = new TextArea();
+    private boolean loaded;
 
     public RoutineEditor() {
 
@@ -122,9 +123,12 @@ public class RoutineEditor extends BorderPane {
         split.setDividerPositions(0.25);
         setPadding(new Insets(8));
         setCenter(split);
+    }
 
-        // Load saved sources asynchronously; no existing connection is required.
-        refresh();
+    public void ensureLoaded() {
+        if (!loaded) {
+            refresh();
+        }
     }
 
     private ListCell<FamilyDTO> familyCell() {
@@ -178,6 +182,7 @@ public class RoutineEditor extends BorderPane {
             family.getItems().setAll(available);
 
             request(CoreClient::getRoutines, sources -> {
+                loaded = true;
                 routines.getSelectionModel().clearSelection();
                 routines.getItems().setAll(sources);
             });

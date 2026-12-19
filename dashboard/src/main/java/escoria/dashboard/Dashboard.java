@@ -16,12 +16,13 @@ public class Dashboard extends Application {
     public void start(Stage stage) {
 
         var activity = new ActivityView();
+        var configuration = new ConfigurationView();
         var playground = new PlaygroundView();
 
         var activityTab = new Tab("Activity", activity);
 
         var configurationTab = new Tab(
-            "Configuration", new ConfigurationView()
+            "Configuration", configuration
         );
 
         var playgroundTab = new Tab(
@@ -54,6 +55,9 @@ public class Dashboard extends Application {
             .addListener((observable, previous, selected) -> {
                 home.setObserving(selected == homeTab);
                 activity.setObserving(selected == activityTab);
+                if (selected == configurationTab) {
+                    configuration.ensureLoaded();
+                }
                 playground.setObserving(selected == playgroundTab);
             });
 

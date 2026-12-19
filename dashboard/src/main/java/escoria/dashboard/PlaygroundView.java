@@ -58,6 +58,7 @@ public class PlaygroundView extends BorderPane {
     private final RunComparison comparison = new RunComparison();
 
     private UUID runId;
+    private boolean loaded;
     private boolean observing;
     private boolean loadingResult;
     private boolean finished;
@@ -178,12 +179,14 @@ public class PlaygroundView extends BorderPane {
         setBottom(status);
 
         resultTimer.setCycleCount(Timeline.INDEFINITE);
-        refresh();
     }
 
     public void setObserving(boolean observing) {
         this.observing = observing;
         if (observing) {
+            if (!loaded) {
+                refresh();
+            }
             if (!finished) {
                 refreshResult();
             }
@@ -262,6 +265,7 @@ public class PlaygroundView extends BorderPane {
 
             discovered.setAll(found);
             filterOperations();
+            loaded = true;
             setDisable(false);
             status.setText("");
         });
