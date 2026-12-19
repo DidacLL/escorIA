@@ -99,9 +99,8 @@ public class CoreEndpoints {
                 }
 
                 case "stop" -> {
-                    // Stop asynchronously so this response returns cleanly before CoreServer closes sockets.
-                    new Thread(core::stop, "core-stop").start();
-                    yield null;
+                    // CoreServer initiates shutdown after writing this process identity.
+                    yield ProcessHandle.current().pid();
                 }
 
                 default -> throw new IllegalArgumentException(

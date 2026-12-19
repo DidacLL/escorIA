@@ -27,6 +27,9 @@ public class CoreServer {
         Logger.getLogger(CoreServer.class.getName());
 
     private final CoreEndpoints endpoints;
+    private final Core core;
+    private final java.util.concurrent.atomic.AtomicBoolean stopping =
+        new java.util.concurrent.atomic.AtomicBoolean();
 
     private ServerSocket socket;
     private Thread listener;
@@ -35,6 +38,7 @@ public class CoreServer {
         new ConcurrentHashMap<>();
 
     public CoreServer(Core core) {
+        this.core = core;
         this.endpoints = new CoreEndpoints(core);
     }
 
@@ -132,6 +136,15 @@ public class CoreServer {
                 );
 
                 var response = endpoints.handle(request);
+
+                if ("stop".equals(request.method()) && response.error() == null) {
+                    // Send the identity before closing any client sockets.
+                    LocalProtocol.write(output, response);
+                    if (stopping.compareAndSet(false, true)) {
+                        new Thread(core::stop, "core-stop").start();
+                    }
+                    return;
+                }
 
                 LocalProtocol.write(output, response);
             }

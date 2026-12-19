@@ -33,6 +33,8 @@ public class HomeView extends BorderPane {
 
     private boolean observing;
     private boolean loading;
+    private boolean transitioning;
+    private boolean shutdownUnconfirmed;
 
     private final Timeline timer = new Timeline(
         new KeyFrame(Duration.seconds(1), event -> refresh())
@@ -143,7 +145,7 @@ public class HomeView extends BorderPane {
     }
 
     private void refresh() {
-        if (!observing || loading) {
+        if (!observing || loading || transitioning) {
             return;
         }
 
@@ -156,6 +158,10 @@ public class HomeView extends BorderPane {
         task.setOnSucceeded(event -> {
             loading = false;
 
+            if (transitioning) {
+                return;
+            }
+            shutdownUnconfirmed = false;
             var runs = task.getValue();
 
             long unfinished = runs.stream()
@@ -184,6 +190,10 @@ public class HomeView extends BorderPane {
         task.setOnFailed(event -> {
             loading = false;
 
+            if (transitioning || shutdownUnconfirmed) {
+                return;
+            }
+
             // Keep the last known session state visible until the Core becomes reachable again.
             coreStatus.setText("Core: Not reachable");
             startCore.setDisable(false);
@@ -201,65 +211,63 @@ public class HomeView extends BorderPane {
     }
 
     private void stopCore(boolean relaunch) {
+        if (transitioning) {
+            return;
+        }
+        transitioning = true;
         startCore.setDisable(true);
         restartCore.setDisable(true);
         stopCore.setDisable(true);
         coreStatus.setText(relaunch ? "Core: Restarting..." : "Core: Stopping...");
 
-        var task = CoreRequest.create(client -> {
-            client.stopCore();
-            return null;
-        });
+        var task = new javafx.concurrent.Task<Void>() {
+            @Override
+            protected Void call() throws Exception {
+                var client = new CoreClient();
+                long pid;
+                try {
+                    client.connect();
+                    pid = client.stopCore();
+                } finally {
+                    client.disconnect();
+                }
+                if (pid <= 0) {
+                    throw new IOException("Core did not return its process identity");
+                }
+                // A closed listener is not completion. Wait for the actual process,
+                // including its Run completion, database drain and shutdown hooks.
+                var process = ProcessHandle.of(pid);
+                if (process.isPresent()) {
+                    process.get().onExit().get();
+                }
+                return null;
+            }
+        };
 
         task.setOnSucceeded(event -> {
             CoreRequest.close();
+            transitioning = false;
+            shutdownUnconfirmed = false;
             if (relaunch) {
-                waitAndLaunchCore();
+                launchCore();
+            } else {
+                coreStatus.setText("Core: Stopped");
+                startCore.setDisable(false);
             }
         });
         task.setOnFailed(event -> {
             CoreRequest.close();
-            if (relaunch) {
-                launchCore();
-            } else {
-                coreStatus.setText("Core: Not reachable");
-                startCore.setDisable(false);
-            }
+            transitioning = false;
+            shutdownUnconfirmed = true;
+            coreStatus.setText("Core: Shutdown not confirmed (" + task.getException().getMessage() + ")");
+            // A failed request is not permission to start a replacement.
+            startCore.setDisable(true);
+            refresh();
         });
 
-        var thread = new Thread(task, "Core stop");
+        var thread = new Thread(task, "Core shutdown");
         thread.setDaemon(true);
         thread.start();
-    }
-
-    private void waitAndLaunchCore() {
-        Path launcher = findCoreLauncher();
-        if (launcher == null) {
-            coreStatus.setText("Core: Stopped (restart from IDE — no installed launcher)");
-            startCore.setDisable(false);
-            return;
-        }
-
-        // Wait briefly for the previous Core process to release port 8765 before launching a fresh one.
-        var waiter = new Thread(() -> {
-            long deadline = System.currentTimeMillis() + 5_000;
-            while (System.currentTimeMillis() < deadline) {
-                var probe = new CoreClient();
-                try {
-                    probe.connect();
-                    probe.disconnect();
-                    Thread.sleep(150);
-                } catch (IOException closed) {
-                    break;
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
-            }
-            javafx.application.Platform.runLater(this::launchCore);
-        }, "Core restart");
-        waiter.setDaemon(true);
-        waiter.start();
     }
 
     private Path findCoreLauncher() {

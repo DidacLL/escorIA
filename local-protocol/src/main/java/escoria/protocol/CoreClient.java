@@ -153,9 +153,9 @@ public class CoreClient {
         ));
     }
 
-    /** Requests an orderly shutdown of the resident Core process. */
-    public void stopCore() throws IOException {
-        request(new Request("stop", null));
+    /** Requests orderly shutdown and returns the identity of the stopping process. */
+    public long stopCore() throws IOException {
+        return request(new Request("stop", null)).result().asLong();
     }
 
     /**
