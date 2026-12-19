@@ -1,11 +1,16 @@
 package escoria.dashboard;
 
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.function.Consumer;
 
-import escoria.protocol.CoreClient;
 import escoria.protocol.FamilyDTO;
+import escoria.protocol.OperationDTO;
 import escoria.protocol.RoutineSource;
+import escoria.protocol.TypeDTO;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -24,6 +29,12 @@ import javafx.scene.layout.VBox;
 
 public class RoutineEditor extends BorderPane {
 
+    private record LoadedData(
+        List<FamilyDTO> families,
+        List<OperationDTO> operations,
+        List<RoutineSource> routines
+    ) {}
+
     private final ListView<RoutineSource> routines = new ListView<>();
 
     private final TextField className = new TextField();
@@ -31,6 +42,8 @@ public class RoutineEditor extends BorderPane {
     private final TextField inputType = new TextField();
     private final TextField outputType = new TextField();
     private final CheckBox resumable = new CheckBox();
+    private final ComboBox<OperationDTO> operationPicker = new ComboBox<>();
+    private final TextArea imports = new TextArea();
     private final TextArea body = new TextArea();
     private final TextArea diagnostics = new TextArea();
     private boolean loaded;
@@ -53,7 +66,6 @@ public class RoutineEditor extends BorderPane {
             }
         );
 
-        // TODO: Add links to Operations, family contracts and local Javadoc.
         family.setCellFactory(view -> familyCell());
         family.setButtonCell(familyCell());
 
@@ -77,6 +89,21 @@ public class RoutineEditor extends BorderPane {
         var clearFamily = new Button("Clear");
         clearFamily.setOnAction(event -> family.setValue(null));
 
+        operationPicker.setPromptText("Select Operation to import");
+        operationPicker.setMaxWidth(Double.MAX_VALUE);
+        operationPicker.setCellFactory(view -> operationCell());
+        operationPicker.setButtonCell(operationCell());
+        HBox.setHgrow(operationPicker, Priority.ALWAYS);
+
+        var addOperation = new Button("Add import");
+        addOperation.setOnAction(event -> addSelectedOperationImport());
+
+        var openOperationDocs = new Button("Docs");
+        openOperationDocs.setOnAction(event -> openDocumentation());
+
+        imports.setPrefRowCount(3);
+        imports.setPromptText("One fully qualified Java class per line");
+
         diagnostics.setEditable(false);
         diagnostics.setPrefRowCount(6);
 
@@ -89,6 +116,11 @@ public class RoutineEditor extends BorderPane {
         fields.addRow(2, new Label("Input type"), inputType);
         fields.addRow(3, new Label("Output type"), outputType);
         fields.addRow(4, new Label("Resumable"), resumable);
+        fields.addRow(5, new Label("Imports"),
+            new VBox(6,
+                new HBox(8, operationPicker, addOperation, openOperationDocs),
+                imports
+            ));
         GridPane.setHgrow(className, Priority.ALWAYS);
         GridPane.setHgrow(inputType, Priority.ALWAYS);
         GridPane.setHgrow(outputType, Priority.ALWAYS);
@@ -96,7 +128,7 @@ public class RoutineEditor extends BorderPane {
         var create = new Button("New");
         create.setOnAction(event -> {
             routines.getSelectionModel().clearSelection();
-            showSource(new RoutineSource("", null, "", "", false, ""));
+            showSource(new RoutineSource("", null, "", "", false, List.of(), ""));
             diagnostics.clear();
         });
 
@@ -146,6 +178,80 @@ public class RoutineEditor extends BorderPane {
         };
     }
 
+    private ListCell<OperationDTO> operationCell() {
+        return new ListCell<>() {
+            @Override
+            protected void updateItem(
+                OperationDTO item, boolean empty
+            ) {
+                super.updateItem(item, empty);
+
+                setText(empty || item == null
+                    ? null
+                    : item.className());
+            }
+        };
+    }
+
+    private void addSelectedOperationImport() {
+        var operation = operationPicker.getValue();
+        if (operation == null) {
+            return;
+        }
+
+        var updated = new LinkedHashSet<>(readImports());
+        updated.add(operation.className());
+        addImportableType(updated, operation.inputType());
+        addImportableType(updated, operation.outputType());
+        imports.setText(String.join("\n", updated));
+    }
+
+    private static void addImportableType(
+        LinkedHashSet<String> target, TypeDTO type
+    ) {
+        if (type == null) {
+            return;
+        }
+        String name = type.elementType() != null
+            ? stripArraySuffix(type.elementType().name())
+            : stripArraySuffix(type.name());
+
+        if (name.contains(".") && !name.startsWith("java.lang.") && !name.contains("<")) {
+            target.add(name);
+        }
+    }
+
+    private static String stripArraySuffix(String name) {
+        while (name.endsWith("[]")) {
+            name = name.substring(0, name.length() - 2);
+        }
+        return name;
+    }
+
+    private void openDocumentation() {
+        var selected = operationPicker.getValue();
+        try {
+            if (selected != null) {
+                Documentation.open(selected.className());
+            } else {
+                Documentation.open();
+            }
+        } catch (IOException | UnsupportedOperationException failure) {
+            diagnostics.setText(failure.getMessage());
+        }
+    }
+
+    private List<String> readImports() {
+        var lines = new ArrayList<String>();
+        for (String line : imports.getText().lines().toList()) {
+            String trimmed = line.strip();
+            if (!trimmed.isEmpty()) {
+                lines.add(trimmed);
+            }
+        }
+        return lines;
+    }
+
     private RoutineSource readForm() {
         var selected = family.getValue();
 
@@ -155,6 +261,7 @@ public class RoutineEditor extends BorderPane {
             inputType.getText(),
             outputType.getText(),
             resumable.isSelected(),
+            readImports(),
             body.getText()
         );
     }
@@ -174,18 +281,22 @@ public class RoutineEditor extends BorderPane {
         outputType.setText(selected == null
             ? source.outputType() : selected.outputType());
         resumable.setSelected(source.resumable());
+        imports.setText(source.imports() == null
+            ? "" : String.join("\n", source.imports()));
         body.setText(source.body());
     }
 
     private void refresh() {
-        request(CoreClient::getFamilies, available -> {
-            family.getItems().setAll(available);
-
-            request(CoreClient::getRoutines, sources -> {
-                loaded = true;
-                routines.getSelectionModel().clearSelection();
-                routines.getItems().setAll(sources);
-            });
+        request(client -> new LoadedData(
+            client.getFamilies(),
+            client.getOperations(),
+            client.getRoutines()
+        ), data -> {
+            loaded = true;
+            family.getItems().setAll(data.families());
+            operationPicker.getItems().setAll(data.operations());
+            routines.getSelectionModel().clearSelection();
+            routines.getItems().setAll(data.routines());
         });
     }
 
@@ -237,8 +348,7 @@ public class RoutineEditor extends BorderPane {
     ) {
         var task = CoreRequest.create(action);
 
-        // One editor action at a time; JavaFX event
-        // handlers own all UI state.
+        // One editor action at a time; JavaFX event handlers own all UI state.
         setDisable(true);
         task.setOnSucceeded(event -> {
             setDisable(false);

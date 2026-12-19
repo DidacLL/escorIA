@@ -24,8 +24,6 @@ The Core executes Operations regardless of their origin, including those invoked
 
 Runs can execute concurrently, independently of recording or unrelated work. Closing an interface does not interrupt them. Operations, including Routines, can support continuation through explicit checkpoints. At startup the Core checks for interrupted Runs with a recorded checkpoint and wakes those supporting continuation under their original IDs. Interrupted Runs without a checkpoint are not restarted. The executing functionality continues from its saved checkpoint with its retained values.
 
-An Operation can ask the owner a question asynchronously. The answer is returned to the execution that requested it, which can then continue. Several executions can independently ask questions and receive answers. Unrelated executions continue normally.
-
 Operations can record their execution through ordinary logs, which the Dashboard can display.
 
 Operations can read and write information. Results and information obtained by one execution can be used by other executions, including executions performed in another session.
@@ -34,7 +32,7 @@ Every Run is recorded, including its input, intermediate and final outputs and e
 
 ## Dashboard
 
-The Dashboard gives the owner direct access to escorIA's functionality, configuration, activity and experimentation. The owner can receive and answer questions from running Operations.
+The Dashboard gives the owner direct access to escorIA's functionality, configuration, activity and experimentation.
 
 ### Home
 

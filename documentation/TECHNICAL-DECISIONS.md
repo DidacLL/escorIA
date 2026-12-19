@@ -63,7 +63,7 @@ SQLite stores application data (Runs, Routine sources, and other persisted appli
 
 ## Routine generation
 
-The author fills a simple form (class name, family or explicit concrete input/output type names, optional resumable flag) and edits the raw Java body of `execute`. `RoutineSource` (in `local-protocol`) is stored as ordinary columns in SQLite, preserving the entered source independently of compilation success.
+The author fills a simple form (class name, family or explicit concrete input/output type names, explicit class `imports`, optional resumable flag) and edits the raw Java body of `execute`. `RoutineSource` (in `local-protocol`) is stored as ordinary columns in SQLite, preserving the entered source independently of compilation success. `RoutineCompiler` emits only the author's explicit imports (never wildcard-importing every Operation package).
 
 When a family is selected, `RoutineCompiler` obtains the concrete `inputType` and `outputType` from the discovered `FamilyInfo` and emits valid Java source names via `Class.getCanonicalName()`. Generated Routine classes also include two 1-line `private` `run(...)` forwarders to `core.run(...)` so Routine bodies can invoke sub-Operations cleanly (`var a = run(Op.class, input); return a.await();`). It compiles the generated class in memory with the JDK compiler into the writable classes directory and returns `CompilationResult` diagnostics; compiled Routines are discovered at the next Core start.
 

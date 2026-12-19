@@ -87,8 +87,6 @@ public class CoreEndpoints {
                     yield core.getRoutineCompiler().compile(source);
                 }
 
-                // TODO: Add owner-question / answer endpoints when asynchronous owner interaction is implemented.
-
                 default -> throw new IllegalArgumentException(
                     "Unknown method: " + request.method()
                 );
@@ -237,6 +235,8 @@ public class CoreEndpoints {
 
     /** Converts an in-memory Run to its wire DTO on the socket thread (never on the Run thread). */
     private RunDTO toDTO(Run run) {
+        var input = run.getInput();
+        var output = run.getOutput();
         var failure = run.getException();
         var checkpoint = run.getCheckpoint();
 
@@ -244,11 +244,11 @@ public class CoreEndpoints {
             run.getId(),
             run.getCallerId(),
             run.getOperation().getClass().getName(),
-            mapper.valueToTree(run.getInput()),
+            input == null ? null : mapper.valueToTree(input),
             run.getIntermediateOutputs().stream()
                 .map(value -> mapper.<JsonNode>valueToTree(value))
                 .toList(),
-            failure == null ? mapper.valueToTree(run.getOutput()) : null,
+            failure == null && output != null ? mapper.valueToTree(output) : null,
             run.getStartedAt(),
             run.getFinishedAt(),
             failure == null ? null : failure.toString(),

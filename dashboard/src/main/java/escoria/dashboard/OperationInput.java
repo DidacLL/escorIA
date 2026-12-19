@@ -26,9 +26,9 @@ public class OperationInput extends VBox {
 
     private TypeDTO type;
 
-    private final TextField text = new TextField();
-    private final CheckBox checkbox = new CheckBox();
-    private final ComboBox<String> enumeration = new ComboBox<>();
+    private TextField text;
+    private CheckBox checkbox;
+    private ComboBox<String> enumeration;
 
     private final List<OperationInput> children =
         new ArrayList<>();
@@ -43,9 +43,9 @@ public class OperationInput extends VBox {
         getChildren().clear();
         children.clear();
 
-        text.clear();
-        checkbox.setSelected(false);
-        enumeration.getItems().clear();
+        text = null;
+        checkbox = null;
+        enumeration = null;
 
         if (type == null) {
             return;
@@ -108,6 +108,7 @@ public class OperationInput extends VBox {
     }
 
     private void showEnumeration() {
+        enumeration = new ComboBox<>();
         enumeration.getItems().setAll(type.enumValues());
         enumeration.setPromptText("Select value");
 
@@ -119,11 +120,14 @@ public class OperationInput extends VBox {
             case "void", "java.lang.Void" ->
                 getChildren().add(new Label("No input"));
 
-            case "boolean", "java.lang.Boolean" ->
+            case "boolean", "java.lang.Boolean" -> {
+                checkbox = new CheckBox();
                 getChildren().add(checkbox);
+            }
 
             default -> {
                 if (isSupported()) {
+                    text = new TextField();
                     text.setPromptText(type.name());
                     getChildren().add(text);
                 } else {
@@ -249,14 +253,18 @@ public class OperationInput extends VBox {
     }
 
     private Object getScalarValue() {
-        var value = text.getText();
-
         return switch (type.name()) {
             case "void", "java.lang.Void" -> null;
 
             case "boolean", "java.lang.Boolean" ->
                 checkbox.isSelected();
 
+            default -> parseTextValue(text.getText());
+        };
+    }
+
+    private Object parseTextValue(String value) {
+        return switch (type.name()) {
             case "java.lang.String" -> value;
 
             case "byte", "java.lang.Byte" ->

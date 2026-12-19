@@ -121,6 +121,13 @@ public class Database {
             (row, column, context) -> mapper.readValue(
                 row.getString(column), new TypeReference<List<JsonNode>>() {}
             ));
+        jdbi.registerColumnMapper(new GenericType<List<String>>() {},
+            (row, column, context) -> {
+                String value = row.getString(column);
+                return value == null || value.isBlank()
+                    ? List.of()
+                    : mapper.readValue(value, new TypeReference<List<String>>() {});
+            });
         jdbi.registerRowMapper(ConstructorMapper.factory(RunDTO.class));
         jdbi.registerRowMapper(ConstructorMapper.factory(RunSummary.class));
 
@@ -258,20 +265,33 @@ public class Database {
 
     /** Inserts or updates an editable Routine source in SQLite on the writer thread. */
     public CompletableFuture<Void> saveRoutine(RoutineSource source) {
-        return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
-            INSERT INTO routines (
-                class_name, family, input_type, output_type, resumable, body
-            ) VALUES (:className, :family, :inputType, :outputType,
-                      :resumable, :body)
-            ON CONFLICT(class_name) DO UPDATE SET
-                family = excluded.family,
-                input_type = excluded.input_type,
-                output_type = excluded.output_type,
-                resumable = excluded.resumable,
-                body = excluded.body
-            """)
-            .bindMethods(source)
-            .execute()));
+        var imports = source.imports() == null ? List.<String>of() : source.imports();
+
+        return submit(() -> {
+            String importsJson = mapper.writeValueAsString(imports);
+
+            jdbi.useHandle(handle -> handle.createUpdate("""
+                INSERT INTO routines (
+                    class_name, family, input_type, output_type, resumable, imports, body
+                ) VALUES (:className, :family, :inputType, :outputType,
+                          :resumable, :imports, :body)
+                ON CONFLICT(class_name) DO UPDATE SET
+                    family = excluded.family,
+                    input_type = excluded.input_type,
+                    output_type = excluded.output_type,
+                    resumable = excluded.resumable,
+                    imports = excluded.imports,
+                    body = excluded.body
+                """)
+                .bind("className", source.className())
+                .bind("family", source.family())
+                .bind("inputType", source.inputType())
+                .bind("outputType", source.outputType())
+                .bind("resumable", source.resumable())
+                .bind("imports", importsJson)
+                .bind("body", source.body())
+                .execute());
+        });
     }
 
     /** Returns the saved Routine source for {@code className}, or {@code null} if not found. */
