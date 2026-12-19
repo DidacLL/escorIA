@@ -197,7 +197,41 @@ public class RoutineCompiler {
 
     private record Variable(String name, String type, boolean declaredFinal) {}
 
-    private record Segment(String body, List<Variable> retained) {}
+    private record Segment(String body, List<Variable> retained, int bodyOffset) {}
+
+    /** A span copied from the author's body into the generated Java source. */
+    private record BodySpan(int generatedStart, int generatedEnd, int bodyStart) {}
+
+    private record GeneratedRoutine(String source, List<BodySpan> spans) {}
+
+    private static String diagnosticText(
+        Diagnostic<? extends JavaFileObject> diagnostic,
+        GeneratedRoutine generated,
+        String body
+    ) {
+        String original = diagnostic.toString();
+        long offset = diagnostic.getPosition();
+        for (var span : generated.spans()) {
+            if (offset < span.generatedStart() || offset >= span.generatedEnd()) {
+                continue;
+            }
+            int position = span.bodyStart() + (int) (offset - span.generatedStart());
+            int line = 1;
+            int column = 1;
+            for (int i = 0; i < position; i++) {
+                if (body.charAt(i) == '\n') {
+                    line++;
+                    column = 1;
+                } else {
+                    column++;
+                }
+            }
+            // Keep javac's generated-source line and original details for diagnosis.
+            return "Body line " + line + ", column " + column
+                + ": " + diagnostic.getMessage(null) + "\n" + original;
+        }
+        return original;
+    }
 
     /**
      * Pass 1 for resumable Routines: parses and type-attributes the raw body in memory with
@@ -251,6 +285,11 @@ public class RoutineCompiler {
             var trees = Trees.instance(task);
             var positions = trees.getSourcePositions();
             var segments = new ArrayList<Segment>();
+            int bodyStart = source.indexOf(body,
+                (int) positions.getStartPosition(unit, method.getBody()));
+            if (bodyStart < 0) {
+                throw new IllegalStateException("Cannot locate Routine body in generated source");
+            }
             int start = (int) positions.getStartPosition(unit, method.getBody()) + 1;
             int end = (int) positions.getEndPosition(unit, method.getBody()) - 1;
 
@@ -296,11 +335,13 @@ public class RoutineCompiler {
                 }
 
                 segments.add(new Segment(source.substring(start,
-                    (int) positions.getStartPosition(unit, statement)), retained));
+                    (int) positions.getStartPosition(unit, statement)), retained,
+                    start - bodyStart));
                 start = (int) positions.getEndPosition(unit, statement);
             }
 
-            segments.add(new Segment(source.substring(start, end), List.of()));
+            segments.add(new Segment(source.substring(start, end), List.of(),
+                start - bodyStart));
             return segments;
 
         } catch (IOException failure) {
@@ -321,7 +362,7 @@ public class RoutineCompiler {
      * Normal execution runs straight through in memory (passing Java references in {@code Object[]}
      * to the async recorder); recovery enters directly at the saved case with restored values.
      */
-    private String generateResumable(
+    private GeneratedRoutine generateResumableWithLocations(
         String className,
         String inputType,
         String outputType,
@@ -330,6 +371,7 @@ public class RoutineCompiler {
         String body
     ) {
         var segments = analyzeBody(className, inputType, outputType, family, imports, body);
+        var bodySpans = new ArrayList<BodySpan>();
 
         var members = new StringBuilder("""
             @Override
@@ -360,7 +402,10 @@ public class RoutineCompiler {
                 }
             }
 
-            members.append(segment.body()).append('\n');
+            int generatedStart = members.length();
+            members.append(segment.body());
+            bodySpans.add(new BodySpan(generatedStart, members.length(), segment.bodyOffset()));
+            members.append('\n');
 
             if (i < segments.size() - 1) {
                 String variables = String.join(", ", segment.retained().stream()
@@ -380,10 +425,29 @@ public class RoutineCompiler {
             }
             """);
 
-        return generateClass(
-            className, inputType, outputType, family, imports, true,
-            members.toString()
+        String execution = members.toString();
+        String full = generateClass(
+            className, inputType, outputType, family, imports, true, execution
         );
+        int executionStart = full.indexOf(execution);
+        return new GeneratedRoutine(full, bodySpans.stream()
+            .map(span -> new BodySpan(
+                executionStart + span.generatedStart(),
+                executionStart + span.generatedEnd(), span.bodyStart()
+            )).toList());
+    }
+
+    private String generateResumable(
+        String className,
+        String inputType,
+        String outputType,
+        Class<?> family,
+        List<String> imports,
+        String body
+    ) {
+        return generateResumableWithLocations(
+            className, inputType, outputType, family, imports, body
+        ).source();
     }
 
     /** Reuses Core's classpath plus the writable compiled Routine classes directory (helps IDE runs). */
@@ -406,17 +470,54 @@ public class RoutineCompiler {
     }
 
     /**
+     * Generate exactly the same Java as the usual compiler path while retaining
+     * only the spans which originated in the editable body.
+     */
+    private GeneratedRoutine generatedForCompilation(
+        RoutineSource source, String input, String output, Class<?> family
+    ) {
+        if (source.resumable()) {
+            return generateResumableWithLocations(
+                source.className(), input, output, family, source.imports(), source.body()
+            );
+        }
+        String method = executionMethod(input, output, source.body());
+        String full = generateClass(
+            source.className(), input, output, family, source.imports(), false, method
+        );
+        int methodStart = full.indexOf(method);
+        int relative = method.indexOf(source.body(), method.indexOf(" execute("));
+        if (source.body().isEmpty() || methodStart < 0 || relative < 0) {
+            return new GeneratedRoutine(full, List.of());
+        }
+        int start = methodStart + relative;
+        return new GeneratedRoutine(full,
+            List.of(new BodySpan(start, start + source.body().length(), 0)));
+    }
+
+    /**
      * Generates and compiles {@code source} to {@code classes/}, serialized relative to other
      * compile requests. Newly compiled Routines are picked up on the next Core startup.
      */
     public synchronized CompilationResult compile(RoutineSource source)
         throws IOException {
 
-        String generated;
+        GeneratedRoutine generated;
         JavaFileObject unit;
         try {
-            generated = generate(source);
-            unit = sourceUnit(source.className(), generated);
+            if (source.family() != null && !source.family().isBlank()) {
+                var info = core.getFamilies().get(source.family());
+                if (info == null) {
+                    throw new IllegalArgumentException("Unknown family: " + source.family());
+                }
+                generated = generatedForCompilation(source,
+                    info.inputType().getCanonicalName(),
+                    info.outputType().getCanonicalName(), info.type());
+            } else {
+                generated = generatedForCompilation(source,
+                    source.inputType(), source.outputType(), null);
+            }
+            unit = sourceUnit(source.className(), generated.source());
         } catch (IllegalArgumentException failure) {
             return new CompilationResult(false, List.of(failure.toString()));
         }
@@ -445,7 +546,7 @@ public class RoutineCompiler {
             return new CompilationResult(
                 successful,
                 diagnostics.getDiagnostics().stream()
-                    .map(Object::toString)
+                    .map(diagnostic -> diagnosticText(diagnostic, generated, source.body()))
                     .toList()
             );
         }

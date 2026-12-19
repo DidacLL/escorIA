@@ -555,6 +555,26 @@ public class RoutineEditor extends BorderPane {
                 ? "Compiled. Available at the next Core start."
                 : "Compilation failed. Source saved.";
             diagnostics.setText(status + (messages.isEmpty() ? "" : "\n\n" + messages));
+            if (!result.successful()) {
+                // A Core diagnostic starts with the editable location when one exists.
+                var matcher = java.util.regex.Pattern.compile(
+                    "(?m)^Body line (\\d+), column (\\d+):"
+                ).matcher(messages);
+                if (matcher.find()) {
+                    int line = Integer.parseInt(matcher.group(1));
+                    int column = Integer.parseInt(matcher.group(2));
+                    int offset = 0;
+                    String[] lines = body.getText().split("\\n", -1);
+                    for (int i = 0; i < Math.min(line - 1, lines.length); i++) {
+                        offset += lines[i].length() + 1;
+                    }
+                    if (line > 0 && line <= lines.length) {
+                        body.positionCaret(Math.min(offset + Math.max(0, column - 1),
+                            offset + lines[line - 1].length()));
+                        body.requestFocus();
+                    }
+                }
+            }
         });
     }
 
