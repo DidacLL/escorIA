@@ -77,7 +77,7 @@ public class ValueView extends TreeView<String> {
     }
 
     private String scalar(JsonNode value) {
-        return value.isTextual()
+        return value.isString()
             ? value.asString()
             : value.toString();
     }
