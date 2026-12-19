@@ -1,0 +1,225 @@
+package escoria.dashboard;
+
+import escoria.protocol.ApplicationPaths;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.util.Duration;
+import javafx.scene.control.CheckBox;
+import javafx.concurrent.Task;
+import javafx.geometry.Insets;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextArea;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+
+public class LogView extends BorderPane {
+
+    private final ComboBox<Path> files = new ComboBox<>();
+    private final TextArea content = new TextArea();
+    private final Label status = new Label();
+
+    private final CheckBox follow = new CheckBox("Follow");
+    private BufferedReader reader;
+    private Path openedFile;
+    private boolean observing;
+    private boolean loading;
+
+    private final Timeline timer = new Timeline(
+        new KeyFrame(Duration.millis(500), event -> refresh())
+    );
+
+    public LogView() {
+        content.setEditable(false);
+        follow.setSelected(true);
+
+        files.setOnAction(event -> readLog());
+
+        var refresh = new Button("Refresh");
+        refresh.setOnAction(event -> refresh());
+
+        setPadding(new Insets(8));
+        setTop(new HBox(8, files, refresh, follow));
+        setCenter(content);
+        setBottom(status);
+
+        timer.setCycleCount(Timeline.INDEFINITE);
+    }
+
+    public void setObserving(boolean observing) {
+        this.observing = observing;
+        if (observing) {
+            refresh();
+            timer.play();
+        } else {
+            timer.stop();
+            if (!loading) {
+                closeReader();
+            }
+        }
+    }
+
+    private void refresh() {
+        if (!observing || loading) {
+            return;
+        }
+
+        var task = new Task<List<Path>>() {
+            @Override
+            protected List<Path> call() throws Exception {
+                if (!Files.isDirectory(ApplicationPaths.LOGS)) {
+                    return List.of();
+                }
+                try (var paths = Files.list(ApplicationPaths.LOGS)) {
+                    return paths
+                        .filter(Files::isRegularFile)
+                        .filter(path -> path.getFileName()
+                            .toString().endsWith(".log"))
+                        .sorted()
+                        .toList();
+                }
+            }
+        };
+
+        loading = true;
+        task.setOnSucceeded(event -> {
+            loading = false;
+            if (!observing) {
+                closeReader();
+                return;
+            }
+
+            var available = task.getValue();
+            var selected = files.getValue();
+            if (!available.equals(files.getItems())) {
+                files.setOnAction(null);
+                files.getItems().setAll(available);
+                if (available.contains(selected)) {
+                    files.setValue(selected);
+                } else if (!available.isEmpty()) {
+                    files.getSelectionModel().selectFirst();
+                } else {
+                    files.setValue(null);
+                }
+                files.setOnAction(action -> readLog());
+            }
+            readLog();
+        });
+
+        task.setOnFailed(event -> {
+            loading = false;
+            status.setText(task.getException().toString());
+            if (!observing) {
+                closeReader();
+            }
+        });
+        start(task);
+    }
+
+    private void readLog() {
+        if (!observing || loading) {
+            return;
+        }
+
+        var selected = files.getValue();
+        if (selected == null) {
+            closeReader();
+            content.clear();
+            status.setText("No log files.");
+            return;
+        }
+
+        boolean replace = !selected.equals(openedFile);
+        var task = new Task<String>() {
+            @Override
+            protected String call() throws Exception {
+                if (replace) {
+                    if (reader != null) {
+                        reader.close();
+                    }
+                    reader = Files.newBufferedReader(selected);
+                }
+
+                var text = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    text.append(line).append('\n');
+                }
+                return text.toString();
+            }
+        };
+
+        loading = true;
+        task.setOnSucceeded(event -> {
+            loading = false;
+            openedFile = selected;
+            if (!observing) {
+                closeReader();
+                return;
+            }
+            if (!selected.equals(files.getValue())) {
+                closeReader();
+                readLog();
+                return;
+            }
+            if (replace) {
+                content.setText(task.getValue());
+            } else if (!task.getValue().isEmpty()) {
+                append(task.getValue());
+            }
+            if (follow.isSelected()) {
+                content.positionCaret(content.getLength());
+            }
+            status.setText("");
+        });
+
+        task.setOnFailed(event -> {
+            loading = false;
+            closeReader();
+            status.setText(task.getException().toString());
+        });
+        start(task);
+    }
+
+    private void append(String text) {
+        double scrollTop = content.getScrollTop();
+        double scrollLeft = content.getScrollLeft();
+        int anchor = content.getAnchor();
+        int caret = content.getCaretPosition();
+
+        content.appendText(text);
+        if (!follow.isSelected()) {
+            content.selectRange(anchor, caret);
+            content.setScrollTop(scrollTop);
+            content.setScrollLeft(scrollLeft);
+        }
+    }
+
+    private void closeReader() {
+        try {
+            if (reader != null) {
+                reader.close();
+            }
+        } catch (IOException failure) {
+            status.setText(failure.toString());
+        } finally {
+            reader = null;
+            openedFile = null;
+        }
+    }
+
+    private void start(Task<?> task) {
+        var thread = new Thread(task, "Log inspection");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+}

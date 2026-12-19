@@ -31,7 +31,9 @@ public final class ApplicationPaths {
     public static final Path LOGS =
         ROOT.resolve("logs");
 
-    // TODO: Expose the static Javadoc directory (ROOT.resolve("documentation")) once distribution assembly copies it.
+    /** Installed static Javadoc documentation. */
+    public static final Path DOCUMENTATION =
+        ROOT.resolve("documentation");
 
     private ApplicationPaths() {}
 }

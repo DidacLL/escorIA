@@ -1,19 +1,55 @@
 package escoria.dashboard;
 
-import escoria.protocol.CoreClient;
+import java.awt.Desktop;
+import java.io.IOException;
+import java.nio.file.Path;
+
+import escoria.protocol.ApplicationPaths;
+
+import javafx.geometry.Insets;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
 
 /**
- * Configuration destination: Routine editing, settings and owner-editable retained information.
+ * Configuration destination: Routine editing,
+ * settings and owner-editable retained information.
  */
 public class ConfigurationView extends BorderPane {
 
     private final RoutineEditor routineEditor;
+    private final Label status = new Label();
 
-    public ConfigurationView(CoreClient client) {
-        routineEditor = new RoutineEditor(client);
+    public ConfigurationView() {
+        routineEditor = new RoutineEditor();
+
+        var configuration = new Button("Configuration files");
+        configuration.setOnAction(event ->
+            open(ApplicationPaths.CONFIGURATION));
+
+        var information = new Button("Retained information");
+        information.setOnAction(event ->
+            open(ApplicationPaths.INFORMATION));
+
+        var controls = new HBox(8, configuration, information);
+        controls.setPadding(new Insets(8));
+
+        setTop(controls);
         setCenter(routineEditor);
-        // TODO: Add tabs/panels for editable configuration files (ApplicationPaths.CONFIGURATION)
-        //       and retained information (ApplicationPaths.INFORMATION).
+        setBottom(status);
+    }
+
+    public void ensureLoaded() {
+        routineEditor.ensureLoaded();
+    }
+
+    private void open(Path directory) {
+        try {
+            Desktop.getDesktop().open(directory.toFile());
+            status.setText("");
+        } catch (IOException | UnsupportedOperationException failure) {
+            status.setText(failure.toString());
+        }
     }
 }

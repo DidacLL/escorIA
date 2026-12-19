@@ -1,29 +1,78 @@
 package escoria.dashboard;
 
-import escoria.protocol.CoreClient;
 import javafx.application.Application;
+import javafx.scene.Scene;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.stage.Stage;
 
-/**
- * Independent JavaFX frontend for direct Operation use, Activity inspection, Configuration /
- * Routine editing and Playground experimentation.
- *
- * <p>Connects to the resident Core over loopback TCP via {@link CoreClient} and can read local
- * log files, documentation and owner files directly via {@code ApplicationPaths}. Closing the
- * Dashboard never interrupts ongoing work in the Core.
- */
-// TODO: Implement start/stop lifecycle, connect CoreClient before building views, and wire navigation between the four views.
 public class Dashboard extends Application {
-    private CoreClient client;
 
-    private HomeView home;
-    private ActivityView activity;
-    private ConfigurationView configuration;
-    private PlaygroundView playground;
+    public static void main(String[] args) {
+        launch(args);
+    }
 
     @Override
-    public void start(Stage stage);
+    public void start(Stage stage) {
 
-    @Override
-    public void stop();
+        var activity = new ActivityView();
+        var configuration = new ConfigurationView();
+        var playground = new PlaygroundView();
+
+        var activityTab = new Tab("Activity", activity);
+
+        var configurationTab = new Tab(
+            "Configuration", configuration
+        );
+
+        var playgroundTab = new Tab(
+            "Playground", playground
+        );
+
+        var navigation = new TabPane();
+
+        var home = new HomeView(
+            () -> navigation.getSelectionModel().select(activityTab),
+            () -> navigation.getSelectionModel().select(configurationTab),
+            () -> navigation.getSelectionModel().select(playgroundTab)
+        );
+
+        var homeTab = new Tab("Home", home);
+
+        navigation.getTabs().addAll(
+            homeTab,
+            activityTab,
+            configurationTab,
+            playgroundTab
+        );
+
+        navigation.setTabClosingPolicy(
+            TabPane.TabClosingPolicy.UNAVAILABLE
+        );
+
+        navigation.getSelectionModel()
+            .selectedItemProperty()
+            .addListener((observable, previous, selected) -> {
+                home.setObserving(selected == homeTab);
+                activity.setObserving(selected == activityTab);
+                if (selected == configurationTab) {
+                    configuration.ensureLoaded();
+                }
+                playground.setObserving(selected == playgroundTab);
+            });
+
+        stage.setOnHidden(event -> {
+            home.setObserving(false);
+            activity.setObserving(false);
+            playground.setObserving(false);
+            CoreRequest.close();
+        });
+
+        stage.setTitle("escorIA");
+        stage.setScene(new Scene(navigation));
+
+        home.setObserving(true);
+
+        stage.show();
+    }
 }

@@ -24,8 +24,6 @@ The Core executes Operations regardless of their origin, including those invoked
 
 Runs can execute concurrently, independently of recording or unrelated work. Closing an interface does not interrupt them. Operations, including Routines, can support continuation through explicit checkpoints. At startup the Core checks for interrupted Runs with a recorded checkpoint and wakes those supporting continuation under their original IDs. Interrupted Runs without a checkpoint are not restarted. The executing functionality continues from its saved checkpoint with its retained values.
 
-An Operation can ask the owner a question asynchronously. The answer is returned to the execution that requested it, which can then continue. Several executions can independently ask questions and receive answers. Unrelated executions continue normally.
-
 Operations can record their execution through ordinary logs, which the Dashboard can display.
 
 Operations can read and write information. Results and information obtained by one execution can be used by other executions, including executions performed in another session.
@@ -34,13 +32,13 @@ Every Run is recorded, including its input, intermediate and final outputs and e
 
 ## Dashboard
 
-The Dashboard gives the owner direct access to escorIA's functionality, configuration, activity and experimentation. The owner can receive and answer questions from running Operations.
+The Dashboard gives the owner direct access to escorIA's functionality, configuration, activity and experimentation.
 
 ### Home
 
-The owner can discover available Operations, including Routines and alternative implementations of families.
+Home is the welcome and overview surface of escorIA. It presents application state, relevant recent activity, convenient shortcuts and direct functionality triggers.
 
-The owner can consult an Operation's documentation, select an implementation directly, provide inputs, execute it and consult its available outputs. Inputs and outputs are presented according to their actual types and structures.
+Information and functionality contributed by Routines can also be presented here as escorIA develops.
 
 ### Activity
 
@@ -56,7 +54,9 @@ The Core saves the code, generates the class and compiles it on request. Success
 
 ### Playground
 
-The owner can experiment directly with Operations and Routines, use different inputs and configurations, compare alternative implementations and alternative compositions, and examine their results and computational costs. Where families offer selection strategies, their behaviour can also be compared through experiments.
+The owner can discover available Operations, including Routines and alternative implementations of families, consult their documentation, select implementations, provide inputs, execute them and examine their outputs. Inputs and outputs are presented according to their actual types and structures.
+
+The owner can experiment with different inputs, configurations, implementations and compositions, comparing their results and computational costs. Where families offer selection strategies, their behaviour can also be compared through experiments.
 
 The owner can consult previous Runs and their outputs for experimentation.
 

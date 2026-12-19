@@ -1,13 +1,263 @@
 package escoria.dashboard;
 
-import javafx.scene.layout.BorderPane;
+import escoria.protocol.RunSummary;
 
-/**
- * Activity destination: ordinary log console extended with recorded Run information.
- *
- * <p>Reads Core log files directly from {@code ApplicationPaths.LOGS}, observes session Runs via
- * {@code CoreClient.getSessionRunSummaries()}, loads history via {@code getRunSummaries()}, and
- * inspects full Run details on demand via {@code getRun(UUID)}.
- */
-// TODO: Display Core log tail alongside active/recorded Runs (inputs, outputs, timestamps, exceptions).
-public class ActivityView extends BorderPane {}
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.geometry.Insets;
+import javafx.geometry.Orientation;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.SplitPane;
+import javafx.scene.control.TreeCell;
+import javafx.scene.control.TreeItem;
+import javafx.scene.control.TreeView;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.util.Duration;
+
+/** Continuous Run inspection alongside the Core log console. */
+public class ActivityView extends BorderPane {
+
+    private final TreeItem<RunSummary> root = new TreeItem<>();
+    private final TreeView<RunSummary> runs = new TreeView<>(root);
+    private final Map<String, TreeItem<RunSummary>> items = new HashMap<>();
+    private final LogView logs = new LogView();
+    private final RunDetails details = new RunDetails();
+    private final Label status = new Label();
+    private final ComboBox<String> runSelection = new ComboBox<>();
+
+    private boolean loadingRuns;
+    private boolean loadingDetails;
+    private boolean reloadRequested = true;
+    private boolean observing;
+    private RunSummary inspected;
+
+    private final Timeline timer = new Timeline(
+        new KeyFrame(Duration.millis(250), event -> refresh())
+    );
+
+    public ActivityView() {
+        root.setExpanded(true);
+        runs.setShowRoot(false);
+        runs.setCellFactory(view -> new TreeCell<>() {
+            @Override
+            protected void updateItem(RunSummary run, boolean empty) {
+                super.updateItem(run, empty);
+                setText(empty || run == null ? null :
+                    run.operationClass() + "\n"
+                    + (run.failed() ? "Failed"
+                        : run.finishedAt() != null ? "Completed"
+                        : run.startedAt() == null ? "Queued"
+                        : "Unfinished")
+                    + " | " + (run.startedAt() == null ? "Not started" : run.startedAt())
+                    + "\nCalled by: "
+                    + (run.callerId() == null ? "Unspecified" : run.callerId()));
+            }
+        });
+
+        runs.getSelectionModel().selectedItemProperty()
+            .addListener((observable, previous, selected) -> {
+                inspected = null;
+                details.clear();
+                refreshDetails();
+            });
+
+        runSelection.getItems().addAll("Session Runs", "All Runs");
+        runSelection.setValue("Session Runs");
+        runSelection.setOnAction(event -> requestReload());
+
+        var refresh = new Button("Refresh");
+        refresh.setOnAction(event -> requestReload());
+
+        var history = new BorderPane();
+        history.setTop(new HBox(8, runSelection, refresh));
+        history.setCenter(runs);
+
+        var split = new SplitPane(history, details);
+        split.setDividerPositions(0.35);
+        var activity = new SplitPane(split, logs);
+        activity.setOrientation(Orientation.VERTICAL);
+        activity.setDividerPositions(0.6);
+
+        setPadding(new Insets(8));
+        setCenter(activity);
+        setBottom(status);
+        timer.setCycleCount(Timeline.INDEFINITE);
+    }
+
+    public void setObserving(boolean observing) {
+        this.observing = observing;
+        logs.setObserving(observing);
+        if (observing) {
+            refresh();
+            timer.play();
+        } else {
+            timer.stop();
+        }
+    }
+
+    private void requestReload() {
+        reloadRequested = true;
+        inspected = null;
+        refresh();
+    }
+
+    private void refresh() {
+        if (!observing || loadingRuns) {
+            return;
+        }
+
+        boolean replace = reloadRequested;
+        reloadRequested = false;
+        boolean history = replace && "All Runs".equals(runSelection.getValue());
+
+        var task = CoreRequest.create(client -> history
+            ? client.getRunSummaries() : client.getSessionRunSummaries());
+
+        loadingRuns = true;
+        task.setOnSucceeded(event -> {
+            loadingRuns = false;
+            if (!reloadRequested) {
+                updateRuns(task.getValue(), replace);
+                status.setText("");
+                refreshDetails();
+            }
+            if (reloadRequested) {
+                refresh();
+            }
+        });
+        task.setOnFailed(event -> {
+            loadingRuns = false;
+            reloadRequested |= replace;
+            status.setText(task.getException().toString());
+        });
+
+        var thread = new Thread(task, "Run observation");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void updateRuns(List<RunSummary> available, boolean replace) {
+        var selected = runs.getSelectionModel().getSelectedItem();
+
+        for (var run : available) {
+            var item = items.get(run.id().toString());
+            if (item == null) {
+                item = new TreeItem<>(run);
+                item.setExpanded(true);
+                items.put(run.id().toString(), item);
+            } else if (!run.equals(item.getValue())) {
+                item.setValue(run);
+            }
+        }
+
+        if (replace) {
+            var retained = available.stream()
+                .map(run -> run.id().toString())
+                .collect(java.util.stream.Collectors.toSet());
+            items.entrySet().removeIf(entry -> {
+                if (retained.contains(entry.getKey())) {
+                    return false;
+                }
+                var item = entry.getValue();
+                if (item.getParent() != null) {
+                    item.getParent().getChildren().remove(item);
+                }
+                return true;
+            });
+        }
+
+        for (var item : items.values()) {
+            var callerId = item.getValue().callerId();
+            var parent = callerId == null ? null : items.get(callerId);
+            // Caller labels need not identify a displayed Run.
+            if (parent == null || parent == item) {
+                parent = root;
+            }
+            // Do not attach a node below itself through a malformed caller chain.
+            for (var ancestor = parent; ancestor != null; ancestor = ancestor.getParent()) {
+                if (ancestor == item) {
+                    parent = root;
+                    break;
+                }
+            }
+            if (item.getParent() != parent) {
+                if (item.getParent() != null) {
+                    item.getParent().getChildren().remove(item);
+                }
+                parent.getChildren().add(item);
+            }
+        }
+
+        var order = Comparator.comparing(
+            (TreeItem<RunSummary> item) -> item.getValue().startedAt(),
+            Comparator.nullsFirst(Comparator.reverseOrder())
+        ).thenComparing(item -> item.getValue().id());
+
+        sortChildren(root, order);
+        for (var item : items.values()) {
+            sortChildren(item, order);
+        }
+
+        if (selected != null
+            && items.containsKey(selected.getValue().id().toString())
+            && runs.getSelectionModel().getSelectedItem() != selected
+            && runs.getRow(selected) >= 0) {
+            runs.getSelectionModel().select(selected);
+        }
+    }
+
+    private void sortChildren(
+        TreeItem<RunSummary> parent, Comparator<TreeItem<RunSummary>> order
+    ) {
+        var sorted = new ArrayList<>(parent.getChildren());
+        sorted.sort(order);
+        if (!sorted.equals(parent.getChildren())) {
+            javafx.collections.FXCollections.sort(parent.getChildren(), order);
+        }
+    }
+
+    private void refreshDetails() {
+        if (!observing || loadingDetails) {
+            return;
+        }
+        var selected = runs.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            return;
+        }
+        var summary = selected.getValue();
+        // Completed details need not be transferred again on every poll.
+        if (summary.finishedAt() != null && summary.equals(inspected)) {
+            return;
+        }
+        UUID id = summary.id();
+        var task = CoreRequest.create(client -> client.getRun(id));
+        loadingDetails = true;
+        task.setOnSucceeded(event -> {
+            loadingDetails = false;
+            var current = runs.getSelectionModel().getSelectedItem();
+            if (current != null && current.getValue().id().equals(id)) {
+                details.show(task.getValue());
+                inspected = task.getValue() == null ? null : summary;
+            } else {
+                refreshDetails();
+            }
+        });
+        task.setOnFailed(event -> {
+            loadingDetails = false;
+            status.setText(task.getException().toString());
+        });
+        var thread = new Thread(task, "Run details");
+        thread.setDaemon(true);
+        thread.start();
+    }
+}
