@@ -13,6 +13,7 @@ import java.util.UUID;
 
 import escoria.protocol.FamilyDTO;
 import escoria.protocol.FieldDTO;
+import escoria.protocol.NotificationResponse;
 import escoria.protocol.OperationDTO;
 import escoria.protocol.Request;
 import escoria.protocol.Response;
@@ -85,6 +86,16 @@ public class CoreEndpoints {
                     // Always save before compiling so failed edits stay preserved in SQLite.
                     core.getDatabase().saveRoutine(source).join();
                     yield core.getRoutineCompiler().compile(source);
+                }
+
+                case "getNotifications" -> core.getNotifications();
+
+                case "respondNotification" -> {
+                    var reply = mapper.treeToValue(
+                        request.arguments(), NotificationResponse.class
+                    );
+                    core.respondNotification(reply.id(), reply.answer());
+                    yield null;
                 }
 
                 default -> throw new IllegalArgumentException(

@@ -24,6 +24,8 @@ The Core executes Operations regardless of their origin, including those invoked
 
 Runs can execute concurrently, independently of recording or unrelated work. Closing an interface does not interrupt them. Routines can opt into continuation through explicit checkpoints. At startup the Core checks for interrupted Runs with a recorded checkpoint and wakes those supporting continuation under their original IDs. Interrupted Runs without a checkpoint are not restarted. The executing Routine continues from its saved checkpoint with its retained values.
 
+Running Operations and Routines can send notifications or ask the owner a question through the Core (`notifyOwner` / `askOwner`); any connected UI (Dashboard, Companion) can display pending notifications and submit replies while unrelated executions continue normally.
+
 Operations can record their execution through ordinary logs, which the Dashboard can display.
 
 Operations can read and write information. Results and information obtained by one execution can be used by other executions, including executions performed in another session.

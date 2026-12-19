@@ -165,7 +165,7 @@ At startup the Core checks the database for interrupted Runs with a recorded che
 
 ### Owner interaction
 
-Owner interaction is ordinary Java or ordinary Operations, not a dedicated Core notification or question subsystem. Executing code can use ordinary OS or UI facilities when it genuinely needs input; unrelated executions continue normally.
+Operations and Routines can send one-way notifications (`core.notifyOwner(message)`) or ask a question (`core.askOwner(message)`) that blocks only the calling Run thread until any connected UI (Dashboard, Companion) replies. Pending notifications live in memory in Core and are polled via `getNotifications` / answered via `respondNotification`, so questions survive frontend disconnect/reconnect while unrelated executions continue concurrently. Executing code can also use ordinary OS or UI facilities directly when appropriate.
 
 ### Logging
 

@@ -139,6 +139,20 @@ public class CoreClient {
         return mapper.treeToValue(response.result(), CompilationResult.class);
     }
 
+    /** Returns all pending notifications and unanswered questions currently queued in the Core. */
+    public List<Notification> getNotifications() throws IOException {
+        var response = request(new Request("getNotifications", null));
+        return List.of(mapper.treeToValue(response.result(), Notification[].class));
+    }
+
+    /** Sends an owner reply (or dismissal with {@code null} answer) for a pending notification. */
+    public void respondNotification(UUID id, String answer) throws IOException {
+        request(new Request(
+            "respondNotification",
+            mapper.valueToTree(new NotificationResponse(id, answer))
+        ));
+    }
+
     /**
      * Starts an Operation by fully qualified class name with the given input value and caller
      * identifier (e.g. {@code "dashboard"}, {@code "companion"}), returning the new Run's UUID

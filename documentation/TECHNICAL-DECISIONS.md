@@ -75,6 +75,8 @@ Operations access ordinary files directly via `java.nio.file.Files` under `Appli
 
 `CoreEndpoints` dispatches requests, converts `RunRequest.input` using the discovered concrete `inputType`, invokes `RunExecutor`, and returns the Run UUID to external callers. Closing a connection does not terminate Runs.
 
+Owner notifications and questions (`core.notifyOwner(message)` and `core.askOwner(message)`) use a minimal in-memory map on `Core` backed by `CompletableFuture<String>` per waiting question (attaching the current Run UUID via `ScopedValue`), exposed through two protocol endpoints (`getNotifications` and `respondNotification`). `askOwner` blocks only the calling Run's platform thread while unrelated Runs continue, survives frontend disconnect/reconnect, and cancels pending questions on `Core.stop()` so shutdown never hangs.
+
 ## Routine generation
 
 The author fills a simple form (class name, family or explicit concrete input/output type names, explicit class `imports`, optional resumable flag) and edits the raw Java body of `execute`. `RoutineSource` (in `local-protocol`) is stored as ordinary columns in SQLite, preserving the entered source independently of compilation success. `RoutineCompiler` emits only the author's explicit imports (never wildcard-importing every Operation package).

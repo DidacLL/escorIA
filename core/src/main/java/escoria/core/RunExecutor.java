@@ -53,6 +53,11 @@ class RunExecutor {
         return CURRENT_RUN.isBound() ? CURRENT_RUN.get().toString() : null;
     }
 
+    /** Returns the UUID of the Run executing on the current thread, or {@code null} outside a Run. */
+    UUID currentRunId() {
+        return CURRENT_RUN.isBound() ? CURRENT_RUN.get() : null;
+    }
+
     /**
      * Waits for all active Runs (including child Runs started while waiting) until their threads
      * exit, ensuring every finishing Run has submitted {@code finishRun} before persistence closes.

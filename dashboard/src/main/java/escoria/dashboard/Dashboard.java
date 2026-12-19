@@ -4,6 +4,7 @@ import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
 
 public class Dashboard extends Application {
@@ -61,17 +62,24 @@ public class Dashboard extends Application {
                 playground.setObserving(selected == playgroundTab);
             });
 
+        var notifications = new NotificationsBar();
+
         stage.setOnHidden(event -> {
             home.setObserving(false);
             activity.setObserving(false);
             playground.setObserving(false);
+            notifications.setObserving(false);
             CoreRequest.close();
         });
 
+        var root = new BorderPane(navigation);
+        root.setBottom(notifications);
+
         stage.setTitle("escorIA");
-        stage.setScene(new Scene(navigation));
+        stage.setScene(new Scene(root));
 
         home.setObserving(true);
+        notifications.setObserving(true);
 
         stage.show();
     }

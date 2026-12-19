@@ -7,15 +7,22 @@ import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.logging.FileHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.logging.SimpleFormatter;
 
 import escoria.protocol.ApplicationPaths;
+import escoria.protocol.Notification;
 
 import io.github.classgraph.ClassGraph;
 
@@ -48,8 +55,14 @@ public class Core {
         Class<?> outputType
     ) {}
 
+    private record PendingNotification(
+        Notification notification,
+        CompletableFuture<String> reply
+    ) {}
+
     private Map<String, OperationInfo> operations = Map.of();
     private Map<String, FamilyInfo> families = Map.of();
+    private final Map<UUID, PendingNotification> notifications = new ConcurrentHashMap<>();
 
     private FileHandler logHandler;
     private RunExecutor executor;
@@ -112,6 +125,13 @@ public class Core {
         if (server != null) {
             server.stop();
         }
+        // Unblock any Run waiting in askOwner(...) so shutdown never hangs once no UI can reply.
+        notifications.values().forEach(pending -> {
+            if (pending.reply() != null) {
+                pending.reply().cancel(true);
+            }
+        });
+        notifications.clear();
         if (executor != null) {
             executor.awaitCompletion();
         }
@@ -309,6 +329,63 @@ public class Core {
     /** Returns the in-memory session {@link Run} for {@code id}, or {@code null} if from an earlier session. */
     public Run getRun(UUID id) {
         return executor.getRun(id);
+    }
+
+    /**
+     * Queues a one-way notification for any connected UI (Dashboard, Companion) and returns
+     * immediately. Automatically attributes the enclosing Run UUID when called inside a Run.
+     */
+    public void notifyOwner(String message) {
+        var id = UUID.randomUUID();
+        var runId = executor == null ? null : executor.currentRunId();
+        notifications.put(
+            id,
+            new PendingNotification(
+                new Notification(id, runId, message, false, Instant.now()),
+                null
+            )
+        );
+    }
+
+    /**
+     * Queues a question for any connected UI and blocks only the calling thread until the owner
+     * replies (other Runs continue concurrently). Survives frontend disconnect/reconnect.
+     */
+    public String askOwner(String message) {
+        var id = UUID.randomUUID();
+        var runId = executor == null ? null : executor.currentRunId();
+        var reply = new CompletableFuture<String>();
+        notifications.put(
+            id,
+            new PendingNotification(
+                new Notification(id, runId, message, true, Instant.now()),
+                reply
+            )
+        );
+        try {
+            return reply.get();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException(interrupted);
+        } catch (ExecutionException failure) {
+            throw new RuntimeException(failure.getCause());
+        } finally {
+            notifications.remove(id);
+        }
+    }
+
+    List<Notification> getNotifications() {
+        return notifications.values().stream()
+            .map(PendingNotification::notification)
+            .sorted(Comparator.comparing(Notification::createdAt))
+            .toList();
+    }
+
+    void respondNotification(UUID id, String answer) {
+        var pending = notifications.remove(id);
+        if (pending != null && pending.reply() != null) {
+            pending.reply().complete(answer);
+        }
     }
 
     RunExecutor getRunExecutor() {
