@@ -65,6 +65,7 @@ public class Dashboard extends Application {
             home.setObserving(false);
             activity.setObserving(false);
             playground.setObserving(false);
+            CoreRequest.close();
         });
 
         stage.setTitle("escorIA");
