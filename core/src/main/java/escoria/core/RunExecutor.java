@@ -149,13 +149,6 @@ class RunExecutor {
         ));
     }
 
-    /** Returns Runs whose computation has not finished yet. */
-    List<Run> getActiveRuns() {
-        return runs.values().stream()
-            .filter(run -> run.getFinishedAt() == null)
-            .toList();
-    }
-
     /** Returns all Runs retained in memory for the current session. */
     List<Run> getRuns() {
         return List.copyOf(runs.values());
