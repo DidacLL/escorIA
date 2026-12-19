@@ -3,6 +3,7 @@ package escoria.dashboard;
 import escoria.protocol.RunDTO;
 
 import javafx.geometry.Insets;
+import javafx.geometry.Orientation;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -65,7 +66,11 @@ public class ActivityView extends BorderPane {
         split.setDividerPositions(0.35);
 
         setPadding(new Insets(8));
-        setCenter(split);
+        var activity = new SplitPane(split, new LogView());
+        activity.setOrientation(Orientation.VERTICAL);
+        activity.setDividerPositions(0.6);
+
+        setCenter(activity);
         setBottom(status);
 
         refresh();
@@ -150,5 +155,4 @@ public class ActivityView extends BorderPane {
         thread.start();
     }
 
-    // TODO: Display the ordinary Core log console.
 }
