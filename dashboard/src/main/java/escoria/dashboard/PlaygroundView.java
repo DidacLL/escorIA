@@ -15,6 +15,8 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
@@ -40,6 +42,8 @@ public class PlaygroundView extends BorderPane {
 
     private final Button operationDocumentation =
         new Button("Operation documentation");
+
+    private final RunComparison comparison = new RunComparison();
 
     private UUID runId;
     private boolean observing;
@@ -116,7 +120,25 @@ public class PlaygroundView extends BorderPane {
         split.setDividerPositions(0.35);
 
         setPadding(new Insets(8));
-        setCenter(split);
+        var executionTab = new Tab("Execution", split);
+        var comparisonTab = new Tab("Comparison", comparison);
+
+        var workspace = new TabPane(
+            executionTab,
+            comparisonTab
+        );
+
+        workspace.setTabClosingPolicy(
+            TabPane.TabClosingPolicy.UNAVAILABLE
+        );
+
+        comparisonTab.setOnSelectionChanged(event -> {
+            if (comparisonTab.isSelected()) {
+                comparison.refresh();
+            }
+        });
+
+        setCenter(workspace);
         setBottom(status);
 
         resultTimer.setCycleCount(Timeline.INDEFINITE);
