@@ -5,8 +5,8 @@ import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
 import escoria.protocol.CoreClient;
+import escoria.protocol.FamilyDTO;
 import escoria.protocol.RoutineSource;
-import javafx.beans.binding.Bindings;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
@@ -31,7 +31,7 @@ public class RoutineEditor extends BorderPane {
     private final ListView<RoutineSource> routines = new ListView<>();
 
     private final TextField className = new TextField();
-    private final ComboBox<String> family = new ComboBox<>();
+    private final ComboBox<FamilyDTO> family = new ComboBox<>();
     private final TextField inputType = new TextField();
     private final TextField outputType = new TextField();
     private final CheckBox resumable = new CheckBox();
@@ -57,18 +57,30 @@ public class RoutineEditor extends BorderPane {
             }
         );
 
-        // TODO: Populate family choices using CoreClient.getFamilies().
         // TODO: Consider an optional simple record generator (see UXDEBT.md).
         // TODO: Add links to Operations, family contracts and local Javadoc.
-        family.setEditable(true);
+        family.setCellFactory(view -> familyCell());
+        family.setButtonCell(familyCell());
 
-        var hasFamily = Bindings.createBooleanBinding(
-            () -> !family.getEditor().getText().isBlank(),
-            family.getEditor().textProperty()
+        family.valueProperty().addListener(
+            (observable, previous, selected) -> {
+                if (selected != null) {
+                    inputType.setText(selected.inputType());
+                    outputType.setText(selected.outputType());
+                }
+            }
         );
 
-        inputType.disableProperty().bind(hasFamily);
-        outputType.disableProperty().bind(hasFamily);
+        inputType.disableProperty().bind(
+            family.valueProperty().isNotNull()
+        );
+
+        outputType.disableProperty().bind(
+            family.valueProperty().isNotNull()
+        );
+
+        var clearFamily = new Button("Clear");
+        clearFamily.setOnAction(event -> family.setValue(null));
 
         diagnostics.setEditable(false);
         diagnostics.setPrefRowCount(6);
@@ -77,7 +89,8 @@ public class RoutineEditor extends BorderPane {
         fields.setHgap(8);
         fields.setVgap(8);
         fields.addRow(0, new Label("Class name"), className);
-        fields.addRow(1, new Label("Family"), family);
+        fields.addRow(1, new Label("Family"),
+            new HBox(8, family, clearFamily));
         fields.addRow(2, new Label("Input type"), inputType);
         fields.addRow(3, new Label("Output type"), outputType);
         fields.addRow(4, new Label("Resumable"), resumable);
@@ -120,12 +133,27 @@ public class RoutineEditor extends BorderPane {
         refresh();
     }
 
+    private ListCell<FamilyDTO> familyCell() {
+        return new ListCell<>() {
+            @Override
+            protected void updateItem(
+                FamilyDTO item, boolean empty
+            ) {
+                super.updateItem(item, empty);
+
+                setText(empty || item == null
+                    ? null
+                    : item.className());
+            }
+        };
+    }
+
     private RoutineSource readForm() {
-        String familyName = family.getEditor().getText();
+        var selected = family.getValue();
 
         return new RoutineSource(
             className.getText(),
-            familyName == null || familyName.isBlank() ? null : familyName,
+            selected == null ? null : selected.className(),
             inputType.getText(),
             outputType.getText(),
             resumable.isSelected(),
@@ -135,18 +163,30 @@ public class RoutineEditor extends BorderPane {
 
     private void showSource(RoutineSource source) {
         className.setText(source.className());
-        family.setValue(source.family());
-        family.getEditor().setText(source.family() == null ? "" : source.family());
-        inputType.setText(source.inputType());
-        outputType.setText(source.outputType());
+
+        var selected = family.getItems().stream()
+            .filter(item -> item.className().equals(source.family()))
+            .findFirst()
+            .orElse(null);
+
+        family.setValue(selected);
+
+        inputType.setText(selected == null
+            ? source.inputType() : selected.inputType());
+        outputType.setText(selected == null
+            ? source.outputType() : selected.outputType());
         resumable.setSelected(source.resumable());
         body.setText(source.body());
     }
 
     private void refresh() {
-        request(client::getRoutines, sources -> {
-            routines.getSelectionModel().clearSelection();
-            routines.getItems().setAll(sources);
+        request(client::getFamilies, available -> {
+            family.getItems().setAll(available);
+
+            request(client::getRoutines, sources -> {
+                routines.getSelectionModel().clearSelection();
+                routines.getItems().setAll(sources);
+            });
         });
     }
 
