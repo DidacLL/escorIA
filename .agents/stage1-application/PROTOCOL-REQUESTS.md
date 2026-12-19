@@ -32,6 +32,51 @@ types, particularly Java records, through the protocol?
 
 Resolution: Pending discussion.
 
+### PRQ-004 — Lightweight continuous Run inspection
+
+Requested by: Dashboard
+
+Need:
+Continuously observe computational activity, including
+Runs that start and finish between Dashboard refreshes,
+without repeatedly retrieving historical records or
+serializing complete computational values.
+
+Proposed shared representation:
+
+    public record RunSummary(
+        UUID id,
+        String callerId,
+        String operationClass,
+        Instant startedAt,
+        Instant finishedAt
+    ) {}
+
+Proposed CoreClient methods:
+
+    List<RunSummary> getSessionRunSummaries()
+    List<RunSummary> getRunSummaries()
+
+The first returns all retained session Runs directly
+from memory, including completed Runs.
+
+The second includes historical Runs, preferring current
+in-memory information when the same UUID exists.
+
+The Dashboard retrieves complete Run information through
+the existing getRun(UUID) endpoint when inspecting a Run.
+
+The Dashboard periodically retrieves session summaries
+and updates its existing presentation nodes. Historical
+information is retrieved on explicit request, not during
+each periodic update.
+
+Consider incremental retrieval if transferring the
+complete session summary collection becomes expensive
+under actual computational workloads.
+
+Resolution: Pending Core contributor review.
+
 ## Accepted
 
 ## Implemented
