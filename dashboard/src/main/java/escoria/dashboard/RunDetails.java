@@ -17,6 +17,7 @@ public class RunDetails extends TextArea {
 
         setText("""
             Run: %s
+            Called by: %s
             Operation: %s
             Started: %s
             Finished: %s
@@ -37,6 +38,7 @@ public class RunDetails extends TextArea {
             %s
             """.formatted(
                 run.id(),
+                run.callerId() == null ? "Unspecified" : run.callerId(),
                 run.operationClass(),
                 run.startedAt(),
                 run.finishedAt(),

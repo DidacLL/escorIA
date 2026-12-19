@@ -154,7 +154,7 @@ public class HomeView extends BorderPane {
         }
 
         var task = CoreRequest.create(client ->
-            client.run(operation.className(), value)
+            client.run(operation.className(), value, "dashboard")
         );
 
         setDisable(true);
