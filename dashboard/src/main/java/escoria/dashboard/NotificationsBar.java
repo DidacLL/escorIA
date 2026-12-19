@@ -15,6 +15,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -27,9 +28,15 @@ import javafx.util.Duration;
  */
 public class NotificationsBar extends VBox {
 
+    private static final double MAX_QUEUE_HEIGHT = 170;
+
     private final Map<UUID, HBox> rows = new HashMap<>();
+    private final VBox queue = new VBox(6);
+    private final ScrollPane scroll = new ScrollPane(queue);
+    private final Label connectionStatus = new Label();
     private boolean observing;
     private boolean loading;
+    private boolean reachable;
 
     private final Timeline timer = new Timeline(
         new KeyFrame(Duration.millis(500), event -> refresh())
@@ -39,6 +46,18 @@ public class NotificationsBar extends VBox {
         super(6);
         setPadding(new Insets(8));
         setStyle("-fx-background-color: #f4f6f8; -fx-border-color: #cfd8dc; -fx-border-width: 1 0 0 0;");
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setMaxHeight(MAX_QUEUE_HEIGHT);
+        scroll.setPrefHeight(MAX_QUEUE_HEIGHT);
+        VBox.setVgrow(scroll, Priority.NEVER);
+
+        connectionStatus.setWrapText(true);
+        connectionStatus.setStyle("-fx-text-fill: #a33;");
+        connectionStatus.setVisible(false);
+        connectionStatus.setManaged(false);
+
+        getChildren().addAll(connectionStatus, scroll);
         updateVisibility();
         timer.setCycleCount(Timeline.INDEFINITE);
     }
@@ -63,9 +82,16 @@ public class NotificationsBar extends VBox {
 
         task.setOnSucceeded(event -> {
             loading = false;
+            reachable = true;
+            setConnectionStatus(null);
             sync(task.getValue());
         });
-        task.setOnFailed(event -> loading = false);
+        task.setOnFailed(event -> {
+            loading = false;
+            reachable = false;
+            setConnectionStatus("Core is not reachable; pending replies cannot currently be sent.");
+            setReplyControlsAvailable(false);
+        });
 
         var thread = new Thread(task, "Notifications poll");
         thread.setDaemon(true);
@@ -80,7 +106,7 @@ public class NotificationsBar extends VBox {
             if (!rows.containsKey(notification.id())) {
                 var row = buildRow(notification);
                 rows.put(notification.id(), row);
-                getChildren().add(row);
+                queue.getChildren().add(row);
             }
         }
 
@@ -88,19 +114,31 @@ public class NotificationsBar extends VBox {
             if (active.contains(entry.getKey())) {
                 return false;
             }
-            getChildren().remove(entry.getValue());
+            queue.getChildren().remove(entry.getValue());
             return true;
         });
 
+        setReplyControlsAvailable(true);
         updateVisibility();
     }
 
     private HBox buildRow(Notification notification) {
-        var text = new Label(notification.message());
-        text.setWrapText(true);
-
         var row = new HBox(8);
         row.setAlignment(Pos.CENTER_LEFT);
+
+        var content = new VBox(3);
+        content.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(content, Priority.ALWAYS);
+
+        if (notification.runId() != null) {
+            var origin = new Label("Run " + notification.runId());
+            origin.setStyle("-fx-font-size: 11px; -fx-text-fill: #526371;");
+            content.getChildren().add(origin);
+        }
+
+        var message = new Label(notification.message());
+        message.setWrapText(true);
+        content.getChildren().add(message);
 
         if (notification.expectsReply()) {
             var answer = new TextField();
@@ -112,18 +150,23 @@ public class NotificationsBar extends VBox {
             send.setOnAction(event -> submit.run());
             answer.setOnAction(event -> submit.run());
 
-            row.getChildren().addAll(text, answer, send);
+            content.getChildren().add(new HBox(8, answer, send));
         } else {
-            HBox.setHgrow(text, Priority.ALWAYS);
             var dismiss = new Button("Dismiss");
             dismiss.setOnAction(event -> respond(notification.id(), null, row));
-            row.getChildren().addAll(text, dismiss);
+            content.getChildren().add(dismiss);
         }
 
+        row.getChildren().add(content);
         return row;
     }
 
     private void respond(UUID id, String answer, HBox row) {
+        if (!reachable) {
+            setConnectionStatus("Core is not reachable; pending replies cannot currently be sent.");
+            return;
+        }
+
         row.setDisable(true);
         var task = CoreRequest.create(client -> {
             client.respondNotification(id, answer);
@@ -132,14 +175,32 @@ public class NotificationsBar extends VBox {
 
         task.setOnSucceeded(event -> {
             rows.remove(id);
-            getChildren().remove(row);
+            queue.getChildren().remove(row);
+            setConnectionStatus(null);
             updateVisibility();
         });
-        task.setOnFailed(event -> row.setDisable(false));
+        task.setOnFailed(event -> {
+            reachable = false;
+            setConnectionStatus("Reply could not be sent: " + task.getException().getMessage());
+            setReplyControlsAvailable(false);
+        });
 
         var thread = new Thread(task, "Notification reply");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    private void setReplyControlsAvailable(boolean available) {
+        for (var row : rows.values()) {
+            row.setDisable(!available);
+        }
+    }
+
+    private void setConnectionStatus(String message) {
+        connectionStatus.setText(message == null ? "" : message);
+        boolean visible = message != null && !message.isBlank() && !rows.isEmpty();
+        connectionStatus.setVisible(visible);
+        connectionStatus.setManaged(visible);
     }
 
     private void updateVisibility() {
