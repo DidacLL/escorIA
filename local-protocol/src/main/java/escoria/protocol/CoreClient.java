@@ -153,6 +153,11 @@ public class CoreClient {
         ));
     }
 
+    /** Requests an orderly shutdown of the resident Core process. */
+    public void stopCore() throws IOException {
+        request(new Request("stop", null));
+    }
+
     /**
      * Starts an Operation by fully qualified class name with the given input value and caller
      * identifier (e.g. {@code "dashboard"}, {@code "companion"}), returning the new Run's UUID

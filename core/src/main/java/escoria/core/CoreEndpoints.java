@@ -98,6 +98,12 @@ public class CoreEndpoints {
                     yield null;
                 }
 
+                case "stop" -> {
+                    // Stop asynchronously so this response returns cleanly before CoreServer closes sockets.
+                    new Thread(core::stop, "core-stop").start();
+                    yield null;
+                }
+
                 default -> throw new IllegalArgumentException(
                     "Unknown method: " + request.method()
                 );

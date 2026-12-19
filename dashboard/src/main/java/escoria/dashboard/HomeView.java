@@ -26,6 +26,8 @@ public class HomeView extends BorderPane {
 
     private final Label coreStatus = new Label("Core: Not checked");
     private final Button startCore = new Button("Start Core");
+    private final Button restartCore = new Button("Restart Core");
+    private final Button stopCore = new Button("Stop Core");
     private final Label sessionActivity = new Label();
     private final ListView<RunSummary> recentRuns = new ListView<>();
 
@@ -98,7 +100,13 @@ public class HomeView extends BorderPane {
         startCore.setDisable(true);
         startCore.setOnAction(event -> launchCore());
 
-        var statusRow = new HBox(8, coreStatus, startCore);
+        restartCore.setDisable(true);
+        restartCore.setOnAction(event -> restartCore());
+
+        stopCore.setDisable(true);
+        stopCore.setOnAction(event -> stopCore(false));
+
+        var statusRow = new HBox(8, coreStatus, startCore, restartCore, stopCore);
         statusRow.setAlignment(Pos.CENTER_LEFT);
 
         var shortcuts = new HBox(
@@ -156,6 +164,8 @@ public class HomeView extends BorderPane {
 
             coreStatus.setText("Core: Available");
             startCore.setDisable(true);
+            restartCore.setDisable(false);
+            stopCore.setDisable(false);
 
             sessionActivity.setText(
                 runs.size() + " session Runs"
@@ -177,6 +187,8 @@ public class HomeView extends BorderPane {
             // Keep the last known session state visible until the Core becomes reachable again.
             coreStatus.setText("Core: Not reachable");
             startCore.setDisable(false);
+            restartCore.setDisable(true);
+            stopCore.setDisable(true);
         });
 
         var thread = new Thread(task, "Home overview");
@@ -184,13 +196,86 @@ public class HomeView extends BorderPane {
         thread.start();
     }
 
-    private void launchCore() {
-        Path windowsLauncher = ApplicationPaths.ROOT.resolve("escorIA.exe");
-        Path unixLauncher = ApplicationPaths.ROOT.resolve("bin").resolve("escorIA");
-        Path launcher = Files.isRegularFile(windowsLauncher) ? windowsLauncher : unixLauncher;
+    private void restartCore() {
+        stopCore(true);
+    }
 
-        if (!Files.isRegularFile(launcher)) {
-            coreStatus.setText("Core: Launcher not found (" + launcher + ")");
+    private void stopCore(boolean relaunch) {
+        startCore.setDisable(true);
+        restartCore.setDisable(true);
+        stopCore.setDisable(true);
+        coreStatus.setText(relaunch ? "Core: Restarting..." : "Core: Stopping...");
+
+        var task = CoreRequest.create(client -> {
+            client.stopCore();
+            return null;
+        });
+
+        task.setOnSucceeded(event -> {
+            CoreRequest.close();
+            if (relaunch) {
+                waitAndLaunchCore();
+            }
+        });
+        task.setOnFailed(event -> {
+            CoreRequest.close();
+            if (relaunch) {
+                launchCore();
+            } else {
+                coreStatus.setText("Core: Not reachable");
+                startCore.setDisable(false);
+            }
+        });
+
+        var thread = new Thread(task, "Core stop");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void waitAndLaunchCore() {
+        Path launcher = findCoreLauncher();
+        if (launcher == null) {
+            coreStatus.setText("Core: Stopped (restart from IDE — no installed launcher)");
+            startCore.setDisable(false);
+            return;
+        }
+
+        // Wait briefly for the previous Core process to release port 8765 before launching a fresh one.
+        var waiter = new Thread(() -> {
+            long deadline = System.currentTimeMillis() + 5_000;
+            while (System.currentTimeMillis() < deadline) {
+                var probe = new CoreClient();
+                try {
+                    probe.connect();
+                    probe.disconnect();
+                    Thread.sleep(150);
+                } catch (IOException closed) {
+                    break;
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            javafx.application.Platform.runLater(this::launchCore);
+        }, "Core restart");
+        waiter.setDaemon(true);
+        waiter.start();
+    }
+
+    private Path findCoreLauncher() {
+        Path windowsLauncher = ApplicationPaths.ROOT.resolve("escorIA.exe");
+        if (Files.isRegularFile(windowsLauncher)) {
+            return windowsLauncher;
+        }
+        Path unixLauncher = ApplicationPaths.ROOT.resolve("bin").resolve("escorIA");
+        return Files.isRegularFile(unixLauncher) ? unixLauncher : null;
+    }
+
+    private void launchCore() {
+        Path launcher = findCoreLauncher();
+        if (launcher == null) {
+            coreStatus.setText("Core: Launcher not found in " + ApplicationPaths.ROOT);
+            startCore.setDisable(false);
             return;
         }
 
@@ -206,6 +291,7 @@ public class HomeView extends BorderPane {
             startCore.setDisable(true);
         } catch (IOException failure) {
             coreStatus.setText("Core: Failed to start (" + failure.getMessage() + ")");
+            startCore.setDisable(false);
         }
     }
 }

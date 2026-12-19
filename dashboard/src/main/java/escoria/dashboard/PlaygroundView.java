@@ -184,9 +184,7 @@ public class PlaygroundView extends BorderPane {
     public void setObserving(boolean observing) {
         this.observing = observing;
         if (observing) {
-            if (!loaded) {
-                refresh();
-            }
+            refresh();
             if (!finished) {
                 refreshResult();
             }
@@ -246,25 +244,29 @@ public class PlaygroundView extends BorderPane {
     private void refresh() {
         var task = CoreRequest.create(CoreClient::getOperations);
 
-        setDisable(true);
-        status.setText("Loading Operations...");
+        if (!loaded) {
+            setDisable(true);
+            status.setText("Loading Operations...");
+        }
 
         task.setOnSucceeded(event -> {
             var found = task.getValue();
-            var selectedFamily = familyFilter.getValue();
-            var families = found.stream()
-                .flatMap(operation -> operation.families().stream())
-                .distinct()
-                .sorted()
-                .toList();
+            if (!loaded || !found.equals(discovered)) {
+                var selectedFamily = familyFilter.getValue();
+                var families = found.stream()
+                    .flatMap(operation -> operation.families().stream())
+                    .distinct()
+                    .sorted()
+                    .toList();
 
-            familyFilter.getItems().setAll(families);
-            familyFilter.setValue(
-                families.contains(selectedFamily) ? selectedFamily : null
-            );
+                familyFilter.getItems().setAll(families);
+                familyFilter.setValue(
+                    families.contains(selectedFamily) ? selectedFamily : null
+                );
 
-            discovered.setAll(found);
-            filterOperations();
+                discovered.setAll(found);
+                filterOperations();
+            }
             loaded = true;
             setDisable(false);
             status.setText("");

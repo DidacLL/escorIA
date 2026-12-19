@@ -1,13 +1,18 @@
 package escoria.core;
 
+import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
+import java.net.MalformedURLException;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -64,6 +69,7 @@ public class Core {
     private Map<String, FamilyInfo> families = Map.of();
     private final Map<UUID, PendingNotification> notifications = new ConcurrentHashMap<>();
 
+    private URLClassLoader routineClassLoader;
     private FileHandler logHandler;
     private RunExecutor executor;
     private RoutineCompiler routineCompiler;
@@ -143,6 +149,14 @@ public class Core {
             logHandler.close();
             logHandler = null;
         }
+        if (routineClassLoader != null) {
+            try {
+                routineClassLoader.close();
+            } catch (IOException ignored) {
+                // Best-effort cleanup on shutdown.
+            }
+            routineClassLoader = null;
+        }
     }
 
     /** Restarts only interrupted Runs that recorded a checkpoint; others remain historical rows. */
@@ -165,9 +179,23 @@ public class Core {
         var discoveredOperations = new HashMap<String, OperationInfo>();
         var discoveredFamilies = new HashMap<String, FamilyInfo>();
 
-        try (var scan = new ClassGraph()
-            .enableClassInfo()
-            .scan()) {
+        var graph = new ClassGraph().enableClassInfo();
+
+        // Include ApplicationPaths.CLASSES automatically when not already on java.class.path (e.g. IntelliJ / CLI runs).
+        Path classesDir = ApplicationPaths.CLASSES.toAbsolutePath().normalize();
+        if (Files.isDirectory(classesDir) && !isOnClasspath(classesDir)) {
+            try {
+                routineClassLoader = new URLClassLoader(
+                    new URL[] { classesDir.toUri().toURL() },
+                    Core.class.getClassLoader()
+                );
+                graph.addClassLoader(routineClassLoader);
+            } catch (MalformedURLException failure) {
+                logger.log(Level.WARNING, "Cannot load compiled Routines from " + classesDir, failure);
+            }
+        }
+
+        try (var scan = graph.scan()) {
 
             for (var candidate : scan.getSubclasses(Operation.class.getName())) {
                 if (candidate.isAbstract()
@@ -215,6 +243,23 @@ public class Core {
 
         operations = Map.copyOf(discoveredOperations);
         families = Map.copyOf(discoveredFamilies);
+    }
+
+    private static boolean isOnClasspath(Path directory) {
+        String classpath = System.getProperty("java.class.path", "");
+        for (String entry : classpath.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
+            if (entry.isBlank()) {
+                continue;
+            }
+            try {
+                if (directory.equals(Path.of(entry).toAbsolutePath().normalize())) {
+                    return true;
+                }
+            } catch (RuntimeException ignored) {
+                // Ignore wildcard or malformed classpath entries.
+            }
+        }
+        return false;
     }
 
     /**
