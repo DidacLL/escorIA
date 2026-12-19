@@ -15,7 +15,7 @@ public class RunDetails extends TextArea {
             return;
         }
 
-        setText("""
+        var text = """
             Run: %s
             Called by: %s
             Operation: %s
@@ -47,9 +47,23 @@ public class RunDetails extends TextArea {
                 run.output(),
                 run.exception(),
                 run.checkpoint()
-            ));
+            );
+
+        if (!text.equals(getText())) {
+            double scrollTop = getScrollTop();
+            double scrollLeft = getScrollLeft();
+            int anchor = getAnchor();
+            int caret = getCaretPosition();
+
+            setText(text);
+            selectRange(Math.min(anchor, text.length()), Math.min(caret, text.length()));
+            setScrollTop(scrollTop);
+            setScrollLeft(scrollLeft);
+        }
     }
 
-    // TODO: Improve computational value presentation
-    // when structured input/output controls are designed.
+    // TODO: Replace this provisional single TextArea with a structured Run
+    // inspection interface, with distinct metadata, input, intermediate outputs,
+    // output, exception and checkpoint presentation. Coordinate computational
+    // value controls with structured input/output presentation.
 }

@@ -14,10 +14,13 @@ public class Dashboard extends Application {
 
     @Override
     public void start(Stage stage) {
+        var home = new HomeView();
+        var homeTab = new Tab("Home", home);
+
         var activity = new ActivityView();
         var activityTab = new Tab("Activity", activity);
         var navigation = new TabPane(
-            new Tab("Home", new HomeView()),
+            homeTab,
             activityTab,
             new Tab("Configuration", new ConfigurationView()),
             new Tab("Playground", new PlaygroundView())
@@ -30,9 +33,15 @@ public class Dashboard extends Application {
         stage.setTitle("escorIA");
         stage.setScene(new Scene(navigation));
         navigation.getSelectionModel().selectedItemProperty()
-            .addListener((observable, previous, selected) ->
-                activity.setObserving(selected == activityTab));
-        stage.setOnHidden(event -> activity.setObserving(false));
+            .addListener((observable, previous, selected) -> {
+                home.setObserving(selected == homeTab);
+                activity.setObserving(selected == activityTab);
+            });
+        stage.setOnHidden(event -> {
+            home.setObserving(false);
+            activity.setObserving(false);
+        });
+        home.setObserving(true);
         stage.show();
     }
 }

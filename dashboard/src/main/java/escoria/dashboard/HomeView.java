@@ -5,6 +5,9 @@ import escoria.protocol.OperationDTO;
 
 import java.util.UUID;
 
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.util.Duration;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -34,6 +37,17 @@ public class HomeView extends BorderPane {
     private final Button refreshResult = new Button("Refresh result");
 
     private UUID runId;
+    private boolean observing;
+    private boolean loadingResult;
+    private boolean finished;
+
+    private final Timeline resultTimer = new Timeline(
+        new KeyFrame(Duration.millis(250), event -> {
+            if (observing && !finished) {
+                refreshResult();
+            }
+        })
+    );
 
     public HomeView() {
 
@@ -89,7 +103,20 @@ public class HomeView extends BorderPane {
         setCenter(split);
         setBottom(status);
 
+        resultTimer.setCycleCount(Timeline.INDEFINITE);
         refresh();
+    }
+
+    public void setObserving(boolean observing) {
+        this.observing = observing;
+        if (observing) {
+            if (!finished) {
+                refreshResult();
+            }
+            resultTimer.play();
+        } else {
+            resultTimer.stop();
+        }
     }
 
     private void showOperation(OperationDTO operation) {
@@ -110,6 +137,7 @@ public class HomeView extends BorderPane {
 
         run.setDisable(!input.isSupported());
         runId = null;
+        finished = false;
         refreshResult.setDisable(true);
         result.clear();
     }
@@ -162,6 +190,7 @@ public class HomeView extends BorderPane {
 
         task.setOnSucceeded(event -> {
             runId = task.getValue();
+            finished = false;
 
             refreshResult.setDisable(false);
             setDisable(false);
@@ -182,45 +211,42 @@ public class HomeView extends BorderPane {
     // TODO: Support structured inputs following PRQ-001.
 
     private void refreshResult() {
-        if (runId == null) {
+        if (runId == null || loadingResult) {
             return;
         }
 
         var id = runId;
-
-        var task = CoreRequest.create(client ->
-            client.getRun(id)
-        );
-
-        setDisable(true);
-        status.setText("Reading Run...");
+        var task = CoreRequest.create(client -> client.getRun(id));
+        loadingResult = true;
 
         task.setOnSucceeded(event -> {
-            var recorded = task.getValue();
+            loadingResult = false;
 
-            if (recorded == null) {
-                result.setText(
-                    "Run: " + id
-                    + "\nRecorded information not yet available."
-                );
-            } else {
-                result.show(recorded);
+            // Ignore responses belonging to a previously selected or submitted Run.
+            if (!id.equals(runId)) {
+                return;
             }
 
-            setDisable(false);
+            var recorded = task.getValue();
+            if (recorded == null) {
+                result.setText("Run: " + id + "\nRun information not available.");
+            } else {
+                result.show(recorded);
+                finished = recorded.finishedAt() != null;
+            }
+
             status.setText("");
         });
 
         task.setOnFailed(event -> {
-            setDisable(false);
-            status.setText(task.getException().toString());
+            loadingResult = false;
+            if (id.equals(runId)) {
+                status.setText(task.getException().toString());
+            }
         });
 
         var thread = new Thread(task, "Run result");
         thread.setDaemon(true);
         thread.start();
     }
-
-    // TODO: Refresh displayed Run information periodically
-    // while the owner is observing it.
 }
