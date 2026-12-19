@@ -24,13 +24,14 @@ public final class ModelConfig {
 
     private static final String TEMPLATE = """
         # escorIA local computational resources configuration
-        # Point to any compatible local model files or servers without recompiling.
+        # Point to any compatible local model files or binaries without recompiling.
         #
         # Dense text embedding ONNX model (e.g. E5, BGE, MiniLM, GTE)
         # embedding.onnx.model=
         # embedding.onnx.tokenizer=
         # embedding.onnx.queryPrefix=
         # embedding.onnx.passagePrefix=
+        # embedding.onnx.maxTokens=512
         #
         # Natural-language inference ONNX model (e.g. mDeBERTa, RoBERTa-MNLI)
         # nli.onnx.model=
@@ -44,14 +45,16 @@ public final class ModelConfig {
         # Optional DJL native tokenizer library path (leave blank to use default DJL resolution)
         # djl.tokenizer.library=
         #
-        # Local llama.cpp HTTP servers (start llama-server with any GGUF model)
-        llama.url=http://127.0.0.1:8080
-        # llama.embedding.url=http://127.0.0.1:8081
-        # llama.rerank.url=http://127.0.0.1:8082
-        llama.timeout.seconds=60
-        #
-        # ONNX Runtime execution settings
+        # ONNX Runtime execution settings (provider: CPU, CUDA, or DIRECT_ML)
+        onnx.provider=CPU
         onnx.threads=4
+        #
+        # Direct local llama.cpp binary and GGUF model (no HTTP server required)
+        # llama.bin=
+        # llama.model=
+        llama.gpuLayers=99
+        llama.ctxSize=2048
+        llama.timeout.seconds=60
         #
         # Recognition assets
         # tesseract.tessdata=

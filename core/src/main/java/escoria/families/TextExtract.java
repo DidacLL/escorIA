@@ -6,6 +6,7 @@ import escoria.core.Operation;
 import escoria.operations.LexicalSpanExtract;
 import escoria.operations.OnnxQaExtract;
 import escoria.toolkit.ModelConfig;
+import escoria.toolkit.SystemResources;
 
 /**
  * Family for extracting an answer span from a supplied context given a question.
@@ -21,7 +22,7 @@ public interface TextExtract extends Family<TextExtract.Input, TextExtract.Resul
         return LexicalSpanExtract.class;
     }
 
-    /** Most capable available implementation: ONNX extractive QA when configured, else lexical span. */
+    /** Most capable available implementation: in-process ONNX extractive QA when configured, else lexical span. */
     static Operation<Input, Result> best(Core core) {
         if (ModelConfig.hasExistingPaths("qa.onnx.model", "qa.onnx.tokenizer")) {
             return new OnnxQaExtract(core);
@@ -29,8 +30,12 @@ public interface TextExtract extends Family<TextExtract.Input, TextExtract.Resul
         return new LexicalSpanExtract(core);
     }
 
-    /** Adaptive selector matching {@link #best(Core)}. */
+    /** Adaptive selector preferring ONNX QA when headroom allows, else lexical span extraction. */
     static Operation<Input, Result> adaptive(Core core) {
-        return best(core);
+        if (!SystemResources.isUnderLoad(1024)
+            && ModelConfig.hasExistingPaths("qa.onnx.model", "qa.onnx.tokenizer")) {
+            return new OnnxQaExtract(core);
+        }
+        return new LexicalSpanExtract(core);
     }
 }

@@ -1,10 +1,8 @@
 package escoria.operations;
 
 import ai.djl.huggingface.tokenizers.Encoding;
-import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer;
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtException;
-import ai.onnxruntime.OrtSession;
 import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.families.EvidenceJudge;
@@ -23,6 +21,7 @@ import java.util.function.Consumer;
 /**
  * Natural-language inference evidence judgment using any owner-configured local ONNX NLI model
  * ({@code nli.onnx.model}, {@code nli.onnx.tokenizer}, and {@code nli.onnx.labels} in {@link ModelConfig}).
+ * Retains the loaded ONNX session across Runs via {@link OnnxSupport}.
  */
 public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.Result>
     implements EvidenceJudge {
@@ -39,14 +38,13 @@ public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.R
             new IllegalStateException("Configure nli.onnx.tokenizer in " + ModelConfig.FILE));
         String[] labels = ModelConfig.get("nli.onnx.labels", "CONTRADICTION,NEUTRAL,ENTAILMENT").split(",");
 
-        try (HuggingFaceTokenizer tokenizer = OnnxSupport.openTokenizer(tokenizerPath);
-             OrtSession session = OnnxSupport.openSession(modelPath)) {
-
-            Encoding encoded = tokenizer.encode(input.premise(), input.hypothesis());
-            Map<String, OnnxTensor> tensors = OnnxSupport.buildTextInputs(session, encoded);
+        try {
+            var loaded = OnnxSupport.load(modelPath, tokenizerPath, 512);
+            Encoding encoded = loaded.tokenizer().encode(input.premise(), input.hypothesis());
+            Map<String, OnnxTensor> tensors = OnnxSupport.buildTextInputs(loaded.session(), encoded);
             try {
-                String outName = session.getOutputNames().iterator().next();
-                try (var result = session.run(tensors, Set.of(outName))) {
+                String outName = loaded.session().getOutputNames().iterator().next();
+                try (var result = loaded.session().run(tensors, Set.of(outName))) {
                     float[][] logits = (float[][]) result.get(0).getValue();
                     double[] probs = TextProcessing.softmax(logits[0]);
                     int bestIdx = 0;
@@ -55,7 +53,9 @@ public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.R
                             bestIdx = i;
                         }
                     }
-                    String rawLabel = bestIdx < labels.length ? labels[bestIdx].strip().toUpperCase(Locale.ROOT) : "NEUTRAL";
+                    String rawLabel = bestIdx < labels.length
+                        ? labels[bestIdx].strip().toUpperCase(Locale.ROOT)
+                        : "NEUTRAL";
                     Verdict verdict = switch (rawLabel) {
                         case "ENTAILMENT", "SUPPORTED" -> Verdict.SUPPORTED;
                         case "CONTRADICTION", "CONTRADICTED" -> Verdict.CONTRADICTED;
@@ -63,7 +63,7 @@ public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.R
                     };
                     return new EvidenceJudge.Result(
                         verdict, probs[bestIdx],
-                        String.format("ONNX NLI %s (%.3f)", rawLabel, probs[bestIdx])
+                        String.format("ONNX NLI %s (%.3f, %s)", rawLabel, probs[bestIdx], loaded.provider())
                     );
                 }
             } finally {

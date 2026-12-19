@@ -5,10 +5,11 @@ import escoria.core.Family;
 import escoria.core.Operation;
 import escoria.operations.ExtractiveSummarize;
 import escoria.operations.LlmSummarize;
-import escoria.toolkit.LlamaClient;
+import escoria.toolkit.LlamaRuntime;
+import escoria.toolkit.SystemResources;
 
 /**
- * Family for reducing a text to a concise summary (extractive or abstractive).
+ * Family for reducing a text to a concise summary (extractive or local-LLM abstractive).
  */
 public interface TextSummarize extends Family<TextSummarize.Input, TextSummarize.Result> {
 
@@ -21,16 +22,19 @@ public interface TextSummarize extends Family<TextSummarize.Input, TextSummarize
         return ExtractiveSummarize.class;
     }
 
-    /** Most capable available implementation: local LLM when reachable, else extractive summary. */
+    /** Most capable available implementation: local LLM when configured, else extractive summary. */
     static Operation<Input, Result> best(Core core) {
-        if (LlamaClient.isReachable()) {
+        if (LlamaRuntime.isConfigured()) {
             return new LlmSummarize(core);
         }
         return new ExtractiveSummarize(core);
     }
 
-    /** Adaptive selector preferring extractive summary when LLM server is unavailable. */
+    /** Adaptive selector preferring local LLM when headroom allows, else extractive summary. */
     static Operation<Input, Result> adaptive(Core core) {
-        return best(core);
+        if (!SystemResources.isUnderLoad(1536) && LlamaRuntime.isConfigured()) {
+            return new LlmSummarize(core);
+        }
+        return new ExtractiveSummarize(core);
     }
 }

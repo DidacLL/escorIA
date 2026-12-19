@@ -31,13 +31,15 @@ import java.util.function.Consumer;
  * Dense embedding ranking using any owner-configured local ONNX text encoder
  * ({@code embedding.onnx.model} + {@code embedding.onnx.tokenizer} in {@link ModelConfig}).
  *
- * <p>When {@code cacheName} is provided, passage vectors are persisted under
- * {@code <escoria.root>/information/embeddings/} and reused across sessions to compare
- * prepared vs. fresh encoding.
+ * <p>Loaded ONNX sessions are retained across Runs via {@link OnnxSupport}. When {@code cacheName}
+ * is provided, passage vectors are persisted under {@code <escoria.root>/information/embeddings/}
+ * keyed by both {@code cacheName} and the active model's file fingerprint so swapping models never
+ * mixes incompatible vector spaces.
  */
 public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result> implements TextRank {
 
     private static final ObjectMapper JSON = JsonMapper.builder().build();
+    private static final Object CACHE_LOCK = new Object();
 
     public OnnxEmbeddingRank(Core core) {
         super(core);
@@ -54,12 +56,16 @@ public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result
             new IllegalStateException("Configure embedding.onnx.tokenizer in " + ModelConfig.FILE));
         String queryPrefix = ModelConfig.get("embedding.onnx.queryPrefix", "");
         String passagePrefix = ModelConfig.get("embedding.onnx.passagePrefix", "");
+        int maxTokens = ModelConfig.getInt("embedding.onnx.maxTokens", 512);
 
-        try (HuggingFaceTokenizer tokenizer = OnnxSupport.openTokenizer(tokenizerPath);
-             OrtSession session = OnnxSupport.openSession(modelPath)) {
+        try {
+            var loaded = OnnxSupport.load(modelPath, tokenizerPath, maxTokens);
+            float[] queryVec = encode(loaded.session(), loaded.tokenizer(), queryPrefix + input.query());
 
-            float[] queryVec = encode(session, tokenizer, queryPrefix + input.query());
-            Map<String, float[]> cache = loadCache(input.cacheName());
+            boolean useCache = input.cacheName() != null && !input.cacheName().isBlank();
+            Map<String, float[]> cache = useCache
+                ? loadCache(input.cacheName(), loaded.modelFingerprint())
+                : new LinkedHashMap<>();
             boolean cacheDirty = false;
 
             var scored = new ArrayList<TextRank.Match>(input.candidates().size());
@@ -67,8 +73,8 @@ public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result
                 String candidate = input.candidates().get(i);
                 float[] vec = cache.get(candidate);
                 if (vec == null) {
-                    vec = encode(session, tokenizer, passagePrefix + candidate);
-                    if (input.cacheName() != null && !input.cacheName().isBlank()) {
+                    vec = encode(loaded.session(), loaded.tokenizer(), passagePrefix + candidate);
+                    if (useCache) {
                         cache.put(candidate, vec);
                         cacheDirty = true;
                     }
@@ -76,7 +82,7 @@ public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result
                 scored.add(new TextRank.Match(i, candidate, TextProcessing.cosine(queryVec, vec)));
             }
             if (cacheDirty) {
-                saveCache(input.cacheName(), cache);
+                saveCache(input.cacheName(), loaded.modelFingerprint(), cache);
             }
 
             scored.sort(Comparator.comparingDouble(TextRank.Match::score).reversed()
@@ -150,35 +156,38 @@ public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result
         return vec;
     }
 
-    static Map<String, float[]> loadCache(String cacheName) throws IOException {
-        var map = new LinkedHashMap<String, float[]>();
-        if (cacheName == null || cacheName.isBlank()) {
-            return map;
-        }
-        Path path = cachePath(cacheName);
-        if (!Files.isRegularFile(path)) {
-            return map;
-        }
-        var root = JSON.readTree(path.toFile());
-        for (var entry : root.properties()) {
-            var arr = entry.getValue();
-            float[] vec = new float[arr.size()];
-            for (int i = 0; i < arr.size(); i++) {
-                vec[i] = (float) arr.get(i).asDouble();
+    private static Map<String, float[]> loadCache(String cacheName, String modelFingerprint) throws IOException {
+        synchronized (CACHE_LOCK) {
+            var map = new LinkedHashMap<String, float[]>();
+            Path path = cachePath(cacheName, modelFingerprint);
+            if (!Files.isRegularFile(path)) {
+                return map;
             }
-            map.put(entry.getKey(), vec);
+            var root = JSON.readTree(path.toFile());
+            for (var entry : root.properties()) {
+                var arr = entry.getValue();
+                float[] vec = new float[arr.size()];
+                for (int i = 0; i < arr.size(); i++) {
+                    vec[i] = (float) arr.get(i).asDouble();
+                }
+                map.put(entry.getKey(), vec);
+            }
+            return map;
         }
-        return map;
     }
 
-    static void saveCache(String cacheName, Map<String, float[]> cache) throws IOException {
-        Path path = cachePath(cacheName);
-        Files.createDirectories(path.getParent());
-        JSON.writeValue(path.toFile(), cache);
+    private static void saveCache(String cacheName, String modelFingerprint, Map<String, float[]> cache)
+        throws IOException {
+        synchronized (CACHE_LOCK) {
+            Path path = cachePath(cacheName, modelFingerprint);
+            Files.createDirectories(path.getParent());
+            JSON.writeValue(path.toFile(), cache);
+        }
     }
 
-    private static Path cachePath(String cacheName) {
-        String safe = cacheName.replaceAll("[^a-zA-Z0-9._-]", "_");
-        return ApplicationPaths.INFORMATION.resolve("embeddings").resolve(safe + ".json");
+    private static Path cachePath(String cacheName, String modelFingerprint) {
+        String safeCache = cacheName.replaceAll("[^a-zA-Z0-9._-]", "_");
+        String safeModel = modelFingerprint.replaceAll("[^a-zA-Z0-9._-]", "_");
+        return ApplicationPaths.INFORMATION.resolve("embeddings").resolve(safeCache + "__" + safeModel + ".json");
     }
 }

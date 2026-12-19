@@ -7,37 +7,115 @@ import ai.onnxruntime.OnnxJavaType;
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
+import ai.onnxruntime.OrtProvider;
 import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.TensorInfo;
 
 import java.io.IOException;
 import java.nio.IntBuffer;
 import java.nio.LongBuffer;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Lightweight ONNX Runtime + DJL HuggingFace tokenizer helper shared by local neural Operations.
+ * Retained ONNX Runtime + DJL HuggingFace tokenizer helper shared by local neural Operations.
+ *
+ * <p>Loaded sessions and tokenizers are cached by {@code (modelPath, tokenizerPath, provider,
+ * threads, maxTokens)} so repeated Runs avoid paying multi-second cold initialization costs.
  */
 public final class OnnxSupport {
 
+    public record LoadedModel(
+        OrtSession session,
+        HuggingFaceTokenizer tokenizer,
+        String provider,
+        String modelFingerprint
+    ) {}
+
+    private static final ConcurrentHashMap<String, LoadedModel> CACHE = new ConcurrentHashMap<>();
+
     private OnnxSupport() {}
 
-    public static HuggingFaceTokenizer openTokenizer(Path tokenizerJson) throws IOException {
+    /** Returns a cached (or newly loaded) ONNX session and tokenizer for the given paths. */
+    public static LoadedModel load(Path modelOnnx, Path tokenizerJson, int maxTokens)
+        throws IOException, OrtException {
+
+        Path normModel = modelOnnx.toAbsolutePath().normalize();
+        Path normTok = tokenizerJson.toAbsolutePath().normalize();
+        String provider = ModelConfig.get("onnx.provider", "CPU").toUpperCase(Locale.ROOT);
+        int threads = Math.max(1, ModelConfig.getInt("onnx.threads", 4));
+        int limit = maxTokens > 0 ? maxTokens : 512;
+
+        String fingerprint = fingerprint(normModel);
+        String key = normModel + "|" + normTok + "|" + provider + "|" + threads + "|" + limit + "|" + fingerprint;
+
+        LoadedModel existing = CACHE.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        synchronized (CACHE) {
+            existing = CACHE.get(key);
+            if (existing != null) {
+                return existing;
+            }
+            HuggingFaceTokenizer tokenizer = openTokenizer(normTok, limit);
+            OrtSession session = null;
+            try {
+                String activeProvider = provider;
+                session = openSession(normModel, threads, provider);
+                var loaded = new LoadedModel(session, tokenizer, activeProvider, fingerprint);
+                CACHE.put(key, loaded);
+                return loaded;
+            } catch (OrtException | RuntimeException failure) {
+                if (session != null) {
+                    try { session.close(); } catch (Exception ignored) {}
+                }
+                tokenizer.close();
+                throw failure;
+            }
+        }
+    }
+
+    private static HuggingFaceTokenizer openTokenizer(Path tokenizerJson, int maxTokens) throws IOException {
         ModelConfig.getPath("djl.tokenizer.library").ifPresent(lib -> {
             if (System.getProperty("RUST_LIBRARY_PATH") == null) {
                 System.setProperty("RUST_LIBRARY_PATH", lib.toAbsolutePath().toString());
             }
         });
-        return HuggingFaceTokenizer.newInstance(tokenizerJson);
+        return HuggingFaceTokenizer.builder()
+            .optTokenizerPath(tokenizerJson)
+            .optMaxLength(maxTokens)
+            .optTruncation(true)
+            .optPadding(false)
+            .build();
     }
 
-    public static OrtSession openSession(Path modelOnnx) throws OrtException {
+    private static OrtSession openSession(Path modelOnnx, int threads, String requestedProvider)
+        throws OrtException {
+
+        var available = OrtEnvironment.getAvailableProviders();
         try (var options = new OrtSession.SessionOptions()) {
-            options.setIntraOpNumThreads(Math.max(1, ModelConfig.getInt("onnx.threads", 4)));
+            options.setIntraOpNumThreads(threads);
+            if ("CUDA".equals(requestedProvider) && available.contains(OrtProvider.CUDA)) {
+                options.addCUDA();
+            } else if ("DIRECT_ML".equals(requestedProvider) && available.contains(OrtProvider.DIRECT_ML)) {
+                options.setExecutionMode(OrtSession.SessionOptions.ExecutionMode.SEQUENTIAL);
+                options.setMemoryPatternOptimization(false);
+                options.addDirectML(0);
+            }
             return OrtEnvironment.getEnvironment().createSession(modelOnnx.toString(), options);
         }
+    }
+
+    /** Stable identity string for a model file (name + size + mtime) so caches never mix models. */
+    public static String fingerprint(Path file) throws IOException {
+        long size = Files.size(file);
+        long mtime = Files.getLastModifiedTime(file).toMillis();
+        return file.getFileName().toString() + "-" + size + "-" + mtime;
     }
 
     /** Builds batch-1 {@code input_ids}, {@code attention_mask}, and (when expected) {@code token_type_ids}. */

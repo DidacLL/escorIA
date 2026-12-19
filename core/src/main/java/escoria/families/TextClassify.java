@@ -6,12 +6,14 @@ import escoria.core.Operation;
 import escoria.operations.LlmClassifier;
 import escoria.operations.NaiveBayesClassifier;
 import escoria.operations.NearestExampleClassifier;
-import escoria.toolkit.LlamaClient;
+import escoria.toolkit.LlamaRuntime;
+import escoria.toolkit.SystemResources;
 
 import java.util.List;
 
 /**
- * Family for classifying text into a label using retained examples, inline examples, or a local LLM.
+ * Family for classifying text into a label using retained examples, inline examples, or
+ * grammar-constrained local LLM inference.
  */
 public interface TextClassify extends Family<TextClassify.Input, TextClassify.Result> {
 
@@ -26,16 +28,19 @@ public interface TextClassify extends Family<TextClassify.Input, TextClassify.Re
         return NearestExampleClassifier.class;
     }
 
-    /** Most capable available implementation: local LLM when reachable, else Naive Bayes. */
+    /** Most capable available implementation: grammar-constrained local LLM when configured, else Naive Bayes. */
     static Operation<Input, Result> best(Core core) {
-        if (LlamaClient.isReachable()) {
+        if (LlamaRuntime.isConfigured()) {
             return new LlmClassifier(core);
         }
         return new NaiveBayesClassifier(core);
     }
 
-    /** Uses local LLM if reachable, otherwise Naive Bayes. */
+    /** Adaptive selector: uses local LLM when configured with memory/CPU headroom, else Naive Bayes. */
     static Operation<Input, Result> adaptive(Core core) {
-        return best(core);
+        if (!SystemResources.isUnderLoad(1536) && LlamaRuntime.isConfigured()) {
+            return new LlmClassifier(core);
+        }
+        return new NaiveBayesClassifier(core);
     }
 }

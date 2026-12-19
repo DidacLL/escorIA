@@ -6,8 +6,9 @@ import escoria.core.Operation;
 import escoria.operations.LexicalEvidenceJudge;
 import escoria.operations.LlmEvidenceJudge;
 import escoria.operations.OnnxNliJudge;
-import escoria.toolkit.LlamaClient;
+import escoria.toolkit.LlamaRuntime;
 import escoria.toolkit.ModelConfig;
+import escoria.toolkit.SystemResources;
 
 /**
  * Family for judging whether a premise supports, contradicts, or is neutral toward a hypothesis.
@@ -25,20 +26,21 @@ public interface EvidenceJudge extends Family<EvidenceJudge.Input, EvidenceJudge
         return LexicalEvidenceJudge.class;
     }
 
-    /** Most capable available implementation: ONNX NLI cross-encoder, else local LLM, else lexical. */
+    /** Most capable available implementation: in-process ONNX NLI, else local LLM, else lexical. */
     static Operation<Input, Result> best(Core core) {
         if (ModelConfig.hasExistingPaths("nli.onnx.model", "nli.onnx.tokenizer")) {
             return new OnnxNliJudge(core);
         }
-        if (LlamaClient.isReachable()) {
+        if (LlamaRuntime.isConfigured()) {
             return new LlmEvidenceJudge(core);
         }
         return new LexicalEvidenceJudge(core);
     }
 
-    /** Adaptive selector preferring local NLI ONNX when configured, else lexical heuristic. */
+    /** Adaptive selector preferring in-process ONNX NLI when headroom allows, else lexical heuristic. */
     static Operation<Input, Result> adaptive(Core core) {
-        if (ModelConfig.hasExistingPaths("nli.onnx.model", "nli.onnx.tokenizer")) {
+        if (!SystemResources.isUnderLoad(1024)
+            && ModelConfig.hasExistingPaths("nli.onnx.model", "nli.onnx.tokenizer")) {
             return new OnnxNliJudge(core);
         }
         return new LexicalEvidenceJudge(core);

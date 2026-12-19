@@ -5,11 +5,9 @@ import escoria.core.Family;
 import escoria.core.Operation;
 import escoria.operations.FuzzyTextRank;
 import escoria.operations.LexicalTextRank;
-import escoria.operations.LlamaEmbeddingRank;
-import escoria.operations.LlamaRerank;
 import escoria.operations.OnnxEmbeddingRank;
-import escoria.toolkit.LlamaClient;
 import escoria.toolkit.ModelConfig;
+import escoria.toolkit.SystemResources;
 
 import java.util.List;
 
@@ -17,9 +15,8 @@ import java.util.List;
  * Family for ranking candidate passages against a query.
  *
  * <p>Alternative implementations span fast lexical scoring ({@link LexicalTextRank}),
- * edit-distance/fuzzy matching ({@link FuzzyTextRank}), local ONNX dense embeddings
- * ({@link OnnxEmbeddingRank}), and {@code llama.cpp} embeddings/rerankers
- * ({@link LlamaEmbeddingRank}, {@link LlamaRerank}) — without hardcoding any specific model.
+ * edit-distance/fuzzy matching ({@link FuzzyTextRank}), and in-process local ONNX dense embeddings
+ * ({@link OnnxEmbeddingRank}, with model-fingerprinted prepared vector caching).
  */
 public interface TextRank extends Family<TextRank.Input, TextRank.Result> {
 
@@ -34,24 +31,22 @@ public interface TextRank extends Family<TextRank.Input, TextRank.Result> {
         return LexicalTextRank.class;
     }
 
-    /** Most capable available implementation based on configured local resources. */
+    /** Most capable available implementation: in-process ONNX embeddings when configured, else lexical BM25. */
     static Operation<Input, Result> best(Core core) {
-        if (ModelConfig.get("llama.rerank.url").map(LlamaClient::isReachable).orElse(false)) {
-            return new LlamaRerank(core);
-        }
         if (ModelConfig.hasExistingPaths("embedding.onnx.model", "embedding.onnx.tokenizer")) {
             return new OnnxEmbeddingRank(core);
-        }
-        if (ModelConfig.get("llama.embedding.url").map(LlamaClient::isReachable).orElse(false)) {
-            return new LlamaEmbeddingRank(core);
         }
         return new LexicalTextRank(core);
     }
 
-    /** Adaptive selector choosing neural ranking when configured on multi-core hardware, else lexical BM25. */
+    /**
+     * Adaptive selector: uses in-process ONNX embeddings when configured and system CPU/memory
+     * headroom is available; falls back to lightweight lexical BM25 under heavy load.
+     */
     static Operation<Input, Result> adaptive(Core core) {
-        if (Runtime.getRuntime().availableProcessors() >= 4) {
-            return best(core);
+        if (!SystemResources.isUnderLoad(1024)
+            && ModelConfig.hasExistingPaths("embedding.onnx.model", "embedding.onnx.tokenizer")) {
+            return new OnnxEmbeddingRank(core);
         }
         return new LexicalTextRank(core);
     }

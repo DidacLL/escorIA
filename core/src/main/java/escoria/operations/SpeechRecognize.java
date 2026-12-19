@@ -17,15 +17,18 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 /**
  * Offline speech recognition over a local WAV audio file using Vosk.
- * Reads {@code vosk.model} from {@link ModelConfig} when not supplied directly.
+ * Reads {@code vosk.model} from {@link ModelConfig} when not supplied directly, and retains
+ * loaded acoustic models across Runs.
  */
 public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechRecognize.Result> {
 
     private static final ObjectMapper JSON = JsonMapper.builder().build();
+    private static final ConcurrentHashMap<Path, Model> MODELS = new ConcurrentHashMap<>();
 
     public record Input(String audioPath, String modelPath) {}
 
@@ -49,10 +52,18 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
             : ModelConfig.getPath("vosk.model").orElseThrow(() ->
                 new IllegalStateException("Configure vosk.model in " + ModelConfig.FILE));
 
+        Path normalizedModel = modelDir.toAbsolutePath().normalize();
+        Model model = MODELS.computeIfAbsent(normalizedModel, dir -> {
+            try {
+                return new Model(dir.toString());
+            } catch (IOException failure) {
+                throw new UncheckedIOException(failure);
+            }
+        });
+
         var pcm16k = new AudioFormat(AudioFormat.Encoding.PCM_SIGNED, 16000f, 16, 1, 2, 16000f, false);
         try (AudioInputStream source = AudioSystem.getAudioInputStream(audioFile.toFile());
              AudioInputStream pcm = AudioSystem.getAudioInputStream(pcm16k, source);
-             var model = new Model(modelDir.toString());
              var recognizer = new Recognizer(model, 16000f)) {
 
             recognizer.setWords(true);
