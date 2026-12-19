@@ -1,6 +1,7 @@
 package escoria.dashboard;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
@@ -84,7 +85,7 @@ public class RoutineEditor extends BorderPane {
         var create = new Button("New");
         create.setOnAction(event -> {
             routines.getSelectionModel().clearSelection();
-            showSource(new RoutineSource("", null, "", "", false, ""));
+            showSource(new RoutineSource("", null, "", "", false, List.of(), ""));
             diagnostics.clear();
         });
 
@@ -124,6 +125,7 @@ public class RoutineEditor extends BorderPane {
             inputType.getText(),
             outputType.getText(),
             resumable.isSelected(),
+            List.of(),
             body.getText()
         );
     }

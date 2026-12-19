@@ -8,9 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.Modifier;
@@ -38,7 +36,7 @@ import escoria.protocol.RoutineSource;
  *
  * <p>The owner writes only the raw body of {@code execute} (plus form fields in
  * {@link RoutineSource}). This compiler wraps it in an {@link Operation} or
- * {@link ResumableOperation} subclass with imports for all discovered Operations and families,
+ * {@link ResumableOperation} subclass with the explicit {@code imports} chosen by the author,
  * compiles it in memory using the JDK compiler, and writes the resulting {@code .class} file to
  * the writable {@code classes/} directory so it is discovered on the next Core start.
  */
@@ -67,6 +65,7 @@ public class RoutineCompiler {
                 info.inputType().getCanonicalName(),
                 info.outputType().getCanonicalName(),
                 info.type(),
+                source.imports(),
                 source.body(),
                 source.resumable()
             );
@@ -77,6 +76,7 @@ public class RoutineCompiler {
             source.inputType(),
             source.outputType(),
             null,
+            source.imports(),
             source.body(),
             source.resumable()
         );
@@ -87,17 +87,18 @@ public class RoutineCompiler {
         String inputType,
         String outputType,
         Class<?> family,
+        List<String> imports,
         String body,
         boolean resumable
     ) {
         if (resumable) {
             return generateResumable(
-                className, inputType, outputType, family, body
+                className, inputType, outputType, family, imports, body
             );
         }
 
         return generateClass(
-            className, inputType, outputType, family, false,
+            className, inputType, outputType, family, imports, false,
             executionMethod(inputType, outputType, body)
         );
     }
@@ -116,6 +117,7 @@ public class RoutineCompiler {
         String inputType,
         String outputType,
         Class<?> family,
+        List<String> imports,
         boolean resumable,
         String execution
     ) {
@@ -160,7 +162,7 @@ public class RoutineCompiler {
             }
             """.formatted(
                 packageDeclaration,
-                generateImports(className),
+                generateImports(imports),
                 name,
                 superclass,
                 inputType,
@@ -171,49 +173,33 @@ public class RoutineCompiler {
             );
     }
 
-    /**
-     * Imports discovered Operations, Families and their concrete I/O classes explicitly (never
-     * wildcard {@code import pkg.*}), skipping any simple class name that appears in multiple
-     * packages so duplicate names like {@code Input} or {@code Result} never cause ambiguity.
-     */
-    private String generateImports(String className) {
-        int separator = className.lastIndexOf('.');
+    /** Emits only the explicit imports chosen by the Routine author. */
+    private String generateImports(List<String> imports) {
+        if (imports == null || imports.isEmpty()) {
+            return "";
+        }
 
-        String ownPackage = separator < 0
-            ? ""
-            : className.substring(0, separator);
-
-        List<Class<?>> candidates = Stream.concat(
-                core.getOperations().values().stream()
-                    .flatMap(info -> Stream.of(info.type(), info.inputType(), info.outputType())),
-                core.getFamilies().values().stream()
-                    .flatMap(info -> Stream.of(info.type(), info.inputType(), info.outputType()))
-            )
-            .map(RoutineCompiler::unwrapArray)
-            .filter(type -> !type.isPrimitive())
-            .filter(type -> type.getCanonicalName() != null)
-            .filter(type -> !type.getPackageName().isEmpty())
-            .filter(type -> !type.getPackageName().equals("java.lang"))
-            .filter(type -> !type.getPackageName().equals(ownPackage))
+        return imports.stream()
+            .map(RoutineCompiler::normalizeImport)
+            .filter(name -> !name.isEmpty())
             .distinct()
-            .toList();
-
-        Map<String, Long> simpleNameCounts = candidates.stream()
-            .collect(Collectors.groupingBy(Class::getSimpleName, Collectors.counting()));
-
-        return candidates.stream()
-            .filter(type -> simpleNameCounts.get(type.getSimpleName()) == 1)
-            .map(Class::getCanonicalName)
             .sorted()
             .map(name -> "import " + name + ";")
             .collect(Collectors.joining("\n"));
     }
 
-    private static Class<?> unwrapArray(Class<?> type) {
-        while (type.isArray()) {
-            type = type.getComponentType();
+    private static String normalizeImport(String entry) {
+        if (entry == null) {
+            return "";
         }
-        return type;
+        String normalized = entry.strip();
+        if (normalized.startsWith("import ")) {
+            normalized = normalized.substring("import ".length()).strip();
+        }
+        if (normalized.endsWith(";")) {
+            normalized = normalized.substring(0, normalized.length() - 1).strip();
+        }
+        return normalized;
     }
 
     private record Variable(String name, String type, boolean declaredFinal) {}
@@ -232,11 +218,11 @@ public class RoutineCompiler {
     // TODO: Verify generated switch cases and retained-variable types against representative Routines (see TECHDEBT.md).
     private List<Segment> analyzeBody(
         String className, String inputType, String outputType,
-        Class<?> family, String body
+        Class<?> family, List<String> imports, String body
     ) {
         // Temporary dummy checkpoint(...) method lets javac attribute the author's code unchanged.
         String source = generateClass(
-            className, inputType, outputType, family, false,
+            className, inputType, outputType, family, imports, false,
             executionMethod(inputType, outputType, body)
                 + "\nprivate void checkpoint(Object... values) {}"
         );
@@ -347,9 +333,10 @@ public class RoutineCompiler {
         String inputType,
         String outputType,
         Class<?> family,
+        List<String> imports,
         String body
     ) {
-        var segments = analyzeBody(className, inputType, outputType, family, body);
+        var segments = analyzeBody(className, inputType, outputType, family, imports, body);
 
         var members = new StringBuilder("""
             @Override
@@ -401,7 +388,7 @@ public class RoutineCompiler {
             """);
 
         return generateClass(
-            className, inputType, outputType, family, true,
+            className, inputType, outputType, family, imports, true,
             members.toString()
         );
     }
