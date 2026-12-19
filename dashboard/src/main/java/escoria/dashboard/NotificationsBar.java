@@ -28,8 +28,6 @@ import javafx.util.Duration;
  */
 public class NotificationsBar extends VBox {
 
-    private static final double MAX_QUEUE_HEIGHT = 170;
-
     private final Map<UUID, HBox> rows = new HashMap<>();
     private final VBox queue = new VBox(6);
     private final ScrollPane scroll = new ScrollPane(queue);
@@ -48,9 +46,9 @@ public class NotificationsBar extends VBox {
         setStyle("-fx-background-color: #f4f6f8; -fx-border-color: #cfd8dc; -fx-border-width: 1 0 0 0;");
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scroll.setMaxHeight(MAX_QUEUE_HEIGHT);
-        scroll.setPrefHeight(MAX_QUEUE_HEIGHT);
-        VBox.setVgrow(scroll, Priority.NEVER);
+        scroll.setMinHeight(0);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+        setMinHeight(0);
 
         connectionStatus.setWrapText(true);
         connectionStatus.setStyle("-fx-text-fill: #a33;");
@@ -60,6 +58,22 @@ public class NotificationsBar extends VBox {
         getChildren().addAll(connectionStatus, scroll);
         updateVisibility();
         timer.setCycleCount(Timeline.INDEFINITE);
+    }
+
+    public void setAvailableHeight(javafx.beans.value.ObservableNumberValue height) {
+        // Reserve most of the window for Dashboard navigation and content.
+        maxHeightProperty().bind(javafx.beans.binding.Bindings.multiply(height, 0.3));
+        prefHeightProperty().bind(javafx.beans.binding.Bindings.min(
+            maxHeightProperty(), javafx.beans.binding.Bindings.createDoubleBinding(
+                () -> queue.prefHeight(scroll.getViewportBounds().getWidth())
+                    + getInsets().getTop() + getInsets().getBottom()
+                    + scroll.getInsets().getTop() + scroll.getInsets().getBottom()
+                    + (connectionStatus.isManaged()
+                        ? connectionStatus.prefHeight(getWidth()) + getSpacing() : 0),
+                queue.layoutBoundsProperty(), scroll.viewportBoundsProperty(),
+                widthProperty(), connectionStatus.managedProperty(), connectionStatus.textProperty()
+            )
+        ));
     }
 
     public void setObserving(boolean observing) {
@@ -132,7 +146,7 @@ public class NotificationsBar extends VBox {
 
         if (notification.runId() != null) {
             var origin = new Label("Run " + notification.runId());
-            origin.setStyle("-fx-font-size: 11px; -fx-text-fill: #526371;");
+            origin.setStyle("-fx-text-fill: #526371;");
             content.getChildren().add(origin);
         }
 

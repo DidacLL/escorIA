@@ -80,6 +80,7 @@ public class Dashboard extends Application {
 
         var root = new BorderPane(navigation);
         root.setBottom(notifications);
+        notifications.setAvailableHeight(root.heightProperty());
 
         stage.setTitle("escorIA");
         stage.setScene(new Scene(root));

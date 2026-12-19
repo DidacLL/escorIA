@@ -17,6 +17,8 @@ Record concrete deferred engineering improvements. Keep unfinished application f
 
 ## Dashboard
 
+- **Adaptive layout and display scaling.** Avoid fixed pixel dimensions or font sizes that can clip content or make controls inaccessible on different devices, window sizes, or display scaling settings. Use JavaFX layout sizing, content-derived preferred sizes, relative bounds and inherited fonts. The notification queue now adapts to available window height; audit remaining Dashboard layouts and verify resizing, small windows and Windows display scaling during integrated review.
+
 - **Continuous Run observation cost.** Evaluate the current 250 ms polling interval and full session summary transfer against real computational workloads. Incremental retrieval is an option, not an accepted requirement.
 - **Scalar input implementation.** `OperationInput.isSupported()` and `getScalarValue()` enumerate supported leaf types separately. The recursive controls now support structured records, collections and enums through `TypeDTO`; revisit the scalar duplication only when justified by actual additional types. Nullable record components and other leaf values are not yet universally editable.
 - **Log inspection.** The current reader assumes appended text. Verify character encoding against Core logging, handle file replacement/truncation and evaluate bounded presentation for large logs. Future distinct Core log sources and source-specific parsing for richer rendering are deferred; no new logging contract has been decided.
