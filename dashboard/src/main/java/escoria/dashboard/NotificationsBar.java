@@ -1,0 +1,225 @@
+package escoria.dashboard;
+
+import escoria.protocol.CoreClient;
+import escoria.protocol.Notification;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import javafx.util.Duration;
+
+/**
+ * Compact bar displaying pending Core notifications and questions across all Dashboard tabs.
+ * Hidden when no notifications are pending; preserves typed replies across polling updates.
+ */
+public class NotificationsBar extends VBox {
+
+    private final Map<UUID, HBox> rows = new HashMap<>();
+    private final VBox queue = new VBox(6);
+    private final ScrollPane scroll = new ScrollPane(queue);
+    private final Label connectionStatus = new Label();
+    private boolean observing;
+    private boolean loading;
+    private boolean reachable;
+
+    private final Timeline timer = new Timeline(
+        new KeyFrame(Duration.millis(500), event -> refresh())
+    );
+
+    public NotificationsBar() {
+        super(6);
+        setPadding(new Insets(8));
+        setStyle("-fx-background-color: #f4f6f8; -fx-border-color: #cfd8dc; -fx-border-width: 1 0 0 0;");
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setMinHeight(0);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+        setMinHeight(0);
+
+        connectionStatus.setWrapText(true);
+        connectionStatus.setStyle("-fx-text-fill: #a33;");
+        connectionStatus.setVisible(false);
+        connectionStatus.setManaged(false);
+
+        getChildren().addAll(connectionStatus, scroll);
+        updateVisibility();
+        timer.setCycleCount(Timeline.INDEFINITE);
+    }
+
+    public void setAvailableHeight(javafx.beans.value.ObservableNumberValue height) {
+        // Reserve most of the window for Dashboard navigation and content.
+        maxHeightProperty().bind(javafx.beans.binding.Bindings.multiply(height, 0.3));
+        prefHeightProperty().bind(javafx.beans.binding.Bindings.min(
+            maxHeightProperty(), javafx.beans.binding.Bindings.createDoubleBinding(
+                () -> queue.prefHeight(scroll.getViewportBounds().getWidth())
+                    + getInsets().getTop() + getInsets().getBottom()
+                    + scroll.getInsets().getTop() + scroll.getInsets().getBottom()
+                    + (connectionStatus.isManaged()
+                        ? connectionStatus.prefHeight(getWidth()) + getSpacing() : 0),
+                queue.layoutBoundsProperty(), scroll.viewportBoundsProperty(),
+                widthProperty(), connectionStatus.managedProperty(), connectionStatus.textProperty()
+            )
+        ));
+    }
+
+    public void setObserving(boolean observing) {
+        this.observing = observing;
+        if (observing) {
+            refresh();
+            timer.play();
+        } else {
+            timer.stop();
+        }
+    }
+
+    private void refresh() {
+        if (!observing || loading) {
+            return;
+        }
+
+        var task = CoreRequest.create(CoreClient::getNotifications);
+        loading = true;
+
+        task.setOnSucceeded(event -> {
+            loading = false;
+            reachable = true;
+            setConnectionStatus(null);
+            sync(task.getValue());
+        });
+        task.setOnFailed(event -> {
+            loading = false;
+            reachable = false;
+            setConnectionStatus("Core is not reachable; pending replies cannot currently be sent.");
+            setReplyControlsAvailable(false);
+        });
+
+        var thread = new Thread(task, "Notifications poll");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void sync(List<Notification> pending) {
+        var active = new HashSet<UUID>();
+
+        for (var notification : pending) {
+            active.add(notification.id());
+            if (!rows.containsKey(notification.id())) {
+                var row = buildRow(notification);
+                rows.put(notification.id(), row);
+                queue.getChildren().add(row);
+            }
+        }
+
+        rows.entrySet().removeIf(entry -> {
+            if (active.contains(entry.getKey())) {
+                return false;
+            }
+            queue.getChildren().remove(entry.getValue());
+            return true;
+        });
+
+        setReplyControlsAvailable(true);
+        updateVisibility();
+    }
+
+    private HBox buildRow(Notification notification) {
+        var row = new HBox(8);
+        row.setAlignment(Pos.CENTER_LEFT);
+
+        var content = new VBox(3);
+        content.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(content, Priority.ALWAYS);
+
+        if (notification.runId() != null) {
+            var origin = new Label("Run " + notification.runId());
+            origin.setStyle("-fx-text-fill: #526371;");
+            content.getChildren().add(origin);
+        }
+
+        var message = new Label(notification.message());
+        message.setWrapText(true);
+        content.getChildren().add(message);
+
+        if (notification.expectsReply()) {
+            var answer = new TextField();
+            answer.setPromptText("Reply...");
+            HBox.setHgrow(answer, Priority.ALWAYS);
+
+            var send = new Button("Send");
+            Runnable submit = () -> respond(notification.id(), answer.getText(), row);
+            send.setOnAction(event -> submit.run());
+            answer.setOnAction(event -> submit.run());
+
+            content.getChildren().add(new HBox(8, answer, send));
+        } else {
+            var dismiss = new Button("Dismiss");
+            dismiss.setOnAction(event -> respond(notification.id(), null, row));
+            content.getChildren().add(dismiss);
+        }
+
+        row.getChildren().add(content);
+        return row;
+    }
+
+    private void respond(UUID id, String answer, HBox row) {
+        if (!reachable) {
+            setConnectionStatus("Core is not reachable; pending replies cannot currently be sent.");
+            return;
+        }
+
+        row.setDisable(true);
+        var task = CoreRequest.create(client -> {
+            client.respondNotification(id, answer);
+            return null;
+        });
+
+        task.setOnSucceeded(event -> {
+            rows.remove(id);
+            queue.getChildren().remove(row);
+            setConnectionStatus(null);
+            updateVisibility();
+        });
+        task.setOnFailed(event -> {
+            reachable = false;
+            setConnectionStatus("Reply could not be sent: " + task.getException().getMessage());
+            setReplyControlsAvailable(false);
+        });
+
+        var thread = new Thread(task, "Notification reply");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void setReplyControlsAvailable(boolean available) {
+        for (var row : rows.values()) {
+            row.setDisable(!available);
+        }
+    }
+
+    private void setConnectionStatus(String message) {
+        connectionStatus.setText(message == null ? "" : message);
+        boolean visible = message != null && !message.isBlank() && !rows.isEmpty();
+        connectionStatus.setVisible(visible);
+        connectionStatus.setManaged(visible);
+    }
+
+    private void updateVisibility() {
+        boolean hasItems = !rows.isEmpty();
+        setVisible(hasItems);
+        setManaged(hasItems);
+    }
+}
