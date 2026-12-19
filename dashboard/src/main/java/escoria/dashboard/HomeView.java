@@ -16,6 +16,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -77,6 +78,7 @@ public class HomeView extends BorderPane {
 
                 if (empty || run == null) {
                     setText(null);
+                    setTooltip(null);
                     return;
                 }
 
@@ -86,12 +88,13 @@ public class HomeView extends BorderPane {
                     : "Unfinished";
 
                 setText(
-                    run.operationClass()
+                    ClassNames.display(run.operationClass())
                     + "\n" + state
                     + (run.startedAt() == null
                         ? ""
                         : " | " + run.startedAt())
                 );
+                setTooltip(new Tooltip(run.operationClass()));
             }
         });
 

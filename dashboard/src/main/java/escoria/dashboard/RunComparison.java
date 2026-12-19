@@ -8,6 +8,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -76,9 +77,11 @@ public class RunComparison extends BorderPane {
 
                 setText(empty || run == null
                     ? null
-                    : run.operationClass()
+                    : ClassNames.display(run.operationClass())
                         + " | " + run.startedAt()
                         + " | " + run.id());
+                setTooltip(empty || run == null ? null
+                    : new Tooltip(run.operationClass()));
             }
         };
     }

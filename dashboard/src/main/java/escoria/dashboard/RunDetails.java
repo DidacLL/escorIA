@@ -11,6 +11,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TitledPane;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
 
@@ -108,7 +109,8 @@ public class RunDetails extends ScrollPane {
             ? "Unspecified"
             : run.callerId());
 
-        operation.setText(run.operationClass());
+        operation.setText(ClassNames.display(run.operationClass()));
+        operation.setTooltip(new Tooltip(run.operationClass()));
 
         started.setText(run.startedAt() == null
             ? "Not started"
@@ -172,6 +174,7 @@ public class RunDetails extends ScrollPane {
         id.setText("");
         caller.setText("");
         operation.setText("");
+        operation.setTooltip(null);
         started.setText("");
         finished.setText("");
         duration.setText("");

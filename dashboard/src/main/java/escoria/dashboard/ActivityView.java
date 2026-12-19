@@ -20,6 +20,7 @@ import javafx.scene.control.SplitPane;
 import javafx.scene.control.TreeCell;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.util.Duration;
@@ -53,7 +54,7 @@ public class ActivityView extends BorderPane {
             protected void updateItem(RunSummary run, boolean empty) {
                 super.updateItem(run, empty);
                 setText(empty || run == null ? null :
-                    run.operationClass() + "\n"
+                    ClassNames.display(run.operationClass()) + "\n"
                     + (run.failed() ? "Failed"
                         : run.finishedAt() != null ? "Completed"
                         : run.startedAt() == null ? "Queued"
@@ -61,6 +62,8 @@ public class ActivityView extends BorderPane {
                     + " | " + (run.startedAt() == null ? "Not started" : run.startedAt())
                     + "\nCalled by: "
                     + (run.callerId() == null ? "Unspecified" : run.callerId()));
+                setTooltip(empty || run == null ? null
+                    : new Tooltip(run.operationClass()));
             }
         });
 

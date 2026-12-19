@@ -24,6 +24,7 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -66,7 +67,9 @@ public class RoutineEditor extends BorderPane {
             @Override
             protected void updateItem(RoutineSource source, boolean empty) {
                 super.updateItem(source, empty);
-                setText(empty || source == null ? null : source.className());
+                setText(empty || source == null ? null : ClassNames.display(source.className()));
+                setTooltip(empty || source == null ? null
+                    : new Tooltip(source.className()));
             }
         });
         routines.getSelectionModel().selectedItemProperty().addListener(
@@ -198,7 +201,9 @@ public class RoutineEditor extends BorderPane {
 
                 setText(empty || item == null
                     ? null
-                    : item.className());
+                    : ClassNames.display(item.className()));
+                setTooltip(empty || item == null ? null
+                    : new Tooltip(item.className()));
             }
         };
     }
@@ -213,7 +218,9 @@ public class RoutineEditor extends BorderPane {
 
                 setText(empty || item == null
                     ? null
-                    : item.className());
+                    : ClassNames.display(item.className()));
+                setTooltip(empty || item == null ? null
+                    : new Tooltip(item.className()));
             }
         };
     }

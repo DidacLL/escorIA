@@ -23,6 +23,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
@@ -77,6 +78,8 @@ public class PlaygroundView extends BorderPane {
 
         familyFilter.setPromptText("All families");
         familyFilter.setMaxWidth(Double.MAX_VALUE);
+        familyFilter.setCellFactory(view -> familyCell());
+        familyFilter.setButtonCell(familyCell());
         familyFilter.valueProperty().addListener(
             (observable, previous, selected) -> filterOperations()
         );
@@ -98,7 +101,9 @@ public class PlaygroundView extends BorderPane {
 
                 setText(empty || operation == null
                     ? null
-                    : operation.className());
+                    : ClassNames.display(operation.className()));
+                setTooltip(empty || operation == null ? null
+                    : new Tooltip(operation.className()));
             }
         });
 
@@ -194,18 +199,38 @@ public class PlaygroundView extends BorderPane {
         }
     }
 
+    private ListCell<String> familyCell() {
+        return new ListCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : ClassNames.display(item));
+                setTooltip(empty || item == null ? null : new Tooltip(item));
+            }
+        };
+    }
+
     private void showOperation(OperationDTO operation) {
         className.setText(operation == null
-            ? "" : operation.className());
+            ? "" : ClassNames.display(operation.className()));
+        className.setTooltip(operation == null ? null
+            : new Tooltip(operation.className()));
 
         inputType.setText(operation == null
-            ? "" : operation.inputType().name());
+            ? "" : ClassNames.display(operation.inputType().name()));
+        inputType.setTooltip(operation == null ? null
+            : new Tooltip(operation.inputType().name()));
 
         outputType.setText(operation == null
-            ? "" : operation.outputType().name());
+            ? "" : ClassNames.display(operation.outputType().name()));
+        outputType.setTooltip(operation == null ? null
+            : new Tooltip(operation.outputType().name()));
 
         families.setText(operation == null
-            ? "" : String.join(", ", operation.families()));
+            ? "" : String.join(", ", operation.families().stream()
+                .map(ClassNames::display).toList()));
+        families.setTooltip(operation == null ? null
+            : new Tooltip(String.join(", ", operation.families())));
 
         input.show(operation == null
             ? null : operation.inputType());
