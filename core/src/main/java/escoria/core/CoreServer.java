@@ -1,52 +1,150 @@
 package escoria.core;
 
+import java.io.EOFException;
+import java.io.IOException;
+import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import escoria.protocol.LocalProtocol;
 import escoria.protocol.Request;
-import escoria.protocol.Response;
 
+/**
+ * Loopback TCP server exposing {@link CoreEndpoints} to local frontends (Dashboard, Companion).
+ *
+ * <p>Binds exclusively to {@link InetAddress#getLoopbackAddress()} on {@link LocalProtocol#PORT}.
+ * Each client connection runs on its own platform thread and processes requests sequentially;
+ * disconnecting a client never interrupts ongoing Runs in the Core.
+ */
 public class CoreServer {
 
+    private static final Logger logger =
+        Logger.getLogger(CoreServer.class.getName());
+
     private final CoreEndpoints endpoints;
-    private final int port;
 
     private ServerSocket socket;
     private Thread listener;
 
-    private final Set<Socket> clients =
-        ConcurrentHashMap.newKeySet();
+    private final Map<Socket, Thread> clients =
+        new ConcurrentHashMap<>();
 
-    public CoreServer(Core core, int port) {
+    public CoreServer(Core core) {
         this.endpoints = new CoreEndpoints(core);
-        this.port = port;
     }
 
-    public void start() {
-        // Bind the server socket to the local interface.
-        // Start the thread accepting connections.
+    /** Starts listening on loopback TCP and accepting connections on a dedicated thread. */
+    public void start() throws IOException {
+        socket = new ServerSocket(
+            LocalProtocol.PORT,
+            0,
+            InetAddress.getLoopbackAddress()
+        );
+
+        listener = new Thread(this::acceptConnections);
+        listener.start();
     }
 
+    /** Stops accepting connections, closes clients and awaits their request handlers. */
     public void stop() {
-        // Close the server socket and connected client sockets.
-        // Stop accepting and handling requests.
+        close(socket);
+
+        boolean interrupted = false;
+
+        while (true) {
+            try {
+                listener.join();
+                break;
+            } catch (InterruptedException exception) {
+                interrupted = true;
+            }
+        }
+
+        clients.keySet().forEach(this::close);
+
+        for (Thread worker : clients.values()) {
+            while (true) {
+                try {
+                    worker.join();
+                    break;
+                } catch (InterruptedException exception) {
+                    interrupted = true;
+                }
+            }
+        }
+
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private void acceptConnections() {
-        // Accept client connections.
-        // Retain each client socket and handle it
-        // independently on its own thread.
+        while (!socket.isClosed()) {
+            try {
+                var client = socket.accept();
+
+                // Platform threads rather than virtual threads: Windows Java 25 tests in RESEARCH.md
+                // observed virtual-thread socket workers stalling on large (16 MB) payloads.
+                var worker = new Thread(
+                    () -> handleConnection(client)
+                );
+
+                clients.put(client, worker);
+                worker.start();
+
+            } catch (IOException exception) {
+                if (!socket.isClosed()) {
+                    logger.log(
+                        Level.WARNING,
+                        "Cannot accept connection",
+                        exception
+                    );
+                }
+            }
+        }
     }
 
     private void handleConnection(Socket client) {
-        // Obtain the client's input and output streams.
-        // While the connection remains open:
-        //     Read a Request through LocalProtocol.
-        //     Obtain a Response through endpoints.handle(request).
-        //     Write the Response through LocalProtocol.
-        // On disconnection, close and remove the client socket.
+        try (client) {
+            var input = client.getInputStream();
+            var output = client.getOutputStream();
+
+            while (!client.isClosed()) {
+                var request = LocalProtocol.read(
+                    input, Request.class
+                );
+
+                var response = endpoints.handle(request);
+
+                LocalProtocol.write(output, response);
+            }
+
+        } catch (EOFException ignored) {
+            // Client disconnected normally.
+        } catch (IOException exception) {
+            logger.log(
+                Level.FINE,
+                "Connection ended",
+                exception
+            );
+        } finally {
+            clients.remove(client);
+        }
+    }
+
+    private void close(AutoCloseable resource) {
+        try {
+            resource.close();
+        } catch (Exception exception) {
+            logger.log(
+                Level.WARNING,
+                "Cannot close connection",
+                exception
+            );
+        }
     }
 }

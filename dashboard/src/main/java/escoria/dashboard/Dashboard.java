@@ -19,7 +19,7 @@ public class Dashboard extends Application {
             new Tab("Home", new HomeView()),
             new Tab("Activity", new ActivityView()),
             new Tab("Configuration",
-                new ConfigurationView(createClient())),
+                new ConfigurationView(new CoreClient())),
             new Tab("Playground", new PlaygroundView())
         );
 
@@ -31,8 +31,4 @@ public class Dashboard extends Application {
         stage.setScene(new Scene(navigation));
         stage.show();
     }
-
-    // Construct a client using the established local endpoint.
-    // The Core's startup endpoint configuration remains unfinished.
-    private CoreClient createClient();
 }

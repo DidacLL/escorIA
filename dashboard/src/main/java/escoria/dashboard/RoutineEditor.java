@@ -57,7 +57,9 @@ public class RoutineEditor extends BorderPane {
             }
         );
 
-        // Until family discovery is exposed by the Core, allow typing its name.
+        // TODO: Populate family choices using CoreClient.getFamilies().
+        // TODO: Consider an optional simple record generator (see UXDEBT.md).
+        // TODO: Add links to Operations, family contracts and local Javadoc.
         family.setEditable(true);
 
         var hasFamily = Bindings.createBooleanBinding(

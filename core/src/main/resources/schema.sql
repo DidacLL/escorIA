@@ -1,3 +1,7 @@
+-- Core application schema initialized by Database.open() via Jdbi.
+-- UUIDs, ISO-8601 Instants and JSON payloads are stored as TEXT.
+
+-- Flat Run history; finished_at IS NULL AND checkpoint IS NOT NULL identifies startup recovery candidates.
 CREATE TABLE IF NOT EXISTS runs (
     id TEXT PRIMARY KEY,
     operation_class TEXT NOT NULL,
@@ -9,6 +13,7 @@ CREATE TABLE IF NOT EXISTS runs (
     checkpoint TEXT
 );
 
+-- Intermediate outputs published via Consumer<O>, ordered by zero-based position per Run.
 CREATE TABLE IF NOT EXISTS intermediate_outputs (
     run_id TEXT NOT NULL,
     position INTEGER NOT NULL,
@@ -17,6 +22,7 @@ CREATE TABLE IF NOT EXISTS intermediate_outputs (
     FOREIGN KEY (run_id) REFERENCES runs(id)
 );
 
+-- Owner-authored Routine sources saved independently of compilation success.
 CREATE TABLE IF NOT EXISTS routines (
     class_name TEXT PRIMARY KEY,
     family TEXT,
