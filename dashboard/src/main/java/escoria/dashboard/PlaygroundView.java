@@ -4,13 +4,17 @@ import escoria.protocol.CoreClient;
 import escoria.protocol.OperationDTO;
 
 import java.io.IOException;
+import java.util.Locale;
 import java.util.UUID;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
+import javafx.collections.FXCollections;
+import javafx.collections.transformation.FilteredList;
 import javafx.util.Duration;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
@@ -18,6 +22,7 @@ import javafx.scene.control.SplitPane;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
@@ -30,6 +35,12 @@ public class PlaygroundView extends BorderPane {
 
     private final ListView<OperationDTO> operations =
         new ListView<>();
+    private final javafx.collections.ObservableList<OperationDTO> discovered =
+        FXCollections.observableArrayList();
+    private final FilteredList<OperationDTO> available =
+        new FilteredList<>(discovered);
+    private final ComboBox<String> familyFilter = new ComboBox<>();
+    private final TextField search = new TextField();
 
     private final Label className = new Label();
     private final Label inputType = new Label();
@@ -60,6 +71,22 @@ public class PlaygroundView extends BorderPane {
     );
 
     public PlaygroundView() {
+
+        operations.setItems(available);
+
+        familyFilter.setPromptText("All families");
+        familyFilter.setMaxWidth(Double.MAX_VALUE);
+        familyFilter.valueProperty().addListener(
+            (observable, previous, selected) -> filterOperations()
+        );
+
+        search.setPromptText("Find Operation");
+        search.textProperty().addListener(
+            (observable, previous, value) -> filterOperations()
+        );
+
+        var clearFamily = new Button("All");
+        clearFamily.setOnAction(event -> familyFilter.setValue(null));
 
         operations.setCellFactory(view -> new ListCell<>() {
             @Override
@@ -93,7 +120,12 @@ public class PlaygroundView extends BorderPane {
         });
 
         var discovery = new BorderPane();
-        discovery.setTop(new HBox(8, refresh, documentation));
+        discovery.setTop(new VBox(
+            8,
+            new HBox(8, refresh, documentation),
+            new HBox(8, familyFilter, clearFamily),
+            search
+        ));
         discovery.setCenter(operations);
 
         run.setDisable(true);
@@ -198,6 +230,16 @@ public class PlaygroundView extends BorderPane {
         }
     }
 
+    private void filterOperations() {
+        var family = familyFilter.getValue();
+        var query = search.getText().strip().toLowerCase(Locale.ROOT);
+
+        available.setPredicate(operation ->
+            (family == null || operation.families().contains(family))
+                && operation.className().toLowerCase(Locale.ROOT).contains(query)
+        );
+    }
+
     private void refresh() {
         var task = CoreRequest.create(CoreClient::getOperations);
 
@@ -205,7 +247,21 @@ public class PlaygroundView extends BorderPane {
         status.setText("Loading Operations...");
 
         task.setOnSucceeded(event -> {
-            operations.getItems().setAll(task.getValue());
+            var found = task.getValue();
+            var selectedFamily = familyFilter.getValue();
+            var families = found.stream()
+                .flatMap(operation -> operation.families().stream())
+                .distinct()
+                .sorted()
+                .toList();
+
+            familyFilter.getItems().setAll(families);
+            familyFilter.setValue(
+                families.contains(selectedFamily) ? selectedFamily : null
+            );
+
+            discovered.setAll(found);
+            filterOperations();
             setDisable(false);
             status.setText("");
         });
