@@ -1,11 +1,18 @@
 package escoria.core;
 
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import escoria.protocol.FamilyDTO;
+import escoria.protocol.FieldDTO;
 import escoria.protocol.OperationDTO;
 import escoria.protocol.Request;
 import escoria.protocol.Response;
@@ -13,6 +20,7 @@ import escoria.protocol.RoutineSource;
 import escoria.protocol.RunDTO;
 import escoria.protocol.RunRequest;
 import escoria.protocol.RunSummary;
+import escoria.protocol.TypeDTO;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -102,8 +110,8 @@ public class CoreEndpoints {
         return core.getOperations().values().stream()
             .map(info -> new OperationDTO(
                 info.type().getName(),
-                info.inputType().getCanonicalName(),
-                info.outputType().getCanonicalName(),
+                describeType(info.inputType(), new HashSet<>()),
+                describeType(info.outputType(), new HashSet<>()),
                 families.stream()
                     .map(Core.FamilyInfo::type)
                     .filter(family -> family.isAssignableFrom(info.type()))
@@ -113,6 +121,58 @@ public class CoreEndpoints {
             ))
             .sorted(Comparator.comparing(OperationDTO::className))
             .toList();
+    }
+
+    /**
+     * Builds a recursive {@link TypeDTO} using ordinary Java reflection so frontends can render
+     * controls for records, arrays, {@code Collection} fields and enums without loading Operation
+     * classes. {@code seen} guards the active recursion path against cyclic records.
+     */
+    private static TypeDTO describeType(Type type, Set<Class<?>> seen) {
+        if (type instanceof Class<?> clazz) {
+            if (clazz.isArray()) {
+                return new TypeDTO(
+                    clazz.getCanonicalName(),
+                    describeType(clazz.getComponentType(), seen),
+                    null,
+                    null
+                );
+            }
+            if (clazz.isEnum()) {
+                var values = Arrays.stream(clazz.getEnumConstants())
+                    .map(constant -> ((Enum<?>) constant).name())
+                    .toList();
+                return new TypeDTO(clazz.getCanonicalName(), null, null, values);
+            }
+            if (clazz.isRecord() && seen.add(clazz)) {
+                try {
+                    var fields = Arrays.stream(clazz.getRecordComponents())
+                        .map(component -> new FieldDTO(
+                            component.getName(),
+                            describeType(component.getGenericType(), seen)
+                        ))
+                        .toList();
+                    return new TypeDTO(clazz.getCanonicalName(), null, fields, null);
+                } finally {
+                    seen.remove(clazz);
+                }
+            }
+            return new TypeDTO(clazz.getCanonicalName(), null, null, null);
+        }
+
+        if (type instanceof ParameterizedType pt
+            && pt.getRawType() instanceof Class<?> raw
+            && Collection.class.isAssignableFrom(raw)
+            && pt.getActualTypeArguments().length == 1) {
+            return new TypeDTO(
+                type.getTypeName(),
+                describeType(pt.getActualTypeArguments()[0], seen),
+                null,
+                null
+            );
+        }
+
+        return new TypeDTO(type.getTypeName(), null, null, null);
     }
 
     private List<FamilyDTO> getFamilies() {
