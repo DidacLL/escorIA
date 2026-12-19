@@ -41,10 +41,8 @@ Resolution: Pending discussion.
 Requested by: Dashboard
 
 Summary:
-Retain session `Run` objects in `RunExecutor` (`Map<UUID, Run> runs`) instead of dropping them immediately on completion, and construct `RunDTO` directly from memory on socket threads when available:
+Retain session `Run` objects in `RunExecutor` (`Map<UUID, Run> runs`) instead of dropping them immediately on completion, and construct `RunDTO` / `RunSummary` directly from memory on socket threads when available:
 - `getRun(id)` checks `runs.get(id)` first and falls back to SQLite for previous-session Runs.
-- `getActiveRuns()` builds `RunDTO`s directly from active in-memory Runs (`finishedAt == null`).
-- `getRuns()` overlays in-memory session Runs onto SQLite history by UUID so newly started Runs appear immediately.
 - `awaitCompletion()` waits until every Run has `finishedAt != null && !thread.isAlive()`.
 - Eviction/cleanup of completed persisted session Runs is deferred until real workloads inform a concrete criterion (see `TECHDEBT.md`).
 
@@ -53,10 +51,34 @@ Retain session `Run` objects in `RunExecutor` (`Map<UUID, Run> runs`) instead of
 Requested by: Dashboard
 
 Summary:
-Add nullable `String callerId` across `RunRequest`, `RunDTO`, `Run`, `Database` and `runs.caller_id`:
+Add nullable `String callerId` across `RunRequest`, `RunDTO`, `RunSummary`, `Run`, `Database` and `runs.caller_id`:
 - External surfaces pass their own label (e.g. `"dashboard"`, `"companion"`, `"shortcut"`) via `CoreClient.run(operationClass, input, callerId)` (`CoreClient.run(operationClass, input)` remains as a convenience passing `null`).
 - Internal `core.run(...)` calls automatically record the enclosing Run's UUID as `callerId` via Java 25 `ScopedValue<UUID>` bound inside `RunExecutor`, keeping `Operation` agnostic to `Run` and `Core.run(...)` free of `callerId` parameters.
 - When no caller exists, `callerId` is `null` (Core never initiates work on its own).
 - `Run.await()` / `Run.getOutput()` infer the target type `<O>` on non-generic `Run`, and `RoutineCompiler` generates 1-line `run(...)` forwarders so Routine bodies need no casts or `core.` boilerplate.
+
+### PRQ-004 — Lightweight continuous Run inspection
+
+Requested by: Dashboard
+
+Summary:
+Replaced bulk `RunDTO` list endpoints (`getActiveRuns()` / `getRuns()`) with lightweight `RunSummary` endpoints:
+
+```java
+public record RunSummary(
+    UUID id,
+    String callerId,
+    String operationClass,
+    Instant startedAt,
+    Instant finishedAt,
+    boolean failed
+) {}
+```
+
+`CoreClient` methods:
+- `List<RunSummary> getSessionRunSummaries()`: returns all Runs retained in memory for the current session (including completed Runs), sorted newest first (`startedAt == null` first for just-starting Runs). Zero SQLite reads, zero computational payload serialization.
+- `List<RunSummary> getRunSummaries()`: merges historical SQLite Run summaries (flat metadata query, no JSON decoding or `intermediate_outputs` subquery) with in-memory session Runs by UUID (preferring in-memory), sorted newest first.
+- `RunDTO getRun(UUID id)`: unchanged; retrieves complete computational values on demand when inspecting a Run.
+- `getActiveRuns()` and `getRuns()` have been removed from `CoreClient`, `CoreEndpoints`, `Database` and `RunExecutor`.
 
 ## Rejected or superseded

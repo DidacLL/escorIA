@@ -85,21 +85,21 @@ public class CoreClient {
         );
     }
 
-    /** Returns recorded Run snapshots for Runs currently executing in the Core. */
-    public List<RunDTO> getActiveRuns() throws IOException {
-        var response = request(new Request("getActiveRuns", null));
+    /** Returns lightweight summaries for all Runs retained in memory for the current session. */
+    public List<RunSummary> getSessionRunSummaries() throws IOException {
+        var response = request(new Request("getSessionRunSummaries", null));
 
         return List.of(
-            mapper.treeToValue(response.result(), RunDTO[].class)
+            mapper.treeToValue(response.result(), RunSummary[].class)
         );
     }
 
-    /** Returns all recorded Runs from SQLite, newest first. */
-    public List<RunDTO> getRuns() throws IOException {
-        var response = request(new Request("getRuns", null));
+    /** Returns lightweight summaries for all Runs (SQLite history overlaid with current session Runs). */
+    public List<RunSummary> getRunSummaries() throws IOException {
+        var response = request(new Request("getRunSummaries", null));
 
         return List.of(
-            mapper.treeToValue(response.result(), RunDTO[].class)
+            mapper.treeToValue(response.result(), RunSummary[].class)
         );
     }
 

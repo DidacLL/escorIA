@@ -12,6 +12,7 @@ import escoria.protocol.Response;
 import escoria.protocol.RoutineSource;
 import escoria.protocol.RunDTO;
 import escoria.protocol.RunRequest;
+import escoria.protocol.RunSummary;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -50,9 +51,9 @@ public class CoreEndpoints {
                     mapper.treeToValue(request.arguments(), UUID.class)
                 );
 
-                case "getActiveRuns" -> getActiveRuns();
+                case "getSessionRunSummaries" -> getSessionRunSummaries();
 
-                case "getRuns" -> getRuns();
+                case "getRunSummaries" -> getRunSummaries();
 
                 case "getOperations" -> getOperations();
 
@@ -133,34 +134,45 @@ public class CoreEndpoints {
             : core.getDatabase().getRun(id);
     }
 
-    /** Builds DTOs directly from currently active in-memory Runs. */
-    private List<RunDTO> getActiveRuns() {
-        return core.getRunExecutor().getActiveRuns().stream()
-            .map(this::toDTO)
+    /** Returns lightweight summaries for all Runs retained in memory for the current session, newest first. */
+    private List<RunSummary> getSessionRunSummaries() {
+        return core.getRunExecutor().getRuns().stream()
+            .map(this::toSummary)
             .sorted(Comparator.comparing(
-                RunDTO::startedAt,
-                Comparator.nullsLast(Comparator.reverseOrder())
+                RunSummary::startedAt,
+                Comparator.nullsFirst(Comparator.reverseOrder())
             ))
             .toList();
     }
 
-    /** Merges historical SQLite Runs with fresher in-memory session Runs, newest first. */
-    private List<RunDTO> getRuns() {
-        var byId = new LinkedHashMap<UUID, RunDTO>();
+    /** Merges historical SQLite Run summaries with fresher in-memory session Runs, newest first. */
+    private List<RunSummary> getRunSummaries() {
+        var byId = new LinkedHashMap<UUID, RunSummary>();
 
-        for (var recorded : core.getDatabase().getRuns()) {
+        for (var recorded : core.getDatabase().getRunSummaries()) {
             byId.put(recorded.id(), recorded);
         }
         for (var sessionRun : core.getRunExecutor().getRuns()) {
-            byId.put(sessionRun.getId(), toDTO(sessionRun));
+            byId.put(sessionRun.getId(), toSummary(sessionRun));
         }
 
         return byId.values().stream()
             .sorted(Comparator.comparing(
-                RunDTO::startedAt,
-                Comparator.nullsLast(Comparator.reverseOrder())
+                RunSummary::startedAt,
+                Comparator.nullsFirst(Comparator.reverseOrder())
             ))
             .toList();
+    }
+
+    private RunSummary toSummary(Run run) {
+        return new RunSummary(
+            run.getId(),
+            run.getCallerId(),
+            run.getOperation().getClass().getName(),
+            run.getStartedAt(),
+            run.getFinishedAt(),
+            run.getException() != null
+        );
     }
 
     /** Converts an in-memory Run to its wire DTO on the socket thread (never on the Run thread). */

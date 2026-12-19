@@ -23,6 +23,7 @@ import org.sqlite.SQLiteDataSource;
 
 import escoria.protocol.RoutineSource;
 import escoria.protocol.RunDTO;
+import escoria.protocol.RunSummary;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DefaultTyping;
@@ -121,6 +122,7 @@ public class Database {
                 row.getString(column), new TypeReference<List<JsonNode>>() {}
             ));
         jdbi.registerRowMapper(ConstructorMapper.factory(RunDTO.class));
+        jdbi.registerRowMapper(ConstructorMapper.factory(RunSummary.class));
 
         String schema;
         try (var resource = Database.class.getResourceAsStream("/schema.sql")) {
@@ -366,13 +368,16 @@ public class Database {
             .list());
     }
 
-    /** Returns all recorded Runs ordered newest first. */
-    public List<RunDTO> getRuns() {
+    /** Returns lightweight summaries for all recorded Runs without decoding JSON payloads, newest first. */
+    public List<RunSummary> getRunSummaries() {
         return jdbi.withHandle(handle -> handle
-            .createQuery(RUN_SELECT + """
-                ORDER BY runs.started_at DESC
+            .createQuery("""
+                SELECT id, caller_id, operation_class, started_at, finished_at,
+                       exception IS NOT NULL AS failed
+                FROM runs
+                ORDER BY started_at DESC
                 """)
-            .mapTo(RunDTO.class)
+            .mapTo(RunSummary.class)
             .list());
     }
 }
