@@ -99,7 +99,7 @@ public class PlaygroundView extends BorderPane {
         run.setDisable(true);
         run.setOnAction(event -> execute());
 
-        result.setPrefRowCount(5);
+        result.setPrefHeight(320);
 
         refreshResult.setDisable(true);
         refreshResult.setOnAction(event -> refreshResult());
@@ -283,7 +283,7 @@ public class PlaygroundView extends BorderPane {
 
             var recorded = task.getValue();
             if (recorded == null) {
-                result.setText("Run: " + id + "\nRun information not available.");
+                result.showMessage("Run: " + id + "\nRun information not available.");
             } else {
                 result.show(recorded);
                 finished = recorded.finishedAt() != null;

@@ -9,4 +9,4 @@ Record deferred improvements to the owner's experience, including writing Routin
 
 ## Run inspection
 
-- **Structured Run details.** The current single text area is provisional. Replace it with an inspection interface presenting metadata, input, intermediate outputs, output, exception and checkpoint separately, coordinated with computational value presentation. The precise interface remains to be designed.
+- **Computational value presentation.** Run inspection now separates metadata and computational values using expandable JSON trees. Deferred refinements include richer type-specific rendering, convenient copying, long text presentation and preserving expansion state within changing structured values.

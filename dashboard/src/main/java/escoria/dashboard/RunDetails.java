@@ -1,12 +1,89 @@
 package escoria.dashboard;
 
 import escoria.protocol.RunDTO;
-import javafx.scene.control.TextArea;
 
-public class RunDetails extends TextArea {
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+
+import javafx.geometry.Insets;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TitledPane;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
+
+import tools.jackson.databind.JsonNode;
+
+public class RunDetails extends ScrollPane {
+
+    private final Label id = new Label();
+    private final Label caller = new Label();
+    private final Label operation = new Label();
+    private final Label started = new Label();
+    private final Label finished = new Label();
+    private final Label duration = new Label();
+
+    private final Label message = new Label();
+
+    private final ValueView input = new ValueView();
+    private final ValueView output = new ValueView();
+    private final ValueView checkpoint = new ValueView();
+
+    private final VBox intermediate = new VBox(6);
+
+    private final List<ValueView> intermediateViews =
+        new ArrayList<>();
+
+    private final TextArea exception = new TextArea();
+
+    private final VBox content;
 
     public RunDetails() {
-        setEditable(false);
+        var metadata = new GridPane();
+
+        metadata.setHgap(12);
+        metadata.setVgap(6);
+
+        metadata.addRow(0, new Label("Run"), id);
+        metadata.addRow(1, new Label("Called by"), caller);
+        metadata.addRow(2, new Label("Operation"), operation);
+        metadata.addRow(3, new Label("Started"), started);
+        metadata.addRow(4, new Label("Finished"), finished);
+        metadata.addRow(5, new Label("Duration"), duration);
+
+        exception.setEditable(false);
+        exception.setWrapText(true);
+        exception.setPrefRowCount(4);
+
+        content = new VBox(
+            8,
+            metadata,
+            section("Input", input, true),
+            section("Intermediate outputs", intermediate, true),
+            section("Output", output, true),
+            section("Exception", exception, false),
+            section("Checkpoint", checkpoint, false)
+        );
+
+        var layout = new VBox(8, message, content);
+        layout.setPadding(new Insets(8));
+
+        setContent(layout);
+        setFitToWidth(true);
+
+        clear();
+    }
+
+    private TitledPane section(
+        String title,
+        javafx.scene.Node node,
+        boolean expanded
+    ) {
+        var pane = new TitledPane(title, node);
+        pane.setExpanded(expanded);
+        return pane;
     }
 
     public void show(RunDTO run) {
@@ -15,51 +92,104 @@ public class RunDetails extends TextArea {
             return;
         }
 
-        var text = """
-            Run: %s
-            Called by: %s
-            Operation: %s
-            Started: %s
-            Finished: %s
+        message.setText("");
+        message.setVisible(false);
+        message.setManaged(false);
 
-            Input:
-            %s
+        content.setVisible(true);
+        content.setManaged(true);
 
-            Intermediate outputs:
-            %s
+        id.setText(run.id().toString());
 
-            Output:
-            %s
+        caller.setText(run.callerId() == null
+            ? "Unspecified"
+            : run.callerId());
 
-            Exception:
-            %s
+        operation.setText(run.operationClass());
 
-            Checkpoint:
-            %s
-            """.formatted(
-                run.id(),
-                run.callerId() == null ? "Unspecified" : run.callerId(),
-                run.operationClass(),
-                run.startedAt(),
-                run.finishedAt(),
-                run.input(),
-                run.intermediateOutputs(),
-                run.output(),
-                run.exception(),
-                run.checkpoint()
-            );
+        started.setText(run.startedAt() == null
+            ? "Not started"
+            : run.startedAt().toString());
 
-        if (!text.equals(getText())) {
-            double scrollTop = getScrollTop();
-            double scrollLeft = getScrollLeft();
-            int anchor = getAnchor();
-            int caret = getCaretPosition();
+        finished.setText(run.finishedAt() == null
+            ? "Unfinished"
+            : run.finishedAt().toString());
 
-            setText(text);
-            selectRange(Math.min(anchor, text.length()), Math.min(caret, text.length()));
-            setScrollTop(scrollTop);
-            setScrollLeft(scrollLeft);
+        duration.setText(
+            run.startedAt() == null || run.finishedAt() == null
+                ? ""
+                : Duration.between(
+                    run.startedAt(),
+                    run.finishedAt()
+                ).toNanos() / 1_000_000.0 + " ms"
+        );
+
+        input.show(run.input());
+        output.show(run.output());
+        checkpoint.show(run.checkpoint());
+
+        showIntermediate(run.intermediateOutputs());
+
+        var failure = run.exception() == null
+            ? ""
+            : run.exception();
+
+        if (!failure.equals(exception.getText())) {
+            exception.setText(failure);
         }
     }
 
+    private void showIntermediate(List<JsonNode> values) {
+        while (intermediateViews.size() > values.size()) {
+            intermediateViews.removeLast();
+            intermediate.getChildren().removeLast();
+        }
+
+        for (int i = 0; i < values.size(); i++) {
+            if (i == intermediateViews.size()) {
+                var view = new ValueView();
+
+                intermediateViews.add(view);
+
+                intermediate.getChildren().add(
+                    section(
+                        "Output " + (i + 1),
+                        view,
+                        false
+                    )
+                );
+            }
+
+            intermediateViews.get(i).show(values.get(i));
+        }
+    }
+
+    public void clear() {
+        id.setText("");
+        caller.setText("");
+        operation.setText("");
+        started.setText("");
+        finished.setText("");
+        duration.setText("");
+
+        input.show(null);
+        output.show(null);
+        checkpoint.show(null);
+
+        intermediateViews.clear();
+        intermediate.getChildren().clear();
+
+        exception.clear();
+
+        showMessage("No Run selected.");
+    }
+
+    public void showMessage(String text) {
+        content.setVisible(false);
+        content.setManaged(false);
+
+        message.setText(text);
+        message.setVisible(true);
+        message.setManaged(true);
+    }
 }

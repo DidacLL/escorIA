@@ -3,8 +3,6 @@ package escoria.dashboard;
 import escoria.protocol.CoreClient;
 import escoria.protocol.RunSummary;
 
-import java.time.Duration;
-
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -23,9 +21,6 @@ public class RunComparison extends BorderPane {
     private final RunDetails leftDetails = new RunDetails();
     private final RunDetails rightDetails = new RunDetails();
 
-    private final Label leftDuration = new Label();
-    private final Label rightDuration = new Label();
-
     private final Label status = new Label();
 
     public RunComparison() {
@@ -34,20 +29,20 @@ public class RunComparison extends BorderPane {
         configureSelector(right);
 
         left.setOnAction(event ->
-            inspect(left, leftDetails, leftDuration));
+            inspect(left, leftDetails));
 
         right.setOnAction(event ->
-            inspect(right, rightDetails, rightDuration));
+            inspect(right, rightDetails));
 
         var refresh = new Button("Refresh Runs");
         refresh.setOnAction(event -> refresh());
 
         var leftPane = new VBox(
-            8, left, leftDuration, leftDetails
+            8, left, leftDetails
         );
 
         var rightPane = new VBox(
-            8, right, rightDuration, rightDetails
+            8, right, rightDetails
         );
 
         VBox.setVgrow(leftDetails, Priority.ALWAYS);
@@ -123,16 +118,16 @@ public class RunComparison extends BorderPane {
                 .orElse(null));
 
             left.setOnAction(action ->
-                inspect(left, leftDetails, leftDuration));
+                inspect(left, leftDetails));
 
             right.setOnAction(action ->
-                inspect(right, rightDetails, rightDuration));
+                inspect(right, rightDetails));
 
             setDisable(false);
             status.setText("");
 
-            inspect(left, leftDetails, leftDuration);
-            inspect(right, rightDetails, rightDuration);
+            inspect(left, leftDetails);
+            inspect(right, rightDetails);
         });
 
         task.setOnFailed(event -> {
@@ -147,13 +142,11 @@ public class RunComparison extends BorderPane {
 
     private void inspect(
         ComboBox<RunSummary> selector,
-        RunDetails details,
-        Label duration
+        RunDetails details
     ) {
         var selected = selector.getValue();
 
         details.clear();
-        duration.setText("");
 
         if (selected == null) {
             return;
@@ -175,35 +168,19 @@ public class RunComparison extends BorderPane {
             var run = task.getValue();
 
             if (run == null) {
-                details.setText("Run information not available.");
+                details.showMessage("Run information not available.");
                 return;
             }
 
             details.show(run);
 
-            if (run.startedAt() != null
-                    && run.finishedAt() != null) {
-
-                var elapsed = Duration.between(
-                    run.startedAt(),
-                    run.finishedAt()
-                );
-
-                duration.setText(
-                    "Duration: " + elapsed.toNanos() / 1_000_000.0
-                        + " ms"
-                );
-
-            } else {
-                duration.setText("Duration: Unfinished");
-            }
         });
 
         task.setOnFailed(event -> {
             var current = selector.getValue();
 
             if (current != null && id.equals(current.id())) {
-                details.setText(task.getException().toString());
+                details.showMessage(task.getException().toString());
             }
         });
 
