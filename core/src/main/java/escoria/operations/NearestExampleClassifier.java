@@ -3,10 +3,9 @@ package escoria.operations;
 import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.families.TextClassify;
+import escoria.toolkit.ExampleStore;
 import escoria.toolkit.TextProcessing;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -27,7 +26,7 @@ public class NearestExampleClassifier extends Operation<TextClassify.Input, Text
 
     @Override
     public TextClassify.Result execute(TextClassify.Input input, Consumer<TextClassify.Result> output) {
-        List<TextClassify.Example> examples = collectExamples(input);
+        List<TextClassify.Example> examples = ExampleStore.collect(input);
         if (examples.isEmpty()) {
             return new TextClassify.Result("", 0.0, true);
         }
@@ -55,19 +54,6 @@ public class NearestExampleClassifier extends Operation<TextClassify.Input, Text
         }
         boolean abstained = bestScore < ABSTAIN_THRESHOLD;
         return new TextClassify.Result(abstained ? "" : bestLabel, bestScore, abstained);
-    }
-
-    static List<TextClassify.Example> collectExamples(TextClassify.Input input) {
-        var all = new ArrayList<TextClassify.Example>();
-        try {
-            all.addAll(TrainingExamples.loadExamples(input.storeName()));
-        } catch (IOException failure) {
-            throw new UncheckedIOException(failure);
-        }
-        if (input.inlineExamples() != null) {
-            all.addAll(input.inlineExamples());
-        }
-        return all;
     }
 
     private static double tfidfCosine(

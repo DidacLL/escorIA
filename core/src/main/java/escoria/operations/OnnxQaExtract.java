@@ -11,7 +11,6 @@ import escoria.toolkit.OnnxSupport;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.Path;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -20,9 +19,9 @@ import java.util.function.Consumer;
  * Extractive question answering using any owner-configured local ONNX QA model
  * ({@code qa.onnx.model} + {@code qa.onnx.tokenizer} in {@link ModelConfig}).
  *
- * <p>Retains the loaded ONNX session across Runs via {@link OnnxSupport} and slides overlapping
- * windows over long contexts so answers past a single sequence window are still recovered with
- * exact original character offsets.
+ * <p>The loaded ONNX session and tokenizer are owned by this instance and released by {@link #close()}.
+ * Long contexts are scanned in overlapping character windows so answers beyond a single 512-token
+ * sequence are recovered with exact original character offsets.
  */
 public class OnnxQaExtract extends Operation<TextExtract.Input, TextExtract.Result>
     implements TextExtract, AutoCloseable {
@@ -38,11 +37,7 @@ public class OnnxQaExtract extends Operation<TextExtract.Input, TextExtract.Resu
 
     private synchronized OnnxSupport.LoadedModel ensureModel() throws IOException, OrtException {
         if (model == null) {
-            Path modelPath = ModelConfig.getPath("qa.onnx.model").orElseThrow(() ->
-                new IllegalStateException("Configure qa.onnx.model in " + ModelConfig.FILE));
-            Path tokenizerPath = ModelConfig.getPath("qa.onnx.tokenizer").orElseThrow(() ->
-                new IllegalStateException("Configure qa.onnx.tokenizer in " + ModelConfig.FILE));
-            model = OnnxSupport.open(modelPath, tokenizerPath, 512);
+            model = OnnxSupport.openConfigured("qa.onnx.model", "qa.onnx.tokenizer", 512);
         }
         return model;
     }

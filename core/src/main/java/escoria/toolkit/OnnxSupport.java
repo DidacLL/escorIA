@@ -51,6 +51,20 @@ public final class OnnxSupport {
 
     private OnnxSupport() {}
 
+    /**
+     * Resolves {@code modelKey} and {@code tokenizerKey} from {@link ModelConfig} and opens a new
+     * {@link LoadedModel} owned by the caller.
+     */
+    public static LoadedModel openConfigured(String modelKey, String tokenizerKey, int maxTokens)
+        throws IOException, OrtException {
+
+        Path modelPath = ModelConfig.getPath(modelKey).orElseThrow(() ->
+            new IllegalStateException("Configure " + modelKey + " in " + ModelConfig.FILE));
+        Path tokenizerPath = ModelConfig.getPath(tokenizerKey).orElseThrow(() ->
+            new IllegalStateException("Configure " + tokenizerKey + " in " + ModelConfig.FILE));
+        return open(modelPath, tokenizerPath, maxTokens);
+    }
+
     /** Opens a new ONNX session and tokenizer owned by the caller (close via {@link LoadedModel#close()}). */
     public static LoadedModel open(Path modelOnnx, Path tokenizerJson, int maxTokens)
         throws IOException, OrtException {

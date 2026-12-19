@@ -8,17 +8,13 @@ import ai.onnxruntime.OrtSession;
 import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.families.TextRank;
-import escoria.protocol.ApplicationPaths;
 import escoria.toolkit.ModelConfig;
 import escoria.toolkit.OnnxSupport;
 import escoria.toolkit.TextProcessing;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
+import escoria.toolkit.VectorCache;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -31,16 +27,16 @@ import java.util.function.Consumer;
  * Dense embedding ranking using any owner-configured local ONNX text encoder
  * ({@code embedding.onnx.model} + {@code embedding.onnx.tokenizer} in {@link ModelConfig}).
  *
- * <p>Loaded ONNX sessions are retained across Runs via {@link OnnxSupport}. When {@code cacheName}
- * is provided, passage vectors are persisted under {@code <escoria.root>/information/embeddings/}
- * keyed by both {@code cacheName} and the active model's file fingerprint so swapping models never
- * mixes incompatible vector spaces.
+ * <p>The loaded ONNX session and tokenizer are owned by this instance and released by
+ * {@link #close()}. Ephemeral class-based Runs are closed automatically by Core when finished;
+ * callers running repeated queries can reuse one instance via try-with-resources to avoid
+ * cold-start overhead.
+ *
+ * <p>When {@code cacheName} is set, passage vectors are persisted via {@link VectorCache} keyed
+ * by both {@code cacheName} and the active model's file fingerprint.
  */
 public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result>
     implements TextRank, AutoCloseable {
-
-    private static final ObjectMapper JSON = JsonMapper.builder().build();
-    private static final Object CACHE_LOCK = new Object();
 
     private OnnxSupport.LoadedModel model;
 
@@ -50,12 +46,8 @@ public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result
 
     private synchronized OnnxSupport.LoadedModel ensureModel() throws IOException, OrtException {
         if (model == null) {
-            Path modelPath = ModelConfig.getPath("embedding.onnx.model").orElseThrow(() ->
-                new IllegalStateException("Configure embedding.onnx.model in " + ModelConfig.FILE));
-            Path tokenizerPath = ModelConfig.getPath("embedding.onnx.tokenizer").orElseThrow(() ->
-                new IllegalStateException("Configure embedding.onnx.tokenizer in " + ModelConfig.FILE));
             int maxTokens = ModelConfig.getInt("embedding.onnx.maxTokens", 512);
-            model = OnnxSupport.open(modelPath, tokenizerPath, maxTokens);
+            model = OnnxSupport.openConfigured("embedding.onnx.model", "embedding.onnx.tokenizer", maxTokens);
         }
         return model;
     }
@@ -82,7 +74,7 @@ public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result
 
             boolean useCache = input.cacheName() != null && !input.cacheName().isBlank();
             Map<String, float[]> cache = useCache
-                ? loadCache(input.cacheName(), loaded.modelFingerprint())
+                ? VectorCache.load(input.cacheName(), loaded.modelFingerprint())
                 : new LinkedHashMap<>();
             boolean cacheDirty = false;
 
@@ -100,7 +92,7 @@ public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result
                 scored.add(new TextRank.Match(i, candidate, TextProcessing.cosine(queryVec, vec)));
             }
             if (cacheDirty) {
-                saveCache(input.cacheName(), loaded.modelFingerprint(), cache);
+                VectorCache.save(input.cacheName(), loaded.modelFingerprint(), cache);
             }
 
             scored.sort(Comparator.comparingDouble(TextRank.Match::score).reversed()
@@ -120,6 +112,7 @@ public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result
         Encoding encoded = tokenizer.encode(text);
         Map<String, OnnxTensor> tensors = OnnxSupport.buildTextInputs(session, encoded);
         try {
+            // Prefer token-level last_hidden_state (mean-pooled); fall back to pre-pooled output.
             String outputName = session.getOutputNames().contains("last_hidden_state")
                 ? "last_hidden_state"
                 : session.getOutputNames().iterator().next();
@@ -172,40 +165,5 @@ public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result
             }
         }
         return vec;
-    }
-
-    private static Map<String, float[]> loadCache(String cacheName, String modelFingerprint) throws IOException {
-        synchronized (CACHE_LOCK) {
-            var map = new LinkedHashMap<String, float[]>();
-            Path path = cachePath(cacheName, modelFingerprint);
-            if (!Files.isRegularFile(path)) {
-                return map;
-            }
-            var root = JSON.readTree(path.toFile());
-            for (var entry : root.properties()) {
-                var arr = entry.getValue();
-                float[] vec = new float[arr.size()];
-                for (int i = 0; i < arr.size(); i++) {
-                    vec[i] = (float) arr.get(i).asDouble();
-                }
-                map.put(entry.getKey(), vec);
-            }
-            return map;
-        }
-    }
-
-    private static void saveCache(String cacheName, String modelFingerprint, Map<String, float[]> cache)
-        throws IOException {
-        synchronized (CACHE_LOCK) {
-            Path path = cachePath(cacheName, modelFingerprint);
-            Files.createDirectories(path.getParent());
-            JSON.writeValue(path.toFile(), cache);
-        }
-    }
-
-    private static Path cachePath(String cacheName, String modelFingerprint) {
-        String safeCache = cacheName.replaceAll("[^a-zA-Z0-9._-]", "_");
-        String safeModel = modelFingerprint.replaceAll("[^a-zA-Z0-9._-]", "_");
-        return ApplicationPaths.INFORMATION.resolve("embeddings").resolve(safeCache + "__" + safeModel + ".json");
     }
 }

@@ -3,6 +3,7 @@ package escoria.operations;
 import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.families.TextClassify;
+import escoria.toolkit.ExampleStore;
 import escoria.toolkit.LlamaRuntime;
 
 import java.io.IOException;
@@ -26,7 +27,7 @@ public class LlmClassifier extends Operation<TextClassify.Input, TextClassify.Re
 
     @Override
     public TextClassify.Result execute(TextClassify.Input input, Consumer<TextClassify.Result> output) {
-        List<TextClassify.Example> examples = NearestExampleClassifier.collectExamples(input);
+        List<TextClassify.Example> examples = ExampleStore.collect(input);
         var labels = new LinkedHashSet<String>();
         var prompt = new StringBuilder("Classify the text into one of the allowed labels, or NONE.\n\n");
         for (var ex : examples) {

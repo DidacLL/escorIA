@@ -12,7 +12,6 @@ import escoria.toolkit.TextProcessing;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -21,7 +20,8 @@ import java.util.function.Consumer;
 /**
  * Natural-language inference evidence judgment using any owner-configured local ONNX NLI model
  * ({@code nli.onnx.model}, {@code nli.onnx.tokenizer}, and {@code nli.onnx.labels} in {@link ModelConfig}).
- * Retains the loaded ONNX session across Runs via {@link OnnxSupport}.
+ *
+ * <p>The loaded ONNX session and tokenizer are owned by this instance and released by {@link #close()}.
  */
 public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.Result>
     implements EvidenceJudge, AutoCloseable {
@@ -34,11 +34,7 @@ public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.R
 
     private synchronized OnnxSupport.LoadedModel ensureModel() throws IOException, OrtException {
         if (model == null) {
-            Path modelPath = ModelConfig.getPath("nli.onnx.model").orElseThrow(() ->
-                new IllegalStateException("Configure nli.onnx.model in " + ModelConfig.FILE));
-            Path tokenizerPath = ModelConfig.getPath("nli.onnx.tokenizer").orElseThrow(() ->
-                new IllegalStateException("Configure nli.onnx.tokenizer in " + ModelConfig.FILE));
-            model = OnnxSupport.open(modelPath, tokenizerPath, 512);
+            model = OnnxSupport.openConfigured("nli.onnx.model", "nli.onnx.tokenizer", 512);
         }
         return model;
     }

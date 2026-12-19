@@ -3,6 +3,7 @@ package escoria.operations;
 import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.families.TextClassify;
+import escoria.toolkit.ExampleStore;
 import escoria.toolkit.TextProcessing;
 
 import java.util.HashMap;
@@ -23,7 +24,7 @@ public class NaiveBayesClassifier extends Operation<TextClassify.Input, TextClas
 
     @Override
     public TextClassify.Result execute(TextClassify.Input input, Consumer<TextClassify.Result> output) {
-        List<TextClassify.Example> examples = NearestExampleClassifier.collectExamples(input);
+        List<TextClassify.Example> examples = ExampleStore.collect(input);
         if (examples.isEmpty()) {
             return new TextClassify.Result("", 0.0, true);
         }
