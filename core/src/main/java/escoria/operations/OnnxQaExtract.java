@@ -25,29 +25,45 @@ import java.util.function.Consumer;
  * exact original character offsets.
  */
 public class OnnxQaExtract extends Operation<TextExtract.Input, TextExtract.Result>
-    implements TextExtract {
+    implements TextExtract, AutoCloseable {
 
     private static final int WINDOW_CHARS = 1200;
     private static final int STRIDE_CHARS = 900;
+
+    private OnnxSupport.LoadedModel model;
 
     public OnnxQaExtract(Core core) {
         super(core);
     }
 
+    private synchronized OnnxSupport.LoadedModel ensureModel() throws IOException, OrtException {
+        if (model == null) {
+            Path modelPath = ModelConfig.getPath("qa.onnx.model").orElseThrow(() ->
+                new IllegalStateException("Configure qa.onnx.model in " + ModelConfig.FILE));
+            Path tokenizerPath = ModelConfig.getPath("qa.onnx.tokenizer").orElseThrow(() ->
+                new IllegalStateException("Configure qa.onnx.tokenizer in " + ModelConfig.FILE));
+            model = OnnxSupport.open(modelPath, tokenizerPath, 512);
+        }
+        return model;
+    }
+
+    @Override
+    public synchronized void close() {
+        if (model != null) {
+            model.close();
+            model = null;
+        }
+    }
+
     @Override
     public TextExtract.Result execute(TextExtract.Input input, Consumer<TextExtract.Result> output) {
-        Path modelPath = ModelConfig.getPath("qa.onnx.model").orElseThrow(() ->
-            new IllegalStateException("Configure qa.onnx.model in " + ModelConfig.FILE));
-        Path tokenizerPath = ModelConfig.getPath("qa.onnx.tokenizer").orElseThrow(() ->
-            new IllegalStateException("Configure qa.onnx.tokenizer in " + ModelConfig.FILE));
-
         String context = input.context() == null ? "" : input.context();
         if (context.isBlank()) {
             return new TextExtract.Result("", -1, -1, 0.0, false);
         }
 
         try {
-            var loaded = OnnxSupport.load(modelPath, tokenizerPath, 512);
+            var loaded = ensureModel();
             TextExtract.Result best = new TextExtract.Result("", -1, -1, Double.NEGATIVE_INFINITY, false);
 
             for (int offset = 0; offset < context.length(); offset += STRIDE_CHARS) {

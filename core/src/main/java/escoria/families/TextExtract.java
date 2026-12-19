@@ -23,19 +23,19 @@ public interface TextExtract extends Family<TextExtract.Input, TextExtract.Resul
     }
 
     /** Most capable available implementation: in-process ONNX extractive QA when configured, else lexical span. */
-    static Operation<Input, Result> best(Core core) {
+    static Class<? extends Operation<Input, Result>> best(Core core) {
         if (ModelConfig.hasExistingPaths("qa.onnx.model", "qa.onnx.tokenizer")) {
-            return new OnnxQaExtract(core);
+            return OnnxQaExtract.class;
         }
-        return new LexicalSpanExtract(core);
+        return LexicalSpanExtract.class;
     }
 
     /** Adaptive selector preferring ONNX QA when headroom allows, else lexical span extraction. */
-    static Operation<Input, Result> adaptive(Core core) {
+    static Class<? extends Operation<Input, Result>> adaptive(Core core) {
         if (!SystemResources.isUnderLoad(1024)
             && ModelConfig.hasExistingPaths("qa.onnx.model", "qa.onnx.tokenizer")) {
-            return new OnnxQaExtract(core);
+            return OnnxQaExtract.class;
         }
-        return new LexicalSpanExtract(core);
+        return LexicalSpanExtract.class;
     }
 }

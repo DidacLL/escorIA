@@ -32,22 +32,22 @@ public interface TextRank extends Family<TextRank.Input, TextRank.Result> {
     }
 
     /** Most capable available implementation: in-process ONNX embeddings when configured, else lexical BM25. */
-    static Operation<Input, Result> best(Core core) {
+    static Class<? extends Operation<Input, Result>> best(Core core) {
         if (ModelConfig.hasExistingPaths("embedding.onnx.model", "embedding.onnx.tokenizer")) {
-            return new OnnxEmbeddingRank(core);
+            return OnnxEmbeddingRank.class;
         }
-        return new LexicalTextRank(core);
+        return LexicalTextRank.class;
     }
 
     /**
      * Adaptive selector: uses in-process ONNX embeddings when configured and system CPU/memory
      * headroom is available; falls back to lightweight lexical BM25 under heavy load.
      */
-    static Operation<Input, Result> adaptive(Core core) {
+    static Class<? extends Operation<Input, Result>> adaptive(Core core) {
         if (!SystemResources.isUnderLoad(1024)
             && ModelConfig.hasExistingPaths("embedding.onnx.model", "embedding.onnx.tokenizer")) {
-            return new OnnxEmbeddingRank(core);
+            return OnnxEmbeddingRank.class;
         }
-        return new LexicalTextRank(core);
+        return LexicalTextRank.class;
     }
 }

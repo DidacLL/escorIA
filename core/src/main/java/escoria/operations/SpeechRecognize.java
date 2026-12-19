@@ -17,18 +17,20 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 /**
  * Offline speech recognition over a local WAV audio file using Vosk.
- * Reads {@code vosk.model} from {@link ModelConfig} when not supplied directly, and retains
- * loaded acoustic models across Runs.
+ * Reads {@code vosk.model} from {@link ModelConfig} when not supplied directly.
+ * The loaded acoustic model is owned by this instance and released by {@link #close()}.
  */
-public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechRecognize.Result> {
+public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechRecognize.Result>
+    implements AutoCloseable {
 
     private static final ObjectMapper JSON = JsonMapper.builder().build();
-    private static final ConcurrentHashMap<Path, Model> MODELS = new ConcurrentHashMap<>();
+
+    private Path loadedModelDir;
+    private Model loadedModel;
 
     public record Input(String audioPath, String modelPath) {}
 
@@ -53,13 +55,7 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
                 new IllegalStateException("Configure vosk.model in " + ModelConfig.FILE));
 
         Path normalizedModel = modelDir.toAbsolutePath().normalize();
-        Model model = MODELS.computeIfAbsent(normalizedModel, dir -> {
-            try {
-                return new Model(dir.toString());
-            } catch (IOException failure) {
-                throw new UncheckedIOException(failure);
-            }
-        });
+        Model model = ensureModel(normalizedModel);
 
         var pcm16k = new AudioFormat(AudioFormat.Encoding.PCM_SIGNED, 16000f, 16, 1, 2, 16000f, false);
         try (AudioInputStream source = AudioSystem.getAudioInputStream(audioFile.toFile());
@@ -82,6 +78,29 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
             throw new IllegalArgumentException("Unsupported audio format: " + failure.getMessage(), failure);
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
+        }
+    }
+
+    private synchronized Model ensureModel(Path modelDir) {
+        if (loadedModel != null && modelDir.equals(loadedModelDir)) {
+            return loadedModel;
+        }
+        close();
+        try {
+            loadedModel = new Model(modelDir.toString());
+            loadedModelDir = modelDir;
+            return loadedModel;
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
+    }
+
+    @Override
+    public synchronized void close() {
+        if (loadedModel != null) {
+            loadedModel.close();
+            loadedModel = null;
+            loadedModelDir = null;
         }
     }
 

@@ -29,18 +29,18 @@ public interface TextClassify extends Family<TextClassify.Input, TextClassify.Re
     }
 
     /** Most capable available implementation: grammar-constrained local LLM when configured, else Naive Bayes. */
-    static Operation<Input, Result> best(Core core) {
+    static Class<? extends Operation<Input, Result>> best(Core core) {
         if (LlamaRuntime.isConfigured()) {
-            return new LlmClassifier(core);
+            return LlmClassifier.class;
         }
-        return new NaiveBayesClassifier(core);
+        return NaiveBayesClassifier.class;
     }
 
     /** Adaptive selector: uses local LLM when configured with memory/CPU headroom, else Naive Bayes. */
-    static Operation<Input, Result> adaptive(Core core) {
+    static Class<? extends Operation<Input, Result>> adaptive(Core core) {
         if (!SystemResources.isUnderLoad(1536) && LlamaRuntime.isConfigured()) {
-            return new LlmClassifier(core);
+            return LlmClassifier.class;
         }
-        return new NaiveBayesClassifier(core);
+        return NaiveBayesClassifier.class;
     }
 }

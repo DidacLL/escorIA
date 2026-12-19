@@ -24,22 +24,39 @@ import java.util.function.Consumer;
  * Retains the loaded ONNX session across Runs via {@link OnnxSupport}.
  */
 public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.Result>
-    implements EvidenceJudge {
+    implements EvidenceJudge, AutoCloseable {
+
+    private OnnxSupport.LoadedModel model;
 
     public OnnxNliJudge(Core core) {
         super(core);
     }
 
+    private synchronized OnnxSupport.LoadedModel ensureModel() throws IOException, OrtException {
+        if (model == null) {
+            Path modelPath = ModelConfig.getPath("nli.onnx.model").orElseThrow(() ->
+                new IllegalStateException("Configure nli.onnx.model in " + ModelConfig.FILE));
+            Path tokenizerPath = ModelConfig.getPath("nli.onnx.tokenizer").orElseThrow(() ->
+                new IllegalStateException("Configure nli.onnx.tokenizer in " + ModelConfig.FILE));
+            model = OnnxSupport.open(modelPath, tokenizerPath, 512);
+        }
+        return model;
+    }
+
+    @Override
+    public synchronized void close() {
+        if (model != null) {
+            model.close();
+            model = null;
+        }
+    }
+
     @Override
     public EvidenceJudge.Result execute(EvidenceJudge.Input input, Consumer<EvidenceJudge.Result> output) {
-        Path modelPath = ModelConfig.getPath("nli.onnx.model").orElseThrow(() ->
-            new IllegalStateException("Configure nli.onnx.model in " + ModelConfig.FILE));
-        Path tokenizerPath = ModelConfig.getPath("nli.onnx.tokenizer").orElseThrow(() ->
-            new IllegalStateException("Configure nli.onnx.tokenizer in " + ModelConfig.FILE));
         String[] labels = ModelConfig.get("nli.onnx.labels", "CONTRADICTION,NEUTRAL,ENTAILMENT").split(",");
 
         try {
-            var loaded = OnnxSupport.load(modelPath, tokenizerPath, 512);
+            var loaded = ensureModel();
             Encoding encoded = loaded.tokenizer().encode(input.premise(), input.hypothesis());
             Map<String, OnnxTensor> tensors = OnnxSupport.buildTextInputs(loaded.session(), encoded);
             try {

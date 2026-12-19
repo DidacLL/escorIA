@@ -23,18 +23,18 @@ public interface TextSummarize extends Family<TextSummarize.Input, TextSummarize
     }
 
     /** Most capable available implementation: local LLM when configured, else extractive summary. */
-    static Operation<Input, Result> best(Core core) {
+    static Class<? extends Operation<Input, Result>> best(Core core) {
         if (LlamaRuntime.isConfigured()) {
-            return new LlmSummarize(core);
+            return LlmSummarize.class;
         }
-        return new ExtractiveSummarize(core);
+        return ExtractiveSummarize.class;
     }
 
     /** Adaptive selector preferring local LLM when headroom allows, else extractive summary. */
-    static Operation<Input, Result> adaptive(Core core) {
+    static Class<? extends Operation<Input, Result>> adaptive(Core core) {
         if (!SystemResources.isUnderLoad(1536) && LlamaRuntime.isConfigured()) {
-            return new LlmSummarize(core);
+            return LlmSummarize.class;
         }
-        return new ExtractiveSummarize(core);
+        return ExtractiveSummarize.class;
     }
 }

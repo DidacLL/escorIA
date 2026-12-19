@@ -27,22 +27,22 @@ public interface EvidenceJudge extends Family<EvidenceJudge.Input, EvidenceJudge
     }
 
     /** Most capable available implementation: in-process ONNX NLI, else local LLM, else lexical. */
-    static Operation<Input, Result> best(Core core) {
+    static Class<? extends Operation<Input, Result>> best(Core core) {
         if (ModelConfig.hasExistingPaths("nli.onnx.model", "nli.onnx.tokenizer")) {
-            return new OnnxNliJudge(core);
+            return OnnxNliJudge.class;
         }
         if (LlamaRuntime.isConfigured()) {
-            return new LlmEvidenceJudge(core);
+            return LlmEvidenceJudge.class;
         }
-        return new LexicalEvidenceJudge(core);
+        return LexicalEvidenceJudge.class;
     }
 
     /** Adaptive selector preferring in-process ONNX NLI when headroom allows, else lexical heuristic. */
-    static Operation<Input, Result> adaptive(Core core) {
+    static Class<? extends Operation<Input, Result>> adaptive(Core core) {
         if (!SystemResources.isUnderLoad(1024)
             && ModelConfig.hasExistingPaths("nli.onnx.model", "nli.onnx.tokenizer")) {
-            return new OnnxNliJudge(core);
+            return OnnxNliJudge.class;
         }
-        return new LexicalEvidenceJudge(core);
+        return LexicalEvidenceJudge.class;
     }
 }

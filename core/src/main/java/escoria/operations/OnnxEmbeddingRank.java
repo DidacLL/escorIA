@@ -36,13 +36,36 @@ import java.util.function.Consumer;
  * keyed by both {@code cacheName} and the active model's file fingerprint so swapping models never
  * mixes incompatible vector spaces.
  */
-public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result> implements TextRank {
+public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result>
+    implements TextRank, AutoCloseable {
 
     private static final ObjectMapper JSON = JsonMapper.builder().build();
     private static final Object CACHE_LOCK = new Object();
 
+    private OnnxSupport.LoadedModel model;
+
     public OnnxEmbeddingRank(Core core) {
         super(core);
+    }
+
+    private synchronized OnnxSupport.LoadedModel ensureModel() throws IOException, OrtException {
+        if (model == null) {
+            Path modelPath = ModelConfig.getPath("embedding.onnx.model").orElseThrow(() ->
+                new IllegalStateException("Configure embedding.onnx.model in " + ModelConfig.FILE));
+            Path tokenizerPath = ModelConfig.getPath("embedding.onnx.tokenizer").orElseThrow(() ->
+                new IllegalStateException("Configure embedding.onnx.tokenizer in " + ModelConfig.FILE));
+            int maxTokens = ModelConfig.getInt("embedding.onnx.maxTokens", 512);
+            model = OnnxSupport.open(modelPath, tokenizerPath, maxTokens);
+        }
+        return model;
+    }
+
+    @Override
+    public synchronized void close() {
+        if (model != null) {
+            model.close();
+            model = null;
+        }
     }
 
     @Override
@@ -50,16 +73,11 @@ public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result
         if (input == null || input.candidates() == null || input.candidates().isEmpty()) {
             return new TextRank.Result(List.of());
         }
-        Path modelPath = ModelConfig.getPath("embedding.onnx.model").orElseThrow(() ->
-            new IllegalStateException("Configure embedding.onnx.model in " + ModelConfig.FILE));
-        Path tokenizerPath = ModelConfig.getPath("embedding.onnx.tokenizer").orElseThrow(() ->
-            new IllegalStateException("Configure embedding.onnx.tokenizer in " + ModelConfig.FILE));
         String queryPrefix = ModelConfig.get("embedding.onnx.queryPrefix", "");
         String passagePrefix = ModelConfig.get("embedding.onnx.passagePrefix", "");
-        int maxTokens = ModelConfig.getInt("embedding.onnx.maxTokens", 512);
 
         try {
-            var loaded = OnnxSupport.load(modelPath, tokenizerPath, maxTokens);
+            var loaded = ensureModel();
             float[] queryVec = encode(loaded.session(), loaded.tokenizer(), queryPrefix + input.query());
 
             boolean useCache = input.cacheName() != null && !input.cacheName().isBlank();

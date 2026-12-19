@@ -19,13 +19,12 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Retained ONNX Runtime + DJL HuggingFace tokenizer helper shared by local neural Operations.
+ * Lightweight ONNX Runtime + DJL HuggingFace tokenizer helper shared by local neural Operations.
  *
- * <p>Loaded sessions and tokenizers are cached by {@code (modelPath, tokenizerPath, provider,
- * threads, maxTokens)} so repeated Runs avoid paying multi-second cold initialization costs.
+ * <p>No global cache is maintained: each {@link LoadedModel} implements {@link AutoCloseable}
+ * so the owning Operation instance controls its exact lifetime.
  */
 public final class OnnxSupport {
 
@@ -34,14 +33,26 @@ public final class OnnxSupport {
         HuggingFaceTokenizer tokenizer,
         String provider,
         String modelFingerprint
-    ) {}
-
-    private static final ConcurrentHashMap<String, LoadedModel> CACHE = new ConcurrentHashMap<>();
+    ) implements AutoCloseable {
+        @Override
+        public void close() {
+            try {
+                session.close();
+            } catch (Exception ignored) {
+                // Best-effort cleanup.
+            }
+            try {
+                tokenizer.close();
+            } catch (Exception ignored) {
+                // Best-effort cleanup.
+            }
+        }
+    }
 
     private OnnxSupport() {}
 
-    /** Returns a cached (or newly loaded) ONNX session and tokenizer for the given paths. */
-    public static LoadedModel load(Path modelOnnx, Path tokenizerJson, int maxTokens)
+    /** Opens a new ONNX session and tokenizer owned by the caller (close via {@link LoadedModel#close()}). */
+    public static LoadedModel open(Path modelOnnx, Path tokenizerJson, int maxTokens)
         throws IOException, OrtException {
 
         Path normModel = modelOnnx.toAbsolutePath().normalize();
@@ -50,33 +61,17 @@ public final class OnnxSupport {
         int threads = Math.max(1, ModelConfig.getInt("onnx.threads", 4));
         int limit = maxTokens > 0 ? maxTokens : 512;
 
-        String fingerprint = fingerprint(normModel);
-        String key = normModel + "|" + normTok + "|" + provider + "|" + threads + "|" + limit + "|" + fingerprint;
-
-        LoadedModel existing = CACHE.get(key);
-        if (existing != null) {
-            return existing;
-        }
-        synchronized (CACHE) {
-            existing = CACHE.get(key);
-            if (existing != null) {
-                return existing;
+        HuggingFaceTokenizer tokenizer = openTokenizer(normTok, limit);
+        OrtSession session = null;
+        try {
+            session = openSession(normModel, threads, provider);
+            return new LoadedModel(session, tokenizer, provider, fingerprint(normModel));
+        } catch (OrtException | RuntimeException failure) {
+            if (session != null) {
+                try { session.close(); } catch (Exception ignored) {}
             }
-            HuggingFaceTokenizer tokenizer = openTokenizer(normTok, limit);
-            OrtSession session = null;
-            try {
-                String activeProvider = provider;
-                session = openSession(normModel, threads, provider);
-                var loaded = new LoadedModel(session, tokenizer, activeProvider, fingerprint);
-                CACHE.put(key, loaded);
-                return loaded;
-            } catch (OrtException | RuntimeException failure) {
-                if (session != null) {
-                    try { session.close(); } catch (Exception ignored) {}
-                }
-                tokenizer.close();
-                throw failure;
-            }
+            tokenizer.close();
+            throw failure;
         }
     }
 
