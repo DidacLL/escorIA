@@ -161,6 +161,7 @@ public class RoutineCompiler {
             import escoria.core.Core;
             import escoria.core.Operation;
             import escoria.core.ResumableOperation;
+            import escoria.core.Run;
             import java.util.function.Consumer;
             %s
 
@@ -168,6 +169,14 @@ public class RoutineCompiler {
 
                 public %s(Core core) {
                     super(core);
+                }
+
+                private <A, B> Run run(Class<? extends Operation<A, B>> type, A input) {
+                    return core.run(type, input);
+                }
+
+                private <A, B> Run run(Operation<A, B> operation, A input) {
+                    return core.run(operation, input);
                 }
 
                 %s

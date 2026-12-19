@@ -13,6 +13,7 @@ import tools.jackson.databind.JsonNode;
  * never need to load or instantiate the Operation class just to display Run history.
  *
  * @param id                  unique Run identifier
+ * @param callerId            who initiated this Run (e.g. {@code "dashboard"}, {@code "companion"}, another Run's UUID), or {@code null}
  * @param operationClass      fully qualified class name of the executed Operation
  * @param input               recorded input value as JSON
  * @param intermediateOutputs recorded intermediate outputs in publication order
@@ -24,6 +25,7 @@ import tools.jackson.databind.JsonNode;
  */
 public record RunDTO(
     UUID id,
+    String callerId,
     String operationClass,
     JsonNode input,
     List<JsonNode> intermediateOutputs,

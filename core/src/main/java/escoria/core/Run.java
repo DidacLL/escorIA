@@ -9,46 +9,50 @@ import java.util.function.Consumer;
 /**
  * Single execution of an {@link Operation}.
  *
- * <p>{@code Run} owns all per-execution state: its UUID, Operation instance, input, intermediate
- * outputs, final output, execution thread, timestamps, failure and latest checkpoint. Keeping this
- * state on {@code Run} keeps {@code Operation} reusable and lets callers obtain results directly
- * from memory via {@link #await()} without touching SQLite or JSON.
+ * <p>{@code Run} owns all per-execution state: its UUID, optional {@code callerId}, Operation
+ * instance, input, intermediate outputs, final output, execution thread, timestamps, failure and
+ * latest checkpoint. Keeping this state on {@code Run} keeps {@code Operation} agnostic to
+ * executions and lets callers obtain results directly from memory via {@link #await()} without
+ * touching SQLite or JSON.
  *
  * <p>{@code Run} is intentionally non-generic so Routine authors and {@link RunExecutor} work with
- * plain Java without parameterized Run types. Do not store a {@code Run} in a checkpoint; store
+ * plain Java without parameterized Run types; {@link #await()} and {@link #getOutput()} infer the
+ * expected type from the call site. Do not store a {@code Run} in a checkpoint; store
  * {@link #getId()} (a plain {@link UUID}) whenever a cross-session reference is needed.
  */
 public class Run {
     private final UUID id;
+    private final String callerId;
     private final Operation<?, ?> operation;
     private final Object input;
 
     private final List<Object> intermediateOutputs = new ArrayList<>();
     private volatile Object output;
 
-    // Set by RunExecutor.start() before publishing the Run to activeRuns or returning it.
+    // Set by RunExecutor.start() before publishing the Run to runs or starting it.
     volatile Thread thread;
 
     /** Entry index and ordered retained values saved by a {@link ResumableOperation}. */
     record Checkpoint(int position, Object[] values) {}
 
-    private Checkpoint checkpoint;
+    private volatile Checkpoint checkpoint;
 
     private volatile Instant startedAt;
     private volatile Instant finishedAt;
     private volatile Throwable exception;
 
-    /** Creates a fresh Run with a new UUID. */
-    Run(Operation<?, ?> operation, Object input) {
-        this(UUID.randomUUID(), operation, input, null, List.of(), null);
+    /** Creates a fresh Run with a new UUID and optional caller identifier. */
+    Run(Operation<?, ?> operation, Object input, String callerId) {
+        this(UUID.randomUUID(), callerId, operation, input, null, List.of(), null);
     }
 
     /** Creates a Run (used directly for fresh runs and for startup recovery under an existing UUID). */
     Run(
-        UUID id, Operation<?, ?> operation, Object input,
+        UUID id, String callerId, Operation<?, ?> operation, Object input,
         Instant startedAt, List<?> intermediateOutputs, Checkpoint checkpoint
     ) {
         this.id = id;
+        this.callerId = callerId;
         this.operation = operation;
         this.input = input;
         this.startedAt = startedAt;
@@ -113,6 +117,11 @@ public class Run {
         return id;
     }
 
+    /** Who initiated this Run (frontend label or calling Run's UUID), or {@code null} if unspecified. */
+    public String getCallerId() {
+        return callerId;
+    }
+
     public Operation<?, ?> getOperation() {
         return operation;
     }
@@ -121,8 +130,10 @@ public class Run {
         return input;
     }
 
-    public Object getOutput() {
-        return output;
+    /** Returns the final output directly from memory, inferring {@code O} from the call site. */
+    @SuppressWarnings("unchecked")
+    public <O> O getOutput() {
+        return (O) output;
     }
 
     /** Returns a snapshot of intermediate outputs published so far in memory. */
@@ -136,12 +147,18 @@ public class Run {
         return thread;
     }
 
+    Checkpoint getCheckpoint() {
+        return checkpoint;
+    }
+
     /**
      * Blocks the calling thread until this Run finishes, rethrows any failure, and returns
-     * the final output directly from memory (zero SQLite, zero JSON, zero reflection).
+     * the final output directly from memory (zero SQLite, zero JSON, zero reflection),
+     * inferring {@code O} from the call site.
      */
     // TODO: Consider bounded waiting (timeout / cancellation) if real Operations or Routines need it.
-    public Object await() {
+    @SuppressWarnings("unchecked")
+    public <O> O await() {
         try {
             thread.join();
         } catch (InterruptedException interrupted) {
@@ -157,7 +174,7 @@ public class Run {
             }
             throw new RuntimeException(exception);
         }
-        return output;
+        return (O) output;
     }
 
     public Instant getStartedAt() {
