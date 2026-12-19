@@ -14,7 +14,7 @@ public class Run {
     private final List<Object> intermediateOutputs = new ArrayList<>();
     private volatile Object output;
 
-    Thread thread;
+    volatile Thread thread;
 
     record Checkpoint(int position, Object[] values) {}
 

@@ -149,19 +149,6 @@ public class Core {
             }
         }
 
-        // Subclass of a custom generic base: inspect the concrete execute signature.
-        for (var method : type.getMethods()) {
-            if (!method.isBridge() && !method.isSynthetic()
-                && method.getName().equals("execute")
-                && (method.getParameterCount() == 2 || method.getParameterCount() == 5)) {
-                Type[] params = method.getGenericParameterTypes();
-                Type ret = method.getGenericReturnType();
-                if (params[0] instanceof Class<?> in && ret instanceof Class<?> out) {
-                    return new OperationInfo(type, in, out);
-                }
-            }
-        }
-
         throw new IllegalStateException(
             "Operation input and output types must be concrete classes: " + type.getName()
         );
