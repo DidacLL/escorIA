@@ -204,6 +204,15 @@ public class RoutineCompiler {
 
     private record GeneratedRoutine(String source, List<BodySpan> spans) {}
 
+    private static final class AnalysisFailure extends RuntimeException {
+        private final List<String> diagnostics;
+
+        private AnalysisFailure(List<String> diagnostics) {
+            super(String.join("\n", diagnostics));
+            this.diagnostics = diagnostics;
+        }
+    }
+
     private static String diagnosticText(
         Diagnostic<? extends JavaFileObject> diagnostic,
         GeneratedRoutine generated,
@@ -211,11 +220,15 @@ public class RoutineCompiler {
     ) {
         String original = diagnostic.toString();
         long offset = diagnostic.getPosition();
+        if (offset < 0) {
+            return original;
+        }
         for (var span : generated.spans()) {
-            if (offset < span.generatedStart() || offset >= span.generatedEnd()) {
+            if (offset < span.generatedStart() || offset > span.generatedEnd()) {
                 continue;
             }
-            int position = span.bodyStart() + (int) (offset - span.generatedStart());
+            int position = Math.max(0, Math.min(body.length(),
+                span.bodyStart() + (int) (offset - span.generatedStart())));
             int line = 1;
             int column = 1;
             for (int i = 0; i < position; i++) {
@@ -248,11 +261,16 @@ public class RoutineCompiler {
         Class<?> family, List<String> imports, String body
     ) {
         // Temporary dummy checkpoint(...) method lets javac attribute the author's code unchanged.
+        String methodSource = executionMethod(inputType, outputType, body);
         String source = generateClass(
             className, inputType, outputType, family, imports, false,
-            executionMethod(inputType, outputType, body)
-                + "\nprivate void checkpoint(Object... values) {}"
+            methodSource + "\nprivate void checkpoint(Object... values) {}"
         );
+        int pass1BodyStart = locateBodyStart(source, methodSource, body);
+        var pass1Generated = new GeneratedRoutine(source,
+            pass1BodyStart < 0 || body.isEmpty()
+                ? List.of()
+                : List.of(new BodySpan(pass1BodyStart, pass1BodyStart + body.length(), 0)));
 
         var compiler = ToolProvider.getSystemJavaCompiler();
         var diagnostics = new DiagnosticCollector<JavaFileObject>();
@@ -271,7 +289,7 @@ public class RoutineCompiler {
             );
 
             var unit = task.parse().iterator().next();
-            requireValidSource(diagnostics);
+            requireValidSource(diagnostics, pass1Generated, body);
             var declaration = (ClassTree) unit.getTypeDecls().getFirst();
             var method = declaration.getMembers().stream()
                 .filter(MethodTree.class::isInstance)
@@ -280,7 +298,7 @@ public class RoutineCompiler {
                 .findFirst().orElseThrow();
 
             task.analyze();
-            requireValidSource(diagnostics);
+            requireValidSource(diagnostics, pass1Generated, body);
 
             var trees = Trees.instance(task);
             var positions = trees.getSourcePositions();
@@ -349,12 +367,32 @@ public class RoutineCompiler {
         }
     }
 
-    private void requireValidSource(DiagnosticCollector<JavaFileObject> diagnostics) {
+    private void requireValidSource(
+        DiagnosticCollector<JavaFileObject> diagnostics,
+        GeneratedRoutine generated,
+        String body
+    ) {
         if (diagnostics.getDiagnostics().stream()
             .anyMatch(d -> d.getKind() == Diagnostic.Kind.ERROR)) {
-            throw new IllegalArgumentException(String.join("\n",
-                diagnostics.getDiagnostics().stream().map(Object::toString).toList()));
+            throw new AnalysisFailure(
+                diagnostics.getDiagnostics().stream()
+                    .map(d -> diagnosticText(d, generated, body))
+                    .toList()
+            );
         }
+    }
+
+    private static int locateBodyStart(String full, String method, String body) {
+        if (body.isEmpty()) {
+            return -1;
+        }
+        int methodStart = full.indexOf(method);
+        int executeStart = method.indexOf(" execute(");
+        if (methodStart < 0 || executeStart < 0) {
+            return -1;
+        }
+        int relative = method.indexOf(body, executeStart);
+        return relative < 0 ? -1 : methodStart + relative;
     }
 
     /**
@@ -485,12 +523,10 @@ public class RoutineCompiler {
         String full = generateClass(
             source.className(), input, output, family, source.imports(), false, method
         );
-        int methodStart = full.indexOf(method);
-        int relative = method.indexOf(source.body(), method.indexOf(" execute("));
-        if (source.body().isEmpty() || methodStart < 0 || relative < 0) {
+        int start = locateBodyStart(full, method, source.body());
+        if (start < 0) {
             return new GeneratedRoutine(full, List.of());
         }
-        int start = methodStart + relative;
         return new GeneratedRoutine(full,
             List.of(new BodySpan(start, start + source.body().length(), 0)));
     }
@@ -518,6 +554,8 @@ public class RoutineCompiler {
                     source.inputType(), source.outputType(), null);
             }
             unit = sourceUnit(source.className(), generated.source());
+        } catch (AnalysisFailure failure) {
+            return new CompilationResult(false, failure.diagnostics);
         } catch (IllegalArgumentException failure) {
             return new CompilationResult(false, List.of(failure.toString()));
         }
