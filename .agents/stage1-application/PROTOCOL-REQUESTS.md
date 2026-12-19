@@ -15,26 +15,44 @@ design and actual implementation.
 
 ## Pending
 
-### PRQ-001 — Operation input structure
-
-Requested by: Dashboard
-
-Need:
-Construct input controls corresponding to an Operation's
-actual Java input type.
-
-Current contract:
-OperationDTO exposes canonical input and output type names.
-
-Open question:
-How should the Dashboard obtain the structure of input
-types, particularly Java records, through the protocol?
-
-Resolution: Pending discussion.
-
 ## Accepted
 
 ## Implemented
+
+### PRQ-001 — Operation input and output structure
+
+Requested by: Dashboard
+
+Summary:
+Replaced `String inputType` / `String outputType` on `OperationDTO` with recursive reflection-derived `TypeDTO` values (no new protocol endpoint or schema language):
+
+```java
+public record FieldDTO(
+    String name,
+    TypeDTO type
+) {}
+
+public record TypeDTO(
+    String name,
+    TypeDTO elementType,
+    List<FieldDTO> fields,
+    List<String> enumValues
+) {}
+
+public record OperationDTO(
+    String className,
+    TypeDTO inputType,
+    TypeDTO outputType,
+    List<String> families
+) {}
+```
+
+Interpretation rules:
+- `fields != null`: Java `record` (components in declaration order); submit as a JSON object (`Map<String, Object>`).
+- `elementType != null`: Java array (`String[]`, `Item[]`) or `Collection` field inside a record (`List<Item>`); submit as a JSON array (`List<Object>`).
+- `enumValues != null`: Java `enum` constant names (`Enum.name()`); submit as a JSON string.
+- All three `null`: scalar/leaf type identified by `name` (e.g. `java.lang.String`, `int`, `boolean`, `java.lang.Void`, `java.nio.file.Path`).
+- Cyclic records terminate as leaves via active-path cycle detection in `CoreEndpoints`. `FamilyDTO` keeps `String` type names for Routine source editing.
 
 ### PRQ-002 — Memory-first session Run inspection
 
