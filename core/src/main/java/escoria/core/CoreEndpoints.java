@@ -87,8 +87,6 @@ public class CoreEndpoints {
                     yield core.getRoutineCompiler().compile(source);
                 }
 
-                // TODO: Add owner-question / answer endpoints when asynchronous owner interaction is implemented.
-
                 default -> throw new IllegalArgumentException(
                     "Unknown method: " + request.method()
                 );
