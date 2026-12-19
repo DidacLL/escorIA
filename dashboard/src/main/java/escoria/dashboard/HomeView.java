@@ -3,9 +3,6 @@ package escoria.dashboard;
 import escoria.protocol.CoreClient;
 import escoria.protocol.OperationDTO;
 
-import java.util.List;
-
-import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -20,8 +17,6 @@ import javafx.scene.layout.VBox;
  */
 public class HomeView extends BorderPane {
 
-    private final CoreClient client;
-
     private final ListView<OperationDTO> operations =
         new ListView<>();
 
@@ -31,8 +26,7 @@ public class HomeView extends BorderPane {
     private final Label families = new Label();
     private final Label status = new Label();
 
-    public HomeView(CoreClient client) {
-        this.client = client;
+    public HomeView() {
 
         operations.setCellFactory(view -> new ListCell<>() {
             @Override
@@ -93,20 +87,7 @@ public class HomeView extends BorderPane {
     }
 
     private void refresh() {
-        var task = new Task<List<OperationDTO>>() {
-            @Override
-            protected List<OperationDTO> call()
-                throws Exception {
-
-                client.connect();
-
-                try {
-                    return client.getOperations();
-                } finally {
-                    client.disconnect();
-                }
-            }
-        };
+        var task = CoreRequest.create(CoreClient::getOperations);
 
         setDisable(true);
         status.setText("Loading Operations...");

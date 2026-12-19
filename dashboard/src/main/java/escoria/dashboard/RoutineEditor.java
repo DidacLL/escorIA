@@ -1,13 +1,11 @@
 package escoria.dashboard;
 
 import java.util.Comparator;
-import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
 import escoria.protocol.CoreClient;
 import escoria.protocol.FamilyDTO;
 import escoria.protocol.RoutineSource;
-import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -26,8 +24,6 @@ import javafx.scene.layout.VBox;
 
 public class RoutineEditor extends BorderPane {
 
-    private final CoreClient client;
-
     private final ListView<RoutineSource> routines = new ListView<>();
 
     private final TextField className = new TextField();
@@ -38,8 +34,7 @@ public class RoutineEditor extends BorderPane {
     private final TextArea body = new TextArea();
     private final TextArea diagnostics = new TextArea();
 
-    public RoutineEditor(CoreClient client) {
-        this.client = client;
+    public RoutineEditor() {
 
         routines.setCellFactory(view -> new ListCell<>() {
             @Override
@@ -180,10 +175,10 @@ public class RoutineEditor extends BorderPane {
     }
 
     private void refresh() {
-        request(client::getFamilies, available -> {
+        request(CoreClient::getFamilies, available -> {
             family.getItems().setAll(available);
 
-            request(client::getRoutines, sources -> {
+            request(CoreClient::getRoutines, sources -> {
                 routines.getSelectionModel().clearSelection();
                 routines.getItems().setAll(sources);
             });
@@ -197,7 +192,7 @@ public class RoutineEditor extends BorderPane {
             return;
         }
 
-        request(() -> {
+        request(client -> {
             client.saveRoutine(source);
             return source;
         }, saved -> {
@@ -213,7 +208,7 @@ public class RoutineEditor extends BorderPane {
             return;
         }
 
-        request(() -> client.compileRoutine(source), result -> {
+        request(client -> client.compileRoutine(source), result -> {
             // The Core saves the source before attempting compilation.
             showSaved(source);
             String messages = String.join("\n\n", result.diagnostics());
@@ -232,21 +227,14 @@ public class RoutineEditor extends BorderPane {
         routines.getSelectionModel().select(source);
     }
 
-    private <T> void request(Callable<T> action, Consumer<T> onSuccess) {
-        var task = new Task<T>() {
-            @Override
-            protected T call() throws Exception {
-                client.connect();
+    private <T> void request(
+        CoreRequest.Request<T> action,
+        Consumer<T> onSuccess
+    ) {
+        var task = CoreRequest.create(action);
 
-                try {
-                    return action.call();
-                } finally {
-                    client.disconnect();
-                }
-            }
-        };
-
-        // One editor action at a time; JavaFX event handlers own all UI state.
+        // One editor action at a time; JavaFX event
+        // handlers own all UI state.
         setDisable(true);
         task.setOnSucceeded(event -> {
             setDisable(false);
