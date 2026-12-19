@@ -32,7 +32,7 @@ public class Run {
     // Set by RunExecutor.start() before publishing the Run to runs or starting it.
     volatile Thread thread;
 
-    /** Entry index and ordered retained values saved by a {@link ResumableOperation}. */
+    /** Entry index and ordered retained values saved by a {@link ResumableRoutine}. */
     record Checkpoint(int position, Object[] values) {}
 
     private volatile Checkpoint checkpoint;
@@ -90,7 +90,7 @@ public class Run {
 
         try {
             I typedInput = (I) input;
-            if (operation instanceof ResumableOperation<I, O> resumable) {
+            if (operation instanceof ResumableRoutine<I, O> resumable) {
                 var entry = checkpoint;
 
                 output = resumable.execute(

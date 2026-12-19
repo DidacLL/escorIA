@@ -169,7 +169,7 @@ public class Core {
 
     /**
      * Extracts the concrete {@code (I, O)} classes of an Operation by walking its superclass chain
-     * until {@code Operation<I, O>} or {@code ResumableOperation<I, O>}.
+     * until {@code Operation<I, O>}, {@code Routine<I, O>} or {@code ResumableRoutine<I, O>}.
      *
      * <p>Rejects parameterized top-level types (e.g. {@code List<String>}); Operations use simple
      * types, arrays, {@code Void}, or plain {@code record}s so discovery, JSON conversion and
@@ -178,7 +178,9 @@ public class Core {
     private static OperationInfo resolveOperation(Class<? extends Operation<?, ?>> type) {
         for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
             if (current.getGenericSuperclass() instanceof ParameterizedType pt
-                && (pt.getRawType() == Operation.class || pt.getRawType() == ResumableOperation.class)) {
+                && (pt.getRawType() == Operation.class
+                    || pt.getRawType() == Routine.class
+                    || pt.getRawType() == ResumableRoutine.class)) {
                 Type[] args = pt.getActualTypeArguments();
                 if (args[0] instanceof Class<?> in && args[1] instanceof Class<?> out) {
                     return new OperationInfo(type, in, out);

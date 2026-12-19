@@ -8,7 +8,7 @@ An Operation is implemented by extending `Operation<I, O>` and defining `execute
 
 An Operation can produce intermediate outputs during execution; its final output is the value returned by `execute`. The Operation can also perform actions and read or modify information independently of its outputs. Files such as images, audio and documents can remain in their normal locations and be accessed through paths.
 
-A Routine is an Operation composed of other Operations, including Routines. Composition uses ordinary Java references, method calls, variables and control structures. A Routine runs its constituent Operations through the Core.
+A Routine extends `Routine<I, O>` (itself a subclass of `Operation<I, O>`) and is simply an Operation composed of other Operations, including other Routines. A Routine can be shipped directly in Java or generated and compiled from owner-authored source. Composition uses ordinary Java references, method calls, variables and control structures, invoking constituent Operations through `Core`.
 
 Operation families are Java interfaces. Different Operation classes implementing the same family interface are alternative implementations of the functionality through different techniques. Implementations share the types and functional meaning of the family contract.
 
@@ -25,17 +25,26 @@ classDiagram
         <<interface>>
     }
 
+    class Routine {
+        <<abstract>>
+    }
+
+    class ResumableRoutine {
+        <<abstract>>
+    }
+
     Operation <|-- ImplementationA
     Operation <|-- ImplementationB
     Family <|.. ImplementationA
     Family <|.. ImplementationB
 
     Operation <|-- Routine
+    Routine <|-- ResumableRoutine
     Routine ..> Core : runs constituent Operations
     Core ..> Operation : executes
 ```
 
-The implementation classes, family and Routine in the diagram illustrate the structural relationships. The Routine class in the diagram is an example of a class extending Operation; no additional Routine superclass is implied.
+`Operation<I, O>` holds `Core` so any Operation can access Core facilities (such as application data). `Routine<I, O>` extends `Operation<I, O>` for composed Operations (shipped or user-authored). `ResumableRoutine<I, O>` extends `Routine<I, O>` for Routines that opt into checkpoint continuation. Any Operation or Routine may optionally implement a `Family` interface.
 
 ### Implementation selection
 
@@ -148,11 +157,11 @@ Starting Operations and unrelated execution proceed independently of recording. 
 
 ### Continuation across sessions
 
-Operations, including Routines, can support continuation through explicit checkpoints in their execution code. A checkpoint call identifies a point and passes the variables to retain. The Run retains the checkpoint position and values supplied by the executing Operation or Routine.
+Routines can opt into continuation across Core restarts by extending `ResumableRoutine<I, O>` and placing explicit checkpoints in their execution code. Atomic `Operation`s and ordinary `Routine`s do not use checkpoints. A checkpoint call identifies a point and passes the variables to retain. The Run retains the checkpoint position and values supplied by the executing `ResumableRoutine`.
 
-The generated execution code starts at the beginning for a new execution or enters at the saved checkpoint with the explicitly retained values. Earlier statements are not executed again and earlier local variables not supplied at the checkpoint are not restored. The owner writes the execution body in ordinary Java; escorIA supplies the generated entry dispatch when generating the Routine class.
+The generated execution code starts at the beginning for a new execution or enters at the saved checkpoint with the explicitly retained values. Earlier statements are not executed again and earlier local variables not supplied at the checkpoint are not restored. The owner writes the execution body in ordinary Java; escorIA supplies the generated entry dispatch when generating a resumable Routine class.
 
-At startup the Core checks the database for interrupted Runs with a recorded checkpoint and wakes those supporting continuation under their original IDs. Interrupted Runs without a checkpoint are not restarted. The executing functionality handles its continuation. A checkpoint can retain an earlier Run ID when the code needs its outputs.
+At startup the Core checks the database for interrupted Runs with a recorded checkpoint and wakes those whose Routine supports continuation (`ResumableRoutine`) under their original IDs. Interrupted Runs without a checkpoint are not restarted. The executing Routine handles its continuation. A checkpoint can retain an earlier Run ID when the code needs its outputs.
 
 ### Owner interaction
 

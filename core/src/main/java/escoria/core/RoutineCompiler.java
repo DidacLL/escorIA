@@ -35,8 +35,8 @@ import escoria.protocol.RoutineSource;
  * Generates and compiles owner-authored Java Routines into ordinary {@code .class} files.
  *
  * <p>The owner writes only the raw body of {@code execute} (plus form fields in
- * {@link RoutineSource}). This compiler wraps it in an {@link Operation} or
- * {@link ResumableOperation} subclass with the explicit {@code imports} chosen by the author,
+ * {@link RoutineSource}). This compiler wraps it in a {@link Routine} or
+ * {@link ResumableRoutine} subclass with the explicit {@code imports} chosen by the author,
  * compiles it in memory using the JDK compiler, and writes the resulting {@code .class} file to
  * the writable {@code classes/} directory so it is discovered on the next Core start.
  */
@@ -132,14 +132,13 @@ public class RoutineCompiler {
             ? ""
             : " implements " + family.getCanonicalName();
 
-        String superclass = resumable ? "ResumableOperation" : "Operation";
+        String superclass = resumable ? "ResumableRoutine" : "Routine";
 
         return """
             %s
 
             import escoria.core.Core;
-            import escoria.core.Operation;
-            import escoria.core.ResumableOperation;
+            import escoria.core.%s;
             import escoria.core.Run;
             import java.util.function.Consumer;
             %s
@@ -150,18 +149,11 @@ public class RoutineCompiler {
                     super(core);
                 }
 
-                private <A, B> Run run(Class<? extends Operation<A, B>> type, A input) {
-                    return core.run(type, input);
-                }
-
-                private <A, B> Run run(Operation<A, B> operation, A input) {
-                    return core.run(operation, input);
-                }
-
                 %s
             }
             """.formatted(
                 packageDeclaration,
+                superclass,
                 generateImports(imports),
                 name,
                 superclass,
@@ -324,7 +316,7 @@ public class RoutineCompiler {
     }
 
     /**
-     * Emits a fall-through {@code switch (__escoriaPosition)} inside {@link ResumableOperation}.
+     * Emits a fall-through {@code switch (__escoriaPosition)} inside {@link ResumableRoutine}.
      * Normal execution runs straight through in memory (passing Java references in {@code Object[]}
      * to the async recorder); recovery enters directly at the saved case with restored values.
      */

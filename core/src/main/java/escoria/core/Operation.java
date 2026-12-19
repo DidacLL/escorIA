@@ -3,7 +3,12 @@ package escoria.core;
 import java.util.function.Consumer;
 
 /**
- * Base class for every executable unit of functionality in escorIA (including compiled Routines).
+ * Base class for every executable unit of functionality in escorIA.
+ *
+ * <p>Atomic Operations extend {@code Operation<I, O>} directly; composed Operations extend
+ * {@link Routine} (or {@link ResumableRoutine} when opting into checkpoint continuation).
+ * Every Operation receives {@link Core} so it can access Core facilities such as
+ * {@link Core#getDatabase()}.
  *
  * <p>An Operation holds only its computation and any computational resources it keeps loaded
  * (such as a model or index). Per-execution data (input, outputs, timestamps, thread) belongs

@@ -118,7 +118,7 @@ class RunExecutor {
     }
 
     /**
-     * Reconstructs and restarts an interrupted {@link ResumableOperation} under its original UUID
+     * Reconstructs and restarts an interrupted {@link ResumableRoutine} under its original UUID
      * and caller identity. Only invoked at Core startup for rows that have a recorded checkpoint.
      */
     void resume(RunDTO saved) {
@@ -129,9 +129,9 @@ class RunExecutor {
             );
         }
 
-        if (!ResumableOperation.class.isAssignableFrom(info.type())) {
+        if (!ResumableRoutine.class.isAssignableFrom(info.type())) {
             throw new IllegalStateException(
-                "Operation does not support continuation: " + saved.operationClass()
+                "Routine does not support continuation: " + saved.operationClass()
             );
         }
 
