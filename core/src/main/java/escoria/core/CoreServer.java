@@ -5,7 +5,7 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -30,8 +30,8 @@ public class CoreServer {
     private ServerSocket socket;
     private Thread listener;
 
-    private final Set<Socket> clients =
-        ConcurrentHashMap.newKeySet();
+    private final Map<Socket, Thread> clients =
+        new ConcurrentHashMap<>();
 
     public CoreServer(Core core) {
         this.endpoints = new CoreEndpoints(core);
@@ -49,17 +49,37 @@ public class CoreServer {
         listener.start();
     }
 
-    /** Closes the server socket, waits for the accept loop to exit, and closes active clients. */
+    /** Stops accepting connections, closes clients and awaits their request handlers. */
     public void stop() {
         close(socket);
 
-        try {
-            listener.join();
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
+        boolean interrupted = false;
+
+        while (true) {
+            try {
+                listener.join();
+                break;
+            } catch (InterruptedException exception) {
+                interrupted = true;
+            }
         }
 
-        clients.forEach(this::close);
+        clients.keySet().forEach(this::close);
+
+        for (Thread worker : clients.values()) {
+            while (true) {
+                try {
+                    worker.join();
+                    break;
+                } catch (InterruptedException exception) {
+                    interrupted = true;
+                }
+            }
+        }
+
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private void acceptConnections() {
@@ -67,13 +87,14 @@ public class CoreServer {
             try {
                 var client = socket.accept();
 
-                clients.add(client);
-
                 // Platform threads rather than virtual threads: Windows Java 25 tests in RESEARCH.md
                 // observed virtual-thread socket workers stalling on large (16 MB) payloads.
-                new Thread(
+                var worker = new Thread(
                     () -> handleConnection(client)
-                ).start();
+                );
+
+                clients.put(client, worker);
+                worker.start();
 
             } catch (IOException exception) {
                 if (!socket.isClosed()) {

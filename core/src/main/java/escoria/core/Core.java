@@ -96,9 +96,10 @@ public class Core {
         server.start();
     }
 
-    /** Stops accepting new TCP connections and drains pending async database writes. */
+    /** Stops frontend requests, awaits active computation and drains pending database writes. */
     public void stop() {
         server.stop();
+        executor.awaitCompletion();
         database.close();
     }
 

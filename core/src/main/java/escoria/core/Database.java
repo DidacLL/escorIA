@@ -11,6 +11,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -138,7 +139,21 @@ public class Database {
 
     /** Stops accepting new writes and drains queued recording tasks before returning. */
     public void close() {
-        writer.close();
+        boolean interrupted = Thread.interrupted();
+
+        writer.shutdown();
+
+        while (!writer.isTerminated()) {
+            try {
+                writer.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS);
+            } catch (InterruptedException exception) {
+                interrupted = true;
+            }
+        }
+
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     // --- Asynchronous recording (JSON encoding + SQLite writes run on the writer thread) ---
@@ -318,10 +333,6 @@ public class Database {
         try {
             recording = CompletableFuture.runAsync(task, writer);
         } catch (RejectedExecutionException exception) {
-            if (writer.isShutdown()) {
-                return CompletableFuture.failedFuture(exception);
-            }
-
             recording = CompletableFuture.failedFuture(exception);
         }
 

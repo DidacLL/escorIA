@@ -40,6 +40,28 @@ class RunExecutor {
         return start(new Run(constructOperation(type), input));
     }
 
+    /** Waits for active Runs, including Runs started by ongoing computation. */
+    void awaitCompletion() {
+        boolean interrupted = false;
+
+        while (!activeRuns.isEmpty()) {
+            for (Run run : activeRuns.values()) {
+                while (true) {
+                    try {
+                        run.getThread().join();
+                        break;
+                    } catch (InterruptedException exception) {
+                        interrupted = true;
+                    }
+                }
+            }
+        }
+
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private Run start(Run run) {
         UUID id = run.getId();
 
