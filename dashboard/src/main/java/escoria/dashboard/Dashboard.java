@@ -16,7 +16,7 @@ public class Dashboard extends Application {
     @Override
     public void start(Stage stage) {
         var navigation = new TabPane(
-            new Tab("Home", new HomeView()),
+            new Tab("Home", new HomeView(new CoreClient())),
             new Tab("Activity", new ActivityView()),
             new Tab("Configuration",
                 new ConfigurationView(new CoreClient())),
