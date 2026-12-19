@@ -22,7 +22,7 @@ Fix workers run through GitHub. Read the current branch and repository instructi
 
 ## Implementation assignments
 
-Select the first Pending numbered task with any stated dependencies present on the branch. Task 01 has already been published. The next fix worker starts at Task 02. For each task, inspect how the current code produces the reported behaviour, implement the outcome, inspect the diff, and record the commit and any check results available on GitHub in the tracker. Use **Implementation published** when the commit is on the branch. A Windows result is unnecessary for this status. If the code is already present, identify its commit, update the row if needed, and proceed to the first genuinely pending assignment.
+Select the first Pending numbered task with any stated dependencies present on the branch. For each task, inspect how the current code produces the reported behaviour, implement the outcome, inspect the diff, and record the commit and any check results available on GitHub in the tracker. Use **Implementation published** when the commit is on the branch. A Windows result is unnecessary for this status. If the code is already present, identify its commit, update the row if needed, and proceed to the first genuinely pending assignment.
 
 ### 01 · Preserve unsaved Routine edits
 
@@ -127,4 +127,4 @@ Candidate editor controls are [RichTextFX CodeArea](https://github.com/FXMisc/Ri
 
 ## Worker launch prompt
 
-> Use GitHub to open DidacLL/escorIA PR #118 and this queue on its current head. Read AGENTS.md, workflows/WORKER.md and the relevant code. Implement exactly the earliest Pending numbered task. Task 01 is already published, so start with 02 unless another worker has published it. Use GitHub to inspect the code, make the bounded change and review the diff. Publish on the Part 1 branch and record the commit and available GitHub check results in the tracker. The Windows scenarios are for the later evaluator. Finish with the revision and any concrete blocker, then stop. F1 and H1 are separate assignments.
+> Open DidacLL/escorIA PR #118 in GitHub and read the tracker on its current head. Start at the first numbered row marked **Pending** whose prerequisites are available. Skip every row marked **Implementation published** or **Ready for review**. If the branch already contains a fix whose row is still Pending, record its existing commit and move to the next eligible row. Implement exactly one outstanding fix. Read AGENTS.md, workflows/WORKER.md and the relevant code, and inspect your diff. Publish on the Part 1 branch and record the commit and available GitHub checks in your row. Windows acceptance belongs to the later evaluator. Finish with the revision and any concrete blocker, then stop. F1 and H1 are separate assignments.
