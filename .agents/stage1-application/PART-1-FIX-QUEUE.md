@@ -10,7 +10,7 @@ Fix workers run through GitHub. Read the current branch and repository instructi
 |---|---|---|---|
 | 01 | Preserve unsaved Routine edits | Implementation published | [9627e05](https://github.com/DidacLL/escorIA/commit/9627e053d4f46aeddcb4cf06bea494472543b893) adds dirty tracking and Save, Discard and Cancel for navigation and close. Included in the later Windows review. |
 | 02 | Keep the Dashboard usable with pending notifications | Implementation published | Published in this commit: bounded scrollable queue; originating Run labels; disconnected/send-failure feedback and reconnection refresh. GitHub checks: none available at publication. Windows acceptance deferred to integrated review. |
-| 03 | Finish Core shutdown before relaunch | Pending | |
+| 03 | Finish Core shutdown before relaunch | Implementation published | [f89c495](https://github.com/DidacLL/escorIA/commit/f89c4950eb248e4d4d1b59838b2947731a30d739) returns Core PID before shutdown and waits for process exit before enabling Start or relaunching. GitHub checks: none available at publication. Windows acceptance deferred to integrated review. |
 | 04 | Use short names in Dashboard presentation | Pending | |
 | 05 | Show callable contracts in the Routine editor | Pending | |
 | 06 | Put compiler diagnostics on the author’s source lines | Pending | |
