@@ -30,11 +30,23 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 
+/**
+ * SQLite persistence layer for escorIA application data (Runs, intermediate outputs, Routine
+ * sources, and future persisted data alongside ordinary owner files).
+ *
+ * <p>Uses SQLite in WAL mode with Jdbi Core and a single background writer thread: all JSON
+ * encoding and SQL writes run asynchronously in submission order so recording never delays
+ * Operation execution. Reads run directly on caller threads using Jdbi handles.
+ *
+ * <p>{@code Database} has no dependency on {@link Core} or class discovery; historical output
+ * reads take the concrete {@code Class<O>} explicitly from the caller.
+ */
 public class Database {
 
     private static final Logger logger =
         Logger.getLogger(Database.class.getName());
 
+    // Aggregates ordered intermediate outputs into a JSON array column so Jdbi maps RunDTO in one query.
     private static final String RUN_SELECT = """
         SELECT runs.*,
             (SELECT json_group_array(json(value) ORDER BY position)
@@ -45,10 +57,15 @@ public class Database {
 
     private final Path path;
 
+    /** Standard mapper for concrete Operation inputs, outputs and RunDTO JSON columns. */
     private final ObjectMapper mapper =
         JsonMapper.builder().build();
 
-    // Only the owner's stored checkpoint values need polymorphic typing.
+    /**
+     * Separate mapper with default polymorphic typing used exclusively for heterogeneous
+     * {@code Object[]} checkpoint payloads (restored only during startup recovery).
+     */
+    // TODO: Verify checkpointMapper against actual retained types (primitives, UUID, arrays, records, lists).
     private final ObjectMapper checkpointMapper =
         JsonMapper.builder()
             .activateDefaultTyping(
@@ -66,6 +83,7 @@ public class Database {
         this.path = path;
     }
 
+    /** Opens SQLite (WAL + foreign keys), registers Jdbi mappers, initializes {@code schema.sql} and starts the writer. */
     public void open() throws IOException {
         Files.createDirectories(path.toAbsolutePath().getParent());
 
@@ -81,8 +99,7 @@ public class Database {
             ConstructorMapper.factory(RoutineSource.class)
         );
 
-        // SQLite stores UUIDs, timestamps and JSON values as text.
-        // Jdbi maps the record; Jackson decodes the JSON columns.
+        // SQLite stores UUIDs, Instants and JSON payloads as TEXT columns.
         jdbi.registerColumnMapper(UUID.class,
             (row, column, context) -> {
                 String value = row.getString(column);
@@ -119,11 +136,12 @@ public class Database {
         writer = Executors.newSingleThreadExecutor();
     }
 
+    /** Stops accepting new writes and drains queued recording tasks before returning. */
     public void close() {
         writer.close();
     }
 
-    // Both JSON encoding and SQL writes run on the writer thread, never on execution threads.
+    // --- Asynchronous recording (JSON encoding + SQLite writes run on the writer thread) ---
 
     CompletableFuture<Void> recordRun(Run run) {
         var id = run.getId();
@@ -204,6 +222,8 @@ public class Database {
         });
     }
 
+    // --- Startup recovery helpers ---
+
     Run.Checkpoint restoreCheckpoint(JsonNode checkpoint) {
         return checkpointMapper.treeToValue(checkpoint, Run.Checkpoint.class);
     }
@@ -215,6 +235,9 @@ public class Database {
         return mapper.treeToValue(value, type);
     }
 
+    // --- Editable Routine sources ---
+
+    /** Inserts or updates an editable Routine source in SQLite on the writer thread. */
     public CompletableFuture<Void> saveRoutine(RoutineSource source) {
         return submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
             INSERT INTO routines (
@@ -232,6 +255,7 @@ public class Database {
             .execute()));
     }
 
+    /** Returns the saved Routine source for {@code className}, or {@code null} if not found. */
     public RoutineSource getRoutine(String className) {
         return jdbi.withHandle(handle -> handle
             .createQuery("SELECT * FROM routines WHERE class_name = :name")
@@ -241,6 +265,7 @@ public class Database {
             .orElse(null));
     }
 
+    /** Returns all saved Routine sources ordered by class name. */
     public List<RoutineSource> getRoutines() {
         return jdbi.withHandle(handle -> handle
             .createQuery("SELECT * FROM routines ORDER BY class_name")
@@ -248,8 +273,13 @@ public class Database {
             .list());
     }
 
-    // Read recorded historical values by Run ID and concrete output class.
-    // Returns null if no recorded output is available yet.
+    // --- Historical Run output reads (for cross-session lookup by saved Run UUID) ---
+
+    /**
+     * Reads a recorded final output by Run UUID and concrete output class.
+     * Returns {@code null} if the Run does not exist or has no recorded output yet (so a resumed
+     * Routine can check whether a previously started sub-Operation already produced a result).
+     */
     public <O> O getOutput(UUID id, Class<O> type) {
         String json = jdbi.withHandle(handle -> handle.createQuery("""
             SELECT output FROM runs
@@ -267,6 +297,7 @@ public class Database {
         return mapper.readValue(json, type);
     }
 
+    /** Reads recorded intermediate outputs for a Run in publication order. */
     public <O> List<O> getIntermediateOutputs(UUID id, Class<O> type) {
         return jdbi.withHandle(handle -> handle.createQuery("""
             SELECT value FROM intermediate_outputs
@@ -280,6 +311,7 @@ public class Database {
             .toList();
     }
 
+    // TODO: Verify write-failure behaviour and shutdown cutoff against real concurrent Runs (see TECHDEBT.md).
     private CompletableFuture<Void> submit(Runnable task) {
         CompletableFuture<Void> recording;
 
@@ -300,6 +332,7 @@ public class Database {
         });
     }
 
+    /** Returns the recorded {@link RunDTO} for {@code id}, or {@code null} if not found. */
     public RunDTO getRun(UUID id) {
         return jdbi.withHandle(handle -> handle
             .createQuery(RUN_SELECT + " WHERE runs.id = :id")
@@ -309,6 +342,7 @@ public class Database {
             .orElse(null));
     }
 
+    /** Returns unfinished Runs that saved a checkpoint, used once at Core startup for recovery. */
     public List<RunDTO> getInterruptedRunsWithCheckpoint() {
         return jdbi.withHandle(handle -> handle
             .createQuery(RUN_SELECT + """
@@ -319,6 +353,7 @@ public class Database {
             .list());
     }
 
+    /** Returns all recorded Runs ordered newest first. */
     public List<RunDTO> getRuns() {
         return jdbi.withHandle(handle -> handle
             .createQuery(RUN_SELECT + """

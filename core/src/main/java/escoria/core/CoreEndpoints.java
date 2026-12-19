@@ -16,6 +16,13 @@ import escoria.protocol.RunRequest;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
+/**
+ * Process-boundary request dispatcher for {@link CoreServer}.
+ *
+ * <p>Adapts incoming JSON {@link Request}s to {@link Core}, {@link RunExecutor}, {@link Database}
+ * and {@link RoutineCompiler}, keeping transport and JSON concerns out of {@code Core}. All JSON
+ * conversion here runs on socket worker threads, never on Operation execution threads.
+ */
 public class CoreEndpoints {
 
     private final Core core;
@@ -27,6 +34,7 @@ public class CoreEndpoints {
         this.core = core;
     }
 
+    /** Dispatches one protocol request by method name and wraps either the result or error string. */
     public Response handle(Request request) {
         try {
             Object result = switch (request.method()) {
@@ -55,6 +63,7 @@ public class CoreEndpoints {
                     var source = mapper.treeToValue(
                         request.arguments(), RoutineSource.class
                     );
+                    // Wait for the async writer so subsequent reads see the saved source.
                     core.getDatabase().saveRoutine(source).join();
                     yield null;
                 }
@@ -63,9 +72,12 @@ public class CoreEndpoints {
                     var source = mapper.treeToValue(
                         request.arguments(), RoutineSource.class
                     );
+                    // Always save before compiling so failed edits stay preserved in SQLite.
                     core.getDatabase().saveRoutine(source).join();
                     yield core.getRoutineCompiler().compile(source);
                 }
+
+                // TODO: Add owner-question / answer endpoints when asynchronous owner interaction is implemented.
 
                 default -> throw new IllegalArgumentException(
                     "Unknown method: " + request.method()
@@ -112,10 +124,12 @@ public class CoreEndpoints {
             .toList();
     }
 
+    /** Reads recorded Run state from SQLite; transparency uses persisted records and logs, no live-DTO layer. */
     private RunDTO getRun(UUID id) {
         return core.getDatabase().getRun(id);
     }
 
+    /** Returns recorded snapshots for Runs currently tracked as active in {@link RunExecutor}. */
     private List<RunDTO> getActiveRuns() {
         return core.getRunExecutor().getActiveRuns().stream()
             .map(Run::getId)
@@ -124,6 +138,7 @@ public class CoreEndpoints {
             .toList();
     }
 
+    /** Decodes JSON input into the discovered concrete {@code inputType} and starts the Operation. */
     private UUID run(RunRequest request) {
         var info = core.getOperations().get(request.operationClass());
         if (info == null) {

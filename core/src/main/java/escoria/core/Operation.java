@@ -2,13 +2,40 @@ package escoria.core;
 
 import java.util.function.Consumer;
 
+/**
+ * Base class for every executable unit of functionality in escorIA (including compiled Routines).
+ *
+ * <p>An Operation holds only its computation and any computational resources it keeps loaded
+ * (such as a model or index). Per-execution data (input, outputs, timestamps, thread) belongs
+ * to {@link Run}, never to the Operation instance.
+ *
+ * <p>Contract rules:
+ * <ul>
+ *   <li>{@code I} and {@code O} must be concrete Java classes (primitive wrappers, {@code String},
+ *       arrays, {@code Void}, or plain {@code record}s grouping simple values) — never top-level
+ *       parameterized types like {@code List<String>}.</li>
+ *   <li>Concrete subclasses intended for class-based invocation or recovery must provide a public
+ *       constructor accepting {@link Core}.</li>
+ * </ul>
+ *
+ * @param <I> concrete input class
+ * @param <O> concrete output class (used for both intermediate outputs and the final return value)
+ */
 public abstract class Operation<I, O> {
 
+    /** Resident Core instance, used to invoke constituent Operations or access application data. */
     protected final Core core;
 
     protected Operation(Core core) {
         this.core = core;
     }
 
+    /**
+     * Runs this Operation on {@code input}.
+     *
+     * @param input  ordinary Java input value (may be {@code null}, e.g. for {@code Void})
+     * @param output callback for publishing intermediate outputs during execution; ignore if unused
+     * @return the final output value
+     */
     public abstract O execute(I input, Consumer<O> output);
 }

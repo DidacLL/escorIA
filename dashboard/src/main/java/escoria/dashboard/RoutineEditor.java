@@ -23,6 +23,12 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
+/**
+ * JavaFX editor for creating, saving and compiling owner-authored Routines.
+ *
+ * <p>Must be constructed after {@link CoreClient#connect()} has succeeded. All network calls run
+ * off the JavaFX Application Thread via {@link #request(Callable, Consumer)}.
+ */
 public class RoutineEditor extends BorderPane {
 
     private final CoreClient client;
@@ -56,7 +62,9 @@ public class RoutineEditor extends BorderPane {
             }
         );
 
-        // Until family discovery is exposed by the Core, allow typing its name.
+        // TODO: Populate family items from client.getFamilies() and auto-fill/disable inputType & outputType when a family is chosen.
+        // TODO: Consider an optional simple record generator in this form for multi-field input/output contracts (see UXDEBT.md).
+        // TODO: Add quick links to available Operations, Family contracts and local static Javadoc.
         family.setEditable(true);
         diagnostics.setEditable(false);
         diagnostics.setPrefRowCount(6);
@@ -104,7 +112,6 @@ public class RoutineEditor extends BorderPane {
         setPadding(new Insets(8));
         setCenter(split);
 
-        // Dashboard constructs views after its CoreClient connects.
         refresh();
     }
 
@@ -162,7 +169,7 @@ public class RoutineEditor extends BorderPane {
         }
 
         request(() -> client.compileRoutine(source), result -> {
-            // The Core saves the source before attempting compilation.
+            // Core always saves the source before compiling, so update the list regardless of outcome.
             showSaved(source);
             String messages = String.join("\n\n", result.diagnostics());
             String status = result.successful()
@@ -180,6 +187,7 @@ public class RoutineEditor extends BorderPane {
         routines.getSelectionModel().select(source);
     }
 
+    /** Runs one CoreClient call on a daemon thread, disabling the editor until it completes. */
     private <T> void request(Callable<T> action, Consumer<T> onSuccess) {
         var task = new Task<T>() {
             @Override
@@ -188,7 +196,7 @@ public class RoutineEditor extends BorderPane {
             }
         };
 
-        // One editor action at a time; JavaFX event handlers own all UI state.
+        // Serialize editor actions so UI state is only mutated on the JavaFX thread.
         setDisable(true);
         task.setOnSucceeded(event -> {
             setDisable(false);

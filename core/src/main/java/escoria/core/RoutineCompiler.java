@@ -11,14 +11,14 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.Modifier;
+import javax.lang.model.element.VariableElement;
 import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
 import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
 import javax.tools.ToolProvider;
-import javax.lang.model.element.ElementKind;
-import javax.lang.model.element.Modifier;
-import javax.lang.model.element.VariableElement;
 
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ExpressionStatementTree;
@@ -32,6 +32,15 @@ import com.sun.source.util.Trees;
 import escoria.protocol.CompilationResult;
 import escoria.protocol.RoutineSource;
 
+/**
+ * Generates and compiles owner-authored Java Routines into ordinary {@code .class} files.
+ *
+ * <p>The owner writes only the raw body of {@code execute} (plus form fields in
+ * {@link RoutineSource}). This compiler wraps it in an {@link Operation} or
+ * {@link ResumableOperation} subclass with imports for all discovered Operations and families,
+ * compiles it in memory using the JDK compiler, and writes the resulting {@code .class} file to
+ * the writable {@code classes/} directory so it is discovered on the next Core start.
+ */
 public class RoutineCompiler {
 
     private final Core core;
@@ -42,6 +51,7 @@ public class RoutineCompiler {
         this.classes = classes;
     }
 
+    /** Generates the complete Java source for {@code source} (using family types when a family is set). */
     public String generate(RoutineSource source) {
         if (source.family() != null && !source.family().isBlank()) {
             var info = core.getFamilies().get(source.family());
@@ -71,6 +81,7 @@ public class RoutineCompiler {
         );
     }
 
+    /** Generates Java source for a Routine implementing a discovered {@link Family} interface. */
     public String generate(
         String className,
         Class<?> family,
@@ -174,6 +185,7 @@ public class RoutineCompiler {
             );
     }
 
+    /** Wildcard-imports every package containing discovered Operations or Families so Routine bodies stay short. */
     private String generateImports(String className) {
         int separator = className.lastIndexOf('.');
 
@@ -198,12 +210,21 @@ public class RoutineCompiler {
 
     private record Segment(String body, List<Variable> retained) {}
 
+    /**
+     * Pass 1 for resumable Routines: parses and type-attributes the raw body in memory with
+     * {@code javac}'s Trees API ({@code com.sun.source.*}) to split top-level {@code checkpoint(...)}
+     * statements into segments and resolve each retained variable's concrete Java type (including
+     * {@code var}-inferred locals).
+     *
+     * <p>By design, {@code checkpoint(...)} calls must be top-level statements in {@code execute}.
+     * Nothing is written to disk during this pass.
+     */
+    // TODO: Verify generated switch cases and retained-variable types against representative Routines (see TECHDEBT.md).
     private List<Segment> analyzeBody(
         String className, String inputType, String outputType,
         Class<?> family, String body
     ) {
-        // Attribute the original Java body in its real compilation context.
-        // This marker exists only in the analysis source, never in the class file.
+        // Temporary dummy checkpoint(...) method lets javac attribute the author's code unchanged.
         String source = generateClass(
             className, inputType, outputType, family, false,
             executionMethod(inputType, outputType, body)
@@ -306,6 +327,11 @@ public class RoutineCompiler {
         }
     }
 
+    /**
+     * Emits a fall-through {@code switch (__escoriaPosition)} inside {@link ResumableOperation}.
+     * Normal execution runs straight through in memory (passing Java references in {@code Object[]}
+     * to the async recorder); recovery enters directly at the saved case with restored values.
+     */
     private String generateResumable(
         String className,
         String inputType,
@@ -370,6 +396,7 @@ public class RoutineCompiler {
         );
     }
 
+    /** Reuses Core's own classpath (shipped JARs + compiled Routine classes directory). */
     private String classpath() {
         return System.getProperty("java.class.path");
     }
@@ -386,6 +413,10 @@ public class RoutineCompiler {
         };
     }
 
+    /**
+     * Generates and compiles {@code source} to {@code classes/}, serialized relative to other
+     * compile requests. Newly compiled Routines are picked up on the next Core startup.
+     */
     public synchronized CompilationResult compile(RoutineSource source)
         throws IOException {
 
@@ -419,8 +450,7 @@ public class RoutineCompiler {
                 List.of(unit)
             ).call();
 
-            // Diagnostics currently refer to the generated Java class.
-            // Map these positions to the original body during generator development.
+            // TODO: Map diagnostic line numbers from the generated class back to the author's body lines.
             return new CompilationResult(
                 successful,
                 diagnostics.getDiagnostics().stream()

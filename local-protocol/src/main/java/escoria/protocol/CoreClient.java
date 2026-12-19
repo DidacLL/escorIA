@@ -9,6 +9,12 @@ import java.util.UUID;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
+/**
+ * Loopback TCP client used by frontends (Dashboard, Companion, tools) to talk to the resident Core.
+ *
+ * <p>Requests are sequential over a single socket connection ({@link #request(Request)} is synchronized).
+ * Disconnecting a client never interrupts ongoing Runs in the Core.
+ */
 public class CoreClient {
 
     private final ObjectMapper mapper =
@@ -16,6 +22,7 @@ public class CoreClient {
 
     private Socket socket;
 
+    /** Opens a loopback TCP connection to the resident Core on {@link LocalProtocol#PORT}. */
     public void connect() throws IOException {
         socket = new Socket(
             InetAddress.getLoopbackAddress(),
@@ -23,6 +30,7 @@ public class CoreClient {
         );
     }
 
+    /** Closes the connection to the Core without affecting running Operations. */
     public void disconnect() throws IOException {
         if (socket != null) {
             socket.close();
@@ -30,6 +38,10 @@ public class CoreClient {
         }
     }
 
+    /**
+     * Sends one framed JSON request and blocks for its matching response.
+     * Throws {@link IllegalStateException} if the Core returned an error message.
+     */
     private synchronized Response request(
         Request request
     ) throws IOException {
@@ -51,6 +63,7 @@ public class CoreClient {
         return response;
     }
 
+    /** Returns all Operations discovered by the Core at startup. */
     public List<OperationDTO> getOperations() throws IOException {
         var response = request(new Request("getOperations", null));
 
@@ -61,6 +74,7 @@ public class CoreClient {
         );
     }
 
+    /** Returns all Family interfaces discovered by the Core at startup. */
     public List<FamilyDTO> getFamilies() throws IOException {
         var response = request(new Request("getFamilies", null));
 
@@ -71,6 +85,7 @@ public class CoreClient {
         );
     }
 
+    /** Returns recorded Run snapshots for Runs currently executing in the Core. */
     public List<RunDTO> getActiveRuns() throws IOException {
         var response = request(new Request("getActiveRuns", null));
 
@@ -79,6 +94,7 @@ public class CoreClient {
         );
     }
 
+    /** Returns all recorded Runs from SQLite, newest first. */
     public List<RunDTO> getRuns() throws IOException {
         var response = request(new Request("getRuns", null));
 
@@ -87,20 +103,24 @@ public class CoreClient {
         );
     }
 
+    /** Returns the recorded Run for the given UUID, or {@code null} if not found. */
     public RunDTO getRun(UUID id) throws IOException {
         var response = request(new Request("getRun", mapper.valueToTree(id)));
         return mapper.treeToValue(response.result(), RunDTO.class);
     }
 
+    /** Returns all saved editable Routine sources stored in SQLite. */
     public List<RoutineSource> getRoutines() throws IOException {
         var response = request(new Request("getRoutines", null));
         return List.of(mapper.treeToValue(response.result(), RoutineSource[].class));
     }
 
+    /** Saves an editable Routine source without compiling it. */
     public void saveRoutine(RoutineSource source) throws IOException {
         request(new Request("saveRoutine", mapper.valueToTree(source)));
     }
 
+    /** Saves the Routine source and compiles it in the Core, returning compiler diagnostics. */
     public CompilationResult compileRoutine(RoutineSource source) throws IOException {
         var response = request(
             new Request("compileRoutine", mapper.valueToTree(source))
@@ -108,6 +128,10 @@ public class CoreClient {
         return mapper.treeToValue(response.result(), CompilationResult.class);
     }
 
+    /**
+     * Starts an Operation by fully qualified class name with the given input value
+     * (converted to JSON at the process boundary) and returns the new Run's UUID immediately.
+     */
     public UUID run(
         String operationClass,
         Object input
@@ -130,4 +154,6 @@ public class CoreClient {
             UUID.class
         );
     }
+
+    // TODO: Add owner-question / answer endpoints once asynchronous owner interaction is designed.
 }
