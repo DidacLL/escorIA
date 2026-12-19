@@ -1,6 +1,16 @@
 package escoria.dashboard;
 
+import java.awt.Desktop;
+import java.io.IOException;
+import java.nio.file.Path;
+
+import escoria.protocol.ApplicationPaths;
+
+import javafx.geometry.Insets;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
 
 /**
  * Configuration destination: Routine editing,
@@ -9,13 +19,33 @@ import javafx.scene.layout.BorderPane;
 public class ConfigurationView extends BorderPane {
 
     private final RoutineEditor routineEditor;
+    private final Label status = new Label();
 
     public ConfigurationView() {
         routineEditor = new RoutineEditor();
-        setCenter(routineEditor);
 
-        // TODO: Add tabs/panels for editable configuration
-        // files (ApplicationPaths.CONFIGURATION)
-        // and retained information (ApplicationPaths.INFORMATION).
+        var configuration = new Button("Configuration files");
+        configuration.setOnAction(event ->
+            open(ApplicationPaths.CONFIGURATION));
+
+        var information = new Button("Retained information");
+        information.setOnAction(event ->
+            open(ApplicationPaths.INFORMATION));
+
+        var controls = new HBox(8, configuration, information);
+        controls.setPadding(new Insets(8));
+
+        setTop(controls);
+        setCenter(routineEditor);
+        setBottom(status);
+    }
+
+    private void open(Path directory) {
+        try {
+            Desktop.getDesktop().open(directory.toFile());
+            status.setText("");
+        } catch (IOException | UnsupportedOperationException failure) {
+            status.setText(failure.toString());
+        }
     }
 }
