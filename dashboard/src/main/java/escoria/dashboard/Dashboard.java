@@ -64,6 +64,12 @@ public class Dashboard extends Application {
 
         var notifications = new NotificationsBar();
 
+        stage.setOnCloseRequest(event -> {
+            if (!configuration.mayClose(stage::hide)) {
+                event.consume();
+            }
+        });
+
         stage.setOnHidden(event -> {
             home.setObserving(false);
             activity.setObserving(false);

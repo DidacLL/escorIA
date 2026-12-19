@@ -45,6 +45,10 @@ public class ConfigurationView extends BorderPane {
         routineEditor.ensureLoaded();
     }
 
+    public boolean mayClose(Runnable closeAfterResolution) {
+        return routineEditor.mayClose(closeAfterResolution);
+    }
+
     private void open(Path directory) {
         try {
             Files.createDirectories(directory);
