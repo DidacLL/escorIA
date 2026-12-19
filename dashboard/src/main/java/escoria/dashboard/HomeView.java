@@ -9,6 +9,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.TextArea;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 
@@ -25,6 +26,9 @@ public class HomeView extends BorderPane {
     private final Label outputType = new Label();
     private final Label families = new Label();
     private final Label status = new Label();
+    private final OperationInput input = new OperationInput();
+    private final Button run = new Button("Run");
+    private final TextArea result = new TextArea();
 
     public HomeView() {
 
@@ -53,11 +57,20 @@ public class HomeView extends BorderPane {
         discovery.setTop(refresh);
         discovery.setCenter(operations);
 
+        run.setDisable(true);
+        run.setOnAction(event -> execute());
+
+        result.setEditable(false);
+        result.setPrefRowCount(5);
+
         var details = new VBox(8,
             new Label("Operation"), className,
             new Label("Input type"), inputType,
             new Label("Output type"), outputType,
-            new Label("Families"), families
+            new Label("Families"), families,
+            new Label("Input"), input,
+            run,
+            new Label("Execution"), result
         );
 
         details.setPadding(new Insets(8));
@@ -84,6 +97,12 @@ public class HomeView extends BorderPane {
 
         families.setText(operation == null
             ? "" : String.join(", ", operation.families()));
+
+        input.show(operation == null
+            ? null : operation.inputType());
+
+        run.setDisable(!input.isSupported());
+        result.clear();
     }
 
     private void refresh() {
@@ -108,9 +127,51 @@ public class HomeView extends BorderPane {
         thread.start();
     }
 
-    // TODO: Construct input controls according to the
-    // selected Operation's actual input contract.
+    private void execute() {
+        var operation =
+            operations.getSelectionModel().getSelectedItem();
 
-    // TODO: Invoke the selected Operation and present
-    // its recorded Run output.
+        if (operation == null || !input.isSupported()) {
+            return;
+        }
+
+        Object value;
+
+        try {
+            value = input.getValue();
+        } catch (NumberFormatException failure) {
+            status.setText("Invalid numeric input.");
+            return;
+        }
+
+        var task = CoreRequest.create(client ->
+            client.run(operation.className(), value)
+        );
+
+        setDisable(true);
+        status.setText("Submitting Run...");
+
+        task.setOnSucceeded(event -> {
+            result.setText(
+                "Run: " + task.getValue()
+                + "\nSee Activity for execution results."
+            );
+
+            setDisable(false);
+            status.setText("");
+        });
+
+        task.setOnFailed(event -> {
+            setDisable(false);
+            status.setText(task.getException().toString());
+        });
+
+        var thread = new Thread(task, "Operation request");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    // TODO: Support structured inputs following PRQ-001.
+
+    // TODO: Present recorded outputs directly in Home.
 }
