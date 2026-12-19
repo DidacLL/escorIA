@@ -34,7 +34,11 @@ import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 
 /**
  * SQLite persistence layer for escorIA application data (Runs, intermediate outputs, Routine
- * sources, and future persisted data alongside ordinary owner files).
+ * sources, and additional concrete tables/methods added as real Operations require them).
+ *
+ * <p>Operations use ordinary Java file I/O under {@code ApplicationPaths.INFORMATION} and
+ * {@code ApplicationPaths.CONFIGURATION} for owner files, and call methods on this class for
+ * SQLite-backed application data rather than opening competing connections to {@code escoria.db}.
  *
  * <p>Uses SQLite in WAL mode with Jdbi Core and a single background writer thread: all JSON
  * encoding and SQL writes run asynchronously in submission order so recording never delays
@@ -67,7 +71,6 @@ public class Database {
      * Separate mapper with default polymorphic typing used exclusively for heterogeneous
      * {@code Object[]} checkpoint payloads (restored only during startup recovery).
      */
-    // TODO: Verify checkpointMapper against actual retained types (primitives, UUID, arrays, records, lists).
     private final ObjectMapper checkpointMapper =
         JsonMapper.builder()
             .activateDefaultTyping(
@@ -148,6 +151,9 @@ public class Database {
 
     /** Stops accepting new writes and drains queued recording tasks before returning. */
     public void close() {
+        if (writer == null) {
+            return;
+        }
         boolean interrupted = Thread.interrupted();
 
         writer.shutdown();
@@ -175,7 +181,7 @@ public class Database {
         var startedAt = run.getStartedAt();
 
         return submit(() -> {
-            String json = mapper.writeValueAsString(input);
+            String json = encodeOrNull(input, "input", id);
 
             jdbi.useHandle(handle -> handle.createUpdate("""
                 INSERT INTO runs (
@@ -218,7 +224,7 @@ public class Database {
         var exception = run.getException();
 
         return submit(() -> {
-            String json = exception == null ? mapper.writeValueAsString(output) : null;
+            String json = exception == null ? encodeOrNull(output, "output", id) : null;
             String failure = exception == null ? null : exception.toString();
 
             jdbi.useHandle(handle -> handle.createUpdate("""
@@ -233,6 +239,16 @@ public class Database {
                 .bind("id", id.toString())
                 .execute());
         });
+    }
+
+    /** Isolates JSON serialization failures so Run lifecycle rows (started_at/finished_at) are still recorded. */
+    private String encodeOrNull(Object value, String field, UUID id) {
+        try {
+            return mapper.writeValueAsString(value);
+        } catch (RuntimeException failure) {
+            logger.log(Level.WARNING, "Cannot serialize Run " + field + " for " + id, failure);
+            return null;
+        }
     }
 
     CompletableFuture<Void> saveCheckpoint(UUID id, Run.Checkpoint checkpoint) {

@@ -37,6 +37,7 @@ public class RunDetails extends ScrollPane {
         new ArrayList<>();
 
     private final TextArea exception = new TextArea();
+    private final TitledPane exceptionSection;
 
     private final VBox content;
 
@@ -57,13 +58,15 @@ public class RunDetails extends ScrollPane {
         exception.setWrapText(true);
         exception.setPrefRowCount(4);
 
+        exceptionSection = section("Exception", exception, false);
+
         content = new VBox(
             8,
             metadata,
             section("Input", input, true),
             section("Intermediate outputs", intermediate, true),
             section("Output", output, true),
-            section("Exception", exception, false),
+            exceptionSection,
             section("Checkpoint", checkpoint, false)
         );
 
@@ -137,6 +140,7 @@ public class RunDetails extends ScrollPane {
         if (!failure.equals(exception.getText())) {
             exception.setText(failure);
         }
+        exceptionSection.setExpanded(run.exception() != null);
     }
 
     private void showIntermediate(List<JsonNode> values) {
@@ -180,6 +184,7 @@ public class RunDetails extends ScrollPane {
         intermediate.getChildren().clear();
 
         exception.clear();
+        exceptionSection.setExpanded(false);
 
         showMessage("No Run selected.");
     }

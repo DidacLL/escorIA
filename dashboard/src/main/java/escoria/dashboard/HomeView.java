@@ -195,8 +195,12 @@ public class HomeView extends BorderPane {
         }
 
         try {
+            // Discard stdout/stderr so Core never blocks on unread Windows pipe buffers
+            // (Core writes its own logs to logs/core-*.log).
             new ProcessBuilder(launcher.toString())
                 .directory(ApplicationPaths.ROOT.toFile())
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
                 .start();
             coreStatus.setText("Core: Starting...");
             startCore.setDisable(true);

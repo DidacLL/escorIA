@@ -230,18 +230,19 @@ public class CoreEndpoints {
             run.getOperation().getClass().getName(),
             run.getStartedAt(),
             finishedAt,
-            run.getException() != null
+            finishedAt != null && run.getException() != null
         );
     }
 
     /** Converts an in-memory Run to its wire DTO on the socket thread (never on the Run thread). */
     private RunDTO toDTO(Run run) {
         // Read finishedAt first (volatile) so happens-before guarantees output, exception and startedAt are visible.
+        // Suppress output/failure while finishedAt is still null so snapshots are never torn.
         var finishedAt = run.getFinishedAt();
         var startedAt = run.getStartedAt();
         var input = run.getInput();
-        var output = run.getOutput();
-        var failure = run.getException();
+        var output = finishedAt == null ? null : run.getOutput();
+        var failure = finishedAt == null ? null : run.getException();
         var checkpoint = run.getCheckpoint();
 
         return new RunDTO(

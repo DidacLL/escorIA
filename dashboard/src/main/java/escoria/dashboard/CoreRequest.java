@@ -16,7 +16,7 @@ import javafx.concurrent.Task;
 public final class CoreRequest {
 
     private static final CoreClient client = new CoreClient();
-    private static boolean connected;
+    private static volatile boolean connected;
 
     private CoreRequest() {}
 
@@ -43,15 +43,16 @@ public final class CoreRequest {
         };
     }
 
-    /** Closes the shared loopback connection (called on error and Dashboard exit). */
+    /**
+     * Closes the shared loopback socket without waiting on the request lock so window shutdown
+     * never blocks the JavaFX Application Thread and any in-flight read unblocks immediately.
+     */
     public static void close() {
-        synchronized (client) {
-            connected = false;
-            try {
-                client.disconnect();
-            } catch (IOException ignored) {
-                // Connection is already broken or closing.
-            }
+        connected = false;
+        try {
+            client.disconnect();
+        } catch (IOException ignored) {
+            // Connection is already broken or closing.
         }
     }
 

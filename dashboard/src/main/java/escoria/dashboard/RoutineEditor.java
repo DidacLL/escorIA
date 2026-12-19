@@ -98,6 +98,9 @@ public class RoutineEditor extends BorderPane {
         var addOperation = new Button("Add import");
         addOperation.setOnAction(event -> addSelectedOperationImport());
 
+        var clearOperation = new Button("Clear");
+        clearOperation.setOnAction(event -> operationPicker.setValue(null));
+
         var openOperationDocs = new Button("Docs");
         openOperationDocs.setOnAction(event -> openDocumentation());
 
@@ -118,7 +121,7 @@ public class RoutineEditor extends BorderPane {
         fields.addRow(4, new Label("Resumable"), resumable);
         fields.addRow(5, new Label("Imports"),
             new VBox(6,
-                new HBox(8, operationPicker, addOperation, openOperationDocs),
+                new HBox(8, operationPicker, addOperation, clearOperation, openOperationDocs),
                 imports
             ));
         GridPane.setHgrow(className, Priority.ALWAYS);
@@ -200,7 +203,10 @@ public class RoutineEditor extends BorderPane {
         }
 
         var updated = new LinkedHashSet<>(readImports());
-        updated.add(operation.className());
+        String opImport = operation.className().replace('$', '.');
+        if (opImport.contains(".")) {
+            updated.add(opImport);
+        }
         addImportableType(updated, operation.inputType());
         addImportableType(updated, operation.outputType());
         imports.setText(String.join("\n", updated));
@@ -256,10 +262,10 @@ public class RoutineEditor extends BorderPane {
         var selected = family.getValue();
 
         return new RoutineSource(
-            className.getText(),
+            className.getText().strip(),
             selected == null ? null : selected.className(),
-            inputType.getText(),
-            outputType.getText(),
+            inputType.getText().strip(),
+            outputType.getText().strip(),
             resumable.isSelected(),
             readImports(),
             body.getText()

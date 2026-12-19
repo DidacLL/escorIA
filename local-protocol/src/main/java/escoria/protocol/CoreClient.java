@@ -2,6 +2,7 @@ package escoria.protocol;
 
 import java.io.IOException;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.util.List;
 import java.util.UUID;
@@ -17,24 +18,29 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public class CoreClient {
 
+    private static final int CONNECT_TIMEOUT_MS = 1000;
+
     private final ObjectMapper mapper =
         JsonMapper.builder().build();
 
-    private Socket socket;
+    private volatile Socket socket;
 
     /** Opens a loopback TCP connection to the resident Core on {@link LocalProtocol#PORT}. */
     public void connect() throws IOException {
-        socket = new Socket(
-            InetAddress.getLoopbackAddress(),
-            LocalProtocol.PORT
+        var next = new Socket();
+        next.connect(
+            new InetSocketAddress(InetAddress.getLoopbackAddress(), LocalProtocol.PORT),
+            CONNECT_TIMEOUT_MS
         );
+        socket = next;
     }
 
-    /** Closes the connection to the Core without affecting running Operations. */
+    /** Closes the connection to the Core without waiting on in-flight requests or interrupting Runs. */
     public void disconnect() throws IOException {
-        if (socket != null) {
-            socket.close();
-            socket = null;
+        Socket current = socket;
+        socket = null;
+        if (current != null) {
+            current.close();
         }
     }
 
@@ -46,13 +52,18 @@ public class CoreClient {
         Request request
     ) throws IOException {
 
+        Socket current = socket;
+        if (current == null || current.isClosed()) {
+            throw new IOException("Not connected to Core");
+        }
+
         LocalProtocol.write(
-            socket.getOutputStream(),
+            current.getOutputStream(),
             request
         );
 
         Response response = LocalProtocol.read(
-            socket.getInputStream(),
+            current.getInputStream(),
             Response.class
         );
 

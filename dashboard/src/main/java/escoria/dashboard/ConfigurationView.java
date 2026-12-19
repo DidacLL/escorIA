@@ -2,6 +2,7 @@ package escoria.dashboard;
 
 import java.awt.Desktop;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import escoria.protocol.ApplicationPaths;
@@ -46,9 +47,10 @@ public class ConfigurationView extends BorderPane {
 
     private void open(Path directory) {
         try {
+            Files.createDirectories(directory);
             Desktop.getDesktop().open(directory.toFile());
             status.setText("");
-        } catch (IOException | UnsupportedOperationException failure) {
+        } catch (IOException | IllegalArgumentException | UnsupportedOperationException failure) {
             status.setText(failure.toString());
         }
     }

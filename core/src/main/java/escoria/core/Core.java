@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -47,9 +48,10 @@ public class Core {
         Class<?> outputType
     ) {}
 
-    private final Map<String, OperationInfo> operations = new HashMap<>();
-    private final Map<String, FamilyInfo> families = new HashMap<>();
+    private Map<String, OperationInfo> operations = Map.of();
+    private Map<String, FamilyInfo> families = Map.of();
 
+    private FileHandler logHandler;
     private RunExecutor executor;
     private RoutineCompiler routineCompiler;
     private Database database;
@@ -66,35 +68,43 @@ public class Core {
 
     /** Initializes storage, logging, discovery, crash recovery and the local TCP server. */
     public void start() throws IOException {
-        Path directory = ApplicationPaths.ROOT;
-        Path classes = ApplicationPaths.CLASSES;
-        Path logs = ApplicationPaths.LOGS;
+        try {
+            // Bind the loopback port first so a duplicate Core fails before opening SQLite or resuming Runs.
+            server = new CoreServer(this);
+            server.bind();
 
-        Files.createDirectories(ApplicationPaths.CONFIGURATION);
-        Files.createDirectories(ApplicationPaths.INFORMATION);
-        Files.createDirectories(classes);
-        Files.createDirectories(logs);
+            Path directory = ApplicationPaths.ROOT;
+            Path classes = ApplicationPaths.CLASSES;
+            Path logs = ApplicationPaths.LOGS;
 
-        // Append ordinary java.util.logging output to files the Dashboard can read directly.
-        var handler = new FileHandler(
-            logs.resolve("core-%u.log").toString(),
-            true
-        );
-        handler.setFormatter(new SimpleFormatter());
-        Logger.getLogger("").addHandler(handler);
+            Files.createDirectories(ApplicationPaths.CONFIGURATION);
+            Files.createDirectories(ApplicationPaths.INFORMATION);
+            Files.createDirectories(classes);
+            Files.createDirectories(logs);
 
-        database = new Database(directory.resolve("escoria.db"));
-        database.open();
+            // Append ordinary java.util.logging output to files the Dashboard can read directly.
+            logHandler = new FileHandler(
+                logs.resolve("core-%u.log").toString(),
+                true
+            );
+            logHandler.setFormatter(new SimpleFormatter());
+            Logger.getLogger("").addHandler(logHandler);
 
-        executor = new RunExecutor(this);
-        routineCompiler = new RoutineCompiler(this, classes);
+            database = new Database(directory.resolve("escoria.db"));
+            database.open();
 
-        discoverOperations();
+            executor = new RunExecutor(this);
+            routineCompiler = new RoutineCompiler(this, classes);
 
-        resumeInterruptedRuns();
+            discoverOperations();
 
-        server = new CoreServer(this);
-        server.start();
+            resumeInterruptedRuns();
+
+            server.start();
+        } catch (IOException | RuntimeException | Error failure) {
+            stop();
+            throw failure;
+        }
     }
 
     /** Stops frontend requests, awaits active computation and drains pending database writes. */
@@ -107,6 +117,11 @@ public class Core {
         }
         if (database != null) {
             database.close();
+        }
+        if (logHandler != null) {
+            Logger.getLogger("").removeHandler(logHandler);
+            logHandler.close();
+            logHandler = null;
         }
     }
 
@@ -127,66 +142,74 @@ public class Core {
      * a broken class never blocks Core startup.
      */
     private void discoverOperations() {
+        var discoveredOperations = new HashMap<String, OperationInfo>();
+        var discoveredFamilies = new HashMap<String, FamilyInfo>();
+
         try (var scan = new ClassGraph()
             .enableClassInfo()
-            .ignoreClassVisibility()
             .scan()) {
 
-            for (var candidate : scan
-                .getSubclasses(Operation.class.getName())
-                .loadClasses()) {
-
-                if (Modifier.isAbstract(candidate.getModifiers())) {
+            for (var candidate : scan.getSubclasses(Operation.class.getName())) {
+                if (candidate.isAbstract()
+                    || !candidate.isPublic()
+                    || candidate.isAnonymousInnerClass()
+                    || (candidate.isInnerClass() && !candidate.isStatic())) {
                     continue;
                 }
 
-                @SuppressWarnings("unchecked")
-                var type = (Class<? extends Operation<?, ?>>) candidate;
-
                 try {
-                    operations.put(type.getName(), resolveOperation(type));
-                } catch (IllegalStateException failure) {
-                    logger.log(Level.WARNING, failure.getMessage());
+                    @SuppressWarnings("unchecked")
+                    var type = (Class<? extends Operation<?, ?>>) candidate.loadClass();
+                    if (Modifier.isAbstract(type.getModifiers()) || type.isLocalClass()) {
+                        continue;
+                    }
+                    // Class-based invocation and recovery require a public (Core) constructor.
+                    type.getConstructor(Core.class);
+                    discoveredOperations.put(type.getName(), resolveOperation(type));
+                } catch (NoSuchMethodException missing) {
+                    logger.log(Level.WARNING,
+                        "Skipping Operation without public (Core) constructor: " + candidate.getName());
+                } catch (RuntimeException | LinkageError failure) {
+                    logger.log(Level.WARNING,
+                        "Skipping unloadable or invalid Operation: " + candidate.getName(), failure);
                 }
             }
 
             for (var candidate : scan.getClassesImplementing(Family.class.getName())) {
-                if (!candidate.isInterface()) {
+                if (!candidate.isInterface() || !candidate.isPublic()) {
                     continue;
                 }
 
-                var family = candidate.loadClass();
                 try {
+                    var family = candidate.loadClass();
                     var info = resolveFamily(family);
                     if (info != null) {
-                        families.put(family.getName(), info);
+                        discoveredFamilies.put(family.getName(), info);
                     }
-                } catch (IllegalStateException failure) {
-                    logger.log(Level.WARNING, failure.getMessage());
+                } catch (RuntimeException | LinkageError failure) {
+                    logger.log(Level.WARNING,
+                        "Skipping unloadable or invalid Family: " + candidate.getName(), failure);
                 }
             }
         }
+
+        operations = Map.copyOf(discoveredOperations);
+        families = Map.copyOf(discoveredFamilies);
     }
 
     /**
      * Extracts the concrete {@code (I, O)} classes of an Operation by walking its superclass chain
-     * until {@code Operation<I, O>}, {@code Routine<I, O>} or {@code ResumableRoutine<I, O>}.
+     * to {@code Operation<I, O>} and propagating {@link TypeVariable} bindings across intermediate
+     * abstract classes (including {@link Routine}, {@link ResumableRoutine}, and domain bases).
      *
      * <p>Rejects parameterized top-level types (e.g. {@code List<String>}); Operations use simple
      * types, arrays, {@code Void}, or plain {@code record}s so discovery, JSON conversion and
      * Routine source generation stay on plain {@code Class<?>}.
      */
     private static OperationInfo resolveOperation(Class<? extends Operation<?, ?>> type) {
-        for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
-            if (current.getGenericSuperclass() instanceof ParameterizedType pt
-                && (pt.getRawType() == Operation.class
-                    || pt.getRawType() == Routine.class
-                    || pt.getRawType() == ResumableRoutine.class)) {
-                Type[] args = pt.getActualTypeArguments();
-                if (args[0] instanceof Class<?> in && args[1] instanceof Class<?> out) {
-                    return new OperationInfo(type, in, out);
-                }
-            }
+        Type[] args = resolveTypeArguments(type, Operation.class, Map.of());
+        if (args != null && args[0] instanceof Class<?> in && args[1] instanceof Class<?> out) {
+            return new OperationInfo(type, in, out);
         }
 
         throw new IllegalStateException(
@@ -195,33 +218,82 @@ public class Core {
     }
 
     /**
-     * Extracts the concrete {@code (I, O)} classes from an interface directly extending
-     * {@code Family<I, O>}. Returns {@code null} if {@code family} does not directly extend
+     * Extracts the concrete {@code (I, O)} classes from a Family interface (or sub-interface)
+     * extending {@code Family<I, O>}. Returns {@code null} if {@code family} does not extend
      * {@code Family}.
      */
     private static FamilyInfo resolveFamily(Class<?> family) {
-        for (Type iface : family.getGenericInterfaces()) {
-            if (iface instanceof ParameterizedType pt && pt.getRawType() == Family.class) {
-                Type[] args = pt.getActualTypeArguments();
-                if (args[0] instanceof Class<?> in && args[1] instanceof Class<?> out) {
-                    return new FamilyInfo(family, in, out);
-                }
-                throw new IllegalStateException(
-                    "Family input and output types must be concrete classes: " + family.getName()
-                );
+        Type[] args = resolveTypeArguments(family, Family.class, Map.of());
+        if (args == null) {
+            return null;
+        }
+        if (args[0] instanceof Class<?> in && args[1] instanceof Class<?> out) {
+            return new FamilyInfo(family, in, out);
+        }
+        throw new IllegalStateException(
+            "Family input and output types must be concrete classes: " + family.getName()
+        );
+    }
+
+    /** Walks superclasses and interfaces propagating TypeVariable bindings until {@code target}. */
+    private static Type[] resolveTypeArguments(
+        Class<?> current,
+        Class<?> target,
+        Map<TypeVariable<?>, Type> bindings
+    ) {
+        Type superType = current.getGenericSuperclass();
+        if (superType != null) {
+            Type[] resolved = followGenericType(superType, target, bindings);
+            if (resolved != null) {
+                return resolved;
             }
+        }
+        for (Type iface : current.getGenericInterfaces()) {
+            Type[] resolved = followGenericType(iface, target, bindings);
+            if (resolved != null) {
+                return resolved;
+            }
+        }
+        return null;
+    }
+
+    private static Type[] followGenericType(
+        Type genericType,
+        Class<?> target,
+        Map<TypeVariable<?>, Type> bindings
+    ) {
+        if (genericType instanceof ParameterizedType pt && pt.getRawType() instanceof Class<?> raw) {
+            Type[] actual = pt.getActualTypeArguments();
+            Type[] substituted = new Type[actual.length];
+            for (int i = 0; i < actual.length; i++) {
+                substituted[i] = actual[i] instanceof TypeVariable<?> tv
+                    ? bindings.getOrDefault(tv, tv)
+                    : actual[i];
+            }
+            if (raw == target) {
+                return substituted;
+            }
+            TypeVariable<?>[] params = raw.getTypeParameters();
+            var next = new HashMap<TypeVariable<?>, Type>();
+            for (int i = 0; i < params.length && i < substituted.length; i++) {
+                next.put(params[i], substituted[i]);
+            }
+            return resolveTypeArguments(raw, target, next);
+        }
+        if (genericType instanceof Class<?> raw && raw != Object.class) {
+            return resolveTypeArguments(raw, target, Map.of());
         }
         return null;
     }
 
     /** Discovered Family interfaces keyed by fully qualified name. */
     public Map<String, FamilyInfo> getFamilies() {
-        return Map.copyOf(families);
+        return families;
     }
 
     /** Discovered concrete Operation classes keyed by fully qualified name. */
     public Map<String, OperationInfo> getOperations() {
-        return Map.copyOf(operations);
+        return operations;
     }
 
     /** Starts {@code operation} on a new platform thread and returns its {@link Run} immediately. */

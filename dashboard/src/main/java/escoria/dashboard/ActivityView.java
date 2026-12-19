@@ -137,7 +137,8 @@ public class ActivityView extends BorderPane {
         });
         task.setOnFailed(event -> {
             loadingRuns = false;
-            reloadRequested |= replace;
+            // Always resync on reconnect so dead-session Runs disappear after a Core restart.
+            reloadRequested = true;
             status.setText(task.getException().toString());
         });
 
@@ -148,6 +149,7 @@ public class ActivityView extends BorderPane {
 
     private void updateRuns(List<RunSummary> available, boolean replace) {
         var selected = runs.getSelectionModel().getSelectedItem();
+        boolean changed = replace;
 
         for (var run : available) {
             var item = items.get(run.id().toString());
@@ -155,9 +157,15 @@ public class ActivityView extends BorderPane {
                 item = new TreeItem<>(run);
                 item.setExpanded(true);
                 items.put(run.id().toString(), item);
+                changed = true;
             } else if (!run.equals(item.getValue())) {
                 item.setValue(run);
+                changed = true;
             }
+        }
+
+        if (!changed) {
+            return;
         }
 
         if (replace) {

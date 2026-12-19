@@ -1,5 +1,6 @@
 package escoria.core;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
@@ -385,9 +386,11 @@ public class RoutineCompiler {
         );
     }
 
-    /** Reuses Core's own classpath (shipped JARs + compiled Routine classes directory). */
+    /** Reuses Core's classpath plus the writable compiled Routine classes directory (helps IDE runs). */
     private String classpath() {
-        return System.getProperty("java.class.path");
+        return System.getProperty("java.class.path")
+            + File.pathSeparator
+            + classes.toAbsolutePath();
     }
 
     private JavaFileObject sourceUnit(String className, String source) {
@@ -410,8 +413,10 @@ public class RoutineCompiler {
         throws IOException {
 
         String generated;
+        JavaFileObject unit;
         try {
             generated = generate(source);
+            unit = sourceUnit(source.className(), generated);
         } catch (IllegalArgumentException failure) {
             return new CompilationResult(false, List.of(failure.toString()));
         }
@@ -422,8 +427,6 @@ public class RoutineCompiler {
         if (compiler == null) {
             throw new IllegalStateException("JDK compiler unavailable");
         }
-
-        var unit = sourceUnit(source.className(), generated);
 
         Files.createDirectories(classes);
 

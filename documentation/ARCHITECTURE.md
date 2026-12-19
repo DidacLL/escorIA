@@ -4,7 +4,7 @@ escorIA is a cross-platform Java application using Java 25 and JavaFX.
 
 ## Operations
 
-An Operation is implemented by extending `Operation<I, O>` and defining `execute` according to the [execution contract](TECHNICAL-DECISIONS.md#operation-execution). Inputs and outputs use ordinary Java types, including collections, classes and records. Within the Core, code uses ordinary Java values.
+An Operation is implemented by extending `Operation<I, O>` and defining `execute` according to the [execution contract](TECHNICAL-DECISIONS.md#operation-execution). Top-level inputs and outputs use concrete Java classes — simple values, enums, arrays, `Void`, or plain `record`s (collections such as `List<T>` live as fields inside a `record`). Within the Core, code uses ordinary Java values.
 
 An Operation can produce intermediate outputs during execution; its final output is the value returned by `execute`. The Operation can also perform actions and read or modify information independently of its outputs. Files such as images, audio and documents can remain in their normal locations and be accessed through paths.
 
@@ -50,13 +50,13 @@ classDiagram
 
 Families can provide static methods for selecting among their available implementations. Examples of selection strategies are:
 
-- `best()`: select the most capable available implementation.
-- `adaptive()`: select a more or less computationally demanding implementation according to current system resource usage.
+- `best(Core core)`: select the most capable available implementation.
+- `adaptive(Core core)`: select a more or less computationally demanding implementation according to current system resource usage.
 - `fastest()`: select the fastest available implementation.
 
 Families establish the criteria appropriate to their functionality. Simple predefined capability and speed orderings can be sufficient; automatic benchmarking and learning are not required for these strategies. Common selection techniques can be reused through ordinary Java and the Developer Toolkit. Selection strategies can themselves be compared through experiments.
 
-Selection methods belong to the families and provide instances of their implementations. The owner can always select a particular implementation directly.
+Selection methods belong to the families and return either an `Operation<I, O>` instance (constructed with `Core`, supporting stateful or cached implementations) or a `Class<? extends Operation<I, O>>` directly usable with `core.run(...)`. The owner can always select a particular implementation directly.
 
 ### Extension and composition
 

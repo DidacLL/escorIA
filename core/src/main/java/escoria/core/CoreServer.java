@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
@@ -37,15 +38,22 @@ public class CoreServer {
         this.endpoints = new CoreEndpoints(core);
     }
 
-    /** Starts listening on loopback TCP and accepting connections on a dedicated thread. */
-    public void start() throws IOException {
-        socket = new ServerSocket(
-            LocalProtocol.PORT,
-            0,
-            InetAddress.getLoopbackAddress()
-        );
+    /** Binds loopback TCP early so a duplicate Core fails before opening storage or resuming Runs. */
+    public void bind() throws IOException {
+        if (socket == null) {
+            socket = new ServerSocket(
+                LocalProtocol.PORT,
+                0,
+                InetAddress.getLoopbackAddress()
+            );
+        }
+    }
 
-        listener = new Thread(this::acceptConnections);
+    /** Starts accepting loopback TCP connections on a dedicated thread. */
+    public void start() throws IOException {
+        bind();
+
+        listener = new Thread(this::acceptConnections, "core-server");
         listener.start();
     }
 
@@ -68,9 +76,10 @@ public class CoreServer {
             }
         }
 
+        var activeWorkers = List.copyOf(clients.values());
         clients.keySet().forEach(this::close);
 
-        for (Thread worker : clients.values()) {
+        for (Thread worker : activeWorkers) {
             while (true) {
                 try {
                     worker.join();
@@ -129,7 +138,7 @@ public class CoreServer {
 
         } catch (EOFException ignored) {
             // Client disconnected normally.
-        } catch (IOException exception) {
+        } catch (IOException | RuntimeException exception) {
             logger.log(
                 Level.FINE,
                 "Connection ended",
