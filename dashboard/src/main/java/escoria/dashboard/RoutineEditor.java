@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import escoria.protocol.FamilyDTO;
+import escoria.protocol.FieldDTO;
 import escoria.protocol.OperationDTO;
 import escoria.protocol.RoutineSource;
 import escoria.protocol.TypeDTO;
@@ -49,6 +50,7 @@ public class RoutineEditor extends BorderPane {
     private final ComboBox<OperationDTO> operationPicker = new ComboBox<>();
     private final TextArea imports = new TextArea();
     private final TextArea body = new TextArea();
+    private final TextArea contract = new TextArea();
     private final TextArea diagnostics = new TextArea();
     private static final RoutineSource EMPTY = new RoutineSource(
         "", null, "", "", false, List.of(), ""
@@ -124,6 +126,14 @@ public class RoutineEditor extends BorderPane {
         var openOperationDocs = new Button("Docs");
         openOperationDocs.setOnAction(event -> openDocumentation());
 
+        contract.setEditable(false);
+        contract.setPrefRowCount(9);
+        family.valueProperty().addListener((o, previous, selected) -> updateContract());
+        operationPicker.valueProperty().addListener((o, previous, selected) -> updateContract());
+        inputType.textProperty().addListener((o, previous, value) -> updateContract());
+        outputType.textProperty().addListener((o, previous, value) -> updateContract());
+        resumable.selectedProperty().addListener((o, previous, value) -> updateContract());
+
         imports.setPrefRowCount(3);
         imports.setPromptText("One fully qualified Java class per line");
 
@@ -165,6 +175,7 @@ public class RoutineEditor extends BorderPane {
 
         var editor = new VBox(8,
             fields, new Label("Java body"), body,
+            new Label("Callable reference"), contract,
             new HBox(8, save, compile, editState),
             new Label("Compiler diagnostics"), diagnostics
         );
@@ -183,6 +194,7 @@ public class RoutineEditor extends BorderPane {
         imports.textProperty().addListener((observable, oldValue, value) -> updateDirty());
         body.textProperty().addListener((observable, oldValue, value) -> updateDirty());
         updateDirty();
+        updateContract();
     }
 
     public void ensureLoaded() {
@@ -223,6 +235,97 @@ public class RoutineEditor extends BorderPane {
                     : new Tooltip(item.className()));
             }
         };
+    }
+
+    /** Display-only reference; Routine source and callable identity remain unchanged. */
+    private void updateContract() {
+        var lines = new StringBuilder();
+        var selectedFamily = family.getValue();
+        String input = selectedFamily == null ? inputType.getText().strip() : selectedFamily.inputType();
+        String output = selectedFamily == null ? outputType.getText().strip() : selectedFamily.outputType();
+
+        lines.append("Your execute signature:\n")
+            .append(ClassNames.display(output)).append(" execute(")
+            .append(ClassNames.display(input)).append(" input, Consumer<")
+            .append(ClassNames.display(output)).append("> output");
+        if (resumable.isSelected()) {
+            lines.append(", int position, Object[] values, ")
+                .append("BiConsumer<Integer, Object[]> recordCheckpoint");
+        }
+        lines.append(")\n\n")
+            .append("core.run(operation, input) -> Run\n")
+            .append("Run.await() -> final output\n")
+            .append("output.accept(value) -> intermediate output\n")
+            .append("core.askOwner(message) -> String (waits for owner)\n")
+            .append("core.notifyOwner(message) -> void\n");
+        if (resumable.isSelected()) {
+            lines.append("checkpoint(values...) -> continuation point (top-level body statement)\n");
+        }
+
+        if (selectedFamily != null) {
+            lines.append("\nFamily: ").append(ClassNames.display(selectedFamily.className()))
+                .append(" (").append(selectedFamily.className()).append(")\n");
+            appendKnownType(lines, "Input", selectedFamily.inputType());
+            appendKnownType(lines, "Output", selectedFamily.outputType());
+        }
+
+        var operation = operationPicker.getValue();
+        if (operation != null) {
+            lines.append("\nOperation: ").append(ClassNames.display(operation.className()))
+                .append(" (").append(operation.className()).append(")\n");
+            lines.append("Families: ");
+            lines.append(operation.families() == null || operation.families().isEmpty()
+                ? "none"
+                : String.join(", ", operation.families().stream()
+                    .map(ClassNames::display).toList()));
+            lines.append('\n');
+            appendType(lines, "Input", operation.inputType(), "  ");
+            appendType(lines, "Output", operation.outputType(), "  ");
+        } else if (selectedFamily == null) {
+            lines.append("\nSelect a family or Operation to inspect its contract.");
+        }
+        contract.setText(lines.toString());
+    }
+
+    private void appendKnownType(StringBuilder lines, String label, String name) {
+        TypeDTO type = null;
+        for (var operation : operationPicker.getItems()) {
+            if (operation.inputType() != null && name.equals(operation.inputType().name())) {
+                type = operation.inputType();
+                break;
+            }
+            if (operation.outputType() != null && name.equals(operation.outputType().name())) {
+                type = operation.outputType();
+                break;
+            }
+        }
+        if (type == null) {
+            lines.append("  ").append(label).append(": ")
+                .append(ClassNames.display(name)).append(" (").append(name).append(")\n");
+        } else {
+            appendType(lines, label, type, "  ");
+        }
+    }
+
+    private static void appendType(StringBuilder lines, String label, TypeDTO type, String indent) {
+        if (type == null) {
+            return;
+        }
+        lines.append(indent).append(label).append(": ")
+            .append(ClassNames.display(type.name())).append(" (")
+            .append(type.name()).append(")\n");
+        if (type.enumValues() != null) {
+            lines.append(indent).append("  enum: ")
+                .append(String.join(", ", type.enumValues())).append('\n');
+        }
+        if (type.elementType() != null) {
+            appendType(lines, "element", type.elementType(), indent + "  ");
+        }
+        if (type.fields() != null) {
+            for (FieldDTO field : type.fields()) {
+                appendType(lines, field.name(), field.type(), indent + "  ");
+            }
+        }
     }
 
     private void addSelectedOperationImport() {
@@ -319,6 +422,7 @@ public class RoutineEditor extends BorderPane {
         imports.setText(source.imports() == null
             ? "" : String.join("\n", source.imports()));
         body.setText(source.body());
+        updateContract();
     }
 
     /** A close with unsaved edits is deferred until Save or Discard; Cancel keeps the window. */
@@ -399,6 +503,7 @@ public class RoutineEditor extends BorderPane {
             try {
                 family.getItems().setAll(data.families());
                 operationPicker.getItems().setAll(data.operations());
+                updateContract();
                 routines.getSelectionModel().clearSelection();
                 routines.getItems().setAll(data.routines());
             } finally {
