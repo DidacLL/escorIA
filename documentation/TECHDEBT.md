@@ -2,6 +2,12 @@
 
 Record concrete deferred engineering improvements. Keep unfinished application functionality in the implementation and its active Plan rather than treating every incomplete method as debt.
 
+## Operations and computational resources
+
+- **Model asset management and availability checks.** Model-backed Operations (ONNX encoders/classifiers/QA, `llama.cpp` GGUF models, Tesseract `traineddata`, Vosk speech models) currently resolve model paths from editable configuration files under `ApplicationPaths.CONFIGURATION` (or owner-supplied locations). Two larger engineering topics remain deferred for engineer discussion:
+  1. **Resource availability probing:** Operations do not yet expose a standard availability check (reporting whether required local models, native libraries, or local servers are present/ready) that discovery and family selection strategies (`best`, `adaptive`, `fastest`) can query automatically without failing at execution time.
+  2. **Model download and lifecycle:** escorIA does not yet provide built-in model downloading, integrity verification, or storage management inside `ApplicationPaths` folders.
+
 ## Execution
 
 - **Bounded waiting on `Run.await()`.** `Run.await()` currently joins the Run thread unconditionally, with no timeout or alternative waiting method. Keep it simple until real Operations or Routines require bounded waiting; treat timeout/cancellation support as an expansion point for future passes.
