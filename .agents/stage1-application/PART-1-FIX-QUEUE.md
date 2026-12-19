@@ -4,11 +4,11 @@ The Windows reproduction notes below are the evidence behind this queue. The rev
 
 ## Tracker
 
-A worker updates only their row when handing off. Use **Ready for review** for a published change with its commit and verification. Use **Blocked** with a concrete reason and any available evidence. An item marked Implementation published is skipped by fix workers and retained for final verification. A task whose predecessor is blocked can still be picked if its stated dependency is satisfied. The feasibility question and the Home follow-up require their own instructions below.
+Fix workers run through GitHub. Read the current branch and repository instructions, edit the assigned code through GitHub, and inspect the resulting diff. Existing GitHub Actions results can support the handoff when available. These workers need no local checkout, desktop session, Java 25 installation or local Maven invocation. Windows acceptance is a later pass performed across the integrated changes.
 
-| ID | Assignment | State | Commit and verification or blocker |
+| ID | Assignment | State | Commit and evidence or blocker |
 |---|---|---|---|
-| 01 | Preserve unsaved Routine edits | Implementation published | [9627e05](https://github.com/DidacLL/escorIA/commit/9627e053d4f46aeddcb4cf06bea494472543b893) adds dirty tracking and Save, Discard and Cancel for navigation and close. Windows acceptance remains to be verified. |
+| 01 | Preserve unsaved Routine edits | Implementation published | [9627e05](https://github.com/DidacLL/escorIA/commit/9627e053d4f46aeddcb4cf06bea494472543b893) adds dirty tracking and Save, Discard and Cancel for navigation and close. Included in the later Windows review. |
 | 02 | Keep the Dashboard usable with pending notifications | Pending | |
 | 03 | Finish Core shutdown before relaunch | Pending | |
 | 04 | Use short names in Dashboard presentation | Pending | |
@@ -22,67 +22,91 @@ A worker updates only their row when handing off. Use **Ready for review** for a
 
 ## Implementation assignments
 
+Select the first Pending numbered task with any stated dependencies present on the branch. Task 01 has already been published. The next fix worker starts at Task 02. For each task, inspect how the current code produces the reported behaviour, implement the outcome, inspect the diff, and record the commit and any check results available on GitHub in the tracker. Use **Implementation published** when the commit is on the branch. A Windows result is unnecessary for this status. If the code is already present, identify its commit, update the row if needed, and proceed to the first genuinely pending assignment.
+
 ### 01 · Preserve unsaved Routine edits
 
 **Outcome.** An ordinary navigation action cannot silently replace an unsaved Routine draft. Make unsaved state legible and preserve the draft or provide a way to save, discard or cancel the transition. Keep draft handling local to the editor. Save and Compile continue to use their existing paths.
-
-**Verify.** Edit saved Routine A without saving, select B, then return to A. The draft must be recoverable or explicitly discarded. Check New, Refresh and closing the editor or Dashboard while dirty. Also check that a saved Routine switches normally, a failed compile still preserves editable source, and selection behaves correctly after Save or Compile.
 
 ### 02 · Keep the Dashboard usable with pending notifications
 
 **Outcome.** Pending notices and questions use a bounded, scrollable area. Navigation and Core controls remain reachable. Identical messages can be distinguished using their originating Run where available. When the Core cannot be reached, show that a pending reply cannot currently be sent and give feedback when a send fails. Refresh the pending list when the Core is reachable again. Keep the existing Core notification and question behaviour.
 
-**Verify.** At roughly 620 × 530 window pixels, start eight shipped InteractiveMatch Routines, which produce eight notices and eight questions. Reach the tabs and Core controls, find the last question, answer one, and confirm the corresponding Run finishes while unrelated work continues. Close and reopen the Dashboard against the same Core, then check the stopped and restarted Core states.
-
 ### 03 · Finish Core shutdown before relaunch
 
 **Outcome.** The Dashboard gives an accurate stopping or restarting state until the previous Core has finished its established shutdown work. Both Restart and Stop followed by Start respect that boundary, including when the Dashboard did not launch the current Core. A released listener alone is insufficient. Preserve independent Core execution, orderly completion and checkpoint recovery from an actual interruption. If realizing the outcome needs a consequential lifecycle or architectural decision, identify the concrete choice for the engineer.
-
-**Verify.** Use an isolated app image. Exercise idle and busy Restart, then direct Stop followed immediately by Start during a synthetic workload with queued SQLite writes. Verify the old process has completed its shutdown before the replacement begins, the history is present when the replacement becomes available, and no active Run is resumed by a replacement while the old process is still executing it. Repeat with a Core launched separately. Check a genuinely interrupted checkpointed Run as a distinct case.
 
 ### 04 · Use short names in Dashboard presentation
 
 **Outcome.** Present Operations, Routines and families as `LiteralTextMatch`, `UiFamilyRoutine` and `TextMatch` in discovery, pickers and Run views. Present nested types as `TextMatch.Input` where helpful. Keep the qualified names available for disambiguation, copying and manual imports. Use actual class identity for selection, saved declarations, compilation and execution. Preserve the Java imports emitted by the editor and existing qualified-name search.
 
-**Verify.** Check the Routine list, family and import pickers, Playground, Home, Activity and Comparison. Use two classes with the same simple name and verify the owner can tell them apart and run or import the intended one. Reopen an existing saved Routine and compile it using its existing imports.
-
 ### 05 · Show callable contracts in the Routine editor
 
 **Outcome.** With the Java body in view, an author can inspect the selected family and the Operation they are about to call. Show input and output types, record field names and types, arrays and enum values where available, and the current body’s callable signature. Make the existing invocation, waiting and intermediate-output APIs discoverable in context. Reuse the Core’s existing contract metadata and the short-name display from 04. Inspect both family and Operation discovery before adding any necessary metadata. Keep installed Javadoc available for more detail.
-
-**Verify.** Using only the editor for reference, author and compile a Routine that calls `LiteralTextMatch` with `TextMatch.Input` and uses `TextMatch.Result`. Verify the fields, a nested type and a shipped enum contract, then inspect an owner-authored Routine for which there is no static Javadoc. Verify a standalone Routine with explicit input and output types. This task needs no editor library or semantic completion.
 
 ### 06 · Put compiler diagnostics on the author’s source lines
 
 **Outcome.** A compiler message about the owner’s body points to its editable line and column when the location can be mapped. Errors in class declarations, imports or generated code remain intelligible and preserve the original compiler detail. Reuse the existing compiler path and preserve failed-source saving.
 
-**Verify.** Produce an error on body line 2 in a regular Routine and on a known body line in an explicitly resumable Routine. Check an import or declaration error, then correct each failure and compile successfully. Check the original Windows report case, where body line 2 appeared as line 18 of generated Java.
-
 ### 07 · Make the working panes usable in compact windows
 
 **Outcome.** At the reported sizes, keep essential labels and actions readable and give the Java body practical editing space. Keep Run browsing, result inspection and log controls usable. Let the body, results and diagnostics scroll or resize sensibly where their contents need room. Work with the existing Dashboard views, including the notification layout from 02.
-
-**Verify.** At approximately 825 × 790 and 620 × 530 window pixels, use the keyboard and pointer to switch tabs, edit and compile a Routine, inspect a Run, navigate its nested output and use log follow. Check the layout with both an empty diagnostics pane and multiple diagnostics. Check that the bounded notification area still leaves the active working pane usable.
 
 ### 08 · Make recorded Runs easy to bring into Comparison
 
 **Outcome.** Give the owner a direct way to bring an inspected Run from Activity or Playground into Comparison and narrow the available Run list to find its counterpart. Keep the existing side-by-side details and duration. Use short labels with copyable exact identity in details. An owner should be able to find a relevant pair in a history dominated by the same Operation.
 
-**Verify.** Populate a history with hundreds of lightweight Runs, including repeated calls to the same Operation. Bring a specific completed Run to Comparison, find a counterpart using the available narrowing controls, and verify both selected Run IDs and their outputs. Check a failed Run and compare across a Core restart. This is a discovery and presentation task. Use current measurements.
-
 ### 09 · Reuse input across interchangeable implementations
 
 **Outcome.** Make it easy to repeat a Playground experiment with the same compatible input when moving between alternative implementations. Preserve values or provide a clear explicit reuse action. Let genuinely different input contracts use their own controls. Keep the association between each result and the exact implementation that produced it.
 
-**Verify.** Enter text, a pattern and the case setting for one `TextMatch` implementation, run it, then use the same input with the other implementation. Check the recorded inputs and identities and inspect both outcomes. Switch to an incompatible Operation and confirm the new form is correct. Return to the original experiment and check that the owner can recover the input as intended.
+## Windows acceptance for the later integrated review
+
+These scenarios are for the later evaluation in Codex with Windows access. They are retained for real application checks after the fix workers have delivered their changes.
+
+### 01 · Preserve unsaved Routine edits
+
+Edit saved Routine A without saving, select B, then return to A. The draft must be recoverable or explicitly discarded. Check New, Refresh and closing the editor or Dashboard while dirty. Also check that a saved Routine switches normally, a failed compile still preserves editable source, and selection behaves correctly after Save or Compile.
+
+### 02 · Keep the Dashboard usable with pending notifications
+
+At roughly 620 × 530 window pixels, start eight shipped InteractiveMatch Routines, which produce eight notices and eight questions. Reach the tabs and Core controls, find the last question, answer one, and confirm the corresponding Run finishes while unrelated work continues. Close and reopen the Dashboard against the same Core, then check the stopped and restarted Core states.
+
+### 03 · Finish Core shutdown before relaunch
+
+Use an isolated app image. Exercise idle and busy Restart, then direct Stop followed immediately by Start during a synthetic workload with queued SQLite writes. Verify the old process has completed its shutdown before the replacement begins, the history is present when the replacement becomes available, and no active Run is resumed by a replacement while the old process is still executing it. Repeat with a Core launched separately. Check a genuinely interrupted checkpointed Run as a distinct case.
+
+### 04 · Use short names in Dashboard presentation
+
+Check the Routine list, family and import pickers, Playground, Home, Activity and Comparison. Use two classes with the same simple name and verify the owner can tell them apart and run or import the intended one. Reopen an existing saved Routine and compile it using its existing imports.
+
+### 05 · Show callable contracts in the Routine editor
+
+Using only the editor for reference, author and compile a Routine that calls `LiteralTextMatch` with `TextMatch.Input` and uses `TextMatch.Result`. Verify the fields, a nested type and a shipped enum contract, then inspect an owner-authored Routine for which there is no static Javadoc. Verify a standalone Routine with explicit input and output types. This task needs no editor library or semantic completion.
+
+### 06 · Put compiler diagnostics on the author’s source lines
+
+Produce an error on body line 2 in a regular Routine and on a known body line in an explicitly resumable Routine. Check an import or declaration error, then correct each failure and compile successfully. Check the original Windows report case, where body line 2 appeared as line 18 of generated Java.
+
+### 07 · Make the working panes usable in compact windows
+
+At approximately 825 × 790 and 620 × 530 window pixels, use the keyboard and pointer to switch tabs, edit and compile a Routine, inspect a Run, navigate its nested output and use log follow. Check the layout with both an empty diagnostics pane and multiple diagnostics. Check that the bounded notification area still leaves the active working pane usable.
+
+### 08 · Make recorded Runs easy to bring into Comparison
+
+Populate a history with hundreds of lightweight Runs, including repeated calls to the same Operation. Bring a specific completed Run to Comparison, find a counterpart using the available narrowing controls, and verify both selected Run IDs and their outputs. Check a failed Run and compare across a Core restart. This is a discovery and presentation task. Use current measurements.
+
+### 09 · Reuse input across interchangeable implementations
+
+Enter text, a pattern and the case setting for one `TextMatch` implementation, run it, then use the same input with the other implementation. Check the recorded inputs and identities and inspect both outcomes. Switch to an incompatible Operation and confirm the new form is correct. Return to the original experiment and check that the owner can recover the input as intended.
 
 ## Separately launched questions
 
 ### F1 · Investigate IDE-grade Java completion
 
-Run after 05 has been exercised so the feasibility work starts from an authoring journey that already exposes contracts. Deliver a short, evidence-based recommendation. Compare a native OpenJFX `CodeArea` or compatible RichTextFX editor surface with the use of javac for validation and Eclipse JDT Language Server or JDT for Java-aware completion. They solve different parts of the problem.
+Investigate separately once 05 is available so the feasibility work starts from an authoring journey that exposes contracts. A worker with GitHub access can assess the candidate APIs and the existing Routine wrapper. A runnable spike and measurements need a suitable environment and belong to a separately authorized follow-up if unavailable. Deliver a short, evidence-based recommendation. Compare a native OpenJFX `CodeArea` or compatible RichTextFX editor surface with the use of javac for validation and Eclipse JDT Language Server or JDT for Java-aware completion. They solve different parts of the problem.
 
-A useful spike uses a real escorIA-generated Routine and the installed application's classpath. Try completion of a member on the typed `input`, completion of an Operation or JDK type needing an import, and a diagnostic on a known line in the body. Explain how edits to imports and positions in generated source map back to the exposed body and imports. Record startup, memory or package impact if measured and distinguish estimates from observations. Keep the spike isolated. The decision to add an editor dependency or language server is separate from the nine fixes.
+If the environment supports a runnable spike, use a real escorIA-generated Routine and the installed application's classpath. Try completion of a member on the typed `input`, completion of an Operation or JDK type needing an import, and a diagnostic on a known line in the body. Explain how edits to imports and positions in generated source map back to the exposed body and imports. Record startup, memory or package impact if measured and distinguish estimates from observations. Keep the spike isolated. The decision to add an editor dependency or language server is separate from the nine fixes.
 
 ### H1 · Confirm Home’s direct-functionality affordance
 
@@ -103,4 +127,4 @@ Candidate editor controls are [RichTextFX CodeArea](https://github.com/FXMisc/Ri
 
 ## Worker launch prompt
 
-> Use GitHub to open DidacLL/escorIA PR #118. Read this queue, AGENTS.md, workflows/WORKER.md and the current sources on the PR head. Pick the earliest Pending numbered task whose prerequisites are available. Confirm the current behaviour, implement and verify that one task, and publish one coherent commit to the Part 1 branch with its tracker row and check evidence. Preserve intervening work. If Windows is unavailable, state which Windows checks remain. Hand back the revision and stop. F1 and H1 are separate assignments.
+> Use GitHub to open DidacLL/escorIA PR #118 and this queue on its current head. Read AGENTS.md, workflows/WORKER.md and the relevant code. Implement exactly the earliest Pending numbered task. Task 01 is already published, so start with 02 unless another worker has published it. Use GitHub to inspect the code, make the bounded change and review the diff. Publish on the Part 1 branch and record the commit and available GitHub check results in the tracker. The Windows scenarios are for the later evaluator. Finish with the revision and any concrete blocker, then stop. F1 and H1 are separate assignments.
