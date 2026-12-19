@@ -1,16 +1,17 @@
 package escoria.dashboard;
 
-import escoria.protocol.CoreClient;
 import escoria.protocol.RunDTO;
 
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
 
 /**
  * Activity destination: ordinary log console extended
@@ -21,6 +22,7 @@ public class ActivityView extends BorderPane {
     private final ListView<RunDTO> runs = new ListView<>();
     private final TextArea details = new TextArea();
     private final Label status = new Label();
+    private final ComboBox<String> runSelection = new ComboBox<>();
 
     public ActivityView() {
         details.setEditable(false);
@@ -44,11 +46,19 @@ public class ActivityView extends BorderPane {
             .addListener((observable, previous, selected) ->
                 showRun(selected));
 
+        runSelection.getItems().addAll(
+            "Active Runs",
+            "Recorded Runs"
+        );
+
+        runSelection.setValue("Active Runs");
+        runSelection.setOnAction(event -> refresh());
+
         var refresh = new Button("Refresh");
         refresh.setOnAction(event -> refresh());
 
         var history = new BorderPane();
-        history.setTop(refresh);
+        history.setTop(new HBox(8, runSelection, refresh));
         history.setCenter(runs);
 
         var split = new SplitPane(history, details);
@@ -101,7 +111,15 @@ public class ActivityView extends BorderPane {
     }
 
     private void refresh() {
-        var task = CoreRequest.create(CoreClient::getRuns);
+        boolean active = "Active Runs".equals(
+            runSelection.getValue()
+        );
+
+        var task = CoreRequest.create(client ->
+            active ? client.getActiveRuns() : client.getRuns()
+        );
+
+        var selected = runs.getSelectionModel().getSelectedItem();
 
         setDisable(true);
         status.setText("Loading Runs...");
@@ -109,6 +127,15 @@ public class ActivityView extends BorderPane {
         task.setOnSucceeded(event -> {
             runs.getSelectionModel().clearSelection();
             runs.getItems().setAll(task.getValue());
+
+            if (selected != null) {
+                runs.getItems().stream()
+                    .filter(run -> run.id().equals(selected.id()))
+                    .findFirst()
+                    .ifPresent(run ->
+                        runs.getSelectionModel().select(run));
+            }
+
             setDisable(false);
             status.setText("");
         });
@@ -123,6 +150,5 @@ public class ActivityView extends BorderPane {
         thread.start();
     }
 
-    // TODO: Present active Runs using CoreClient.getActiveRuns().
     // TODO: Display the ordinary Core log console.
 }
