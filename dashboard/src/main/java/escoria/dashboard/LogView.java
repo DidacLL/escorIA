@@ -2,10 +2,16 @@ package escoria.dashboard;
 
 import escoria.protocol.ApplicationPaths;
 
+import java.io.BufferedReader;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.util.Duration;
+import javafx.scene.control.CheckBox;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
@@ -21,8 +27,19 @@ public class LogView extends BorderPane {
     private final TextArea content = new TextArea();
     private final Label status = new Label();
 
+    private final CheckBox follow = new CheckBox("Follow");
+    private BufferedReader reader;
+    private Path openedFile;
+    private boolean observing;
+    private boolean loading;
+
+    private final Timeline timer = new Timeline(
+        new KeyFrame(Duration.millis(500), event -> refresh())
+    );
+
     public LogView() {
         content.setEditable(false);
+        follow.setSelected(true);
 
         files.setOnAction(event -> readLog());
 
@@ -30,19 +47,37 @@ public class LogView extends BorderPane {
         refresh.setOnAction(event -> refresh());
 
         setPadding(new Insets(8));
-        setTop(new HBox(8, files, refresh));
+        setTop(new HBox(8, files, refresh, follow));
         setCenter(content);
         setBottom(status);
 
-        refresh();
+        timer.setCycleCount(Timeline.INDEFINITE);
+    }
+
+    public void setObserving(boolean observing) {
+        this.observing = observing;
+        if (observing) {
+            refresh();
+            timer.play();
+        } else {
+            timer.stop();
+            if (!loading) {
+                closeReader();
+            }
+        }
     }
 
     private void refresh() {
-        var selected = files.getValue();
+        if (!observing || loading) {
+            return;
+        }
 
         var task = new Task<List<Path>>() {
             @Override
             protected List<Path> call() throws Exception {
+                if (!Files.isDirectory(ApplicationPaths.LOGS)) {
+                    return List.of();
+                }
                 try (var paths = Files.list(ApplicationPaths.LOGS)) {
                     return paths
                         .filter(Files::isRegularFile)
@@ -54,72 +89,131 @@ public class LogView extends BorderPane {
             }
         };
 
-        setDisable(true);
-        status.setText("Loading logs...");
-
+        loading = true;
         task.setOnSucceeded(event -> {
-            files.setOnAction(null);
-            files.getItems().setAll(task.getValue());
-
-            setDisable(false);
-            status.setText("");
-
-            if (files.getItems().contains(selected)) {
-                files.setValue(selected);
-            } else if (!files.getItems().isEmpty()) {
-                files.getSelectionModel().selectFirst();
-            } else {
-                files.setValue(null);
-                content.clear();
-                status.setText("No log files.");
+            loading = false;
+            if (!observing) {
+                closeReader();
+                return;
             }
 
-            files.setOnAction(action -> readLog());
-            if (files.getValue() != null) {
-                readLog();
+            var available = task.getValue();
+            var selected = files.getValue();
+            if (!available.equals(files.getItems())) {
+                files.setOnAction(null);
+                files.getItems().setAll(available);
+                if (available.contains(selected)) {
+                    files.setValue(selected);
+                } else if (!available.isEmpty()) {
+                    files.getSelectionModel().selectFirst();
+                } else {
+                    files.setValue(null);
+                }
+                files.setOnAction(action -> readLog());
             }
+            readLog();
         });
 
         task.setOnFailed(event -> {
-            setDisable(false);
+            loading = false;
             status.setText(task.getException().toString());
+            if (!observing) {
+                closeReader();
+            }
         });
-
         start(task);
     }
 
     private void readLog() {
-        var selected = files.getValue();
-
-        if (selected == null) {
-            content.clear();
+        if (!observing || loading) {
             return;
         }
 
+        var selected = files.getValue();
+        if (selected == null) {
+            closeReader();
+            content.clear();
+            status.setText("No log files.");
+            return;
+        }
+
+        boolean replace = !selected.equals(openedFile);
         var task = new Task<String>() {
             @Override
             protected String call() throws Exception {
-                return Files.readString(selected);
+                if (replace) {
+                    if (reader != null) {
+                        reader.close();
+                    }
+                    reader = Files.newBufferedReader(selected);
+                }
+
+                var text = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    text.append(line).append('\n');
+                }
+                return text.toString();
             }
         };
 
-        setDisable(true);
-        status.setText("Reading log...");
-
+        loading = true;
         task.setOnSucceeded(event -> {
-            content.setText(task.getValue());
-            content.positionCaret(content.getLength());
-
-            setDisable(false);
+            loading = false;
+            openedFile = selected;
+            if (!observing) {
+                closeReader();
+                return;
+            }
+            if (!selected.equals(files.getValue())) {
+                closeReader();
+                readLog();
+                return;
+            }
+            if (replace) {
+                content.setText(task.getValue());
+            } else if (!task.getValue().isEmpty()) {
+                append(task.getValue());
+            }
+            if (follow.isSelected()) {
+                content.positionCaret(content.getLength());
+            }
             status.setText("");
         });
 
         task.setOnFailed(event -> {
-            setDisable(false);
+            loading = false;
+            closeReader();
             status.setText(task.getException().toString());
         });
-
         start(task);
+    }
+
+    private void append(String text) {
+        double scrollTop = content.getScrollTop();
+        double scrollLeft = content.getScrollLeft();
+        int anchor = content.getAnchor();
+        int caret = content.getCaretPosition();
+
+        content.appendText(text);
+        if (!follow.isSelected()) {
+            content.selectRange(anchor, caret);
+            content.setScrollTop(scrollTop);
+            content.setScrollLeft(scrollLeft);
+        }
+    }
+
+    private void closeReader() {
+        try {
+            if (reader != null) {
+                reader.close();
+            }
+        } catch (IOException failure) {
+            status.setText(failure.toString());
+        } finally {
+            reader = null;
+            openedFile = null;
+        }
     }
 
     private void start(Task<?> task) {
@@ -127,4 +221,10 @@ public class LogView extends BorderPane {
         thread.setDaemon(true);
         thread.start();
     }
+
+    // TODO: Evaluate bounded log presentation for large files.
+    // TODO: Handle replacement or truncation of an opened log file.
+    // TODO: Verify character encoding against the Core FileHandler.
+    // TODO: Evaluate distinct Core log sources and source-specific parsing
+    // for richer Dashboard rendering. Deferred beyond this skeleton.
 }

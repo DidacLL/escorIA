@@ -30,6 +30,7 @@ public class ActivityView extends BorderPane {
     private final TreeItem<RunSummary> root = new TreeItem<>();
     private final TreeView<RunSummary> runs = new TreeView<>(root);
     private final Map<String, TreeItem<RunSummary>> items = new HashMap<>();
+    private final LogView logs = new LogView();
     private final RunDetails details = new RunDetails();
     private final Label status = new Label();
     private final ComboBox<String> runSelection = new ComboBox<>();
@@ -84,7 +85,7 @@ public class ActivityView extends BorderPane {
 
         var split = new SplitPane(history, details);
         split.setDividerPositions(0.35);
-        var activity = new SplitPane(split, new LogView());
+        var activity = new SplitPane(split, logs);
         activity.setOrientation(Orientation.VERTICAL);
         activity.setDividerPositions(0.6);
 
@@ -96,6 +97,7 @@ public class ActivityView extends BorderPane {
 
     public void setObserving(boolean observing) {
         this.observing = observing;
+        logs.setObserving(observing);
         if (observing) {
             refresh();
             timer.play();
