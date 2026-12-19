@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -78,30 +79,6 @@ public class RoutineCompiler {
             null,
             source.body(),
             source.resumable()
-        );
-    }
-
-    /** Generates Java source for a Routine implementing a discovered {@link Family} interface. */
-    public String generate(
-        String className,
-        Class<?> family,
-        String body,
-        boolean resumable
-    ) {
-        var info = core.getFamilies().get(family.getName());
-        if (info == null) {
-            throw new IllegalArgumentException(
-                "Unknown family: " + family.getName()
-            );
-        }
-
-        return generate(
-            className,
-            info.inputType().getCanonicalName(),
-            info.outputType().getCanonicalName(),
-            info.type(),
-            body,
-            resumable
         );
     }
 
@@ -194,7 +171,11 @@ public class RoutineCompiler {
             );
     }
 
-    /** Wildcard-imports every package containing discovered Operations or Families so Routine bodies stay short. */
+    /**
+     * Imports discovered Operations, Families and their concrete I/O classes explicitly (never
+     * wildcard {@code import pkg.*}), skipping any simple class name that appears in multiple
+     * packages so duplicate names like {@code Input} or {@code Result} never cause ambiguity.
+     */
     private String generateImports(String className) {
         int separator = className.lastIndexOf('.');
 
@@ -202,17 +183,37 @@ public class RoutineCompiler {
             ? ""
             : className.substring(0, separator);
 
-        return Stream.concat(
-                core.getOperations().values().stream().map(Core.OperationInfo::type),
-                core.getFamilies().values().stream().map(Core.FamilyInfo::type)
+        List<Class<?>> candidates = Stream.concat(
+                core.getOperations().values().stream()
+                    .flatMap(info -> Stream.of(info.type(), info.inputType(), info.outputType())),
+                core.getFamilies().values().stream()
+                    .flatMap(info -> Stream.of(info.type(), info.inputType(), info.outputType()))
             )
-            .map(Class::getPackageName)
-            .filter(name -> !name.isEmpty())
-            .filter(name -> !name.equals(ownPackage))
+            .map(RoutineCompiler::unwrapArray)
+            .filter(type -> !type.isPrimitive())
+            .filter(type -> type.getCanonicalName() != null)
+            .filter(type -> !type.getPackageName().isEmpty())
+            .filter(type -> !type.getPackageName().equals("java.lang"))
+            .filter(type -> !type.getPackageName().equals(ownPackage))
             .distinct()
+            .toList();
+
+        Map<String, Long> simpleNameCounts = candidates.stream()
+            .collect(Collectors.groupingBy(Class::getSimpleName, Collectors.counting()));
+
+        return candidates.stream()
+            .filter(type -> simpleNameCounts.get(type.getSimpleName()) == 1)
+            .map(Class::getCanonicalName)
             .sorted()
-            .map(name -> "import " + name + ".*;")
+            .map(name -> "import " + name + ";")
             .collect(Collectors.joining("\n"));
+    }
+
+    private static Class<?> unwrapArray(Class<?> type) {
+        while (type.isArray()) {
+            type = type.getComponentType();
+        }
+        return type;
     }
 
     private record Variable(String name, String type, boolean declaredFinal) {}
@@ -459,7 +460,6 @@ public class RoutineCompiler {
                 List.of(unit)
             ).call();
 
-            // TODO: Map diagnostic line numbers from the generated class back to the author's body lines.
             return new CompilationResult(
                 successful,
                 diagnostics.getDiagnostics().stream()

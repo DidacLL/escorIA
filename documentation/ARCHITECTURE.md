@@ -156,7 +156,7 @@ At startup the Core checks the database for interrupted Runs with a recorded che
 
 ### Owner interaction
 
-Executing code can ask the owner a question through an ordinary asynchronous action and use the returned answer. Several executions can independently ask questions and receive their respective answers. Waiting for an answer does not prevent other executions from continuing.
+Owner interaction is ordinary Java or ordinary Operations, not a dedicated Core notification or question subsystem. Executing code can use ordinary OS or UI facilities when it genuinely needs input; unrelated executions continue normally.
 
 ### Logging
 
@@ -188,16 +188,12 @@ The Dashboard provides four destinations:
 
 | Destination | Responsibility |
 |---|---|
-| Home | Direct execution of available Operations. |
+| Home | Welcome and overview: Core status, recent session activity and shortcuts. |
 | Activity | Ordinary logs and Run information. |
 | Configuration | Settings, retained information and Routine editing. |
-| Playground | Execute functionality and examine outputs and Run information for experimentation. |
+| Playground | Operation discovery, documentation, direct execution, outputs and Run comparison. |
 
 The Dashboard is an interface to the Core. It obtains application data and Run information through the Core, and can access ordinary local files directly.
-
-### Direct execution
-
-The Dashboard provides access to available Operation documentation, starts an Operation through the Core and uses the returned Run ID to obtain execution information and available outputs. It represents the inputs and outputs using their actual types and structures. Ordinary controls and parsing can represent the values without the Dashboard knowing their functional meaning. Specific input controls and result presentations can be developed where useful. Input, result and log views can be reused between direct use, Activity and Playground.
 
 ### Activity
 
@@ -213,7 +209,7 @@ The editor provides access to available Operations, family contracts and Develop
 
 ### Playground
 
-The owner runs Operations and Routines and examines their available outputs and Run information. Different inputs, implementations and compositions can be compared using the information from their Runs and ordinary logs.
+The Dashboard provides access to available Operations (including Routines and alternative family implementations) and their documentation, renders inputs and outputs from their concrete Java structures (`TypeDTO`), executes Operations through the Core, and lets the owner inspect and compare Runs and ordinary logs. Input and Run detail views are reused across Playground and Activity.
 
 ## Companion
 

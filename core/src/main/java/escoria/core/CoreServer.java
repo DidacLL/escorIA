@@ -51,16 +51,20 @@ public class CoreServer {
 
     /** Stops accepting connections, closes clients and awaits their request handlers. */
     public void stop() {
-        close(socket);
+        if (socket != null) {
+            close(socket);
+        }
 
         boolean interrupted = false;
 
-        while (true) {
-            try {
-                listener.join();
-                break;
-            } catch (InterruptedException exception) {
-                interrupted = true;
+        if (listener != null) {
+            while (true) {
+                try {
+                    listener.join();
+                    break;
+                } catch (InterruptedException exception) {
+                    interrupted = true;
+                }
             }
         }
 

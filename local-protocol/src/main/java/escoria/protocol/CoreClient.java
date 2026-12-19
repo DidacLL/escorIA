@@ -129,17 +129,6 @@ public class CoreClient {
     }
 
     /**
-     * Starts an Operation by fully qualified class name with no caller identifier.
-     * Prefer {@link #run(String, Object, String)} so Activity can show which surface initiated the Run.
-     */
-    public UUID run(
-        String operationClass,
-        Object input
-    ) throws IOException {
-        return run(operationClass, input, null);
-    }
-
-    /**
      * Starts an Operation by fully qualified class name with the given input value and caller
      * identifier (e.g. {@code "dashboard"}, {@code "companion"}), returning the new Run's UUID
      * immediately.

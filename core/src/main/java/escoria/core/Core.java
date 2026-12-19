@@ -98,9 +98,15 @@ public class Core {
 
     /** Stops frontend requests, awaits active computation and drains pending database writes. */
     public void stop() {
-        server.stop();
-        executor.awaitCompletion();
-        database.close();
+        if (server != null) {
+            server.stop();
+        }
+        if (executor != null) {
+            executor.awaitCompletion();
+        }
+        if (database != null) {
+            database.close();
+        }
     }
 
     /** Restarts only interrupted Runs that recorded a checkpoint; others remain historical rows. */
