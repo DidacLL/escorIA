@@ -11,6 +11,7 @@ import escoria.protocol.RunDTO;
 import escoria.protocol.RunRequest;
 import escoria.protocol.TypeDTO;
 import javafx.application.Platform;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -46,6 +47,9 @@ class OperationInputRedirectTest {
             Platform.startup(() -> {});
         } catch (IllegalStateException alreadyStarted) {
             // Toolkit already initialized in this JVM.
+        } catch (UnsupportedOperationException noDisplay) {
+            // Headless CI runners (e.g. ubuntu-latest without Xvfb/DISPLAY) cannot open a JavaFX display.
+            Assumptions.abort("JavaFX display unavailable in headless environment: " + noDisplay.getMessage());
         }
     }
 
