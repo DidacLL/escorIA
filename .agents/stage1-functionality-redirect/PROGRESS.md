@@ -122,6 +122,10 @@ Added the inline Rank Family and LexicalRank, harvesting the existing BM25 compu
 
 Added FuzzyRank implementing the same Rank input and result as LexicalRank. Reuses EditDistanceSimilarity directly as a stateless computation within the Operation, without creating a Core run for each candidate. Compares whole normalized texts, rather than the legacy FuzzyTextRank token-overlap heuristic. Scores are in [0,1]; all candidates (including zero scores and duplicates) participate, with original indices, stable ties and shared topK semantics. No changes to legacy consumers or dependencies. Source inspection only; no Maven execution or new tests. Independent compilation and substitutability verification pending.
 
+## Completed slice — Phase 2 VectorRank
+
+Added VectorRank under the existing inline Rank contract. Reuses OnnxTextEncoder and VectorSimilarity, encoding the query once with query role and each candidate once with passage role. A single encoder is opened and closed per execution; no retained state or model cache. Empty collections return immediately without loading a model. Raw cosine scores in [-1,1] preserve negative values, original indices, duplicates, stable ties and topK semantics. VectorSimilarity is invoked directly as a stateless computation. Model configuration failures propagate rather than silently switching strategies; isConfigured checks file presence only, not model compatibility. Legacy consumers unchanged. No new dependencies or tests. Source inspection only; compilation and configured-model verification pending.
+
 ## Exact next pending slice
 
-Phase 2 — VectorRank using cold ONNX encoding and VectorSimilarity under the shared Rank contract.
+Phase 2 — HybridRankRoutine composing lexical shortlist and vector reranking, and Rank.best().
