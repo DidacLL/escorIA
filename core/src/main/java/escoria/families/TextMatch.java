@@ -3,8 +3,8 @@ package escoria.families;
 import escoria.core.Core;
 import escoria.core.Family;
 import escoria.core.Operation;
-import escoria.operations.LiteralTextMatch;
-import escoria.operations.RegexTextMatch;
+import escoria.operations.textmatch.LiteralTextMatch;
+import escoria.operations.textmatch.RegexTextMatch;
 
 /**
  * Deterministic text matching family comparing literal substring search against regular expressions.

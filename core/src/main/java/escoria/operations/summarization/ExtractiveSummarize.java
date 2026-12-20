@@ -1,4 +1,4 @@
-package escoria.operations;
+package escoria.operations.summarization;
 
 import escoria.core.Core;
 import escoria.core.Operation;

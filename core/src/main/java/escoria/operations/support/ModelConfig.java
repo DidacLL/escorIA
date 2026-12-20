@@ -1,4 +1,4 @@
-package escoria.operations;
+package escoria.operations.support;
 
 import escoria.protocol.ApplicationPaths;
 
@@ -12,8 +12,12 @@ import java.nio.file.Path;
 import java.util.Optional;
 import java.util.Properties;
 
-/** Reads the owner-editable settings used by the built-in local integrations. */
-final class ModelConfig {
+/**
+ * Reads the owner-editable settings used by the built-in local integrations.
+ *
+ * @hidden
+ */
+public final class ModelConfig {
 
     static final Path FILE = ApplicationPaths.CONFIGURATION.resolve("models.properties");
 
@@ -69,7 +73,7 @@ final class ModelConfig {
     }
 
     /** Loads current properties, creating a documented template file if none exists yet. */
-    static ModelConfig load() {
+    public static ModelConfig load() {
         var props = new Properties();
         try {
             if (!Files.exists(FILE)) {
@@ -89,7 +93,7 @@ final class ModelConfig {
         return new ModelConfig(props);
     }
 
-    Optional<String> get(String key) {
+    public Optional<String> get(String key) {
         String value = values.getProperty(key);
         if (value == null || value.isBlank()) {
             return Optional.empty();
@@ -97,11 +101,11 @@ final class ModelConfig {
         return Optional.of(value.strip());
     }
 
-    String get(String key, String defaultValue) {
+    public String get(String key, String defaultValue) {
         return get(key).orElse(defaultValue);
     }
 
-    int getInt(String key, int defaultValue) {
+    public int getInt(String key, int defaultValue) {
         return get(key).map(v -> {
             try {
                 return Integer.parseInt(v);
@@ -111,21 +115,21 @@ final class ModelConfig {
         }).orElse(defaultValue);
     }
 
-    String prefix(String key) {
+    public String prefix(String key) {
         // A trailing space in an encoder prefix can be part of its input format.
         return values.getProperty(key, "");
     }
 
-    Path requirePath(String key) {
+    public Path requirePath(String key) {
         return getPath(key).orElseThrow(() -> new IllegalStateException("Configure " + key + " in " + FILE));
     }
 
-    Optional<Path> getPath(String key) {
+    public Optional<Path> getPath(String key) {
         return get(key).map(Path::of);
     }
 
     /** Returns {@code true} when every given path key names a nonempty regular file. */
-    boolean hasFiles(String... keys) {
+    public boolean hasFiles(String... keys) {
         for (String key : keys) {
             var path = getPath(key);
             if (path.isEmpty() || !Files.isRegularFile(path.get())) {

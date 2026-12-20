@@ -4,7 +4,7 @@ import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.core.Routine;
 import escoria.families.TextClassify;
-import escoria.operations.NaiveBayesClassifier;
+import escoria.operations.classification.NaiveBayesClassifier;
 import escoria.toolkit.ExampleStore;
 
 import java.io.IOException;

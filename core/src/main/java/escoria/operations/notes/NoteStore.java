@@ -1,4 +1,4 @@
-package escoria.operations;
+package escoria.operations.notes;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;

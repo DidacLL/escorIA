@@ -4,7 +4,7 @@ import escoria.core.Core;
 import escoria.core.ResumableRoutine;
 import escoria.families.TextRank;
 import escoria.families.TextSummarize;
-import escoria.operations.ExtractiveSummarize;
+import escoria.operations.summarization.ExtractiveSummarize;
 
 import java.util.List;
 import java.util.function.BiConsumer;

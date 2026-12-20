@@ -1,7 +1,8 @@
-package escoria.operations;
+package escoria.operations.recognition;
 
 import escoria.core.Core;
 import escoria.core.Operation;
+import escoria.operations.support.ModelConfig;
 import org.vosk.Model;
 import org.vosk.Recognizer;
 import tools.jackson.databind.ObjectMapper;

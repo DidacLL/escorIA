@@ -1,4 +1,4 @@
-package escoria.operations;
+package escoria.operations.ranking;
 
 import escoria.families.TextRank;
 

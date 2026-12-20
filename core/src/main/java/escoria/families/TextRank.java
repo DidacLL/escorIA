@@ -3,8 +3,8 @@ package escoria.families;
 import escoria.core.Core;
 import escoria.core.Family;
 import escoria.core.Operation;
-import escoria.operations.LexicalTextRank;
-import escoria.operations.OnnxEmbeddingRank;
+import escoria.operations.ranking.LexicalTextRank;
+import escoria.operations.ranking.OnnxEmbeddingRank;
 
 import java.util.List;
 
@@ -23,6 +23,7 @@ public interface TextRank extends Family<TextRank.Input, TextRank.Result> {
     static Class<? extends Operation<Input, Result>> fastest() {
         return LexicalTextRank.class;
     }
+
     /**
      * Prefers the owner-configured encoder for semantic coverage. Falls back to lexical ranking
      * when the encoder files are absent or empty. The concrete Operation checks model compatibility

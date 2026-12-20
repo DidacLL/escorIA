@@ -5,8 +5,8 @@ import escoria.core.Operation;
 import escoria.core.Routine;
 import escoria.families.TextExtract;
 import escoria.families.TextRank;
-import escoria.operations.LexicalTextRank;
-import escoria.operations.OnnxQaExtract;
+import escoria.operations.ranking.LexicalTextRank;
+import escoria.operations.extraction.OnnxQaExtract;
 import escoria.toolkit.Documents;
 
 import java.io.IOException;

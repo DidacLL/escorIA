@@ -28,6 +28,10 @@ The design selects Java 25 and JavaFX, with local TCP/JSON for live communicatio
 
 ## Working on an Operation
 
+Implementations are grouped into capability packages such as
+[`escoria.operations.ranking`](core/src/main/java/escoria/operations/ranking) and
+[`escoria.operations.classification`](core/src/main/java/escoria/operations/classification).
+
 Start with the input and result types at the top of an Operation, or in its
 [family](core/src/main/java/escoria/families). A Routine invokes the selected
 implementation through `core.run(...).await()`. For example, callers can use
@@ -54,7 +58,7 @@ For built-in model-backed Operations, editable settings are in
 The model and tokenizer paths select files. Options such as the encoder's
 output name and pooling or the QA export's no-answer token describe how
 that specific model is used. See
-[`OnnxEmbeddingRank`](core/src/main/java/escoria/operations/OnnxEmbeddingRank.java),
-[`OnnxNliJudge`](core/src/main/java/escoria/operations/OnnxNliJudge.java) and
-[`OnnxQaExtract`](core/src/main/java/escoria/operations/OnnxQaExtract.java).
+[`OnnxEmbeddingRank`](core/src/main/java/escoria/operations/ranking/OnnxEmbeddingRank.java),
+[`OnnxNliJudge`](core/src/main/java/escoria/operations/evidence/OnnxNliJudge.java) and
+[`OnnxQaExtract`](core/src/main/java/escoria/operations/extraction/OnnxQaExtract.java).
 New Operation instances read the settings when they open their resources.

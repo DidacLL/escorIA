@@ -1,4 +1,4 @@
-package escoria.operations;
+package escoria.operations.textmatch;
 
 import java.util.ArrayList;
 import java.util.function.Consumer;

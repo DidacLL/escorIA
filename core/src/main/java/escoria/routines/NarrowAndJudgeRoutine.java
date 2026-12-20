@@ -5,8 +5,8 @@ import escoria.core.Operation;
 import escoria.core.Routine;
 import escoria.families.EvidenceJudge;
 import escoria.families.TextRank;
-import escoria.operations.LexicalTextRank;
-import escoria.operations.OnnxNliJudge;
+import escoria.operations.ranking.LexicalTextRank;
+import escoria.operations.evidence.OnnxNliJudge;
 
 import java.util.List;
 import java.util.Objects;

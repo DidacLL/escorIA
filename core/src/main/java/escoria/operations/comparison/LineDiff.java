@@ -1,4 +1,4 @@
-package escoria.operations;
+package escoria.operations.comparison;
 
 import com.github.difflib.DiffUtils;
 import com.github.difflib.algorithm.myers.MeyersDiffWithLinearSpace;

@@ -1,7 +1,8 @@
-package escoria.operations;
+package escoria.operations.recognition;
 
 import escoria.core.Core;
 import escoria.core.Operation;
+import escoria.operations.support.ModelConfig;
 import net.sourceforge.tess4j.Tesseract;
 import net.sourceforge.tess4j.TesseractException;
 

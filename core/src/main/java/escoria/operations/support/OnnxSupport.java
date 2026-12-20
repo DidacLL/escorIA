@@ -1,4 +1,4 @@
-package escoria.operations;
+package escoria.operations.support;
 
 import ai.djl.huggingface.tokenizers.Encoding;
 import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer;
@@ -20,10 +20,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/** Native session, tokenizer and tensor handling shared by the built-in ONNX Operations. */
-final class OnnxSupport {
+/**
+ * Native session, tokenizer and tensor handling shared by the built-in ONNX Operations.
+ *
+ * @hidden
+ */
+public final class OnnxSupport {
 
-    record LoadedModel(
+    public record LoadedModel(
         OrtSession session,
         HuggingFaceTokenizer tokenizer,
         OrtProvider provider
@@ -46,7 +50,7 @@ final class OnnxSupport {
     private OnnxSupport() {}
 
     /** Opens the files and runtime specified by the Operation's settings. */
-    static LoadedModel open(ModelConfig config, String prefix)
+    public static LoadedModel open(ModelConfig config, String prefix)
         throws IOException, OrtException {
 
         Path normModel = config.requirePath(prefix + ".model").toAbsolutePath().normalize();
@@ -111,7 +115,7 @@ final class OnnxSupport {
     }
 
     /** Runs a tokenized sequence and releases its input tensors. The caller closes the result. */
-    static OrtSession.Result run(LoadedModel model, Encoding input, Set<String> outputs)
+    public static OrtSession.Result run(LoadedModel model, Encoding input, Set<String> outputs)
         throws OrtException {
         if (!model.session().getOutputNames().containsAll(outputs)) {
             throw new IllegalArgumentException("Expected ONNX outputs " + outputs

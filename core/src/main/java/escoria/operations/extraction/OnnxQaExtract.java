@@ -1,9 +1,11 @@
-package escoria.operations;
+package escoria.operations.extraction;
 
 import ai.onnxruntime.OrtException;
 import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.families.TextExtract;
+import escoria.operations.support.ModelConfig;
+import escoria.operations.support.OnnxSupport;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;

@@ -1,9 +1,11 @@
-package escoria.operations;
+package escoria.operations.ranking;
 
 import ai.onnxruntime.OrtException;
 import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.families.TextRank;
+import escoria.operations.support.ModelConfig;
+import escoria.operations.support.OnnxSupport;
 import escoria.toolkit.TextProcessing;
 
 import java.io.IOException;
