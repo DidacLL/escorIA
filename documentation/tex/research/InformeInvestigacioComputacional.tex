@@ -13,7 +13,7 @@ Aquest informe complementa el capítol d'investigació computacional de la memò
 
 La recerca combina quatre formes de comprovació que no són equivalents: contrast numèric amb una realització de referència, observació de la resposta a un problema semàntic acotat, verificació de propietats d'un algorisme contra una solució independent i caracterització material de l'execució. Les mostres petites s'utilitzen per fer visibles propietats i limitacions, no per inferir la precisió o fiabilitat general dels models. Les exploracions inicials amb condicions no prou controlades s'exclouen de l'evidència quantitativa.
 
-\pxTable[caption={Medi de les proves de viabilitat computacional}]
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Medi de les proves de viabilitat computacional}]
  {Component,Condicions}
  {{Ordinador},{MSI P65 Creator 8RD}}
  {{Processador},{Intel Core i7-8750H; 6 nuclis i 12 processadors lògics}}
@@ -31,7 +31,7 @@ La traçabilitat es fonamenta en les investigacions recuperades a A.1--A.23 del 
 
 S'exercità un codificador E5-small multilingüe quantitzat mitjançant ONNX Runtime. El contrast amb Python permet separar la correcció del pont d'una inferència (tokenització, ús del graf i representació numèrica) de la qualitat semàntica de les seves sortides.
 
-\pxTable[caption={Resultats de contrast de la representació i límits d'entrada},label=tab:enc]
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Resultats de contrast de la representació i límits d'entrada},label=tab:enc]
  {Propietat,Observació}
  {{Tokenització Java/Python},{Sis seqüències coincidents}}
  {{Diferència màxima de components sobre el mateix graf},{Aproximadament $5,6\cdot10^{-17}$}}
@@ -43,7 +43,7 @@ La similitud amb la sortida de referència acredita que s'ha efectuat una transf
 
 \subsection{Trams temporals de la contribució}
 
-\pxTable[caption={Mesures assajades en el tractament de cent passatges curts}]
+\pxTable[width={\dimexpr\linewidth-66pt\relax},caption={Mesures assajades en el tractament de cent passatges curts}]
  {Tram,Un fil,Dos fils}
  {{Inicialització},{2,54 s},{2,41 s}}
  {{Preparació de 100 passatges},{646 ms},{561 ms}}
@@ -55,7 +55,7 @@ En proves posteriors s'han emprat E5-small (384 components) i E5-base (768 compo
 
 \subsection{Solapament i casos negatius}
 
-\pxTable[caption={Rellevància en casos multilingües i solapament de puntuacions}]
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Rellevància en casos multilingües i solapament de puntuacions}]
  {Cas,Similitud observada}
  {{Passatge pertinent en anglès},{0,792}}
  {{Passatge pertinent en castellà},{0,825}}
@@ -73,7 +73,7 @@ La puntuació de 0,79 introduïda com a llindar va admetre les tres respostes es
 
 Qwen3-0.6B-Q8\_0 fou exercitat a la CPU amb llama.cpp. Es restringí la sortida de les tries i judicis al vocabulari admissible. En les vuit peticions següents s'obtingué una etiqueta vàlida; la validesa estructural no es va correspondre amb l'adequació.
 
-\pxTable[caption={Contrast de judicis i seleccions de Qwen3-0.6B},cellmode=paragraph]
+\pxTable[width={\dimexpr\linewidth-66pt\relax},caption={Contrast de judicis i seleccions de Qwen3-0.6B},cellmode=paragraph]
  {Problema,Referència,Observació}
  {{Tren abans de les 9 h; ordre 11 i 8 h},{8 h},{11 h}}
  {{Ordre invers},{8 h},{8 h}}
@@ -90,7 +90,7 @@ S'hi van obtenir dos encerts semàntics. L'error per inversió de l'ordre permet
 
 A la frontera de compleció es va comprovar que les etiquetes assignades a les alternatives corresponien a tokens individuals diferents. Es van recuperar les 151.936 probabilitats prèvies al mostreig. Aquest contrast acredita la viabilitat d'obtenir una puntuació de cadascuna de les alternatives sense esperar la generació d'una seqüència. El codi històric exercit sol·licitava inicialment 1.024 probabilitats i ampliava la petició fins a 16.384 quan calia; la impossibilitat d'obtenir totes les puntuacions s'havia de distingir d'una comparació completa.
 
-\pxTable[caption={Encerts de les dues formes d'explotació del model en dotze casos}]
+\pxTable[width={\dimexpr\linewidth-66pt\relax},caption={Encerts de les dues formes d'explotació del model en dotze casos}]
  {Model,Descodificació restringida,Comparació directa}
  {{Qwen3-0.6B},7/12,7/12}
  {{Qwen3-4B},8/12,8/12}
@@ -101,7 +101,7 @@ L'accés a les probabilitats permet operar amb el model com a recurs discriminat
 
 En una prova de dotze casos de desenvolupament i nou casos addicionals es va exigir un marge de quatre unitats logarítmiques i acord en invertir les alternatives.
 
-\pxTable[caption={Distribució de resultats de la regla selectiva},label=tab:select]
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Distribució de resultats de la regla selectiva},label=tab:select]
  {Resultat,Casos}
  {{Tria correcta},6}
  {{Abstenció correcta},8}
@@ -119,7 +119,7 @@ La cobertura en els casos que requerien tria va ser $6/(6+7)=46,2\%$. D'entre el
 
 La regla assajada en NLI requeria probabilitat guanyadora mínima de 0,60 i una comprovació amb una frase oposada. Es compararen mDeBERTa-v3-base multilingüe quantitzat en ONNX i MiniLMv2 multilingüe amb l'exportació assajada.
 
-\pxTable[caption={Distribució de resultats del judici d'evidència}]
+\pxTable[width={\dimexpr\linewidth-78pt\relax},caption={Distribució de resultats del judici d'evidència}]
  {Mostra,Esperat,Omès,Erroni}
  {{mDeBERTa; 25 desenvolupament},15,10,0}
  {{MiniLMv2; 25 desenvolupament},14,5,6}
@@ -133,7 +133,7 @@ L'artefacte ONNX quantitzat de mDeBERTa tenia uns 339 MB. L'obertura del graf es
 
 XLM-R quantitzat es va exercitar com a recurs d'extracció de respostes. La sortida és una selecció de fragment dins del material, no una seqüència textual generada lliurement.
 
-\pxTable[caption={Propietats i límits de l'extracció de fragments}]
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Propietats i límits de l'extracció de fragments}]
  {Propietat,Observació}
  {{Anglès, castellà i català},{Fragments originals amb accents}}
  {{Unicode suplementari},{Correspondència preservada}}
@@ -151,7 +151,7 @@ El resultat depèn tant de la computació que estima les posicions com del softw
 
 La comparació de generació directa i mode de raonament va examinar nou reformulacions amb restriccions de contingut.
 
-\pxTable[caption={Resultats de reformulació i límits de la generació}]
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Resultats de reformulació i límits de la generació}]
  {Model i mecanisme,Observació}
  {{Qwen3-0.6B directe},{Pèrdua de restriccions en exemples castellans i catalans}}
  {{Qwen3-0.6B amb raonament},{Nou casos sense reformulació final en 170 tokens}}
@@ -162,7 +162,7 @@ Es va observar ambigüitat temporal en una compressió anglesa i alteració de l
 
 \subsection{Informació derivada d'exemples}
 
-\pxTable[caption={Classificació amb nou títols etiquetats i set exemples independents}]
+\pxTable[width={\dimexpr\linewidth-78pt\relax},caption={Classificació amb nou títols etiquetats i set exemples independents}]
  {Mètode,Encert,Error,Abstenció}
  {{Veí més proper},5,1,1}
  {{Naive Bayes},4,2,1}
@@ -173,7 +173,7 @@ El procediment ajustat de Naive Bayes i el d'una sola crida obtingueren les mate
 
 \section{Càlcul estructural i verificació independent}
 
-\pxTable[caption={Dominis finits contrastats amb solucions independents}]
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Dominis finits contrastats amb solucions independents}]
  {Problema,Comprovació}
  {{Aparellament ponderat (JGraphT 1.5.3)},{3 vèrtexs per partició; 9 arestes possibles; 512 configuracions i 2 casos addicionals; 514 acords amb l'enumeració}}
  {{Diferències de línies},{132.496 parelles ordenades; reconstrucció i minimalitat respecte de LCS}}
@@ -191,7 +191,7 @@ A diferència de l'aparellament un a un, una destinació pot admetre més d'un e
 
 \section{Adquisició i caracterització de recursos}
 
-\pxTable[caption={Proves acotades de reconeixement i correspondència amb la font}]
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Proves acotades de reconeixement i correspondència amb la font}]
  {Propietat,Observació}
  {{OCR amb Tesseract i PDFBox},{Text exacte en tres mostres netes; català, castellà i anglès}}
  {{Posicions OCR},{Coordenades de paraula dins els límits de la pàgina}}
@@ -205,7 +205,7 @@ A diferència de l'aparellament un a un, una destinació pot admetre més d'un e
 
 Els errors de paraules de les mostres castellana i catalana equivalen descriptivament a 20,7\% i 18,5\%. No són mesures extrapolables de la precisió de la llengua corresponent. Una propietat diferenciada és la conservació espacial o temporal de la font, útil per a la inspecció posterior.
 
-\pxTable[caption={Ocupació de memòria en processos JVM nous; feines diferents}]
+\pxTable[width={\dimexpr\linewidth-78pt\relax},caption={Ocupació de memòria en processos JVM nous; feines diferents}]
  {Càrrega,Vida del procés,Working set,Memòria privada}
  {{OCR},{2,10 s},154 MiB,516 MiB}
  {{Veu multilingüe},{6,56 s},241 MiB,1.039 MiB}

@@ -13,7 +13,7 @@ L'enginyeria d'escorIA ha comportat estudiar mecanismes de realització independ
 
 La selecció del medi de realització ha de permetre compondre funcionalitat nativa, conservar recursos entre execucions, distribuir un programa executable i mantenir una interfície independent. Els assajos de viabilitat de la revisió \texttt{b738fce1} van examinar sistemàticament aquestes qüestions en programes Java reduïts. L'ús de classes i mètodes natius evita haver de definir un llenguatge de composició amb semàntica independent del llenguatge d'implementació. La identificació dels tipus i la càrrega de classes són, però, operacions concretes del medi Java que s'han de comprendre abans de basar-hi una capacitat de composició.
 
-\pxTable[caption={Objectes de les proves de viabilitat Java},cellmode=paragraph]
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Objectes de les proves de viabilitat Java},cellmode=paragraph]
  {Investigació,Propietat examinada}
  {{Callable Java},{Set grups de proves P1--P7 sobre crides, tipus, identitat i composició; les comprovacions previstes van passar. La identitat de classe i l'esborrament de tipus delimiten la informació disponible en temps d'execució.}}
  {{Core IPC},{Comunicació local entre processos independents i esperes; proves en Windows i WSL2. La separació permet exercitar la residència del procés amb una interfície de vida independent.}}
@@ -27,7 +27,7 @@ La selecció del medi de realització ha de permetre compondre funcionalitat nat
 
 Es van iniciar dues JVM noves per a cada mesura i es van recollir mostres aproximadament cada 100 ms. L'instrumental permet distingir la memòria resident (working set), la memòria privada del procés i l'ús de heap Java. La memòria privada inclou compromisos de memòria que no es corresponen necessàriament amb memòria física ocupada. Es presenten els intervals de les dues execucions, en MiB.
 
-\pxTable[caption={Residència i memòria dels processos de prova},cellmode=paragraph]
+\pxTable[width={\dimexpr\linewidth-78pt\relax},caption={Residència i memòria dels processos de prova},cellmode=paragraph]
  {Condició,Resident,Privada,Heap}
  {{Core},{45,5--45,6},{481,7--482,7},{5,1}}
  {{JavaFX},{158,4--159,1},{577,0--577,1},{49,6--49,7}}
@@ -48,7 +48,7 @@ Es van iniciar dues JVM noves per a cada mesura i es van recollir mostres aproxi
 
 Una càrrega de 164 invocacions es va exercitar durant 5,136--5,201 s. En vuit segons d'espera no es van observar increments dels comptadors de CPU del Core. Es tracta de la caracterització d'un mecanisme resident en espera, en condicions de prova i amb resolució de mostreig determinada, no d'una mesura de consum energètic.
 
-\pxTable[caption={Evolució de memòria en la prova de compilació; MiB},cellmode=paragraph]
+\pxTable[width={\dimexpr\linewidth-78pt\relax},caption={Evolució de memòria en la prova de compilació; MiB},cellmode=paragraph]
  {Mesura,Abans,Pic,Després}
  {{Resident},{40,8--40,9},{99,6--114,7},{93,2--93,7}}
  {{Privada},{477,2--477,4},{494,4--509,9},{487,4--488,1}}
@@ -60,7 +60,7 @@ La compilació va comportar 518--626 ms de temps transcorregut i 1,23--1,61 s de
 
 Les relacions de l'arquitectura acceptada s'estableixen al voltant d'Operation, Routine i Run. Una Operation rep valors d'un tipus definit i proporciona resultats del tipus de sortida; una Routine expressa composició de funcionalitat en Java; un Run identifica i fa observable una execució. El Core és responsable de l'execució i de les seves relacions, corresponguin a una invocació directa o a una composició. La durada d'una instància, la identitat d'una execució i la informació persistent produïda per una funcionalitat representen dimensions de significat diferents.
 
-\pxTable[caption={Distincions de responsabilitat en el programari},cellmode=paragraph]
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Distincions de responsabilitat en el programari},cellmode=paragraph]
  {Aspecte,Conseqüència de disseny}
  {{Instància de funcionalitat},{Pot retenir recursos entre execucions. Les relacions entre instàncies poden establir una durada de recursos compartida.}}
  {{Execució},{Run registra identitat, progressió, resultat i incidències; una composició pot invocar altres Operations mitjançant Core.}}
@@ -75,7 +75,7 @@ Les revisions \texttt{47befc43}, \texttt{5bb5b3ef} i \texttt{8321a646} documenta
 
 Les proves preparatòries del Dashboard van exercitar mecanismes de JavaFX amb les condicions reals de la biblioteca. El registre inicial va agrupar 30 comprovacions (grups A--G); el conjunt ampliat va arribar a 34. En particular, els controls gràfics poden transformar informació o l'ordre de les col·leccions fins i tot quan la seva presentació sembla correcta. Aquest fet té conseqüències en una aplicació de composició i inspecció.
 
-\pxTable[caption={Observacions de les proves de representació i interacció},cellmode=paragraph]
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Observacions de les proves de representació i interacció},cellmode=paragraph]
  {Problema,Observació i conseqüència}
  {{Fidelitat textual},{Alguns controls descartaven U+000C, U+0000 i U+0007; la representació escapada i la correspondència entre posicions permetien conservar la cadena.}}
  {{Ordre de col·lecció},{Ordenar directament una llista c,a,b podia modificar-ne el valor; SortedList preservava l'ordre de la font.}}
@@ -91,7 +91,7 @@ Font primària de la prova: \href{https://github.com/DidacLL/escorIA/tree/626974
 
 Diverses realitzacions prèvies van permetre exercitar recorreguts de programari complet, entre els quals el transport de dades, la interacció amb el sistema de fitxers i la verificació del processament resident. Les aportacions d'enginyeria es conserven a través de les proves i de les propietats conegudes, encara que la realització final hagi canviat.
 
-\pxTable[caption={Evidència de recorreguts de verificació històrics},cellmode=paragraph]
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Evidència de recorreguts de verificació històrics},cellmode=paragraph]
  {Revisió i evidència,Abast}
  {{\href{https://github.com/DidacLL/escorIA/tree/413947f8879664961668b27befec560293c21924/verification}{413947f8, ResidentCoreCheck.java}},{Comportament del Core resident, rutes de dades i aturada anòmala.}}
  {{\href{https://github.com/DidacLL/escorIA/tree/549331f707ce47863ad63232fad9945411a1d81f/.agents/orchestrator/stage1-computer-functionality}{549331f7, VERIFICATION.md}},{Transport de 16.000.000 bytes; recorreguts Windows de fitxers i documents, UTF-8/UTF-16LE, camins llargs de 420 caràcters i junctions.}}

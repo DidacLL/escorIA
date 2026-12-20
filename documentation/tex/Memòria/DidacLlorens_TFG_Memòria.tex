@@ -1,4 +1,5 @@
 \PassOptionsToPackage{english}{babel}
+\PassOptionsToPackage{hyphens}{url}
 \PassOptionsToClass{MEM,GLS}{P3CTeX}
 \input{../TFGPreamble.tex}
 \LoadPreamble[DIA,PM,diagrams-config={unit=1cm,float=H},toc=false]{Memòria}[Memòria del Treball Fi de Grau]
@@ -195,7 +196,7 @@ La concepció d'Engelbart \cite{engelbart1962augment} de l'augment de la capacit
 
 Les aproximacions de la taula~\ref{tab:relacionats} acrediten que diversos constituents de la proposta tenen antecedents funcionals; no són una ordenació comercial dels productes. La qüestió és què aporta cadascun a l'objecte d'investigació i què queda per estudiar.
 
-\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-36pt\relax,caption={Antecedents funcionals i relació amb la investigació},label=tab:relacionats]
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width={\dimexpr\linewidth-66pt\relax},caption={Antecedents funcionals i relació amb la investigació},label=tab:relacionats]
  {Aproximació,Aspecte d'interès,Diferència en l'objecte d'estudi}
  {{DSPy i PAL},{Composició amb models; separació de la interpretació i el càlcul.},{Les contribucions d'escorIA no es limiten a crides a models.}}
  {{Home Assistant \cite{homeassistant2026} i Rhasspy \cite{rhasspy2026}},{Assistència, reconeixement i automatització en un domini local.},{La base de treball és la funcionalitat de l'ordinador personal.}}
@@ -282,7 +283,7 @@ La figura~\ref{fig:mem-solapament} mostra l'interval de sis distractors i els tr
 
 La investigació amb Qwen3-0.6B-Q8\_0 i llama.cpp a la CPU va permetre posar a prova una premissa habitual del disseny amb models: si es restringeix la sortida a les alternatives conegudes, s'obté una contribució controlada. En efecte, es pot controlar que la sortida sigui admissible, però això és una propietat diferent de la bondat de la decisió.
 
-\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-36pt\relax,caption={Observacions de la comprovació de tria i judici acotats},label=tab:mem-criteris-prova]
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width={\dimexpr\linewidth-66pt\relax},caption={Observacions de la comprovació de tria i judici acotats},label=tab:mem-criteris-prova]
  {{Problema},{Resultat esperat},{Resultat observat}}
  {{Tren abans de les 9 h: alternatives 11 h i 8 h},{8 h},{11 h}}
  {{Mateixes alternatives en ordre invers},{8 h},{8 h}}
@@ -334,7 +335,7 @@ La regla evita tries incorrectes en aquests casos a costa de resoldre només 6 d
 
 Una computació de natural-language inference (NLI) estudia relacions d'implicació i contradicció entre material i afirmació, no la generació d'una resposta. Es van comparar mDeBERTa multilingüe quantitzat i MiniLMv2 amb una regla de probabilitat guanyadora mínima de 0,60 i una comprovació amb la frase oposada. A diferència de les etiquetes generatives de les proves anteriors, aquí es parteix d'un model d'una contribució específica.
 
-\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-36pt\relax,caption={Resultats del judici especialitzat sota la regla assajada},label=tab:mem-nli]
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width={\dimexpr\linewidth-78pt\relax},caption={Resultats del judici especialitzat sota la regla assajada},label=tab:mem-nli]
  {Model i mostra,Verdicte esperat,Decisió omesa,Decisió errònia}
  {{mDeBERTa; 25 desenvolupament},15,10,0}
  {{MiniLMv2; els mateixos 25},14,5,6}
@@ -353,7 +354,7 @@ Quan existeix una definició formal del resultat, es disposa de formes de verifi
 \]
 La ponderació i la resolució del problema d'optimització són responsabilitats separables: es pot emprar una tècnica aproximada per preparar els pesos i contrastar exactament el resultat de l'optimització donats aquests pesos.
 
-\pxTable[preset=p3c-data,width=\dimexpr\linewidth-36pt\relax,caption={Exemple analític de pesos competitius en un aparellament},label=tab:pesos]
+\pxTable[preset=p3c-data,width={\dimexpr\linewidth-66pt\relax},caption={Exemple analític de pesos competitius en un aparellament},label=tab:pesos]
  {,X,Y}
  {A,10,9}
  {B,9,1}
@@ -507,7 +508,7 @@ Una conseqüència immediata del canvi és l'eliminació de la dependència entr
 
 En la realització actual un Run és identificable mitjançant un UUID, reté l'Operation, l'entrada, els valors publicats, les marques temporals i la fallada si n'hi ha hagut. La crida interna obté la referència al Run; \texttt{await()} permet continuar amb el valor Java. Les interfícies externes obtenen l'identificador i consulten la representació del Run mitjançant el protocol. S'ha separat també la feina de publicació de l'output de la seva codificació i persistència.
 
-\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width=\dimexpr\linewidth-36pt\relax,caption={Evolució de la frontera entre execució i enregistrament},label=tab:mem-persistencia]
+\pxTable[preset=p3c-data,cellmode=paragraph,paragraphcoltype=p,align=l,width={\dimexpr\linewidth-66pt\relax},caption={Evolució de la frontera entre execució i enregistrament},label=tab:mem-persistencia]
  {Realització,Fil de càlcul,Enregistrament}
  {{Síncrona},{Còmput; serialització; SQL},{Mateix fil}}
  {{Asíncrona parcial},{Còmput; serialització},{SQL}}
@@ -555,7 +556,7 @@ La segona part de l'etapa ha avançat fins a la integració de la branca funcion
 
 L'etapa d'aplicació ja disposa d'una base executada en què es poden observar i compondre funcionalitats. La integració de la funcionalitat és el següent pas per confrontar, dins l'aplicació, les propietats obtingudes a les investigacions de tècniques. L'informe complementari de disseny i verificació recull un inventari de les propietats comprovades, els experiments i els seus artefactes primaris; permet distingir l'evidència tècnica dels prototips, les correccions de la realització i el grau de verificació de l'increment integrat.
 
-\chapter{Desenvolupament de programari assistit per intel·ligència artificial}\label{cap:metodologia}
+\chapter[Desenvolupament assistit per intel·ligència artificial]{Desenvolupament de programari assistit\\per intel·ligència artificial}\label{cap:metodologia}
 
 \section{Distribució del treball intel·lectual i tècnic}
 
@@ -567,7 +568,7 @@ En aquest context, el repositori constitueix un medi de treball compartit en el 
 
 \section{La verificació com a part del procés de coneixement}
 
-L'enginyer ha establert els objectius i les relacions fonamentals del producte; els col·laboradors computacionals han disposat d'autonomia per resoldre qüestions tècniques dins d'aquella direcció. Aquest repartiment ha permès plantejar problemes d'enginyeria cada vegada més concrets mentre s'aprofitava una capacitat de treball distribuïda. La qualitat de la contribució depèn de l'evidència que permet obtenir i del seu valor respecte de la finalitat.
+L'enginyer ha establert els objectius i les relacions fonamentals del producte; els serveis d'IA han disposat d'autonomia per resoldre qüestions tècniques dins d'aquella direcció. Aquest repartiment ha permès plantejar problemes d'enginyeria cada vegada més concrets mentre s'aprofitava una capacitat de treball distribuïda. La qualitat de la contribució depèn de l'evidència que permet obtenir i del seu valor respecte de la finalitat.
 
 La verificació d'un comportament comporta diversos nivells de coneixement. Una prova de viabilitat pot establir que el compilador Java permet analitzar tipus inferits; la realització del generador ha d'aprofitar aquesta propietat per produir classes executables; la prova d'una Routine ha d'exercitar la continuació amb els valors que corresponen al punt recuperat. A cada nivell l'objecte d'estudi esdevé més proper al comportament de l'aplicació. La disponibilitat del mecanisme, la correcció de la seva realització i l'adequació de la funcionalitat són, per tant, afirmacions amb evidències diferents.
 
