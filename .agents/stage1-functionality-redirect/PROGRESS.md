@@ -21,6 +21,19 @@ Verification and assumptions:
 - This slice does not claim that the rest of `dbf50494` satisfies the redirect: remaining capability families, state preparation and model work still require review and migration.
 - No assumptions about the semantic compatibility of different diff algorithms have been introduced; the selected algorithm is the existing linear-space Myers diff.
 
+## Completed slice — Phase 1 TextSimilarity deterministic alternatives
+
+Added the shared plain-text pair contract and three interchangeable deterministic strategies:
+- `escoria/families/TextSimilarity.java`
+- `escoria/operations/similarity/ExactNormalizedSimilarity.java`
+- `escoria/operations/similarity/EditDistanceSimilarity.java`
+- `escoria/operations/similarity/LexicalSimilarity.java`
+- `escoria/operations/similarity/SimilarityText.java`
+
+Reuses existing TextProcessing normalization, tokenization and two-row Levenshtein computation (also used in dbf50494 ranking code). No new dependencies. Null text is empty; whitespace runs collapse, case and diacritics are ignored. Equal normalized strings score 1; distinct tokenless strings score 0 in Jaccard. Edit distance uses UTF-16 code units. Lexical scores ignore token order and multiplicity. Scores are not calibrated probabilities. Only fastest() is provided until the embedding strategy exists.
+
+Source review only; independent tests and CI compilation remain pending. Existing TextMatch and ranking code are not used by this family; their disposition remains separate work.
+
 ## Exact next pending slice
 
-**Phase 1 — `TextSimilarity` base family:** introduce the shared plain-text pair input and normalized score contract with `ExactNormalizedSimilarity`, `EditDistanceSimilarity` and `LexicalSimilarity`, ensuring all accept identical input semantics. Leave embedding/model-backed composition and other Phase 1 groups pending. Do not retain `TextMatch` as a substitute for this contract.
+Phase 1 — VectorSimilarity: implement the vector-pair cosine contract before embedding composition. Retained vector preparation and EmbeddingTextSimilarityRoutine remain pending.
