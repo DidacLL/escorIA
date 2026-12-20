@@ -134,6 +134,10 @@ Added HybridRankRoutine composing LexicalRank and VectorRank through Core.run an
 
 Added separate PreparedRank input (query, collectionName, topK) and result reusing Rank.Match; fastest() selects PreparedLexicalRank. Loads the typed lexical-index-v1 artifact through ComputationalStateStore, tokenizes only the query, and scores retained statistics. Extracted the existing inline BM25 formula into package-private Bm25 so both alternatives use identical scoring, including repeated query terms and zero average-length handling. Original positions, duplicates, stable ties and topK semantics preserved; invalid retained positions and missing/incompatible state fail explicitly. Legacy TextRank unchanged. Retained JSON is loaded per execution, not cached. No new dependencies or tests. Source inspection only; compilation and inline/prepared equivalence verification pending.
 
+## Completed slice — Phase 2 PreparedVectorRank
+
+Added PreparedVectorRank and PreparedRank.best(). Reads retained passage vectors, checks artifact format, role, model identity, dimensions and item/vector correspondence. Encodes only the query, closes the encoder before scanning, and reuses VectorSimilarity and RankedPassages. Preserves raw cosine, original positions, duplicates, ties and topK semantics. No passage encoding or refitting. Retained JSON and encoder are opened per execution; model identity hashing still incurs file I/O. Offline supplied-query-vector verification is not exposed through the text-only PreparedRank contract and remains pending. Missing or incompatible state fails explicitly. No new dependencies or tests. Source inspection only; compilation and inline/prepared equivalence verification pending.
+
 ## Exact next pending slice
 
-Phase 2 — PreparedVectorRank using retained OnnxVectorPrepare vectors and PreparedRank.best().
+Phase 2 — PreparedHybridRankRoutine using retained lexical shortlist and vector reranking of shortlisted IDs.
