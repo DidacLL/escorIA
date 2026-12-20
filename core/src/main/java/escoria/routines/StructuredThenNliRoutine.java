@@ -16,10 +16,21 @@ import java.util.function.Consumer;
  * {@link OnnxNliJudge}.
  */
 public class StructuredThenNliRoutine extends Routine<EvidenceEvaluate.Input, EvidenceEvaluate.Result>
-    implements EvidenceEvaluate {
+    implements EvidenceEvaluate, AutoCloseable {
+
+    private final OnnxNliJudge nliJudge;
+    private final boolean createdInternally;
 
     public StructuredThenNliRoutine(Core core) {
         super(core);
+        this.nliJudge = new OnnxNliJudge(core);
+        this.createdInternally = true;
+    }
+
+    public StructuredThenNliRoutine(Core core, OnnxNliJudge nliJudge) {
+        super(core);
+        this.nliJudge = Objects.requireNonNull(nliJudge, "nliJudge");
+        this.createdInternally = false;
     }
 
     @Override
@@ -35,6 +46,13 @@ public class StructuredThenNliRoutine extends Routine<EvidenceEvaluate.Input, Ev
         if (predicate != null && predicate.factKey() != null && !predicate.factKey().isBlank()) {
             return core.run(ExtractAndEvaluateRoutine.class, input).await();
         }
-        return core.run(OnnxNliJudge.class, input).await();
+        return core.run(nliJudge, input).await();
+    }
+
+    @Override
+    public void close() {
+        if (createdInternally) {
+            nliJudge.close();
+        }
     }
 }

@@ -29,6 +29,7 @@ public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEval
 
     private static final String SETTINGS = "nli.onnx";
     private OnnxSupport.LoadedModel model;
+    private boolean closed;
     private String logitsOutput;
     private Verdict[] labels;
 
@@ -88,6 +89,7 @@ public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEval
 
     @Override
     public synchronized void close() {
+        closed = true;
         if (model != null) {
             model.close();
             model = null;
@@ -96,6 +98,9 @@ public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEval
 
     @Override
     protected synchronized Result execute(Input input, Consumer<Result> output) {
+        if (closed) {
+            throw new IllegalStateException("OnnxNliJudge has already been closed.");
+        }
         Objects.requireNonNull(input, "input");
         if (input.sourceText() == null || input.sourceText().isBlank()
             || input.claim() == null

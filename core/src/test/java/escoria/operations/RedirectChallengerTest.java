@@ -951,7 +951,6 @@ class RedirectChallengerTest {
         } finally {
             pool.shutdownNow();
             pool.awaitTermination(10, TimeUnit.SECONDS);
-            ComputationalStateStore.flush();
         }
     }
 

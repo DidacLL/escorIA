@@ -5,7 +5,6 @@ import escoria.core.Operation;
 import escoria.families.Cluster;
 import escoria.operations.ranking.OnnxVectorPrepare;
 import escoria.toolkit.ComputationalStateStore;
-import escoria.toolkit.TextProcessing;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -67,40 +66,54 @@ public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cl
             throw new IllegalArgumentException("Cluster count k must be between 1 and " + n + ".");
         }
 
-        // Stage 1: load and validate retained vectors (uniform finite non-zero vectors).
-        float[][] vectors = state.vectors();
+        // Stage 1: validate and L2-normalize all retained vectors once in O(N * D) so the
+        // seeding and Lloyd's assignment loops reduce to pure dot products.
+        float[][] rawVectors = state.vectors();
+        double[][] unitVectors = new double[n][dimensions];
         for (int i = 0; i < n; i++) {
-            float[] vec = vectors[i];
+            float[] vec = rawVectors[i];
             if (vec == null || vec.length != dimensions) {
                 throw new IllegalArgumentException("Invalid vector dimensions at item " + i);
             }
-            double normSq = 0.0;
+            double scale = 0.0;
             for (int d = 0; d < dimensions; d++) {
                 if (!Float.isFinite(vec[d])) {
                     throw new IllegalArgumentException("Nonfinite vector component at item " + i);
                 }
-                normSq += (double) vec[d] * vec[d];
+                scale = Math.max(scale, Math.abs((double) vec[d]));
             }
-            if (normSq == 0.0) {
+            if (scale == 0.0) {
                 throw new IllegalArgumentException("Zero-magnitude vector at item " + i);
+            }
+            double normSq = 0.0;
+            double[] dst = unitVectors[i];
+            for (int d = 0; d < dimensions; d++) {
+                double v = vec[d] / scale;
+                dst[d] = v;
+                normSq += v * v;
+            }
+            double invNorm = 1.0 / Math.sqrt(normSq);
+            for (int d = 0; d < dimensions; d++) {
+                dst[d] *= invNorm;
             }
         }
 
         // Stage 2: deterministic farthest-first seeding (avoids random-seed nondeterminism).
-        float[][] centroids = initializeCentroidsFarthestFirst(vectors, k, dimensions);
+        double[][] centroids = initializeCentroidsFarthestFirst(unitVectors, k, dimensions);
 
         int[] assignments = new int[n];
         Arrays.fill(assignments, -1);
 
-        // Stage 3: Lloyd's cosine k-means loop — assign each vector to its nearest centroid,
-        // stop early on convergence, then recompute L2-normalized cluster centroids.
+        // Stage 3: Lloyd's cosine k-means loop — assign each unit vector to its nearest unit
+        // centroid via dot product, stop early on convergence, then recompute normalized centroids.
         for (int iter = 0; iter < MAX_ITERATIONS; iter++) {
             int[] nextAssignments = new int[n];
             for (int i = 0; i < n; i++) {
                 int bestCentroid = 0;
                 double bestSim = Double.NEGATIVE_INFINITY;
+                double[] vec = unitVectors[i];
                 for (int c = 0; c < k; c++) {
-                    double sim = TextProcessing.cosine(vectors[i], centroids[c]);
+                    double sim = dot(vec, centroids[c]);
                     if (sim > bestSim) {
                         bestSim = sim;
                         bestCentroid = c;
@@ -118,8 +131,10 @@ public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cl
             for (int i = 0; i < n; i++) {
                 int c = assignments[i];
                 counts[c]++;
+                double[] vec = unitVectors[i];
+                double[] sum = sums[c];
                 for (int d = 0; d < dimensions; d++) {
-                    sums[c][d] += vectors[i][d];
+                    sum[d] += vec[d];
                 }
             }
             for (int c = 0; c < k; c++) {
@@ -147,22 +162,21 @@ public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cl
         return ClusterGroups.finalizeGroups(nonEmpty);
     }
 
-    private static float[][] initializeCentroidsFarthestFirst(
-            float[][] vectors, int k, int dimensions) {
-        int n = vectors.length;
-        float[][] centroids = new float[k][];
+    private static double[][] initializeCentroidsFarthestFirst(
+            double[][] unitVectors, int k, int dimensions) {
+        int n = unitVectors.length;
+        double[][] centroids = new double[k][];
         boolean[] chosen = new boolean[n];
 
         chosen[0] = true;
-        centroids[0] = normalizeCopy(vectors[0], dimensions);
+        centroids[0] = Arrays.copyOf(unitVectors[0], dimensions);
         if (k == 1) {
             return centroids;
         }
 
         double[] minDistances = new double[n];
         for (int i = 1; i < n; i++) {
-            double sim = TextProcessing.cosine(vectors[i], centroids[0]);
-            minDistances[i] = 1.0 - sim;
+            minDistances[i] = 1.0 - dot(unitVectors[i], centroids[0]);
         }
 
         for (int c = 1; c < k; c++) {
@@ -175,11 +189,10 @@ public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cl
                 }
             }
             chosen[bestIdx] = true;
-            centroids[c] = normalizeCopy(vectors[bestIdx], dimensions);
+            centroids[c] = Arrays.copyOf(unitVectors[bestIdx], dimensions);
             for (int i = 0; i < n; i++) {
                 if (!chosen[i]) {
-                    double sim = TextProcessing.cosine(vectors[i], centroids[c]);
-                    double dist = 1.0 - sim;
+                    double dist = 1.0 - dot(unitVectors[i], centroids[c]);
                     if (dist < minDistances[i]) {
                         minDistances[i] = dist;
                     }
@@ -189,26 +202,32 @@ public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cl
         return centroids;
     }
 
-    private static float[] normalizeCopy(float[] vector, int dimensions) {
-        double[] copy = new double[dimensions];
-        for (int d = 0; d < dimensions; d++) {
-            copy[d] = vector[d];
+    private static double dot(double[] a, double[] b) {
+        double sum = 0.0;
+        for (int d = 0; d < a.length; d++) {
+            sum += a[d] * b[d];
         }
-        return normalize(copy, vector);
+        return sum;
     }
 
-    private static float[] normalize(double[] sum, float[] fallback) {
-        double norm = 0.0;
+    private static double[] normalize(double[] sum, double[] fallback) {
+        double scale = 0.0;
         for (double v : sum) {
-            norm = Math.hypot(norm, v);
+            scale = Math.max(scale, Math.abs(v));
         }
-        if (norm == 0.0) {
+        if (scale == 0.0) {
             return Arrays.copyOf(fallback, fallback.length);
         }
-        float[] result = new float[sum.length];
+        double normSq = 0.0;
         for (int d = 0; d < sum.length; d++) {
-            result[d] = (float) (sum[d] / norm);
+            double v = sum[d] / scale;
+            sum[d] = v;
+            normSq += v * v;
         }
-        return result;
+        double invNorm = 1.0 / Math.sqrt(normSq);
+        for (int d = 0; d < sum.length; d++) {
+            sum[d] *= invNorm;
+        }
+        return sum;
     }
 }

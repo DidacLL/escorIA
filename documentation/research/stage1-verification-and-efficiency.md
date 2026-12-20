@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-20  
 **Branch:** `plan/stage1-functionality` (PR #120)  
-**Baseline commit:** `7b663cc` → **Post-repair commit:** `eed980a`  
+**Baseline commit:** `7b663cc` → **Post-repair & audit fixes**  
 **Environment:** Windows, Java 25, Maven 3.9.11, CPU execution (`onnx.provider=CPU`, `onnx.threads=4`)
 
 ---
@@ -69,23 +69,23 @@ Executed with all 5 real local model/native engines configured simultaneously in
 ### 4.1. Root Bottlenecks Identified at Baseline (`7b663cc`)
 1. **Per-query ONNX reload & 118 MB SHA-256 re-hashing (`~1,530 ms`/call):** Calling `new OnnxTextEncoder(...)` inside each query masked the ~3 ms vector scan. Fixed by extracting atomic `OnnxTextEncode` (`AutoCloseable`, lazy-opened), caching file SHA-256 by `(path, size, mtime)`, and supporting warm instance reuse + shared-Operation constructors on Routines.
 2. **Redundant $O(N^2)$ tokenization in `SimilarityGraphCluster` (`1,008.20 ms` at `N = 400`):** Fixed by extracting atomic `LexicalScoreMatrix` and `EditDistanceScoreMatrix` (`TextScoreMatrix` family) that pre-normalize/pre-tokenize once in $O(M + N)$ with symmetric self-matrix mirroring.
-3. **Synchronous Jackson JSON serialization/deserialization on computational threads:** Made `PreparedLexicalRank` slower than cold `LexicalRank` at `N <= 500`, slowed `BaselineDeviation` to `9.80 ms`, and bloated 1,000 × 384-dim vectors to `4.55 MB`. Fixed by replacing Jackson in `ComputationalStateStore` with an `mtime+size`-validated in-memory cache and a single async background binary (`.bin`) writer thread.
+3. **Synchronous Jackson JSON serialization/deserialization on computational threads:** Made `PreparedLexicalRank` slower than cold `LexicalRank` at `N <= 500`, slowed `BaselineDeviation` to `9.80 ms`, and bloated 1,000 × 384-dim vectors to `4.55 MB`. Fixed by replacing Jackson in `ComputationalStateStore` with durable atomic binary (`.bin`) writes and an `mtime+size`-validated in-memory read cache (protected by per-path `ReentrantReadWriteLock`, keeping zero coupling to `Core`).
 
 ### 4.2. Measured Before vs. After Latency & Artifact Size
 
-| Workload | Baseline (`7b663cc`) | Post-Repair (`eed980a`) | Speedup / Reduction |
+| Workload | Baseline (`7b663cc`) | Post-Repair & Audit | Speedup / Reduction |
 |---|---:|---:|---:|
-| Warm `PreparedVectorRankRoutine` query (E5 ONNX, `N = 50`) | `1,561.2 ms` | **`6.33 ms`** | **246x faster** |
-| 1,000 × 384-dim `ComputationalStateStore.save()` (caller thread) | `49.0 ms` (blocking JSON) | **`0.1 ms`** (async `.bin`) | **490x less thread blocking** |
+| Warm `PreparedVectorRankRoutine` query (E5 ONNX, `N = 50`) | `1,561.2 ms` | **`6.00 ms`** | **260x faster** |
+| 1,000 × 384-dim durable `ComputationalStateStore.save()` | `49.0 ms` (`.json`) | **`13.6 ms`** (atomic `.bin`) | **3.6x faster** |
 | 1,000 × 384-dim persisted artifact size | `4,659.1 KB` (`.json`) | **`1,591.6 KB`** (`.bin`) | **2.9x smaller** |
-| 1,000 × 384-dim `rankWithVector` scan | `43.55 ms` | **`2.15 ms`** | **20.3x faster** |
-| `SimilarityGraphClusterRoutine` (`N = 400`) | `1,008.20 ms` | **`23.90 ms`** | **42.2x faster** |
-| `PreparedLexicalRank` (`N = 100`) | `4.61 ms` (vs. cold `3.08 ms`) | **`1.01 ms`** (vs. cold `3.84 ms`) | **4.6x faster** |
-| `PreparedLexicalRank` (`N = 500`) | `7.92 ms` (vs. cold `4.89 ms`) | **`1.42 ms`** (vs. cold `5.75 ms`) | **5.6x faster** |
-| `PreparedLexicalRank` (`N = 1,000`) | `9.51 ms` (vs. cold `10.15 ms`) | **`2.55 ms`** (vs. cold `10.68 ms`) | **3.7x faster** |
-| `BaselineDeviation` (10k baseline) | `9.80 ms` | **`0.57 ms`** | **17.2x faster** |
-| `FittedNaiveBayesClassify` (`N = 1,000`) | `2.43 ms` | **`0.91 ms`** | **2.7x faster** |
-| `VectorKMeansCluster` (`N = 1,000 × 384`, `k = 5`) | `222.4 ms` | **`175.6 ms`** | **1.27x faster** |
-| `ExactGroup` (`N = 400`) | `1.83 ms` | `1.99 ms` | Equivalent (`O(N)`) |
-| `WeightedMatch` (`100 × 100`, 10k edges) | `52.20 ms` | `45.29 ms` | Equivalent |
-| `LineDiff` (1,000 lines, 5% modified) | `4.87 ms` | `5.27 ms` | Equivalent |
+| 1,000 × 384-dim `rankWithVector` scan | `43.55 ms` | **`3.33 ms`** | **13.1x faster** |
+| `SimilarityGraphClusterRoutine` (`N = 400`) | `1,008.20 ms` | **`26.12 ms`** | **38.6x faster** |
+| `PreparedLexicalRank` (`N = 100`) | `4.61 ms` (vs. cold `3.08 ms`) | **`0.85 ms`** (vs. cold `3.33 ms`) | **5.4x faster** |
+| `PreparedLexicalRank` (`N = 500`) | `7.92 ms` (vs. cold `4.89 ms`) | **`1.44 ms`** (vs. cold `4.65 ms`) | **5.5x faster** |
+| `PreparedLexicalRank` (`N = 1,000`) | `9.51 ms` (vs. cold `10.15 ms`) | **`2.83 ms`** (vs. cold `8.93 ms`) | **3.4x faster** |
+| `BaselineDeviation` (10k baseline) | `9.80 ms` | **`0.64 ms`** | **15.3x faster** |
+| `FittedNaiveBayesClassify` (`N = 1,000`) | `2.43 ms` | **`0.72 ms`** | **3.4x faster** |
+| `VectorKMeansCluster` (`N = 1,000 × 384`, `k = 5`) | `222.4 ms` | **`130.3 ms`** | **1.71x faster** |
+| `ExactGroup` (`N = 400`) | `1.83 ms` | `1.74 ms` | Equivalent (`O(N)`) |
+| `WeightedMatch` (`100 × 100`, 10k edges) | `52.20 ms` | `46.70 ms` | Equivalent |
+| `LineDiff` (1,000 lines, 5% modified) | `4.87 ms` | `5.06 ms` | Equivalent |

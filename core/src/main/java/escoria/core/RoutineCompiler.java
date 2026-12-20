@@ -149,7 +149,8 @@ public class RoutineCompiler {
                     || name.equals("core")
                     || name.equals("input")
                     || name.equals("output")
-                    || name.equals("createdInternally")) {
+                    || name.equals("createdInternally")
+                    || name.startsWith("__escoria")) {
                 throw new IllegalArgumentException("Invalid shared Operation field name: " + name);
             }
             if (!seenNames.add(name)) {
@@ -237,11 +238,36 @@ public class RoutineCompiler {
         builder.append("    private final boolean createdInternally;\n\n");
 
         // Default (Core) constructor required for discovery, core.run(Class, input) and recovery.
+        // If any later constituent constructor fails, close already-constructed AutoCloseables.
         builder.append("    public ").append(name).append("(Core core) {\n");
         builder.append("        super(core);\n");
-        for (var param : shared) {
+        if (shared.size() == 1) {
+            var param = shared.getFirst();
             builder.append("        this.").append(param.name())
                 .append(" = new ").append(param.type()).append("(core);\n");
+        } else {
+            for (var param : shared) {
+                builder.append("        ").append(param.type()).append(" __init_")
+                    .append(param.name()).append(" = null;\n");
+            }
+            builder.append("        try {\n");
+            for (var param : shared) {
+                builder.append("            __init_").append(param.name())
+                    .append(" = new ").append(param.type()).append("(core);\n");
+            }
+            builder.append("        } catch (Throwable failure) {\n");
+            for (int i = shared.size() - 1; i >= 0; i--) {
+                var param = shared.get(i);
+                builder.append("            if (__init_").append(param.name()).append(" instanceof AutoCloseable c) {\n");
+                builder.append("                try { c.close(); } catch (Exception suppressed) { failure.addSuppressed(suppressed); }\n");
+                builder.append("            }\n");
+            }
+            builder.append("            throw failure;\n");
+            builder.append("        }\n");
+            for (var param : shared) {
+                builder.append("        this.").append(param.name())
+                    .append(" = __init_").append(param.name()).append(";\n");
+            }
         }
         builder.append("        this.createdInternally = true;\n");
         builder.append("    }\n\n");

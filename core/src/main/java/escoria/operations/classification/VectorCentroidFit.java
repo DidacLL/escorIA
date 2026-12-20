@@ -73,14 +73,20 @@ public class VectorCentroidFit extends Operation<VectorCentroidFit.Input, Vector
             var centroids = new TreeMap<String, float[]>();
             for (var entry : sums.entrySet()) {
                 double[] sum = entry.getValue();
-                double norm = 0.0;
-                for (double component : sum) norm = Math.hypot(norm, component);
-                if (norm == 0.0) {
+                double scale = 0.0;
+                for (double component : sum) scale = Math.max(scale, Math.abs(component));
+                if (scale == 0.0) {
                     throw new IllegalArgumentException("Undefined centroid direction for label " + entry.getKey());
                 }
+                double normSq = 0.0;
+                for (double component : sum) {
+                    double v = component / scale;
+                    normSq += v * v;
+                }
+                double invNorm = 1.0 / (scale * Math.sqrt(normSq));
                 // Normalizing the sum is equivalent to normalizing the arithmetic mean.
                 float[] centroid = new float[dimensions];
-                for (int d = 0; d < dimensions; d++) centroid[d] = (float) (sum[d] / norm);
+                for (int d = 0; d < dimensions; d++) centroid[d] = (float) (sum[d] * invNorm);
                 centroids.put(entry.getKey(), centroid);
             }
             store.save(KIND, input.modelName(),

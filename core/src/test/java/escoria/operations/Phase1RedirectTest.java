@@ -88,7 +88,6 @@ class Phase1RedirectTest {
 
     @AfterEach
     void cleanupArtifacts() throws IOException {
-        ComputationalStateStore.flush();
         for (Path artifact : trackedArtifacts) {
             Files.deleteIfExists(artifact);
         }
@@ -171,7 +170,6 @@ class Phase1RedirectTest {
         assertThrows(IllegalArgumentException.class, () -> new ComputationalStateStore.Metadata("v1", "m", 0));
         assertThrows(IllegalArgumentException.class, () -> reader2.read("sample", "../escape", SamplePayload.class));
         assertThrows(IllegalArgumentException.class, () -> reader2.read("sample", "a/b", SamplePayload.class));
-        ComputationalStateStore.flush();
     }
 
     // -------------------------------------------------------------------------

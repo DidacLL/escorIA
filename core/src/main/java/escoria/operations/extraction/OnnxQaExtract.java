@@ -25,6 +25,7 @@ public class OnnxQaExtract extends Operation<Extract.Input, Extract.Result>
 
     private static final String SETTINGS = "qa.onnx";
     private OnnxSupport.LoadedModel model;
+    private boolean closed;
     private Set<String> outputs;
     private String startOutput;
     private String endOutput;
@@ -59,6 +60,7 @@ public class OnnxQaExtract extends Operation<Extract.Input, Extract.Result>
 
     @Override
     public synchronized void close() {
+        closed = true;
         if (model != null) {
             model.close();
             model = null;
@@ -67,6 +69,9 @@ public class OnnxQaExtract extends Operation<Extract.Input, Extract.Result>
 
     @Override
     protected synchronized Result execute(Input input, Consumer<Result> output) {
+        if (closed) {
+            throw new IllegalStateException("OnnxQaExtract has already been closed.");
+        }
         Objects.requireNonNull(input, "input");
         String sourceText = input.sourceText() == null ? "" : input.sourceText();
         String query = buildQuery(input.target());

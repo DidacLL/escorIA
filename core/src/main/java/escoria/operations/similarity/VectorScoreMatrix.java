@@ -7,7 +7,9 @@ import java.util.function.Consumer;
 
 /**
  * Atomic dense vector cosine similarity matrix Operation over two batches of equal-dimension
- * finite vectors. Returns {@code 0.0} when either vector has zero magnitude.
+ * finite vectors. Pre-normalizes each vector once in {@code O((M + N) * D)} so the pairwise
+ * {@code O(M * N * D)} loop is a division-free dot product. Returns {@code 0.0} when either
+ * vector has zero magnitude.
  */
 public class VectorScoreMatrix extends Operation<VectorScoreMatrix.Input, VectorScoreMatrix.Result> {
 
@@ -28,34 +30,51 @@ public class VectorScoreMatrix extends Operation<VectorScoreMatrix.Input, Vector
         if (left.length == 0 || right.length == 0) {
             return new Result(new double[left.length][right.length]);
         }
-        // Validate finite components and uniform dimensions across both batches up front.
-        int dims = validateBatch(left, -1, "left");
-        validateBatch(right, dims, "right");
+
+        // Validate dimensions and pre-normalize each side once in O((M + N) * D).
+        int dims = validateAndGetDimensions(left, -1, "left");
+        double[][] leftUnit = normalizeBatch(left, dims);
 
         double[][] scores = new double[left.length][right.length];
         if (left == right) {
             // Symmetric self-matrix: compute only the upper triangle and mirror to the lower half.
             for (int i = 0; i < left.length; i++) {
-                scores[i][i] = isZero(left[i]) ? 0.0 : 1.0;
+                double[] a = leftUnit[i];
+                if (a == null) {
+                    continue;
+                }
+                scores[i][i] = 1.0;
                 for (int j = i + 1; j < left.length; j++) {
-                    double score = cosine(left[i], left[j]);
+                    double[] b = leftUnit[j];
+                    if (b == null) {
+                        continue;
+                    }
+                    double score = clampedDot(a, b);
                     scores[i][j] = score;
                     scores[j][i] = score;
                 }
             }
         } else {
+            validateAndGetDimensions(right, dims, "right");
+            double[][] rightUnit = normalizeBatch(right, dims);
             for (int i = 0; i < left.length; i++) {
-                float[] l = left[i];
+                double[] a = leftUnit[i];
+                if (a == null) {
+                    continue;
+                }
                 double[] row = scores[i];
                 for (int j = 0; j < right.length; j++) {
-                    row[j] = cosine(l, right[j]);
+                    double[] b = rightUnit[j];
+                    if (b != null) {
+                        row[j] = clampedDot(a, b);
+                    }
                 }
             }
         }
         return new Result(scores);
     }
 
-    private static int validateBatch(float[][] batch, int expectedDims, String side) {
+    private static int validateAndGetDimensions(float[][] batch, int expectedDims, String side) {
         int dims = expectedDims;
         for (int i = 0; i < batch.length; i++) {
             float[] vec = batch[i];
@@ -76,37 +95,42 @@ public class VectorScoreMatrix extends Operation<VectorScoreMatrix.Input, Vector
         return dims;
     }
 
-    private static boolean isZero(float[] vec) {
-        for (float v : vec) {
-            if (v != 0.0f) {
-                return false;
+    /** Scale-normalizes each vector to unit length in double precision; zero vectors map to {@code null}. */
+    private static double[][] normalizeBatch(float[][] batch, int dims) {
+        double[][] unit = new double[batch.length][];
+        for (int i = 0; i < batch.length; i++) {
+            float[] vec = batch[i];
+            double scale = 0.0;
+            for (int d = 0; d < dims; d++) {
+                double abs = Math.abs((double) vec[d]);
+                if (abs > scale) {
+                    scale = abs;
+                }
             }
+            if (scale == 0.0) {
+                continue;
+            }
+            double[] normalized = new double[dims];
+            double normSq = 0.0;
+            for (int d = 0; d < dims; d++) {
+                double v = vec[d] / scale;
+                normalized[d] = v;
+                normSq += v * v;
+            }
+            double invNorm = 1.0 / Math.sqrt(normSq);
+            for (int d = 0; d < dims; d++) {
+                normalized[d] *= invNorm;
+            }
+            unit[i] = normalized;
         }
-        return true;
+        return unit;
     }
 
-    /** Scale-normalized cosine similarity avoiding float overflow/underflow; returns 0.0 for zero vectors. */
-    private static double cosine(float[] left, float[] right) {
-        double leftScale = 0.0;
-        double rightScale = 0.0;
-        for (int i = 0; i < left.length; i++) {
-            leftScale = Math.max(leftScale, Math.abs((double) left[i]));
-            rightScale = Math.max(rightScale, Math.abs((double) right[i]));
-        }
-        if (leftScale == 0.0 || rightScale == 0.0) {
-            return 0.0;
-        }
+    private static double clampedDot(double[] left, double[] right) {
         double dot = 0.0;
-        double leftNormSq = 0.0;
-        double rightNormSq = 0.0;
-        for (int i = 0; i < left.length; i++) {
-            double a = left[i] / leftScale;
-            double b = right[i] / rightScale;
-            dot += a * b;
-            leftNormSq += a * a;
-            rightNormSq += b * b;
+        for (int d = 0; d < left.length; d++) {
+            dot += left[d] * right[d];
         }
-        double cos = dot / Math.sqrt(leftNormSq * rightNormSq);
-        return Math.max(-1.0, Math.min(1.0, cos));
+        return Math.max(-1.0, Math.min(1.0, dot));
     }
 }

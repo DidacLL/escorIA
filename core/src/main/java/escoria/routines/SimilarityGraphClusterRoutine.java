@@ -63,29 +63,55 @@ public class SimilarityGraphClusterRoutine extends Routine<Cluster.Input, Cluste
         }
 
         // Stage 3: if maxClusters is set, greedily merge the two closest components (single-linkage)
-        // until the group count is within the requested cap.
+        // using an incrementally updated inter-component max-similarity matrix (O(C^2) merges).
         int maxClusters = input.maxClusters();
-        if (maxClusters > 0) {
-            while (components.size() > maxClusters) {
-                int bestA = 0;
-                int bestB = 1;
+        if (maxClusters > 0 && components.size() > maxClusters) {
+            int c = components.size();
+            double[][] compSim = new double[c][c];
+            for (int a = 0; a < c; a++) {
+                for (int b = a + 1; b < c; b++) {
+                    double maxSim = maxInterComponentSimilarity(components.get(a), components.get(b), similarities);
+                    compSim[a][b] = maxSim;
+                    compSim[b][a] = maxSim;
+                }
+            }
+            boolean[] active = new boolean[c];
+            java.util.Arrays.fill(active, true);
+            int remaining = c;
+            while (remaining > maxClusters) {
+                int bestA = -1;
+                int bestB = -1;
                 double bestSim = Double.NEGATIVE_INFINITY;
-                for (int a = 0; a < components.size(); a++) {
-                    List<Integer> compA = components.get(a);
-                    for (int b = a + 1; b < components.size(); b++) {
-                        List<Integer> compB = components.get(b);
-                        double maxInterSim = maxInterComponentSimilarity(compA, compB, similarities);
-                        if (maxInterSim > bestSim) {
-                            bestSim = maxInterSim;
+                for (int a = 0; a < c; a++) {
+                    if (!active[a]) continue;
+                    for (int b = a + 1; b < c; b++) {
+                        if (!active[b]) continue;
+                        if (compSim[a][b] > bestSim) {
+                            bestSim = compSim[a][b];
                             bestA = a;
                             bestB = b;
                         }
                     }
                 }
-                List<Integer> merged = components.get(bestA);
-                merged.addAll(components.remove(bestB));
-                Collections.sort(merged);
+                components.get(bestA).addAll(components.get(bestB));
+                Collections.sort(components.get(bestA));
+                active[bestB] = false;
+                remaining--;
+                for (int x = 0; x < c; x++) {
+                    if (active[x] && x != bestA) {
+                        double mergedSim = Math.max(compSim[bestA][x], compSim[bestB][x]);
+                        compSim[bestA][x] = mergedSim;
+                        compSim[x][bestA] = mergedSim;
+                    }
+                }
             }
+            var surviving = new ArrayList<List<Integer>>(remaining);
+            for (int a = 0; a < c; a++) {
+                if (active[a]) {
+                    surviving.add(components.get(a));
+                }
+            }
+            components = surviving;
         }
 
         return ClusterGroups.finalizeGroups(components);

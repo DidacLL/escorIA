@@ -34,6 +34,7 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
 
     private Path loadedModelDir;
     private Model loadedModel;
+    private boolean closed;
 
     public record Input(String filePath, String modelPath) {}
 
@@ -48,6 +49,9 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
 
     @Override
     protected synchronized Result execute(Input input, Consumer<Result> output) {
+        if (closed) {
+            throw new IllegalStateException("SpeechRecognize has already been closed.");
+        }
         if (input == null || input.filePath() == null || input.filePath().isBlank()) {
             throw new IllegalArgumentException("filePath is required.");
         }
@@ -95,7 +99,7 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
         if (loadedModel != null && modelDir.equals(loadedModelDir)) {
             return loadedModel;
         }
-        close();
+        releaseModel();
         try {
             loadedModel = new Model(modelDir.toString());
             loadedModelDir = modelDir;
@@ -105,14 +109,21 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
         }
     }
 
-    @Override
-    public synchronized void close() {
+    private void releaseModel() {
         if (loadedModel != null) {
             loadedModel.close();
             loadedModel = null;
             loadedModelDir = null;
         }
     }
+
+    @Override
+    public synchronized void close() {
+        closed = true;
+        releaseModel();
+    }
+
+
 
     private static void appendSegment(StringBuilder transcript, List<Word> words, String nativeResult) {
         var segment = JSON.readTree(nativeResult);

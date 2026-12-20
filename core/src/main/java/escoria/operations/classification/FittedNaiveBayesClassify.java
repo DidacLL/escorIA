@@ -48,10 +48,11 @@ public class FittedNaiveBayesClassify extends Operation<PreparedClassify.Input, 
         var queryTerms = new HashMap<String, Integer>();
         for (var entry : rawTerms.entrySet()) {
             String term = entry.getKey();
-            boolean inVocabulary = model.classes().values().stream()
-                    .anyMatch(stats -> stats.termCounts() != null && stats.termCounts().getOrDefault(term, 0L) > 0L);
-            if (inVocabulary) {
-                queryTerms.put(term, entry.getValue());
+            for (var stats : model.classes().values()) {
+                if (stats != null && stats.termCounts() != null && stats.termCounts().getOrDefault(term, 0L) > 0L) {
+                    queryTerms.put(term, entry.getValue());
+                    break;
+                }
             }
         }
         if (queryTerms.isEmpty()) {

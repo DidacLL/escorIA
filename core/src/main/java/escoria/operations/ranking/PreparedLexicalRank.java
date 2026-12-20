@@ -39,7 +39,10 @@ public class PreparedLexicalRank extends Operation<PreparedRank.Input, PreparedR
             scores[i] = Bm25.score(queryTerms, document.termFrequencies(), document.length(),
                 index.documentFrequencies(), documents.size(), index.averageLength());
         }
-        var candidates = documents.stream().map(LexicalIndexPrepare.Document::text).toList();
+        var candidates = new java.util.AbstractList<String>() {
+            @Override public String get(int index) { return documents.get(index).text(); }
+            @Override public int size() { return documents.size(); }
+        };
         return new PreparedRank.Result(RankedPassages.order(candidates, scores, input.topK()).matches());
     }
 }

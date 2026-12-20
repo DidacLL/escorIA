@@ -211,7 +211,7 @@ public class Database {
         Object output
     ) {
         return submit(() -> {
-            String json = mapper.writeValueAsString(output);
+            String json = encodeOrNull(output, "intermediate output", id);
 
             jdbi.useHandle(handle -> handle.createUpdate("""
                 INSERT INTO intermediate_outputs (

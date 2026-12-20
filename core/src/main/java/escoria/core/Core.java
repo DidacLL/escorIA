@@ -28,7 +28,6 @@ import java.util.logging.SimpleFormatter;
 
 import escoria.protocol.ApplicationPaths;
 import escoria.protocol.Notification;
-import escoria.toolkit.ComputationalStateStore;
 
 import io.github.classgraph.ClassGraph;
 
@@ -142,7 +141,6 @@ public class Core {
         if (executor != null) {
             executor.awaitCompletion();
         }
-        ComputationalStateStore.flush();
         if (database != null) {
             database.close();
         }
