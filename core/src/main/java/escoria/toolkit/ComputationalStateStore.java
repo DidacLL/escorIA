@@ -1,6 +1,7 @@
 package escoria.toolkit;
 
 import escoria.protocol.ApplicationPaths;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -57,7 +58,11 @@ public final class ComputationalStateStore {
         Files.createDirectories(target.getParent());
         Path temporary = Files.createTempFile(target.getParent(), "state-", ".tmp");
         try {
-            JSON.writeValue(temporary.toFile(), artifact);
+            try (var out = Files.newOutputStream(temporary)) {
+                JSON.writeValue(out, artifact);
+            } catch (JacksonException failure) {
+                throw unwrapIoException("Cannot write computational state: " + kind + "/" + name, failure);
+            }
             Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE,
                     StandardCopyOption.REPLACE_EXISTING);
         } finally {
@@ -83,11 +88,20 @@ public final class ComputationalStateStore {
     public <T> Artifact<T> read(String kind, String name, Class<T> payloadType) throws IOException {
         Objects.requireNonNull(payloadType);
         var type = JSON.getTypeFactory().constructParametricType(Artifact.class, payloadType);
-        Artifact<T> artifact = JSON.readValue(path(kind, name).toFile(), type);
+        Artifact<T> artifact;
+        try (var in = Files.newInputStream(path(kind, name))) {
+            artifact = JSON.readValue(in, type);
+        } catch (JacksonException failure) {
+            throw unwrapIoException("Cannot read computational state: " + kind + "/" + name, failure);
+        }
         if (artifact == null || artifact.metadata() == null || artifact.payload() == null) {
             throw new IOException("Invalid computational state: " + kind + "/" + name);
         }
         return artifact;
+    }
+
+    private static IOException unwrapIoException(String message, JacksonException failure) {
+        return failure.getCause() instanceof IOException io ? io : new IOException(message, failure);
     }
 
     private Path path(String kind, String name) {
