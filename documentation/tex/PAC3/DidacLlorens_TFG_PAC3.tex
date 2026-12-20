@@ -1,7 +1,11 @@
 \input{../TFGPreamble.tex}
 \LoadPreamble*[ANX,DIA,PM,diagrams-config={unit=1cm,float=H}]{PAC3}[Informe de seguiment]
 \PECTeXconfig{data={subj-fullname={Aplicacions AI-native amb inferència local i sobirania de l'usuari: Una prova de concepte en maquinari d'ús general}}}
-\pxTFGsetup{title={Aplicacions AI-native amb inferència local i sobirania de l'usuari: Una prova de concepte en maquinari d'ús general},keywords={Assistència personal, computació local, sobirania de l'usuari}}
+\ExplSyntaxOn
+\keys_if_exist:nnT {pxTFG} {title}
+  {\pxTFGsetup{title={Aplicacions~AI-native~amb~inferència~local~i~sobirania~de~l'usuari:~Una~prova~de~concepte~en~maquinari~d'ús~general}}}
+\ExplSyntaxOff
+\pxTFGsetup{keywords={Assistència personal, computació local, sobirania de l'usuari}}
 \begin{document}
 \setcounter{section}{-1}
 
