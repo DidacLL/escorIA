@@ -118,6 +118,10 @@ Added DocumentRecognize family and composed Routine. Native extraction runs once
 
 Added the inline Rank Family and LexicalRank, harvesting the existing BM25 computation and reusing RankedPassages ordering. Original indices, duplicates, zero scores and stable ties are preserved. Nonpositive topK returns all candidates; null query/list/items are rejected by the shared input record, blank texts and empty collections are valid. Scores are native BM25, not normalized probabilities. Legacy TextRank consumers remain unchanged during incremental migration; BM25 code is temporarily duplicated and ordering adapts legacy match records. No new dependencies or tests. Source inspection only; compilation and independent ranking verification pending. best() awaits the hybrid implementation.
 
+## Completed slice — Phase 2 FuzzyRank
+
+Added FuzzyRank implementing the same Rank input and result as LexicalRank. Reuses EditDistanceSimilarity directly as a stateless computation within the Operation, without creating a Core run for each candidate. Compares whole normalized texts, rather than the legacy FuzzyTextRank token-overlap heuristic. Scores are in [0,1]; all candidates (including zero scores and duplicates) participate, with original indices, stable ties and shared topK semantics. No changes to legacy consumers or dependencies. Source inspection only; no Maven execution or new tests. Independent compilation and substitutability verification pending.
+
 ## Exact next pending slice
 
-Phase 2 — FuzzyRank using EditDistanceSimilarity under the shared Rank contract.
+Phase 2 — VectorRank using cold ONNX encoding and VectorSimilarity under the shared Rank contract.
