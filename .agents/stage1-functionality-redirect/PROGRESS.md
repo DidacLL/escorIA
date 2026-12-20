@@ -98,6 +98,10 @@ Added standalone BaselineDeviation with the specified input and result records. 
 
 Added standalone LinearTrend with the specified paired-list input and slope, intercept and R-squared output. Ordinary least squares with intercept uses centered online covariance and variance accumulation, with power-of-two scaling to reduce overflow. Requires at least two finite pairs and nonconstant x; constant y returns slope zero and R-squared one (perfect constant fit convention, rather than undefined R-squared). Rejects nonfinite results. Floating-point rounding, extreme dynamic ranges and near-degenerate inputs remain numerical limitations. No retained state, dependencies or new tests. Source inspection only; independent compilation and numerical verification pending.
 
+## Completed slice — Phase 1 DocumentTextExtract
+
+Added standalone DocumentTextExtract with the specified Input and Result and PageText(int page, String text, boolean hasNativeText). Reuses PDFBox extraction from Documents and the existing POI Documents.readDocx helper. PDF pages retain one-based physical page numbers, including empty pages; native text availability means nonblank extractable text, not proof of a complete or accurate text layer. Mixed text/image pages with any extractable text are not identified as needing OCR. DOCX is flow-based and POI does not render physical pages: returns one logical document unit, not fabricated pagination. This is a partial limitation of the requested per-page DOCX contract; true physical pagination requires a rendering capability not present in the existing dependencies. PDF extraction iterates the document per page and may be inefficient for large documents. Unsupported extensions and unreadable files fail. No OCR, new dependencies or changes to existing consumers. Source inspection only; independent compilation and document verification pending.
+
 ## Exact next pending slice
 
-Phase 1 — DocumentTextExtract.
+Phase 1 — OcrRecognize bounding boxes.
