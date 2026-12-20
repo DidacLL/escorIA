@@ -91,14 +91,14 @@ La classe \texttt{Core} conté els registres de classes i crea les instàncies a
 \node[uml,text width=39mm] (run) at (-5.3,-2.8) {\textbf{\texttt{Run}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - id: UUID\\- callerId: String\\- operation: Operation<?,?>}\\\rule{\linewidth}{.35pt}\\{\scriptsize + await(): O\\+ getOutput(): O\\execute()}};
 \node[uml,text width=37mm] (op) at (0,-2.8) {{\scriptsize\itshape abstracta}\\\textbf{\texttt{Operation<I,O>}}\\\rule{\linewidth}{.35pt}\\{\scriptsize \# core: Core}\\\rule{\linewidth}{.35pt}\\{\scriptsize \# execute(I,\\Consumer<O>): O}};
 \node[uml,text width=37mm] (server) at (5.3,-2.8) {\textbf{\texttt{CoreServer}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - endpoints: CoreEndpoints\\- socket: ServerSocket}\\\rule{\linewidth}{.35pt}\\{\scriptsize + bind(); + start(); + stop()}};
-\draw[association] (core)--node[above left,font=\scriptsize]{1} (exec);
+\draw[association] (core)--node[pos=.29,above,fill=white,inner sep=1pt,font=\scriptsize]{1} (exec);
 \draw[association] (core)--node[right,font=\scriptsize]{1} (compiler);
 \draw[association] (core)--node[above right,font=\scriptsize]{1} (db);
 \draw[association] (exec)--node[left,font=\scriptsize]{0..*} (run);
 \draw[association] (run)--node[above,font=\scriptsize]{1} (op);
 \draw[dependency] (run.south) -- ++(0,-.55) -| (2.7,-.5) |- (db.west);
 \draw[association] (core.east)--(8.0,5.3)|-(server.east);
-\draw[dependency] (op.west) -- (-2.75,-2.8) |- (core.west);
+\draw[dependency] (op.north west) -- ++(-.65,0) |- (core.west);
 
 \end{pxDiagram}
 
@@ -132,7 +132,7 @@ L'estat de cada Run es pot determinar a partir dels seus instants d'inici i fina
 \node (done) at (4.8,3.3) {Finalitzat\\sense incidència};
 \node (failed) at (4.8,0.2) {Finalitzat\\amb incidència};
 \end{scope}
-\draw[->,>=Stealth] (new)--node[above,font=\scriptsize]{inici del fil}(running);
+\draw[->,>=Stealth] (new)--node[above,align=center,font=\scriptsize]{inici\\del fil}(running);
 \draw[->,>=Stealth] (resumed)--node[right,font=\scriptsize]{represa}(running);
 \draw[->,>=Stealth] (running)--(done);
 \draw[->,>=Stealth] (running)--(failed);
@@ -208,7 +208,7 @@ Mitjançant els missatges del protocol, i especialment la informació dels tipus
 \draw[association] (operation)--node[right,font=\scriptsize,fill=white,inner sep=1pt]{2 tipus} (type);
 \draw[association] (type)--node[above,font=\scriptsize]{0..* camps} (field);
 \draw[association] (field.south) -- ++(0,-.6) -| (type.south);
-\draw[association] (type.west) -- ++(-.7,0) |- node[pos=.75,left,font=\scriptsize]{element} (type.south west);
+\draw[association] (type.west) -- ++(-.7,0) -- node[left,font=\scriptsize]{element} ([xshift=-.7cm]type.south west) -- (type.south west);
 \draw[dashed,->] (operation)--node[above,font=\scriptsize]{noms} (family);
 
 \end{pxDiagram}
