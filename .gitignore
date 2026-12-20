@@ -43,3 +43,4 @@ dist/
 /.idea
 target/
 .escoria/
+escoria.iml
