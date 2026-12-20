@@ -33,11 +33,13 @@ public class EditDistanceScoreMatrix extends Operation<TextScoreMatrix.Input, Te
             return new Result(scores);
         }
 
+        // Pre-normalize all left items once (O(M)) before computing pairwise edit distances.
         String[] leftNorm = new String[m];
         for (int i = 0; i < m; i++) {
             leftNorm[i] = SimilarityText.normalize(left.get(i));
         }
 
+        // Symmetric self-comparison: compute only the upper triangle and mirror across the diagonal.
         if (left == right || left.equals(right)) {
             for (int i = 0; i < m; i++) {
                 scores[i][i] = 1.0;
@@ -71,6 +73,7 @@ public class EditDistanceScoreMatrix extends Operation<TextScoreMatrix.Input, Te
             return 1.0;
         }
         int length = Math.max(left.length(), right.length());
+        // Pass the shorter string second so the two-row DP allocates only O(min(|left|, |right|)).
         int distance = left.length() >= right.length()
             ? TextProcessing.levenshtein(left, right)
             : TextProcessing.levenshtein(right, left);

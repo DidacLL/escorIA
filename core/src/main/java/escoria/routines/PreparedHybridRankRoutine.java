@@ -53,6 +53,7 @@ public class PreparedHybridRankRoutine extends Routine<PreparedRank.Input, Prepa
                 return new PreparedRank.Result(List.of());
             }
 
+            // Stage 1: shortlist top candidates cheaply using the retained BM25 lexical index.
             int limit = input.topK() <= 0 ? size : Math.min(size, input.topK());
             int shortlistSize = (int) Math.min(size, Math.max(32L, 4L * limit));
             PreparedRank.Result lexical = core.run(
@@ -60,6 +61,7 @@ public class PreparedHybridRankRoutine extends Routine<PreparedRank.Input, Prepa
                 new PreparedRank.Input(input.query(), input.collectionName(), shortlistSize)
             ).await();
 
+            // Stage 2: encode only the query and rerank the shortlisted indices against stored vectors.
             OnnxTextEncode.Result encoded = core.run(
                 encoder, new OnnxTextEncode.Input(List.of(input.query()), OnnxVectorPrepare.Role.QUERY)
             ).await();

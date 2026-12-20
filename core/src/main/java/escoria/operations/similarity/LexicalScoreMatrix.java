@@ -36,6 +36,7 @@ public class LexicalScoreMatrix extends Operation<TextScoreMatrix.Input, TextSco
             return new Result(scores);
         }
 
+        // Pre-normalize and pre-tokenize the left batch once (O(M)) instead of per pair.
         String[] leftNorm = new String[m];
         List<Set<String>> leftTokens = new ArrayList<>(m);
         for (int i = 0; i < m; i++) {
@@ -44,6 +45,7 @@ public class LexicalScoreMatrix extends Operation<TextScoreMatrix.Input, TextSco
             leftTokens.add(new HashSet<>(TextProcessing.tokenize(normalized)));
         }
 
+        // Symmetric self-comparison: skip right tokenization and compute only the upper triangle.
         if (left == right || left.equals(right)) {
             for (int i = 0; i < m; i++) {
                 scores[i][i] = 1.0;
@@ -84,6 +86,7 @@ public class LexicalScoreMatrix extends Operation<TextScoreMatrix.Input, TextSco
         if (a.isEmpty() || b.isEmpty()) {
             return 0.0;
         }
+        // Iterate over the smaller token set to minimize hash lookups.
         Set<String> smaller = a.size() <= b.size() ? a : b;
         Set<String> larger = smaller == a ? b : a;
         int intersection = 0;

@@ -69,6 +69,8 @@ public final class OnnxTextEncoder implements AutoCloseable {
         }
     }
 
+    // Cache SHA-256 by (path, size, mtime) so re-opening the same encoder avoids streaming
+    // 100+ MB ONNX model files repeatedly while still invalidating if a file is replaced.
     private static String fileHash(Path path) throws IOException, NoSuchAlgorithmException {
         Path normalized = path.toAbsolutePath().normalize();
         BasicFileAttributes attrs = Files.readAttributes(normalized, BasicFileAttributes.class);

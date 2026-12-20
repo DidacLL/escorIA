@@ -44,12 +44,15 @@ public class VectorRankRoutine extends Routine<Rank.Input, Rank.Result>
             return new Rank.Result(List.of());
         }
 
+        // Stage 1: encode the query and all candidate passages through Core using the encoder
+        // instance (lazy-opened once and kept warm across both calls).
         OnnxTextEncode.Result queryEncoded = core.run(
             encoder, new OnnxTextEncode.Input(List.of(input.query()), OnnxVectorPrepare.Role.QUERY)
         ).await();
         OnnxTextEncode.Result passagesEncoded = core.run(
             encoder, new OnnxTextEncode.Input(candidates, OnnxVectorPrepare.Role.PASSAGE)
         ).await();
+        // Stage 2: compute the 1xN cosine score row via VectorScoreMatrix, then sort descending.
         VectorScoreMatrix.Result matrix = core.run(
             VectorScoreMatrix.class,
             new VectorScoreMatrix.Input(queryEncoded.vectors(), passagesEncoded.vectors())
@@ -60,6 +63,7 @@ public class VectorRankRoutine extends Routine<Rank.Input, Rank.Result>
 
     @Override
     public void close() {
+        // Only dispose the encoder if this Routine created it; caller-owned shared encoders stay open.
         if (createdInternally) {
             encoder.close();
         }

@@ -29,12 +29,14 @@ public class SimilarityGraphClusterRoutine extends Routine<Cluster.Input, Cluste
             return new Cluster.Result(List.of());
         }
 
+        // Stage 1: compute the symmetric NxN Jaccard matrix in one batch (O(N) tokenization).
         TextScoreMatrix.Result matrix = core.run(
             LexicalScoreMatrix.class,
             new TextScoreMatrix.Input(items, items)
         ).await();
         double[][] similarities = matrix.scores();
 
+        // Stage 2: extract connected components over edges with similarity >= threshold (BFS).
         double threshold = input.similarityThreshold();
         boolean[] visited = new boolean[n];
         var components = new ArrayList<List<Integer>>();
@@ -60,6 +62,8 @@ public class SimilarityGraphClusterRoutine extends Routine<Cluster.Input, Cluste
             components.add(component);
         }
 
+        // Stage 3: if maxClusters is set, greedily merge the two closest components (single-linkage)
+        // until the group count is within the requested cap.
         int maxClusters = input.maxClusters();
         if (maxClusters > 0) {
             while (components.size() > maxClusters) {

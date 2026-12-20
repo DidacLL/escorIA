@@ -50,6 +50,8 @@ public class SimilarityOptionResolveRoutine extends Routine<OptionResolve.Input,
             return new Result(Status.UNRESOLVED, null, List.of());
         }
 
+        // Flatten all option names and aliases into one batch so EditDistanceScoreMatrix normalizes
+        // the reference once and scores every candidate in a single Operation Run.
         var candidateOptionIds = new ArrayList<String>();
         var candidateNames = new ArrayList<String>();
         for (var option : input.options()) {

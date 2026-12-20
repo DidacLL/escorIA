@@ -60,12 +60,14 @@ public class VectorSimilarityAssignmentRoutine
         var leftState = leftArtifact.payload();
         var rightState = rightArtifact.payload();
 
+        // Stage 1: compute the MxN cosine matrix over retained vectors without re-encoding.
         VectorScoreMatrix.Result matrix = core.run(
             VectorScoreMatrix.class,
             new VectorScoreMatrix.Input(leftState.vectors(), rightState.vectors())
         ).await();
         double[][] scores = matrix.scores();
 
+        // Stage 2: filter pairs by minWeight and solve the optimal bipartite assignment.
         var weights = new ArrayList<PairAssignment.PairWeight>();
         for (int i = 0; i < leftState.items().size(); i++) {
             String leftItem = leftState.items().get(i);

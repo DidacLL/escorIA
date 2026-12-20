@@ -95,13 +95,17 @@ public final class ComputationalStateStore {
     public <T> void save(String kind, String name, Metadata metadata, T payload) throws IOException {
         Path target = normalizedPath(kind, name);
         var artifact = new Artifact<>(metadata, payload);
+        // Fail fast before updating the cache if the payload cannot be serialized as binary.
         if (!(payload instanceof Serializable)) {
             throw new IOException("Computational state payload must be Serializable: " + payload.getClass().getName());
         }
 
+        // Publish to the in-memory cache immediately with a monotonic generation token so
+        // same-JVM reads see the new state right away without waiting for disk I/O.
         long gen = GENERATION.incrementAndGet();
         CACHE.put(target, new CacheEntry(artifact, gen, true, -1L, -1L));
 
+        // Hand off serialization and atomic file replacement to the single background writer.
         WRITER.execute(() -> persistAsync(target, artifact, gen));
     }
 
@@ -155,9 +159,11 @@ public final class ComputationalStateStore {
         Path target = normalizedPath(kind, name);
         CacheEntry cached = CACHE.get(target);
         if (cached != null) {
+            // While an async write is still queued, RAM already holds the newest version.
             if (cached.pendingWrite()) {
                 return castArtifact(cached.artifact(), kind, name, payloadType);
             }
+            // Otherwise verify on-disk mtime and size so external edits or deletions are respected.
             try {
                 BasicFileAttributes attrs = Files.readAttributes(target, BasicFileAttributes.class);
                 if (attrs.lastModifiedTime().toMillis() == cached.diskMtime()
@@ -170,6 +176,7 @@ public final class ComputationalStateStore {
             }
         }
 
+        // Cache miss (cold start or external file change): deserialize from .bin on disk.
         BasicFileAttributes attrs = Files.readAttributes(target, BasicFileAttributes.class);
         Artifact<?> loaded;
         try (var in = new ObjectInputStream(new BufferedInputStream(Files.newInputStream(target), IO_BUFFER_BYTES))) {
@@ -185,6 +192,7 @@ public final class ComputationalStateStore {
         Artifact<T> typed = castArtifact(loaded, kind, name, payloadType);
         long mtime = attrs.lastModifiedTime().toMillis();
         long size = attrs.size();
+        // Populate cache unless a newer async save superseded this path while we were reading.
         CACHE.compute(target, (key, existing) -> {
             if (existing != null && existing.pendingWrite()) {
                 return existing;
@@ -208,12 +216,15 @@ public final class ComputationalStateStore {
     }
 
     private static void persistAsync(Path target, Artifact<?> artifact, long generation) {
+        // Coalesce rapid overwrites: skip writing if a newer generation already superseded this one.
         CacheEntry current = CACHE.get(target);
         if (current != null && current.generation() != generation) {
             return;
         }
         Path temporary = null;
         try {
+            // Write to a sibling temp file first, then atomically replace the target so readers
+            // never observe a partially written binary file.
             Files.createDirectories(target.getParent());
             temporary = Files.createTempFile(target.getParent(), "state-", ".tmp");
             try (var out = new ObjectOutputStream(
@@ -221,6 +232,7 @@ public final class ComputationalStateStore {
                 out.writeObject(artifact);
             }
             moveReplacing(temporary, target);
+            // Record the flushed file's mtime and size so subsequent reads validate cheaply in RAM.
             BasicFileAttributes attrs = Files.readAttributes(target, BasicFileAttributes.class);
             long mtime = attrs.lastModifiedTime().toMillis();
             long size = attrs.size();

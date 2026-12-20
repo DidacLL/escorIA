@@ -40,6 +40,7 @@ public class NearestExampleClassifyRoutine extends Routine<Classify.Input, Class
             return new Classify.Result("", 0.0, true);
         }
 
+        // Score the input text against all examples in one batch, then retain the highest score per label.
         TextScoreMatrix.Result matrix = core.run(
             LexicalScoreMatrix.class,
             new TextScoreMatrix.Input(List.of(input.text()), exampleTexts)

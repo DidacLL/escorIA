@@ -38,16 +38,20 @@ public class PreparedVectorRankRoutine extends Routine<PreparedRank.Input, Prepa
     protected PreparedRank.Result execute(PreparedRank.Input input, Consumer<PreparedRank.Result> output) {
         Objects.requireNonNull(input, "input");
         try {
+            // Stage 1: load retained passage vectors and verify model/role metadata.
             var artifact = readValidatedPassageArtifact(input.collectionName());
             var metadata = artifact.metadata();
             var state = artifact.payload();
 
+            // Stage 2: encode only the query through Core and ensure the active model matches
+            // the encoder that produced the retained passage vectors.
             OnnxTextEncode.Result encoded = core.run(
                 encoder, new OnnxTextEncode.Input(List.of(input.query()), OnnxVectorPrepare.Role.QUERY)
             ).await();
             if (!metadata.modelId().equals(encoded.modelId())) {
                 throw new IllegalArgumentException("Retained vectors use a different encoder.");
             }
+            // Stage 3: score query against stored passage vectors via VectorScoreMatrix.
             return scoreWithVector(core, metadata, state, encoded.vectors()[0], input.topK());
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
@@ -125,6 +129,7 @@ public class PreparedVectorRankRoutine extends Routine<PreparedRank.Input, Prepa
 
     @Override
     public void close() {
+        // Close only internally created encoders; caller-provided shared encoders stay alive.
         if (createdInternally) {
             encoder.close();
         }

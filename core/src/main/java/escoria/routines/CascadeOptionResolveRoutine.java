@@ -43,16 +43,20 @@ public class CascadeOptionResolveRoutine extends Routine<OptionResolve.Input, Op
     protected Result execute(Input input, Consumer<Result> output) {
         Objects.requireNonNull(input, "input");
 
+        // Stage 1: exact normalized alias match (cheapest, deterministic).
         Result exact = core.run(ExactAliasResolve.class, input).await();
         if (exact.status() != Status.UNRESOLVED) {
             return exact;
         }
 
+        // Stage 2: fuzzy edit-distance match against option names and aliases.
         Result similarity = core.run(SimilarityOptionResolveRoutine.class, input).await();
         if (similarity.status() != Status.UNRESOLVED) {
             return similarity;
         }
 
+        // Stage 3: semantic embedding fallback only when an ONNX encoder is configured.
+        // Deduplicate candidate strings so each distinct option name/alias is encoded once.
         if (!OnnxTextEncoder.isConfigured()
                 || OptionNames.normalize(input.reference()).isEmpty()
                 || input.options() == null || input.options().isEmpty()) {

@@ -49,12 +49,14 @@ public class CentroidClassifyRoutine extends Routine<PreparedClassify.Input, Pre
         var metadata = artifact.metadata();
         var model = artifact.payload();
 
+        // Stage 1: encode the input text using the same role recorded when the centroids were fitted.
         OnnxTextEncode.Result encoded = core.run(
             encoder, new OnnxTextEncode.Input(List.of(input.text()), model.role())
         ).await();
         if (!metadata.modelId().equals(encoded.modelId())) {
             throw new IllegalArgumentException("Retained centroids use a different encoder.");
         }
+        // Stage 2: score against every class centroid via VectorScoreMatrix and apply tie/abstention rules.
         return scoreCentroids(core, model, metadata.dimensions(), encoded.vectors()[0]);
     }
 
@@ -132,6 +134,7 @@ public class CentroidClassifyRoutine extends Routine<PreparedClassify.Input, Pre
                 bestLabel = entry.getKey();
             }
         }
+        // Abstain when no centroid has positive similarity or when two labels tie within tolerance.
         if (bestScore <= 0.0) {
             return new PreparedClassify.Result("", 0.0, true);
         }

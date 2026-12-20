@@ -28,11 +28,13 @@ public class VectorScoreMatrix extends Operation<VectorScoreMatrix.Input, Vector
         if (left.length == 0 || right.length == 0) {
             return new Result(new double[left.length][right.length]);
         }
+        // Validate finite components and uniform dimensions across both batches up front.
         int dims = validateBatch(left, -1, "left");
         validateBatch(right, dims, "right");
 
         double[][] scores = new double[left.length][right.length];
         if (left == right) {
+            // Symmetric self-matrix: compute only the upper triangle and mirror to the lower half.
             for (int i = 0; i < left.length; i++) {
                 scores[i][i] = isZero(left[i]) ? 0.0 : 1.0;
                 for (int j = i + 1; j < left.length; j++) {
@@ -83,6 +85,7 @@ public class VectorScoreMatrix extends Operation<VectorScoreMatrix.Input, Vector
         return true;
     }
 
+    /** Scale-normalized cosine similarity avoiding float overflow/underflow; returns 0.0 for zero vectors. */
     private static double cosine(float[] left, float[] right) {
         double leftScale = 0.0;
         double rightScale = 0.0;

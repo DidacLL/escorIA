@@ -25,6 +25,7 @@ public class FuzzyRankRoutine extends Routine<Rank.Input, Rank.Result> implement
         if (candidates.isEmpty()) {
             return new Rank.Result(List.of());
         }
+        // Compute the 1xN edit-distance similarity row in one batch and order descending.
         TextScoreMatrix.Result matrix = core.run(
             EditDistanceScoreMatrix.class,
             new TextScoreMatrix.Input(List.of(input.query()), candidates)

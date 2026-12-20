@@ -40,12 +40,14 @@ public class SimilarityAssignmentRoutine extends Routine<SimilarityAssignmentRou
             Objects.requireNonNull(item, "rightItems must not contain null elements.");
         }
 
+        // Stage 1: compute the full MxN lexical similarity matrix in one O(M+N)-tokenized batch.
         TextScoreMatrix.Result matrix = core.run(
             LexicalScoreMatrix.class,
             new TextScoreMatrix.Input(leftItems, rightItems)
         ).await();
         double[][] scores = matrix.scores();
 
+        // Stage 2: keep only edges meeting minWeight and delegate optimal assignment to PairAssignment.
         var weights = new ArrayList<PairAssignment.PairWeight>();
         for (int i = 0; i < leftItems.size(); i++) {
             String left = leftItems.get(i);

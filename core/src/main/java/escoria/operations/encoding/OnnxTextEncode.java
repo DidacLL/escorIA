@@ -48,11 +48,15 @@ public class OnnxTextEncode extends Operation<OnnxTextEncode.Input, OnnxTextEnco
                 throw new IllegalArgumentException("Null text at index " + i);
             }
         }
+        // Open the ONNX session only on first execution; if a Routine never reaches this stage,
+        // no model is loaded into memory.
         OnnxTextEncoder active = ensureEncoder();
         boolean query = input.role() == OnnxVectorPrepare.Role.QUERY;
         float[][] vectors = new float[input.texts().size()][];
         int dimensions = 0;
         try {
+            // Encode each text with its configured role prefix (query vs. passage) and verify
+            // consistent output dimensionality across the batch.
             for (int i = 0; i < input.texts().size(); i++) {
                 vectors[i] = active.encode(input.texts().get(i), query);
                 if (i == 0) {
@@ -67,6 +71,7 @@ public class OnnxTextEncode extends Operation<OnnxTextEncode.Input, OnnxTextEnco
         return new Result(vectors, dimensions, active.modelId());
     }
 
+    /** Thread-safe double-checked lazy open so concurrent Runs can share one warm encoder. */
     private OnnxTextEncoder ensureEncoder() {
         OnnxTextEncoder current = encoder;
         if (current != null && !closed) {

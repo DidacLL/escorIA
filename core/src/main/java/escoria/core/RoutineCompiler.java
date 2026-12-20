@@ -118,6 +118,11 @@ public class RoutineCompiler {
 
     private record SharedOperation(String type, String name) {}
 
+    /**
+     * Parses optional {@code "<Type> <name>"} declarations for shared Operation fields so generated
+     * Routines follow the same {@code (Core)} + {@code (Core, SharedOp...)} + {@code AutoCloseable}
+     * convention as handwritten Routines.
+     */
     private static List<SharedOperation> parseSharedOperations(List<String> entries) {
         if (entries == null || entries.isEmpty()) {
             return List.of();
