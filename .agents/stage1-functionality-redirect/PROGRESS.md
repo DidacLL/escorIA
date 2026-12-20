@@ -54,6 +54,12 @@ Added standalone `escoria.operations.ranking.LexicalIndexPrepare` with the speci
 
 Source inspection against Operation, TextProcessing, LexicalTextRank and ComputationalStateStore completed. No new tests or Maven execution; independent compilation and persistence verification pending.
 
+## Completed slice — Phase 1 OnnxVectorPrepare
+
+Added standalone OnnxVectorPrepare with the specified role, input and summary contracts. Retains ordered original items, role and normalized float matrix under vector/<name>, with onnx-vector-v1 metadata. OnnxTextEncoder reuses the existing OnnxEmbeddingRank pooling computation and OnnxSupport/ModelConfig. It is ordinary Java, not an Operation. Model identity hashes the ONNX and tokenizer file contents plus both prefixes, pooling, output and token limit. Assumes self-contained ONNX exports and unchanged files during execution; external tensor sidecars are not fingerprinted. Empty collections, null items, zero/nonfinite embeddings and inconsistent dimensions are rejected. Each preparation opens and closes one encoder, and replaces the artifact only after successful encoding. Existing cold ranking remains unchanged pending its own migration.
+
+Source inspection only; no Maven execution or new tests. Native inference, compatibility and restart persistence require independent verification.
+
 ## Exact next pending slice
 
-Phase 1 — OnnxVectorPrepare: retain normalized vectors with model identity and dimension compatibility metadata, reusing OnnxSupport and ModelConfig.
+Phase 1 — NaiveBayesFit: retain class priors, per-class token frequencies and vocabulary size.

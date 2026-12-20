@@ -1,0 +1,128 @@
+package escoria.operations.support;
+
+import ai.onnxruntime.OrtException;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.Set;
+
+/** Configured text encoder shared by embedding computations. */
+public final class OnnxTextEncoder implements AutoCloseable {
+    private static final String SETTINGS = "embedding.onnx";
+    private final OnnxSupport.LoadedModel model;
+    private final String queryPrefix;
+    private final String passagePrefix;
+    private final String vectorOutput;
+    private final boolean meanPool;
+    private final String modelId;
+
+    public OnnxTextEncoder(ModelConfig config) throws IOException, OrtException {
+        queryPrefix = config.prefix(SETTINGS + ".queryPrefix");
+        passagePrefix = config.prefix(SETTINGS + ".passagePrefix");
+        vectorOutput = config.get(SETTINGS + ".output", "last_hidden_state");
+        meanPool = switch (config.get(SETTINGS + ".pooling", "mean")) {
+            case "mean" -> true;
+            case "pooled" -> false;
+            default -> throw new IllegalArgumentException("Invalid embedding pooling.");
+        };
+        modelId = identity(config);
+        model = OnnxSupport.open(config, SETTINGS);
+    }
+
+    public String modelId() { return modelId; }
+
+    public float[] encode(String text, boolean query) throws OrtException {
+        return embed((query ? queryPrefix : passagePrefix) + text);
+    }
+
+    @Override public void close() { model.close(); }
+
+    // Identity covers self-contained ONNX and tokenizer files and encoding settings.
+    // External ONNX tensor files are not included; use self-contained exports.
+    private String identity(ModelConfig config) throws IOException {
+        try {
+            var digest = MessageDigest.getInstance("SHA-256");
+            for (String value : new String[] {"onnx-text-v1", fileHash(config.requirePath(SETTINGS + ".model")),
+                    fileHash(config.requirePath(SETTINGS + ".tokenizer")), queryPrefix, passagePrefix,
+                    vectorOutput, Boolean.toString(meanPool),
+                    Integer.toString(config.getInt(SETTINGS + ".maxTokens", 512))}) {
+                byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+                digest.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.length).array());
+                digest.update(bytes);
+            }
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    private static String fileHash(Path path) throws IOException, NoSuchAlgorithmException {
+        var digest = MessageDigest.getInstance("SHA-256");
+        try (var in = Files.newInputStream(path)) {
+            byte[] buffer = new byte[65536];
+            int n;
+            while ((n = in.read(buffer)) != -1) digest.update(buffer, 0, n);
+        }
+        return HexFormat.of().formatHex(digest.digest());
+    }
+
+    private float[] embed(String text) throws OrtException {
+        var encoded = model.tokenizer().encode(text);
+        try (var result = OnnxSupport.run(model, encoded, Set.of(vectorOutput))) {
+            var value = result.get(0).getValue();
+            if (meanPool && value instanceof float[][][] states && states.length == 1 && states[0].length > 0) {
+                return meanPoolAndNormalize(states[0], encoded.getAttentionMask());
+            }
+            if (!meanPool && value instanceof float[][] pooled && pooled.length == 1) {
+                return normalize(pooled[0]);
+            }
+            throw new IllegalArgumentException("ONNX embedding output " + vectorOutput
+                + " does not match the configured pooling method.");
+        }
+    }
+
+    private static float[] meanPoolAndNormalize(float[][] tokens, long[] mask) {
+        // Padding carries no passage content, so only average attended token states.
+        int dim = tokens[0].length;
+        double[] sum = new double[dim];
+        double count = 0.0;
+        for (int t = 0; t < tokens.length && t < mask.length; t++) {
+            if (mask[t] == 0) {
+                continue;
+            }
+            count += 1.0;
+            for (int d = 0; d < dim; d++) {
+                sum[d] += tokens[t][d];
+            }
+        }
+        float[] vec = new float[dim];
+        if (count > 0.0) {
+            for (int d = 0; d < dim; d++) {
+                vec[d] = (float) (sum[d] / count);
+            }
+        }
+        return normalize(vec);
+    }
+
+    private static float[] normalize(float[] vec) {
+        if (vec.length == 0) throw new IllegalArgumentException("Empty embedding.");
+        double norm = 0.0;
+        for (float v : vec) {
+            if (!Float.isFinite(v)) throw new IllegalArgumentException("Nonfinite embedding.");
+            norm += (double) v * v;
+        }
+        norm = Math.sqrt(norm);
+        if (norm == 0.0) throw new IllegalArgumentException("Zero embedding.");
+        if (norm > 0.0) {
+            for (int i = 0; i < vec.length; i++) {
+                vec[i] = (float) (vec[i] / norm);
+            }
+        }
+        return vec;
+    }
+
+}
