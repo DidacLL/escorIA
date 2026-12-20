@@ -60,6 +60,12 @@ Added standalone OnnxVectorPrepare with the specified role, input and summary co
 
 Source inspection only; no Maven execution or new tests. Native inference, compatibility and restart persistence require independent verification.
 
+## Completed slice — Phase 1 NaiveBayesFit
+
+Added standalone NaiveBayesFit, adapting the sufficient-statistics computation from NaiveBayesClassifier. Uses the same TextProcessing tokenization, empirical class priors and multinomial term counts. Retains class example counts, long token totals, per-class term counts and vocabulary size under naive-bayes/<name> with multinomial-naive-bayes-v1 metadata. The vocabulary can be recovered as the union of class term keys. Labels are exact, case-sensitive strings and the summary is sorted lexically. Duplicate examples count separately; blank text is allowed, null text and blank labels are rejected. Empty example sets are rejected; tokenless models can be retained but prediction must abstain without vocabulary evidence. Re-fitting replaces the named artifact. The static fit computation is reusable by later inline classification; existing prediction remains unchanged pending its own migration. LabeledText and FittedModel are local records pending shared classification contract migration.
+
+Source inspection only; no Maven execution or new tests. Independent compilation, persistence and prediction verification remain pending.
+
 ## Exact next pending slice
 
-Phase 1 — NaiveBayesFit: retain class priors, per-class token frequencies and vocabulary size.
+Phase 1 — VectorCentroidFit: compute and retain normalized class centroids from prepared vectors and corresponding labels.
