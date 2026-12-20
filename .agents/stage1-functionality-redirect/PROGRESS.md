@@ -74,6 +74,12 @@ Extended ComputationalStateStore with a typed read returning metadata and payloa
 
 Source inspection only; no Maven execution or new tests. Independent compilation, numerical and persistence verification pending.
 
+## Completed slice — Phase 1 NumericBaselineFit
+
+Added standalone NumericBaselineFit with the specified input and summary. Retains original observations, summary and quartiles under numeric-baseline/<name> with numeric-baseline-v1 metadata. Append reads the previous observations and recomputes exact statistics over the combined collection; a missing file initializes a baseline, while incompatible or unreadable state fails. Replacement does not read previous state. Uses population standard deviation (scaled Welford accumulation), type-7 interpolated quartiles, IQR and unscaled median absolute deviation. Rejects empty combined collections, null/nonfinite observations and nonfinite summary statistics. Singleton and constant baselines have zero dispersion. Observations are retained in input order; sorting uses a separate array. Append is a read-modify-write operation; concurrent writers to the same name are not coordinated across processes or filesystem aliases. Exact recomputation costs O(n log n) time and O(n) memory; no approximate streaming quantiles introduced.
+
+Source inspection against Operation and ComputationalStateStore completed. No new dependencies, tests or Maven execution. Independent numerical, append and restart verification pending. DescriptiveStats and BaselineDeviation remain separate slices and must use consistent statistical conventions.
+
 ## Exact next pending slice
 
-Phase 1 — NumericBaselineFit: retain baseline observations and summary statistics, supporting append.
+Phase 1 — EmbeddingTextSimilarityRoutine: complete the TextSimilarity alternatives using the existing encoder and vector similarity computation.
