@@ -1,0 +1,203 @@
+% Cos compartit per l'annex de la memòria i el document autònom.
+\pxTABsetup{preset=p3c-data,paragraphcoltype=p,align=l,width={\dimexpr\linewidth-4\tabcolsep\relax},float=H}
+
+\section{Objecte i traçabilitat}
+
+Per desenvolupar una aplicació capaç de compondre funcionalitats de naturalesa molt diversa, calia estudiar també les condicions d'enginyeria del programari que en permetria l'execució. El present informe recull els estudis i les proves que han fonamentat les decisions desenvolupades als capítols 4 i 5 de la memòria, des dels assajos de viabilitat amb el medi Java fins a la verificació de la programació i execució de Routines i la integració amb el sistema operatiu de l'usuari. Les proves s'identifiquen per les revisions del codi i els artefactes emprats en cadascuna, distingint els estudis amb prototips i realitzacions anteriors del contrast de la base integrada actual. L'informe s'ha elaborat a partir dels registres del diari de desenvolupament i les fonts primàries de Git, sense repetir totes les execucions.
+
+\section{Realització en Java i viabilitat de la residència}
+
+Per seleccionar el medi de realització es van considerar les necessitats de composició de funcionalitat en el mateix llenguatge d'implementació, de conservació dels recursos entre execucions i de distribució d'un programa executable amb interfície independent. Els assajos de viabilitat de la revisió \texttt{b738fce1} van examinar sistemàticament aquestes qüestions en programes Java reduïts. L'ús de classes i mètodes natius evita haver de definir i implementar un altre llenguatge amb la pròpia semàntica de composició de la funcionalitat. Per fer-ho possible es van estudiar les propietats de la identificació dels tipus i la càrrega de classes en Java que permeten a l'aplicació trobar, invocar i compondre les seves funcionalitats.
+
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Objectes de les proves de viabilitat Java},cellmode=paragraph]
+ {Investigació,Propietat examinada}
+ {{Callable Java},{Van passar les comprovacions previstes dels set grups de proves P1--P7 sobre crides, tipus, identitat i composició. La identitat de classe i l'esborrament de tipus delimiten la informació disponible en temps d'execució.}}
+ {{Core IPC},{Comunicació local entre processos independents i esperes en Windows i WSL2. La separació permet exercitar la residència del procés amb una interfície de vida independent.}}
+ {{Routine distribuïda},{Compilació i execució amb un runtime enllaçat. Una font amb errors es conservava editable, mentre una realització vàlida anterior conservava la resposta HELLO!.}}
+ {{JavaFX a Windows},{Comportament de presentació de finestres transparents en el medi de destinació.}}
+ {{Recursos},{Mesures de processos Java separats, espera, càrrega d'execució i compilació.}}
+
+\noindent Fonts: \href{https://github.com/DidacLL/escorIA/tree/b738fce1694b11fe6cc8fb2de9c38585d88ac2e7/.agents/worker/technical-feasibility}{investigacions de viabilitat a la revisió b738fce1}, especialment callable-java, core-ipc, packaged-routine, javafx-windows i resources.
+
+\subsection{Caracterització material}
+
+Es van iniciar dues JVM noves per a cada mesura i es van recollir mostres aproximadament cada 100 ms. Es van distingir tres magnituds: la memòria resident (working set), la memòria privada del procés i l'ús de heap Java. La memòria privada inclou compromisos de memòria que no es corresponen necessàriament amb memòria física ocupada. La taula mostra els intervals de les dues execucions en MiB.
+
+\pxTable[width={\dimexpr\linewidth-78pt\relax},caption={Residència i memòria dels processos de prova},cellmode=paragraph]
+ {Condició,Resident,Privada,Heap}
+ {{Core},{45,5--45,6},{481,7--482,7},{5,1}}
+ {{JavaFX (Dashboard i fixture de Companion)},{158,4--159,1},{577,0--577,1},{49,6--49,7}}
+ {{Core + JavaFX},{204,0--204,9},{1058,7--1059,9},{---}}
+ {{Core en espera},{48,3--48,5},{---},{---}}
+ {{Core durant invocacions},{52,2},{---},{---}}
+ {{Core després de la càrrega},{53,5--53,7},{---},{---}}
+
+\begin{pxDiagram}[caption={Intervals de memòria resident observats en les dues execucions (escala lineal en MiB)},label=fig:resident,framed=false]
+\draw[->] (0,0)--(10.3,0) node[right]{MiB};
+\foreach \x in {0,50,100,150,200}{\draw ({\x/21},-.08)--({\x/21},.08) node[below=4pt,font=\scriptsize]{\x};}
+\foreach \name/\v/\y in {Core/45.6/1,JavaFX/159.1/2,Conjunt/204.9/3}{
+ \draw[fill=primaryColor!35,draw=primaryColor] (0,\y-.22) rectangle ({\v/21},\y+.22);
+ \node[anchor=east,font=\small] at (0,\y){\name};
+ \node[anchor=west,font=\small] at ({\v/21},\y){\v};
+}
+\end{pxDiagram}
+
+Es van executar 164 invocacions durant 5,136--5,201 s. En vuit segons d'espera no es van observar increments dels comptadors de CPU del Core. Es tractava de conèixer el comportament del mecanisme resident en espera, amb la resolució de l'instrumental de prova. Per mesurar-ne el consum energètic hauria calgut emprar un altre procediment.
+
+\pxTable[width={\dimexpr\linewidth-78pt\relax},caption={Evolució de memòria en la prova de compilació (MiB)},cellmode=paragraph]
+ {Mesura,Abans,Pic,Després}
+ {{Resident},{40,8--40,9},{99,6--114,7},{93,2--93,7}}
+ {{Privada},{477,2--477,4},{494,4--509,9},{487,4--488,1}}
+ {{Heap},{4},{32--36},{36}}
+
+La compilació va requerir 518--626 ms de temps transcorregut i 1,23--1,61 s de CPU acumulada. Per interpretar aquestes mesures dins del sistema cal tenir en compte que elaborar una classe i executar-la són dues activitats diferenciades. Una vegada compilada i instal·lada una Routine es pot executar successivament sense tornar a compilar la classe. Font numèrica: \href{https://github.com/DidacLL/escorIA/tree/b738fce1694b11fe6cc8fb2de9c38585d88ac2e7/.agents/worker/technical-feasibility/resources}{resources, REPORT.md, evidence/summary.csv i measure.ps1}.
+
+\section{Composició, estat d'execució i continuació}
+
+Al voltant d'una funció executable es donen diverses relacions que s'han de distingir en el disseny de l'aplicació. Una Operation rep valors d'un tipus definit i proporciona resultats del tipus de sortida. Una Routine permet compondre Operations mitjançant codi Java i un Run identifica i fa observable cadascuna de les execucions. És el Core qui s'encarrega de l'execució, tant quan deriva d'una invocació directa com quan es produeix dins d'una composició. La durada d'una instància es pot correspondre amb la dels recursos que utilitza la funcionalitat, mentre que el Run proporciona una identitat a cada invocació i permet obtenir informació sobre el seu progrés i resultat. També cal distingir d'ambdues la durada de la informació funcional conservada per una computació, que es pot aprofitar molt després d'haver-se produït.
+
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Distincions de responsabilitat en el programari},cellmode=paragraph]
+ {Aspecte,Conseqüència de disseny}
+ {{Instància de funcionalitat},{Pot retenir recursos entre execucions. Les relacions entre instàncies poden establir una durada de recursos compartida.}}
+ {{Execució},{Run registra identitat, progressió, resultat i incidències. Una composició pot invocar altres Operations mitjançant Core.}}
+ {{Informació funcional},{L'estat preparat per una computació pot constituir una entrada d'execucions posteriors. La funcionalitat en defineix el significat i la durada.}}
+ {{Observació},{La representació destinada al Dashboard proporciona accés a activitat i resultats sense assignar al procés d'interfície el cicle de vida del Core.}}
+
+Un dels problemes estudiats durant el desenvolupament de les Routines ha estat com continuar una execució interrompuda. Java no permet saltar directament a una instrucció arbitrària del codi, però mitjançant la generació de la classe es pot construir el flux explícit que correspon als punts de recuperació, generant els casos d'un switch i recuperant els valors de les variables que calen en cada cas. El checkpoint representa així un punt explícit de la Routine i els seus valors, en lloc de requerir una captura de tot l'estat de la JVM. En l'exercici sobre Windows \texttt{f4cecea} es va comprovar un recorregut d'interrupció i represa amb identitat conservada i resultat esperat. Cal tenir en compte que, si la Routine actua sobre recursos externs al programa, la possibilitat de continuar amb el mateix efecte depèn de com estiguin expressades aquestes accions en el codi.
+
+Les revisions \texttt{47befc43}, \texttt{5bb5b3ef} i \texttt{8321a646} documentaven el treball per desacoblar les tasques de persistència i observació del camí de la computació, així com l'autoria de composicions mitjançant invocacions natives. Durant aquest desenvolupament es va fer especialment visible que traslladar l'escriptura SQL fora del fil de l'executor era insuficient si es mantenia en aquest mateix fil la serialització de les dades. El problema és rellevant tant per a la interactivitat com per a la possibilitat que les computacions avancin de manera independent del registre de la informació que produeixen.
+
+\section{Fidelitat de la informació i mecanismes d'interacció}
+
+Les proves preparatòries del Dashboard es van dur a terme amb la pròpia biblioteca JavaFX. El registre inicial va agrupar 30 comprovacions (grups A--G) i posteriorment es va ampliar fins a 34. En un programa que ha de permetre compondre funcionalitats i inspeccionar-ne l'execució cal saber quina informació rep i presenta cada control. En les proves es va observar que hi havia controls que transformaven caràcters o modificaven l'ordre de les col·leccions fins i tot quan la presentació semblava correcta.
+
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Observacions de les proves de representació i interacció},cellmode=paragraph]
+ {Problema,Observació i conseqüència}
+ {{Fidelitat textual},{Alguns controls descartaven U+000C, U+0000 i U+0007. La representació escapada i la correspondència entre posicions permetien conservar la cadena.}}
+ {{Ordre de col·lecció},{Ordenar directament una llista c,a,b podia modificar-ne el valor. SortedList preservava l'ordre de la font.}}
+ {{Decisió decimal},{1,00 i 1 tenen la mateixa magnitud, però una representació i una escala diferents. Cal adequar el tipus al significat de l'entrada.}}
+ {{Geometria OCR},{Diferències de l'ordre de mig píxel entre el càlcul de dimensions i la representació real. Adoptar els límits renderitzats per ImageView va reduir la discrepància numèrica per sota de $10^{-6}$ píxels.}}
+ {{Arbre virtualitzat},{En un arbre de 1.220 nodes es van exercitar 1.200 actualitzacions des de quatre fils, aplicant dos lots en 71,35 ms. El tractament de l'arbre ha de considerar pares encara no disponibles i l'actualització al fil de JavaFX.}}
+ {{Edició i diagnòstic},{Correspondència de posicions d'error de compilació, incloent desplaçaments, tabulacions i UTF-16.}}
+ {{Càrrega de classes},{Assajos amb càrrega alternativa i retenció de definicions anteriors (79 i 47 ms observats). La realització posterior adopta la càrrega mitjançant reinici.}}
+
+Font primària de la prova: \href{https://github.com/DidacLL/escorIA/tree/6269744c/.agents/orchestrator/dashboard-design/proofs}{revisió 6269744c, DashboardProofs.java, evidence.txt i README.md}. Les proves de geometria, text i l'arbre es van efectuar amb el prototip de JavaFX i caracteritzen els mecanismes emprats en aquell experiment.
+
+
+\section{Verificació del programari a través de les fronteres reals}
+
+\subsection{Evolució del criteri de verificació}
+
+El primer conjunt de proves de viabilitat es va efectuar amb programes específics per poder estudiar cada problema de manera aïllada. Un cop es disposava d'una realització inicial del Core resident es podia contrastar el propi servei tal com seria consumit per l'aplicació: des del client i amb el Core en un altre procés. El programa \texttt{ResidentCoreCheck.java} de la revisió \href{https://github.com/DidacLL/escorIA/blob/413947f8879664961668b27befec560293c21924/verification/ResidentCoreCheck.java}{413947f8} arrencava una instància en un directori temporal, enviava peticions reals i consultava l'estat i la informació persistent. La prova abastava el cicle de vida dels processos, els intents d'inicialització duplicada, la descoberta de funcionalitat, l'edició i compilació, la composició nativa i l'observació de les fallades.
+
+Un dels problemes d'enginyeria que es van examinar és com diferenciar una petició que el servei no pot admetre d'una execució que falla. El verificador va presentar un número en una entrada que representava un camí, un identificador de funcionalitat inexistent i una altra petició que es rebutjava segons el contracte de camins relatius de la realització d'aleshores. Es comprovava que les peticions rebutjades no generessin un Run. En canvi, una invocació admesa que feia referència a un fitxer inexistent es registrava com a fallada de la computació. En el cas d'una Routine que invocava aquella funcionalitat, es va examinar també que es conservés el significat de la incidència, \texttt{java.nio.file.NoSuchFileException}, tant al Run de l'Operation com al de la Routine. La política de camins relatius assajada s'ha substituït en l'arquitectura actual, però aquesta distinció entre l'admissió de la petició i el resultat d'una execució continua essent necessària.
+
+\subsection{Fidelitat de les dades entre processos}
+
+Els valors de prova es van escollir per comprovar si es conservaven propietats significatives de la informació del llenguatge o del sistema operatiu. Per exemple, dos decimals poden ser numèricament iguals i tenir una escala diferent. En transportar un valor de durada, transformar-lo a una precisió inferior també pot comportar pèrdua d'informació.
+
+\pxTable[caption={Valors concrets exercitats a ResidentCoreCheck.java},cellmode=paragraph]
+ {Valor o categoria,Criteri de verificació}
+ {{Fitxer amb nom \emph{café-[U+6E2C U+8A66].txt}},{Correspondència del camí i ús del fitxer real.}}
+ {{Text Java amb accents, Unicode suplementari, tabulacions i CRLF},{Conservació del text durant l'autoria i les conversions.}}
+ {{\texttt{1234567890123456789.0012300}},{Conservació de la magnitud completa i l'escala decimal, inclosos els zeros finals.}}
+ {{\texttt{Duration.ofNanos(1)}},{Representació esperada \texttt{PT0.000000001S}, sense reduir la precisió a mil·lisegons.}}
+ {{Dades binàries},{Descodificació i comparació byte a byte amb el fitxer original.}}
+ {{Imatge rasteritzada},{Recuperació i inspecció de la representació retornada d'una imatge real.}}
+ {{Cadenes buides i amb espais als extrems},{Preservació del valor literal de l'entrada.}}
+
+A diferència de les propietats semàntiques dels resultats d'una computació, els casos de la taula es poden comprovar amb criteris exactes. Per fer-ho cal comparar la dada que rep la destinació amb la que s'ha proporcionat a l'origen. Aquests experiments van informar les decisions sobre la serialització de dades en la frontera JSON i la fidelitat de la presentació dels valors al Dashboard.
+
+\subsection{Comunicació de grans valors: del bloqueig a la regressió}
+
+Per comprovar el comportament del transport en tractar dades de certa magnitud, es va construir una mostra binària determinista de 16.000.000 bytes, es va llegir mitjançant una Routine a través del Core i es va demanar la inspecció del resultat. En la primera execució es va observar que els dos extrems de la comunicació restaven en espera als mecanismes de socket de Java. La investigació d'una incidència d'OpenJDK relativa a fils virtuals a Windows va orientar la substitució dels fils virtuals pels fils de plataforma per als treballadors de socket. Aquesta solució aborda el problema en el mecanisme de transport, en lloc d'imposar una limitació artificial a la mida de les dades que pot processar l'aplicació. La revisió \href{https://github.com/DidacLL/escorIA/commit/3a712814}{3a712814} recull el canvi.
+
+\pxTable[caption={Registre de la verificació posterior a la correcció de la comunicació},cellmode=paragraph]
+ {Comprovació,Resultat registrat}
+ {{Verificador de regressió del Core resident},{Passada}}
+ {{Inspecció de resultat binari de 16 MB},{Passada, amb igualtat exacta dels bytes}}
+ {{Escriptura d'argument binari de 16 MB},{Passada}}
+ {{Verificador d'integració de funcionalitat del Pla J},{Passada}}
+ {{Reactor Maven Java 25 net},{Passada}}
+ {{Comprovació de la base},{Passada}}
+
+Font: \href{https://github.com/DidacLL/escorIA/blob/549331f707ce47863ad63232fad9945411a1d81f/.agents/orchestrator/stage1-computer-functionality/VERIFICATION.md}{registre de verificació a 549331f7}. La \href{https://github.com/openjdk/jdk/pull/33297}{investigació d'OpenJDK 33297} és la referència de la incidència relacionada. Els resultats corresponen a l'execució que va motivar la correcció. La realització actual de CoreServer utilitza fils de plataforma per al transport.
+
+\subsection{Informació registrada i terminació anòmala}
+
+El poder conservar informació d'una execució després d'una interrupció del procés és una qüestió especialment important quan es treballa sobre els recursos del propietari. En una prova es va acabar forçosament el procés resident mentre restava una execució activa. Al registre històric d'aquella realització s'hi va simular una darrera entrada JSON incompleta amb un caràcter UTF-8 truncat. El següent procés havia de poder iniciar-se, recuperar la informació anterior, conservar les fallades registrades i detectar l'execució de la qual no hi havia un final registrat (en aquell esquema, l'estat \texttt{noRecordedEnd}). És important diferenciar la constància de l'inici de l'execució i l'observació de la seva activitat dels registres d'èxit o fallada. Quan manca un registre de finalització la informació disponible no permet conèixer per si mateixa les accions externes que s'han pogut efectuar abans de la interrupció. Amb la realització posterior dels checkpoints explícits es poden establir els punts concrets a partir dels quals es pot continuar la Routine i les condicions d'aquesta represa.
+
+\section{Integració amb el medi computacional del propietari}
+
+\subsection{Sistema de fitxers i propietats dels recursos}
+
+Els assajos de la funcionalitat inicial van examinar problemes del sistema de fitxers real de l'ordinador de treball que una aplicació com escorIA ha de poder resoldre. El verificador del Pla J registra proves amb fitxers ocults, Unicode, UTF-8 i UTF-16LE, dades binàries, recursos absents o inaccessibles, àlies, enllaços simbòlics i junctions i camins de 420 caràcters. El comportament davant d'enllaços va suscitar una reconsideració de l'ús de Java NIO i de la semàntica de cada activitat. Per exemple, actuar sobre una ruta explícita que el propietari ha proporcionat comporta resoldre els enllaços d'una manera diferent que recórrer recursivament un conjunt d'entrades. El contrast del comportament de les dues activitats va orientar la retirada de restriccions transversals que s'havien imposat sense tenir en compte el significat de l'operació concreta.
+
+En l'adquisició de documents es va assajar també un PDF llegible amb una marca de permís d'extracció, sota les condicions registrades. El problema d'enginyeria consisteix a distingir la possibilitat tècnica d'adquirir dades, les condicions d'accés de la font i la política que s'implementa a l'aplicació, aspectes que cal considerar específicament per decidir el comportament d'una funcionalitat.
+
+\subsection{Documents, imatges, veu i relació amb la font}
+
+En les proves d'adquisició de documents, a més de poder obrir un fitxer, es volia examinar la informació que podrien aprofitar les computacions posteriors. En DOCX es van assajar paràgrafs Unicode i taules. En PDF es van estudiar les referències de pàgina, les pàgines buides, la rasterització i les transformacions de geometria, així com documents malformats o protegits amb contrasenya.
+
+\pxTable[caption={Condicions exercitades d'adquisició i rasterització de PDF},cellmode=paragraph]
+ {Aspecte,Condicions de comprovació}
+ {{Identificació},{Preservació de les referències de la pàgina original.}}
+ {{Geometria},{Retalls i rotacions de pàgina.}}
+ {{Resolució},{150 i 300 DPI.}}
+ {{Pàgina sense contingut},{Comportament davant pàgines buides.}}
+ {{Incidències},{Documents invàlids, contrasenya i còdecs no disponibles.}}
+ {{Persistència i transport},{Consulta de la imatge rasteritzada conservada després de reiniciar l'aplicació.}}
+
+En una de les proves d'integració sobre la realització anterior, una Routine produïa la representació rasteritzada de la pàgina escanejada i la proporcionava al reconeixement OCR. Una altra Routine conservava una transcripció de veu en un fitxer. D'aquesta manera es va poder estudiar la conjunció de computacions de naturalesa molt diversa dins de la mateixa realització, des de l'accés al fitxer i l'adquisició de les dades fins al reconeixement, la composició i la conservació del resultat. Són proves de composició dels mecanismes disponibles aleshores, que complementen l'estudi del reconeixement i de la fidelitat de les coordenades. Les Routines d'aquella realització no pertanyen per això a la funcionalitat establerta de la segona part actual.
+
+\subsection{Execució de programari instal·lat i processos externs}
+
+En l'ordinador de l'usuari hi ha una gran quantitat de programari que ja proporciona funcionalitats que es poden aprofitar en una composició. Es van assajar invocacions d'executables configurats amb arguments Unicode i arguments buits comprovant el valor que arribava efectivament al programa receptor. També es va estudiar l'accés a aplicacions identificades mitjançant Windows AppsFolder, concretament Character Map i Calculator, perquè una aplicació disponible al sistema no sempre té associat un camí d'executable convencional amb què invocar-la.
+
+En estudiar la integració amb Java Desktop es va observar que \texttt{Desktop.browse(uri)}, davant d'un esquema URI registrat a Windows, obria el navegador per defecte en comptes de remetre el valor al gestor corresponent al protocol. Es va implementar una realització específica per a Windows amb un auxiliar PowerShell en STA, que va permetre assajar el despatx d'URI i fitxers amb gestors de prova registrats i comprovar els valors rebuts. Aquesta investigació és rellevant per al disseny de programari independent de les implementacions concretes: el fet que un llenguatge ofereixi una abstracció comuna no significa que aquesta pugui representar tota la funcionalitat del sistema operatiu que cal aprofitar.
+
+\pxTable[caption={Condicions de verificació de la integració amb processos externs},cellmode=paragraph]
+ {Condició,Propietat d'enginyeria}
+ {{stdout i stderr simultanis de gran volum},{Consum de tots dos fluxos sense bloqueig mutu.}}
+ {{Arguments Unicode i buits},{Preservació literal dels arguments rebuts.}}
+ {{stdin amb codificació estricta},{Preservació de la informació proporcionada.}}
+ {{Bytes de sortida invàlids},{Tractament de fallades de descodificació.}}
+ {{Codi de sortida diferent de zero},{Resultat i incidència de procés extern.}}
+ {{Temps màxim d'espera},{Terminació acotada del recorregut.}}
+ {{Descendent amb pipe heretat},{Es va comprovar el retorn acotat quan el procés directament invocat acabava abans que el flux heretat es tanqués.}}
+
+El registre de proves \href{https://github.com/DidacLL/escorIA/blob/549331f707ce47863ad63232fad9945411a1d81f/.agents/orchestrator/stage1-computer-functionality/VERIFICATION.md}{VERIFICATION.md a 549331f7} és la font primària d'aquests recorreguts. Els resultats permeten conèixer les condicions de viabilitat dels mecanismes de la realització examinada sobre el medi Windows de l'ordinador de treball.
+
+\subsection{Biblioteques natives i coexistència}
+
+La integració de tècniques computacionals diferents en la mateixa aplicació ha requerit examinar com es carreguen les biblioteques i com s'accedeix als recursos natius. En la primera realització s'utilitzava Tesseract mitjançant Tess4J, les biblioteques natives Windows x64 de Vosk 0.3.45 i l'accés natiu mitjançant JNA. La configuració de compilació i la distribució del programari havien de reproduir les dependències de les execucions de prova. En l'entorn de Java 25 es va emprar la configuració \texttt{--enable-native-access=ALL-UNNAMED}. També es van examinar les exclusions de dependències de PDFBox i la disponibilitat de models locals.
+
+En una de les verificacions es va executar una computació de reconeixement concurrentment amb una altra observació del sistema. El client es va connectar posteriorment i n'obtingué els resultats. Això permet comprovar, en les condicions assajades, que les computacions poden coexistir i que és possible recuperar-ne l'observació posteriorment. Els problemes de configuració de cada biblioteca, d'accés als fitxers de model, de càrrega i de durada dels recursos s'han d'abordar des de l'enginyeria del programa, separadament de l'estudi del comportament de cada model en el problema computacional que resol.
+
+\section{Verificació d'interacció sobre la comunicació del producte}
+
+El programa de prova \href{https://github.com/DidacLL/escorIA/blob/b7f59eb484553277985934fdd27fec57641b3953/verification/DashboardCheck.java}{DashboardCheck.java a b7f59eb4} va exercitar els controls JavaFX de la realització d'aleshores mitjançant la comunicació efectiva amb el Core en un procés separat. Es va crear un fitxer \emph{notes café.txt}, es va proporcionar el camí real mitjançant els controls de la interfície i es va invocar la funcionalitat de propietats de fitxer. Un altre client consultava el registre per comprovar la correspondència entre el valor editat, el de l'entrada del Run, el resultat del mecanisme i la informació presentada. Una prova posterior va tancar la interfície mentre restava una execució pendent. Un client independent va exercitar una altra invocació i es va comprovar que una nova interfície es podia connectar posteriorment amb el mateix procés resident.
+
+Les comprovacions d'inspecció també van navegar per la secció Activity i van examinar els detalls de la informació real retornada. A diferència de les proves preparatòries dels controls aïllats, en aquesta prova es podien comprovar les relacions entre els components a través del protocol real d'una aplicació. La finestra de prova tenia opacitat zero i els controls s'exercitaven programàticament. Per avaluar-ne la presentació visual, la usabilitat i l'accessibilitat caldrien altres comprovacions.
+
+\section{Integració, comportament i evolució}
+
+Durant la materialització del disseny es van realitzar diverses versions del programari amb què es va poder exercitar el transport de dades, la interacció amb el sistema de fitxers i el funcionament del procés resident. Les proves recollides a continuació permeten recuperar els coneixements adquirits sobre aquests mecanismes, fins i tot quan l'aplicació en què es van efectuar s'ha substituït per una de posterior.
+
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Evidència de recorreguts de verificació històrics},cellmode=paragraph]
+ {Revisió i evidència,Abast}
+ {{\href{https://github.com/DidacLL/escorIA/tree/413947f8879664961668b27befec560293c21924/verification}{413947f8, ResidentCoreCheck.java}},{Comportament del Core resident, rutes de dades i aturada anòmala.}}
+ {{\href{https://github.com/DidacLL/escorIA/tree/549331f707ce47863ad63232fad9945411a1d81f/.agents/orchestrator/stage1-computer-functionality}{549331f7, VERIFICATION.md}},{Transport de 16.000.000 bytes. Recorreguts Windows de fitxers i documents, UTF-8/UTF-16LE, camins llargs de 420 caràcters i junctions.}}
+ {{\href{https://github.com/DidacLL/escorIA/tree/b7f59eb484553277985934fdd27fec57641b3953/verification}{b7f59eb4, DashboardCheck.java}},{Comprovació de recorreguts sobre el codi de producció de la realització d'aquella revisió.}}
+ {{\href{https://github.com/DidacLL/escorIA/pull/106}{PR 106}},{Construcció d'imatge Java i MSI. La instal·lació en entorn net requeria acceptació addicional.}}
+ {{\href{https://github.com/DidacLL/escorIA/commit/f4cecea}{f4cecea}},{Dues sèries de mil invocacions lleugeres amb vuit clients. Observació de continuació i defectes de recorregut i interfície.}}
+ {{\href{https://github.com/DidacLL/escorIA/tree/91dbe35c811deb8d44d5193af7dcec8b84604677}{91dbe35c}},{Integració de la primera part de l'etapa actual.}}
+
+\clearpage
+\subsection{Estat a 20 de desembre: integració computacional en curs}
+
+La segona part es troba actualment en desenvolupament i se centra en la realització de contribucions computacionals i la seva composició. La revisió \texttt{d787c12} registra la integració de la PR 120 i els refinaments de codi. La separació entre còmput elemental i composició es pot examinar en el càlcul de similitud. Donades dues matrius de vectors de dimensió $d$, de $m$ i $n$ files, es normalitza prèviament cada vector i es calcula la matriu dels productes escalars. El cost de normalització és lineal en $(m+n)d$, el càlcul dels $mn$ valors és $O(mnd)$ i la sortida requereix espai proporcional a $mn$. Si ambdós arguments són la mateixa matriu, es pot aprofitar la simetria. Els consums i l'adequació semàntica d'aquestes mesures dependran de la funcionalitat concreta en què intervinguin.
+
+Un altre problema abordat durant el desenvolupament de la segona part ha estat la preparació d'informació que ha de romandre disponible en execucions posteriors. ComputationalStateStore serialitza a un fitxer temporal i publica la nova versió mitjançant substitució atòmica. La memòria cau de lectura es valida amb la mida i la data de modificació i es coordinen els accessos per camí de fitxer. Perquè una funció de preparació pugui informar de l'èxit de la publicació del nou estat funcional, l'escriptura es du a terme de manera síncrona. Aquesta necessitat és diferent de la del registre de la informació d'observació d'una execució (Run), que es pot efectuar de manera asíncrona. Queda per caracteritzar el comportament davant d'una pèrdua sobtada d'alimentació.
+
+Font: \href{https://github.com/DidacLL/escorIA/commit/2948069}{2948069}, \href{https://github.com/DidacLL/escorIA/pull/120}{PR 120} i \href{https://github.com/DidacLL/escorIA/tree/d787c1235e7bbb9be7c3b35f49526a57b062bef7}{font integrada a d787c12}. En el moment de redactar aquest informe, l'acceptació de la segona part a la PR 117 continua oberta. L'estudi dels mecanismes permet conèixer el disseny de la base, i la seva avaluació funcional queda pendent de la integració i la validació conjunta.

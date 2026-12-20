@@ -1,0 +1,146 @@
+% Cos compartit per l'annex de la memòria i el document autònom.
+\pxTABsetup{preset=p3c-data,paragraphcoltype=p,align=l,width={\dimexpr\linewidth-54pt\relax},float=H}
+
+\section{Objecte i criteri de reconstrucció}
+
+El desenvolupament d'escorIA ha requerit successius cicles d'investigació computacional, disseny, implementació i verificació del programari. En cadascun s'han produït aportacions que han anat ampliant el coneixement del problema d'enginyeria i alhora han calgut modificacions importants respecte del que s'havia previst al pla de treball. Aquest annex permet seguir l'evolució de l'aplicació, entendre per què s'han hagut de reconsiderar determinades solucions i identificar els resultats i les investigacions que, després de les correccions, continuen essent rellevants en el marc del TFG. En aquest relat històric es fonamenta també bona part de l'anàlisi de les desviacions temporals que es presenta a la PAC3.
+
+La pregunta de recerca que ha donat lloc al projecte és fins a quin punt es pot obtenir una capacitat real d'assistència en maquinari personal mitjançant l'enginyeria del programari, recursos computacionals i el coneixement disponible al propi ordinador, sota control de l'usuari. Aquesta qüestió ha acabat concretant-se en escorIA com a aplicació experimental d'assistència personal. Per entendre el treball que ha estat necessari fer fins a arribar a l'aplicació actual cal estudiar també les investigacions i implementacions anteriors, algunes de les quals s'han acabat substituint. Dins dels annexos es presenten els resultats de les proves i de les investigacions computacionals i tècniques associades a aquests treballs. L'annex d'arquitectura descriu en canvi la base del programari existent a 20 de desembre.
+
+Per fer aquesta reconstrucció s'han emprat els documents acadèmics inicials i les revisions i discussions accessibles al repositori i estudiades al \href{https://github.com/DidacLL/escorIA/blob/91dbe35c811deb8d44d5193af7dcec8b84604677/documentation/research/Stage1_implementation_and_experimental_diary.md}{diari d'etapa 1 a 91dbe35c}, especialment la investigació D sobre la continuïtat del projecte i els episodis de les investigacions B i C. Les dates permeten situar les activitats documentades al calendari del projecte. Aquest registre temporal no conté, però, les hores de dedicació ni permet quantificar la productivitat.
+
+\section{Continuïtat intel·lectual del projecte i concreció de la prova de concepte}
+
+\subsection{Antecedents, formulació inicial i abast}
+
+Els projectes experimentals propis anteriors AAAAT i MADRE ja exploraven com es podia distribuir el treball computacional entre models d'IA, l'aplicació, la informació persistent i l'activitat del propietari. En el marc de la investigació de MADRE sorgia el concepte de DRE (execució diferida), és a dir, la possibilitat que part del treball que resulta útil en una determinada interacció es pugui efectuar durant altres moments d'activitat de l'aplicació. Aquests antecedents permetien pensar en l'assistència intel·ligent local com un problema d'enginyeria del sistema sencer. És aquesta concepció la que motiva la investigació del TFG sobre inferència local i sobirania de l'usuari en maquinari d'ús general.
+
+A la PAC0 es va formular el problema de recerca i la motivació del treball, exposada a la memòria. El pla de treball presentat a la PAC1 concretava sis objectius específics de la prova de concepte i cinc criteris de verificació dels recorreguts. Els objectius exigien obtenir un resultat funcional, delimitar la responsabilitat de les computacions i del programari dins de l'aplicació, comparar alternatives, preservar el control local i estudiar els límits de la proposta. Aquest plantejament anticipava, tanmateix, part de les decisions d'implementació que s'haurien d'haver pres a partir dels resultats de les investigacions. Amb l'estudi de tècniques, la definició del producte i les investigacions d'enginyeria s'han pogut examinar més detalladament tant les possibilitats del projecte com les dificultats per desenvolupar-les.
+
+\pxTable[caption={Continuïtat de la pregunta de recerca al llarg de la concreció del projecte},cellmode=paragraph]
+ {Contribució establerta en el plantejament,Materialització o investigació posterior}
+ {{Distribuir responsabilitats entre programari i computació},{Estudi de relacions semàntiques i càlcul estructural. Operation i Routine com a formes de materialitzar funcionalitat i composició.}}
+ {{Control del propietari},{Aplicació resident local, dades conservades, recursos i composicions del propietari, independència de la interfície i de serveis externs.}}
+ {{Aprofitament de la informació coneguda},{Representacions reutilitzables, aprenentatge amb informació etiquetada, conservació d'estat funcional segons el significat de la computació.}}
+ {{Distribució temporal del treball},{Estudi dels costos de preparació i consum de representacions, viabilitat de processos residents, execució i represa de Routines que ho incorporen.}}
+ {{Verificació de resultats},{Distinció entre adequació semàntica, correcció algorísmica, execució i utilitat. Observació de Runs i composicions en la base implementada.}}
+ {{Contribució del TFG},{Etapa de prototip amb recerca i implementació, integració i avaluació del conjunt funcional segons l'increment efectiu.}}
+
+És important entendre l'aplicació proposada com un programari que s'integra en el medi informàtic del seu propietari i pot proporcionar assistència aprofitant els programes, les dades i els recursos computacionals de què aquest ja disposa. S'ha acabat distingint una primera etapa del desenvolupament d'escorIA dedicada a obtenir l'aplicació amb la qual es puguin desenvolupar, estudiar i compondre funcionalitats molt diverses, d'una segona etapa que es dedicarà a la materialització de l'experiència quotidiana de l'assistent. En el marc del TFG es pretén realitzar i avaluar la prova de concepte de la primera etapa.
+
+\section{Primer cicle de disseny i recuperació arquitectònica}
+
+\subsection{28--29 de novembre: definició d'interacció i fronteres}
+
+La PR 46 (integració \texttt{17dade46}) recull les dificultats i el bloqueig del disseny en el moment de la PAC2. Durant el mateix període es treballava en els contractes d'Operation, s'investigava la viabilitat tècnica a Windows i es provaven diferents formes de selecció i judici d'evidència. Les contribucions \texttt{cabfafd1}, \texttt{da8742bd}, \texttt{18766fc2} i la integració de la PR 38 (\texttt{a15c6286}) en són el registre. Cal tenir present que aquestes activitats es van desenvolupar en paral·lel i que els seus resultats responen a investigacions i revisions diferents.
+
+La concepció de la interacció amb el Dashboard va requerir diversos intents. La PR 49, integrada a \texttt{47a852f0}, va haver de ser revertida a \texttt{86b7b49c}. Es va reprendre el disseny en la PR 51 amb contribucions sobre l'activitat, la invocació i inspecció de funcionalitats, el Playground, la configuració i l'autoria de Routines. Les revisions següents permeten seguir el treball que va caldre dur a terme per reconduir el disseny del Dashboard i la seva relació amb l'aplicació.
+
+\pxTable[caption={Evolució del Dashboard com a problema de disseny},cellmode=paragraph]
+ {Revisió,Relació o propietat examinada}
+ {{\href{https://github.com/DidacLL/escorIA/commit/5ec352a0}{5ec352a0} i \href{https://github.com/DidacLL/escorIA/commit/7618da84}{7618da84}},{Restabliment de la frontera Core--Dashboard i reversió de modificacions alienes al disseny de la interfície.}}
+ {{\href{https://github.com/DidacLL/escorIA/commit/6269744c}{6269744c}},{Set grups de proves JavaFX per exercitar la presentació d'informació i mecanismes d'interacció. Les proves constitueixen un resultat d'enginyeria independent de la realització del Dashboard.}}
+ {{\href{https://github.com/DidacLL/escorIA/commit/7aa66eba}{7aa66eba}},{Retirada de supòsits d'encadenament manual a la UI i mecanismes d'entrada basats en reflexió pròpia.}}
+ {{\href{https://github.com/DidacLL/escorIA/commit/e8dc7833}{e8dc7833}, \texttt{ccc1d26d}},{Reconstrucció de l'especificació a partir dels contractes i correcció de relacions de producte.}}
+ {{\href{https://github.com/DidacLL/escorIA/pull/51}{PR 51}, \texttt{ce1b58f4}},{Integració del disseny funcional de la interfície.}}
+
+El problema de fons era comprendre quina responsabilitat havia d'assumir la interfície gràfica en la composició de funcionalitat. La capacitat de compondre funcionalitats ha de residir en la pròpia aplicació. El Dashboard proporciona accés a aquestes funcionalitats i permet editar les composicions i examinar el que produeix cadascuna de les seves computacions. Aquest principi té implicacions tant en els recorreguts de la interfície com en les dependències del codi. D'altra banda, la viabilitat dels controls de JavaFX i la fidelitat en la representació de resultats computacionals exigien investigacions tècniques pròpies. Les proves van proporcionar coneixement sobre el comportament dels mecanismes de la biblioteca més enllà de la proposta de disseny que els volia aprofitar.
+
+\subsection{30 de novembre--1 de desembre: correcció de complexitat acumulada}
+
+A partir de la revisió \texttt{2e28cb662} es va haver de dedicar un cicle de treball a revisar els supòsits i la complexitat que s'havien anat incorporant al disseny. El treball consistia, en primer lloc, a aclarir quins documents definien el producte i quins sorgien dels problemes i els encàrrecs de recuperació en curs. Alhora era necessari estudiar les conseqüències que tenien sobre les relacions funcionals els mecanismes que s'havien acabat incorporant a l'arquitectura. Els Plans A, B i C d'aquell cicle van produir contribucions sobre la direcció del projecte, les relacions tècniques i el disseny.
+
+\pxTable[caption={Relacions d'enginyeria reconsiderades durant la recuperació},cellmode=paragraph]
+ {Revisions,Correccions i significat}
+ {{\texttt{a89c8dc9}, \texttt{01df6c9f}, \texttt{785006b6}},{Clarificació de l'autoria i inspecció i distinció entre les definicions del projecte i les instruccions temporals de recuperació.}}
+ {{\texttt{067c5bca}, \texttt{f4a3a970}, \texttt{ae7bbef4}},{Recentrament en una aplicació personal d'ús experimental amb funcionalitat real i mitjans propis del llenguatge Java.}}
+ {{\texttt{92712e78}, \texttt{14295810}, \texttt{51022aa3}},{Revisió del model callable i de les relacions de composició i informació conservada, preservant declaracions i invocació nativa.}}
+ {{\texttt{758a11e5}, \texttt{ac6e9242}, \texttt{aa5bb47d}},{Simplificació de la relació entre execució, propietari i cicle de vida ordinari de les composicions.}}
+ {{\texttt{24338fc}, \texttt{a0ff6b17}, \texttt{3ae548dd}},{Correcció de representacions i condicions afegides a la funcionalitat sense necessitat general.}}
+ {{\texttt{8d5597f4}},{Revisió d'obligacions referents a aprenentatge, estructures i reconeixement.}}
+
+La dificultat d'aquesta etapa es trobava en gran mesura en les responsabilitats que acabaven assumint cadascuna de les parts de l'aplicació i en les relacions que s'establien entre elles. La concepció computacional del treball requereix preservar el caràcter natiu de la composició en Java, les possibilitats de definir funcionalitat i el significat de la informació que cada computació consumeix, produeix o conserva. L'estudi dels problemes en el disseny va permetre redefinir aquestes relacions i determinar quins mecanismes eren necessaris per desenvolupar l'aplicació. Encara van caldre, però, altres cicles d'implementació i de verificació per arribar a materialitzar-los.
+
+\section{Realització inicial, integració i revisió computacional}
+
+\subsection{6--7 de desembre: realització i exploració funcional}
+
+En la primera implementació extensa es van integrar una base d'execució resident, el Dashboard i una primera contribució de funcionalitat computacional. Es va desenvolupar i posar a prova una quantitat considerable de programari, incloent-hi mecanismes d'interacció amb el sistema operatiu, l'aprofitament de biblioteques i altres recursos natius, el transport de dades i les seves representacions. En aquesta primera contribució s'havien integrat fins a 39 Operations amb diferents nivells de comprovació, fet que permet fer-se una idea de l'esforç dedicat a aquella implementació que es va acabar retirant. Aquests treballs van permetre estudiar i conèixer molts aspectes concrets tant de les tècniques computacionals com de la seva integració en una aplicació Java. Entre les investigacions i les proves que s'han recuperat d'aquell període figuren les verificacions de models especialitzats, els contrastos entre representacions, les mesures en CPU i els recorreguts de l'aplicació sobre el Core i el Dashboard.
+
+La possibilitat de delegar gran part de la implementació i de la preparació de les proves als sistemes d'IA havia permès un desenvolupament molt extens. En la revisió computacional es va observar, però, que una part significativa de les funcionalitats s'havien concebut com a variants de la generació de text amb restriccions de format. S'havien pogut comprovar els formats i els mecanismes d'invocació, però això distava de demostrar que una funcionalitat aportés el resultat computacional que es pretenia obtenir. De fet, les investigacions sobre l'adequació semàntica de les respostes estructurades ja havien posat de manifest el problema d'emprar criteris de correcció formal com a mesura de la seva efectivitat. L'elecció de tècniques no responia en aquest sentit als resultats obtinguts durant la pròpia investigació.
+
+\subsection{10--11 de desembre: interpretació de l'evidència i reconsideració de la funcionalitat}
+
+En un primer moment es va corregir la possibilitat d'escollir el model generador des de la configuració. Tanmateix el problema fonamental continuava essent per què s'estava confiant la resolució de problemes tan diferents a un mateix tipus de computació. A la revisió \href{https://github.com/DidacLL/escorIA/commit/01b0c7f4}{01b0c7f4} es van retirar les seleccions de generació i es va documentar la desviació respecte de la concepció computacional. Es van tancar les PR 87 i 88. Els Plans J i K (PR 104 i 105) intentaven reprendre el treball a partir de les possibilitats del medi informàtic de l'usuari i de la diversitat de recursos computacionals. Un nou cicle d'implementació i revisió al llarg de l'11 de desembre va fer necessari tornar a examinar la base del programa i la manera com els encàrrecs de realització es relacionaven amb la concepció del producte.
+
+\begin{pxDiagram}[caption={Evidència, decisió i correcció en el cicle de funcionalitat de desembre},label=fig:evol-computacio,framed=false]
+\begin{scope}[every node/.style={draw=primaryColor!70,fill=primaryColor!5,rounded corners=2pt,text width=34mm,align=center,font=\small,inner sep=4pt}]
+\node (a) at (-4.8,2) {Investigacions\\de computacions};
+\node (b) at (0,2) {Disseny i\\implementació};
+\node (c) at (4.8,2) {Proves de\\realització};
+\node (d) at (0,-.2) {Contrast amb les\\propietats investigades};
+\node (e) at (0,-2.5) {Reformulació\\de la funcionalitat};
+\end{scope}
+\draw[->,>=Stealth] (a)--(b);
+\draw[->,>=Stealth] (b)--(c);
+\draw[->,>=Stealth] (c)--(d);
+\draw[->,>=Stealth] (a)--(d);
+\draw[->,>=Stealth] (d)--(e);
+\end{pxDiagram}
+
+La investigació computacional permetia observar, per exemple, si un mecanisme era capaç de discriminar alternatives i segons quines condicions, si podia recuperar informació a partir d'una determinada representació o si permetia resoldre un problema sota unes restriccions concretes. La comprovació de la invocació i dels formats de dades d'un mecanisme no equival a comprovar aquestes propietats. La selecció ha de partir del problema que es vol resoldre i del coneixement de les tècniques disponibles, aprofitant tant la computació convencional i els valors coneguts com els mètodes especialitzats i la composició. Per recuperar aquesta línia d'investigació es van extreure els resultats interpretables de les proves individuals i es va reprendre el desenvolupament de la funcionalitat a partir de la investigació, en lloc de condicionar-lo al catàleg d'Operations de la implementació retirada.
+
+\section{Reconciliació de la base i materialització de la realització actual}
+
+\subsection{12--13 de desembre: recuperar la direcció i la base de coneixement}
+
+Les PR 108 i 110 van integrar les aportacions de dos cicles de reconciliació de les fonts de producte, enginyeria i documentació. Es va precisar la separació del desenvolupament de la base del programa i de la investigació i implementació de les funcionalitats computacionals. Es van recuperar també els documents acadèmics anteriors al 10 de desembre per conservar la investigació que ja s'hi havia plasmat i distingir-la dels desenvolupaments que s'estaven reconsiderant. En reprendre la feina sobre l'aplicació es va haver de substituir i reconstruir de nou una primera implementació del Core resident i la comunicació local. Les revisions \texttt{916fc066}, \texttt{79a72841}, \texttt{36750f57} i \texttt{2359d59d} permeten seguir aquest procés. Amb la nova implementació es van continuar estudiant els mecanismes de descoberta de classes, autoria i compilació, gestió de les execucions de funcionalitat i possibles solucions per reprendre Routines.
+
+\subsection{15--16 de desembre: precisar execucions i informació}
+
+La implementació dels mecanismes d'execució va fer necessari precisar la relació entre les instàncies d'Operations, els recursos que fan servir, la informació que conserven i la manera com s'invoquen. Per exemple, la capacitat de continuar una determinada feina entre sessions d'ús de l'aplicació motivava estudiar de quina manera una Routine escrita en Java podia establir punts de continuació on es conserven els valors que necessita el codi que s'ha de reprendre. Aquesta possibilitat pròpia de la composició de funcionalitat no requereix que les diferents Operations puguin reprendre la seva execució arbitràriament. Un altre problema consistia a distingir el resultat que es consumeix en memòria durant l'execució d'una composició de la informació persistent associada a aquella execució, que permet inspeccionar posteriorment el que s'ha fet.
+
+\pxTable[caption={Decisions i refinaments anteriors a la base reconciliada},cellmode=paragraph]
+ {Revisions,Problema abordat}
+ {{\texttt{7c750072}, \texttt{df3c7f65}, \texttt{d198c264}},{Precisió dels Runs gestionats pel Core, accés a l'execució i continuació. Retirada d'obligacions de represa especulatives.}}
+ {{\texttt{51811073}, \texttt{8542a0db}, \texttt{8e365a9a}},{Relació entre persistència i concurrència, i simplificació del seguiment de Runs.}}
+ {{\texttt{a1622918}, \texttt{309f786b}, \texttt{d5dc1d2a}},{Reconsideració del càlcul local, autoria i relació amb l'origen de les invocacions. Consolidació dels acords de disseny.}}
+ {{\texttt{b2e28637}, \texttt{fd9c03e3}, \texttt{ddabf4e6}, \texttt{dca35d83}},{Correccions sobre la responsabilitat del checkpoint i els requisits que s'havien introduït a la implementació. Preservació de l'ús natiu del llenguatge Java.}}
+
+Aquesta successió de revisions permet observar el procés de disseny i discussió que va conduir a la reconciliació del 17 de desembre. Durant aquests dies es van anar estudiant els mecanismes necessaris per realitzar les relacions que interessaven en el context de l'aplicació, així com les conseqüències dels requisits que s'havien introduït en els intents anteriors d'implementació. Per interpretar els resultats de les proves d'aquest període cal tenir present l'evolució de les decisions d'enginyeria. Per conèixer el disseny resultant es disposa de les especificacions consolidades del 17 de desembre i la seva implementació.
+
+\subsection{17--19 de desembre: nou increment sobre la direcció acceptada}
+
+Amb la PR 113 es van integrar els resultats de la reconciliació del disseny. El disseny acceptat es va publicar a \href{https://github.com/DidacLL/escorIA/commit/4f76fd1c}{4f76fd1c} i a \texttt{94a63e27} i \texttt{245f834e} es va reprendre el desenvolupament de la integració i de l'aplicació. El dia 17 es van materialitzar progressivament les declaracions de classe, els mòduls Maven, els mecanismes de construcció i composició d'Operations, la persistència i la generació de Routines que es poden reprendre. La successió de revisions \texttt{7e1dea10}, \texttt{51985589}, \texttt{32b32e11}, \texttt{b765d0a9}, \texttt{c2244302}, \texttt{69670baa} i \texttt{b812fa08} permet seguir-ne l'evolució.
+
+Entre els dies 18 i 19 es van desenvolupar els mecanismes d'autoria, persistència de les fonts, tipatge i comunicació, i es va avançar en el Dashboard en paral·lel amb el Core. La relació entre les dues implementacions va requerir acordar canvis en els contractes comuns (\texttt{5707240} i \texttt{85c7016}). Amb la integració de les dues parts es va poder treballar sobre problemes que es feien explícits en el comportament del conjunt. Entre aquests, la necessitat de traslladar la serialització fora del fil de l'execució de la computació, la identitat i l'accés als Runs, l'obtenció de resums d'activitat, la preservació de les edicions i les seqüències d'aturada. A les proves en Windows es van executar dues sèries de mil invocacions lleugeres amb vuit clients i es va exercitar el recorregut de represa d'una Routine. Les correccions es van incorporar a la base integrada de la primera part.
+
+\begin{pxDiagram}[caption={Dependències de treball de la primera part en la realització renovada},label=fig:evol-base,framed=false]
+\begin{scope}[every node/.style={draw=primaryColor!70,fill=primaryColor!5,rounded corners=2pt,text width=39mm,align=center,font=\small,inner sep=4pt}]
+\node (accepted) at (0,3.8) {Disseny acceptat\\4f76fd1c};
+\node (contract) at (0,1.8) {Contractes compartits\\local-protocol};
+\node (core) at (-4.8,-.2) {PR 118\\Core resident};
+\node (dash) at (4.8,-.2) {PR 119\\Dashboard};
+\node (joined) at (0,-2.4) {PR 117\\Base d'etapa 1};
+\end{scope}
+\draw[->,>=Stealth] (accepted)--(contract);
+\draw[->,>=Stealth] (contract)--(core);
+\draw[->,>=Stealth] (contract)--(dash);
+\draw[<->,>=Stealth] (core)--node[above,font=\scriptsize]{refinaments de contracte}(dash);
+\draw[->,>=Stealth] (core)--(joined);
+\draw[->,>=Stealth] (dash)--(joined);
+\end{pxDiagram}
+
+\section{20 de desembre: integració computacional en curs}
+
+El desenvolupament de la segona part ha començat a partir de la base integrada. Les revisions \texttt{dbf50494} i \texttt{eed980a} han permès corregir dues desviacions particularment rellevants: l'organització d'una part de les funcionalitats al voltant de categories excessivament centrades en el processament lingüístic i la introducció d'invocacions que eludien el model d'execució del Core. S'han precisat la responsabilitat de les contribucions elementals, la composició en Routines i el contracte protegit d'execució d'Operation. Per exemple, el resultat del càlcul d'una matriu de similitud té significat i tipus propis i es pot aprofitar per resoldre problemes molt diferents, des de la selecció a la classificació. La computació elemental que produeix aquest resultat no té per què incorporar cap d'aquests usos.
+
+A la revisió \href{https://github.com/DidacLL/escorIA/commit/2948069}{2948069} s'han abordat dues qüestions molt importants per a l'aprofitament de treball ja efectuat per una computació: la reutilització de les instàncies i la conservació de la informació preparada. La composició ha de poder treballar amb instàncies compartides segons la durada que determini qui les ha construït. D'aquesta manera es pot evitar, quan convé, haver de repetir la inicialització dels seus recursos. D'altra banda, la informació persistent que prepara una computació forma part del resultat que s'aprofitarà en altres computacions. Té, per tant, unes propietats diferents de les de la informació d'observació i de l'historial dels Runs. Per exemple, quan una Operation produeix un fitxer d'estat com a resultat de la seva feina s'ha d'haver publicat aquell fitxer abans de poder retornar un resultat satisfactori. La solució adoptada comporta la publicació binària síncrona mitjançant substitució atòmica i la validació de la memòria cau a partir dels atributs del fitxer, mentre la telemetria d'execució continua disposant del seu propi fil d'escriptura.
+
+Les correccions s'han documentat al registre \href{https://github.com/DidacLL/escorIA/blob/d787c1235e7bbb9be7c3b35f49526a57b062bef7/.agents/DRIFT.md}{DRIFT.md a d787c12} i es poden examinar a la implementació integrada a la \href{https://github.com/DidacLL/escorIA/pull/120}{PR 120}. Actualment, a la PR 117 continua en curs el desenvolupament i l'experimentació de les funcionalitats de la segona part.
+
+\section{Conseqüències acadèmiques i de planificació}
+
+La quantitat de feina que s'ha dut a terme durant el desenvolupament d'escorIA respon a problemes de naturalesa molt diversa. Els diferents cicles han permès investigar multitud de tècniques computacionals, estudiar i contrastar mecanismes de programari, descobrir i corregir problemes en el disseny i obtenir una base integrada de l'aplicació amb la qual continuar la investigació. Encara que una part de les implementacions s'hagi hagut de substituir, les proves han fet possible ampliar considerablement el coneixement sobre les tècniques i l'enginyeria que interessa desenvolupar. Per això ha estat especialment important recuperar aquest coneixement i distingir-lo de les capacitats que efectivament s'estan materialitzant en l'aplicació actual.
+
+L'esforç dedicat a la recuperació i materialització del disseny ha tingut conseqüències substancials en la temporització prevista a la PAC2 i la PAC3. En particular, l'avaluació del conjunt de la proposta depèn que la funcionalitat que es vol estudiar estigui integrada en l'aplicació. A partir de la base ja desenvolupada es vol completar la realització de les funcionalitats que es puguin contrastar en el marc de la prova de concepte i dedicar la darrera fase del treball a la seva avaluació. A la PAC3 es desenvolupen el grau de compliment dels objectius, la comparació amb el pla de treball i les accions de mitigació. La memòria posa en relació aquesta evolució amb la concepció del programari i amb el problema de recerca que motiva el TFG.
