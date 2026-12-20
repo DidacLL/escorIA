@@ -27,7 +27,7 @@ import java.util.function.Consumer;
  * Reads {@code vosk.model} from {@code models.properties} when not supplied directly.
  * The loaded acoustic model is owned by this instance and released by {@link #close()}.
  */
-@Describe(title = "Audio Transcription", value = "Converts spoken audio (WAV) into written text with timestamps for each word.")
+@Describe(title = "Speech Recognize", value = "Converts spoken audio (WAV) into written text with timestamps for each word.")
 public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechRecognize.Result>
     implements AutoCloseable {
 

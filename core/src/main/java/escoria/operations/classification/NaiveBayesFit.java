@@ -18,7 +18,7 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /** Fits a multinomial naive Bayes model for subsequent classification. */
-@Describe(title = "Train Word Classifier", value = "Learns to categorize text from labeled examples and saves the model for fast reuse.")
+@Describe(title = "Fit Naive Bayes", value = "Learns to categorize text from labeled examples and saves the model for fast reuse.")
 public class NaiveBayesFit extends Operation<NaiveBayesFit.Input, NaiveBayesFit.FittedModel> {
     public record LabeledText(String text, String label) {}
     @Describe("Model name and labeled text examples used to train Multinomial Naive Bayes.")

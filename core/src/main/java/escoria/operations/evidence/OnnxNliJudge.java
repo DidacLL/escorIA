@@ -25,7 +25,7 @@ import java.util.function.Consumer;
  * Set {@code nli.onnx.model} and {@code nli.onnx.tokenizer}; specify the export order
  * in {@code nli.onnx.labels} if the model's {@code config.json} has no usable labels.
  */
-@Describe(title = "AI Claim Check", value = "Uses a local AI model to judge whether a text supports, contradicts, or is neutral toward a statement.")
+@Describe(title = "NLI Evidence Judge", value = "Uses a local AI model to judge whether a text supports, contradicts, or is neutral toward a statement.")
 public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEvaluate.Result>
     implements EvidenceEvaluate, AutoCloseable {
 

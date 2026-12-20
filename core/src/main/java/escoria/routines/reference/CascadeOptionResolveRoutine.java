@@ -22,7 +22,7 @@ import java.util.function.Consumer;
  * and finally ONNX embedding cosine similarity when configured. Short-circuits on both
  * {@code SELECTED} and {@code AMBIGUOUS}; only {@code UNRESOLVED} cascades.
  */
-@Describe(title = "Smart Option Match", value = "Tries exact name match first, then spelling similarity, and finally meaning similarity if needed.")
+@Describe(title = "Cascade Option Resolve", value = "Tries exact name match first, then spelling similarity, and finally meaning similarity if needed.")
 public class CascadeOptionResolveRoutine extends Routine<OptionResolve.Input, OptionResolve.Result>
         implements OptionResolve, AutoCloseable {
 

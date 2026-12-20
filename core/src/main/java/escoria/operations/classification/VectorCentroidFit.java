@@ -16,7 +16,7 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /** Fits normalized class centroids from previously prepared vectors. */
-@Describe(title = "Train Meaning Classifier", value = "Learns the typical meaning of each category from a saved embedding collection and saves the model.")
+@Describe(title = "Fit Vector Centroids", value = "Learns the typical meaning of each category from a saved embedding collection and saves the model.")
 public class VectorCentroidFit extends Operation<VectorCentroidFit.Input, VectorCentroidFit.FittedModel> {
     @Describe("Target model name, source vector collection, and one class label per vector.")
     public record Input(

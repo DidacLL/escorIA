@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /** Ranks passages by normalized word overlap using BM25. */
-@Describe(title = "Keyword Search", value = "Ranks a list of texts from most to least relevant to a search query using keyword matching.")
+@Describe(title = "Lexical Rank", value = "Ranks a list of texts from most to least relevant to a search query using keyword matching.")
 public class LexicalRank extends Operation<Rank.Input, Rank.Result> implements Rank {
 
     public LexicalRank(Core core) {

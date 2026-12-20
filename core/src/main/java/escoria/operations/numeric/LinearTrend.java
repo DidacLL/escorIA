@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** Ordinary least-squares regression with an intercept over paired observations. */
-@Describe(title = "Numeric Trend", value = "Checks whether a sequence of numbers is trending up or down and how steady the trend is.")
+@Describe(title = "Linear Trend", value = "Checks whether a sequence of numbers is trending up or down and how steady the trend is.")
 public class LinearTrend extends Operation<LinearTrend.Input, LinearTrend.Result> {
     public record Input(List<Double> xs, List<Double> ys) {}
     public record Result(double slope, double intercept, double rSquared) {}

@@ -16,7 +16,7 @@ import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 /** Groups items by normalized string equality, optionally merging smallest groups down to maxClusters. */
-@Describe(title = "Exact Grouping", value = "Groups texts that are the same once capitalization, accents, and extra spaces are ignored.")
+@Describe(title = "Exact Group", value = "Groups texts that are the same once capitalization, accents, and extra spaces are ignored.")
 public class ExactGroup extends Operation<Cluster.Input, Cluster.Result> implements Cluster {
 
     private static final Pattern WHITESPACE = Pattern.compile("(?U)\\s+");

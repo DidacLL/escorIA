@@ -9,7 +9,7 @@ import escoria.toolkit.TextProcessing;
 import java.util.HashSet;
 
 /** Jaccard similarity over distinct normalized alphanumeric tokens. */
-@Describe(title = "Word Similarity", value = "Scores how similar two texts are (0 to 1) based on the words they have in common.")
+@Describe(title = "Lexical Similarity", value = "Scores how similar two texts are (0 to 1) based on the words they have in common.")
 public class LexicalSimilarity extends Operation<TextSimilarity.Input, TextSimilarity.Result>
     implements TextSimilarity {
 
