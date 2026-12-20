@@ -193,6 +193,7 @@ Durant la materialització del disseny es van realitzar diverses versions del pr
  {{\href{https://github.com/DidacLL/escorIA/commit/f4cecea}{f4cecea}},{Dues sèries de mil invocacions lleugeres amb vuit clients. Observació de continuació i defectes de recorregut i interfície.}}
  {{\href{https://github.com/DidacLL/escorIA/tree/91dbe35c811deb8d44d5193af7dcec8b84604677}{91dbe35c}},{Integració de la primera part de l'etapa actual.}}
 
+\clearpage
 \subsection{Estat a 20 de desembre: integració computacional en curs}
 
 La segona part es troba actualment en desenvolupament i se centra en la realització de contribucions computacionals i la seva composició. La revisió \texttt{d787c12} registra la integració de la PR 120 i els refinaments de codi. La separació entre còmput elemental i composició es pot examinar en el càlcul de similitud. Donades dues matrius de vectors de dimensió $d$, de $m$ i $n$ files, es normalitza prèviament cada vector i es calcula la matriu dels productes escalars. El cost de normalització és lineal en $(m+n)d$, el càlcul dels $mn$ valors és $O(mnd)$ i la sortida requereix espai proporcional a $mn$. Si ambdós arguments són la mateixa matriu, es pot aprofitar la simetria. Els consums i l'adequació semàntica d'aquestes mesures dependran de la funcionalitat concreta en què intervinguin.
