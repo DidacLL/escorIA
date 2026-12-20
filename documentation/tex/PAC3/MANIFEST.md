@@ -1,4 +1,6 @@
-# Manifest del lliurament PAC3
+# Manifest del paquet anterior al rebuig editorial
+
+**Estat:** els PDF enumerats corresponen a la revisió `5898778eb8a00e7992c8255228c70cf0fcaae690`, no a la versió de treball posterior a la recuperació de la motivació i els fonaments. La memòria requereix revisió editorial i recompilació; aquest manifest conserva les empremtes del paquet anterior, no acredita que el lliurament actual estigui preparat.
 
 Data de tall: 20 de desembre de 2026. Directori local: `C:\Users\SCVRI\Desktop\UOC\UOC_XII\TFG\PAC3-lliurament`. Aquests fitxers estan preparats per a la revisió i el lliurament per l'estudiant; no s'han enviat a la UOC.
 
