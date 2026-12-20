@@ -1,4 +1,4 @@
-package escoria.toolkit;
+package escoria.operations;
 
 import escoria.protocol.ApplicationPaths;
 
@@ -12,28 +12,23 @@ import java.nio.file.Path;
 import java.util.Optional;
 import java.util.Properties;
 
-/**
- * Simple owner-editable model and runtime path configuration stored at
- * {@code <escoria.root>/configuration/models.properties}.
- *
- * <p>Operations read paths directly from this file so the owner can point to or swap local
- * ONNX models, Tesseract {@code tessdata} directories, or Vosk models
- * without recompiling.
- */
-public final class ModelConfig {
+/** Reads the owner-editable settings used by the built-in local integrations. */
+final class ModelConfig {
 
-    public static final Path FILE = ApplicationPaths.CONFIGURATION.resolve("models.properties");
+    static final Path FILE = ApplicationPaths.CONFIGURATION.resolve("models.properties");
 
     private static final String TEMPLATE = """
         # escorIA local computational resources configuration
         # Point to any compatible local model files or binaries without recompiling.
         #
-        # Dense text embedding ONNX model (e.g. E5, BGE, MiniLM, GTE)
+        # Dense text embedding with a compatible ONNX text encoder
         # embedding.onnx.model=
         # embedding.onnx.tokenizer=
         # embedding.onnx.queryPrefix=
         # embedding.onnx.passagePrefix=
         # embedding.onnx.maxTokens=512
+        # embedding.onnx.output=last_hidden_state
+        # embedding.onnx.pooling=mean
         #
         # Natural-language inference ONNX model (e.g. mDeBERTa, RoBERTa-MNLI)
         # nli.onnx.model=
@@ -41,10 +36,18 @@ public final class ModelConfig {
         # Optional order override when the export has no usable id2label metadata.
         # nli.onnx.labels=
         # nli.onnx.maxTokens=512
+        # nli.onnx.output=logits
         #
-        # Extractive QA ONNX model (e.g. XLM-R, MiniLM, DeBERTa SQuAD)
+        # Extractive QA export with a classification token for no answer
         # qa.onnx.model=
         # qa.onnx.tokenizer=
+        # qa.onnx.maxTokens=512
+        # qa.onnx.startOutput=start_logits
+        # qa.onnx.endOutput=end_logits
+        # qa.onnx.noAnswerTokenIndex=0
+        # qa.onnx.windowChars=1200
+        # qa.onnx.overlapChars=300
+        # qa.onnx.maxAnswerTokens=41
         #
         # Optional DJL native tokenizer library path (leave blank to use default DJL resolution)
         # djl.tokenizer.library=
@@ -59,10 +62,14 @@ public final class ModelConfig {
         # vosk.model=
         """;
 
-    private ModelConfig() {}
+    private final Properties values;
+
+    private ModelConfig(Properties values) {
+        this.values = values;
+    }
 
     /** Loads current properties, creating a documented template file if none exists yet. */
-    public static Properties load() {
+    static ModelConfig load() {
         var props = new Properties();
         try {
             if (!Files.exists(FILE)) {
@@ -79,37 +86,46 @@ public final class ModelConfig {
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot read model configuration " + FILE, failure);
         }
-        return props;
+        return new ModelConfig(props);
     }
 
-    public static Optional<String> get(String key) {
-        String value = load().getProperty(key);
+    Optional<String> get(String key) {
+        String value = values.getProperty(key);
         if (value == null || value.isBlank()) {
             return Optional.empty();
         }
         return Optional.of(value.strip());
     }
 
-    public static String get(String key, String defaultValue) {
+    String get(String key, String defaultValue) {
         return get(key).orElse(defaultValue);
     }
 
-    public static int getInt(String key, int defaultValue) {
+    int getInt(String key, int defaultValue) {
         return get(key).map(v -> {
             try {
                 return Integer.parseInt(v);
-            } catch (NumberFormatException ignored) {
-                return defaultValue;
+            } catch (NumberFormatException invalid) {
+                throw new IllegalArgumentException(key + " must be an integer.", invalid);
             }
         }).orElse(defaultValue);
     }
 
-    public static Optional<Path> getPath(String key) {
+    String prefix(String key) {
+        // A trailing space in an encoder prefix can be part of its input format.
+        return values.getProperty(key, "");
+    }
+
+    Path requirePath(String key) {
+        return getPath(key).orElseThrow(() -> new IllegalStateException("Configure " + key + " in " + FILE));
+    }
+
+    Optional<Path> getPath(String key) {
         return get(key).map(Path::of);
     }
 
     /** Returns {@code true} when every given path key names an existing regular file. */
-    public static boolean hasFiles(String... keys) {
+    boolean hasFiles(String... keys) {
         for (String key : keys) {
             var path = getPath(key);
             if (path.isEmpty() || !Files.isRegularFile(path.get())) {

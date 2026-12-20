@@ -28,33 +28,31 @@ The design selects Java 25 and JavaFX, with local TCP/JSON for live communicatio
 
 ## Working on an Operation
 
-Start with the input and result types at the top of an Operation, or in its family
-under [`escoria.families`](core/src/main/java/escoria/families). For example,
-[`TextRank`](core/src/main/java/escoria/families/TextRank.java) ranks passages
-you already have. Each match carries the original list index, text and the
-chosen method's score.
-
-- Use [`TextRanking`](core/src/main/java/escoria/toolkit/TextRanking.java) or
-  [`TextClassification`](core/src/main/java/escoria/toolkit/TextClassification.java)
-  for a computation inside your own Java code. Give the method your data and
-  use the result immediately.
-- Use `core.run(...).await()` inside a Routine when you want an Operation to
-  have its own recorded Run. See
-  [`ClassifyRetainedTextRoutine`](core/src/main/java/escoria/routines/ClassifyRetainedTextRoutine.java)
-  for loading examples and choosing a classifier, and
-  [`DocumentQaRoutine`](core/src/main/java/escoria/routines/DocumentQaRoutine.java)
-  for feeding a ranked passage into a separate extraction step.
-
-For example, the following statements can go in a Routine body after importing
-`TextRanking`, `TextClassify` and `NearestExampleClassifier`. Here `query`
-and `passages` come from the Routine's input, and `examples` are the owner's
-labeled examples.
+Start with the input and result types at the top of an Operation, or in its
+[family](core/src/main/java/escoria/families). A Routine invokes the selected
+implementation through `core.run(...).await()`. For example, callers can use
+[`TextRank`](core/src/main/java/escoria/families/TextRank.java) with
+`LexicalTextRank.class`, `FuzzyTextRank.class` or `OnnxEmbeddingRank.class`.
+The match index identifies the original passage and the selected implementation
+defines the score.
 
 ```java
-var matches = TextRanking.bm25(query, passages, 5);
-for (var match : matches) {
-    var input = new TextClassify.Input(match.text(), examples);
-    var classification = core.run(NearestExampleClassifier.class, input).await();
-    // Use match.index() and classification to decide what to do with this passage.
-}
+var rankingInput = new TextRank.Input(query, passages, 5);
+TextRank.Result ranking = core.run(LexicalTextRank.class, rankingInput).await();
 ```
+
+The [Developer Toolkit](core/src/main/java/escoria/toolkit) provides shared
+support such as reading documents, tokenizing text and comparing vectors.
+Each built-in implementation owns its computational behaviour.
+
+### Local model settings
+
+For built-in model-backed Operations, editable settings are in
+`configuration/models.properties` under the escorIA installation root.
+The model and tokenizer paths select files. Options such as the encoder's
+output name and pooling or the QA export's no-answer token describe how
+that specific model is used. See
+[`OnnxEmbeddingRank`](core/src/main/java/escoria/operations/OnnxEmbeddingRank.java),
+[`OnnxNliJudge`](core/src/main/java/escoria/operations/OnnxNliJudge.java) and
+[`OnnxQaExtract`](core/src/main/java/escoria/operations/OnnxQaExtract.java).
+New Operation instances read the settings when they open their resources.

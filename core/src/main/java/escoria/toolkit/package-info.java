@@ -1,6 +1,5 @@
 /**
- * Optional methods for ordinary Java code, including document access, retained examples, text
- * ranking and classification, and local ONNX inference. Call these directly when the surrounding
- * Operation or Routine already provides the Run boundary you need.
+ * Optional shared Java methods for Operations and Routine authors, including document access,
+ * retained examples, tokenization and numerical comparisons.
  */
 package escoria.toolkit;

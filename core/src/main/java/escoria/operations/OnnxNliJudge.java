@@ -4,8 +4,6 @@ import ai.onnxruntime.OrtException;
 import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.families.EvidenceJudge;
-import escoria.toolkit.ModelConfig;
-import escoria.toolkit.OnnxSupport;
 import escoria.toolkit.TextProcessing;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -15,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -25,7 +24,9 @@ import java.util.function.Consumer;
 public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.Result>
     implements EvidenceJudge, AutoCloseable {
 
+    private static final String SETTINGS = "nli.onnx";
     private OnnxSupport.LoadedModel model;
+    private String logitsOutput;
     private Verdict[] labels;
 
     public OnnxNliJudge(Core core) {
@@ -33,21 +34,19 @@ public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.R
     }
 
     public static boolean isConfigured() {
-        return ModelConfig.hasFiles("nli.onnx.model", "nli.onnx.tokenizer");
+        return ModelConfig.load().hasFiles(SETTINGS + ".model", SETTINGS + ".tokenizer");
     }
 
     private void openModel() throws IOException, OrtException {
-        Path modelPath = ModelConfig.getPath("nli.onnx.model").orElseThrow(() ->
-            new IllegalStateException("Configure nli.onnx.model in " + ModelConfig.FILE));
-        Path tokenizer = ModelConfig.getPath("nli.onnx.tokenizer").orElseThrow(() ->
-            new IllegalStateException("Configure nli.onnx.tokenizer in " + ModelConfig.FILE));
-        labels = readLabels(modelPath);
-        model = OnnxSupport.open(modelPath, tokenizer, ModelConfig.getInt("nli.onnx.maxTokens", 512));
+        var config = ModelConfig.load();
+        labels = readLabels(config, config.requirePath(SETTINGS + ".model"));
+        logitsOutput = config.get(SETTINGS + ".output", "logits");
+        model = OnnxSupport.open(config, SETTINGS);
     }
 
-    private static Verdict[] readLabels(Path modelPath) throws IOException {
+    private static Verdict[] readLabels(ModelConfig config, Path modelPath) throws IOException {
         // Exports disagree on class order. Read the labels before interpreting any score.
-        var override = ModelConfig.get("nli.onnx.labels");
+        var override = config.get(SETTINGS + ".labels");
         String[] names;
         if (override.isPresent()) {
             names = override.get().split(",", -1);
@@ -103,11 +102,14 @@ public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.R
             if (model == null) {
                 openModel();
             }
-            float[] logits = OnnxSupport.classificationLogits(model, input.premise(), input.hypothesis());
-            if (logits.length != labels.length) {
-                throw new IllegalArgumentException("Expected one score per configured NLI class.");
+            var encoded = model.tokenizer().encode(input.premise(), input.hypothesis());
+            try (var result = OnnxSupport.run(model, encoded, Set.of(logitsOutput))) {
+                if (!(result.get(0).getValue() instanceof float[][] logits)
+                    || logits.length != 1 || logits[0].length != labels.length) {
+                    throw new IllegalArgumentException("Expected one score per configured NLI class in " + logitsOutput);
+                }
+                return verdict(TextProcessing.softmax(logits[0]));
             }
-            return verdict(TextProcessing.softmax(logits));
         } catch (OrtException failure) {
             throw new IllegalStateException("ONNX evidence inference failed", failure);
         } catch (IOException failure) {

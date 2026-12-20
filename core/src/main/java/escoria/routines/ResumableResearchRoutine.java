@@ -42,7 +42,7 @@ public class ResumableResearchRoutine
         if (position == RANK_PASSAGES) {
             int passagesToKeep = input.topK() > 0 ? input.topK() : DEFAULT_PASSAGE_COUNT;
             TextRank.Result ranked = core.run(
-                TextRank.best(core), new TextRank.Input(input.query(), input.passages(), passagesToKeep)
+                TextRank.fastest(), new TextRank.Input(input.query(), input.passages(), passagesToKeep)
             ).await();
 
             String selectedText = ranked.matches().stream()

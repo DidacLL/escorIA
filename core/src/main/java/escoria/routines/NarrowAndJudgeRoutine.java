@@ -26,10 +26,11 @@ public class NarrowAndJudgeRoutine extends Routine<NarrowAndJudgeRoutine.Input, 
 
     public NarrowAndJudgeRoutine(Core core) {
         // A positive BM25 score means there is at least one query term in the passage.
-        this(core, LexicalTextRank.class, match -> match.score() > 0.0, OnnxNliJudge.class);
+        this(core, LexicalTextRank.class, match -> match.score() > 0.0,
+            OnnxNliJudge.isConfigured() ? OnnxNliJudge.class : null);
     }
 
-    /** Supplies each Operation and the relevance rule for the chosen ranker's scores. */
+    /** Supplies the ranker and its relevance rule. A null judge leaves the evidence unresolved. */
     public NarrowAndJudgeRoutine(
         Core core,
         Class<? extends Operation<TextRank.Input, TextRank.Result>> ranker,
@@ -39,7 +40,7 @@ public class NarrowAndJudgeRoutine extends Routine<NarrowAndJudgeRoutine.Input, 
         super(core);
         this.ranker = Objects.requireNonNull(ranker);
         this.isRelevant = Objects.requireNonNull(isRelevant);
-        this.judge = Objects.requireNonNull(judge);
+        this.judge = judge;
     }
 
     @Override
@@ -55,10 +56,9 @@ public class NarrowAndJudgeRoutine extends Routine<NarrowAndJudgeRoutine.Input, 
         }
 
         TextRank.Match top = ranked.matches().getFirst();
-        // Keep the passage for inspection even if the default judge has no model.
-        if (judge == OnnxNliJudge.class && !OnnxNliJudge.isConfigured()) {
+        if (judge == null) {
             return new Result(top.text(), top.score(), new EvidenceJudge.Result(
-                EvidenceJudge.Verdict.UNRESOLVED, null, "No NLI model is configured."
+                EvidenceJudge.Verdict.UNRESOLVED, null, "No evidence judging Operation was selected."
             ));
         }
 

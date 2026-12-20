@@ -36,10 +36,11 @@ public class DocumentQaRoutine extends Routine<DocumentQaRoutine.Input, Document
 
     public DocumentQaRoutine(Core core) {
         // A positive BM25 score means there is at least one query term in the passage.
-        this(core, LexicalTextRank.class, match -> match.score() > 0.0, OnnxQaExtract.class);
+        this(core, LexicalTextRank.class, match -> match.score() > 0.0,
+            OnnxQaExtract.isConfigured() ? OnnxQaExtract.class : null);
     }
 
-    /** Supplies each Operation and the relevance rule for the chosen ranker's scores. */
+    /** Supplies the ranker and its relevance rule. Pass a null extractor for retrieval alone. */
     public DocumentQaRoutine(
         Core core,
         Class<? extends Operation<TextRank.Input, TextRank.Result>> ranker,
@@ -49,7 +50,7 @@ public class DocumentQaRoutine extends Routine<DocumentQaRoutine.Input, Document
         super(core);
         this.ranker = Objects.requireNonNull(ranker);
         this.isRelevant = Objects.requireNonNull(isRelevant);
-        this.extractor = Objects.requireNonNull(extractor);
+        this.extractor = extractor;
     }
 
     @Override
@@ -72,8 +73,7 @@ public class DocumentQaRoutine extends Routine<DocumentQaRoutine.Input, Document
         }
 
         String passage = ranked.matches().getFirst().text();
-        // Retrieval still gives the owner a passage when the default QA model is unavailable.
-        if (extractor == OnnxQaExtract.class && !OnnxQaExtract.isConfigured()) {
+        if (extractor == null) {
             return new Result(passage, null);
         }
 

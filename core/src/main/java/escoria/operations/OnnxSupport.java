@@ -1,4 +1,4 @@
-package escoria.toolkit;
+package escoria.operations;
 
 import ai.djl.huggingface.tokenizers.Encoding;
 import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer;
@@ -20,15 +20,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Lightweight ONNX Runtime + DJL HuggingFace tokenizer helper shared by local neural Operations.
- *
- * <p>No global cache is maintained: each {@link LoadedModel} implements {@link AutoCloseable}
- * so the owning Operation instance controls its exact lifetime.
- */
-public final class OnnxSupport {
+/** Native session, tokenizer and tensor handling shared by the built-in ONNX Operations. */
+final class OnnxSupport {
 
-    public record LoadedModel(
+    record LoadedModel(
         OrtSession session,
         HuggingFaceTokenizer tokenizer,
         OrtProvider provider
@@ -50,27 +45,13 @@ public final class OnnxSupport {
 
     private OnnxSupport() {}
 
-    /**
-     * Resolves {@code modelKey} and {@code tokenizerKey} from {@link ModelConfig} and opens a new
-     * {@link LoadedModel} owned by the caller.
-     */
-    public static LoadedModel openConfigured(String modelKey, String tokenizerKey, int maxTokens)
+    /** Opens the files and runtime specified by the Operation's settings. */
+    static LoadedModel open(ModelConfig config, String prefix)
         throws IOException, OrtException {
 
-        Path modelPath = ModelConfig.getPath(modelKey).orElseThrow(() ->
-            new IllegalStateException("Configure " + modelKey + " in " + ModelConfig.FILE));
-        Path tokenizerPath = ModelConfig.getPath(tokenizerKey).orElseThrow(() ->
-            new IllegalStateException("Configure " + tokenizerKey + " in " + ModelConfig.FILE));
-        return open(modelPath, tokenizerPath, maxTokens);
-    }
-
-    /** Opens a new ONNX session and tokenizer owned by the caller (close via {@link LoadedModel#close()}). */
-    public static LoadedModel open(Path modelOnnx, Path tokenizerJson, int maxTokens)
-        throws IOException, OrtException {
-
-        Path normModel = modelOnnx.toAbsolutePath().normalize();
-        Path normTok = tokenizerJson.toAbsolutePath().normalize();
-        String configuredProvider = ModelConfig.get("onnx.provider", "CPU").toUpperCase(Locale.ROOT);
+        Path normModel = config.requirePath(prefix + ".model").toAbsolutePath().normalize();
+        Path normTok = config.requirePath(prefix + ".tokenizer").toAbsolutePath().normalize();
+        String configuredProvider = config.get("onnx.provider", "CPU").toUpperCase(Locale.ROOT);
         OrtProvider provider = switch (configuredProvider) {
             case "CPU" -> OrtProvider.CPU;
             case "CUDA" -> OrtProvider.CUDA;
@@ -80,10 +61,13 @@ public final class OnnxSupport {
         if (!OrtEnvironment.getAvailableProviders().contains(provider)) {
             throw new IllegalStateException("ONNX Runtime does not provide " + configuredProvider);
         }
-        int threads = Math.max(1, ModelConfig.getInt("onnx.threads", 4));
-        int limit = maxTokens > 0 ? maxTokens : 512;
+        int threads = Math.max(1, config.getInt("onnx.threads", 4));
+        int limit = config.getInt(prefix + ".maxTokens", 512);
+        if (limit <= 0) {
+            throw new IllegalArgumentException(prefix + ".maxTokens must be positive.");
+        }
 
-        HuggingFaceTokenizer tokenizer = openTokenizer(normTok, limit);
+        HuggingFaceTokenizer tokenizer = openTokenizer(normTok, limit, config.getPath("djl.tokenizer.library").orElse(null));
         OrtSession session = null;
         try {
             session = openSession(normModel, threads, provider);
@@ -97,12 +81,11 @@ public final class OnnxSupport {
         }
     }
 
-    private static HuggingFaceTokenizer openTokenizer(Path tokenizerJson, int maxTokens) throws IOException {
-        ModelConfig.getPath("djl.tokenizer.library").ifPresent(lib -> {
-            if (System.getProperty("RUST_LIBRARY_PATH") == null) {
-                System.setProperty("RUST_LIBRARY_PATH", lib.toAbsolutePath().toString());
-            }
-        });
+    private static HuggingFaceTokenizer openTokenizer(Path tokenizerJson, int maxTokens, Path library)
+        throws IOException {
+        if (library != null && System.getProperty("RUST_LIBRARY_PATH") == null) {
+            System.setProperty("RUST_LIBRARY_PATH", library.toAbsolutePath().toString());
+        }
         return HuggingFaceTokenizer.builder()
             .optTokenizerPath(tokenizerJson)
             .optMaxLength(maxTokens)
@@ -128,8 +111,12 @@ public final class OnnxSupport {
     }
 
     /** Runs a tokenized sequence and releases its input tensors. The caller closes the result. */
-    public static OrtSession.Result run(LoadedModel model, Encoding input, Set<String> outputs)
+    static OrtSession.Result run(LoadedModel model, Encoding input, Set<String> outputs)
         throws OrtException {
+        if (!model.session().getOutputNames().containsAll(outputs)) {
+            throw new IllegalArgumentException("Expected ONNX outputs " + outputs
+                + ", available outputs are " + model.session().getOutputNames());
+        }
         var tensors = buildTextInputs(model.session(), input);
         try {
             return model.session().run(tensors, outputs);
@@ -138,80 +125,8 @@ public final class OnnxSupport {
         }
     }
 
-    /** Encodes text with an ONNX encoder that exports token states or a pooled vector. */
-    public static float[] embedding(LoadedModel model, String text) throws OrtException {
-        var encoded = model.tokenizer().encode(text);
-        String output = outputName(model.session(), "last_hidden_state");
-        try (var result = run(model, encoded, Set.of(output))) {
-            Object value = result.get(0).getValue();
-            if (value instanceof float[][][] states) {
-                return meanPoolAndNormalize(states[0], encoded.getAttentionMask());
-            }
-            if (value instanceof float[][] pooled) {
-                return normalize(pooled[0]);
-            }
-            throw new IllegalArgumentException("Expected token states or a pooled ONNX embedding.");
-        }
-    }
-
-    /** Returns the logits, in export order, of a sequence-pair classifier. */
-    public static float[] classificationLogits(LoadedModel model, String first, String second)
-        throws OrtException {
-        var encoded = model.tokenizer().encode(first, second);
-        String output = outputName(model.session(), "logits");
-        try (var result = run(model, encoded, Set.of(output))) {
-            Object value = result.get(0).getValue();
-            if (value instanceof float[][] logits && logits.length == 1) {
-                return logits[0];
-            }
-            throw new IllegalArgumentException("Expected one ONNX classification score vector.");
-        }
-    }
-
-    private static String outputName(OrtSession session, String preferred) {
-        var names = session.getOutputNames();
-        return names.contains(preferred) ? preferred : names.iterator().next();
-    }
-
-    private static float[] meanPoolAndNormalize(float[][] tokens, long[] mask) {
-        // Padding carries no passage content, so only average attended token states.
-        int dim = tokens[0].length;
-        double[] sum = new double[dim];
-        double count = 0.0;
-        for (int t = 0; t < tokens.length && t < mask.length; t++) {
-            if (mask[t] == 0) {
-                continue;
-            }
-            count += 1.0;
-            for (int d = 0; d < dim; d++) {
-                sum[d] += tokens[t][d];
-            }
-        }
-        float[] vec = new float[dim];
-        if (count > 0.0) {
-            for (int d = 0; d < dim; d++) {
-                vec[d] = (float) (sum[d] / count);
-            }
-        }
-        return normalize(vec);
-    }
-
-    private static float[] normalize(float[] vec) {
-        double norm = 0.0;
-        for (float v : vec) {
-            norm += (double) v * v;
-        }
-        norm = Math.sqrt(norm);
-        if (norm > 0.0) {
-            for (int i = 0; i < vec.length; i++) {
-                vec[i] = (float) (vec[i] / norm);
-            }
-        }
-        return vec;
-    }
-
     /** Builds batch-1 {@code input_ids}, {@code attention_mask}, and (when expected) {@code token_type_ids}. */
-    public static Map<String, OnnxTensor> buildTextInputs(OrtSession session, Encoding encoding)
+    private static Map<String, OnnxTensor> buildTextInputs(OrtSession session, Encoding encoding)
         throws OrtException {
 
         var env = OrtEnvironment.getEnvironment();
@@ -248,7 +163,7 @@ public final class OnnxSupport {
         return OnnxTensor.createTensor(env, LongBuffer.wrap(values), shape);
     }
 
-    public static void closeAll(Map<String, OnnxTensor> tensors) {
+    private static void closeAll(Map<String, OnnxTensor> tensors) {
         for (var tensor : tensors.values()) {
             try {
                 tensor.close();

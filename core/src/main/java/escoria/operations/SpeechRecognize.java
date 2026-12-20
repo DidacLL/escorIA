@@ -2,7 +2,6 @@ package escoria.operations;
 
 import escoria.core.Core;
 import escoria.core.Operation;
-import escoria.toolkit.ModelConfig;
 import org.vosk.Model;
 import org.vosk.Recognizer;
 import tools.jackson.databind.ObjectMapper;
@@ -22,7 +21,7 @@ import java.util.function.Consumer;
 
 /**
  * Offline speech recognition over a local WAV audio file using Vosk.
- * Reads {@code vosk.model} from {@link ModelConfig} when not supplied directly.
+ * Reads {@code vosk.model} from {@code models.properties} when not supplied directly.
  * The loaded acoustic model is owned by this instance and released by {@link #close()}.
  */
 public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechRecognize.Result>
@@ -55,8 +54,7 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
         }
         Path modelDir = (input.modelPath() != null && !input.modelPath().isBlank())
             ? Path.of(input.modelPath())
-            : ModelConfig.getPath("vosk.model").orElseThrow(() ->
-                new IllegalStateException("Configure vosk.model in " + ModelConfig.FILE));
+            : ModelConfig.load().requirePath("vosk.model");
 
         Model model = ensureModel(modelDir.toAbsolutePath().normalize());
         return transcribe(audioFile, model);

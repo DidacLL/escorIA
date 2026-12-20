@@ -2,7 +2,6 @@ package escoria.operations;
 
 import escoria.core.Core;
 import escoria.core.Operation;
-import escoria.toolkit.ModelConfig;
 import net.sourceforge.tess4j.Tesseract;
 import net.sourceforge.tess4j.TesseractException;
 
@@ -12,7 +11,7 @@ import java.util.function.Consumer;
 
 /**
  * Optical character recognition over an image or PDF file using Tesseract (Tess4J).
- * Reads {@code tesseract.tessdata} and {@code tesseract.language} from {@link ModelConfig}
+ * Reads {@code tesseract.tessdata} and {@code tesseract.language} from {@code models.properties}
  * when not overridden in the input.
  */
 public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Result> {
@@ -34,11 +33,11 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
         if (!Files.isRegularFile(file)) {
             throw new IllegalArgumentException("File not found: " + file);
         }
-        Path tessdata = ModelConfig.getPath("tesseract.tessdata").orElseThrow(() ->
-            new IllegalStateException("Configure tesseract.tessdata in " + ModelConfig.FILE));
+        var config = ModelConfig.load();
+        Path tessdata = config.requirePath("tesseract.tessdata");
         String language = (input.language() != null && !input.language().isBlank())
             ? input.language().strip()
-            : ModelConfig.get("tesseract.language", "eng");
+            : config.get("tesseract.language", "eng");
 
         return recognize(file, tessdata, language);
     }
