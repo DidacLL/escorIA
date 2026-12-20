@@ -10,70 +10,174 @@
 \begin{document}
 \setcounter{section}{-1}
 
-\section{Identificació del treball i data de l’informe}
+\section{Identificació del treball i data de l'informe}
 
-\textbf{Aplicacions AI-native amb inferència local i sobirania de l’usuari: Una prova de concepte en maquinari d’ús general.}
+\textbf{Aplicacions AI-native amb inferència local i sobirania de l'usuari: Una prova de concepte en maquinari d'ús general.}
 
-Dídac Llorens Bravo. Grau d’Enginyeria Informàtica, Universitat Oberta de Catalunya. Data de tall: 20 de desembre de 2026.
+Dídac Llorens Bravo. Grau d'Enginyeria Informàtica, Universitat Oberta de Catalunya. Data de tall: 20 de desembre de 2026.
 
-Aquest informe exposa l’avanç, les desviacions i els resultats parcials. La memòria acumulativa desenvolupa els fonaments, les investigacions, el disseny i la discussió; els dos documents són complementaris.
+Aquest informe de seguiment pren com a referència el pla de treball lliurat a la PAC1, amb els objectius i les dates que s'hi van comprometre. Es presenta l'estat a la data de la PAC3, el treball realitzat en relació amb els resultats previstos, l'evolució de les decisions i les desviacions de la planificació. La memòria acumulativa desenvolupa els fonaments, les investigacions, la concepció, la realització i les conclusions provisionals. Els annexos documentals aporten les evidències detallades que permeten avaluar el treball parcial.
 
-\section{Descripció de l’avanç del projecte}
+\section{Descripció de l'avanç del projecte}
 
-\subsection{Compliment dels objectius i resultats previstos}
+\subsection{Estat del treball i evolució de la realització}
 
-El projecte manté la pregunta sobre la possibilitat d’una assistència personal útil en un ordinador ordinari sota control del propietari i sobre la contribució de la descomposició del programari, l’especialització i la informació retinguda quan els models locals són limitats. Des de la PAC2 s’han investigat alternatives computacionals, s’han contrastat mecanismes de realització i s’ha revisat el disseny a partir dels problemes trobats. S’ha integrat una primera part de la base, amb el Core i el Dashboard, a la branca d’integració de l’etapa 1. La funcionalitat computacional de la segona part continua en desenvolupament. Aquesta base parcial no és encara la demostració integrada d’assistència prevista.
+El projecte investiga fins a quin punt l'enginyeria del programari permet obtenir assistència personal útil en un ordinador de recursos ordinaris, conservant la informació i el control de l'activitat computacional sota l'autoritat del propietari. La pregunta de recerca s'ha aprofundit a mesura que s'han examinat les contribucions de diferents tècniques i que s'han conegut les dificultats de la seva materialització. escorIA ha evolucionat envers una aplicació personal experimental que permet executar, compondre, conservar i observar funcionalitat local.
 
-\begin{description}
-\item[Prova de concepte local i demostració funcional] Parcial — Hi ha una base d’aplicació integrada, però la funcionalitat i la demostració conjunta no són completes.
-\item[Responsabilitats dels components i composició] Parcial — S’han establert i refinat el producte i l’arquitectura; la realització completa encara s’ha de contrastar.
-\item[Inferència local apropiada i investigació de possibilitats] Parcial — Hi ha proves acotades de models i tècniques locals; no equivalen a resultats de l’aplicació final.
-\item[Comparació de la contribució de l’enginyeria i dels límits] Parcial — Les investigacions han aportat observacions i limitacions, però la comparació integrada prevista encara no s’ha executat.
-\item[Sobirania de l’usuari i caracterització de l’entorn local] Parcial — L’orientació i les proves locals informen el disseny; la validació d’ús i desplegament resta pendent.
-\item[Avaluació final prevista per a PAC3] Pendent — Depèn de completar i integrar prou funcionalitat.
-\end{description}
+El període posterior a la PAC2 ha estat especialment intensiu en investigació, enginyeria i realització. A més del treball que havia orientat el pla inicial, s'han desenvolupat proves computacionals de tècniques, assajos de viabilitat del llenguatge i les biblioteques i verificacions de comportament de realitzacions successives. S'ha refinat la concepció de producte i arquitectura a partir de les dificultats detectades, recuperant l'evidència tècnica que conservava significat en les revisions substituïdes. En la primera part de l'etapa actual s'ha realitzat i integrat el Core resident, el protocol local i el Dashboard independent, amb la descoberta de funcionalitat, l'autoria i execució de Routines i l'observació de Runs. La segona part s'està desenvolupant sobre aquesta base, integrant les contribucions de funcionalitat que es podran exercitar en l'aplicació.
 
-L'avanç científic i tècnic s'observa en tres conjunts d'evidències: la caracterització de contribucions computacionals en maquinari personal (representacions, comparacions, selecció, extracció i resolució estructural), les proves de viabilitat d'enginyeria (residència, compilació, recursos, fidelitat de la informació i concurrència) i la realització de la base integrada. La memòria relaciona aquests resultats amb la pregunta de recerca. Els informes complementaris recullen les dades i les revisions primàries.
+La fita de la PAC3 del pla inicial era disposar del sistema integrat amb les alternatives suficientment contrastades. L'estat real és un increment parcial: la primera part de l'etapa 1 consta com a assolida a la branca d'integració (PR 117, Part 1 i PR 118); amb la integració de la PR 120 la segona part avança, però roman oberta. Estan disponibles estudis i resultats parcials de les propietats computacionals i de l'enginyeria necessària per a la realització. L'avaluació comparada sobre una activitat integrada i la validació final compromesa per a la PAC3 tenen una desviació significativa. Aquesta diferència és la que centra la revisió del cronograma.
 
-\subsection{Justificació dels canvis}
+\subsection{Grau de compliment dels objectius del pla original}
 
-Les concrecions inicials de la PAC1 eren previsions anteriors a la investigació i s’han refinat a mesura que s’han conegut les alternatives i les dificultats de realització. La finalitat no ha canviat: es continua investigant assistència personal local i l’aportació de l’enginyeria. El desenvolupament actual separa una base d’execució i interacció de les operacions que han d’aportar assistència, cosa que permet contrastar les responsabilitats i integrar funcionalitat progressivament.
+El pla de treball lliurat a la PAC1 establia sis objectius específics. Es distingeix, per a cadascun, el que s'ha investigat o realitzat i la part del compromís que ha quedat pendent. El caràcter preliminar d'algunes concrecions del pla anterior s'ha resolt mitjançant la investigació i correspon documentar-lo com a evolució i desviació, sense alterar retrospectivament els objectius del lliurament avaluat.
 
-Una primera línia de disseny i implementació va acumular supòsits i mecanismes que no corresponien prou bé al producte; s’ha abandonat i reconciliat amb la direcció acceptada. Aquesta correcció ha consumit temps, però evita considerar un resultat coherent amb les seves pròpies premisses com si demostrés l’objectiu original. La versió revisada de PAC2 s’utilitza com a context de treball i no es presenta com una nova avaluació de l’entrega original.
+\subsubsection*{1. Realitzar una aplicació funcional}
+
+\textbf{Estat: parcial.} S'ha realitzat la base d'execució resident i d'interacció d'escorIA. La primera part de l'etapa 1 permet descobrir funcionalitat Java, introduir estructures de dades, invocar i observar execucions, consultar-ne els valors i l'historial, elaborar i compilar Routines, i compondre funcionalitat mitjançant codi Java. Es van exercitar recorreguts de comunicació i ús en Windows, incloent la continuació d'una Routine i dues sèries de mil invocacions lleugeres amb vuit clients. La comprovació de Windows també va revelar dificultats d'interacció i d'aturada, corregides durant la mateixa etapa. El resultat concret és la base que permet materialitzar i estudiar funcions d'assistència.
+
+El compromís inicial es referia a completar un recorregut d'assistència amb resultat observable i revisable. Les funcionalitats que han d'aportar la seva utilitat es troben en la segona part de l'etapa 1, integrada parcialment a \texttt{d787c12}. Resta demostrar un recorregut útil complet amb la funcionalitat efectivament disponible i verificar la seva execució en les condicions d'ús previstes. La distinció entre una execució de mecanismes i una activitat d'assistència es manté com a criteri d'acceptació.
+
+\subsubsection*{2. Delimitar la responsabilitat dels components}
+
+\textbf{Estat: avenç substancial en investigació, disseny i base de realització; validació conjunta pendent.} La recerca ha permès concretar el paper de les computacions especialitzades, la informació disponible i la composició. Per exemple, una representació semàntica es produeix amb una transformació de dades i es pot emprar en càlculs successius; una puntuació d'aproximació permet ordenar alternatives o ponderar una relació, mentre un algorisme de resolució pot fer complir restriccions estructurals exactes.
+
+El disseny resultant defineix Operation, Routine i Family com a contractes de funcionalitat, composició i alternativa; Run com a execució observable. L'enginyeria ha distingit la informació funcional conservada per una computació de l'estat i registre d'una execució, i la durada d'una instància de la durada d'una crida. Aquestes distincions són conseqüència del treball sobre els problemes de realització i s'han materialitzat a les classes del Core i del Dashboard. L'especificació tècnica de l'arquitectura adjunta detalla les classes i les seqüències reals. L'evidència sobre l'adequació de la divisió de responsabilitat en una funcionalitat integrada s'haurà de completar amb l'estat de la segona part.
+
+\subsubsection*{3. Aprofitar inferència local adequada a cada operació}
+
+\textbf{Estat: investigació de tècniques i implementacions avançada; integració funcional en curs.} S'han examinat mètodes de representació semàntica, selecció discriminativa amb models locals, judici especialitzat d'evidència, extracció vinculada a fonts, reconeixement de documents i veu, aprenentatge a partir d'informació etiquetada i transformació lingüística. També s'han contrastat procediments algorísmics i càlculs numèrics per als problemes estrictament estructurals. Els resultats mostren què aporten les tècniques i quines limitacions tenen en les condicions de prova, informant el disseny de les funcionalitats.
+
+A tall d'exemple, la investigació amb E5-small multilingüe ha permès comparar la tokenització i inferència Java amb una realització de referència Python i separar les mesures de preparació de les de comparació sobre representacions disponibles. Les investigacions discriminatives han examinat la relació entre resposta formal i significat, així com la cobertura dels mecanismes de decisió amb abstenció. Els informes computacionals inclouen les mesures, condicions i artefactes de les proves seleccionades. A la data de tall no s'ha tancat la selecció funcional de la segona part ni s'ha validat l'adequació de totes les seves realitzacions. Les proves de desenvolupament en curs s'incorporaran com a resultats quan hagin estat exercitades amb el seu criteri de verificació.
+
+\subsubsection*{4. Contrastar el valor de l'enginyeria del sistema}
+
+\textbf{Estat: investigacions parcials efectuades; comparació integrada prevista pendent.} El pla inicial proposava comparar una resolució directa amb una en què intervinguessin components de l'enginyeria, sobre el mateix resultat. La recerca ha contribuït a determinar les propietats que s'haurien de contrastar. Les proves han examinat, entre altres casos, la preparació i el consum posterior de representacions, formes diferents d'explotar les probabilitats d'un model, la discriminació semàntica i la conveniència d'abstenir-se, o el càlcul estructural d'aparellaments ponderats amb una referència independent. L'enginyeria de la realització aporta les condicions per compondre i observar contribucions en l'aplicació.
+
+Aquestes investigacions constitueixen resultats de l'estudi de tècniques i mecanismes. Resta efectuar les comparacions aplicables a l'increment de funcionalitat integrat, sobre entrades, resultats, recursos i criteris de correcció comparables. La demora de la integració afecta directament aquest objectiu de la PAC3.
+
+\subsubsection*{5. Preservar la sobirania de l'usuari}
+
+\textbf{Estat: incorporada al disseny i a mecanismes realitzats; verificació de l'activitat global pendent.} El medi d'execució és l'ordinador personal i el Core és un procés que pot continuar treballant sense una interfície gràfica en funcionament. La descoberta i la composició empren funcionalitat executable en la pròpia aplicació. La informació de les execucions i les fonts de Routines es desen localment, i els artefactes funcionals poden mantenir-se a l'entorn de l'usuari. Les proves d'IPC entre processos, de persistència i d'execució independent proporcionen evidència concreta sobre aquests mecanismes.
+
+El compromís inicial també plantejava comprovar que una inferència errònia no introduís autoritat implícita sobre les dades del propietari. La verificació d'aquesta propietat depèn de les activitats i de les accions específiques de l'aplicació integrada, incloent els casos negatius. No es pot concloure exclusivament a partir de la ubicació local de les dades. Per tant, les comprovacions sobre el comportament del conjunt i les conseqüències de les accions es mantenen com a part de l'avaluació pendent.
+
+\subsubsection*{6. Determinar els límits reals de la proposta}
+
+\textbf{Estat: diversos límits caracteritzats; anàlisi del cost i la qualitat de l'aplicació integrats pendent.} Els assajos computacionals han aportat mostres de relacions semàntiques amb puntuacions solapades, errors sota restriccions de sortida i compromisos entre adequació, cobertura i recursos. Els assajos d'enginyeria han mesurat la residència dels processos, els temps de preparació i compilació, el consum davant una càrrega i la presentació de dades heterogènies. Les incidències d'execució, transport, persistència i fidelitat de la interfície han requerit correccions específiques. S'han separat les proves de viabilitat de les comprovacions sobre el programari actual.
+
+La caracterització de la proposta ha d'integrar aquests resultats amb una observació de la funcionalitat resultant. L'avaluació de la qualitat dels resultats finals, dels errors que arriben al propietari i del cost complet dels seus recorreguts encara no es pot concloure. Aquesta part de l'objectiu té la mateixa dependència que la validació comparativa i constitueix una prioritat abans de PAC4.
+
+\subsection{Evolució de l'abast i justificació}
+
+La investigació inicial plantejava una prova de concepte d'una aplicació AI-native amb inferència principalment local. El propòsit es manté, però els treballs de recerca han precisat la seva materialització com a assistent personal experimental. En lloc de comprometre categories concretes de funcionalitat abans de saber com es poden realitzar i quina aportació tenen, el producte ha de permetre estudiar, compondre i observar contribucions diverses. La base acordada concentra la realització actual en el Core i el Dashboard (etapa 1); la segona etapa preveu desenvolupar la interacció quotidiana de l'assistent a partir d'aquesta base. Aquesta delimitació fa possible distingir el projecte ampli d'escorIA de la prova de concepte que s'ha de demostrar en el TFG.
+
+S'han identificat diverses conseqüències de l'evolució. El treball d'investigació de tècniques ha estat més extens que la concreció inicial del pla. La caracterització de recursos, l'experimentació del medi Java i el sistema operatiu i les correccions de la realització han requerit una part significativa del temps que inicialment es reservava a la integració i la comparació. Les desviacions de disseny assistit per intel·ligència artificial han comportat diversos cicles de discussió, revisió i substitució de programari. La necessitat de recuperar els resultats vàlids de les realitzacions descartades i de revisar el vincle entre evidència i decisions ha estat també una activitat pròpia. La memòria i els informes complementaris desenvolupen aquests treballs, distingint els resultats que continuen informant l'arquitectura de les obligacions retirades.
 
 \section{Relació de les activitats realitzades}
 
-\subsection{Activitats previstes}
+\subsection{Activitats previstes al pla de treball}
 
-En relació amb la base i la primera integració previstes a T2–T3, s’han investigat mecanismes Java locals, execució resident, composició, recursos i interacció, i s’ha integrat una primera part de la plataforma. Les proves històriques de viabilitat són evidència d’aquests mecanismes en les condicions examinades, no caracteritzacions del producte final.
+La següent relació conserva la identificació de les tasques del pla original (T1--T6), referint-hi les activitats realitzades i els lliurables obtinguts.
 
-Pel que fa a T4, s’han comparat tècniques especialitzades, representacions preparades, generació i càlcul convencional en investigacions acotades. Les diferències entre validesa estructural, adequació semàntica i cobertura de les decisions informen la selecció i la verificació de funcionalitats. La realització de la segona part continua oberta. El 20 de desembre s'ha integrat la PR 120 a la branca de l'etapa 1 (\texttt{d787c12}); els canvis recents refinen la distinció entre computacions elementals, composició, durada dels recursos i informació preparada persistent. La integració d'aquesta contribució representa progrés de realització; encara cal completar l'acceptació de la segona part. Per a T5 s’ha identificat la necessitat d’avaluar sobre una aplicació integrada; aquesta avaluació no s’ha completat.
+\subsubsection*{T1. Delimitació i pla de treball}
 
-\subsection{Activitats no previstes i realitzades o programades}
+El pla de treball va establir la pregunta de recerca, els criteris de verificació i els compromisos originals. Durant la investigació posterior ha calgut precisar la relació entre el projecte de producte i l'abast acadèmic, així com el significat de la funcionalitat i de la composició. S'han consolidat el producte d'escorIA, el disseny de l'etapa 1 i la separació de la base d'aplicació de les funcionalitats que s'hi han d'integrar. Els documents de producte, arquitectura i decisions tècniques a la revisió de referència reflecteixen aquest resultat.
 
-Ha calgut recuperar i corregir la direcció del producte, els contractes i l’organització de les contribucions assistides per IA. Alguns exemples s’havien convertit en obligacions generals i algunes solucions afegien responsabilitats que no resolien necessitats del producte. S’han separat les decisions acceptades, l’evidència de les proves i les propostes descartades, i s’ha tornat a centrar la realització en la base i les contribucions útils. La síntesi de la recerca i la reconstrucció de la memòria acumulativa també han requerit treball específic.
+\subsubsection*{T2. Base funcional}
 
-Resta programat completar la funcionalitat necessària, integrar-la amb la base, verificar els recorreguts reals i executar l’avaluació possible dins del temps disponible. Es documentaran els límits i els objectius que no es puguin demostrar.
+S'han efectuat proves de viabilitat sobre Java i les biblioteques necessàries: tipus i composició nativa, execució resident independent, comunicació local entre processos, execució de classes generades amb un runtime enllaçat i integració amb l'entorn Windows. Les proves de consum de recursos han caracteritzat la residència i càrregues concretes de processos i de compilació; la prova de JavaFX ha examinat fidelitat textual, correspondència de coordenades, representació numèrica i concurrència. En una realització prèvia es van exercitar rutes de transport, persistència i entorn de fitxers reals. Les observacions, incloent les que van motivar correccions, han informat la realització de la base actual.
 
-\section{Desviacions de temporització i accions de mitigació}
+En la segona quinzena de desembre s'ha realitzat la base resident i la interfície independent. La integració inclou els mecanismes de composició i els contractes que permeten desenvolupar funcionalitat sobre l'aplicació. Les proves del Core i els recorreguts de Dashboard sobre el protocol real s'han desenvolupat a les PR 118 i 119, integrades a la branca de l'etapa 1. Es considera assolida la primera part de realització, amb els límits i l'abast de les comprovacions que recull l'informe d'enginyeria.
 
-El pla de la PAC1 preveia T1 de delimitació fins al 22 d’octubre; T2 de base del 23 d’octubre al 12 de novembre; T3 de primera integració del 6 al 22 de novembre; T4 d’enginyeria comparada del 23 de novembre al 10 de desembre; i T5 de validació del 6 al 20 de desembre. La base, la funcionalitat i la seva integració no han arribat a l’estat necessari per a la validació completa el 20 de desembre. La investigació i les correccions arquitectòniques han avançat, però han desplaçat la realització i l’avaluació.
+\subsubsection*{T3. Primera integració}
 
-\begin{description}
-\item[T2–T3: base i primera integració, novembre] Primera part integrada; completar la funcionalitat de la segona part i la integració abans d’atribuir capacitats al conjunt.
-\item[T4: comparació fins al 10 de desembre] Hi ha proves computacionals parcials; seleccionar comparacions que es puguin executar amb l’increment real.
-\item[T5: validació fins al 20 de desembre] Fita no assolida. Preparar casos concrets i verificar-los sobre la integració disponible.
-\item[T6: memòria final PAC4, 10 de gener de 2027] Actualitzar la memòria amb la realització i els resultats verificats; distingir explícitament allò pendent.
-\item[Vídeo 16 de gener i defensa 18–25 de gener] Mantenir les fites acadèmiques previstes i preparar la presentació amb els resultats efectivament assolits.
-\end{description}
+El pla preveia incorporar inferència local al recorregut de la base en el mes de novembre. En el desenvolupament, la integració es va subdividir de fet en viabilitat dels mecanismes computacionals, proves de coexistència de biblioteques natives, realitzacions inicials de funcionalitat i la integració en la base reconciliada. La investigació de representacions, mecanismes discriminatius, mètodes de judici, extracció i procediments algorísmics ha proporcionat dades sobre aquestes contribucions. Les primeres realitzacions de repertori van generar un volum significatiu de codi i proves, però una part de les seves premisses computacionals es va haver de revisar: es detectà una concentració excessiva de la funcionalitat en variants d'inferència generativa guiada i validació estructural. Aquesta dificultat va afectar l'adequació de la integració, i els resultats que provenien d'aquella realització s'han recuperat individualment quan disposaven de proves interpretables.
 
-El cronograma actualitzat mostra la finestra real de realització de la primera part a partir del 17 de desembre, la integració en curs a la data de tall i la seqüència de treball proposada fins al lliurament final. Les finestres futures són estimacions de planificació subjectes a l'estat de la funcionalitat; les fites acadèmiques es mantenen.
+A la revisió actual s'ha integrat la primera contribució de la segona part. El refinament de la separació entre còmput elemental, composició i estat funcional persistent (PR 120) exemplifica la feina que continua oberta. El lliurable parcial és el codi disponible de l'aplicació, incloent una base integrada i un increment de la funcionalitat en desenvolupament.
+
+\subsubsection*{T4. Enginyeria comparada}
+
+Aquesta tasca ha estat extensa en la investigació i el disseny. S'han estudiat tècniques que permeten formular i resoldre problemes sota propietats diferents: contrast de representacions, prova de rellevància, obtenció directa d'informació probabilística, selecció amb abstenció, judici especialitzat, extracció associada a font, aprenentatge estadístic i resolució combinatòria. La comparació de la realització Java amb altres recursos computacionals ha estat rellevant per determinar les condicions d'integració. Les mesures de cost permeten, en casos concrets, separar la preparació de la informació i el seu ús posterior.
+
+En l'àmbit de l'enginyeria del Core, s'ha estudiat també la relació entre execució, fils, estat i observació; s'ha aprofundit en els contractes de dades i la compilació de Routines; s'han desenvolupat solucions per a la persistència històrica i la represa. L'alternativa amb la qual s'exerciti una activitat de l'aplicació ha de derivar dels resultats d'investigació i de la funcionalitat integrada. Per aquest motiu, la comparació final prevista a T4 continua condicionada per T3.
+
+\subsubsection*{T5. Validació}
+
+S'han obtingut resultats parcials de validació de tècniques i mecanismes, entre els quals: contrastos numèrics amb realitzacions de referència, comprovacions algorísmiques en problemes delimitats, casos de correcció i abstenció, mesures de memòria i temps, recorreguts del protocol i de compilació, fidelitat de valors i seqüències d'interacció. Les revisions primàries permeten relacionar una prova amb la realització i la condició que va exercitar. La validació integrada del resultat funcional, les comparacions sobre l'increment final i els casos negatius de conseqüències de les accions resten pendents. S'han prioritzat com a activitats principals de la fase següent.
+
+\subsubsection*{T6. Memòria i presentació}
+
+La memòria es desenvolupa de manera acumulativa. El feedback de la PAC2 va fer necessari corregir la separació entre la documentació tècnica pública i els documents acadèmics entregats, i abordar l'exposició de les decisions, investigacions i desviacions amb més precisió. La memòria lliurada amb PAC3 recull el treball i els resultats disponibles fins a la data de tall. Els annexos independents permeten consultar les condicions, resultats desagregats, comprovacions, arquitectura detallada, evolució de les decisions i observacions del desenvolupament assistit. La PAC2 revisada forma part de la reconstrucció acumulativa de la documentació; el seu grau d'adequació acadèmica no ha estat confirmat mitjançant una nova qualificació. La preparació final de la memòria i de la presentació es completarà amb els resultats de la fase de realització i verificació pendent.
+
+\subsection{Activitats incorporades i canvis de treball}
+
+\subsubsection*{Recerca de possibilitats computacionals i viabilitat tècnica}
+
+El plantejament inicial contenia una seqüència funcional que ha requerit ampliar les investigacions abans de concretar les realitzacions. En particular, els resultats de l'ús discriminatiu i especialitzat han fet necessària una reconsideració de les relacions entre els problemes i els recursos computacionals que els poden resoldre. Els experiments de Java, la coexistència de biblioteques natives i la presentació d'informació heterogènia han permès identificar qüestions que no es podien concloure exclusivament a partir del disseny. El treball corresponent constitueix part de l'aportació d'enginyeria, documentada amb dades i artefactes a les investigacions complementàries.
+
+\subsubsection*{Reconciliació de la concepció, la realització i la documentació}
+
+El desenvolupament assistit per diverses IA ha comportat problemes en la continuïtat del significat de les decisions entre investigació, especificació, implementació i verificació. Algunes decisions particulars de prototip es van convertir en obligacions per al programari; es van identificar mecanismes de composició, persistència o coordinació que reproduïen complexitat no necessària per a les relacions funcionals. Els cicles de revisió i recuperació han estat activitats rellevants en el període: calia preservar les proves de tècniques que seguien essent vàlides, abandonar implementacions que no corresponien al producte i materialitzar la base acordada.
+
+S'han detallat els problemes i les correccions en les investigacions d'enginyeria i en l'informe d'evolució de disseny i abast. L'experiència ha motivat millores en la manera d'encarregar, coordinar, comprovar i integrar contribucions assistides. El treball ha facilitat l'organització en paral·lel del Core i del Dashboard quan els seus contractes eren coneguts, i la separació de la base de les investigacions i la realització de funcionalitat.
+
+\section{Desviacions en la temporització i accions de mitigació}
+
+\subsection{Contrast amb la planificació inicial}
+
+El cronograma original de PAC1 situava la base funcional entre el 23 d'octubre i el 12 de novembre; la primera integració amb inferència, del 6 al 22 de novembre; l'enginyeria comparada, del 23 de novembre al 10 de desembre; i la validació entre el 6 i el 20 de desembre. La fita PAC2 havia d'incloure una primera versió funcional i PAC3 el sistema integrat, alternatives estudiades i resultats de les comparacions. La relació de dependència que s'havia previst entre les activitats és la mateixa que condiciona ara l'avaluació: per contrastar el resultat funcional cal disposar d'una realització i de les alternatives aplicables.
+
+\noindent\begin{minipage}{\linewidth}
+\pxGantt{start=07/10/2026,end=10/01/2027,days-per-block=24,label-max-width=40mm}
+\pxGanttItem{T1. Delimitació}{07/10/2026}{22/10/2026}
+\pxGanttItem{T2. Base funcional}{23/10/2026}{12/11/2026}
+\pxGanttItem{T3. Primera integració}{06/11/2026}{22/11/2026}
+\pxGanttItem{T4. Enginyeria comparada}{23/11/2026}{10/12/2026}
+\pxGanttItem{T5. Validació}{06/12/2026}{20/12/2026}
+\pxGanttItem{T6. Memòria}{07/10/2026}{10/01/2027}
+\pxGanttItem{PAC2}{22/11/2026}{22/11/2026}
+\pxGanttItem{PAC3}{20/12/2026}{20/12/2026}
+\pxGanttItem{PAC4}{10/01/2027}{10/01/2027}
+\pxGanttEnd
+\end{minipage}
+
+\subsection{Evolució temporal efectiva}
+
+L'evolució del període de realització es pot identificar en el registre d'investigacions i la història de les revisions. La cronologia següent exposa els intervals amb treball documentat; no correspon a una comptabilitat d'hores de dedicació.
+
+\pxTable[width={\dimexpr\linewidth-66pt\relax},caption={Seqüència de desenvolupament a partir dels registres del projecte},cellmode=paragraph]
+ {Període,Activitat documentada,Conseqüència sobre el pla}
+ {{Octubre i novembre},{Exploració de computacions locals, delimitació de la concepció i investigacions de viabilitat.},{Les concrecions inicials es reformulen amb l'estudi de possibilitats i de les condicions de realització.}}
+ {{28/11--01/12},{Iteracions sobre el Dashboard, proves JavaFX i recuperació arquitectònica de la primera etapa.},{La base necessita més recerca i disseny dels previstos abans de la primera integració.}}
+ {{6--10/12},{Integració de realitzacions inicials de Core i Dashboard; treball de funcionalitat; reconstrucció acadèmica; identificació de problemes en les premisses computacionals.},{El volum d'implementació no es converteix encara en un increment adequat per a la validació prevista.}}
+ {{11--12/12},{Revisió de realitzacions substitutives, reconciliació del producte i recuperació de l'evidència i de la documentació.},{Retard addicional de la integració i necessitat de preservar la recerca vàlida.}}
+ {{12--16/12},{Discussió i nova realització de l'execució, autoria, persistència i composició; correccions de la base.},{Refinament de les responsabilitats que fan possible la realització coherent.}}
+ {{17--19/12},{Represa de la realització acceptada, Core i Dashboard independents; refinament dels contractes; exercici de recorreguts.},{Primera part integrada a la PR 117 i base disponible per a la funcionalitat.}}
+ {{20/12},{Integració de la PR 120 i correcció de relacions entre computació elemental, composició, recursos i estat funcional.},{Funcionalitat de la segona part encara oberta; la fita de validació PAC3 no es completa.}}
+
+La base acceptada es reprèn a mitjan desembre i se n'integra la primera part el dia 19. En relació amb el termini de T2 (12 de novembre), el desfasament temporal és considerable, encara que la base obtinguda no sigui exactament el mateix lliurable parcial que la previsió inicial. La primera versió integrada de funcionalitat i l'avaluació de les alternatives no es poden considerar assolides a la data de tall. Les causes principals són el temps de recerca i estudi de les possibilitats, la necessitat de materialitzar relacions d'enginyeria desconegudes abans dels assajos i les iteracions de rectificació de les realitzacions que es desviaven del producte. L'esforç dedicat a aquestes activitats ha aportat resultats i coneixement, però ha reduït el marge de la realització i l'avaluació final.
+
+\subsection{Mitigació i cronograma actualitzat}
+
+La mitigació es fonamenta en la base ja integrada, la delimitació de l'abast de l'etapa actual i l'ús de les investigacions acumulades per decidir i verificar funcionalitat. Cal evitar reobrir la direcció del producte i les qüestions d'enginyeria ja resoltes, mantenint alhora la possibilitat de corregir els defectes que apareguin en la realització. A partir de l'increment disponible es prioritzarà la funcionalitat que permeti exercitar les contribucions computacionals i el valor de l'enginyeria en activitats integrades, així com la comprovació dels mecanismes que hi són necessaris. Les comparacions i casos negatius s'han de preparar de manera paral·lela a la integració.
+
+\pxTable[width={\dimexpr\linewidth-66pt\relax},caption={Mitigació i resultats necessaris fins a PAC4},cellmode=paragraph]
+ {Dependència o problema,Acció,Resultat a obtenir}
+ {{T2: base},{Consolidar les correccions de recorregut i comprovar la distribució segons l'estat real.},{Base executable amb els recorreguts pertinents contrastats.}}
+ {{T3: funcionalitat en curs},{Completar i integrar els increments computacionals autoritzats, amb verificacions de comportament.},{Funcionalitat disponible per a l'activitat d'assistència.}}
+ {{T4: comparacions},{Seleccionar i preparar les comparacions entre contribucions o tècniques sobre un resultat observable.},{Mesures i resultats contextualitzats en l'activitat real.}}
+ {{T5: validació},{Verificar el recorregut integrat i els casos negatius aplicables; caracteritzar qualitat, costos i límits.},{Evidència experimental de l'aplicació en l'abast assolible.}}
+ {{T6: documentació},{Actualitzar la memòria i els annexos a partir de l'increment implementat i l'evidència disponible.},{Memòria acumulativa final coherent amb el codi; documentació explícita dels objectius pendents.}}
+
+El cronograma següent és una actualització provisional del tram restant. Les dates intermèdies constitueixen finestres de treball proposades, no una constatació anticipada del seu compliment. La preparació de l'avaluació i la redacció se solapen amb la realització; l'execució de les comparacions integrades depèn de la funcionalitat disponible. La data de PAC4 i les fites de presentació mantenen les dates del pla inicial.
 
 \noindent\begin{minipage}{\linewidth}
 \pxGantt{start=17/12/2026,end=25/01/2027,days-per-block=20,label-max-width=40mm}
-\pxGanttItem{Realització base (fet)}{17/12/2026}{19/12/2026}
+\pxGanttItem{Base integrada (fet)}{17/12/2026}{19/12/2026}
 \pxGanttItem{Funcionalitat en curs}{20/12/2026}{20/12/2026}
 \pxGanttItem{Funcionalitat i integració (prev.)}{21/12/2026}{30/12/2026}
+\pxGanttItem{Preparació avaluació (prev.)}{21/12/2026}{27/12/2026}
 \pxGanttItem{Verificació i avaluació (prev.)}{27/12/2026}{08/01/2027}
 \pxGanttItem{Memòria i resultats (prev.)}{21/12/2026}{10/01/2027}
 \pxGanttItem{PAC4}{10/01/2027}{10/01/2027}
@@ -82,18 +186,27 @@ El cronograma actualitzat mostra la finestra real de realització de la primera 
 \pxGanttEnd
 \end{minipage}
 
-La seqüència prioritza obtenir un increment utilitzable amb prou marge per exercitar-lo i documentar-lo. Per mitigar el retard es manté estable la direcció acordada, se separen la base i la funcionalitat per facilitar-ne la integració, es limita l’abast especulatiu i es prioritzen verificacions de comportament i una avaluació experimental enfocada. Si el temps no permet completar una comparació, es comunicarà com a pendent en lloc d’inferir-la de proves separades.
+En cas que el temps i l'estat de l'increment no permetin completar algun compromís, l'avaluació final i la memòria n'hauran de reflectir l'abast real. Això permet preservar les aportacions efectives del treball sense confondre les possibilitats investigades amb la validació del producte.
 
-\section{Resultats parcials i entregables adjunts}
+\section{Resultats parcials i lliurables adjunts}
 
-\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Documents i evidències del lliurament de seguiment},cellmode=paragraph]
- {Document o material,Resultat que es documenta}
- {{Memòria acumulativa},{Fonaments de la recerca, resultats computacionals, disseny, realització, discussió i conclusions provisionals.}}
- {{Informe PAC3},{Compliment d'objectius, activitats, desviacions i cronograma actualitzat.}}
- {{Investigació computacional},{Condicions d'assaig, dades, contrasts de realitzacions, computacions especialitzades i traçabilitat.}}
- {{Disseny i verificació d'escorIA},{Viabilitat Java, costos materials, composició, persistència, interfície i comprovacions de realització.}}
- {{Desenvolupament assistit per intel·ligència artificial},{Contribucions i episodis d'enginyeria, coordinació, interpretació d'evidències i integració.}}
- {{Codi i recursos de treball a la revisió d787c12},{Instantània de l'etapa 1 amb la primera part integrada i el treball de la segona part en curs.}}
+\subsection{Evidència i productes obtinguts}
 
-Els tres informes complementaris són annexos documentals independents de la memòria. La font del producte és accessible a \href{https://github.com/DidacLL/escorIA/tree/d787c1235e7bbb9be7c3b35f49526a57b062bef7}{la revisió immutable d787c12}, amb \href{https://github.com/DidacLL/escorIA/archive/d787c1235e7bbb9be7c3b35f49526a57b062bef7.zip}{arxiu ZIP de la instantània}. Aquesta revisió documenta el codi disponible a la data de tall: la distribució final i l'avaluació de la funcionalitat integrada resten pendents. Els informes identifiquen també els registres de les proves històriques que han aportat coneixement al desenvolupament.
+Els resultats d'investigació computacional, els mecanismes i l'evidència d'enginyeria, la base realitzada i les observacions del desenvolupament assistit constitueixen resultats parcials diferents. La memòria desenvolupa la relació entre aquests resultats i els objectius del TFG; els informes detallats permeten consultar-ne les condicions, decisions i fonts.
+
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Lliurables de la PAC3},cellmode=paragraph]
+ {Document o material,Contingut}
+ {{Memòria acumulativa},{Context, investigacions, concepció i disseny, realització, metodologia, discussió i conclusions provisionals.}}
+ {{Informe PAC3},{Evolució i compliment dels objectius inicials, activitats, desviacions, cronograma i lliurables.}}
+ {{Investigació computacional},{Condicions, mètodes, dades i resultats de les investigacions acotades: representacions, relacions semàntiques, selecció, extracció, aprenentatge i càlcul estructural.}}
+ {{Disseny i verificació d'escorIA},{Investigacions de viabilitat Java, interfície, recursos, comunicació, execució, persistència i verificació del programari.}}
+ {{Arquitectura de programari d'escorIA},{Especificació de la base implementada amb vistes de desplegament, classes, contractes, seqüències d'execució, autoria i recuperació, i esquema de dades sobre el codi actual.}}
+ {{Desenvolupament assistit per intel·ligència artificial},{Contribucions i casos de l'experiència d'enginyeria assistida, dificultats observades, evolució de les formes de col·laboració i evidències.}}
+ {{Evolució de la concepció, disseny i abast},{Registre dels canvis de direcció, els treballs realitzats durant els cicles de correcció i les seves motivacions i conseqüències.}}
+ {{Codi i recursos a d787c12},{Instantània de l'etapa 1 a 20 de desembre, amb la base integrada i la segona part en desenvolupament.}}
+
+\subsection{Localització del codi i de l'evidència}
+
+El codi disponible es troba al repositori públic \url{https://github.com/DidacLL/escorIA}. L'instantània de referència per a aquest informe és \href{https://github.com/DidacLL/escorIA/tree/d787c1235e7bbb9be7c3b35f49526a57b062bef7}{\texttt{d787c12}} de la PR 117. L'\href{https://github.com/DidacLL/escorIA/archive/d787c1235e7bbb9be7c3b35f49526a57b062bef7.zip}{arxiu ZIP d'aquesta revisió} recull el codi i els recursos del repositori corresponents al tall. Els informes complementaris identifiquen també, dins de la història Git, les revisions i artefactes primaris de proves i investigacions anteriors. El manifest del conjunt acadèmic permet relacionar els documents amb les revisions corresponents. Les entregues a l'aula UOC són independents de la publicació al repositori.
+
 \end{document}

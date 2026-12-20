@@ -31,6 +31,8 @@ Els PDF de [GitHub Pages](https://didacll.github.io/escorIA/documentation/) pode
 - [Informe PAC3](PAC3/DidacLlorens_TFG_PAC3.tex).
 - [Investigació computacional](research/InformeInvestigacioComputacional.tex).
 - [Disseny i verificació](architecture/InformeDissenyEscorIA.tex).
+- [Arquitectura detallada de la base realitzada](architecture/ArquitecturaEscorIA.tex).
+- [Evolució de la concepció, disseny i abast](development/EvolucioDissenyEscorIA.tex).
 - [Desenvolupament assistit per IA](development/InformeEntornDesenvolupament.tex).
 - [Instantània de l'etapa 1 (d787c12)](https://github.com/DidacLL/escorIA/archive/d787c1235e7bbb9be7c3b35f49526a57b062bef7.zip): primera part integrada, segona en curs. Consulteu el [manifest](PAC3/MANIFEST.md) per al conjunt de fitxers i l'estat de compilació.
 

@@ -8,6 +8,8 @@ Aquest manifest identifica la versió de treball de la PAC3. Substitueix el paqu
 | Informe de seguiment PAC3 | [DidacLlorens_TFG_PAC3.tex](DidacLlorens_TFG_PAC3.tex) |
 | Investigació computacional | [InformeInvestigacioComputacional.tex](../research/InformeInvestigacioComputacional.tex) |
 | Disseny i verificació | [InformeDissenyEscorIA.tex](../architecture/InformeDissenyEscorIA.tex) |
+| Arquitectura detallada | [ArquitecturaEscorIA.tex](../architecture/ArquitecturaEscorIA.tex) |
+| Evolució del disseny i abast | [EvolucioDissenyEscorIA.tex](../development/EvolucioDissenyEscorIA.tex) |
 | Desenvolupament assistit per IA | [InformeEntornDesenvolupament.tex](../development/InformeEntornDesenvolupament.tex) |
 | Instantània del producte | [d787c1235e7bbb9be7c3b35f49526a57b062bef7.zip](https://github.com/DidacLL/escorIA/archive/d787c1235e7bbb9be7c3b35f49526a57b062bef7.zip) |
 

@@ -75,6 +75,106 @@ La substitució de la realització inicial va comportar la necessitat de recuper
 
 La coordinació entre les PR \href{https://github.com/DidacLL/escorIA/pull/118}{118} i \href{https://github.com/DidacLL/escorIA/pull/119}{119} mostra l'aplicació de la separació del Core i del Dashboard en treball paral·lel. La representació recursiva de tipus de les entrades i els resums d'execució van donar lloc a peticions de modificació de contracte. La integració no era simplement la verificació de dues compilacions independents, sinó la confrontació del comportament de les parts a través del contracte compartit. Les revisions \texttt{5707240} i \texttt{85c7016} documenten aquests refinaments. L'ús directe a Windows va afegir observacions sobre recorreguts que no quedaven completament exercitats per les proves aïllades.
 
+
+\section{Entorn de desenvolupament i responsabilitats d'enginyeria}
+
+\subsection{Entorns d'execució complementaris}
+
+El context de realització ha comportat aprofitar recursos d'IA amb condicions pràctiques diferents. Les sessions que disposen d'accés al repositori poden examinar fonts, recuperar coneixement tècnic i contribuir a les decisions o als canvis de codi. Els entorns locals permeten construir i executar el programari, comprovar les dependències del medi Windows i actuar sobre els artefactes materials de desenvolupament. Els entorns remots proporcionen possibilitats de compilació, exercici de mecanismes Java i execució de proves aïllades. També es disposa de models amb capacitats de raonament diferents, uns recursos especialment útils en investigacions complexes però més limitats en disponibilitat que altres eines d'assistència ordinària.
+
+\pxTable[caption={Complementarietat dels recursos del desenvolupament},cellmode=paragraph]
+ {Medi,Aportació a l'activitat d'enginyeria}
+ {{Sessions connectades al repositori},{Recerca, estudi del codi i revisions, aportacions de disseny i documentació.}}
+ {{Assistència amb accés local},{Construcció, realització, depuració i accés als fitxers i eines del desenvolupador.}}
+ {{Models de raonament més capaços},{Investigació de problemes difícils i valoració de conseqüències de decisions.}}
+ {{Ordinador Windows del propietari},{Comportament de la realització en el medi de destinació, dependències natives i recorreguts d'interacció.}}
+ {{Entorns Linux remots i WSL2},{Assajos tècnics i comprovacions portables Java; contrast de certs mecanismes de comunicació.}}
+ {{GitHub Actions},{Comprovacions automatitzades i compilació dels artefactes acadèmics a les revisions corresponents.}}
+ {{Enginyer},{Direcció de la recerca i producte, judici tècnic, observació d'ús i valoració dels resultats.}}
+
+La coordinació entre recursos demanava que la feina i les decisions no depenguessin de l'estat privat d'una sessió ni d'un proveïdor particular. La revisió \href{https://github.com/DidacLL/escorIA/commit/da876014}{da876014} va clarificar la propietat de les instruccions de desenvolupament al repositori; escorIAdev constituïa un recurs auxiliar. La revisió \href{https://github.com/DidacLL/escorIA/commit/6a220861}{6a220861} identifica la separació del medi de desenvolupament assistit del producte que es construeix. Aquesta separació té importància conceptual en el TFG: les sessions de treball assistit desenvolupen escorIA, mentre la funcionalitat de l'aplicació es materialitza mitjançant les contribucions ordinàries del programari.
+
+\subsection{Distribució de les responsabilitats de treball}
+
+La investigació dels episodis de desenvolupament ha identificat diferents qüestions que poden sorgir en una contribució: correcció de la realització, coherència de les relacions amb altres parts del programa, significat de l'obligació que s'està realitzant i mantenibilitat. Les guies de treball del repositori han evolucionat per destacar aquestes qüestions. La diferenciació de responsabilitats permet orientar el treball assistit cap a aspectes concrets de l'enginyeria i aprofitar la capacitat disponible de les sessions, independentment de la configuració de cada instrument.
+
+\pxTable[caption={Responsabilitats de treball establertes al repositori},cellmode=paragraph]
+ {Responsabilitat,Objecte del treball}
+ {{Discussió de producte i d'enginyeria},{Examinar amb l'enginyer conseqüències de decisions i alternatives significatives.}}
+ {{Coordinació de la realització},{Organitzar contribucions i les seves dependències en funció d'un resultat autoritzat.}}
+ {{Execució d'encàrrecs},{Realitzar resultats concrets, exercitar el comportament pertinent i integrar les aportacions autoritzades.}}
+ {{Cohesió},{Examinar interfícies, valors, recursos, efectes i comportament de les parts conjuntament.}}
+ {{Anti-Drift},{Examinar quina necessitat realitza un mecanisme i si les seves relacions corresponen a l'aplicació.}}
+ {{Manteniment},{Investigar defectes i problemes de mantenibilitat amb evidència.}}
+ {{Assistència acadèmica},{Recuperar evidència i articular-la en documents acadèmics amb la finalitat pròpia de cada document.}}
+
+Les responsabilitats es poden combinar en una mateixa contribució o sessió quan correspon; la independència d'una revisió respecte de la realització és una propietat de l'activitat. En els episodis investigats, l'establiment de criteris de revisió més explícits va permetre distingir un comportament incorrecte observat, un recorregut no verificat i un increment encara no desenvolupat. El tractament de l'anti-drift va requerir preservar la riquesa funcional: una solució computacional sofisticada pot ser apropiada quan serveix el problema que cal resoldre. La necessitat de la seva complexitat s'ha de valorar respecte de l'objecte d'enginyeria en qüestió.
+
+\section{Infraestructura, integració i cost de l'activitat assistida}
+
+\subsection{Coordinació mitjançant infraestructura de programari}
+
+Les branques, commits i pull requests permeten aïllar i recuperar contribucions, efectuar revisions i integrar resultats. En el desenvolupament assistit per múltiples sessions, les dependències reals del programari condicionen el grau útil de simultaneïtat. Per exemple, si diverses parts depenen d'un mateix contracte de callable o de les representacions de la comunicació, l'acord sobre aquestes relacions és una condició de la seva integració. Una investigació de viabilitat o de tècnica computacional pot progressar independentment, encara que la seva integració en l'aplicació hagi d'esperar aquella base.
+
+L'experiència del dia 10 de desembre va proporcionar una altra observació: durant la reconciliació del repositori es van preservar branques amb treball local en curs mentre s'actualitzaven altres contribucions que ho permetien. Això exemplifica el marge de decisió que exigeix la coordinació d'enginyeria; la sincronització indiscriminada pot alterar una contribució encara no integrada. Font: \href{https://github.com/DidacLL/escorIA/commit/a250fc3b}{registre a250fc3b}. En la primera part de l'etapa actual, la separació del Core i del Dashboard ofereix un exemple pràctic d'independència de les realitzacions amb un contracte compartit, i les peticions de modificació de contracte permeten coordinar els canvis en aquest punt de contacte.
+
+\subsection{Integració contínua: propietat verificada i cost}
+
+El flux d'integració contínua havia evolucionat juntament amb l'extensió de l'activitat de desenvolupament. L'anàlisi de la seva realització va revelar que una execució exitosa podia correspondre a un flux LaTeX que havia detectat que no hi havia documents per compilar, sense haver compilat l'aplicació Java. També es van detectar costos de recompilació acadèmica de documents sense canvis; el registre de l'execució \href{https://github.com/DidacLL/escorIA/actions/runs/48638867981}{48638867981} indica aproximadament setanta segons de descàrrega de la imatge TeX Live abans d'iniciar la compilació.
+
+La correcció de \href{https://github.com/DidacLL/escorIA/commit/0f434439}{0f434439} i la integració de la PR 103 van abordar la relació entre els canvis i les comprovacions que cal executar, l'aprofitament de dependències i artefactes compilats i la publicació de l'acadèmia amb procedència de revisions identificable. En un projecte amb contribucions freqüents, la verificació ha de relacionar-se amb les propietats que s'han de contrastar i el cost que requereix obtenir-ne l'evidència.
+
+\pxTable[caption={Comprovacions i propietats que acrediten},cellmode=paragraph]
+ {Comprovació,Abast}
+ {{Compilació Maven i proves Java 25},{Compilació i comportaments exercitats per les proves en el medi d'execució del flux.}}
+ {{Execució en Windows},{Recorreguts i comportaments al sistema operatiu de destinació.}}
+ {{Proves de biblioteques natives},{Disponibilitat i comportament en les condicions de dependències i recursos exercitades.}}
+ {{Instal·lació i recorreguts distribuïts},{Comportament de l'artefacte d'aplicació executable.}}
+ {{Compilació LaTeX},{Construcció dels documents acadèmics amb les fonts i versió d'eines corresponents.}}
+
+L'optimització del flux va unificar la procedència de la publicació acadèmica i va fixar les dependències de compilació, amb reutilització conservadora quan els canvis no afectaven els documents. Els temps recuperats no constitueixen una mesura controlada de productivitat abans i després del canvi. L'objecte verificable és el comportament anterior del flux, les modificacions implementades i el registre de les seves execucions. Aquest treball constitueix una aportació pròpia sobre el cost i la fiabilitat del medi de desenvolupament, separada del comportament i cost de l'aplicació escorIA.
+
+\section{Inventari dels episodis i localització de les evidències}
+
+La investigació C recupera 26 episodis relacionats, amb contribucions i problemes de naturalesa diversa. El conjunt permet observar l'activitat de desenvolupament, més enllà de les incidències individuals, i proporciona un índex dels registres que complementen l'anàlisi. Els casos corresponen a la numeració del diari de l'etapa 1; les revisions s'identifiquen en el cas corresponent i a l'informe d'evolució.
+
+\pxTable[caption={Inventari de casos de la investigació C: investigació i disseny},cellmode=paragraph]
+ {Cas,Tema documentat}
+ {{C.2},{Bloqueig de disseny, qüestions tècniques i organització de la descoberta.}}
+ {{C.3},{Investigació paral·lela amb premisses compartides i límits de la convergència.}}
+ {{C.4},{Desconnexió entre evidència computacional i selecció de la realització.}}
+ {{C.5},{Relació entre els límits d'un encàrrec i del producte.}}
+ {{C.6},{Autoritat de l'enginyer i autonomia delegada.}}
+ {{C.7},{Recuperació de coneixement de realitzacions substituïdes.}}
+ {{C.10},{Conversió de condicions experimentals en obligacions d'arquitectura.}}
+ {{C.11},{Interpretació de l'extensibilitat i realització de mecanismes generalitzats.}}
+ {{C.12},{Valor i límits de la revisió independent.}}
+
+\pxTable[caption={Inventari de casos: realització i integració tècnica},cellmode=paragraph]
+ {Cas,Tema documentat}
+ {{C.13},{Correcció de la relació entre registre i resultat d'execució.}}
+ {{C.14},{Observació del propietari d'un defecte d'edició i canvi de context.}}
+ {{C.18},{Separació del desenvolupament de la base i funcionalitat.}}
+ {{C.19},{Recuperació documental i contrast amb la realització.}}
+ {{C.20},{Reintroducció de dependències al camí de computació.}}
+ {{C.21},{Propietat de l'estat computacional i execució.}}
+ {{C.22},{Composició viva i dependència de persistència.}}
+ {{C.23},{Disseny de la continuació Java i anàlisi de la font.}}
+ {{C.24},{Generalització de mecanismes a partir d'hipòtesis d'implementació.}}
+ {{C.25},{Reaparició de substitucions computacionals.}}
+
+\pxTable[caption={Inventari de casos: entorn de treball i producció d'evidència},cellmode=paragraph]
+ {Cas,Tema documentat}
+ {{C.30},{Entorn de desenvolupament independent de proveïdor.}}
+ {{C.31},{Especialització de responsabilitats i proporcionalitat.}}
+ {{C.32},{Conseqüències de les interpretacions introduïdes pel propi procés de revisió.}}
+ {{C.33},{Coordinació de branques i integració de les contribucions.}}
+ {{C.34},{Propietat verificada i cost de la integració contínua.}}
+ {{C.35},{Fidelitat de l'exposició acadèmica respecte de la investigació i l'autor.}}
+ {{C.36},{Procedència de les publicacions acadèmiques.}}
+
+La reconstrucció es desenvolupa a \href{https://github.com/DidacLL/escorIA/blob/91dbe35c811deb8d44d5193af7dcec8b84604677/documentation/research/Stage1_implementation_and_experimental_diary.md}{Stage1 implementation and experimental diary, investigació C}. Els episodis sobre l'evolució del disseny es documenten al seu torn a l'annex d'evolució de concepció, disseny i abast. El valor de l'inventari és conservar els diferents àmbits en què s'ha efectuat treball i s'han identificat qüestions d'enginyeria, amb els seus artefactes primaris.
+
 \section{Implicacions metodològiques i abast}
 
 L'experiència permet distingir la capacitat de generar una proposta, la capacitat d'investigar una propietat i la capacitat d'integrar una contribució coherent amb el problema d'enginyeria. Les aportacions de recerca i realització d'escorIA mostren l'abast tècnic que pot tenir l'assistència. L'organització del treball al voltant de resultats revisables ha permès recuperar, combinar i corregir aportacions entre serveis i sessions; la seva utilitat depèn de situar-les en relació amb els propòsits del projecte i de preservar l'evidència i els límits de les comprovacions.
