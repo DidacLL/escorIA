@@ -14,9 +14,6 @@ import java.util.function.Consumer;
 /** Ranks passages by normalized word overlap using BM25. */
 public class LexicalRank extends Operation<Rank.Input, Rank.Result> implements Rank {
 
-    private static final double BM25_SATURATION = 1.5;
-    private static final double BM25_LENGTH_WEIGHT = 0.75;
-
     public LexicalRank(Core core) {
         super(core);
     }
@@ -53,23 +50,8 @@ public class LexicalRank extends Operation<Rank.Input, Rank.Result> implements R
 
         var scores = new double[passageCount];
         for (int i = 0; i < passageCount; i++) {
-            Map<String, Integer> frequencies = passageTerms.get(i);
-            double score = 0.0;
-            for (String term : queryTerms) {
-                int occurrences = frequencies.getOrDefault(term, 0);
-                if (occurrences == 0) {
-                    continue;
-                }
-                int passagesWithTerm = documentFrequency.get(term);
-                double rarity = Math.log(
-                    1.0 + (passageCount - passagesWithTerm + 0.5) / (passagesWithTerm + 0.5)
-                );
-                double lengthWeight = 1.0 - BM25_LENGTH_WEIGHT
-                    + BM25_LENGTH_WEIGHT * passageLengths[i] / averageLength;
-                score += rarity * (occurrences * (BM25_SATURATION + 1.0))
-                    / (occurrences + BM25_SATURATION * lengthWeight);
-            }
-            scores[i] = score;
+            scores[i] = Bm25.score(queryTerms, passageTerms.get(i), passageLengths[i],
+                documentFrequency, passageCount, averageLength);
         }
 
         return new Rank.Result(RankedPassages.order(candidates, scores, input.topK()).matches().stream()

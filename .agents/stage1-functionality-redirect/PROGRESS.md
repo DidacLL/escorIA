@@ -130,6 +130,10 @@ Added VectorRank under the existing inline Rank contract. Reuses OnnxTextEncoder
 
 Added HybridRankRoutine composing LexicalRank and VectorRank through Core.run and exposed it via Rank.best(). Shortlist size is min(candidate count, max(32, 4 * requested result count)); all-results requests retain every candidate. Shortlist is restored to original index order before dense ranking to preserve original-order ties, and dense indices are mapped back to original positions, including duplicates. Scores are raw vector scores, not blended scores. Lexical pruning can exclude semantically relevant candidates; the shortlist heuristic is an initial implementation choice, not an empirically validated optimum. Model failures propagate. No new dependencies or tests. Source inspection only; compilation and independent retrieval verification pending.
 
+## Completed slice — Phase 2 PreparedRank and PreparedLexicalRank
+
+Added separate PreparedRank input (query, collectionName, topK) and result reusing Rank.Match; fastest() selects PreparedLexicalRank. Loads the typed lexical-index-v1 artifact through ComputationalStateStore, tokenizes only the query, and scores retained statistics. Extracted the existing inline BM25 formula into package-private Bm25 so both alternatives use identical scoring, including repeated query terms and zero average-length handling. Original positions, duplicates, stable ties and topK semantics preserved; invalid retained positions and missing/incompatible state fail explicitly. Legacy TextRank unchanged. Retained JSON is loaded per execution, not cached. No new dependencies or tests. Source inspection only; compilation and inline/prepared equivalence verification pending.
+
 ## Exact next pending slice
 
-Phase 2 — PreparedRank shared contract and PreparedLexicalRank using retained LexicalIndexPrepare state.
+Phase 2 — PreparedVectorRank using retained OnnxVectorPrepare vectors and PreparedRank.best().
