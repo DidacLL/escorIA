@@ -90,6 +90,10 @@ Source inspection against Routine, Family, ModelConfig, OnnxTextEncoder and Vect
 
 Added standalone DescriptiveStats with the specified input and result records. Extracted the existing NumericBaselineFit computation into ordinary Java NumericStatistics so both use population standard deviation, type-7 interpolated quartiles and unscaled median absolute deviation. Variance is the square of population standard deviation (subject to double rounding). Empty, null or nonfinite observations and nonrepresentable statistics are rejected; variance overflow is rejected by DescriptiveStats only. The shared computation retains the baseline's finite-IQR requirement. Baseline persistence format and append behavior remain unchanged. No new dependencies or tests; source inspection only, compilation and numerical verification pending.
 
+## Completed slice — Phase 1 BaselineDeviation
+
+Added standalone BaselineDeviation with the specified input and result records. Reads NumericBaselineFit state using exact metadata compatibility and does not modify observations. Computes signed population z-score and modified z-score (normal-consistency factor 0.6744897501960817 applied to raw MAD). Interprets outsideIqr as strictly outside Tukey inner fences (1.5 IQR), not merely outside the middle half of observations. Zero spread at the corresponding center returns zero; zero spread away from the center rejects the computation because the specified primitive-double result has no explicit undefined representation. Nonfinite observations and unrepresentable scores are rejected. This convention limits deviation checks for constant or zero-MAD baselines and requires independent review. Missing/incompatible artifacts fail. No new dependencies or tests; source inspection only.
+
 ## Exact next pending slice
 
-Phase 1 — BaselineDeviation.
+Phase 1 — LinearTrend.
