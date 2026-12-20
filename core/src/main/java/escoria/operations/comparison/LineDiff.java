@@ -5,14 +5,23 @@ import com.github.difflib.algorithm.DiffAlgorithmI;
 import com.github.difflib.algorithm.myers.MeyersDiffWithLinearSpace;
 import escoria.core.Core;
 import escoria.core.Operation;
-import escoria.families.TextDiff;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
 /** Minimal insertions and deletions between the lines of two texts. */
-public class LineDiff extends Operation<TextDiff.Input, TextDiff.Result> implements TextDiff {
+public class LineDiff extends Operation<LineDiff.Input, LineDiff.Result> {
+
+    public enum Kind { EQUAL, INSERT, DELETE }
+
+    /** Line numbers are one-based; absent lines use -1. */
+    public record Edit(Kind kind, int originalLine, int revisedLine, String text) {}
+
+    /** A null text is treated as empty. */
+    public record Input(String original, String revised) {}
+
+    public record Result(int unchanged, int inserted, int deleted, List<Edit> edits) {}
 
     public LineDiff(Core core) {
         super(core);
