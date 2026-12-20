@@ -114,6 +114,10 @@ Reconciled the existing standalone Vosk Operation with the specified Input(fileP
 
 Added DocumentRecognize family and composed Routine. Native extraction runs once; only PDF pages with blank extracted text invoke OCR through Core.run. Native pages retain their text and empty boxes; OCR pages retain original page numbers and word boxes. DOCX remains one logical native text unit, including empty documents; embedded DOCX images are not rendered. Mixed native/image content on a page with native text is not OCRed. Extended OcrRecognize.Input with nullable one-based PDF page selection, retaining the two-argument constructor and all-page default; this adds an optional serialized input field. Each selected page opens the PDF separately; no temporary files or duplicate rendering code. Source inspection only; no Maven or new tests. Independent compilation and mixed PDF verification pending.
 
+## Completed slice — Phase 2 Rank and LexicalRank
+
+Added the inline Rank Family and LexicalRank, harvesting the existing BM25 computation and reusing RankedPassages ordering. Original indices, duplicates, zero scores and stable ties are preserved. Nonpositive topK returns all candidates; null query/list/items are rejected by the shared input record, blank texts and empty collections are valid. Scores are native BM25, not normalized probabilities. Legacy TextRank consumers remain unchanged during incremental migration; BM25 code is temporarily duplicated and ordering adapts legacy match records. No new dependencies or tests. Source inspection only; compilation and independent ranking verification pending. best() awaits the hybrid implementation.
+
 ## Exact next pending slice
 
-Phase 2 — Rank shared inline contract and LexicalRank.
+Phase 2 — FuzzyRank using EditDistanceSimilarity under the shared Rank contract.
