@@ -14,7 +14,7 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /** Lazy nearest-example classifier Routine aggregating lexical similarity per label by maximum score. */
-@Describe(title = "Nearest Example Classify", value = "Classifies text by scoring lexical similarity against inline labeled examples and picking the nearest class.")
+@Describe(title = "Classify Text (Closest Example)", value = "Assigns the category of the most similar example based on shared words.")
 public class NearestExampleClassifyRoutine extends Routine<Classify.Input, Classify.Result> implements Classify {
 
     private static final double TIE_TOLERANCE = 1e-12;

@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** Encodes a named collection once for subsequent vector computations. */
-@Describe(title = "Prepare ONNX Vectors", value = "Encodes a text collection once with the configured ONNX model and persists normalized vectors for reuse.")
+@Describe(title = "Prepare Texts for Meaning Search", value = "Converts a list of texts into meaning vectors once and saves them for reuse across search, clustering, and classification.")
 public class OnnxVectorPrepare extends Operation<OnnxVectorPrepare.Input, OnnxVectorPrepare.PreparedState> {
     public enum Role { QUERY, PASSAGE }
     @Describe("Collection name, text items, and encoding role (QUERY or PASSAGE).")

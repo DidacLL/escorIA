@@ -13,7 +13,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Ranks whole candidate texts by normalized edit-distance similarity via {@link EditDistanceScoreMatrix}. */
-@Describe(title = "Fuzzy Rank", value = "Ranks inline candidate texts by normalized Levenshtein edit-distance similarity to the query.")
+@Describe(title = "Search Texts by Spelling", value = "Ranks texts by how closely their spelling matches the search query (tolerant of typos).")
 public class FuzzyRankRoutine extends Routine<Rank.Input, Rank.Result> implements Rank {
 
     public FuzzyRankRoutine(Core core) {

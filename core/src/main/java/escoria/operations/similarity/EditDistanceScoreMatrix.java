@@ -13,7 +13,7 @@ import java.util.function.Consumer;
  * Atomic Levenshtein similarity matrix over two text batches, pre-normalizing each item once in
  * {@code O(M + N)}.
  */
-@Describe(title = "Edit Distance Score Matrix", value = "Computes a batch pairwise Levenshtein similarity matrix between two text lists.")
+@Describe(title = "Score Spelling Similarity Table", value = "Builds a table of spelling similarity scores between every text in two lists.")
 public class EditDistanceScoreMatrix extends Operation<TextScoreMatrix.Input, TextScoreMatrix.Result>
         implements TextScoreMatrix {
 

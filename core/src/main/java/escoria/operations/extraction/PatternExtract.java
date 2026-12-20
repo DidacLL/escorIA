@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
  *       {@code description}.</li>
  * </ol>
  */
-@Describe(title = "Pattern & Field Extract", value = "Extracts labeled field values or regex matches from text deterministically with exact UTF-16 offsets.")
+@Describe(title = "Extract Field or Pattern", value = "Finds a labeled field value (like 'Total: 42 kg') or a regex match inside text.")
 public class PatternExtract extends Operation<Extract.Input, Extract.Result> implements Extract {
 
     private static final Pattern ISO_TEMPORAL = Pattern.compile(

@@ -18,7 +18,7 @@ import java.util.function.Consumer;
  * Resolves a reference against option names and aliases using {@link EditDistanceScoreMatrix}
  * with parameterized similarity threshold and ambiguity margin.
  */
-@Describe(title = "Similarity Option Resolve", value = "Resolves a reference against option names and aliases using edit-distance similarity and an ambiguity margin.")
+@Describe(title = "Match Option by Spelling", value = "Picks the closest option by spelling similarity, reporting ambiguity when two options are too close.")
 public class SimilarityOptionResolveRoutine extends Routine<OptionResolve.Input, OptionResolve.Result>
         implements OptionResolve {
 

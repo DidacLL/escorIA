@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** Descriptive population statistics for a supplied collection of observations. */
-@Describe(title = "Descriptive Statistics", value = "Computes count, mean, standard deviation, min, max, median, quartiles, IQR, and MAD for a list of numbers.")
+@Describe(title = "Summarize Numbers", value = "Calculates average, median, min, max, spread, and quartiles for a list of numbers.")
 public class DescriptiveStats extends Operation<DescriptiveStats.Input, DescriptiveStats.Result> {
     @Describe("Finite numeric observations to summarize.")
     public record Input(@Describe("List of finite numeric values.") List<Double> values) {}

@@ -17,7 +17,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Dense retrieval Routine against retained passage embeddings; encodes only the query via {@link OnnxTextEncode}. */
-@Describe(title = "Prepared Vector Rank", value = "Encodes the query and ranks it against previously prepared ONNX passage vectors.")
+@Describe(title = "Search Saved Collection by Meaning", value = "Searches a previously prepared collection by meaning without re-encoding its items.")
 public class PreparedVectorRankRoutine extends Routine<PreparedRank.Input, PreparedRank.Result>
         implements PreparedRank, AutoCloseable {
 

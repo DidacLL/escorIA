@@ -15,7 +15,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Classifies text against a fitted NaiveBayesFit.Model without refitting. */
-@Describe(title = "Prepared Naive Bayes Classify", value = "Classifies text against a previously fitted Multinomial Naive Bayes model without refitting.")
+@Describe(title = "Classify Text (Saved Word Model)", value = "Assigns a category to text using a previously saved word-frequency model.")
 public class FittedNaiveBayesClassify extends Operation<PreparedClassify.Input, PreparedClassify.Result>
         implements PreparedClassify {
 

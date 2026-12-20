@@ -14,7 +14,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Computes pairwise lexical similarity weights above {@code minWeight} and assigns via {@link PairAssignment#best()}. */
-@Describe(title = "Lexical Similarity Assignment", value = "Scores pairwise lexical similarity between two text lists and finds the optimal one-to-one assignment.")
+@Describe(title = "Pair Similar Texts", value = "Scores word overlap between two text lists and finds the best one-to-one pairing.")
 public class SimilarityAssignmentRoutine extends Routine<SimilarityAssignmentRoutine.Input, PairAssignment.Result> {
 
     @Describe("Two text lists and a minimum lexical similarity threshold for one-to-one assignment.")

@@ -12,7 +12,7 @@ import java.util.function.Consumer;
  * {@code O(M * N * D)} loop is a division-free dot product. Returns {@code 0.0} when either
  * vector has zero magnitude.
  */
-@Describe(title = "Vector Score Matrix", value = "Computes a batch pairwise cosine similarity matrix between two dense vector batches.")
+@Describe(title = "Score Meaning Vector Table", value = "Builds a table of similarity scores between two batches of numeric meaning vectors.")
 public class VectorScoreMatrix extends Operation<VectorScoreMatrix.Input, VectorScoreMatrix.Result> {
 
     public record Input(float[][] left, float[][] right) {}

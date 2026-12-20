@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 /** Extracts native document text without performing OCR. */
-@Describe(title = "Extract Document Text", value = "Extracts native embedded text from PDF or DOCX files without running OCR.")
+@Describe(title = "Read Document Text", value = "Reads embedded text directly from a PDF or Word (.docx) file without scanning images.")
 public class DocumentTextExtract extends Operation<DocumentTextExtract.Input, DocumentTextExtract.Result> {
     @Describe("Path to a PDF or DOCX document on disk.")
     public record Input(@Describe("Path to the PDF or DOCX file.") String filePath) {}

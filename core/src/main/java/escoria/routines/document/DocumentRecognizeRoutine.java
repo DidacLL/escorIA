@@ -19,7 +19,7 @@ import java.util.function.Consumer;
  * <p>Kept standalone rather than wrapped in a single-implementation family until multiple
  * interchangeable document-recognition strategies exist.
  */
-@Describe(title = "Recognize Document", value = "Extracts native document text per page and falls back to Tesseract OCR only for scanned/blank pages.")
+@Describe(title = "Read Any Document (Text + OCR)", value = "Reads text directly from digital PDF/Word pages and automatically uses OCR only on scanned pages.")
 public class DocumentRecognizeRoutine
         extends Routine<DocumentRecognizeRoutine.Input, DocumentRecognizeRoutine.Result> {
 

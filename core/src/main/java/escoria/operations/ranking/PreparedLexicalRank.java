@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** BM25 over retained corpus statistics; only the query is tokenized. */
-@Describe(title = "Prepared Lexical Rank", value = "Ranks a previously prepared lexical index against a query using BM25 without re-indexing.")
+@Describe(title = "Search Saved Index by Keywords", value = "Searches a previously indexed text collection using keywords without re-indexing.")
 public class PreparedLexicalRank extends Operation<PreparedRank.Input, PreparedRank.Result>
         implements PreparedRank {
     public PreparedLexicalRank(Core core) {

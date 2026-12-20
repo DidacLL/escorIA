@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** Clusters items via connected components of pairwise {@link LexicalScoreMatrix} edges above {@code similarityThreshold}. */
-@Describe(title = "Similarity Graph Cluster", value = "Clusters texts into connected components of pairwise lexical similarity above a threshold.")
+@Describe(title = "Group Similar Texts", value = "Groups texts together whenever they share enough words to meet your similarity threshold.")
 public class SimilarityGraphClusterRoutine extends Routine<Cluster.Input, Cluster.Result> implements Cluster {
 
     public SimilarityGraphClusterRoutine(Core core) {

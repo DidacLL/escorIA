@@ -17,7 +17,7 @@ import java.util.function.Consumer;
  * via {@link LocateAndExtractRoutine}, parses it into a typed value using the predicate's
  * kind and unit hints, and evaluates it deterministically via {@link StructuredPredicateEvaluate}.
  */
-@Describe(title = "Extract & Evaluate Evidence", value = "Locates and extracts a target value from text, parses it with type/unit hints, and evaluates a structured predicate.")
+@Describe(title = "Extract Value & Check Condition", value = "Finds a specific field in text and checks whether its value meets a condition (such as a number limit or date).")
 public class ExtractAndEvaluateRoutine extends Routine<EvidenceEvaluate.Input, EvidenceEvaluate.Result>
     implements EvidenceEvaluate {
 

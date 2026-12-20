@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** Retains observations and their statistical baseline for subsequent deviation checks. */
-@Describe(title = "Fit Numeric Baseline", value = "Computes and persists (or appends to) a reusable statistical baseline from numeric observations.")
+@Describe(title = "Save Numeric Baseline", value = "Summarizes a history of normal values and saves it so future numbers can be checked for anomalies.")
 public class NumericBaselineFit extends Operation<NumericBaselineFit.Input, NumericBaselineFit.BaselineSummary> {
     @Describe("Baseline name, numeric observations, and whether to append to existing observations.")
     public record Input(

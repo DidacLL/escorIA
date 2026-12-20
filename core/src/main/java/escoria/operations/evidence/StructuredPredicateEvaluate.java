@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
  * mismatched or partially absent units, and unsupported kind/operator combinations return
  * {@link EvidenceEvaluate.Verdict#UNRESOLVED}.
  */
-@Describe(title = "Evaluate Structured Predicate", value = "Deterministically evaluates typed facts (numbers with units, booleans, dates, text) against a structured predicate.")
+@Describe(title = "Check Condition on Values", value = "Checks whether given facts (numbers with units, dates, text, true/false) satisfy a rule such as >= or ==.")
 public class StructuredPredicateEvaluate
     extends Operation<StructuredPredicateEvaluate.Input, StructuredPredicateEvaluate.Result> {
 

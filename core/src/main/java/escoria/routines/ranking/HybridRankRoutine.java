@@ -13,7 +13,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Lexical candidate selection followed by dense reranking via {@link VectorRankRoutine}. */
-@Describe(title = "Hybrid Rank", value = "Shortlists inline candidates lexically with BM25, then reranks the shortlist with dense ONNX embeddings.")
+@Describe(title = "Search Texts (Keywords + Meaning)", value = "Finds likely matches with fast keyword search, then re-orders the top results by meaning.")
 public class HybridRankRoutine extends Routine<Rank.Input, Rank.Result>
         implements Rank, AutoCloseable {
 

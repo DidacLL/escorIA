@@ -22,7 +22,7 @@ import java.util.function.Consumer;
  * <p>Kept standalone rather than wrapped in a single-implementation family; reuses
  * {@link Cluster.Result} directly for canonical group output.
  */
-@Describe(title = "Vector K-Means Cluster", value = "Clusters a prepared vector collection into k cosine-similarity groups using deterministic farthest-first seeding.")
+@Describe(title = "Group Saved Items by Meaning", value = "Splits a saved collection of items into k groups based on similar meaning.")
 public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cluster.Result> {
 
     @Describe("Prepared vector collection name and target cluster count k.")
