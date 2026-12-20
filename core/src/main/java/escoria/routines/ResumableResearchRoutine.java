@@ -3,6 +3,7 @@ package escoria.routines;
 import escoria.core.Core;
 import escoria.core.ResumableRoutine;
 import escoria.families.TextRank;
+import escoria.families.TextSummarize;
 import escoria.operations.summarization.ExtractiveSummarize;
 
 import java.util.List;
@@ -63,8 +64,8 @@ public class ResumableResearchRoutine
 
     private Result summarize(Input input, int selectedCount, String selectedText) {
         int maxSentences = input.maxSentences() > 0 ? input.maxSentences() : DEFAULT_SENTENCE_COUNT;
-        ExtractiveSummarize.Result summary = core.run(
-            ExtractiveSummarize.class, new ExtractiveSummarize.Input(selectedText, maxSentences)
+        TextSummarize.Result summary = core.run(
+            ExtractiveSummarize.class, new TextSummarize.Input(selectedText, maxSentences)
         ).await();
         return new Result(selectedCount, summary.summary());
     }

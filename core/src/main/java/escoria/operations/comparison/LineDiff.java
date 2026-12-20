@@ -1,25 +1,18 @@
 package escoria.operations.comparison;
 
 import com.github.difflib.DiffUtils;
+import com.github.difflib.algorithm.DiffAlgorithmI;
 import com.github.difflib.algorithm.myers.MeyersDiffWithLinearSpace;
 import escoria.core.Core;
 import escoria.core.Operation;
+import escoria.families.TextDiff;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
 /** Minimal insertions and deletions between the lines of two texts. */
-public class LineDiff extends Operation<LineDiff.Input, LineDiff.Result> {
-
-    public enum Kind { EQUAL, INSERT, DELETE }
-
-    /** Line numbers are one-based. A line absent on one side has number -1. */
-    public record Edit(Kind kind, int originalLine, int revisedLine, String text) {}
-
-    public record Input(String original, String revised) {}
-
-    public record Result(int unchanged, int inserted, int deleted, List<Edit> edits) {}
+public class LineDiff extends Operation<TextDiff.Input, TextDiff.Result> implements TextDiff {
 
     public LineDiff(Core core) {
         super(core);
@@ -32,10 +25,14 @@ public class LineDiff extends Operation<LineDiff.Input, LineDiff.Result> {
 
     /** Compares the lines of two texts. A null text is treated as empty. */
     public static Result compare(String originalText, String revisedText) {
+        // Keep memory proportional to the input size even when most lines change.
+        return compare(originalText, revisedText, new MeyersDiffWithLinearSpace<>());
+    }
+
+    static Result compare(String originalText, String revisedText, DiffAlgorithmI<String> algorithm) {
         List<String> original = originalText == null ? List.of() : originalText.lines().toList();
         List<String> revised = revisedText == null ? List.of() : revisedText.lines().toList();
-        // Keep memory proportional to the input size even when most lines change.
-        var deltas = DiffUtils.diff(original, revised, new MeyersDiffWithLinearSpace<>()).getDeltas();
+        var deltas = DiffUtils.diff(original, revised, algorithm).getDeltas();
         var edits = new ArrayList<Edit>();
         int oldIndex = 0;
         int newIndex = 0;

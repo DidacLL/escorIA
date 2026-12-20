@@ -3,8 +3,8 @@ package escoria.routines;
 import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.core.Routine;
+import escoria.families.TextExtract;
 import escoria.families.TextRank;
-import escoria.operations.extraction.OnnxQaExtract;
 import escoria.operations.ranking.LexicalTextRank;
 import escoria.toolkit.Documents;
 
@@ -16,7 +16,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-/** Retrieves a relevant passage from a document and optionally extracts a source span with a QA model. */
+/** Ranks document passages, then tries to extract a source-backed answer from the selected passage. */
 public class DocumentQaRoutine extends Routine<DocumentQaRoutine.Input, DocumentQaRoutine.Result> {
 
     private static final int DEFAULT_CHUNK_CHARS = 800;
@@ -28,9 +28,9 @@ public class DocumentQaRoutine extends Routine<DocumentQaRoutine.Input, Document
 
     /**
      * Answer offsets are relative to the retrieved passage. A null extraction means the
-     * extraction stage did not run. An extraction with found=false is a model abstention.
+     * extraction stage did not run. An extraction with found=false means no answer span was found.
      */
-    public record Result(String passage, OnnxQaExtract.Result extraction) {}
+    public record Result(String passage, TextExtract.Result extraction) {}
 
     public DocumentQaRoutine(Core core) {
         // A positive BM25 score means there is at least one query term in the passage.
@@ -68,12 +68,8 @@ public class DocumentQaRoutine extends Routine<DocumentQaRoutine.Input, Document
         }
 
         String passage = ranked.matches().getFirst().text();
-        if (!OnnxQaExtract.isConfigured()) {
-            return new Result(passage, null);
-        }
-
-        OnnxQaExtract.Result answer = core.run(
-            OnnxQaExtract.class, new OnnxQaExtract.Input(passage, input.question())
+        TextExtract.Result answer = core.run(
+            LabeledThenQaExtractRoutine.class, new TextExtract.Input(passage, input.question())
         ).await();
         return new Result(passage, answer);
     }

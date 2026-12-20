@@ -3,6 +3,7 @@ package escoria.operations.evidence;
 import ai.onnxruntime.OrtException;
 import escoria.core.Core;
 import escoria.core.Operation;
+import escoria.families.EvidenceJudge;
 import escoria.operations.support.ModelConfig;
 import escoria.operations.support.OnnxSupport;
 import escoria.toolkit.TextProcessing;
@@ -22,15 +23,8 @@ import java.util.function.Consumer;
  * Set {@code nli.onnx.model} and {@code nli.onnx.tokenizer}; specify the export order
  * in {@code nli.onnx.labels} if the model's {@code config.json} has no usable labels.
  */
-public class OnnxNliJudge extends Operation<OnnxNliJudge.Input, OnnxNliJudge.Result>
-    implements AutoCloseable {
-
-    public enum Verdict { SUPPORTED, CONTRADICTED, NEUTRAL, UNRESOLVED }
-
-    public record Input(String premise, String hypothesis) {}
-
-    /** Unresolved evaluations carry no score. */
-    public record Result(Verdict verdict, Double score, String explanation) {}
+public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.Result>
+    implements EvidenceJudge, AutoCloseable {
 
     private static final String SETTINGS = "nli.onnx";
     private OnnxSupport.LoadedModel model;

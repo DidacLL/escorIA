@@ -3,6 +3,7 @@ package escoria.operations.extraction;
 import ai.onnxruntime.OrtException;
 import escoria.core.Core;
 import escoria.core.Operation;
+import escoria.families.TextExtract;
 import escoria.operations.support.ModelConfig;
 import escoria.operations.support.OnnxSupport;
 
@@ -18,13 +19,8 @@ import java.util.function.Consumer;
  * <p>The loaded ONNX session and tokenizer are owned by this instance and released by {@link #close()}.
  * Long contexts are scanned in overlapping windows. Answer offsets refer to the original input.
  */
-public class OnnxQaExtract extends Operation<OnnxQaExtract.Input, OnnxQaExtract.Result>
-    implements AutoCloseable {
-
-    public record Input(String context, String question) {}
-
-    /** Offsets index the original context in Java characters. The end is exclusive. */
-    public record Result(String answer, int start, int end, double score, boolean found) {}
+public class OnnxQaExtract extends Operation<TextExtract.Input, TextExtract.Result>
+    implements TextExtract, AutoCloseable {
 
     private static final String SETTINGS = "qa.onnx";
     private OnnxSupport.LoadedModel model;

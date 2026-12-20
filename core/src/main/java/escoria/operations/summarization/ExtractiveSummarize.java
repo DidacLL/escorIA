@@ -2,22 +2,18 @@ package escoria.operations.summarization;
 
 import escoria.core.Core;
 import escoria.core.Operation;
+import escoria.families.TextSummarize;
 import escoria.toolkit.TextProcessing;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /** Assembles a summary from distinct sentences in the supplied text. */
-public class ExtractiveSummarize extends Operation<ExtractiveSummarize.Input, ExtractiveSummarize.Result> {
-
-    public record Input(String text, int maxSentences) {}
-
-    public record Result(String summary) {}
+public class ExtractiveSummarize extends Operation<TextSummarize.Input, TextSummarize.Result> implements TextSummarize {
 
     public ExtractiveSummarize(Core core) {
         super(core);
@@ -30,16 +26,11 @@ public class ExtractiveSummarize extends Operation<ExtractiveSummarize.Input, Ex
 
     /** Selects distinct source sentences by recurring terms. The default is three sentences. */
     private static String summarize(String text, int maxSentences) {
-        var distinctSentences = new ArrayList<String>();
+        var distinctSentences = SummarySentences.distinct(text);
         var termSets = new ArrayList<Set<String>>();
-        var seen = new HashSet<String>();
         var sentenceFrequency = new HashMap<String, Integer>();
-        for (String sentence : TextProcessing.sentences(text)) {
-            if (!seen.add(TextProcessing.normalize(sentence))) {
-                continue;
-            }
+        for (String sentence : distinctSentences) {
             Set<String> terms = Set.copyOf(TextProcessing.tokenize(sentence));
-            distinctSentences.add(sentence);
             termSets.add(terms);
             for (String term : terms) {
                 sentenceFrequency.merge(term, 1, Integer::sum);
@@ -53,7 +44,7 @@ public class ExtractiveSummarize extends Operation<ExtractiveSummarize.Input, Ex
             scored.add(new Scored(i, score));
         }
         // Choose by coverage, then present the passages in their source order.
-        int limit = maxSentences > 0 ? maxSentences : 3;
+        int limit = SummarySentences.limit(maxSentences, distinctSentences.size());
         return scored.stream()
             .sorted(Comparator.comparingDouble(Scored::score).reversed().thenComparingInt(Scored::index))
             .limit(limit)

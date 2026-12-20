@@ -3,8 +3,8 @@ package escoria.routines;
 import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.core.Routine;
+import escoria.families.EvidenceJudge;
 import escoria.families.TextRank;
-import escoria.operations.evidence.OnnxNliJudge;
 import escoria.operations.ranking.LexicalTextRank;
 
 import java.util.List;
@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-/** Retrieves one relevant passage and uses an explicitly configured NLI model to assess it. */
+/** Retrieves a relevant passage and assesses the claim against that passage. */
 public class NarrowAndJudgeRoutine extends Routine<NarrowAndJudgeRoutine.Input, NarrowAndJudgeRoutine.Result> {
 
     private final Class<? extends Operation<TextRank.Input, TextRank.Result>> ranker;
@@ -20,7 +20,7 @@ public class NarrowAndJudgeRoutine extends Routine<NarrowAndJudgeRoutine.Input, 
 
     public record Input(String claim, List<String> passages) {}
 
-    public record Result(String selectedPassage, double retrievalScore, OnnxNliJudge.Result judgment) {}
+    public record Result(String selectedPassage, double retrievalScore, EvidenceJudge.Result judgment) {}
 
     public NarrowAndJudgeRoutine(Core core) {
         // A positive BM25 score means there is at least one query term in the passage.
@@ -45,20 +45,14 @@ public class NarrowAndJudgeRoutine extends Routine<NarrowAndJudgeRoutine.Input, 
         ).await();
 
         if (ranked.matches().isEmpty() || !isRelevant.test(ranked.matches().getFirst())) {
-            return new Result("", 0.0, new OnnxNliJudge.Result(
-                OnnxNliJudge.Verdict.UNRESOLVED, null, "The ranking did not yield a relevant passage."
+            return new Result("", 0.0, new EvidenceJudge.Result(
+                EvidenceJudge.Verdict.UNRESOLVED, null, "The ranking did not yield a relevant passage."
             ));
         }
 
         TextRank.Match top = ranked.matches().getFirst();
-        if (!OnnxNliJudge.isConfigured()) {
-            return new Result(top.text(), top.score(), new OnnxNliJudge.Result(
-                OnnxNliJudge.Verdict.UNRESOLVED, null, "No NLI model is configured."
-            ));
-        }
-
-        OnnxNliJudge.Result judgment = core.run(
-            OnnxNliJudge.class, new OnnxNliJudge.Input(top.text(), input.claim())
+        EvidenceJudge.Result judgment = core.run(
+            ExplicitThenNliJudgeRoutine.class, new EvidenceJudge.Input(top.text(), input.claim())
         ).await();
         return new Result(top.text(), top.score(), judgment);
     }

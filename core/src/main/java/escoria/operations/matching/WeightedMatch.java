@@ -2,31 +2,21 @@ package escoria.operations.matching;
 
 import escoria.core.Core;
 import escoria.core.Operation;
+import escoria.families.PairAssignment;
 import org.jgrapht.alg.matching.MaximumWeightBipartiteMatching;
 import org.jgrapht.graph.DefaultWeightedEdge;
 import org.jgrapht.graph.SimpleWeightedGraph;
 
 import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.function.Consumer;
 
-/**
- * Maximum-weight one-to-one bipartite assignment using JGraphT, resolving joint matches
- * where independent greedy choices would collide.
- */
-public class WeightedMatch extends Operation<WeightedMatch.Input, WeightedMatch.Result> {
+/** Solves the maximum-weight one-to-one assignment with bipartite graph matching. */
+public class WeightedMatch extends Operation<PairAssignment.Input, PairAssignment.Result> implements PairAssignment {
 
-    public record PairWeight(String left, String right, double weight) {}
-
-    public record Input(List<String> leftItems, List<String> rightItems, List<PairWeight> weights) {}
-
-    public record Result(
-        double totalWeight,
-        List<PairWeight> matches,
-        List<String> unmatchedLeft,
-        List<String> unmatchedRight
-    ) {}
+    private record Vertex(String item, boolean left) {}
 
     public WeightedMatch(Core core) {
         super(core);
@@ -34,73 +24,47 @@ public class WeightedMatch extends Operation<WeightedMatch.Input, WeightedMatch.
 
     @Override
     public Result execute(Input input, Consumer<Result> output) {
-        return assign(input.leftItems(), input.rightItems(), input.weights());
+        return assign(input);
     }
 
-    /** Finds the largest total weight without assigning any item twice. Only positive edges qualify. */
-    public static Result assign(List<String> leftItems, List<String> rightItems, List<PairWeight> weights) {
-        var graph = new SimpleWeightedGraph<String, DefaultWeightedEdge>(DefaultWeightedEdge.class);
-        var leftSet = new HashSet<String>();
-        var rightSet = new HashSet<String>();
+    /** Finds the largest total weight without assigning any item twice. */
+    private static Result assign(Input input) {
+        var candidates = CandidatePairs.from(input);
+        var graph = new SimpleWeightedGraph<Vertex, DefaultWeightedEdge>(DefaultWeightedEdge.class);
+        var leftVertices = vertices(candidates.left(), true);
+        var rightVertices = vertices(candidates.right(), false);
+        leftVertices.forEach(graph::addVertex);
+        rightVertices.forEach(graph::addVertex);
 
-        // Qualify IDs by side so the same name can occur in both sets.
-        if (leftItems != null) {
-            for (String item : leftItems) {
-                String vertex = "L:" + item;
-                leftSet.add(vertex);
-                graph.addVertex(vertex);
-            }
-        }
-        if (rightItems != null) {
-            for (String item : rightItems) {
-                String vertex = "R:" + item;
-                rightSet.add(vertex);
-                graph.addVertex(vertex);
-            }
-        }
-        if (weights != null) {
-            for (var pair : weights) {
-                if (!Double.isFinite(pair.weight())) {
-                    throw new IllegalArgumentException("A pair weight must be finite.");
-                }
-                String left = "L:" + pair.left();
-                String right = "R:" + pair.right();
-                if (pair.weight() <= 0.0 || !leftSet.contains(left) || !rightSet.contains(right)) {
-                    continue;
-                }
-
-                // Repeated proposals for the same pair are alternatives, each with its own weight.
-                var edge = graph.getEdge(left, right);
-                if (edge == null) {
-                    edge = graph.addEdge(left, right);
-                    graph.setEdgeWeight(edge, pair.weight());
-                } else if (pair.weight() > graph.getEdgeWeight(edge)) {
-                    graph.setEdgeWeight(edge, pair.weight());
-                }
+        for (var pair : candidates.eligible()) {
+            var left = new Vertex(pair.left(), true);
+            var right = new Vertex(pair.right(), false);
+            var edge = graph.getEdge(left, right);
+            if (edge == null) {
+                edge = graph.addEdge(left, right);
+                graph.setEdgeWeight(edge, pair.weight());
+            } else if (pair.weight() > graph.getEdgeWeight(edge)) {
+                graph.setEdgeWeight(edge, pair.weight());
             }
         }
 
-        var matching = new MaximumWeightBipartiteMatching<>(graph, leftSet, rightSet).getMatching();
+        var matching = new MaximumWeightBipartiteMatching<>(graph, leftVertices, rightVertices).getMatching();
         var matches = new ArrayList<PairWeight>();
-        var matchedLeft = new HashSet<String>();
-        var matchedRight = new HashSet<String>();
-
         for (var edge : matching.getEdges()) {
-            String first = graph.getEdgeSource(edge);
-            String second = graph.getEdgeTarget(edge);
-            boolean startsOnLeft = first.startsWith("L:");
-            String left = (startsOnLeft ? first : second).substring(2);
-            String right = (startsOnLeft ? second : first).substring(2);
-            matchedLeft.add(left);
-            matchedRight.add(right);
-            matches.add(new PairWeight(left, right, graph.getEdgeWeight(edge)));
+            Vertex first = graph.getEdgeSource(edge);
+            Vertex second = graph.getEdgeTarget(edge);
+            Vertex left = first.left() ? first : second;
+            Vertex right = first.left() ? second : first;
+            matches.add(new PairWeight(left.item(), right.item(), graph.getEdgeWeight(edge)));
         }
+        return candidates.result(matches);
+    }
 
-        var unmatchedLeft = leftItems == null ? List.<String>of()
-            : leftItems.stream().filter(x -> !matchedLeft.contains(x)).distinct().toList();
-        var unmatchedRight = rightItems == null ? List.<String>of()
-            : rightItems.stream().filter(x -> !matchedRight.contains(x)).distinct().toList();
-
-        return new Result(matching.getWeight(), List.copyOf(matches), unmatchedLeft, unmatchedRight);
+    private static Set<Vertex> vertices(Collection<String> items, boolean left) {
+        var vertices = new LinkedHashSet<Vertex>();
+        for (var item : items) {
+            vertices.add(new Vertex(item, left));
+        }
+        return vertices;
     }
 }
