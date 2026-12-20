@@ -80,6 +80,14 @@ public final class ComputationalStateStore {
         }
     }
 
+    /** Returns true when a named artifact of the given kind is present on disk. */
+    public boolean exists(String kind, String name) {
+        if (kind == null || kind.isBlank() || name == null || name.isBlank()) {
+            return false;
+        }
+        return Files.isRegularFile(path(kind, name));
+    }
+
     /**
      * Loads a typed artifact. Missing files and incompatible metadata are errors,
      * not empty state. A null expected model/dimension pair means non-vector state.

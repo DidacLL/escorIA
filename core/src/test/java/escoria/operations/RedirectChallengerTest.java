@@ -4,7 +4,6 @@ import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.families.Classify;
 import escoria.families.Cluster;
-import escoria.families.DocumentRecognize;
 import escoria.families.EvidenceEvaluate;
 import escoria.families.Extract;
 import escoria.families.OptionResolve;
@@ -13,7 +12,6 @@ import escoria.families.PreparedClassify;
 import escoria.families.PreparedRank;
 import escoria.families.Rank;
 import escoria.families.TextSimilarity;
-import escoria.families.VectorCluster;
 import escoria.operations.classification.CentroidClassify;
 import escoria.operations.classification.FittedNaiveBayesClassify;
 import escoria.operations.classification.InlineNaiveBayesClassify;
@@ -321,14 +319,14 @@ class RedirectChallengerTest {
             new RuleClassify.Rule("bracket", "[A+B].*", false),
             new RuleClassify.Rule("emoji", "😀", false)
         ));
-        PreparedClassify.Result litMatch = core.run(RuleClassify.class,
-            new PreparedClassify.Input("Use [a+b].* now", rulesModel)).await();
+        RuleClassify.Result litMatch = core.run(RuleClassify.class,
+            new RuleClassify.Input("Use [a+b].* now", rulesModel)).await();
         assertFalse(litMatch.abstained());
         assertEquals("bracket", litMatch.label());
         assertEquals(1.0, litMatch.score(), 1e-12);
 
-        PreparedClassify.Result conflict = core.run(RuleClassify.class,
-            new PreparedClassify.Input("[a+b].* 😀", rulesModel)).await();
+        RuleClassify.Result conflict = core.run(RuleClassify.class,
+            new RuleClassify.Input("[a+b].* 😀", rulesModel)).await();
         assertTrue(conflict.abstained());
         assertEquals("", conflict.label());
         assertEquals(0.0, conflict.score(), 1e-12);
@@ -393,11 +391,11 @@ class RedirectChallengerTest {
         saveVectors(dupVecCol, List.of("a", "b", "c"), OnnxVectorPrepare.Role.QUERY, "m1",
             new float[][] {{1f, 0f}, {1f, 0f}, {1f, 0f}});
         assertThrows(IllegalArgumentException.class, () ->
-            core.run(VectorKMeansCluster.class, new VectorCluster.Input(dupVecCol, 0)).await());
+            core.run(VectorKMeansCluster.class, new VectorKMeansCluster.Input(dupVecCol, 0)).await());
         assertThrows(IllegalArgumentException.class, () ->
-            core.run(VectorKMeansCluster.class, new VectorCluster.Input(dupVecCol, 4)).await());
+            core.run(VectorKMeansCluster.class, new VectorKMeansCluster.Input(dupVecCol, 4)).await());
 
-        VectorCluster.Result dupResult = core.run(VectorKMeansCluster.class, new VectorCluster.Input(dupVecCol, 2)).await();
+        Cluster.Result dupResult = core.run(VectorKMeansCluster.class, new VectorKMeansCluster.Input(dupVecCol, 2)).await();
         assertFalse(dupResult.groups().isEmpty());
         for (int g = 0; g < dupResult.groups().size(); g++) {
             assertEquals(g, dupResult.groups().get(g).groupId());
@@ -408,7 +406,7 @@ class RedirectChallengerTest {
         String zeroCol = uniqueName("kmeans-zero", OnnxVectorPrepare.KIND);
         saveVectors(zeroCol, List.of("z"), OnnxVectorPrepare.Role.PASSAGE, "m1", new float[][] {{0f, 0f}});
         assertThrows(IllegalArgumentException.class, () ->
-            core.run(VectorKMeansCluster.class, new VectorCluster.Input(zeroCol, 1)).await());
+            core.run(VectorKMeansCluster.class, new VectorKMeansCluster.Input(zeroCol, 1)).await());
     }
 
     @Test
@@ -586,16 +584,16 @@ class RedirectChallengerTest {
         // Missing path -> IllegalArgumentException from DocumentTextExtract
         Path missing = tempDir.resolve("does-not-exist.pdf");
         assertThrows(IllegalArgumentException.class, () ->
-            core.run(DocumentRecognizeRoutine.class, new DocumentRecognize.Input(missing.toString(), "eng")).await());
+            core.run(DocumentRecognizeRoutine.class, new DocumentRecognizeRoutine.Input(missing.toString(), "eng")).await());
 
         // Unsupported file extension -> IllegalArgumentException
         Path txtFile = Files.writeString(tempDir.resolve("notes.txt"), "hello");
         assertThrows(IllegalArgumentException.class, () ->
-            core.run(DocumentRecognizeRoutine.class, new DocumentRecognize.Input(txtFile.toString(), "eng")).await());
+            core.run(DocumentRecognizeRoutine.class, new DocumentRecognizeRoutine.Input(txtFile.toString(), "eng")).await());
 
         // Blank filePath -> IllegalArgumentException
         assertThrows(IllegalArgumentException.class, () ->
-            core.run(DocumentRecognizeRoutine.class, new DocumentRecognize.Input("  ", "eng")).await());
+            core.run(DocumentRecognizeRoutine.class, new DocumentRecognizeRoutine.Input("  ", "eng")).await());
 
         // Null input -> should fail cleanly (check NPE vs IAE behavior)
         assertThrows(IllegalArgumentException.class, () ->
@@ -639,19 +637,16 @@ class RedirectChallengerTest {
             var input = new PairAssignment.Input(leftItems, rightItems, weights);
             PairAssignment.Result optimal = core.run(WeightedMatch.class, input).await();
             PairAssignment.Result greedy = core.run(GreedyWeightedMatch.class, input).await();
-            PairAssignment.Result exact = core.run(ExactKeyMatch.class, input).await();
 
             double bruteOptimal = bruteForceMaxWeight(input);
             assertEquals(bruteOptimal, optimal.totalWeight(), 1e-9, "Trial " + trial + " optimal mismatch");
             assertValidMatching(input, optimal);
             assertValidMatching(input, greedy);
-            assertValidMatching(input, exact);
             assertTrue(greedy.totalWeight() <= bruteOptimal + 1e-9);
-            assertTrue(exact.totalWeight() <= bruteOptimal + 1e-9);
         }
 
         // Non-finite weights must throw IllegalArgumentException across all PairAssignment implementations
-        for (var impl : List.of(ExactKeyMatch.class, GreedyWeightedMatch.class, WeightedMatch.class)) {
+        for (var impl : List.of(GreedyWeightedMatch.class, WeightedMatch.class)) {
             assertThrows(IllegalArgumentException.class, () ->
                 core.run(impl, new PairAssignment.Input(List.of("a"), List.of("a"),
                     List.of(new PairAssignment.PairWeight("a", "a", Double.NaN)))).await());

@@ -209,10 +209,10 @@ class OperationInputRedirectTest {
                                 new FieldDTO("similarityThreshold", doubleType))),
                         stringType, List.of("escoria.families.Cluster")),
                 new OperationDTO("escoria.operations.clustering.VectorKMeansCluster",
-                        recordType("VectorCluster.Input", List.of(
+                        recordType("VectorKMeansCluster.Input", List.of(
                                 new FieldDTO("vectorCollectionName", stringType),
                                 new FieldDTO("k", intType))),
-                        stringType, List.of("escoria.families.VectorCluster")),
+                        stringType, List.of()),
                 new OperationDTO("escoria.operations.matching.WeightedMatch",
                         recordType("PairAssignment.Input", List.of(
                                 new FieldDTO("leftItems", listOf(stringType)),

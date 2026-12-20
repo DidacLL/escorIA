@@ -112,14 +112,39 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
         }
     }
 
+    /**
+     * Runs a single Tesseract word-recognition pass per page so both recognized text and
+     * spatial bounding boxes come from one pass (avoiding redundant double-OCR per page).
+     */
     private static void recognizePage(Tesseract tesseract, BufferedImage image, int page,
                                       StringBuilder text, List<TextBox> boxes) throws TesseractException {
-        String recognized = tesseract.doOCR(image);
-        if (recognized != null) text.append(recognized.strip());
-        for (var word : tesseract.getWords(image, ITessAPI.TessPageIteratorLevel.RIL_WORD)) {
+        var words = tesseract.getWords(image, ITessAPI.TessPageIteratorLevel.RIL_WORD);
+        if (words == null || words.isEmpty()) {
+            String fallback = tesseract.doOCR(image);
+            if (fallback != null) {
+                text.append(fallback.strip());
+            }
+            return;
+        }
+
+        var pageText = new StringBuilder();
+        int previousBottom = -1;
+        for (var word : words) {
+            String token = word.getText() == null ? "" : word.getText().strip();
             var bounds = word.getBoundingBox();
             boxes.add(new TextBox(word.getText(), page, bounds.x, bounds.y,
                     bounds.width, bounds.height, word.getConfidence()));
+            if (token.isEmpty()) {
+                continue;
+            }
+            if (!pageText.isEmpty()) {
+                // Insert a newline when the next word starts vertically below the previous word box.
+                boolean newLine = previousBottom >= 0 && bounds.y >= previousBottom;
+                pageText.append(newLine ? '\n' : ' ');
+            }
+            pageText.append(token);
+            previousBottom = bounds.y + bounds.height;
         }
+        text.append(pageText.toString().strip());
     }
 }

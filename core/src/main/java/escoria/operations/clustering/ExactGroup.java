@@ -25,7 +25,7 @@ public class ExactGroup extends Operation<Cluster.Input, Cluster.Result> impleme
 
     @Override
     public Cluster.Result execute(Cluster.Input input, Consumer<Cluster.Result> output) {
-        validateInput(input);
+        ClusterGroups.validateInlineInput(input);
         List<String> items = input.items();
         if (items.isEmpty()) {
             return new Cluster.Result(List.of());
@@ -75,35 +75,7 @@ public class ExactGroup extends Operation<Cluster.Input, Cluster.Result> impleme
             }
         }
 
-        return finalizeGroups(groups);
-    }
-
-    static void validateInput(Cluster.Input input) {
-        if (input == null || input.items() == null
-                || input.items().stream().anyMatch(Objects::isNull)
-                || input.maxClusters() < 0
-                || !Double.isFinite(input.similarityThreshold())
-                || input.similarityThreshold() < 0.0
-                || input.similarityThreshold() > 1.0) {
-            throw new IllegalArgumentException(
-                    "Cluster input requires non-null items, maxClusters >= 0, and similarityThreshold in [0.0, 1.0].");
-        }
-    }
-
-    static Cluster.Result finalizeGroups(List<List<Integer>> rawGroups) {
-        var sortedGroups = new ArrayList<List<Integer>>(rawGroups.size());
-        for (List<Integer> group : rawGroups) {
-            var copy = new ArrayList<Integer>(group);
-            Collections.sort(copy);
-            sortedGroups.add(copy);
-        }
-        sortedGroups.sort(Comparator.comparingInt(group -> group.get(0)));
-
-        var result = new ArrayList<Cluster.Group>(sortedGroups.size());
-        for (int id = 0; id < sortedGroups.size(); id++) {
-            result.add(new Cluster.Group(id, List.copyOf(sortedGroups.get(id))));
-        }
-        return new Cluster.Result(List.copyOf(result));
+        return ClusterGroups.finalizeGroups(groups);
     }
 
     private static String normalize(String text) {

@@ -2,7 +2,6 @@ package escoria.operations.classification;
 
 import escoria.core.Core;
 import escoria.core.Operation;
-import escoria.families.PreparedClassify;
 import escoria.toolkit.ComputationalStateStore;
 
 import java.io.IOException;
@@ -13,10 +12,18 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
-/** Classifies text against owner-editable keyword/regex rules stored in ComputationalStateStore. */
-public class RuleClassify extends Operation<PreparedClassify.Input, PreparedClassify.Result>
-        implements PreparedClassify {
+/**
+ * Standalone rule-based text classifier backed by owner-editable keyword/regex rules stored in
+ * {@link ComputationalStateStore}.
+ *
+ * <p>Kept standalone rather than inside {@code PreparedClassify} because human-authored rulesets
+ * have a distinct lifecycle from models fitted on labeled examples ({@link NaiveBayesFit},
+ * {@link VectorCentroidFit}) and are not interchangeable on the same fitted model artifact.
+ */
+public class RuleClassify extends Operation<RuleClassify.Input, RuleClassify.Result> {
 
+    public record Input(String text, String rulesetName) {}
+    public record Result(String label, double score, boolean abstained) {}
     public record Rule(String label, String pattern, boolean regex) {}
     public record Ruleset(List<Rule> rules) {}
 
@@ -29,8 +36,8 @@ public class RuleClassify extends Operation<PreparedClassify.Input, PreparedClas
         super(core);
     }
 
-    /** Persists a named ruleset for subsequent RuleClassify runs. */
-    public static void saveRules(String modelName, List<Rule> rules) {
+    /** Persists a named ruleset for subsequent {@code RuleClassify} runs. */
+    public static void saveRules(String rulesetName, List<Rule> rules) {
         if (rules == null) {
             throw new IllegalArgumentException("Rules are required.");
         }
@@ -44,26 +51,26 @@ public class RuleClassify extends Operation<PreparedClassify.Input, PreparedClas
             }
         }
         try {
-            new ComputationalStateStore().save(KIND, modelName, METADATA, new Ruleset(List.copyOf(rules)));
+            new ComputationalStateStore().save(KIND, rulesetName, METADATA, new Ruleset(List.copyOf(rules)));
         } catch (IOException failure) {
-            throw new UncheckedIOException("Cannot save classification rules " + modelName, failure);
+            throw new UncheckedIOException("Cannot save classification rules " + rulesetName, failure);
         }
     }
 
     @Override
-    public PreparedClassify.Result execute(PreparedClassify.Input input, Consumer<PreparedClassify.Result> output) {
+    public Result execute(Input input, Consumer<Result> output) {
         Objects.requireNonNull(input, "input");
         Ruleset ruleset;
         try {
-            ruleset = new ComputationalStateStore().load(KIND, input.modelName(), METADATA, Ruleset.class);
+            ruleset = new ComputationalStateStore().load(KIND, input.rulesetName(), METADATA, Ruleset.class);
         } catch (IOException failure) {
-            throw new UncheckedIOException("Cannot load classification rules " + input.modelName(), failure);
+            throw new UncheckedIOException("Cannot load classification rules " + input.rulesetName(), failure);
         }
         if (ruleset.rules() == null) {
-            throw new IllegalArgumentException("Invalid classification ruleset " + input.modelName());
+            throw new IllegalArgumentException("Invalid classification ruleset " + input.rulesetName());
         }
         if (input.text() == null || input.text().isBlank()) {
-            return new PreparedClassify.Result("", 0.0, true);
+            return new Result("", 0.0, true);
         }
 
         String text = input.text();
@@ -83,9 +90,10 @@ public class RuleClassify extends Operation<PreparedClassify.Input, PreparedClas
             }
         }
 
+        // Abstain on zero matches or conflicting rules that fire for multiple distinct labels.
         if (matchedLabels.size() == 1) {
-            return new PreparedClassify.Result(matchedLabels.iterator().next(), 1.0, false);
+            return new Result(matchedLabels.iterator().next(), 1.0, false);
         }
-        return new PreparedClassify.Result("", 0.0, true);
+        return new Result("", 0.0, true);
     }
 }

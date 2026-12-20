@@ -21,7 +21,7 @@ public class SimilarityGraphCluster extends Operation<Cluster.Input, Cluster.Res
 
     @Override
     public Cluster.Result execute(Cluster.Input input, Consumer<Cluster.Result> output) {
-        ExactGroup.validateInput(input);
+        ClusterGroups.validateInlineInput(input);
         List<String> items = input.items();
         int n = items.size();
         if (n == 0) {
@@ -89,7 +89,7 @@ public class SimilarityGraphCluster extends Operation<Cluster.Input, Cluster.Res
             }
         }
 
-        return ExactGroup.finalizeGroups(components);
+        return ClusterGroups.finalizeGroups(components);
     }
 
     private static double maxInterComponentSimilarity(

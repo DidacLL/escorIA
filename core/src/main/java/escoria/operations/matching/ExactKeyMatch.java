@@ -3,49 +3,73 @@ package escoria.operations.matching;
 import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.families.PairAssignment;
+import escoria.families.PairAssignment.PairWeight;
 import escoria.toolkit.TextProcessing;
 
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
- * Matches eligible candidate pairs one-to-one where the normalized left and right keys are equal,
- * selecting the highest eligible weight per item with input-order tie-breaking.
+ * Standalone one-to-one matching by normalized key equality between two collections.
+ *
+ * <p>Kept standalone rather than inside {@link PairAssignment} because it interprets item names
+ * (requiring normalized key equality), whereas {@link PairAssignment} is strictly semantically
+ * independent of item names and operates only on supplied edge weights.
  */
-public class ExactKeyMatch extends Operation<PairAssignment.Input, PairAssignment.Result>
-        implements PairAssignment {
+public class ExactKeyMatch extends Operation<ExactKeyMatch.Input, PairAssignment.Result> {
+
+    public record Input(List<String> leftItems, List<String> rightItems) {}
 
     public ExactKeyMatch(Core core) {
         super(core);
     }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    public PairAssignment.Result execute(Input input, Consumer<PairAssignment.Result> output) {
         Objects.requireNonNull(input, "input");
-        var candidates = CandidatePairs.from(input);
-        var exactPairs = new ArrayList<PairWeight>();
-        for (var pair : candidates.eligible()) {
-            if (normalizeKey(pair.left()).equals(normalizeKey(pair.right()))) {
-                exactPairs.add(pair);
+        var left = new LinkedHashSet<>(input.leftItems() == null ? List.<String>of() : input.leftItems());
+        var right = new LinkedHashSet<>(input.rightItems() == null ? List.<String>of() : input.rightItems());
+
+        // Index right items by normalized key, preserving first-seen encounter order for tie-breaking.
+        var rightByKey = new HashMap<String, List<String>>();
+        for (String rightItem : right) {
+            if (rightItem != null) {
+                rightByKey.computeIfAbsent(normalizeKey(rightItem), ignored -> new ArrayList<>()).add(rightItem);
             }
         }
-        // Stable sort preserves input order as tie-breaker for equal eligible weights.
-        exactPairs.sort(Comparator.comparingDouble(PairWeight::weight).reversed());
 
         var usedLeft = new HashSet<String>();
         var usedRight = new HashSet<String>();
         var matches = new ArrayList<PairWeight>();
-        for (var pair : exactPairs) {
-            if (!usedLeft.contains(pair.left()) && !usedRight.contains(pair.right())) {
-                matches.add(pair);
-                usedLeft.add(pair.left());
-                usedRight.add(pair.right());
+        for (String leftItem : left) {
+            if (leftItem == null) {
+                continue;
+            }
+            List<String> candidates = rightByKey.get(normalizeKey(leftItem));
+            if (candidates == null) {
+                continue;
+            }
+            for (String rightItem : candidates) {
+                if (!usedRight.contains(rightItem)) {
+                    matches.add(new PairWeight(leftItem, rightItem, 1.0));
+                    usedLeft.add(leftItem);
+                    usedRight.add(rightItem);
+                    break;
+                }
             }
         }
-        return candidates.result(matches);
+
+        return new PairAssignment.Result(
+                matches.size(),
+                List.copyOf(matches),
+                left.stream().filter(item -> !usedLeft.contains(item)).toList(),
+                right.stream().filter(item -> !usedRight.contains(item)).toList()
+        );
     }
 
     private static String normalizeKey(String value) {

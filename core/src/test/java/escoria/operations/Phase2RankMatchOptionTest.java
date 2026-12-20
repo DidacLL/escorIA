@@ -322,7 +322,6 @@ class Phase2RankMatchOptionTest {
 
     static Stream<Class<? extends Operation<PairAssignment.Input, PairAssignment.Result>>> pairAssignmentImpls() {
         return Stream.of(
-                ExactKeyMatch.class,
                 GreedyWeightedMatch.class,
                 WeightedMatch.class,
                 PairAssignment.fastest(),
@@ -335,37 +334,36 @@ class Phase2RankMatchOptionTest {
     @MethodSource("pairAssignmentImpls")
     void pairAssignmentImplementationsShareStrictLspContract(
             Class<? extends Operation<PairAssignment.Input, PairAssignment.Result>> impl) {
-        var left = List.of("Alpha", "Beta", "Gamma");
-        var right = List.of("alpha", "beta ", "Delta");
+        // Semantically independent opaque IDs (left and right share no names).
+        var left = List.of("task-1", "task-2", "task-3");
+        var right = List.of("worker-A", "worker-B", "worker-C");
         var weights = List.of(
-                new PairAssignment.PairWeight("Alpha", "alpha", 0.9),
-                new PairAssignment.PairWeight("Alpha", "beta ", 0.2),
-                new PairAssignment.PairWeight("Beta", "beta ", 0.8),
-                new PairAssignment.PairWeight("Gamma", "Delta", 0.7)
+                new PairAssignment.PairWeight("task-1", "worker-A", 0.9),
+                new PairAssignment.PairWeight("task-1", "worker-B", 0.2),
+                new PairAssignment.PairWeight("task-2", "worker-B", 0.8),
+                new PairAssignment.PairWeight("task-3", "worker-C", 0.7)
         );
         var input = new PairAssignment.Input(left, right, weights);
         PairAssignment.Result result = core.run(impl, input).await();
 
         assertValidAssignment(left, right, weights, result);
-        // Normalized matching keys "Alpha" <-> "alpha" and "Beta" <-> "beta " are eligible for all 3 strategies.
-        assertTrue(result.matches().stream().anyMatch(m -> m.left().equals("Alpha") && m.right().equals("alpha")));
-        assertTrue(result.matches().stream().anyMatch(m -> m.left().equals("Beta") && m.right().equals("beta ")));
+        assertEquals(3, result.matches().size());
+        assertTrue(result.matches().stream().anyMatch(m -> m.left().equals("task-1") && m.right().equals("worker-A")));
+        assertTrue(result.matches().stream().anyMatch(m -> m.left().equals("task-2") && m.right().equals("worker-B")));
+        assertTrue(result.matches().stream().anyMatch(m -> m.left().equals("task-3") && m.right().equals("worker-C")));
     }
 
     @Test
-    void exactKeyMatchRespectsSuppliedWeightsWithoutInventingPairs() {
-        var left = List.of("Same", "Other");
-        var right = List.of("same", "other");
-        // No weight supplied for ("Same", "same"), only ("Other", "other") has a weight.
-        var weights = List.of(new PairAssignment.PairWeight("Other", "other", 0.42));
+    void exactKeyMatchPairsNormalizedEqualKeysStandalone() {
+        var left = List.of("Same", "Other", "UnmatchedL");
+        var right = List.of("same ", "other", "UnmatchedR");
         PairAssignment.Result res = core.run(ExactKeyMatch.class,
-                new PairAssignment.Input(left, right, weights)).await();
+                new ExactKeyMatch.Input(left, right)).await();
 
-        assertEquals(1, res.matches().size());
-        assertEquals(new PairAssignment.PairWeight("Other", "other", 0.42), res.matches().get(0));
-        assertEquals(0.42, res.totalWeight(), 1e-12);
-        assertEquals(List.of("Same"), res.unmatchedLeft());
-        assertEquals(List.of("same"), res.unmatchedRight());
+        assertEquals(2, res.matches().size());
+        assertEquals(2.0, res.totalWeight(), 1e-12);
+        assertEquals(List.of("UnmatchedL"), res.unmatchedLeft());
+        assertEquals(List.of("UnmatchedR"), res.unmatchedRight());
     }
 
     @Test

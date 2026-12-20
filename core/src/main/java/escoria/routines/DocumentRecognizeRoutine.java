@@ -2,19 +2,34 @@ package escoria.routines;
 
 import escoria.core.Core;
 import escoria.core.Routine;
-import escoria.families.DocumentRecognize;
 import escoria.operations.document.DocumentTextExtract;
 import escoria.operations.ocr.OcrRecognize;
+import escoria.operations.ocr.OcrRecognize.TextBox;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 
-/** Recognizes native document text and falls back to OCR on textless PDF pages. */
-public class DocumentRecognizeRoutine extends Routine<DocumentRecognize.Input, DocumentRecognize.Result>
-        implements DocumentRecognize {
-    public DocumentRecognizeRoutine(Core core) { super(core); }
+/**
+ * Standalone composed Routine that extracts native document text and selectively runs OCR
+ * only on PDF pages lacking a native text layer.
+ *
+ * <p>Kept standalone rather than wrapped in a single-implementation family until multiple
+ * interchangeable document-recognition strategies exist.
+ */
+public class DocumentRecognizeRoutine
+        extends Routine<DocumentRecognizeRoutine.Input, DocumentRecognizeRoutine.Result> {
+
+    public record Input(String filePath, String language) {}
+
+    public record RecognizedPage(int page, String text, boolean hasNativeText, List<TextBox> boxes) {}
+
+    public record Result(List<RecognizedPage> pages) {}
+
+    public DocumentRecognizeRoutine(Core core) {
+        super(core);
+    }
 
     @Override
     public Result execute(Input input, Consumer<Result> output) {
@@ -29,6 +44,7 @@ public class DocumentRecognizeRoutine extends Routine<DocumentRecognize.Input, D
             if (page.hasNativeText() || !pdf) {
                 pages.add(new RecognizedPage(page.page(), page.text(), page.hasNativeText(), List.of()));
             } else {
+                // Only invoke Tesseract on scanned/image-only PDF pages to avoid redundant OCR work.
                 OcrRecognize.Result recognized = core.run(OcrRecognize.class,
                         new OcrRecognize.Input(input.filePath(), input.language(), page.page())).await();
                 pages.add(new RecognizedPage(page.page(), recognized.text(), false, recognized.boxes()));

@@ -5,7 +5,6 @@ import escoria.core.CoreEndpoints;
 import escoria.core.Operation;
 import escoria.families.Classify;
 import escoria.families.Cluster;
-import escoria.families.DocumentRecognize;
 import escoria.families.EvidenceEvaluate;
 import escoria.families.Extract;
 import escoria.families.OptionResolve;
@@ -14,7 +13,6 @@ import escoria.families.PreparedClassify;
 import escoria.families.PreparedRank;
 import escoria.families.Rank;
 import escoria.families.TextSimilarity;
-import escoria.families.VectorCluster;
 import escoria.operations.classification.CentroidClassify;
 import escoria.operations.classification.FittedNaiveBayesClassify;
 import escoria.operations.classification.InlineNaiveBayesClassify;
@@ -502,10 +500,10 @@ class Phase3ExtractEvaluateDiscoveryTest {
         var ops = core.getOperations();
 
         for (Class<?> family : List.of(
-                TextSimilarity.class, DocumentRecognize.class,
+                TextSimilarity.class,
                 Rank.class, PreparedRank.class, OptionResolve.class,
                 Classify.class, PreparedClassify.class,
-                Cluster.class, VectorCluster.class, PairAssignment.class,
+                Cluster.class, PairAssignment.class,
                 Extract.class, EvidenceEvaluate.class)) {
             assertTrue(families.containsKey(family.getName()), "Missing family: " + family.getName());
         }
@@ -563,7 +561,7 @@ class Phase3ExtractEvaluateDiscoveryTest {
         Response famResp = endpoints.handle(new Request("getFamilies", null));
         assertNull(famResp.error());
         FamilyDTO[] discoveredFamilies = JSON.treeToValue(famResp.result(), FamilyDTO[].class);
-        assertTrue(discoveredFamilies.length >= 12);
+        assertTrue(discoveredFamilies.length >= 10);
 
         // Live CoreClient loopback TCP round-trip for float[], TypedValue/PredicateSpec, Extract, EvidenceEvaluate
         var client = new CoreClient();
@@ -727,8 +725,8 @@ class Phase3ExtractEvaluateDiscoveryTest {
         assertEquals("engineering", centOut.label());
 
         // Consumer 3: VectorKMeansCluster
-        VectorCluster.Result clusterOut = core.run(VectorKMeansCluster.class,
-                new VectorCluster.Input(vecCol, 2)).await();
+        Cluster.Result clusterOut = core.run(VectorKMeansCluster.class,
+                new VectorKMeansCluster.Input(vecCol, 2)).await();
         assertEquals(2, clusterOut.groups().size());
 
         // Consumer 4: VectorSimilarityAssignmentRoutine

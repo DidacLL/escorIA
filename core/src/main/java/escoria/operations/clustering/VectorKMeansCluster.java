@@ -3,7 +3,6 @@ package escoria.operations.clustering;
 import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.families.Cluster;
-import escoria.families.VectorCluster;
 import escoria.operations.ranking.OnnxVectorPrepare;
 import escoria.operations.similarity.VectorSimilarity;
 import escoria.toolkit.ComputationalStateStore;
@@ -16,9 +15,16 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 
-/** Deterministic-seed cosine k-means clustering over retained OnnxVectorPrepare vectors. */
-public class VectorKMeansCluster extends Operation<VectorCluster.Input, VectorCluster.Result>
-        implements VectorCluster {
+/**
+ * Standalone deterministic-seed cosine k-means clustering over retained {@link OnnxVectorPrepare}
+ * vectors, reusing stored embeddings without re-encoding.
+ *
+ * <p>Kept standalone rather than wrapped in a single-implementation family; reuses
+ * {@link Cluster.Result} directly for canonical group output.
+ */
+public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cluster.Result> {
+
+    public record Input(String vectorCollectionName, int k) {}
 
     private static final int MAX_ITERATIONS = 100;
 
@@ -27,7 +33,7 @@ public class VectorKMeansCluster extends Operation<VectorCluster.Input, VectorCl
     }
 
     @Override
-    public VectorCluster.Result execute(VectorCluster.Input input, Consumer<VectorCluster.Result> output) {
+    public Cluster.Result execute(Input input, Consumer<Cluster.Result> output) {
         if (input == null) {
             throw new IllegalArgumentException("Vector cluster input is required.");
         }
@@ -135,8 +141,7 @@ public class VectorKMeansCluster extends Operation<VectorCluster.Input, VectorCl
                 nonEmpty.add(cluster);
             }
         }
-        Cluster.Result ordered = ExactGroup.finalizeGroups(nonEmpty);
-        return new VectorCluster.Result(ordered.groups());
+        return ClusterGroups.finalizeGroups(nonEmpty);
     }
 
     private static float[][] initializeCentroidsFarthestFirst(

@@ -5,7 +5,6 @@ import escoria.core.Operation;
 import escoria.families.Classify;
 import escoria.families.Cluster;
 import escoria.families.PreparedClassify;
-import escoria.families.VectorCluster;
 import escoria.operations.classification.CentroidClassify;
 import escoria.operations.classification.FittedNaiveBayesClassify;
 import escoria.operations.classification.InlineNaiveBayesClassify;
@@ -162,26 +161,29 @@ class Phase2ClassifyClusterTest {
                 new RuleClassify.Rule("engineering", "\\bERR-[0-9]{3}\\b", true)
         ));
 
-        PreparedClassify.Result litMatch = core.run(RuleClassify.class,
-                new PreparedClassify.Input("Unpaid INVOICE due today", modelName)).await();
+        RuleClassify.Result litMatch = core.run(RuleClassify.class,
+                new RuleClassify.Input("Unpaid INVOICE due today", modelName)).await();
         assertFalse(litMatch.abstained());
         assertEquals("finance", litMatch.label());
         assertEquals(1.0, litMatch.score(), 1e-9);
 
-        PreparedClassify.Result regexMatch = core.run(RuleClassify.class,
-                new PreparedClassify.Input("Failure code ERR-404 observed", modelName)).await();
+        RuleClassify.Result regexMatch = core.run(RuleClassify.class,
+                new RuleClassify.Input("Failure code ERR-404 observed", modelName)).await();
         assertFalse(regexMatch.abstained());
         assertEquals("engineering", regexMatch.label());
         assertEquals(1.0, regexMatch.score(), 1e-9);
 
         // Multi-label match abstains rather than guessing.
-        assertPreparedAbstained(core.run(RuleClassify.class,
-                new PreparedClassify.Input("invoice failed with ERR-500", modelName)).await());
+        RuleClassify.Result conflict = core.run(RuleClassify.class,
+                new RuleClassify.Input("invoice failed with ERR-500", modelName)).await();
+        assertTrue(conflict.abstained());
+        assertEquals("", conflict.label());
+        assertEquals(0.0, conflict.score(), 1e-12);
         // No match or blank text abstains.
-        assertPreparedAbstained(core.run(RuleClassify.class,
-                new PreparedClassify.Input("unrelated note", modelName)).await());
-        assertPreparedAbstained(core.run(RuleClassify.class,
-                new PreparedClassify.Input(" ", modelName)).await());
+        assertTrue(core.run(RuleClassify.class,
+                new RuleClassify.Input("unrelated note", modelName)).<RuleClassify.Result>await().abstained());
+        assertTrue(core.run(RuleClassify.class,
+                new RuleClassify.Input(" ", modelName)).<RuleClassify.Result>await().abstained());
 
         assertThrows(IllegalArgumentException.class, () ->
                 RuleClassify.saveRules(modelName, List.of(new RuleClassify.Rule("x", "[unclosed", true))));
@@ -263,7 +265,7 @@ class Phase2ClassifyClusterTest {
 
     @Test
     void preparedClassifySelectorsAndSubstitutability() {
-        assertEquals(RuleClassify.class, PreparedClassify.fastest());
+        assertEquals(FittedNaiveBayesClassify.class, PreparedClassify.fastest());
         assertEquals(FittedNaiveBayesClassify.class, PreparedClassify.adaptive());
         if (!OnnxTextEncoder.isConfigured()) {
             assertEquals(FittedNaiveBayesClassify.class, PreparedClassify.best());
@@ -271,24 +273,21 @@ class Phase2ClassifyClusterTest {
             assertEquals(CentroidClassify.class, PreparedClassify.best());
         }
 
-        // Prepare same modelName under both rules and naive-bayes so shared Input is substitutable.
-        String sharedName = uniqueName("shared-prep-cls", RuleClassify.KIND);
-        track(sharedName, NaiveBayesFit.KIND);
-        RuleClassify.saveRules(sharedName, List.of(
-                new RuleClassify.Rule("finance", "invoice", false),
-                new RuleClassify.Rule("engineering", "kernel", false)
-        ));
-        core.run(NaiveBayesFit.class, new NaiveBayesFit.Input(sharedName, List.of(
+        String nbName = uniqueName("shared-prep-cls", NaiveBayesFit.KIND);
+        core.run(NaiveBayesFit.class, new NaiveBayesFit.Input(nbName, List.of(
                 new NaiveBayesFit.LabeledText("invoice payment", "finance"),
                 new NaiveBayesFit.LabeledText("kernel thread", "engineering")
         ))).await();
 
-        for (var impl : List.of(RuleClassify.class, FittedNaiveBayesClassify.class,
-                PreparedClassify.fastest(), PreparedClassify.adaptive())) {
-            PreparedClassify.Result r1 = core.run(impl, new PreparedClassify.Input("invoice", sharedName)).await();
+        assertEquals(FittedNaiveBayesClassify.class, PreparedClassify.forModel(nbName));
+        assertThrows(IllegalArgumentException.class, () -> PreparedClassify.forModel("no-such-model-" + nbName));
+
+        for (var impl : List.of(FittedNaiveBayesClassify.class,
+                PreparedClassify.fastest(), PreparedClassify.adaptive(), PreparedClassify.forModel(nbName))) {
+            PreparedClassify.Result r1 = core.run(impl, new PreparedClassify.Input("invoice", nbName)).await();
             assertFalse(r1.abstained());
             assertEquals("finance", r1.label());
-            assertPreparedAbstained(core.run(impl, new PreparedClassify.Input(" ", sharedName)).await());
+            assertPreparedAbstained(core.run(impl, new PreparedClassify.Input(" ", nbName)).await());
         }
 
         if (!OnnxTextEncoder.isConfigured()) {
@@ -303,6 +302,7 @@ class Phase2ClassifyClusterTest {
                 throw new RuntimeException(e);
             }
             core.run(VectorCentroidFit.class, new VectorCentroidFit.Input(centName, vecName, List.of("L"))).await();
+            assertEquals(CentroidClassify.class, PreparedClassify.forModel(centName));
             assertThrows(IllegalStateException.class, () ->
                     core.run(CentroidClassify.class, new PreparedClassify.Input("a", centName)).await());
         }
@@ -378,10 +378,6 @@ class Phase2ClassifyClusterTest {
 
     @Test
     void vectorKMeansClusterRunsDeterministicallyOfflineOverPreparedVectors() throws IOException {
-        assertEquals(VectorKMeansCluster.class, VectorCluster.fastest());
-        assertEquals(VectorKMeansCluster.class, VectorCluster.best());
-        assertEquals(VectorKMeansCluster.class, VectorCluster.adaptive());
-
         String colPassage = uniqueName("kmeans-p", OnnxVectorPrepare.KIND);
         String colQuery = uniqueName("kmeans-q", OnnxVectorPrepare.KIND);
         var store = new ComputationalStateStore();
@@ -400,10 +396,10 @@ class Phase2ClassifyClusterTest {
                 new ComputationalStateStore.Metadata(OnnxVectorPrepare.FORMAT, "m1", 3),
                 new OnnxVectorPrepare.Vectors(items, OnnxVectorPrepare.Role.QUERY, vectors));
 
-        VectorCluster.Result res1 = core.run(VectorKMeansCluster.class,
-                new VectorCluster.Input(colPassage, 2)).await();
-        VectorCluster.Result res2 = core.run(VectorKMeansCluster.class,
-                new VectorCluster.Input(colPassage, 2)).await();
+        Cluster.Result res1 = core.run(VectorKMeansCluster.class,
+                new VectorKMeansCluster.Input(colPassage, 2)).await();
+        Cluster.Result res2 = core.run(VectorKMeansCluster.class,
+                new VectorKMeansCluster.Input(colPassage, 2)).await();
         assertClusterInvariants(4, res1.groups());
         assertEquals(2, res1.groups().size());
         assertEquals(List.of(0, 1), res1.groups().get(0).itemIndices());
@@ -411,15 +407,15 @@ class Phase2ClassifyClusterTest {
         assertEquals(res1, res2);
 
         // QUERY role also accepted without re-encoding.
-        VectorCluster.Result queryRes = core.run(VectorCluster.best(),
-                new VectorCluster.Input(colQuery, 2)).await();
+        Cluster.Result queryRes = core.run(VectorKMeansCluster.class,
+                new VectorKMeansCluster.Input(colQuery, 2)).await();
         assertEquals(res1, queryRes);
 
         // k validation: k < 1 or k > itemCount rejected.
         assertThrows(IllegalArgumentException.class, () ->
-                core.run(VectorKMeansCluster.class, new VectorCluster.Input(colPassage, 0)).await());
+                core.run(VectorKMeansCluster.class, new VectorKMeansCluster.Input(colPassage, 0)).await());
         assertThrows(IllegalArgumentException.class, () ->
-                core.run(VectorKMeansCluster.class, new VectorCluster.Input(colPassage, 5)).await());
+                core.run(VectorKMeansCluster.class, new VectorKMeansCluster.Input(colPassage, 5)).await());
     }
 
     private static void assertAbstained(Classify.Result result) {

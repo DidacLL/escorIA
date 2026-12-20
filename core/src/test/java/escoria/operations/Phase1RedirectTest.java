@@ -2,7 +2,6 @@ package escoria.operations;
 
 import escoria.core.Core;
 import escoria.core.Operation;
-import escoria.families.DocumentRecognize;
 import escoria.families.TextSimilarity;
 import escoria.operations.classification.NaiveBayesFit;
 import escoria.operations.classification.VectorCentroidFit;
@@ -634,8 +633,8 @@ class Phase1RedirectTest {
         assertTrue(extracted.pages().get(1).text().contains("Second native page beta"));
 
         // Must succeed even when Tesseract tessdata is unconfigured, proving OCR was not invoked.
-        DocumentRecognize.Result recognized = core.run(DocumentRecognizeRoutine.class,
-                new DocumentRecognize.Input(pdf.toString(), "eng")).await();
+        DocumentRecognizeRoutine.Result recognized = core.run(DocumentRecognizeRoutine.class,
+                new DocumentRecognizeRoutine.Input(pdf.toString(), "eng")).await();
         assertEquals(2, recognized.pages().size());
         for (var page : recognized.pages()) {
             assertTrue(page.hasNativeText());
@@ -699,8 +698,8 @@ class Phase1RedirectTest {
             doc.save(mixedPdf.toFile());
         }
 
-        DocumentRecognize.Result mixed = core.run(DocumentRecognizeRoutine.class,
-                new DocumentRecognize.Input(mixedPdf.toString(), "eng")).await();
+        DocumentRecognizeRoutine.Result mixed = core.run(DocumentRecognizeRoutine.class,
+                new DocumentRecognizeRoutine.Input(mixedPdf.toString(), "eng")).await();
         assertEquals(2, mixed.pages().size());
         assertTrue(mixed.pages().get(0).hasNativeText());
         assertTrue(mixed.pages().get(0).boxes().isEmpty());

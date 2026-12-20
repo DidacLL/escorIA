@@ -8,7 +8,6 @@ import escoria.toolkit.TextProcessing;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -16,9 +15,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Deterministic structured extraction over text using explicit {@code patternHint} regexes,
- * labeled {@code fieldName: value} / {@code fieldName = value} pairs, ISO-8601 dates/timestamps,
- * and numeric quantities with optional units.
+ * Deterministic, language-agnostic structured extraction over text.
+ *
+ * <p>Applies three explicit structural stages in priority order (never English-question parsing
+ * or hardcoded language keyword dictionaries):
+ * <ol>
+ *   <li>Explicit {@code patternHint} regular expression (capturing group 1, or full match).</li>
+ *   <li>Labeled {@code fieldName: value} / {@code fieldName = value} extraction (camelCase and
+ *       separator tolerant).</li>
+ *   <li>Structural typed fallback: ISO-8601 dates/timestamps and numeric quantities (with compact,
+ *       unambiguous unit suffixes), ranked by local token overlap with {@code fieldName} and
+ *       {@code description}.</li>
+ * </ol>
  */
 public class PatternExtract extends Operation<Extract.Input, Extract.Result> implements Extract {
 
@@ -27,37 +35,23 @@ public class PatternExtract extends Operation<Extract.Input, Extract.Result> imp
             + "(?:[T ](?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|[+-](?:[01]\\d|2[0-3]):?[0-5]\\d)?)?\\b"
     );
 
+    /**
+     * Matches numeric literals plus an optional unit suffix:
+     * <ul>
+     *   <li>Group 2: unambiguous symbol units ({@code %}, {@code °C}, {@code °F}) or directly
+     *       attached alphanumeric suffixes ({@code 25ms}, {@code 10kg}).</li>
+     *   <li>Group 3: space-separated alphanumeric token attached only when explicitly referenced
+     *       in the caller's target tokens (language-agnostic, no hardcoded stopword list).</li>
+     * </ul>
+     */
     private static final Pattern NUMERIC_WITH_UNIT = Pattern.compile(
         "(?<![\\p{L}\\p{N}._-])"
             + "([+-]?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)"
-            + "(?:[ \\t]*(%|°[CF]?|[A-Za-zµμ]+(?:/[A-Za-z]+)?))?"
+            + "(?:[ \\t]*(%|°[CF]?)|([A-Za-zµμ]+(?:/[A-Za-z]+)?)|[ \\t]+([A-Za-zµμ]+(?:/[A-Za-z]+)?))?"
             + "(?![\\p{L}\\p{N}_])"
     );
 
     private static final Pattern CAMEL_OR_SEPARATOR = Pattern.compile("(?<=[a-z0-9])(?=[A-Z])|[_\\-\\s]+");
-
-    private static final Set<String> NON_UNIT_WORDS = Set.of(
-        "a", "an", "and", "are", "as", "at", "be", "before", "after", "between", "but", "by",
-        "for", "from", "had", "has", "have", "if", "in", "into", "is", "it", "nor", "not", "of",
-        "on", "onto", "or", "over", "per", "since", "so", "than", "that", "the", "this", "to",
-        "under", "until", "was", "were", "when", "where", "which", "with", "yet",
-        "al", "de", "del", "el", "en", "i", "la", "o", "y"
-    );
-
-    private static final Set<String> TEMPORAL_HINT_TOKENS = Set.of(
-        "date", "time", "timestamp", "deadline", "day", "month", "year", "when",
-        "created", "updated", "expires", "expiry", "issued", "born", "birth",
-        "start", "started", "end", "ended", "data", "fecha"
-    );
-
-    private static final Set<String> NUMERIC_HINT_TOKENS = Set.of(
-        "amount", "price", "cost", "total", "sum", "count", "number", "num", "qty", "quantity",
-        "weight", "mass", "height", "width", "length", "depth", "distance", "speed", "velocity",
-        "temp", "temperature", "age", "score", "rate", "percent", "percentage", "ratio", "size",
-        "duration", "limit", "threshold", "max", "min", "balance", "budget", "fee", "tax",
-        "salary", "revenue", "volume", "area", "pressure", "voltage", "power", "energy",
-        "capacity", "units", "kg", "g", "mg", "km", "m", "cm", "mm", "ms", "usd", "eur", "gbp"
-    );
 
     public PatternExtract(Core core) {
         super(core);
@@ -123,9 +117,10 @@ public class PatternExtract extends Operation<Extract.Input, Extract.Result> imp
         if (fieldPattern.isEmpty()) {
             return notFound();
         }
+        // Stop at another labeled field delimiter (;/|), sentence-ending period, line break, or end of text.
         Pattern labeled = Pattern.compile(
             "(?<![\\p{L}\\p{N}_])" + fieldPattern
-                + "[ \\t]*[:=][ \\t]*(.+?)(?=\\s*(?:[;|]\\s*[\\p{L}\\p{N}_\\- ]{1,40}\\s*[:=]|\\r?\\n|$))",
+                + "[ \\t]*[:=][ \\t]*(.+?)(?=\\s*(?:[;|]\\s*[\\p{L}\\p{N}_\\- ]{1,40}\\s*[:=]|\\.(?:\\s|$)|\\r?\\n|$))",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
         );
         Matcher matcher = labeled.matcher(sourceText);
@@ -149,10 +144,11 @@ public class PatternExtract extends Operation<Extract.Input, Extract.Result> imp
         if (quoted.isEmpty()) {
             return "";
         }
-        return String.join("[\\s_\\-]+", quoted);
+        // Allow zero or more separators so camelCase ("maxLoad") matches both "maxLoad:" and "max load:".
+        return String.join("[\\s_\\-]*", quoted);
     }
 
-    private record Candidate(int start, int end, String value, boolean temporal) {}
+    private record Candidate(int start, int end) {}
 
     private static Result matchTypedFallback(String sourceText, ExtractionTarget target) {
         var temporalCandidates = new ArrayList<Candidate>();
@@ -160,29 +156,8 @@ public class PatternExtract extends Operation<Extract.Input, Extract.Result> imp
         while (temporalMatcher.find()) {
             int s = temporalMatcher.start();
             int e = temporalMatcher.end();
-            String val = sourceText.substring(s, e);
-            if (!val.isBlank()) {
-                temporalCandidates.add(new Candidate(s, e, val, true));
-            }
-        }
-
-        var numericCandidates = new ArrayList<Candidate>();
-        Matcher numericMatcher = NUMERIC_WITH_UNIT.matcher(sourceText);
-        while (numericMatcher.find()) {
-            int numStart = numericMatcher.start(1);
-            int numEnd = numericMatcher.end(1);
-            if (overlapsAny(numStart, numEnd, temporalCandidates)) {
-                continue;
-            }
-            int spanEnd = numEnd;
-            String unit = numericMatcher.group(2);
-            if (unit != null && !unit.isBlank()
-                && !NON_UNIT_WORDS.contains(unit.toLowerCase(Locale.ROOT))) {
-                spanEnd = numericMatcher.end(2);
-            }
-            String val = sourceText.substring(numStart, spanEnd);
-            if (!val.isBlank()) {
-                numericCandidates.add(new Candidate(numStart, spanEnd, val, false));
+            if (!sourceText.substring(s, e).isBlank()) {
+                temporalCandidates.add(new Candidate(s, e));
             }
         }
 
@@ -194,27 +169,40 @@ public class PatternExtract extends Operation<Extract.Input, Extract.Result> imp
             hintTokens.addAll(TextProcessing.tokenize(target.description()));
         }
 
-        boolean wantsTemporal = containsAny(hintTokens, TEMPORAL_HINT_TOKENS);
-        boolean wantsNumeric = containsAny(hintTokens, NUMERIC_HINT_TOKENS);
+        var numericCandidates = new ArrayList<Candidate>();
+        Matcher numericMatcher = NUMERIC_WITH_UNIT.matcher(sourceText);
+        while (numericMatcher.find()) {
+            int numStart = numericMatcher.start(1);
+            int numEnd = numericMatcher.end(1);
+            if (overlapsAny(numStart, numEnd, temporalCandidates)) {
+                continue;
+            }
+            int spanEnd = numEnd;
+            if (numericMatcher.start(2) >= 0) {
+                spanEnd = numericMatcher.end(2);
+            } else if (numericMatcher.start(3) >= 0) {
+                spanEnd = numericMatcher.end(3);
+            } else if (numericMatcher.start(4) >= 0
+                && hintTokens.contains(TextProcessing.normalize(numericMatcher.group(4)))) {
+                spanEnd = numericMatcher.end(4);
+            }
+            if (!sourceText.substring(numStart, spanEnd).isBlank()) {
+                numericCandidates.add(new Candidate(numStart, spanEnd));
+            }
+        }
 
-        List<Candidate> pool;
-        if (wantsTemporal && !wantsNumeric && !temporalCandidates.isEmpty()) {
-            pool = temporalCandidates;
-        } else if (wantsNumeric && !wantsTemporal && !numericCandidates.isEmpty()) {
-            pool = numericCandidates;
-        } else if (!temporalCandidates.isEmpty() || !numericCandidates.isEmpty()) {
-            pool = new ArrayList<>(temporalCandidates.size() + numericCandidates.size());
-            pool.addAll(temporalCandidates);
-            pool.addAll(numericCandidates);
-        } else {
+        var pool = new ArrayList<Candidate>(temporalCandidates.size() + numericCandidates.size());
+        pool.addAll(temporalCandidates);
+        pool.addAll(numericCandidates);
+        if (pool.isEmpty()) {
             return notFound();
         }
 
         Candidate best = pool.getFirst();
-        double bestScore = scoreCandidate(sourceText, best, hintTokens, wantsTemporal, wantsNumeric);
+        double bestScore = scoreCandidate(sourceText, best, hintTokens);
         for (int i = 1; i < pool.size(); i++) {
             Candidate next = pool.get(i);
-            double nextScore = scoreCandidate(sourceText, next, hintTokens, wantsTemporal, wantsNumeric);
+            double nextScore = scoreCandidate(sourceText, next, hintTokens);
             if (nextScore > bestScore) {
                 best = next;
                 bestScore = nextScore;
@@ -223,18 +211,10 @@ public class PatternExtract extends Operation<Extract.Input, Extract.Result> imp
         return verified(sourceText, best.start(), best.end(), bestScore);
     }
 
-    private static double scoreCandidate(
-        String sourceText,
-        Candidate candidate,
-        Set<String> hintTokens,
-        boolean wantsTemporal,
-        boolean wantsNumeric
-    ) {
+    private static double scoreCandidate(String sourceText, Candidate candidate, Set<String> hintTokens) {
         double score = 0.65;
-        if ((candidate.temporal() && wantsTemporal) || (!candidate.temporal() && wantsNumeric)) {
-            score += 0.1;
-        }
         if (!hintTokens.isEmpty()) {
+            // Rank structural candidates purely by local token overlap near the span (language-agnostic).
             int windowStart = Math.max(0, candidate.start() - 80);
             int windowEnd = Math.min(sourceText.length(), candidate.end() + 40);
             var localTokens = new HashSet<>(TextProcessing.tokenize(sourceText.substring(windowStart, windowEnd)));
@@ -244,7 +224,7 @@ public class PatternExtract extends Operation<Extract.Input, Extract.Result> imp
                     overlap++;
                 }
             }
-            score += Math.min(0.15, 0.05 * overlap);
+            score += Math.min(0.25, 0.05 * overlap);
         }
         return score;
     }
@@ -252,15 +232,6 @@ public class PatternExtract extends Operation<Extract.Input, Extract.Result> imp
     private static boolean overlapsAny(int start, int end, List<Candidate> spans) {
         for (Candidate span : spans) {
             if (start < span.end() && end > span.start()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean containsAny(Set<String> tokens, Set<String> target) {
-        for (String token : tokens) {
-            if (target.contains(token)) {
                 return true;
             }
         }
