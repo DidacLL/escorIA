@@ -110,6 +110,10 @@ Upgraded the existing standalone Operation to return text, language and word-lev
 
 Reconciled the existing standalone Vosk Operation with the specified Input(filePath, modelPath), Result(transcript, words) and Word(word, startSeconds, endSeconds, confidence) record names. Preserved the existing cached model, configured default model path, Java Sound conversion to mono 16 kHz PCM, segment accumulation and final flush. Zero-length reads are not passed to Vosk. Timings are seconds from audio start and confidence is native Vosk output, not calibrated. Audio support remains limited to formats readable and convertible by Java Sound; no new codecs or dependencies. Renamed record components change serialized field names; consumers must use the accepted contract. Source inspection only; no Maven execution or new tests. Native recognition and timing verification remain pending.
 
+## Completed slice — Phase 1 DocumentRecognizeRoutine
+
+Added DocumentRecognize family and composed Routine. Native extraction runs once; only PDF pages with blank extracted text invoke OCR through Core.run. Native pages retain their text and empty boxes; OCR pages retain original page numbers and word boxes. DOCX remains one logical native text unit, including empty documents; embedded DOCX images are not rendered. Mixed native/image content on a page with native text is not OCRed. Extended OcrRecognize.Input with nullable one-based PDF page selection, retaining the two-argument constructor and all-page default; this adds an optional serialized input field. Each selected page opens the PDF separately; no temporary files or duplicate rendering code. Source inspection only; no Maven or new tests. Independent compilation and mixed PDF verification pending.
+
 ## Exact next pending slice
 
-Phase 1 — DocumentRecognizeRoutine: compose native document extraction and page-selective OCR.
+Phase 2 — Rank shared inline contract and LexicalRank.

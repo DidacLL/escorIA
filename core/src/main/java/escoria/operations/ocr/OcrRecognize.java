@@ -28,7 +28,9 @@ import java.util.function.Consumer;
  */
 public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Result> {
 
-    public record Input(String filePath, String language) {}
+    public record Input(String filePath, String language, Integer page) {
+        public Input(String filePath, String language) { this(filePath, language, null); }
+    }
 
     /** One-based page, pixel coordinates from the top left, native confidence (0–100). */
     public record TextBox(String text, int page, int x, int y, int width, int height, float confidence) {}
@@ -54,11 +56,16 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
             ? input.language().strip()
             : config.get("tesseract.language", "eng");
 
-        return recognize(file, tessdata, language);
+        return recognize(file, tessdata, language, input.page());
     }
 
     /** Uses trained data in the supplied directory to read the requested language from a file. */
     public static Result recognize(Path file, Path tessdata, String language) {
+        return recognize(file, tessdata, language, null);
+    }
+
+    /** A null page recognizes all pages; otherwise selects one one-based PDF page. */
+    private static Result recognize(Path file, Path tessdata, String language, Integer page) {
         var tesseract = new Tesseract();
         tesseract.setDatapath(tessdata.toString());
         tesseract.setLanguage(language);
@@ -68,12 +75,18 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
             if (file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
                 try (var document = Loader.loadPDF(file.toFile())) {
                     var renderer = new PDFRenderer(document);
-                    for (int i = 0; i < document.getNumberOfPages(); i++) {
-                        if (i > 0) text.append('\f');
+                    if (page != null && (page < 1 || page > document.getNumberOfPages())) {
+                        throw new IllegalArgumentException("PDF page out of range.");
+                    }
+                    int start = page == null ? 0 : page - 1;
+                    int end = page == null ? document.getNumberOfPages() : page;
+                    for (int i = start; i < end; i++) {
+                        if (i > start) text.append('\f');
                         recognizePage(tesseract, renderer.renderImageWithDPI(i, 300), i + 1, text, boxes);
                     }
                 }
             } else {
+                if (page != null) throw new IllegalArgumentException("Page selection requires PDF.");
                 try (var stream = ImageIO.createImageInputStream(file.toFile())) {
                     if (stream == null) throw new IOException("Cannot open image: " + file);
                     var readers = ImageIO.getImageReaders(stream);
