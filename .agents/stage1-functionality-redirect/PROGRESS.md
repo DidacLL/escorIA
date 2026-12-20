@@ -86,6 +86,10 @@ Added the composed Routine implementing TextSimilarity and exposed it through Te
 
 Source inspection against Routine, Family, ModelConfig, OnnxTextEncoder and VectorSimilarity completed. No Maven execution or new tests; independent inference and compilation verification pending.
 
+## Completed slice — Phase 1 DescriptiveStats
+
+Added standalone DescriptiveStats with the specified input and result records. Extracted the existing NumericBaselineFit computation into ordinary Java NumericStatistics so both use population standard deviation, type-7 interpolated quartiles and unscaled median absolute deviation. Variance is the square of population standard deviation (subject to double rounding). Empty, null or nonfinite observations and nonrepresentable statistics are rejected; variance overflow is rejected by DescriptiveStats only. The shared computation retains the baseline's finite-IQR requirement. Baseline persistence format and append behavior remain unchanged. No new dependencies or tests; source inspection only, compilation and numerical verification pending.
+
 ## Exact next pending slice
 
-Phase 1 — DescriptiveStats: implement the specified NumericAnalysis capability.
+Phase 1 — BaselineDeviation.
