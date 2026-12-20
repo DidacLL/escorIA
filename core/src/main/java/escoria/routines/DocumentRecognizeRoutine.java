@@ -18,6 +18,9 @@ public class DocumentRecognizeRoutine extends Routine<DocumentRecognize.Input, D
 
     @Override
     public Result execute(Input input, Consumer<Result> output) {
+        if (input == null || input.filePath() == null || input.filePath().isBlank()) {
+            throw new IllegalArgumentException("filePath is required.");
+        }
         DocumentTextExtract.Result extracted = core.run(DocumentTextExtract.class,
                 new DocumentTextExtract.Input(input.filePath())).await();
         boolean pdf = input.filePath().toLowerCase(Locale.ROOT).endsWith(".pdf");

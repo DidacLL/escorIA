@@ -6,10 +6,14 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /**
  * File-backed storage for named computational artifacts, not an Operation.
@@ -18,6 +22,7 @@ import java.util.Objects;
  */
 public final class ComputationalStateStore {
     private static final ObjectMapper JSON = JsonMapper.builder().build();
+    private static final ConcurrentHashMap<Path, ReentrantReadWriteLock> LOCKS = new ConcurrentHashMap<>();
     private final Path root;
 
     public ComputationalStateStore() {
@@ -63,8 +68,13 @@ public final class ComputationalStateStore {
             } catch (JacksonException failure) {
                 throw unwrapIoException("Cannot write computational state: " + kind + "/" + name, failure);
             }
-            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING);
+            var lock = lockFor(target).writeLock();
+            lock.lock();
+            try {
+                moveReplacing(temporary, target);
+            } finally {
+                lock.unlock();
+            }
         } finally {
             Files.deleteIfExists(temporary);
         }
@@ -87,17 +97,52 @@ public final class ComputationalStateStore {
     /** Reads metadata and payload together when the consumer derives compatibility from the source. */
     public <T> Artifact<T> read(String kind, String name, Class<T> payloadType) throws IOException {
         Objects.requireNonNull(payloadType);
+        Path target = path(kind, name);
         var type = JSON.getTypeFactory().constructParametricType(Artifact.class, payloadType);
         Artifact<T> artifact;
-        try (var in = Files.newInputStream(path(kind, name))) {
+        var lock = lockFor(target).readLock();
+        lock.lock();
+        try (var in = Files.newInputStream(target)) {
             artifact = JSON.readValue(in, type);
         } catch (JacksonException failure) {
             throw unwrapIoException("Cannot read computational state: " + kind + "/" + name, failure);
+        } finally {
+            lock.unlock();
         }
         if (artifact == null || artifact.metadata() == null || artifact.payload() == null) {
             throw new IOException("Invalid computational state: " + kind + "/" + name);
         }
         return artifact;
+    }
+
+    private static ReentrantReadWriteLock lockFor(Path target) {
+        return LOCKS.computeIfAbsent(target.toAbsolutePath().normalize(), ignored -> new ReentrantReadWriteLock());
+    }
+
+    private static void moveReplacing(Path temporary, Path target) throws IOException {
+        int maxAttempts = 5;
+        for (int attempt = 1; ; attempt++) {
+            try {
+                try {
+                    Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE,
+                            StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException unsupported) {
+                    Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+                return;
+            } catch (AccessDeniedException denied) {
+                if (attempt >= maxAttempts) {
+                    throw denied;
+                }
+                try {
+                    Thread.sleep(10L * attempt);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    denied.addSuppressed(interrupted);
+                    throw denied;
+                }
+            }
+        }
     }
 
     private static IOException unwrapIoException(String message, JacksonException failure) {
