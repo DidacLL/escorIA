@@ -1,0 +1,76 @@
+\input{../TFGPreamble.tex}
+\LoadPreamble*[ANX,DIA,PM,diagrams-config={unit=1cm,float=H}]{PAC3}[Informe de seguiment]
+\PECTeXconfig{data={subj-fullname={Aplicacions AI-native amb inferència local i sobirania de l'usuari: Una prova de concepte en maquinari d'ús general}}}
+\pxTFGsetup{title={Aplicacions AI-native amb inferència local i sobirania de l'usuari: Una prova de concepte en maquinari d'ús general},keywords={Assistència personal, computació local, sobirania de l'usuari}}
+\begin{document}
+\setcounter{section}{-1}
+
+\section{Identificació del treball i data de l’informe}
+
+\textbf{Aplicacions AI-native amb inferència local i sobirania de l’usuari: Una prova de concepte en maquinari d’ús general.}
+
+Dídac Llorens Bravo. Grau d’Enginyeria Informàtica, Universitat Oberta de Catalunya. Data de tall: 20 de desembre de 2026.
+
+Aquest informe exposa l’avanç, les desviacions i els resultats parcials. La memòria acumulativa desenvolupa els fonaments, les investigacions, el disseny i la discussió; els dos documents són complementaris.
+
+\section{Descripció de l’avanç del projecte}
+
+\subsection{Compliment dels objectius i resultats previstos}
+
+El projecte manté la pregunta sobre la possibilitat d’una assistència personal útil en un ordinador ordinari sota control del propietari i sobre la contribució de la descomposició del programari, l’especialització i la informació retinguda quan els models locals són limitats. Des de la PAC2 s’han investigat alternatives computacionals, s’han contrastat mecanismes de realització i s’ha revisat el disseny a partir dels problemes trobats. S’ha integrat una primera part de la base, amb el Core i el Dashboard, a la branca d’integració de l’etapa 1. La funcionalitat computacional de la segona part continua en desenvolupament. Aquesta base parcial no és encara la demostració integrada d’assistència prevista.
+
+\begin{description}
+\item[Prova de concepte local i demostració funcional] Parcial — Hi ha una base d’aplicació integrada, però la funcionalitat i la demostració conjunta no són completes.
+\item[Responsabilitats dels components i composició] Parcial — S’han establert i refinat el producte i l’arquitectura; la realització completa encara s’ha de contrastar.
+\item[Inferència local apropiada i investigació de possibilitats] Parcial — Hi ha proves acotades de models i tècniques locals; no equivalen a resultats de l’aplicació final.
+\item[Comparació de la contribució de l’enginyeria i dels límits] Parcial — Les investigacions han aportat observacions i limitacions, però la comparació integrada prevista encara no s’ha executat.
+\item[Sobirania de l’usuari i caracterització de l’entorn local] Parcial — L’orientació i les proves locals informen el disseny; la validació d’ús i desplegament resta pendent.
+\item[Avaluació final prevista per a PAC3] Pendent — Depèn de completar i integrar prou funcionalitat.
+\end{description}
+
+Les proves han revelat, entre altres resultats, que una resposta formalment vàlida pot ser semànticament incorrecta i que la preparació de representacions pot separar-se de la seva reutilització. Són resultats de recerca sobre casos i condicions concrets, no una mesura de l’assistent complet. La memòria en presenta les condicions i els límits.
+
+\subsection{Justificació dels canvis}
+
+Les concrecions inicials de la PAC1 eren previsions anteriors a la investigació i s’han refinat a mesura que s’han conegut les alternatives i les dificultats de realització. La finalitat no ha canviat: es continua investigant assistència personal local i l’aportació de l’enginyeria. El desenvolupament actual separa una base d’execució i interacció de les operacions que han d’aportar assistència, cosa que permet contrastar les responsabilitats i integrar funcionalitat progressivament.
+
+Una primera línia de disseny i implementació va acumular supòsits i mecanismes que no corresponien prou bé al producte; s’ha abandonat i reconciliat amb la direcció acceptada. Aquesta correcció ha consumit temps, però evita considerar un resultat coherent amb les seves pròpies premisses com si demostrés l’objectiu original. La versió revisada de PAC2 s’utilitza com a context de treball i no es presenta com una nova avaluació de l’entrega original.
+
+\section{Relació de les activitats realitzades}
+
+\subsection{Activitats previstes}
+
+En relació amb la base i la primera integració previstes a T2–T3, s’han investigat mecanismes Java locals, execució resident, composició, recursos i interacció, i s’ha integrat una primera part de la plataforma. Les proves històriques de viabilitat són evidència d’aquests mecanismes en les condicions examinades, no caracteritzacions del producte final.
+
+Pel que fa a T4, s’han comparat tècniques especialitzades, representacions preparades, generació i càlcul convencional en investigacions acotades. Les diferències entre validesa estructural, adequació semàntica i cobertura de les decisions informen la selecció i la verificació de funcionalitats. La realització d’aquestes funcionalitats en la segona part continua oberta. Per a T5 s’ha identificat la necessitat d’avaluar sobre una aplicació integrada; aquesta avaluació no s’ha completat.
+
+\subsection{Activitats no previstes i realitzades o programades}
+
+Ha calgut recuperar i corregir la direcció del producte, els contractes i l’organització de les contribucions assistides per IA. Alguns exemples s’havien convertit en obligacions generals i algunes solucions afegien responsabilitats que no resolien necessitats del producte. S’han separat les decisions acceptades, l’evidència de les proves i les propostes descartades, i s’ha tornat a centrar la realització en la base i les contribucions útils. La síntesi de la recerca i la reconstrucció de la memòria acumulativa també han requerit treball específic.
+
+Resta programat completar la funcionalitat necessària, integrar-la amb la base, verificar els recorreguts reals i executar l’avaluació possible dins del temps disponible. Es documentaran els límits i els objectius que no es puguin demostrar.
+
+\section{Desviacions de temporització i accions de mitigació}
+
+El pla de la PAC1 preveia T1 de delimitació fins al 22 d’octubre; T2 de base del 23 d’octubre al 12 de novembre; T3 de primera integració del 6 al 22 de novembre; T4 d’enginyeria comparada del 23 de novembre al 10 de desembre; i T5 de validació del 6 al 20 de desembre. La base, la funcionalitat i la seva integració no han arribat a l’estat necessari per a la validació completa el 20 de desembre. La investigació i les correccions arquitectòniques han avançat, però han desplaçat la realització i l’avaluació.
+
+\begin{description}
+\item[T2–T3: base i primera integració, novembre] Primera part integrada; completar la funcionalitat de la segona part i la integració abans d’atribuir capacitats al conjunt.
+\item[T4: comparació fins al 10 de desembre] Hi ha proves computacionals parcials; seleccionar comparacions que es puguin executar amb l’increment real.
+\item[T5: validació fins al 20 de desembre] Fita no assolida. Preparar casos concrets i verificar-los sobre la integració disponible.
+\item[T6: memòria final PAC4, 10 de gener de 2027] Actualitzar la memòria amb la realització i els resultats verificats; distingir explícitament allò pendent.
+\item[Vídeo 16 de gener i defensa 18–25 de gener] Mantenir les fites acadèmiques previstes i preparar la presentació amb els resultats efectivament assolits.
+\end{description}
+
+L’ordre revisat és provisional, no una garantia de durades. Per mitigar el retard es manté estable la direcció acordada, se separen la base i la funcionalitat per facilitar-ne la integració, es limita l’abast especulatiu i es prioritzen verificacions de comportament i una avaluació experimental enfocada. Si el temps no permet completar una comparació, es comunicarà com a pendent en lloc d’inferir-la de proves separades.
+
+\section{Resultats parcials i entregables adjunts}
+El conjunt preparat per al lliurament conté els fitxers següents:
+\begin{itemize}
+\item La memòria acumulativa \texttt{DidacLlorens\_TFG\_Memòria.pdf}, amb l'estat i les conclusions provisionals.
+\item Aquest informe \texttt{DidacLlorens\_TFG\_PAC3.pdf}.
+\item \texttt{escoria-part1-91dbe35c.zip}, selecció de fonts de la primera part integrada, corresponent a la revisió \texttt{91dbe35c}.
+\item \texttt{escoria-part2-wip-7b663ccc.zip}, selecció de fonts de la segona part en desenvolupament a la revisió \texttt{7b663ccc}.
+\end{itemize}
+Els arxius de codi són subconjunts seleccionats, no distribucions completes ni una aplicació final validada. El manifest identifica les revisions completes, els fitxers i les seves empremtes. La segona part i l'avaluació integrada resten pendents.
+\end{document}
