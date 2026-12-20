@@ -40,6 +40,11 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
             ? input.language().strip()
             : ModelConfig.get("tesseract.language", "eng");
 
+        return recognize(file, tessdata, language);
+    }
+
+    /** Uses trained data in the supplied directory to read the requested language from a file. */
+    public static Result recognize(Path file, Path tessdata, String language) {
         var tesseract = new Tesseract();
         tesseract.setDatapath(tessdata.toString());
         tesseract.setLanguage(language);

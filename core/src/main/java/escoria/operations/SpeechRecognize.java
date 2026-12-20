@@ -28,6 +28,7 @@ import java.util.function.Consumer;
 public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechRecognize.Result>
     implements AutoCloseable {
 
+    private static final float SAMPLE_RATE = 16000f;
     private static final ObjectMapper JSON = JsonMapper.builder().build();
 
     private Path loadedModelDir;
@@ -57,13 +58,17 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
             : ModelConfig.getPath("vosk.model").orElseThrow(() ->
                 new IllegalStateException("Configure vosk.model in " + ModelConfig.FILE));
 
-        Path normalizedModel = modelDir.toAbsolutePath().normalize();
-        Model model = ensureModel(normalizedModel);
+        Model model = ensureModel(modelDir.toAbsolutePath().normalize());
+        return transcribe(audioFile, model);
+    }
 
-        var pcm16k = new AudioFormat(AudioFormat.Encoding.PCM_SIGNED, 16000f, 16, 1, 2, 16000f, false);
+    /** Transcribes a file using an already opened Vosk model. The caller owns the model. */
+    public static Result transcribe(Path audioFile, Model model) {
+        // Convert to the mono 16-bit PCM format used by the recognizer before feeding audio.
+        var pcmFormat = new AudioFormat(SAMPLE_RATE, 16, 1, true, false);
         try (AudioInputStream source = AudioSystem.getAudioInputStream(audioFile.toFile());
-             AudioInputStream pcm = AudioSystem.getAudioInputStream(pcm16k, source);
-             var recognizer = new Recognizer(model, 16000f)) {
+             AudioInputStream pcm = AudioSystem.getAudioInputStream(pcmFormat, source);
+             var recognizer = new Recognizer(model, SAMPLE_RATE)) {
 
             recognizer.setWords(true);
             byte[] buffer = new byte[4096];
@@ -75,6 +80,7 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
                     appendSegment(transcript, words, recognizer.getResult());
                 }
             }
+            // Flush the final segment even if no pause ended it before the end of the file.
             appendSegment(transcript, words, recognizer.getFinalResult());
             return new Result(transcript.toString(), List.copyOf(words));
         } catch (UnsupportedAudioFileException failure) {

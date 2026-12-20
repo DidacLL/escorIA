@@ -3,10 +3,14 @@ package escoria.toolkit;
 import java.text.BreakIterator;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.regex.Pattern;
 
 /**
@@ -69,6 +73,41 @@ public final class TextProcessing {
             }
         }
         return result;
+    }
+
+    /** Selects distinct source sentences by recurring terms. The default is three sentences. */
+    public static String summarize(String text, int maxSentences) {
+        var distinctSentences = new ArrayList<String>();
+        var termSets = new ArrayList<Set<String>>();
+        var seen = new HashSet<String>();
+        var sentenceFrequency = new HashMap<String, Integer>();
+        for (String sentence : sentences(text)) {
+            if (!seen.add(normalize(sentence))) {
+                continue;
+            }
+            Set<String> terms = Set.copyOf(tokenize(sentence));
+            distinctSentences.add(sentence);
+            termSets.add(terms);
+            for (String term : terms) {
+                sentenceFrequency.merge(term, 1, Integer::sum);
+            }
+        }
+
+        record Scored(int index, double score) {}
+        var scored = new ArrayList<Scored>(distinctSentences.size());
+        for (int i = 0; i < distinctSentences.size(); i++) {
+            double score = termSets.get(i).stream().mapToInt(sentenceFrequency::get).average().orElse(0.0);
+            scored.add(new Scored(i, score));
+        }
+        // Choose by coverage, then present the passages in their source order.
+        int limit = maxSentences > 0 ? maxSentences : 3;
+        return scored.stream()
+            .sorted(Comparator.comparingDouble(Scored::score).reversed().thenComparingInt(Scored::index))
+            .limit(limit)
+            .map(Scored::index)
+            .sorted()
+            .map(distinctSentences::get)
+            .collect(Collectors.joining(" "));
     }
 
     /** Standard Levenshtein edit distance between two strings. */

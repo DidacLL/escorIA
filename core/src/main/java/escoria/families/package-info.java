@@ -1,5 +1,5 @@
 /**
- * Operation family interfaces defining interchangeable computational contracts and static
- * implementation selectors ({@code fastest()}, {@code best(Core)}, {@code adaptive(Core)}).
+ * Callable contracts shared by interchangeable Operations. Each family defines input
+ * and result types, and may give callers a method for choosing an implementation.
  */
 package escoria.families;

@@ -1,9 +1,9 @@
 package escoria.operations;
 
 import java.util.ArrayList;
-import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 import escoria.core.Core;
 import escoria.core.Operation;
@@ -29,16 +29,16 @@ public class LiteralTextMatch extends Operation<TextMatch.Input, TextMatch.Resul
             return new TextMatch.Result(false, new String[0]);
         }
 
-        String haystack = input.ignoreCase() ? text.toLowerCase(Locale.ROOT) : text;
-        String needle = input.ignoreCase() ? pattern.toLowerCase(Locale.ROOT) : pattern;
-
+        // Match against the original text so case conversion cannot shift the match offsets.
+        int flags = Pattern.LITERAL;
+        if (input.ignoreCase()) {
+            flags |= Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+        }
+        var matcher = Pattern.compile(pattern, flags).matcher(text);
         var found = new ArrayList<String>();
-        int index = 0;
-        while ((index = haystack.indexOf(needle, index)) >= 0) {
-            String slice = text.substring(index, index + pattern.length());
-            found.add(slice);
+        while (matcher.find()) {
+            found.add(matcher.group());
             output.accept(new TextMatch.Result(true, found.toArray(String[]::new)));
-            index += needle.length();
         }
 
         logger.info("LiteralTextMatch found " + found.size() + " match(es)");

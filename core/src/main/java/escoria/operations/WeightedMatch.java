@@ -34,42 +34,48 @@ public class WeightedMatch extends Operation<WeightedMatch.Input, WeightedMatch.
 
     @Override
     public Result execute(Input input, Consumer<Result> output) {
+        return assign(input.leftItems(), input.rightItems(), input.weights());
+    }
+
+    /** Finds the largest total weight without assigning any item twice. Only positive edges qualify. */
+    public static Result assign(List<String> leftItems, List<String> rightItems, List<PairWeight> weights) {
         var graph = new SimpleWeightedGraph<String, DefaultWeightedEdge>(DefaultWeightedEdge.class);
         var leftSet = new HashSet<String>();
         var rightSet = new HashSet<String>();
 
-        if (input.leftItems() != null) {
-            for (String l : input.leftItems()) {
-                String node = "L:" + l;
-                leftSet.add(node);
-                graph.addVertex(node);
+        // Qualify IDs by side so the same name can occur in both sets.
+        if (leftItems != null) {
+            for (String item : leftItems) {
+                String vertex = "L:" + item;
+                leftSet.add(vertex);
+                graph.addVertex(vertex);
             }
         }
-        if (input.rightItems() != null) {
-            for (String r : input.rightItems()) {
-                String node = "R:" + r;
-                rightSet.add(node);
-                graph.addVertex(node);
+        if (rightItems != null) {
+            for (String item : rightItems) {
+                String vertex = "R:" + item;
+                rightSet.add(vertex);
+                graph.addVertex(vertex);
             }
         }
-        if (input.weights() != null) {
-            for (var pw : input.weights()) {
-                if (!Double.isFinite(pw.weight())) {
+        if (weights != null) {
+            for (var pair : weights) {
+                if (!Double.isFinite(pair.weight())) {
                     throw new IllegalArgumentException("A pair weight must be finite.");
                 }
-                if (pw.weight() <= 0.0) {
+                String left = "L:" + pair.left();
+                String right = "R:" + pair.right();
+                if (pair.weight() <= 0.0 || !leftSet.contains(left) || !rightSet.contains(right)) {
                     continue;
                 }
-                String l = "L:" + pw.left();
-                String r = "R:" + pw.right();
-                if (leftSet.contains(l) && rightSet.contains(r)) {
-                    var edge = graph.getEdge(l, r);
-                    if (edge == null) {
-                        edge = graph.addEdge(l, r);
-                        graph.setEdgeWeight(edge, pw.weight());
-                    } else if (pw.weight() > graph.getEdgeWeight(edge)) {
-                        graph.setEdgeWeight(edge, pw.weight());
-                    }
+
+                // Repeated proposals for the same pair are alternatives, each with its own weight.
+                var edge = graph.getEdge(left, right);
+                if (edge == null) {
+                    edge = graph.addEdge(left, right);
+                    graph.setEdgeWeight(edge, pair.weight());
+                } else if (pair.weight() > graph.getEdgeWeight(edge)) {
+                    graph.setEdgeWeight(edge, pair.weight());
                 }
             }
         }
@@ -80,19 +86,20 @@ public class WeightedMatch extends Operation<WeightedMatch.Input, WeightedMatch.
         var matchedRight = new HashSet<String>();
 
         for (var edge : matching.getEdges()) {
-            String s = graph.getEdgeSource(edge);
-            String t = graph.getEdgeTarget(edge);
-            String l = s.startsWith("L:") ? s.substring(2) : t.substring(2);
-            String r = s.startsWith("R:") ? s.substring(2) : t.substring(2);
-            matchedLeft.add(l);
-            matchedRight.add(r);
-            matches.add(new PairWeight(l, r, graph.getEdgeWeight(edge)));
+            String first = graph.getEdgeSource(edge);
+            String second = graph.getEdgeTarget(edge);
+            boolean startsOnLeft = first.startsWith("L:");
+            String left = (startsOnLeft ? first : second).substring(2);
+            String right = (startsOnLeft ? second : first).substring(2);
+            matchedLeft.add(left);
+            matchedRight.add(right);
+            matches.add(new PairWeight(left, right, graph.getEdgeWeight(edge)));
         }
 
-        var unmatchedLeft = input.leftItems() == null ? List.<String>of()
-            : input.leftItems().stream().filter(x -> !matchedLeft.contains(x)).distinct().toList();
-        var unmatchedRight = input.rightItems() == null ? List.<String>of()
-            : input.rightItems().stream().filter(x -> !matchedRight.contains(x)).distinct().toList();
+        var unmatchedLeft = leftItems == null ? List.<String>of()
+            : leftItems.stream().filter(x -> !matchedLeft.contains(x)).distinct().toList();
+        var unmatchedRight = rightItems == null ? List.<String>of()
+            : rightItems.stream().filter(x -> !matchedRight.contains(x)).distinct().toList();
 
         return new Result(matching.getWeight(), List.copyOf(matches), unmatchedLeft, unmatchedRight);
     }

@@ -15,10 +15,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.Locale;
-import java.util.Set;
 import java.util.function.Consumer;
 
-/** Reads the class scores of an owner-configured three-class ONNX NLI model. */
+/**
+ * Scores whether a premise entails, contradicts, or is neutral toward a claim.
+ * Set {@code nli.onnx.model} and {@code nli.onnx.tokenizer}; specify the export order
+ * in {@code nli.onnx.labels} if the model's {@code config.json} has no usable labels.
+ */
 public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.Result>
     implements EvidenceJudge, AutoCloseable {
 
@@ -43,6 +46,7 @@ public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.R
     }
 
     private static Verdict[] readLabels(Path modelPath) throws IOException {
+        // Exports disagree on class order. Read the labels before interpreting any score.
         var override = ModelConfig.get("nli.onnx.labels");
         String[] names;
         if (override.isPresent()) {
@@ -99,40 +103,33 @@ public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.R
             if (model == null) {
                 openModel();
             }
-            var encoded = model.tokenizer().encode(input.premise(), input.hypothesis());
-            var tensors = OnnxSupport.buildTextInputs(model.session(), encoded);
-            try {
-                String outputName = model.session().getOutputNames().contains("logits")
-                    ? "logits" : model.session().getOutputNames().iterator().next();
-                try (var result = model.session().run(tensors, Set.of(outputName))) {
-                    Object values = result.get(0).getValue();
-                    if (!(values instanceof float[][] logits) || logits.length != 1
-                        || logits[0].length != labels.length) {
-                        throw new IllegalArgumentException("Expected one score per configured NLI class.");
-                    }
-                    double[] probabilities = TextProcessing.softmax(logits[0]);
-                    int best = 0;
-                    for (int i = 1; i < probabilities.length; i++) {
-                        if (probabilities[i] > probabilities[best]) {
-                            best = i;
-                        }
-                    }
-                    for (int i = 0; i < probabilities.length; i++) {
-                        if (i != best && probabilities[i] == probabilities[best]) {
-                            return new EvidenceJudge.Result(Verdict.UNRESOLVED, null, "NLI class scores tie.");
-                        }
-                    }
-                    return new EvidenceJudge.Result(
-                        labels[best], probabilities[best], "ONNX NLI via " + model.provider()
-                    );
-                }
-            } finally {
-                OnnxSupport.closeAll(tensors);
+            float[] logits = OnnxSupport.classificationLogits(model, input.premise(), input.hypothesis());
+            if (logits.length != labels.length) {
+                throw new IllegalArgumentException("Expected one score per configured NLI class.");
             }
+            return verdict(TextProcessing.softmax(logits));
         } catch (OrtException failure) {
             throw new IllegalStateException("ONNX evidence inference failed", failure);
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         }
+    }
+
+    private EvidenceJudge.Result verdict(double[] probabilities) {
+        int winner = 0;
+        for (int i = 1; i < probabilities.length; i++) {
+            if (probabilities[i] > probabilities[winner]) {
+                winner = i;
+            }
+        }
+        // A tie provides no basis for choosing one verdict over another.
+        for (int i = 0; i < probabilities.length; i++) {
+            if (i != winner && probabilities[i] == probabilities[winner]) {
+                return new EvidenceJudge.Result(Verdict.UNRESOLVED, null, "NLI class scores tie.");
+            }
+        }
+        return new EvidenceJudge.Result(
+            labels[winner], probabilities[winner], "ONNX NLI via " + model.provider()
+        );
     }
 }

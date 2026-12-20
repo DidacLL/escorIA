@@ -14,6 +14,7 @@ public class LineDiff extends Operation<LineDiff.Input, LineDiff.Result> {
 
     public enum Kind { EQUAL, INSERT, DELETE }
 
+    /** Line numbers are one-based. A line absent on one side has number -1. */
     public record Edit(Kind kind, int originalLine, int revisedLine, String text) {}
 
     public record Input(String original, String revised) {}
@@ -26,8 +27,14 @@ public class LineDiff extends Operation<LineDiff.Input, LineDiff.Result> {
 
     @Override
     public Result execute(Input input, Consumer<Result> output) {
-        List<String> original = input.original() == null ? List.of() : input.original().lines().toList();
-        List<String> revised = input.revised() == null ? List.of() : input.revised().lines().toList();
+        return compare(input.original(), input.revised());
+    }
+
+    /** Compares the lines of two texts. A null text is treated as empty. */
+    public static Result compare(String originalText, String revisedText) {
+        List<String> original = originalText == null ? List.of() : originalText.lines().toList();
+        List<String> revised = revisedText == null ? List.of() : revisedText.lines().toList();
+        // Keep memory proportional to the input size even when most lines change.
         var deltas = DiffUtils.diff(original, revised, new MeyersDiffWithLinearSpace<>()).getDeltas();
         var edits = new ArrayList<Edit>();
         int oldIndex = 0;
@@ -36,6 +43,7 @@ public class LineDiff extends Operation<LineDiff.Input, LineDiff.Result> {
         int inserted = 0;
         int deleted = 0;
 
+        // The library reports changes only. Fill in the unchanged lines between them.
         for (var delta : deltas) {
             while (oldIndex < delta.getSource().getPosition()) {
                 edits.add(new Edit(Kind.EQUAL, oldIndex + 1, newIndex + 1, original.get(oldIndex)));
