@@ -126,6 +126,10 @@ Added FuzzyRank implementing the same Rank input and result as LexicalRank. Reus
 
 Added VectorRank under the existing inline Rank contract. Reuses OnnxTextEncoder and VectorSimilarity, encoding the query once with query role and each candidate once with passage role. A single encoder is opened and closed per execution; no retained state or model cache. Empty collections return immediately without loading a model. Raw cosine scores in [-1,1] preserve negative values, original indices, duplicates, stable ties and topK semantics. VectorSimilarity is invoked directly as a stateless computation. Model configuration failures propagate rather than silently switching strategies; isConfigured checks file presence only, not model compatibility. Legacy consumers unchanged. No new dependencies or tests. Source inspection only; compilation and configured-model verification pending.
 
+## Completed slice — Phase 2 HybridRankRoutine
+
+Added HybridRankRoutine composing LexicalRank and VectorRank through Core.run and exposed it via Rank.best(). Shortlist size is min(candidate count, max(32, 4 * requested result count)); all-results requests retain every candidate. Shortlist is restored to original index order before dense ranking to preserve original-order ties, and dense indices are mapped back to original positions, including duplicates. Scores are raw vector scores, not blended scores. Lexical pruning can exclude semantically relevant candidates; the shortlist heuristic is an initial implementation choice, not an empirically validated optimum. Model failures propagate. No new dependencies or tests. Source inspection only; compilation and independent retrieval verification pending.
+
 ## Exact next pending slice
 
-Phase 2 — HybridRankRoutine composing lexical shortlist and vector reranking, and Rank.best().
+Phase 2 — PreparedRank shared contract and PreparedLexicalRank using retained LexicalIndexPrepare state.
