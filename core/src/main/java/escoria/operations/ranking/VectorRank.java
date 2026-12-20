@@ -45,7 +45,6 @@ public class VectorRank extends Operation<Rank.Input, Rank.Result> implements Ra
         } catch (OrtException failure) {
             throw new IllegalStateException("ONNX embedding inference failed.", failure);
         }
-        return new Rank.Result(RankedPassages.order(candidates, scores, input.topK()).matches().stream()
-            .map(match -> new Rank.Match(match.index(), match.text(), match.score())).toList());
+        return RankedPassages.order(candidates, scores, input.topK());
     }
 }

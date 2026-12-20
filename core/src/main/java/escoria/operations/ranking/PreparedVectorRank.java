@@ -4,7 +4,6 @@ import ai.onnxruntime.OrtException;
 import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.families.PreparedRank;
-import escoria.families.Rank;
 import escoria.operations.similarity.VectorSimilarity;
 import escoria.operations.support.ModelConfig;
 import escoria.operations.support.OnnxTextEncoder;
@@ -54,9 +53,7 @@ public class PreparedVectorRank extends Operation<PreparedRank.Input, PreparedRa
                 scores[i] = similarity.execute(
                     new VectorSimilarity.Input(query, state.vectors()[i]), ignored -> {}).score();
             }
-            return new PreparedRank.Result(RankedPassages.order(state.items(), scores, input.topK())
-                .matches().stream().map(match ->
-                    new Rank.Match(match.index(), match.text(), match.score())).toList());
+            return new PreparedRank.Result(RankedPassages.order(state.items(), scores, input.topK()).matches());
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         } catch (OrtException failure) {

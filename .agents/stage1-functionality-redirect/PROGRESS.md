@@ -138,6 +138,20 @@ Added separate PreparedRank input (query, collectionName, topK) and result reusi
 
 Added PreparedVectorRank and PreparedRank.best(). Reads retained passage vectors, checks artifact format, role, model identity, dimensions and item/vector correspondence. Encodes only the query, closes the encoder before scanning, and reuses VectorSimilarity and RankedPassages. Preserves raw cosine, original positions, duplicates, ties and topK semantics. No passage encoding or refitting. Retained JSON and encoder are opened per execution; model identity hashing still incurs file I/O. Offline supplied-query-vector verification is not exposed through the text-only PreparedRank contract and remains pending. Missing or incompatible state fails explicitly. No new dependencies or tests. Source inspection only; compilation and inline/prepared equivalence verification pending.
 
+## Completed slice — M0 Branch Alignment, Test Harness Setup, and Legacy Cleanup
+
+Aligned the active development branch on `plan/stage1-functionality` with `.agents/stage1-functionality-redirect/COMPUTATIONAL-REDIRECT.md`, configured Maven JUnit 5 + Surefire test execution in the root `pom.xml`, and removed the dropped `dbf5049` legacy files scheduled for M0.
+
+Changes:
+- `pom.xml`: added `org.junit.jupiter:junit-jupiter` (`5.13.4`, `test` scope) and `maven-surefire-plugin` (`3.5.4`).
+- `core/src/main/java/escoria/operations/ranking/RankedPassages.java` and its callers (`LexicalRank`, `FuzzyRank`, `VectorRank`, `PreparedLexicalRank`, `PreparedVectorRank`): migrated from `TextRank` to `Rank.Match` / `Rank.Result`.
+- Deleted M0 legacy `dbf5049` families (`TextMatch`, `TextSummarize`, `TextRank`), operations (`LiteralTextMatch`, `RegexTextMatch`, `ExplicitEvidenceJudge`, `LabeledFieldExtract`, `CoverageSummarize`, `ExtractiveSummarize`, `SummarySentences`, `NoteStore`, `LexicalTextRank`, `FuzzyTextRank`, `OnnxEmbeddingRank`), and routines (`DocumentQaRoutine`, `ExplicitThenNliJudgeRoutine`, `LabeledThenQaExtractRoutine`, `NarrowAndJudgeRoutine`, `InteractiveMatchRoutine`, `ResumableResearchRoutine`).
+- Restored `documentation/ARCHITECTURE.md`, `documentation/TECHDEBT.md`, and `documentation/UXDEBT.md` to `origin/plan/stage1` (`5ca243c`) and updated `README.md` to reference `Rank` and `OnnxTextEncoder`.
+- Phase 1 cleanup: added `OnnxTextEncoder.isConfigured()`, updated `TextSimilarity.best()` and added `TextSimilarity.adaptive()` with `OnnxTextEncoder.isConfigured()` fallback to `LexicalSimilarity`, and added null `input` checks in `LineDiff` and `EmbeddingTextSimilarityRoutine`.
+
+Verification:
+- `mvn.cmd test-compile` passed across `escoria`, `local-protocol`, `core`, and `dashboard`.
+
 ## Exact next pending slice
 
-Phase 2 — PreparedHybridRankRoutine using retained lexical shortlist and vector reranking of shortlisted IDs.
+Milestone M1 (Phase 2A) — `PreparedVectorRank.rankWithVector`, `PreparedHybridRankRoutine`, `Rank`/`PreparedRank` selectors, `PairAssignment` (`ExactKeyMatch`, `SimilarityAssignmentRoutine`, `VectorSimilarityAssignmentRoutine`), and `OptionResolve` (`ExactAliasResolve`, `SimilarityOptionResolve`, `CascadeOptionResolveRoutine`).

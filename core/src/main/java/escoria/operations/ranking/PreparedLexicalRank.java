@@ -3,7 +3,6 @@ package escoria.operations.ranking;
 import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.families.PreparedRank;
-import escoria.families.Rank;
 import escoria.toolkit.ComputationalStateStore;
 import escoria.toolkit.TextProcessing;
 import java.io.IOException;
@@ -40,7 +39,6 @@ public class PreparedLexicalRank extends Operation<PreparedRank.Input, PreparedR
                 index.documentFrequencies(), documents.size(), index.averageLength());
         }
         var candidates = documents.stream().map(LexicalIndexPrepare.Document::text).toList();
-        return new PreparedRank.Result(RankedPassages.order(candidates, scores, input.topK()).matches().stream()
-            .map(match -> new Rank.Match(match.index(), match.text(), match.score())).toList());
+        return new PreparedRank.Result(RankedPassages.order(candidates, scores, input.topK()).matches());
     }
 }

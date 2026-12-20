@@ -35,16 +35,16 @@ Implementations are grouped into capability packages such as
 Start with the input and result types at the top of an Operation, or in its
 [family](core/src/main/java/escoria/families). A Routine invokes the selected
 implementation through `core.run(...).await()`. For example, callers can use
-[`TextRank`](core/src/main/java/escoria/families/TextRank.java) with
-`LexicalTextRank.class`, `FuzzyTextRank.class` or `OnnxEmbeddingRank.class`.
+[`Rank`](core/src/main/java/escoria/families/Rank.java) with
+`LexicalRank.class`, `FuzzyRank.class`, `VectorRank.class` or `HybridRankRoutine.class`.
 The match index identifies the original passage and the selected implementation
-defines the score. Call `TextRank.best(core)` when the Routine should prefer
+defines the score. Call `Rank.best()` when the Routine should prefer
 the configured encoder for semantic coverage and use lexical ranking when no
 encoder files are available.
 
 ```java
-var rankingInput = new TextRank.Input(query, passages, 5);
-TextRank.Result ranking = core.run(LexicalTextRank.class, rankingInput).await();
+var rankingInput = new Rank.Input(query, passages, 5);
+Rank.Result ranking = core.run(LexicalRank.class, rankingInput).await();
 ```
 
 The [Developer Toolkit](core/src/main/java/escoria/toolkit) provides shared
@@ -58,7 +58,7 @@ For built-in model-backed Operations, editable settings are in
 The model and tokenizer paths select files. Options such as the encoder's
 output name and pooling or the QA export's no-answer token describe how
 that specific model is used. See
-[`OnnxEmbeddingRank`](core/src/main/java/escoria/operations/ranking/OnnxEmbeddingRank.java),
+[`OnnxTextEncoder`](core/src/main/java/escoria/operations/support/OnnxTextEncoder.java),
 [`OnnxNliJudge`](core/src/main/java/escoria/operations/evidence/OnnxNliJudge.java) and
 [`OnnxQaExtract`](core/src/main/java/escoria/operations/extraction/OnnxQaExtract.java).
 New Operation instances read the settings when they open their resources.

@@ -38,7 +38,7 @@ public class LexicalIndexPrepare extends Operation<LexicalIndexPrepare.Input, Le
             throw new IllegalArgumentException("A named collection of text items is required.");
         }
 
-        // Reuse the corpus statistics computation of LexicalTextRank.
+        // Compute BM25 corpus statistics for the collection.
         List<String> items = new ArrayList<>(input.items());
         var documents = new ArrayList<Document>(items.size());
         var documentFrequencies = new HashMap<String, Integer>();

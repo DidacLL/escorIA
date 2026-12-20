@@ -8,6 +8,7 @@ import escoria.core.Operation;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Minimal insertions and deletions between the lines of two texts. */
@@ -29,6 +30,7 @@ public class LineDiff extends Operation<LineDiff.Input, LineDiff.Result> {
 
     @Override
     public Result execute(Input input, Consumer<Result> output) {
+        Objects.requireNonNull(input, "input must not be null");
         return compare(input.original(), input.revised());
     }
 

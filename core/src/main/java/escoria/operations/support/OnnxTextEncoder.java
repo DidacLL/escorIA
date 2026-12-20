@@ -33,6 +33,11 @@ public final class OnnxTextEncoder implements AutoCloseable {
         model = OnnxSupport.open(config, SETTINGS);
     }
 
+    /** Indicates whether the owner supplied both the embedding model and tokenizer files. */
+    public static boolean isConfigured() {
+        return ModelConfig.load().hasFiles(SETTINGS + ".model", SETTINGS + ".tokenizer");
+    }
+
     public String modelId() { return modelId; }
 
     public float[] encode(String text, boolean query) throws OrtException {

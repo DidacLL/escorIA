@@ -2,10 +2,6 @@
 
 Record concrete deferred engineering improvements. Keep unfinished application functionality in the implementation and its active Plan rather than treating every incomplete method as debt.
 
-## Computational functionality
-
-- **Prepared embeddings.** Repeated search over a stable set of passages may justify explicit preparation. Compare preparation and query costs for a real workload before adding persistence. Prepared values must retain their relationship to the effective encoding and source material.
-
 ## Execution
 
 - **Bounded waiting on `Run.await()`.** `Run.await()` currently joins the Run thread unconditionally, with no timeout or alternative waiting method. Keep it simple until real Operations or Routines require bounded waiting; treat timeout/cancellation support as an expansion point for future passes.

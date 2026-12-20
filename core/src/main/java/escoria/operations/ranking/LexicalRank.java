@@ -54,7 +54,6 @@ public class LexicalRank extends Operation<Rank.Input, Rank.Result> implements R
                 documentFrequency, passageCount, averageLength);
         }
 
-        return new Rank.Result(RankedPassages.order(candidates, scores, input.topK()).matches().stream()
-                .map(match -> new Rank.Match(match.index(), match.text(), match.score())).toList());
+        return RankedPassages.order(candidates, scores, input.topK());
     }
 }

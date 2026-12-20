@@ -25,7 +25,6 @@ public class FuzzyRank extends Operation<Rank.Input, Rank.Result> implements Ran
             scores[index++] = similarity.execute(
                 new TextSimilarity.Input(input.query(), candidate), ignored -> {}).score();
         }
-        return new Rank.Result(RankedPassages.order(candidates, scores, input.topK()).matches().stream()
-            .map(match -> new Rank.Match(match.index(), match.text(), match.score())).toList());
+        return RankedPassages.order(candidates, scores, input.topK());
     }
 }

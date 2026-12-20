@@ -10,6 +10,7 @@ import escoria.operations.support.OnnxTextEncoder;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Symmetric semantic comparison using the configured local text encoder. */
@@ -22,6 +23,7 @@ public class EmbeddingTextSimilarityRoutine extends Routine<TextSimilarity.Input
 
     @Override
     public Result execute(Input input, Consumer<Result> output) {
+        Objects.requireNonNull(input, "input must not be null");
         String left = input.left() == null ? "" : input.left();
         String right = input.right() == null ? "" : input.right();
         if (left.equals(right)) return new Result(1.0);
