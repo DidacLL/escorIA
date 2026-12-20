@@ -1,6 +1,7 @@
-package escoria.routines;
+package escoria.routines.classification;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.families.Classify;
 import escoria.families.TextScoreMatrix;
@@ -13,6 +14,7 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /** Lazy nearest-example classifier Routine aggregating lexical similarity per label by maximum score. */
+@Describe(title = "Nearest Example Classify", value = "Classifies text by scoring lexical similarity against inline labeled examples and picking the nearest class.")
 public class NearestExampleClassifyRoutine extends Routine<Classify.Input, Classify.Result> implements Classify {
 
     private static final double TIE_TOLERANCE = 1e-12;

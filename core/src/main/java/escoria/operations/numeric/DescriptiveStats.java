@@ -1,6 +1,7 @@
 package escoria.operations.numeric;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.toolkit.NumericStatistics;
 
@@ -8,8 +9,10 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** Descriptive population statistics for a supplied collection of observations. */
+@Describe(title = "Descriptive Statistics", value = "Computes count, mean, standard deviation, min, max, median, quartiles, IQR, and MAD for a list of numbers.")
 public class DescriptiveStats extends Operation<DescriptiveStats.Input, DescriptiveStats.Result> {
-    public record Input(List<Double> values) {}
+    @Describe("Finite numeric observations to summarize.")
+    public record Input(@Describe("List of finite numeric values.") List<Double> values) {}
     public record Result(long count, double min, double max, double mean, double variance,
                          double stdDev, double median, double q1, double q3, double mad) {}
 

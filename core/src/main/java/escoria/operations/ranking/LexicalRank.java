@@ -1,6 +1,7 @@
 package escoria.operations.ranking;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.families.Rank;
 import escoria.toolkit.TextProcessing;
@@ -12,6 +13,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /** Ranks passages by normalized word overlap using BM25. */
+@Describe(title = "Lexical Rank (BM25)", value = "Ranks inline candidate texts against a query using BM25 lexical scoring.")
 public class LexicalRank extends Operation<Rank.Input, Rank.Result> implements Rank {
 
     public LexicalRank(Core core) {

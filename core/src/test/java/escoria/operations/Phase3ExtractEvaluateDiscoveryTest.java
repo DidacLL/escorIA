@@ -13,15 +13,15 @@ import escoria.families.PreparedClassify;
 import escoria.families.PreparedRank;
 import escoria.families.Rank;
 import escoria.families.TextSimilarity;
-import escoria.routines.CentroidClassifyRoutine;
+import escoria.routines.classification.CentroidClassifyRoutine;
 import escoria.operations.classification.FittedNaiveBayesClassify;
 import escoria.operations.classification.InlineNaiveBayesClassify;
 import escoria.operations.classification.NaiveBayesFit;
-import escoria.routines.NearestExampleClassifyRoutine;
+import escoria.routines.classification.NearestExampleClassifyRoutine;
 import escoria.operations.classification.RuleClassify;
 import escoria.operations.classification.VectorCentroidFit;
 import escoria.operations.clustering.ExactGroup;
-import escoria.routines.SimilarityGraphClusterRoutine;
+import escoria.routines.clustering.SimilarityGraphClusterRoutine;
 import escoria.operations.clustering.VectorKMeansCluster;
 import escoria.operations.comparison.LineDiff;
 import escoria.operations.document.DocumentTextExtract;
@@ -42,15 +42,15 @@ import escoria.operations.numeric.DescriptiveStats;
 import escoria.operations.numeric.LinearTrend;
 import escoria.operations.numeric.NumericBaselineFit;
 import escoria.operations.ocr.OcrRecognize;
-import escoria.routines.FuzzyRankRoutine;
+import escoria.routines.ranking.FuzzyRankRoutine;
 import escoria.operations.ranking.LexicalIndexPrepare;
 import escoria.operations.ranking.LexicalRank;
 import escoria.operations.ranking.OnnxVectorPrepare;
 import escoria.operations.ranking.PreparedLexicalRank;
-import escoria.routines.PreparedVectorRankRoutine;
-import escoria.routines.VectorRankRoutine;
+import escoria.routines.ranking.PreparedVectorRankRoutine;
+import escoria.routines.ranking.VectorRankRoutine;
 import escoria.operations.reference.ExactAliasResolve;
-import escoria.routines.SimilarityOptionResolveRoutine;
+import escoria.routines.reference.SimilarityOptionResolveRoutine;
 import escoria.operations.similarity.EditDistanceSimilarity;
 import escoria.operations.similarity.ExactNormalizedSimilarity;
 import escoria.operations.similarity.LexicalSimilarity;
@@ -66,16 +66,16 @@ import escoria.protocol.Response;
 import escoria.protocol.RoutineSource;
 import escoria.protocol.RunDTO;
 import escoria.protocol.TypeDTO;
-import escoria.routines.CascadeOptionResolveRoutine;
-import escoria.routines.DocumentRecognizeRoutine;
-import escoria.routines.EmbeddingTextSimilarityRoutine;
-import escoria.routines.ExtractAndEvaluateRoutine;
-import escoria.routines.HybridRankRoutine;
-import escoria.routines.LocateAndExtractRoutine;
-import escoria.routines.PreparedHybridRankRoutine;
-import escoria.routines.SimilarityAssignmentRoutine;
-import escoria.routines.StructuredThenNliRoutine;
-import escoria.routines.VectorSimilarityAssignmentRoutine;
+import escoria.routines.reference.CascadeOptionResolveRoutine;
+import escoria.routines.document.DocumentRecognizeRoutine;
+import escoria.routines.similarity.EmbeddingTextSimilarityRoutine;
+import escoria.routines.evidence.ExtractAndEvaluateRoutine;
+import escoria.routines.ranking.HybridRankRoutine;
+import escoria.routines.extraction.LocateAndExtractRoutine;
+import escoria.routines.ranking.PreparedHybridRankRoutine;
+import escoria.routines.matching.SimilarityAssignmentRoutine;
+import escoria.routines.evidence.StructuredThenNliRoutine;
+import escoria.routines.matching.VectorSimilarityAssignmentRoutine;
 import escoria.toolkit.ComputationalStateStore;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -618,6 +618,8 @@ class Phase3ExtractEvaluateDiscoveryTest {
         try {
             var source = new RoutineSource(
                     className,
+                    "Custom Extract Test",
+                    "Delegates extraction to PatternExtract using a shared instance.",
                     Extract.class.getName(),
                     null,
                     null,
@@ -632,6 +634,8 @@ class Phase3ExtractEvaluateDiscoveryTest {
             core.getDatabase().saveRoutine(source).join();
             RoutineSource persisted = core.getDatabase().getRoutine(className);
             assertNotNull(persisted);
+            assertEquals("Custom Extract Test", persisted.title());
+            assertEquals("Delegates extraction to PatternExtract using a shared instance.", persisted.description());
             assertEquals(List.of("PatternExtract extractor"), persisted.sharedOperations());
             CompilationResult compiled = core.getRoutineCompiler().compile(source);
             assertTrue(compiled.successful(), "Compilation failed: " + compiled.diagnostics());

@@ -1,12 +1,13 @@
 package escoria.families;
 
+import escoria.core.Describe;
 import escoria.core.Family;
 import escoria.core.Operation;
 import escoria.operations.classification.FittedNaiveBayesClassify;
 import escoria.operations.classification.NaiveBayesFit;
 import escoria.operations.classification.VectorCentroidFit;
 import escoria.operations.support.OnnxTextEncoder;
-import escoria.routines.CentroidClassifyRoutine;
+import escoria.routines.classification.CentroidClassifyRoutine;
 import escoria.toolkit.ComputationalStateStore;
 
 /**
@@ -22,9 +23,18 @@ import escoria.toolkit.ComputationalStateStore;
  */
 public interface PreparedClassify extends Family<PreparedClassify.Input, PreparedClassify.Result> {
 
-    record Input(String text, String modelName) {}
+    @Describe("Text to classify against a previously fitted named model.")
+    record Input(
+        @Describe("Input text to classify.") String text,
+        @Describe("Name of the fitted classifier artifact.") String modelName
+    ) {}
 
-    record Result(String label, double score, boolean abstained) {}
+    @Describe("Predicted class label, confidence score in [0, 1], and abstention flag.")
+    record Result(
+        @Describe("Selected class label, or empty string when abstained.") String label,
+        @Describe("Score in [0.0, 1.0] (0.0 when abstained).") double score,
+        @Describe("True when no class could be chosen unambiguously.") boolean abstained
+    ) {}
 
     /** Fastest fitted classifier: reads retained Multinomial Naive Bayes token statistics. */
     static Class<? extends Operation<Input, Result>> fastest() {

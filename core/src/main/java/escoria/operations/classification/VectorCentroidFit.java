@@ -1,6 +1,7 @@
 package escoria.operations.classification;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.operations.ranking.OnnxVectorPrepare;
 import escoria.toolkit.ComputationalStateStore;
@@ -15,8 +16,14 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /** Fits normalized class centroids from previously prepared vectors. */
+@Describe(title = "Fit Vector Centroids", value = "Computes and persists normalized class centroid vectors from a previously prepared vector collection.")
 public class VectorCentroidFit extends Operation<VectorCentroidFit.Input, VectorCentroidFit.FittedModel> {
-    public record Input(String modelName, String vectorCollectionName, List<String> labels) {}
+    @Describe("Target model name, source vector collection, and one class label per vector.")
+    public record Input(
+        @Describe("Unique name for the stored centroid model.") String modelName,
+        @Describe("Name of the prepared vector collection to aggregate.") String vectorCollectionName,
+        @Describe("Class labels aligned 1-to-1 with the vectors in the collection.") List<String> labels
+    ) {}
     public record FittedModel(String name, int exampleCount, List<String> labels) {}
     public record Model(int exampleCount, OnnxVectorPrepare.Role role, Map<String, float[]> centroids) implements Serializable {}
 

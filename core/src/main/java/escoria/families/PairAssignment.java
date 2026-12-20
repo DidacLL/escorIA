@@ -1,5 +1,6 @@
 package escoria.families;
 
+import escoria.core.Describe;
 import escoria.core.Family;
 import escoria.core.Operation;
 import escoria.operations.matching.GreedyWeightedMatch;
@@ -19,14 +20,20 @@ public interface PairAssignment extends Family<PairAssignment.Input, PairAssignm
     record PairWeight(String left, String right, double weight) {}
 
     /** Only finite positive weights for supplied items are eligible. Repeated items represent one item. */
-    record Input(List<String> leftItems, List<String> rightItems, List<PairWeight> weights) {}
+    @Describe("Left and right item sets together with positive candidate edge weights.")
+    record Input(
+        @Describe("Identifiers on the left side of the assignment.") List<String> leftItems,
+        @Describe("Identifiers on the right side of the assignment.") List<String> rightItems,
+        @Describe("Candidate (left, right, weight) edges with finite positive weights.") List<PairWeight> weights
+    ) {}
 
     /** The total is the sum of the weights of the returned pairs. */
+    @Describe("One-to-one matched pairs, total weight, and any unmatched items.")
     record Result(
-        double totalWeight,
-        List<PairWeight> matches,
-        List<String> unmatchedLeft,
-        List<String> unmatchedRight
+        @Describe("Sum of weights of all selected pairs.") double totalWeight,
+        @Describe("Selected one-to-one (left, right, weight) pairs.") List<PairWeight> matches,
+        @Describe("Left items with no assigned partner.") List<String> unmatchedLeft,
+        @Describe("Right items with no assigned partner.") List<String> unmatchedRight
     ) {}
 
     /** Fastest general bipartite assignment: single-pass greedy highest-weight selection. */

@@ -1,6 +1,7 @@
-package escoria.routines;
+package escoria.routines.ranking;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.families.Rank;
 import escoria.families.TextScoreMatrix;
@@ -12,6 +13,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Ranks whole candidate texts by normalized edit-distance similarity via {@link EditDistanceScoreMatrix}. */
+@Describe(title = "Fuzzy Rank", value = "Ranks inline candidate texts by normalized Levenshtein edit-distance similarity to the query.")
 public class FuzzyRankRoutine extends Routine<Rank.Input, Rank.Result> implements Rank {
 
     public FuzzyRankRoutine(Core core) {

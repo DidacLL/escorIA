@@ -1,6 +1,7 @@
-package escoria.routines;
+package escoria.routines.evidence;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.families.EvidenceEvaluate;
 import escoria.operations.evidence.OnnxNliJudge;
@@ -15,6 +16,7 @@ import java.util.function.Consumer;
  * unstructured linguistic claims (no structured predicate or blank {@code factKey}) to
  * {@link OnnxNliJudge}.
  */
+@Describe(title = "Structured Then NLI Evidence", value = "Uses deterministic extraction and predicate evaluation for structured claims, and ONNX NLI for unstructured prose claims.")
 public class StructuredThenNliRoutine extends Routine<EvidenceEvaluate.Input, EvidenceEvaluate.Result>
     implements EvidenceEvaluate, AutoCloseable {
 

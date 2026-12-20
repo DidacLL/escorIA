@@ -49,6 +49,8 @@ public class PlaygroundView extends BorderPane {
     private final ComboBox<String> familyFilter = new ComboBox<>();
     private final TextField search = new TextField();
 
+    private final Label title = new Label();
+    private final Label description = new Label();
     private final Label className = new Label();
     private final Label inputType = new Label();
     private final Label outputType = new Label();
@@ -115,11 +117,20 @@ public class PlaygroundView extends BorderPane {
             ) {
                 super.updateItem(operation, empty);
 
-                setText(empty || operation == null
+                String label = empty || operation == null
                     ? null
-                    : ClassNames.display(operation.className()));
-                setTooltip(empty || operation == null ? null
-                    : new Tooltip(operation.className()));
+                    : (operation.title() != null && !operation.title().isBlank()
+                        ? operation.title()
+                        : ClassNames.display(operation.className()));
+                setText(label);
+                if (empty || operation == null) {
+                    setTooltip(null);
+                } else {
+                    String tip = operation.description() != null && !operation.description().isBlank()
+                        ? operation.description() + "\n(" + operation.className() + ")"
+                        : operation.className();
+                    setTooltip(new Tooltip(tip));
+                }
             }
         });
 
@@ -183,13 +194,16 @@ public class PlaygroundView extends BorderPane {
             }
         });
 
+        title.setWrapText(true);
+        title.setStyle("-fx-font-weight: bold;");
+        description.setWrapText(true);
         className.setWrapText(true);
         inputType.setWrapText(true);
         outputType.setWrapText(true);
         families.setWrapText(true);
 
         var details = new VBox(8,
-            new Label("Operation"), className,
+            new Label("Operation"), title, description, className,
             new Label("Input type"), inputType,
             new Label("Output type"), outputType,
             new Label("Families"), families,
@@ -273,18 +287,23 @@ public class PlaygroundView extends BorderPane {
         }
         activeOperation = operation;
 
+        title.setText(operation == null ? ""
+            : (operation.title() != null && !operation.title().isBlank()
+                ? operation.title()
+                : ClassNames.display(operation.className())));
+        description.setText(operation == null || operation.description() == null
+            ? "" : operation.description());
+
         className.setText(operation == null
             ? "" : ClassNames.display(operation.className()));
         className.setTooltip(operation == null ? null
             : new Tooltip(operation.className()));
 
-        inputType.setText(operation == null
-            ? "" : ClassNames.display(operation.inputType().name()));
+        inputType.setText(operation == null ? "" : formatTypeWithDescription(operation.inputType()));
         inputType.setTooltip(operation == null ? null
             : new Tooltip(operation.inputType().name()));
 
-        outputType.setText(operation == null
-            ? "" : ClassNames.display(operation.outputType().name()));
+        outputType.setText(operation == null ? "" : formatTypeWithDescription(operation.outputType()));
         outputType.setTooltip(operation == null ? null
             : new Tooltip(operation.outputType().name()));
 
@@ -323,13 +342,22 @@ public class PlaygroundView extends BorderPane {
         }
     }
 
+    private static String formatTypeWithDescription(TypeDTO type) {
+        String display = ClassNames.display(type.name());
+        return type.description() != null && !type.description().isBlank()
+            ? display + " — " + type.description()
+            : display;
+    }
+
     private void filterOperations() {
         var family = familyFilter.getValue();
         var query = search.getText().strip().toLowerCase(Locale.ROOT);
 
         available.setPredicate(operation ->
             (family == null || operation.families().contains(family))
-                && operation.className().toLowerCase(Locale.ROOT).contains(query)
+                && (operation.className().toLowerCase(Locale.ROOT).contains(query)
+                    || (operation.title() != null && operation.title().toLowerCase(Locale.ROOT).contains(query))
+                    || (operation.description() != null && operation.description().toLowerCase(Locale.ROOT).contains(query)))
         );
     }
 

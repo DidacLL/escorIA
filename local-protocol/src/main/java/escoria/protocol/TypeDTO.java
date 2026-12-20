@@ -15,12 +15,14 @@ import java.util.List;
  * </ul>
  *
  * @param name        canonical Java type name (or generic type name for parameterized record fields)
+ * @param description human-readable explanation of this type, or {@code ""} when unspecified
  * @param elementType component/element type for arrays and {@code Collection} fields, otherwise {@code null}
  * @param fields      declared record components in order for Java {@code record}s, otherwise {@code null}
  * @param enumValues  declared enum constant names in order for Java {@code enum}s, otherwise {@code null}
  */
 public record TypeDTO(
     String name,
+    String description,
     TypeDTO elementType,
     List<FieldDTO> fields,
     List<String> enumValues

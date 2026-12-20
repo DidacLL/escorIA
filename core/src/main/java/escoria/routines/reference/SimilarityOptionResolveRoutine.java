@@ -1,6 +1,7 @@
-package escoria.routines;
+package escoria.routines.reference;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.families.OptionResolve;
 import escoria.families.TextScoreMatrix;
@@ -17,6 +18,7 @@ import java.util.function.Consumer;
  * Resolves a reference against option names and aliases using {@link EditDistanceScoreMatrix}
  * with parameterized similarity threshold and ambiguity margin.
  */
+@Describe(title = "Similarity Option Resolve", value = "Resolves a reference against option names and aliases using edit-distance similarity and an ambiguity margin.")
 public class SimilarityOptionResolveRoutine extends Routine<OptionResolve.Input, OptionResolve.Result>
         implements OptionResolve {
 

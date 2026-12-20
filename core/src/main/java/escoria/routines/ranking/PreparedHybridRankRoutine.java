@@ -1,6 +1,7 @@
-package escoria.routines;
+package escoria.routines.ranking;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.families.PreparedRank;
 import escoria.families.Rank;
@@ -20,6 +21,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Lexical shortlist over retained corpus statistics followed by dense reranking of shortlisted items only. */
+@Describe(title = "Prepared Hybrid Rank", value = "Shortlists a prepared collection with BM25, then reranks only the shortlisted items against stored ONNX vectors.")
 public class PreparedHybridRankRoutine extends Routine<PreparedRank.Input, PreparedRank.Result>
         implements PreparedRank, AutoCloseable {
 

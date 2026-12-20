@@ -1,6 +1,7 @@
 package escoria.operations.similarity;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.families.TextSimilarity;
 import java.util.function.Consumer;
@@ -8,6 +9,7 @@ import escoria.toolkit.TextProcessing;
 import java.util.HashSet;
 
 /** Jaccard similarity over distinct normalized alphanumeric tokens. */
+@Describe(title = "Lexical Similarity", value = "Computes Jaccard token-set similarity between two texts.")
 public class LexicalSimilarity extends Operation<TextSimilarity.Input, TextSimilarity.Result>
     implements TextSimilarity {
 

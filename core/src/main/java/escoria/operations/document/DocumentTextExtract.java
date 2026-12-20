@@ -1,6 +1,7 @@
 package escoria.operations.document;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.toolkit.Documents;
 import org.apache.pdfbox.Loader;
@@ -16,8 +17,10 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 /** Extracts native document text without performing OCR. */
+@Describe(title = "Extract Document Text", value = "Extracts native embedded text from PDF or DOCX files without running OCR.")
 public class DocumentTextExtract extends Operation<DocumentTextExtract.Input, DocumentTextExtract.Result> {
-    public record Input(String filePath) {}
+    @Describe("Path to a PDF or DOCX document on disk.")
+    public record Input(@Describe("Path to the PDF or DOCX file.") String filePath) {}
     /** Page numbers are one-based; DOCX uses one logical unit, not rendered pagination. */
     public record PageText(int page, String text, boolean hasNativeText) {}
     public record Result(List<PageText> pages) {}

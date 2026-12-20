@@ -1,6 +1,7 @@
-package escoria.routines;
+package escoria.routines.clustering;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.families.Cluster;
 import escoria.families.TextScoreMatrix;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** Clusters items via connected components of pairwise {@link LexicalScoreMatrix} edges above {@code similarityThreshold}. */
+@Describe(title = "Similarity Graph Cluster", value = "Clusters texts into connected components of pairwise lexical similarity above a threshold.")
 public class SimilarityGraphClusterRoutine extends Routine<Cluster.Input, Cluster.Result> implements Cluster {
 
     public SimilarityGraphClusterRoutine(Core core) {

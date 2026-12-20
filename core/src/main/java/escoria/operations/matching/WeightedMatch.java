@@ -1,6 +1,7 @@
 package escoria.operations.matching;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.families.PairAssignment;
 import org.jgrapht.alg.matching.MaximumWeightBipartiteMatching;
@@ -14,6 +15,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /** Solves the maximum-weight one-to-one assignment with bipartite graph matching. */
+@Describe(title = "Optimal Weighted Match", value = "Solves maximum-weight one-to-one bipartite matching using JGraphT.")
 public class WeightedMatch extends Operation<PairAssignment.Input, PairAssignment.Result> implements PairAssignment {
 
     private record Vertex(String item, boolean left) {}

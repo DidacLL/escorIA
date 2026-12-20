@@ -2,6 +2,7 @@ package escoria.operations.ranking;
 
 import ai.onnxruntime.OrtException;
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.operations.support.ModelConfig;
 import escoria.operations.support.OnnxTextEncoder;
@@ -14,10 +15,22 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** Encodes a named collection once for subsequent vector computations. */
+@Describe(title = "Prepare ONNX Vectors", value = "Encodes a text collection once with the configured ONNX model and persists normalized vectors for reuse.")
 public class OnnxVectorPrepare extends Operation<OnnxVectorPrepare.Input, OnnxVectorPrepare.PreparedState> {
     public enum Role { QUERY, PASSAGE }
-    public record Input(String collectionName, List<String> items, Role role) {}
-    public record PreparedState(String name, int itemCount, int dimensions, String modelId) {}
+    @Describe("Collection name, text items, and encoding role (QUERY or PASSAGE).")
+    public record Input(
+        @Describe("Unique name for the stored vector collection.") String collectionName,
+        @Describe("Ordered list of texts to encode.") List<String> items,
+        @Describe("Encoding prefix role: QUERY or PASSAGE.") Role role
+    ) {}
+    @Describe("Summary of the persisted vector collection.")
+    public record PreparedState(
+        @Describe("Stored collection name.") String name,
+        @Describe("Number of encoded items.") int itemCount,
+        @Describe("Embedding vector dimensionality.") int dimensions,
+        @Describe("SHA-256 identity of the encoder and settings used.") String modelId
+    ) {}
     public record Vectors(List<String> items, Role role, float[][] vectors) implements Serializable {}
 
     public static final String KIND = "vector";

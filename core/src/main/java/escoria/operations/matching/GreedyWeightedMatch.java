@@ -1,6 +1,7 @@
 package escoria.operations.matching;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.families.PairAssignment;
 
@@ -10,6 +11,7 @@ import java.util.HashSet;
 import java.util.function.Consumer;
 
 /** Builds an assignment by taking the highest-weight remaining compatible pair. */
+@Describe(title = "Greedy Weighted Match", value = "Computes a fast one-to-one bipartite assignment by greedily selecting highest-weight edges.")
 public class GreedyWeightedMatch extends Operation<PairAssignment.Input, PairAssignment.Result>
     implements PairAssignment {
 

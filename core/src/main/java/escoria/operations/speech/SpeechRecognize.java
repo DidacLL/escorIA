@@ -1,6 +1,7 @@
 package escoria.operations.speech;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.operations.support.ModelConfig;
 import org.vosk.Model;
@@ -26,6 +27,7 @@ import java.util.function.Consumer;
  * Reads {@code vosk.model} from {@code models.properties} when not supplied directly.
  * The loaded acoustic model is owned by this instance and released by {@link #close()}.
  */
+@Describe(title = "Speech Recognize (ASR)", value = "Transcribes spoken audio files into text and timed words using a local Vosk model.")
 public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechRecognize.Result>
     implements AutoCloseable {
 
@@ -36,7 +38,11 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
     private Model loadedModel;
     private boolean closed;
 
-    public record Input(String filePath, String modelPath) {}
+    @Describe("Audio file path and optional Vosk model directory override.")
+    public record Input(
+        @Describe("Path to the spoken audio file (WAV/PCM).") String filePath,
+        @Describe("Optional path to a Vosk model directory; uses configured default when blank.") String modelPath
+    ) {}
 
     /** Times are seconds from the beginning of the audio; confidence is native Vosk output. */
     public record Word(String word, double startSeconds, double endSeconds, double confidence) {}

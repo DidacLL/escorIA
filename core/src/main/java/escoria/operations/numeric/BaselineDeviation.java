@@ -1,6 +1,7 @@
 package escoria.operations.numeric;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.toolkit.ComputationalStateStore;
 
@@ -9,8 +10,13 @@ import java.io.UncheckedIOException;
 import java.util.function.Consumer;
 
 /** Compares an observation against a retained baseline without updating it. */
+@Describe(title = "Check Baseline Deviation", value = "Compares a numeric observation against a stored statistical baseline (z-score, IQR, and MAD).")
 public class BaselineDeviation extends Operation<BaselineDeviation.Input, BaselineDeviation.Result> {
-    public record Input(String baselineName, double value) {}
+    @Describe("Named numeric baseline and new observation to test for deviation.")
+    public record Input(
+        @Describe("Name of the stored numeric baseline.") String baselineName,
+        @Describe("New numeric observation to evaluate.") double value
+    ) {}
     public record Result(double zScore, double modifiedZScore, boolean outsideIqr,
                          double baselineMean, double baselineMedian) {}
 

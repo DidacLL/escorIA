@@ -1,6 +1,7 @@
 package escoria.operations.classification;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.toolkit.ComputationalStateStore;
 
@@ -21,9 +22,14 @@ import java.util.regex.Pattern;
  * have a distinct lifecycle from models fitted on labeled examples ({@link NaiveBayesFit},
  * {@link VectorCentroidFit}) and are not interchangeable on the same fitted model artifact.
  */
+@Describe(title = "Rule-Based Classify", value = "Classifies text using owner-defined keyword and regular expression rules stored in computational state.")
 public class RuleClassify extends Operation<RuleClassify.Input, RuleClassify.Result> {
 
-    public record Input(String text, String rulesetName) {}
+    @Describe("Input text and name of the stored keyword/regex ruleset.")
+    public record Input(
+        @Describe("Input text to classify.") String text,
+        @Describe("Name of the stored ruleset artifact.") String rulesetName
+    ) {}
     public record Result(String label, double score, boolean abstained) {}
     public record Rule(String label, String pattern, boolean regex) implements Serializable {}
     public record Ruleset(List<Rule> rules) implements Serializable {}

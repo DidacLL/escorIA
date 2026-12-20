@@ -1,11 +1,12 @@
 package escoria.families;
 
+import escoria.core.Describe;
 import escoria.core.Family;
 import escoria.core.Operation;
 import escoria.operations.evidence.OnnxNliJudge;
 import escoria.operations.evidence.StructuredPredicateEvaluate;
-import escoria.routines.ExtractAndEvaluateRoutine;
-import escoria.routines.StructuredThenNliRoutine;
+import escoria.routines.evidence.ExtractAndEvaluateRoutine;
+import escoria.routines.evidence.StructuredThenNliRoutine;
 
 /**
  * Evaluates whether supplied {@code sourceText} supports, contradicts, is neutral toward,
@@ -28,16 +29,26 @@ public interface EvidenceEvaluate extends Family<EvidenceEvaluate.Input, Evidenc
 
     enum Verdict { SUPPORTED, CONTRADICTED, NEUTRAL, UNRESOLVED }
 
+    @Describe("Claim to check: either a structured predicate + extraction target or a prose statement.")
     record Claim(
-        String statement,
-        StructuredPredicateEvaluate.PredicateSpec structuredPredicate,
-        Extract.ExtractionTarget extractionTarget
+        @Describe("Natural-language statement (used by NLI when no structured predicate is provided).") String statement,
+        @Describe("Optional deterministic predicate to evaluate against an extracted fact.") StructuredPredicateEvaluate.PredicateSpec structuredPredicate,
+        @Describe("Optional extraction target locating the fact inside sourceText.") Extract.ExtractionTarget extractionTarget
     ) {}
 
-    record Input(String sourceText, Claim claim) {}
+    @Describe("Source evidence text and the claim to evaluate against it.")
+    record Input(
+        @Describe("Evidence text to check the claim against.") String sourceText,
+        @Describe("Structured or linguistic claim to evaluate.") Claim claim
+    ) {}
 
     /** The optional score describes the selected method's result. It is not a shared confidence scale. */
-    record Result(Verdict verdict, Double score, String explanation) {}
+    @Describe("Evaluation verdict (SUPPORTED, CONTRADICTED, NEUTRAL, UNRESOLVED), optional score, and explanation.")
+    record Result(
+        @Describe("Verdict: SUPPORTED, CONTRADICTED, NEUTRAL, or UNRESOLVED.") Verdict verdict,
+        @Describe("Optional method-specific score (null when unresolved).") Double score,
+        @Describe("Human-readable explanation of how the verdict was reached.") String explanation
+    ) {}
 
     static Class<? extends Operation<Input, Result>> fastest() {
         return ExtractAndEvaluateRoutine.class;

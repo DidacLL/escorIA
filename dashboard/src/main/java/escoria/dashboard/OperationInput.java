@@ -72,11 +72,15 @@ public class OperationInput extends VBox {
 
             children.add(input);
 
-            var component = new VBox(
-                4,
-                new Label(field.name()),
-                input
-            );
+            var component = new VBox(4);
+            component.getChildren().add(new Label(field.name()));
+            if (field.description() != null && !field.description().isBlank()) {
+                var hint = new Label(field.description());
+                hint.setWrapText(true);
+                hint.setStyle("-fx-opacity: 0.75; -fx-font-size: 0.9em;");
+                component.getChildren().add(hint);
+            }
+            component.getChildren().add(input);
 
             component.setPadding(new Insets(0, 0, 0, 8));
 

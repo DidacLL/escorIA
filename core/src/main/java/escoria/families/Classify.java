@@ -1,10 +1,11 @@
 package escoria.families;
 
+import escoria.core.Describe;
 import escoria.core.Family;
 import escoria.core.Operation;
 import escoria.operations.classification.InlineNaiveBayesClassify;
 import escoria.operations.classification.NaiveBayesFit;
-import escoria.routines.NearestExampleClassifyRoutine;
+import escoria.routines.classification.NearestExampleClassifyRoutine;
 
 import java.util.List;
 
@@ -14,9 +15,18 @@ import java.util.List;
  */
 public interface Classify extends Family<Classify.Input, Classify.Result> {
 
-    record Input(String text, List<NaiveBayesFit.LabeledText> examples) {}
+    @Describe("Text to classify along with inline labeled training examples.")
+    record Input(
+        @Describe("Input text to classify.") String text,
+        @Describe("Labeled examples defining the candidate classes.") List<NaiveBayesFit.LabeledText> examples
+    ) {}
 
-    record Result(String label, double score, boolean abstained) {}
+    @Describe("Predicted class label, confidence score in [0, 1], and abstention flag.")
+    record Result(
+        @Describe("Selected class label, or empty string when abstained.") String label,
+        @Describe("Score in [0.0, 1.0] (0.0 when abstained).") double score,
+        @Describe("True when no class could be chosen unambiguously.") boolean abstained
+    ) {}
 
     static Class<? extends Operation<Input, Result>> fastest() {
         return NearestExampleClassifyRoutine.class;

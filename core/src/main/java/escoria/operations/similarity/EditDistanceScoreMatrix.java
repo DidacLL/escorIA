@@ -1,6 +1,7 @@
 package escoria.operations.similarity;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.families.TextScoreMatrix;
 import escoria.toolkit.TextProcessing;
@@ -12,6 +13,7 @@ import java.util.function.Consumer;
  * Atomic Levenshtein similarity matrix over two text batches, pre-normalizing each item once in
  * {@code O(M + N)}.
  */
+@Describe(title = "Edit Distance Score Matrix", value = "Computes a batch pairwise Levenshtein similarity matrix between two text lists.")
 public class EditDistanceScoreMatrix extends Operation<TextScoreMatrix.Input, TextScoreMatrix.Result>
         implements TextScoreMatrix {
 

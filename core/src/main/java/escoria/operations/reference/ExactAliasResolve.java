@@ -1,6 +1,7 @@
 package escoria.operations.reference;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.families.OptionResolve;
 
@@ -9,6 +10,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Resolves an exact name or owner-supplied alias after case and whitespace normalization. */
+@Describe(title = "Exact Alias Resolve", value = "Resolves a reference to an option by exact normalized name or alias match.")
 public class ExactAliasResolve extends Operation<OptionResolve.Input, OptionResolve.Result> implements OptionResolve {
 
     public ExactAliasResolve(Core core) {

@@ -1,6 +1,7 @@
 package escoria.operations.similarity;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 
 import java.util.function.Consumer;
@@ -11,6 +12,7 @@ import java.util.function.Consumer;
  * {@code O(M * N * D)} loop is a division-free dot product. Returns {@code 0.0} when either
  * vector has zero magnitude.
  */
+@Describe(title = "Vector Score Matrix", value = "Computes a batch pairwise cosine similarity matrix between two dense vector batches.")
 public class VectorScoreMatrix extends Operation<VectorScoreMatrix.Input, VectorScoreMatrix.Result> {
 
     public record Input(float[][] left, float[][] right) {}

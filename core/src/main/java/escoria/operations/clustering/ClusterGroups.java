@@ -11,7 +11,7 @@ import java.util.Objects;
 /**
  * Shared validation and canonical group-ordering helpers for clustering Operations.
  *
- * <p>Shared by {@link ExactGroup}, {@link escoria.routines.SimilarityGraphClusterRoutine}, and
+ * <p>Shared by {@link ExactGroup}, {@link escoria.routines.clustering.SimilarityGraphClusterRoutine}, and
  * {@link VectorKMeansCluster} so they stay decoupled from one another while enforcing the same output
  * invariant: item indices sorted ascending within each group, groups ordered by their smallest
  * item index, and {@code groupId} numbered {@code 0..groups.size()-1}.

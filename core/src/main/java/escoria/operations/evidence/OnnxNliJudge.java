@@ -2,6 +2,7 @@ package escoria.operations.evidence;
 
 import ai.onnxruntime.OrtException;
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.families.EvidenceEvaluate;
 import escoria.operations.support.ModelConfig;
@@ -24,6 +25,7 @@ import java.util.function.Consumer;
  * Set {@code nli.onnx.model} and {@code nli.onnx.tokenizer}; specify the export order
  * in {@code nli.onnx.labels} if the model's {@code config.json} has no usable labels.
  */
+@Describe(title = "ONNX NLI Evidence Judge", value = "Evaluates whether source text supports, contradicts, or is neutral toward a prose statement using a local ONNX NLI model.")
 public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEvaluate.Result>
     implements EvidenceEvaluate, AutoCloseable {
 

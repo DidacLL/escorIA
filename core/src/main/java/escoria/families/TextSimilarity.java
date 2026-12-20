@@ -1,11 +1,12 @@
 package escoria.families;
 
+import escoria.core.Describe;
 import escoria.core.Family;
 import escoria.core.Operation;
 import escoria.operations.similarity.ExactNormalizedSimilarity;
 import escoria.operations.similarity.LexicalSimilarity;
 import escoria.operations.support.OnnxTextEncoder;
-import escoria.routines.EmbeddingTextSimilarityRoutine;
+import escoria.routines.similarity.EmbeddingTextSimilarityRoutine;
 
 /**
  * Compares two plain texts. Scores are finite and between 0 and 1, inclusive;
@@ -15,8 +16,13 @@ import escoria.routines.EmbeddingTextSimilarityRoutine;
  */
 public interface TextSimilarity extends Family<TextSimilarity.Input, TextSimilarity.Result> {
 
-    record Input(String left, String right) {}
-    record Result(double score) {}
+    @Describe("Two plain texts to compare for similarity.")
+    record Input(
+        @Describe("First text to compare.") String left,
+        @Describe("Second text to compare.") String right
+    ) {}
+    @Describe("Similarity score in [0.0, 1.0] (higher means more similar).")
+    record Result(@Describe("Normalized similarity score in [0.0, 1.0].") double score) {}
 
     /** Selects semantic embedding comparison when configured, falling back to lexical similarity. */
     static Class<? extends Operation<Input, Result>> best() {

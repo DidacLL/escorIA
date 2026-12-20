@@ -1,6 +1,7 @@
-package escoria.routines;
+package escoria.routines.ranking;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.families.PreparedRank;
 import escoria.operations.encoding.OnnxTextEncode;
@@ -16,6 +17,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Dense retrieval Routine against retained passage embeddings; encodes only the query via {@link OnnxTextEncode}. */
+@Describe(title = "Prepared Vector Rank", value = "Encodes the query and ranks it against previously prepared ONNX passage vectors.")
 public class PreparedVectorRankRoutine extends Routine<PreparedRank.Input, PreparedRank.Result>
         implements PreparedRank, AutoCloseable {
 
