@@ -1,4 +1,4 @@
-package escoria.operations.recognition;
+package escoria.operations.speech;
 
 import escoria.core.Core;
 import escoria.core.Operation;

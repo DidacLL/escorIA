@@ -3,10 +3,9 @@ package escoria.routines;
 import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.core.Routine;
-import escoria.families.TextExtract;
 import escoria.families.TextRank;
-import escoria.operations.ranking.LexicalTextRank;
 import escoria.operations.extraction.OnnxQaExtract;
+import escoria.operations.ranking.LexicalTextRank;
 import escoria.toolkit.Documents;
 
 import java.io.IOException;
@@ -24,7 +23,6 @@ public class DocumentQaRoutine extends Routine<DocumentQaRoutine.Input, Document
 
     private final Class<? extends Operation<TextRank.Input, TextRank.Result>> ranker;
     private final Predicate<TextRank.Match> isRelevant;
-    private final Class<? extends Operation<TextExtract.Input, TextExtract.Result>> extractor;
 
     public record Input(String documentPath, String question, int chunkChars) {}
 
@@ -32,25 +30,22 @@ public class DocumentQaRoutine extends Routine<DocumentQaRoutine.Input, Document
      * Answer offsets are relative to the retrieved passage. A null extraction means the
      * extraction stage did not run. An extraction with found=false is a model abstention.
      */
-    public record Result(String passage, TextExtract.Result extraction) {}
+    public record Result(String passage, OnnxQaExtract.Result extraction) {}
 
     public DocumentQaRoutine(Core core) {
         // A positive BM25 score means there is at least one query term in the passage.
-        this(core, LexicalTextRank.class, match -> match.score() > 0.0,
-            OnnxQaExtract.isConfigured() ? OnnxQaExtract.class : null);
+        this(core, LexicalTextRank.class, match -> match.score() > 0.0);
     }
 
-    /** Supplies the ranker and its relevance rule. Pass a null extractor for retrieval alone. */
+    /** Supplies the ranker and the relevance rule for its scores. */
     public DocumentQaRoutine(
         Core core,
         Class<? extends Operation<TextRank.Input, TextRank.Result>> ranker,
-        Predicate<TextRank.Match> isRelevant,
-        Class<? extends Operation<TextExtract.Input, TextExtract.Result>> extractor
+        Predicate<TextRank.Match> isRelevant
     ) {
         super(core);
         this.ranker = Objects.requireNonNull(ranker);
         this.isRelevant = Objects.requireNonNull(isRelevant);
-        this.extractor = extractor;
     }
 
     @Override
@@ -73,12 +68,12 @@ public class DocumentQaRoutine extends Routine<DocumentQaRoutine.Input, Document
         }
 
         String passage = ranked.matches().getFirst().text();
-        if (extractor == null) {
+        if (!OnnxQaExtract.isConfigured()) {
             return new Result(passage, null);
         }
 
-        TextExtract.Result answer = core.run(
-            extractor, new TextExtract.Input(passage, input.question())
+        OnnxQaExtract.Result answer = core.run(
+            OnnxQaExtract.class, new OnnxQaExtract.Input(passage, input.question())
         ).await();
         return new Result(passage, answer);
     }

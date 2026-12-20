@@ -7,7 +7,7 @@ import escoria.operations.textmatch.LiteralTextMatch;
 import escoria.operations.textmatch.RegexTextMatch;
 
 /**
- * Deterministic text matching family comparing literal substring search against regular expressions.
+ * Finds matches for a supplied search value in the given text.
  */
 public interface TextMatch extends Family<TextMatch.Input, TextMatch.Result> {
 
@@ -15,7 +15,7 @@ public interface TextMatch extends Family<TextMatch.Input, TextMatch.Result> {
      * Text match parameters.
      *
      * @param text       source text to search
-     * @param pattern    literal substring or regular expression depending on the implementation
+     * @param pattern    search value interpreted by the selected implementation
      * @param ignoreCase whether matching is case-insensitive
      */
     record Input(String text, String pattern, boolean ignoreCase) {}
@@ -33,7 +33,7 @@ public interface TextMatch extends Family<TextMatch.Input, TextMatch.Result> {
         return LiteralTextMatch.class;
     }
 
-    /** Selects the most capable available implementation (regular expression matching). */
+    /** Selects the implementation with regular-expression support. */
     static Operation<Input, Result> best(Core core) {
         return new RegexTextMatch(core);
     }

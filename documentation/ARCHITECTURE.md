@@ -10,7 +10,7 @@ An Operation can produce intermediate outputs during execution; its final output
 
 A Routine extends `Routine<I, O>` (itself a subclass of `Operation<I, O>`) and is simply an Operation composed of other Operations, including other Routines. A Routine can be shipped directly in Java or generated and compiled from owner-authored source. Composition uses ordinary Java references, method calls, variables and control structures, invoking constituent Operations through `Core`.
 
-Operation families are Java interfaces. Different Operation classes implementing the same family interface are alternative implementations of the functionality through different techniques. Implementations share the types and functional meaning of the family contract.
+An Operation family defines a capability shared by multiple implementations. Its Java interface gives callers common input and output types. Implementations may use different techniques to provide that capability.
 
 An Operation does not need to implement a family.
 

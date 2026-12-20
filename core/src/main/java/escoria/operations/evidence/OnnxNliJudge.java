@@ -3,7 +3,6 @@ package escoria.operations.evidence;
 import ai.onnxruntime.OrtException;
 import escoria.core.Core;
 import escoria.core.Operation;
-import escoria.families.EvidenceJudge;
 import escoria.operations.support.ModelConfig;
 import escoria.operations.support.OnnxSupport;
 import escoria.toolkit.TextProcessing;
@@ -23,8 +22,15 @@ import java.util.function.Consumer;
  * Set {@code nli.onnx.model} and {@code nli.onnx.tokenizer}; specify the export order
  * in {@code nli.onnx.labels} if the model's {@code config.json} has no usable labels.
  */
-public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.Result>
-    implements EvidenceJudge, AutoCloseable {
+public class OnnxNliJudge extends Operation<OnnxNliJudge.Input, OnnxNliJudge.Result>
+    implements AutoCloseable {
+
+    public enum Verdict { SUPPORTED, CONTRADICTED, NEUTRAL, UNRESOLVED }
+
+    public record Input(String premise, String hypothesis) {}
+
+    /** Unresolved evaluations carry no score. */
+    public record Result(Verdict verdict, Double score, String explanation) {}
 
     private static final String SETTINGS = "nli.onnx";
     private OnnxSupport.LoadedModel model;
@@ -94,10 +100,10 @@ public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.R
     }
 
     @Override
-    public synchronized EvidenceJudge.Result execute(EvidenceJudge.Input input, Consumer<EvidenceJudge.Result> output) {
+    public synchronized Result execute(Input input, Consumer<Result> output) {
         if (input.premise() == null || input.premise().isBlank()
             || input.hypothesis() == null || input.hypothesis().isBlank()) {
-            return new EvidenceJudge.Result(Verdict.UNRESOLVED, null, "A premise and a hypothesis are required.");
+            return new Result(Verdict.UNRESOLVED, null, "A premise and a hypothesis are required.");
         }
 
         try {
@@ -119,7 +125,7 @@ public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.R
         }
     }
 
-    private EvidenceJudge.Result verdict(double[] probabilities) {
+    private Result verdict(double[] probabilities) {
         int winner = 0;
         for (int i = 1; i < probabilities.length; i++) {
             if (probabilities[i] > probabilities[winner]) {
@@ -129,10 +135,10 @@ public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.R
         // A tie provides no basis for choosing one verdict over another.
         for (int i = 0; i < probabilities.length; i++) {
             if (i != winner && probabilities[i] == probabilities[winner]) {
-                return new EvidenceJudge.Result(Verdict.UNRESOLVED, null, "NLI class scores tie.");
+                return new Result(Verdict.UNRESOLVED, null, "NLI class scores tie.");
             }
         }
-        return new EvidenceJudge.Result(
+        return new Result(
             labels[winner], probabilities[winner], "ONNX NLI via " + model.provider()
         );
     }

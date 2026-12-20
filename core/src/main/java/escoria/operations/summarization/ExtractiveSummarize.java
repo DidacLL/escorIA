@@ -2,7 +2,6 @@ package escoria.operations.summarization;
 
 import escoria.core.Core;
 import escoria.core.Operation;
-import escoria.families.TextSummarize;
 import escoria.toolkit.TextProcessing;
 
 import java.util.ArrayList;
@@ -14,16 +13,19 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /** Assembles a summary from distinct sentences in the supplied text. */
-public class ExtractiveSummarize extends Operation<TextSummarize.Input, TextSummarize.Result>
-    implements TextSummarize {
+public class ExtractiveSummarize extends Operation<ExtractiveSummarize.Input, ExtractiveSummarize.Result> {
+
+    public record Input(String text, int maxSentences) {}
+
+    public record Result(String summary) {}
 
     public ExtractiveSummarize(Core core) {
         super(core);
     }
 
     @Override
-    public TextSummarize.Result execute(TextSummarize.Input input, Consumer<TextSummarize.Result> output) {
-        return new TextSummarize.Result(summarize(input.text(), input.maxSentences()));
+    public Result execute(Input input, Consumer<Result> output) {
+        return new Result(summarize(input.text(), input.maxSentences()));
     }
 
     /** Selects distinct source sentences by recurring terms. The default is three sentences. */

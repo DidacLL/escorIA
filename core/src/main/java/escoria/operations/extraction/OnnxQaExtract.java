@@ -3,7 +3,6 @@ package escoria.operations.extraction;
 import ai.onnxruntime.OrtException;
 import escoria.core.Core;
 import escoria.core.Operation;
-import escoria.families.TextExtract;
 import escoria.operations.support.ModelConfig;
 import escoria.operations.support.OnnxSupport;
 
@@ -19,8 +18,13 @@ import java.util.function.Consumer;
  * <p>The loaded ONNX session and tokenizer are owned by this instance and released by {@link #close()}.
  * Long contexts are scanned in overlapping windows. Answer offsets refer to the original input.
  */
-public class OnnxQaExtract extends Operation<TextExtract.Input, TextExtract.Result>
-    implements TextExtract, AutoCloseable {
+public class OnnxQaExtract extends Operation<OnnxQaExtract.Input, OnnxQaExtract.Result>
+    implements AutoCloseable {
+
+    public record Input(String context, String question) {}
+
+    /** Offsets index the original context in Java characters. The end is exclusive. */
+    public record Result(String answer, int start, int end, double score, boolean found) {}
 
     private static final String SETTINGS = "qa.onnx";
     private OnnxSupport.LoadedModel model;
@@ -65,10 +69,10 @@ public class OnnxQaExtract extends Operation<TextExtract.Input, TextExtract.Resu
     }
 
     @Override
-    public synchronized TextExtract.Result execute(TextExtract.Input input, Consumer<TextExtract.Result> output) {
+    public synchronized Result execute(Input input, Consumer<Result> output) {
         String context = input.context() == null ? "" : input.context();
         if (context.isBlank()) {
-            return new TextExtract.Result("", -1, -1, 0.0, false);
+            return new Result("", -1, -1, 0.0, false);
         }
 
         try {
@@ -83,16 +87,16 @@ public class OnnxQaExtract extends Operation<TextExtract.Input, TextExtract.Resu
         }
     }
 
-    private TextExtract.Result search(String context, String question) throws OrtException {
+    private Result search(String context, String question) throws OrtException {
         // Overlap gives a span that straddles a window boundary a chance to appear whole.
-        TextExtract.Result best = new TextExtract.Result("", -1, -1, 0.0, false);
+        Result best = new Result("", -1, -1, 0.0, false);
         for (int offset = 0; offset < context.length(); offset += windowChars - overlapChars) {
             int endOffset = offset + Math.min(windowChars, context.length() - offset);
             // Keep a surrogate pair intact when it straddles the window boundary.
             int windowStart = splitsCodePoint(context, offset) ? offset - 1 : offset;
             int windowEnd = splitsCodePoint(context, endOffset) ? endOffset + 1 : endOffset;
             String window = context.substring(windowStart, windowEnd);
-            TextExtract.Result candidate = findInWindow(question, window, windowStart);
+            Result candidate = findInWindow(question, window, windowStart);
             if (candidate.found() && candidate.score() > best.score()) {
                 best = candidate;
             }
@@ -103,7 +107,7 @@ public class OnnxQaExtract extends Operation<TextExtract.Input, TextExtract.Resu
         return best;
     }
 
-    private TextExtract.Result findInWindow(String question, String window, int baseOffset) throws OrtException {
+    private Result findInWindow(String question, String window, int baseOffset) throws OrtException {
         var encoded = model.tokenizer().encode(question, window);
         try (var result = OnnxSupport.run(model, encoded, outputs)) {
             float[] startLogits = tokenScores(result.get(startOutput).orElseThrow().getValue(), startOutput);
@@ -146,13 +150,13 @@ public class OnnxQaExtract extends Operation<TextExtract.Input, TextExtract.Resu
             }
 
             if (bestStart < 0) {
-                return new TextExtract.Result("", -1, -1, 0.0, false);
+                return new Result("", -1, -1, 0.0, false);
             }
             // DJL reports Unicode code point offsets. Java substring indexes UTF-16 units.
             int charStart = window.offsetByCodePoints(0, bestStart);
             int charEnd = window.offsetByCodePoints(charStart, bestEnd - bestStart);
             String span = window.substring(charStart, charEnd);
-            return new TextExtract.Result(span, baseOffset + charStart, baseOffset + charEnd, bestMargin, !span.isBlank());
+            return new Result(span, baseOffset + charStart, baseOffset + charEnd, bestMargin, !span.isBlank());
         }
     }
 
