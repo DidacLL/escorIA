@@ -12,20 +12,32 @@ public final class Documentation {
     private Documentation() {}
 
     public static void open() throws IOException {
-        openPage(ApplicationPaths.DOCUMENTATION.resolve("index.html"));
+        openPage("index.html");
     }
 
     public static void open(String className) throws IOException {
-        openPage(ApplicationPaths.DOCUMENTATION.resolve(
-            className.replace('.', '/').replace('$', '.') + ".html"
-        ));
+        openPage(className.replace('.', '/').replace('$', '.') + ".html");
     }
 
-    private static void openPage(Path page) throws IOException {
-        if (!Files.isRegularFile(page)) {
-            throw new IOException("Documentation not available: " + page);
+    private static void openPage(String relativePath) throws IOException {
+        Path installed = ApplicationPaths.DOCUMENTATION.resolve(relativePath);
+        if (Files.isRegularFile(installed)) {
+            Desktop.getDesktop().browse(installed.toUri());
+            return;
         }
 
-        Desktop.getDesktop().browse(page.toUri());
+        // Local development fallback when running from the repository without a packaged installation.
+        for (Path devRoot : new Path[] {
+            Path.of("core", "target", "reports", "apidocs"),
+            Path.of("..", "core", "target", "reports", "apidocs")
+        }) {
+            Path devPage = devRoot.resolve(relativePath);
+            if (Files.isRegularFile(devPage)) {
+                Desktop.getDesktop().browse(devPage.toUri());
+                return;
+            }
+        }
+
+        throw new IOException("Documentation not available: " + installed);
     }
 }
