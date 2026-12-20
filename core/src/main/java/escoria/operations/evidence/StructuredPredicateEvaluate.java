@@ -1,6 +1,7 @@
 package escoria.operations.evidence;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.families.EvidenceEvaluate;
 import escoria.toolkit.TextProcessing;
@@ -24,6 +25,7 @@ import java.util.regex.Pattern;
  * mismatched or partially absent units, and unsupported kind/operator combinations return
  * {@link EvidenceEvaluate.Verdict#UNRESOLVED}.
  */
+@Describe(title = "Predicate Evaluate", value = "Checks whether given facts (numbers with units, dates, text, true/false) satisfy a rule such as >= or ==.")
 public class StructuredPredicateEvaluate
     extends Operation<StructuredPredicateEvaluate.Input, StructuredPredicateEvaluate.Result> {
 

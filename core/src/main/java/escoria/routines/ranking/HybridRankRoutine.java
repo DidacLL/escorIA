@@ -1,6 +1,7 @@
-package escoria.routines;
+package escoria.routines.ranking;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.families.Rank;
 import escoria.operations.encoding.OnnxTextEncode;
@@ -12,6 +13,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Lexical candidate selection followed by dense reranking via {@link VectorRankRoutine}. */
+@Describe(title = "Hybrid Rank", value = "Finds likely matches with fast keyword search, then re-orders the top results by meaning.")
 public class HybridRankRoutine extends Routine<Rank.Input, Rank.Result>
         implements Rank, AutoCloseable {
 

@@ -50,6 +50,8 @@ public class RoutineEditor extends BorderPane {
     private final ListView<RoutineSource> routines = new ListView<>();
 
     private final TextField className = new TextField();
+    private final TextField title = new TextField();
+    private final TextField description = new TextField();
     private final ComboBox<FamilyDTO> family = new ComboBox<>();
     private final TextField inputType = new TextField();
     private final TextField outputType = new TextField();
@@ -64,7 +66,7 @@ public class RoutineEditor extends BorderPane {
     private final Tab diagnosticsTab;
     private final Tab contractTab;
     private static final RoutineSource EMPTY = new RoutineSource(
-        "", null, "", "", false, List.of(), List.of(), ""
+        "", "", "", null, "", "", false, List.of(), List.of(), ""
     );
 
     private final Label editState = new Label();
@@ -80,7 +82,11 @@ public class RoutineEditor extends BorderPane {
             @Override
             protected void updateItem(RoutineSource source, boolean empty) {
                 super.updateItem(source, empty);
-                setText(empty || source == null ? null : ClassNames.display(source.className()));
+                String label = empty || source == null ? null
+                    : (source.title() != null && !source.title().isBlank()
+                        ? source.title()
+                        : ClassNames.display(source.className()));
+                setText(label);
                 setTooltip(empty || source == null ? null
                     : new Tooltip(source.className()));
             }
@@ -181,19 +187,24 @@ public class RoutineEditor extends BorderPane {
         fields.setHgap(8);
         fields.setVgap(6);
         fields.setPadding(new Insets(4));
+        title.setPromptText("Short human-friendly title");
+        description.setPromptText("Brief explanation of what this Routine does");
+
         fields.addRow(0, new Label("Class name"), className);
-        fields.addRow(1, new Label("Family"),
+        fields.addRow(1, new Label("Title"), title);
+        fields.addRow(2, new Label("Description"), description);
+        fields.addRow(3, new Label("Family"),
             new HBox(8, family, clearFamily));
-        fields.addRow(2, new Label("Input type"), inputType);
-        fields.addRow(3, new Label("Output type"), outputType);
-        fields.addRow(4, new Label("Resumable"), resumable);
-        fields.addRow(5, new Label("Imports"),
+        fields.addRow(4, new Label("Input type"), inputType);
+        fields.addRow(5, new Label("Output type"), outputType);
+        fields.addRow(6, new Label("Resumable"), resumable);
+        fields.addRow(7, new Label("Imports"),
             new VBox(6,
                 operationPicker,
                 operationActions,
                 imports
             ));
-        fields.addRow(6, new Label("Shared Operations"), sharedOperations);
+        fields.addRow(8, new Label("Shared Operations"), sharedOperations);
 
         var fieldsScroll = new ScrollPane(fields);
         fieldsScroll.setFitToWidth(true);
@@ -245,6 +256,8 @@ public class RoutineEditor extends BorderPane {
         setCenter(split);
 
         className.textProperty().addListener((observable, oldValue, value) -> updateDirty());
+        title.textProperty().addListener((observable, oldValue, value) -> updateDirty());
+        description.textProperty().addListener((observable, oldValue, value) -> updateDirty());
         family.valueProperty().addListener((observable, oldValue, value) -> updateDirty());
         inputType.textProperty().addListener((observable, oldValue, value) -> updateDirty());
         outputType.textProperty().addListener((observable, oldValue, value) -> updateDirty());
@@ -458,6 +471,8 @@ public class RoutineEditor extends BorderPane {
 
         return new RoutineSource(
             className.getText().strip(),
+            title.getText().strip(),
+            description.getText().strip(),
             selected == null ? null : selected.className(),
             inputType.getText().strip(),
             outputType.getText().strip(),
@@ -470,6 +485,8 @@ public class RoutineEditor extends BorderPane {
 
     private void showSource(RoutineSource source) {
         className.setText(source.className());
+        title.setText(source.title() == null ? "" : source.title());
+        description.setText(source.description() == null ? "" : source.description());
 
         var selected = family.getItems().stream()
             .filter(item -> item.className().equals(source.family()))

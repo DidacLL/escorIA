@@ -1,6 +1,7 @@
 package escoria.operations.classification;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.families.Classify;
 
@@ -8,6 +9,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Fits a multinomial naive Bayes model inline and classifies the input text. */
+@Describe(title = "Naive Bayes Classify", value = "Learns categories from the given examples on the spot and assigns the best category to the text.")
 public class InlineNaiveBayesClassify extends Operation<Classify.Input, Classify.Result> implements Classify {
 
     public InlineNaiveBayesClassify(Core core) {

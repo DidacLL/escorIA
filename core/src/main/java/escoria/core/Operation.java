@@ -35,6 +35,31 @@ public abstract class Operation<I, O> {
         this.core = core;
     }
 
+    /** Short human-readable title from {@link Describe}, falling back to the simple class name. */
+    public String getTitle() {
+        return titleOf(getClass());
+    }
+
+    /** Human-readable description from {@link Describe}, or {@code ""} when unspecified. */
+    public String getDescription() {
+        return descriptionOf(getClass());
+    }
+
+    /** Resolves the display title of an Operation class without instantiating it. */
+    public static String titleOf(Class<?> type) {
+        Describe meta = type.getAnnotation(Describe.class);
+        if (meta != null && !meta.title().isBlank()) {
+            return meta.title().strip();
+        }
+        return type.getSimpleName();
+    }
+
+    /** Resolves the description of an Operation, record type, or record component without instantiating it. */
+    public static String descriptionOf(java.lang.reflect.AnnotatedElement element) {
+        Describe meta = element.getAnnotation(Describe.class);
+        return meta == null ? "" : meta.value().strip();
+    }
+
     /**
      * Runs this Operation on {@code input}. Invoked exclusively by {@link Run} inside
      * {@code escoria.core}; Operations and Routines invoke other Operations via {@link Core#run}.

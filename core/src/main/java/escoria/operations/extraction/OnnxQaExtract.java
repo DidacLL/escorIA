@@ -2,6 +2,7 @@ package escoria.operations.extraction;
 
 import ai.onnxruntime.OrtException;
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.families.Extract;
 import escoria.operations.support.ModelConfig;
@@ -20,6 +21,7 @@ import java.util.function.Consumer;
  * <p>The loaded ONNX session and tokenizer are owned by this instance and released by {@link #close()}.
  * Long contexts are scanned in overlapping windows. Answer offsets refer to the original input.
  */
+@Describe(title = "Extractive QA", value = "Finds the exact phrase in a text that answers a question using a local QA model.")
 public class OnnxQaExtract extends Operation<Extract.Input, Extract.Result>
     implements Extract, AutoCloseable {
 

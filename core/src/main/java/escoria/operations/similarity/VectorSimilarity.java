@@ -1,6 +1,7 @@
 package escoria.operations.similarity;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 
 import java.util.function.Consumer;
@@ -10,6 +11,7 @@ import java.util.function.Consumer;
  * Returns 0.0 when either vector has zero magnitude. For nonzero vectors
  * the score is in [-1.0, 1.0]; negative values represent opposed directions.
  */
+@Describe(title = "Vector Similarity", value = "Measures how closely two numeric meaning vectors align.")
 public class VectorSimilarity extends Operation<VectorSimilarity.Input, VectorSimilarity.Result> {
 
     public record Input(float[] left, float[] right) {}

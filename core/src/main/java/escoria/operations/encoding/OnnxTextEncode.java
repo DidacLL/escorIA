@@ -2,6 +2,7 @@ package escoria.operations.encoding;
 
 import ai.onnxruntime.OrtException;
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.operations.ranking.OnnxVectorPrepare;
 import escoria.operations.support.ModelConfig;
@@ -20,11 +21,21 @@ import java.util.function.Consumer;
  * {@link #close()} is invoked. Uses a read/write lock so concurrent Runs can execute inference in
  * parallel while {@link #close()} waits for in-flight calls before releasing native resources.
  */
+@Describe(title = "Text Embeddings", value = "Turns a list of texts into numeric meaning vectors using the local embedding model.")
 public class OnnxTextEncode extends Operation<OnnxTextEncode.Input, OnnxTextEncode.Result>
         implements AutoCloseable {
 
-    public record Input(List<String> texts, OnnxVectorPrepare.Role role) {}
-    public record Result(float[][] vectors, int dimensions, String modelId) {}
+    @Describe("Batch of texts and encoding role (QUERY or PASSAGE) for ONNX embedding.")
+    public record Input(
+        @Describe("Nonempty list of texts to encode.") List<String> texts,
+        @Describe("Encoding prefix role: QUERY or PASSAGE.") OnnxVectorPrepare.Role role
+    ) {}
+    @Describe("Normalized dense embedding vectors, dimensionality, and encoder model identity.")
+    public record Result(
+        @Describe("Normalized float vectors matching the input text order.") float[][] vectors,
+        @Describe("Number of dimensions per vector.") int dimensions,
+        @Describe("SHA-256 identity of the encoder and settings used.") String modelId
+    ) {}
 
     private final ReentrantReadWriteLock lifecycleLock = new ReentrantReadWriteLock();
     private volatile OnnxTextEncoder encoder;

@@ -147,6 +147,16 @@ public class Database {
             var columns = handle.createQuery("PRAGMA table_info(routines)")
                 .map((rs, ctx) -> rs.getString("name"))
                 .list();
+            if (!columns.contains("title")) {
+                handle.execute(
+                    "ALTER TABLE routines ADD COLUMN title TEXT NOT NULL DEFAULT ''"
+                );
+            }
+            if (!columns.contains("description")) {
+                handle.execute(
+                    "ALTER TABLE routines ADD COLUMN description TEXT NOT NULL DEFAULT ''"
+                );
+            }
             if (!columns.contains("shared_operations")) {
                 handle.execute(
                     "ALTER TABLE routines ADD COLUMN shared_operations TEXT NOT NULL DEFAULT '[]'"
@@ -299,10 +309,12 @@ public class Database {
 
             jdbi.useHandle(handle -> handle.createUpdate("""
                 INSERT INTO routines (
-                    class_name, family, input_type, output_type, resumable, imports, shared_operations, body
-                ) VALUES (:className, :family, :inputType, :outputType,
+                    class_name, title, description, family, input_type, output_type, resumable, imports, shared_operations, body
+                ) VALUES (:className, :title, :description, :family, :inputType, :outputType,
                           :resumable, :imports, :sharedOperations, :body)
                 ON CONFLICT(class_name) DO UPDATE SET
+                    title = excluded.title,
+                    description = excluded.description,
                     family = excluded.family,
                     input_type = excluded.input_type,
                     output_type = excluded.output_type,
@@ -312,6 +324,8 @@ public class Database {
                     body = excluded.body
                 """)
                 .bind("className", source.className())
+                .bind("title", source.title() == null ? "" : source.title())
+                .bind("description", source.description() == null ? "" : source.description())
                 .bind("family", source.family())
                 .bind("inputType", source.inputType())
                 .bind("outputType", source.outputType())

@@ -1,6 +1,7 @@
 package escoria.families;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Family;
 import escoria.core.Operation;
 import escoria.operations.similarity.LexicalScoreMatrix;
@@ -13,8 +14,13 @@ import java.util.List;
  */
 public interface TextScoreMatrix extends Family<TextScoreMatrix.Input, TextScoreMatrix.Result> {
 
-    record Input(List<String> left, List<String> right) {}
-    record Result(double[][] scores) {}
+    @Describe("Two ordered text batches for pairwise similarity matrix computation.")
+    record Input(
+        @Describe("Left-side texts (matrix rows).") List<String> left,
+        @Describe("Right-side texts (matrix columns).") List<String> right
+    ) {}
+    @Describe("Pairwise similarity matrix scores[i][j] in [0.0, 1.0].")
+    record Result(@Describe("2D array of pairwise similarities [left.size()][right.size()].") double[][] scores) {}
 
     static Class<? extends Operation<Input, Result>> fastest() {
         return LexicalScoreMatrix.class;

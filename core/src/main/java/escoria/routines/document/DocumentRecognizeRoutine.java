@@ -1,6 +1,7 @@
-package escoria.routines;
+package escoria.routines.document;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.operations.document.DocumentTextExtract;
 import escoria.operations.ocr.OcrRecognize;
@@ -18,6 +19,7 @@ import java.util.function.Consumer;
  * <p>Kept standalone rather than wrapped in a single-implementation family until multiple
  * interchangeable document-recognition strategies exist.
  */
+@Describe(title = "Document Recognize", value = "Reads text directly from digital PDF/Word pages and automatically uses OCR only on scanned pages.")
 public class DocumentRecognizeRoutine
         extends Routine<DocumentRecognizeRoutine.Input, DocumentRecognizeRoutine.Result> {
 

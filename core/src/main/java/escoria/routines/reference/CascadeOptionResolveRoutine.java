@@ -1,6 +1,7 @@
-package escoria.routines;
+package escoria.routines.reference;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.families.OptionResolve;
 import escoria.operations.encoding.OnnxTextEncode;
@@ -21,6 +22,7 @@ import java.util.function.Consumer;
  * and finally ONNX embedding cosine similarity when configured. Short-circuits on both
  * {@code SELECTED} and {@code AMBIGUOUS}; only {@code UNRESOLVED} cascades.
  */
+@Describe(title = "Cascade Option Resolve", value = "Tries exact name match first, then spelling similarity, and finally meaning similarity if needed.")
 public class CascadeOptionResolveRoutine extends Routine<OptionResolve.Input, OptionResolve.Result>
         implements OptionResolve, AutoCloseable {
 

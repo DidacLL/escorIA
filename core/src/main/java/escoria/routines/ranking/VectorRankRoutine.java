@@ -1,6 +1,7 @@
-package escoria.routines;
+package escoria.routines.ranking;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.families.Rank;
 import escoria.operations.encoding.OnnxTextEncode;
@@ -14,6 +15,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Cold dense retrieval Routine: encodes query and candidates via {@link OnnxTextEncode} and scores via {@link VectorScoreMatrix}. */
+@Describe(title = "Embedding Rank", value = "Ranks a list of texts by how closely their meaning matches the search query.")
 public class VectorRankRoutine extends Routine<Rank.Input, Rank.Result>
         implements Rank, AutoCloseable {
 

@@ -4,6 +4,7 @@ import com.github.difflib.DiffUtils;
 import com.github.difflib.algorithm.DiffAlgorithmI;
 import com.github.difflib.algorithm.myers.MeyersDiffWithLinearSpace;
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Minimal insertions and deletions between the lines of two texts. */
+@Describe(title = "Line Diff", value = "Shows which lines were added, removed, or kept unchanged between two versions of text.")
 public class LineDiff extends Operation<LineDiff.Input, LineDiff.Result> {
 
     public enum Kind { EQUAL, INSERT, DELETE }

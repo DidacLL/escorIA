@@ -76,23 +76,23 @@ class OperationInputRedirectTest {
     }
 
     private static TypeDTO scalar(String name) {
-        return new TypeDTO(name, null, null, null);
+        return new TypeDTO(name, "", null, null, null);
     }
 
     private static TypeDTO listOf(TypeDTO element) {
-        return new TypeDTO("java.util.List<" + element.name() + ">", element, null, null);
+        return new TypeDTO("java.util.List<" + element.name() + ">", "", element, null, null);
     }
 
     private static TypeDTO arrayOf(String arrayName, TypeDTO element) {
-        return new TypeDTO(arrayName, element, null, null);
+        return new TypeDTO(arrayName, "", element, null, null);
     }
 
     private static TypeDTO enumType(String name, List<String> values) {
-        return new TypeDTO(name, null, null, values);
+        return new TypeDTO(name, "", null, null, values);
     }
 
     private static TypeDTO recordType(String name, List<FieldDTO> fields) {
-        return new TypeDTO(name, null, fields, null);
+        return new TypeDTO(name, "", null, fields, null);
     }
 
     private static List<OperationDTO> redirectedOperationDTOs() {
@@ -103,140 +103,123 @@ class OperationInputRedirectTest {
         TypeDTO floatArrayType = arrayOf("float[]", scalar("float"));
 
         TypeDTO extractionTarget = recordType("escoria.families.Extract.ExtractionTarget", List.of(
-                new FieldDTO("fieldName", stringType),
-                new FieldDTO("description", stringType),
-                new FieldDTO("patternHint", stringType)
+                new FieldDTO("fieldName", "", stringType),
+                new FieldDTO("description", "", stringType),
+                new FieldDTO("patternHint", "", stringType)
         ));
         TypeDTO typedValue = recordType("escoria.operations.evidence.StructuredPredicateEvaluate.TypedValue", List.of(
-                new FieldDTO("kind", enumType("Kind", List.of("NUMBER", "TEXT", "BOOLEAN", "TEMPORAL"))),
-                new FieldDTO("numberValue", scalar("java.lang.Double")),
-                new FieldDTO("unit", stringType),
-                new FieldDTO("textValue", stringType),
-                new FieldDTO("booleanValue", scalar("java.lang.Boolean")),
-                new FieldDTO("temporalValue", stringType)
+                new FieldDTO("kind", "", enumType("Kind", List.of("NUMBER", "TEXT", "BOOLEAN", "TEMPORAL"))),
+                new FieldDTO("numberValue", "", scalar("java.lang.Double")),
+                new FieldDTO("unit", "", stringType),
+                new FieldDTO("textValue", "", stringType),
+                new FieldDTO("booleanValue", "", scalar("java.lang.Boolean")),
+                new FieldDTO("temporalValue", "", stringType)
         ));
         TypeDTO predicateSpec = recordType("escoria.operations.evidence.StructuredPredicateEvaluate.PredicateSpec", List.of(
-                new FieldDTO("factKey", stringType),
-                new FieldDTO("operator", enumType("Operator", List.of("EQ", "NE", "LT", "LE", "GT", "GE", "IN", "CONTAINS"))),
-                new FieldDTO("target", typedValue),
-                new FieldDTO("values", listOf(typedValue))
+                new FieldDTO("factKey", "", stringType),
+                new FieldDTO("operator", "", enumType("Operator", List.of("EQ", "NE", "LT", "LE", "GT", "GE", "IN", "CONTAINS"))),
+                new FieldDTO("target", "", typedValue),
+                new FieldDTO("values", "", listOf(typedValue))
         ));
         TypeDTO factType = recordType("escoria.operations.evidence.StructuredPredicateEvaluate.Fact", List.of(
-                new FieldDTO("key", stringType),
-                new FieldDTO("value", typedValue)
+                new FieldDTO("key", "", stringType),
+                new FieldDTO("value", "", typedValue)
         ));
         TypeDTO claimType = recordType("escoria.families.EvidenceEvaluate.Claim", List.of(
-                new FieldDTO("statement", stringType),
-                new FieldDTO("structuredPredicate", predicateSpec),
-                new FieldDTO("extractionTarget", extractionTarget)
+                new FieldDTO("statement", "", stringType),
+                new FieldDTO("structuredPredicate", "", predicateSpec),
+                new FieldDTO("extractionTarget", "", extractionTarget)
         ));
         TypeDTO labeledText = recordType("escoria.operations.classification.NaiveBayesFit.LabeledText", List.of(
-                new FieldDTO("text", stringType),
-                new FieldDTO("label", stringType)
+                new FieldDTO("text", "", stringType),
+                new FieldDTO("label", "", stringType)
         ));
         TypeDTO pairWeight = recordType("escoria.families.PairAssignment.PairWeight", List.of(
-                new FieldDTO("left", stringType),
-                new FieldDTO("right", stringType),
-                new FieldDTO("weight", doubleType)
+                new FieldDTO("left", "", stringType),
+                new FieldDTO("right", "", stringType),
+                new FieldDTO("weight", "", doubleType)
         ));
         TypeDTO optionType = recordType("escoria.families.OptionResolve.Option", List.of(
-                new FieldDTO("id", stringType),
-                new FieldDTO("name", stringType),
-                new FieldDTO("aliases", listOf(stringType))
+                new FieldDTO("id", "", stringType),
+                new FieldDTO("name", "", stringType),
+                new FieldDTO("aliases", "", listOf(stringType))
         ));
 
         return List.of(
-                new OperationDTO("escoria.operations.ranking.LexicalIndexPrepare",
-                        recordType("LexicalIndexPrepare.Input", List.of(
-                                new FieldDTO("collectionName", stringType),
-                                new FieldDTO("items", listOf(stringType)))),
+                new OperationDTO("escoria.operations.ranking.LexicalIndexPrepare", "escoria.operations.ranking.LexicalIndexPrepare", "", recordType("LexicalIndexPrepare.Input", List.of(
+                                new FieldDTO("collectionName", "", stringType),
+                                new FieldDTO("items", "", listOf(stringType)))),
                         stringType, List.of()),
-                new OperationDTO("escoria.operations.ranking.OnnxVectorPrepare",
-                        recordType("OnnxVectorPrepare.Input", List.of(
-                                new FieldDTO("collectionName", stringType),
-                                new FieldDTO("items", listOf(stringType)),
-                                new FieldDTO("role", enumType("Role", List.of("QUERY", "PASSAGE"))))),
+                new OperationDTO("escoria.operations.ranking.OnnxVectorPrepare", "escoria.operations.ranking.OnnxVectorPrepare", "", recordType("OnnxVectorPrepare.Input", List.of(
+                                new FieldDTO("collectionName", "", stringType),
+                                new FieldDTO("items", "", listOf(stringType)),
+                                new FieldDTO("role", "", enumType("Role", List.of("QUERY", "PASSAGE"))))),
                         stringType, List.of()),
-                new OperationDTO("escoria.operations.classification.NaiveBayesFit",
-                        recordType("NaiveBayesFit.Input", List.of(
-                                new FieldDTO("modelName", stringType),
-                                new FieldDTO("examples", listOf(labeledText)))),
+                new OperationDTO("escoria.operations.classification.NaiveBayesFit", "escoria.operations.classification.NaiveBayesFit", "", recordType("NaiveBayesFit.Input", List.of(
+                                new FieldDTO("modelName", "", stringType),
+                                new FieldDTO("examples", "", listOf(labeledText)))),
                         stringType, List.of()),
-                new OperationDTO("escoria.operations.classification.VectorCentroidFit",
-                        recordType("VectorCentroidFit.Input", List.of(
-                                new FieldDTO("modelName", stringType),
-                                new FieldDTO("vectorCollectionName", stringType),
-                                new FieldDTO("labels", listOf(stringType)))),
+                new OperationDTO("escoria.operations.classification.VectorCentroidFit", "escoria.operations.classification.VectorCentroidFit", "", recordType("VectorCentroidFit.Input", List.of(
+                                new FieldDTO("modelName", "", stringType),
+                                new FieldDTO("vectorCollectionName", "", stringType),
+                                new FieldDTO("labels", "", listOf(stringType)))),
                         stringType, List.of()),
-                new OperationDTO("escoria.operations.numeric.NumericBaselineFit",
-                        recordType("NumericBaselineFit.Input", List.of(
-                                new FieldDTO("baselineName", stringType),
-                                new FieldDTO("values", listOf(scalar("java.lang.Double"))),
-                                new FieldDTO("append", booleanType))),
+                new OperationDTO("escoria.operations.numeric.NumericBaselineFit", "escoria.operations.numeric.NumericBaselineFit", "", recordType("NumericBaselineFit.Input", List.of(
+                                new FieldDTO("baselineName", "", stringType),
+                                new FieldDTO("values", "", listOf(scalar("java.lang.Double"))),
+                                new FieldDTO("append", "", booleanType))),
                         stringType, List.of()),
-                new OperationDTO("escoria.operations.similarity.VectorSimilarity",
-                        recordType("VectorSimilarity.Input", List.of(
-                                new FieldDTO("left", floatArrayType),
-                                new FieldDTO("right", floatArrayType))),
+                new OperationDTO("escoria.operations.similarity.VectorSimilarity", "escoria.operations.similarity.VectorSimilarity", "", recordType("VectorSimilarity.Input", List.of(
+                                new FieldDTO("left", "", floatArrayType),
+                                new FieldDTO("right", "", floatArrayType))),
                         stringType, List.of()),
-                new OperationDTO("escoria.operations.ranking.LexicalRank",
-                        recordType("Rank.Input", List.of(
-                                new FieldDTO("query", stringType),
-                                new FieldDTO("candidates", listOf(stringType)),
-                                new FieldDTO("topK", intType))),
+                new OperationDTO("escoria.operations.ranking.LexicalRank", "escoria.operations.ranking.LexicalRank", "", recordType("Rank.Input", List.of(
+                                new FieldDTO("query", "", stringType),
+                                new FieldDTO("candidates", "", listOf(stringType)),
+                                new FieldDTO("topK", "", intType))),
                         stringType, List.of("escoria.families.Rank")),
-                new OperationDTO("escoria.operations.ranking.PreparedLexicalRank",
-                        recordType("PreparedRank.Input", List.of(
-                                new FieldDTO("query", stringType),
-                                new FieldDTO("collectionName", stringType),
-                                new FieldDTO("topK", intType))),
+                new OperationDTO("escoria.operations.ranking.PreparedLexicalRank", "escoria.operations.ranking.PreparedLexicalRank", "", recordType("PreparedRank.Input", List.of(
+                                new FieldDTO("query", "", stringType),
+                                new FieldDTO("collectionName", "", stringType),
+                                new FieldDTO("topK", "", intType))),
                         stringType, List.of("escoria.families.PreparedRank")),
-                new OperationDTO("escoria.routines.SimilarityOptionResolveRoutine",
-                        recordType("OptionResolve.Input", List.of(
-                                new FieldDTO("reference", stringType),
-                                new FieldDTO("options", listOf(optionType)))),
+                new OperationDTO("escoria.routines.reference.SimilarityOptionResolveRoutine", "escoria.routines.reference.SimilarityOptionResolveRoutine", "", recordType("OptionResolve.Input", List.of(
+                                new FieldDTO("reference", "", stringType),
+                                new FieldDTO("options", "", listOf(optionType)))),
                         stringType, List.of("escoria.families.OptionResolve")),
-                new OperationDTO("escoria.operations.classification.InlineNaiveBayesClassify",
-                        recordType("Classify.Input", List.of(
-                                new FieldDTO("text", stringType),
-                                new FieldDTO("examples", listOf(labeledText)))),
+                new OperationDTO("escoria.operations.classification.InlineNaiveBayesClassify", "escoria.operations.classification.InlineNaiveBayesClassify", "", recordType("Classify.Input", List.of(
+                                new FieldDTO("text", "", stringType),
+                                new FieldDTO("examples", "", listOf(labeledText)))),
                         stringType, List.of("escoria.families.Classify")),
-                new OperationDTO("escoria.operations.classification.FittedNaiveBayesClassify",
-                        recordType("PreparedClassify.Input", List.of(
-                                new FieldDTO("text", stringType),
-                                new FieldDTO("modelName", stringType))),
+                new OperationDTO("escoria.operations.classification.FittedNaiveBayesClassify", "escoria.operations.classification.FittedNaiveBayesClassify", "", recordType("PreparedClassify.Input", List.of(
+                                new FieldDTO("text", "", stringType),
+                                new FieldDTO("modelName", "", stringType))),
                         stringType, List.of("escoria.families.PreparedClassify")),
-                new OperationDTO("escoria.routines.SimilarityGraphClusterRoutine",
-                        recordType("Cluster.Input", List.of(
-                                new FieldDTO("items", listOf(stringType)),
-                                new FieldDTO("maxClusters", intType),
-                                new FieldDTO("similarityThreshold", doubleType))),
+                new OperationDTO("escoria.routines.clustering.SimilarityGraphClusterRoutine", "escoria.routines.clustering.SimilarityGraphClusterRoutine", "", recordType("Cluster.Input", List.of(
+                                new FieldDTO("items", "", listOf(stringType)),
+                                new FieldDTO("maxClusters", "", intType),
+                                new FieldDTO("similarityThreshold", "", doubleType))),
                         stringType, List.of("escoria.families.Cluster")),
-                new OperationDTO("escoria.operations.clustering.VectorKMeansCluster",
-                        recordType("VectorKMeansCluster.Input", List.of(
-                                new FieldDTO("vectorCollectionName", stringType),
-                                new FieldDTO("k", intType))),
+                new OperationDTO("escoria.operations.clustering.VectorKMeansCluster", "escoria.operations.clustering.VectorKMeansCluster", "", recordType("VectorKMeansCluster.Input", List.of(
+                                new FieldDTO("vectorCollectionName", "", stringType),
+                                new FieldDTO("k", "", intType))),
                         stringType, List.of()),
-                new OperationDTO("escoria.operations.matching.WeightedMatch",
-                        recordType("PairAssignment.Input", List.of(
-                                new FieldDTO("leftItems", listOf(stringType)),
-                                new FieldDTO("rightItems", listOf(stringType)),
-                                new FieldDTO("weights", listOf(pairWeight)))),
+                new OperationDTO("escoria.operations.matching.WeightedMatch", "escoria.operations.matching.WeightedMatch", "", recordType("PairAssignment.Input", List.of(
+                                new FieldDTO("leftItems", "", listOf(stringType)),
+                                new FieldDTO("rightItems", "", listOf(stringType)),
+                                new FieldDTO("weights", "", listOf(pairWeight)))),
                         stringType, List.of("escoria.families.PairAssignment")),
-                new OperationDTO("escoria.routines.LocateAndExtractRoutine",
-                        recordType("Extract.Input", List.of(
-                                new FieldDTO("sourceText", stringType),
-                                new FieldDTO("target", extractionTarget))),
+                new OperationDTO("escoria.routines.extraction.LocateAndExtractRoutine", "escoria.routines.extraction.LocateAndExtractRoutine", "", recordType("Extract.Input", List.of(
+                                new FieldDTO("sourceText", "", stringType),
+                                new FieldDTO("target", "", extractionTarget))),
                         stringType, List.of("escoria.families.Extract")),
-                new OperationDTO("escoria.operations.evidence.StructuredPredicateEvaluate",
-                        recordType("StructuredPredicateEvaluate.Input", List.of(
-                                new FieldDTO("facts", listOf(factType)),
-                                new FieldDTO("predicate", predicateSpec))),
+                new OperationDTO("escoria.operations.evidence.StructuredPredicateEvaluate", "escoria.operations.evidence.StructuredPredicateEvaluate", "", recordType("StructuredPredicateEvaluate.Input", List.of(
+                                new FieldDTO("facts", "", listOf(factType)),
+                                new FieldDTO("predicate", "", predicateSpec))),
                         stringType, List.of()),
-                new OperationDTO("escoria.routines.ExtractAndEvaluateRoutine",
-                        recordType("EvidenceEvaluate.Input", List.of(
-                                new FieldDTO("sourceText", stringType),
-                                new FieldDTO("claim", claimType))),
+                new OperationDTO("escoria.routines.evidence.ExtractAndEvaluateRoutine", "escoria.routines.evidence.ExtractAndEvaluateRoutine", "", recordType("EvidenceEvaluate.Input", List.of(
+                                new FieldDTO("sourceText", "", stringType),
+                                new FieldDTO("claim", "", claimType))),
                         stringType, List.of("escoria.families.EvidenceEvaluate"))
         );
     }
@@ -253,14 +236,14 @@ class OperationInputRedirectTest {
 
             // Verify Map fields are intentionally rejected by OperationInput.
             TypeDTO unsupportedMap = recordType("BadMapInput", List.of(
-                    new FieldDTO("facts", scalar("java.util.Map<java.lang.String, java.lang.String>"))
+                    new FieldDTO("facts", "", scalar("java.util.Map<java.lang.String, java.lang.String>"))
             ));
             widget.show(unsupportedMap);
             assertFalse(widget.isSupported());
 
             // Verify draft capture/restore round-trip for shared family input types.
             TypeDTO extractInput = redirectedOperationDTOs().stream()
-                    .filter(op -> op.className().equals("escoria.routines.LocateAndExtractRoutine"))
+                    .filter(op -> op.className().equals("escoria.routines.extraction.LocateAndExtractRoutine"))
                     .findFirst().orElseThrow().inputType();
             widget.show(extractInput);
             widget.restoreDraft(Map.of(

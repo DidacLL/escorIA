@@ -1,6 +1,7 @@
 package escoria.operations.matching;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.families.PairAssignment;
 import escoria.families.PairAssignment.PairWeight;
@@ -21,6 +22,7 @@ import java.util.function.Consumer;
  * (requiring normalized key equality), whereas {@link PairAssignment} is strictly semantically
  * independent of item names and operates only on supplied edge weights.
  */
+@Describe(title = "Exact Key Match", value = "Pairs items from two lists one-to-one when their names match after ignoring case and spacing.")
 public class ExactKeyMatch extends Operation<ExactKeyMatch.Input, PairAssignment.Result> {
 
     public record Input(List<String> leftItems, List<String> rightItems) {}

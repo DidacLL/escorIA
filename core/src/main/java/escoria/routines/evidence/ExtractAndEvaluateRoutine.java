@@ -1,10 +1,12 @@
-package escoria.routines;
+package escoria.routines.evidence;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.families.EvidenceEvaluate;
 import escoria.families.Extract;
 import escoria.operations.evidence.StructuredPredicateEvaluate;
+import escoria.routines.extraction.LocateAndExtractRoutine;
 
 import java.util.List;
 import java.util.Objects;
@@ -15,6 +17,7 @@ import java.util.function.Consumer;
  * via {@link LocateAndExtractRoutine}, parses it into a typed value using the predicate's
  * kind and unit hints, and evaluates it deterministically via {@link StructuredPredicateEvaluate}.
  */
+@Describe(title = "Extract & Evaluate", value = "Finds a specific field in text and checks whether its value meets a condition (such as a number limit or date).")
 public class ExtractAndEvaluateRoutine extends Routine<EvidenceEvaluate.Input, EvidenceEvaluate.Result>
     implements EvidenceEvaluate {
 

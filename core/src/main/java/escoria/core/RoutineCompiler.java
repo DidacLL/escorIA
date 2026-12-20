@@ -63,6 +63,8 @@ public class RoutineCompiler {
 
             return generate(
                 source.className(),
+                source.title(),
+                source.description(),
                 info.inputType().getCanonicalName(),
                 info.outputType().getCanonicalName(),
                 info.type(),
@@ -75,6 +77,8 @@ public class RoutineCompiler {
 
         return generate(
             source.className(),
+            source.title(),
+            source.description(),
             source.inputType(),
             source.outputType(),
             null,
@@ -87,6 +91,8 @@ public class RoutineCompiler {
 
     private String generate(
         String className,
+        String title,
+        String description,
         String inputType,
         String outputType,
         Class<?> family,
@@ -97,12 +103,12 @@ public class RoutineCompiler {
     ) {
         if (resumable) {
             return generateResumable(
-                className, inputType, outputType, family, imports, sharedOperations, body
+                className, title, description, inputType, outputType, family, imports, sharedOperations, body
             );
         }
 
         return generateClass(
-            className, inputType, outputType, family, imports, sharedOperations, false,
+            className, title, description, inputType, outputType, family, imports, sharedOperations, false,
             executionMethod(inputType, outputType, body)
         );
     }
@@ -161,8 +167,27 @@ public class RoutineCompiler {
         return List.copyOf(parsed);
     }
 
+    private static String describeAnnotation(String title, String description) {
+        String cleanTitle = title == null ? "" : title.strip();
+        String cleanDesc = description == null ? "" : description.strip();
+        if (cleanTitle.isEmpty() && cleanDesc.isEmpty()) {
+            return "";
+        }
+        return "@escoria.core.Describe(title = \"" + escapeJava(cleanTitle)
+            + "\", value = \"" + escapeJava(cleanDesc) + "\")\n";
+    }
+
+    private static String escapeJava(String value) {
+        return value.replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\r", "\\r")
+            .replace("\n", "\\n");
+    }
+
     private String generateClass(
         String className,
+        String title,
+        String description,
         String inputType,
         String outputType,
         Class<?> family,
@@ -202,7 +227,7 @@ public class RoutineCompiler {
             import java.util.function.Consumer;
             %s
 
-            public class %s extends %s<%s, %s>%s {
+            %spublic class %s extends %s<%s, %s>%s {
 
             %s
                 %s
@@ -211,6 +236,7 @@ public class RoutineCompiler {
                 packageDeclaration,
                 superclass,
                 generateImports(imports),
+                describeAnnotation(title, description),
                 name,
                 superclass,
                 inputType,
@@ -406,13 +432,13 @@ public class RoutineCompiler {
      */
     // TODO: Verify generated switch cases and retained-variable types against representative Routines (see TECHDEBT.md).
     private List<Segment> analyzeBody(
-        String className, String inputType, String outputType,
+        String className, String title, String description, String inputType, String outputType,
         Class<?> family, List<String> imports, List<String> sharedOperations, String body
     ) {
         // Temporary dummy checkpoint(...) method lets javac attribute the author's code unchanged.
         String methodSource = executionMethod(inputType, outputType, body);
         String source = generateClass(
-            className, inputType, outputType, family, imports, sharedOperations, false,
+            className, title, description, inputType, outputType, family, imports, sharedOperations, false,
             methodSource + "\nprivate void checkpoint(Object... values) {}"
         );
         int pass1BodyStart = locateBodyStart(source, methodSource, body);
@@ -551,6 +577,8 @@ public class RoutineCompiler {
      */
     private GeneratedRoutine generateResumableWithLocations(
         String className,
+        String title,
+        String description,
         String inputType,
         String outputType,
         Class<?> family,
@@ -558,7 +586,9 @@ public class RoutineCompiler {
         List<String> sharedOperations,
         String body
     ) {
-        var segments = analyzeBody(className, inputType, outputType, family, imports, sharedOperations, body);
+        var segments = analyzeBody(
+            className, title, description, inputType, outputType, family, imports, sharedOperations, body
+        );
         var bodySpans = new ArrayList<BodySpan>();
 
         var members = new StringBuilder("""
@@ -615,7 +645,7 @@ public class RoutineCompiler {
 
         String execution = members.toString();
         String full = generateClass(
-            className, inputType, outputType, family, imports, sharedOperations, true, execution
+            className, title, description, inputType, outputType, family, imports, sharedOperations, true, execution
         );
         int executionStart = full.indexOf(execution);
         return new GeneratedRoutine(full, bodySpans.stream()
@@ -627,6 +657,8 @@ public class RoutineCompiler {
 
     private String generateResumable(
         String className,
+        String title,
+        String description,
         String inputType,
         String outputType,
         Class<?> family,
@@ -635,7 +667,7 @@ public class RoutineCompiler {
         String body
     ) {
         return generateResumableWithLocations(
-            className, inputType, outputType, family, imports, sharedOperations, body
+            className, title, description, inputType, outputType, family, imports, sharedOperations, body
         ).source();
     }
 
@@ -667,13 +699,13 @@ public class RoutineCompiler {
     ) {
         if (source.resumable()) {
             return generateResumableWithLocations(
-                source.className(), input, output, family,
+                source.className(), source.title(), source.description(), input, output, family,
                 source.imports(), source.sharedOperations(), source.body()
             );
         }
         String method = executionMethod(input, output, source.body());
         String full = generateClass(
-            source.className(), input, output, family,
+            source.className(), source.title(), source.description(), input, output, family,
             source.imports(), source.sharedOperations(), false, method
         );
         int start = locateBodyStart(full, method, source.body());

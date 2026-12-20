@@ -1,6 +1,7 @@
 package escoria.operations.ranking;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.toolkit.ComputationalStateStore;
 import escoria.toolkit.TextProcessing;
@@ -15,10 +16,20 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /** Prepares reusable lexical statistics for a named collection of text items. */
+@Describe(title = "Prepare Lexical Index", value = "Pre-indexes a list of texts and saves the index so future keyword searches run instantly.")
 public class LexicalIndexPrepare extends Operation<LexicalIndexPrepare.Input, LexicalIndexPrepare.PreparedState> {
 
-    public record Input(String collectionName, List<String> items) {}
-    public record PreparedState(String name, int itemCount, String kind) {}
+    @Describe("Collection name and text items to index for BM25 retrieval.")
+    public record Input(
+        @Describe("Unique name for the stored lexical index.") String collectionName,
+        @Describe("Ordered list of texts to index.") List<String> items
+    ) {}
+    @Describe("Summary of the persisted lexical index.")
+    public record PreparedState(
+        @Describe("Stored collection name.") String name,
+        @Describe("Number of indexed items.") int itemCount,
+        @Describe("Artifact kind identifier.") String kind
+    ) {}
 
     public static final String KIND = "lexical";
     public static final ComputationalStateStore.Metadata METADATA =

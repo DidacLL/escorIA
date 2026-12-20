@@ -124,6 +124,8 @@ public class CoreEndpoints {
         return core.getOperations().values().stream()
             .map(info -> new OperationDTO(
                 info.type().getName(),
+                Operation.titleOf(info.type()),
+                Operation.descriptionOf(info.type()),
                 describeType(info.inputType(), new HashSet<>()),
                 describeType(info.outputType(), new HashSet<>()),
                 families.stream()
@@ -144,9 +146,11 @@ public class CoreEndpoints {
      */
     private static TypeDTO describeType(Type type, Set<Class<?>> seen) {
         if (type instanceof Class<?> clazz) {
+            String desc = Operation.descriptionOf(clazz);
             if (clazz.isArray()) {
                 return new TypeDTO(
                     clazz.getCanonicalName(),
+                    desc,
                     describeType(clazz.getComponentType(), seen),
                     null,
                     null
@@ -156,22 +160,23 @@ public class CoreEndpoints {
                 var values = Arrays.stream(clazz.getEnumConstants())
                     .map(constant -> ((Enum<?>) constant).name())
                     .toList();
-                return new TypeDTO(clazz.getCanonicalName(), null, null, values);
+                return new TypeDTO(clazz.getCanonicalName(), desc, null, null, values);
             }
             if (clazz.isRecord() && seen.add(clazz)) {
                 try {
                     var fields = Arrays.stream(clazz.getRecordComponents())
                         .map(component -> new FieldDTO(
                             component.getName(),
+                            Operation.descriptionOf(component),
                             describeType(component.getGenericType(), seen)
                         ))
                         .toList();
-                    return new TypeDTO(clazz.getCanonicalName(), null, fields, null);
+                    return new TypeDTO(clazz.getCanonicalName(), desc, null, fields, null);
                 } finally {
                     seen.remove(clazz);
                 }
             }
-            return new TypeDTO(clazz.getCanonicalName(), null, null, null);
+            return new TypeDTO(clazz.getCanonicalName(), desc, null, null, null);
         }
 
         if (type instanceof ParameterizedType pt
@@ -180,13 +185,14 @@ public class CoreEndpoints {
             && pt.getActualTypeArguments().length == 1) {
             return new TypeDTO(
                 type.getTypeName(),
+                "",
                 describeType(pt.getActualTypeArguments()[0], seen),
                 null,
                 null
             );
         }
 
-        return new TypeDTO(type.getTypeName(), null, null, null);
+        return new TypeDTO(type.getTypeName(), "", null, null, null);
     }
 
     private List<FamilyDTO> getFamilies() {

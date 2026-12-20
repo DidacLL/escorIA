@@ -1,6 +1,7 @@
-package escoria.routines;
+package escoria.routines.classification;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.families.PreparedClassify;
 import escoria.operations.classification.VectorCentroidFit;
@@ -19,6 +20,7 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /** Classifies text against fitted {@link VectorCentroidFit} class centroids without refitting. */
+@Describe(title = "Centroid Classify", value = "Assigns a category to text by comparing its meaning against a saved category model.")
 public class CentroidClassifyRoutine extends Routine<PreparedClassify.Input, PreparedClassify.Result>
         implements PreparedClassify, AutoCloseable {
 

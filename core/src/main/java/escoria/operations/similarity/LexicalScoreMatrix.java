@@ -1,6 +1,7 @@
 package escoria.operations.similarity;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.families.TextScoreMatrix;
 import escoria.toolkit.TextProcessing;
@@ -15,6 +16,7 @@ import java.util.function.Consumer;
  * Atomic Jaccard token-set similarity matrix over two text batches, pre-normalizing and
  * pre-tokenizing each item once in {@code O(M + N)}.
  */
+@Describe(title = "Lexical Score Matrix", value = "Builds a table of shared-word similarity scores between every text in two lists.")
 public class LexicalScoreMatrix extends Operation<TextScoreMatrix.Input, TextScoreMatrix.Result>
         implements TextScoreMatrix {
 

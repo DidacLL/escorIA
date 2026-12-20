@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS intermediate_outputs (
 -- Owner-authored Routine sources saved independently of compilation success.
 CREATE TABLE IF NOT EXISTS routines (
     class_name TEXT PRIMARY KEY,
+    title TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
     family TEXT,
     input_type TEXT,
     output_type TEXT,

@@ -1,9 +1,10 @@
 package escoria.families;
 
+import escoria.core.Describe;
 import escoria.core.Family;
 import escoria.core.Operation;
 import escoria.operations.clustering.ExactGroup;
-import escoria.routines.SimilarityGraphClusterRoutine;
+import escoria.routines.clustering.SimilarityGraphClusterRoutine;
 
 import java.util.List;
 
@@ -14,11 +15,17 @@ import java.util.List;
  */
 public interface Cluster extends Family<Cluster.Input, Cluster.Result> {
 
-    record Input(List<String> items, int maxClusters, double similarityThreshold) {}
+    @Describe("Items to group along with optional cluster cap and similarity threshold.")
+    record Input(
+        @Describe("Ordered list of texts to cluster.") List<String> items,
+        @Describe("Maximum number of clusters (0 = no cap).") int maxClusters,
+        @Describe("Minimum pairwise similarity in [0.0, 1.0] to link two items.") double similarityThreshold
+    ) {}
 
     record Group(int groupId, List<Integer> itemIndices) {}
 
-    record Result(List<Group> groups) {}
+    @Describe("Canonically ordered clusters containing zero-based item indices.")
+    record Result(@Describe("Groups ordered by smallest item index.") List<Group> groups) {}
 
     static Class<? extends Operation<Input, Result>> fastest() {
         return ExactGroup.class;

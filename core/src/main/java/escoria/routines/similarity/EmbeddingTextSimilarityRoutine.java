@@ -1,6 +1,7 @@
-package escoria.routines;
+package escoria.routines.similarity;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.families.TextSimilarity;
 import escoria.operations.encoding.OnnxTextEncode;
@@ -12,6 +13,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Symmetric semantic comparison using {@link OnnxTextEncode} and {@link VectorSimilarity}. */
+@Describe(title = "Embedding Similarity", value = "Scores how similar two texts are in meaning using the local embedding model.")
 public class EmbeddingTextSimilarityRoutine extends Routine<TextSimilarity.Input, TextSimilarity.Result>
         implements TextSimilarity, AutoCloseable {
 

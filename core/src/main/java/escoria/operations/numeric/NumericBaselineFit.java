@@ -1,6 +1,7 @@
 package escoria.operations.numeric;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.toolkit.ComputationalStateStore;
 import escoria.toolkit.NumericStatistics;
@@ -14,8 +15,14 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** Retains observations and their statistical baseline for subsequent deviation checks. */
+@Describe(title = "Fit Numeric Baseline", value = "Summarizes a history of normal values and saves it so future numbers can be checked for anomalies.")
 public class NumericBaselineFit extends Operation<NumericBaselineFit.Input, NumericBaselineFit.BaselineSummary> {
-    public record Input(String baselineName, List<Double> values, boolean append) {}
+    @Describe("Baseline name, numeric observations, and whether to append to existing observations.")
+    public record Input(
+        @Describe("Unique name for the stored numeric baseline.") String baselineName,
+        @Describe("Numeric observations to summarize.") List<Double> values,
+        @Describe("When true, appends to an existing baseline instead of replacing it.") boolean append
+    ) {}
     public record BaselineSummary(String name, long count, double mean, double stdDev,
                                   double median, double iqr, double mad) implements Serializable {}
     public record Baseline(List<Double> values, BaselineSummary summary, double q1, double q3) implements Serializable {}

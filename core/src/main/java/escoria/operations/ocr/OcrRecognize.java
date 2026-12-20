@@ -1,6 +1,7 @@
 package escoria.operations.ocr;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.operations.support.ModelConfig;
 import net.sourceforge.tess4j.Tesseract;
@@ -26,6 +27,7 @@ import java.util.function.Consumer;
  * Reads {@code tesseract.tessdata} and {@code tesseract.language} from {@code models.properties}
  * when not overridden in the input.
  */
+@Describe(title = "OCR Recognize", value = "Recognizes printed text and word positions from an image or scanned PDF.")
 public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Result> {
 
     public record Input(String filePath, String language, Integer page) {

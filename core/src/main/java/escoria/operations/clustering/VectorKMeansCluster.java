@@ -1,6 +1,7 @@
 package escoria.operations.clustering;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.families.Cluster;
 import escoria.operations.ranking.OnnxVectorPrepare;
@@ -21,9 +22,14 @@ import java.util.function.Consumer;
  * <p>Kept standalone rather than wrapped in a single-implementation family; reuses
  * {@link Cluster.Result} directly for canonical group output.
  */
+@Describe(title = "K-Means Cluster", value = "Splits a saved collection of items into k groups based on similar meaning.")
 public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cluster.Result> {
 
-    public record Input(String vectorCollectionName, int k) {}
+    @Describe("Prepared vector collection name and target cluster count k.")
+    public record Input(
+        @Describe("Name of the stored vector collection to cluster.") String vectorCollectionName,
+        @Describe("Number of clusters k (between 1 and the collection size).") int k
+    ) {}
 
     private static final int MAX_ITERATIONS = 100;
 

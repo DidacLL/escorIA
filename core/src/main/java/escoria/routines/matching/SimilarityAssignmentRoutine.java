@@ -1,6 +1,7 @@
-package escoria.routines;
+package escoria.routines.matching;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.families.PairAssignment;
 import escoria.families.TextScoreMatrix;
@@ -13,9 +14,15 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Computes pairwise lexical similarity weights above {@code minWeight} and assigns via {@link PairAssignment#best()}. */
+@Describe(title = "Lexical Assignment", value = "Scores word overlap between two text lists and finds the best one-to-one pairing.")
 public class SimilarityAssignmentRoutine extends Routine<SimilarityAssignmentRoutine.Input, PairAssignment.Result> {
 
-    public record Input(List<String> leftItems, List<String> rightItems, double minWeight) {}
+    @Describe("Two text lists and a minimum lexical similarity threshold for one-to-one assignment.")
+    public record Input(
+        @Describe("Left-side items to match.") List<String> leftItems,
+        @Describe("Right-side items to match.") List<String> rightItems,
+        @Describe("Minimum positive Jaccard similarity required to consider a pair.") double minWeight
+    ) {}
 
     public SimilarityAssignmentRoutine(Core core) {
         super(core);

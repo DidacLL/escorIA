@@ -1,6 +1,7 @@
-package escoria.routines;
+package escoria.routines.matching;
 
 import escoria.core.Core;
+import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.families.PairAssignment;
 import escoria.operations.ranking.OnnxVectorPrepare;
@@ -18,10 +19,16 @@ import java.util.function.Consumer;
  * via {@link VectorScoreMatrix} without re-encoding, filters by {@code minWeight}, and invokes
  * {@link PairAssignment#best()}.
  */
+@Describe(title = "Embedding Assignment", value = "Compares two saved collections by meaning and finds the best one-to-one pairing.")
 public class VectorSimilarityAssignmentRoutine
         extends Routine<VectorSimilarityAssignmentRoutine.Input, PairAssignment.Result> {
 
-    public record Input(String leftCollectionName, String rightCollectionName, double minWeight) {}
+    @Describe("Two prepared vector collection names and minimum cosine weight for one-to-one assignment.")
+    public record Input(
+        @Describe("Name of the left prepared vector collection.") String leftCollectionName,
+        @Describe("Name of the right prepared vector collection.") String rightCollectionName,
+        @Describe("Minimum positive cosine similarity required to consider a pair.") double minWeight
+    ) {}
 
     public VectorSimilarityAssignmentRoutine(Core core) {
         super(core);
