@@ -80,6 +80,12 @@ Added standalone NumericBaselineFit with the specified input and summary. Retain
 
 Source inspection against Operation and ComputationalStateStore completed. No new dependencies, tests or Maven execution. Independent numerical, append and restart verification pending. DescriptiveStats and BaselineDeviation remain separate slices and must use consistent statistical conventions.
 
+## Completed slice — Phase 1 EmbeddingTextSimilarityRoutine
+
+Added the composed Routine implementing TextSimilarity and exposed it through TextSimilarity.best(). Uses the existing OnnxTextEncoder with one encoder per pair, both texts encoded with the passage role to preserve symmetry, then invokes VectorSimilarity through core.run(). Negative cosine is clipped to zero; positive cosine is preserved. Null means empty, identical strings score one, and blank versus nonblank scores zero. Unlike deterministic alternatives, nonblank text is passed intact to the tokenizer. best() selects semantic comparison, not a measured universal accuracy winner; nontrivial comparisons require configured compatible model files and inference failures propagate. No persistent temporary collections or new dependencies. Model loading and fingerprinting per pair may be expensive; prepared comparisons remain separate work.
+
+Source inspection against Routine, Family, ModelConfig, OnnxTextEncoder and VectorSimilarity completed. No Maven execution or new tests; independent inference and compilation verification pending.
+
 ## Exact next pending slice
 
-Phase 1 — EmbeddingTextSimilarityRoutine: complete the TextSimilarity alternatives using the existing encoder and vector similarity computation.
+Phase 1 — DescriptiveStats: implement the specified NumericAnalysis capability.
