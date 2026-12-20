@@ -3,22 +3,16 @@ package escoria.operations;
 import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.families.TextClassify;
-import escoria.toolkit.ExampleStore;
 import escoria.toolkit.TextProcessing;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
-/**
- * TF-IDF cosine nearest-example classifier using retained and/or inline labeled examples.
- */
+/** Classifies by the nearest nonempty example in TF-IDF space. */
 public class NearestExampleClassifier extends Operation<TextClassify.Input, TextClassify.Result>
     implements TextClassify {
-
-    private static final double ABSTAIN_THRESHOLD = 0.08;
 
     public NearestExampleClassifier(Core core) {
         super(core);
@@ -26,55 +20,63 @@ public class NearestExampleClassifier extends Operation<TextClassify.Input, Text
 
     @Override
     public TextClassify.Result execute(TextClassify.Input input, Consumer<TextClassify.Result> output) {
-        List<TextClassify.Example> examples = ExampleStore.collect(input);
-        if (examples.isEmpty()) {
+        var query = TextProcessing.termFrequencies(input.text());
+        if (query.isEmpty() || input.examples() == null || input.examples().isEmpty()) {
             return new TextClassify.Result("", 0.0, true);
         }
 
-        var docFreq = new HashMap<String, Integer>();
-        var exampleTfs = new ArrayList<Map<String, Integer>>(examples.size());
-        for (var ex : examples) {
-            var tf = TextProcessing.termFrequencies(ex.text());
-            exampleTfs.add(tf);
-            for (String term : tf.keySet()) {
-                docFreq.merge(term, 1, Integer::sum);
+        var examples = new ArrayList<Map<String, Integer>>(input.examples().size());
+        var documentFrequency = new HashMap<String, Integer>();
+        for (var example : input.examples()) {
+            var terms = TextProcessing.termFrequencies(example.text());
+            examples.add(terms);
+            for (String term : terms.keySet()) {
+                documentFrequency.merge(term, 1, Integer::sum);
             }
         }
-        Map<String, Integer> queryTf = TextProcessing.termFrequencies(input.text());
-        int n = examples.size() + 1;
+        var weights = new HashMap<String, Double>();
+        for (var entry : documentFrequency.entrySet()) {
+            double inverseFrequency = 1.0 + Math.log((1.0 + examples.size()) / (1.0 + entry.getValue()));
+            weights.put(entry.getKey(), inverseFrequency * inverseFrequency);
+        }
 
-        String bestLabel = "";
-        double bestScore = 0.0;
+        double queryNorm = normSquared(query, weights);
+        String label = "";
+        double best = 0.0;
+        boolean tied = false;
         for (int i = 0; i < examples.size(); i++) {
-            double sim = tfidfCosine(queryTf, exampleTfs.get(i), docFreq, n);
-            if (sim > bestScore) {
-                bestScore = sim;
-                bestLabel = examples.get(i).label();
+            var terms = examples.get(i);
+            double exampleNorm = normSquared(terms, weights);
+            if (queryNorm == 0.0 || exampleNorm == 0.0) {
+                continue;
+            }
+
+            double dot = 0.0;
+            for (var term : query.entrySet()) {
+                int count = terms.getOrDefault(term.getKey(), 0);
+                if (count != 0) {
+                    dot += (double) term.getValue() * count * weights.get(term.getKey());
+                }
+            }
+            double score = Math.min(1.0, dot / Math.sqrt(queryNorm * exampleNorm));
+            String candidate = input.examples().get(i).label();
+            if (score > best + 1e-12) {
+                label = candidate;
+                best = score;
+                tied = false;
+            } else if (score > 0.0 && Math.abs(score - best) <= 1e-12 && !candidate.equals(label)) {
+                tied = true;
             }
         }
-        boolean abstained = bestScore < ABSTAIN_THRESHOLD;
-        return new TextClassify.Result(abstained ? "" : bestLabel, bestScore, abstained);
+        boolean abstained = best == 0.0 || tied;
+        return new TextClassify.Result(abstained ? "" : label, best, abstained);
     }
 
-    private static double tfidfCosine(
-        Map<String, Integer> a, Map<String, Integer> b, Map<String, Integer> df, int n
-    ) {
-        double dot = 0.0, normA = 0.0, normB = 0.0;
-        for (var e : a.entrySet()) {
-            double idf = Math.log(1.0 + (double) n / (1 + df.getOrDefault(e.getKey(), 0)));
-            double wa = e.getValue() * idf;
-            normA += wa * wa;
-            int bf = b.getOrDefault(e.getKey(), 0);
-            if (bf > 0) {
-                dot += wa * (bf * idf);
-            }
+    private static double normSquared(Map<String, Integer> terms, Map<String, Double> weights) {
+        double norm = 0.0;
+        for (var term : terms.entrySet()) {
+            norm += (double) term.getValue() * term.getValue() * weights.getOrDefault(term.getKey(), 0.0);
         }
-        for (var e : b.entrySet()) {
-            double idf = Math.log(1.0 + (double) n / (1 + df.getOrDefault(e.getKey(), 0)));
-            double wb = e.getValue() * idf;
-            normB += wb * wb;
-        }
-        double denom = Math.sqrt(normA) * Math.sqrt(normB);
-        return denom == 0.0 ? 0.0 : dot / denom;
+        return norm;
     }
 }

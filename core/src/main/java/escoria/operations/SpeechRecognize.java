@@ -5,7 +5,6 @@ import escoria.core.Operation;
 import escoria.toolkit.ModelConfig;
 import org.vosk.Model;
 import org.vosk.Recognizer;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -17,6 +16,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -34,14 +35,16 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
 
     public record Input(String audioPath, String modelPath) {}
 
-    public record Result(String text, String rawJson) {}
+    public record Word(String text, double startSeconds, double endSeconds, double confidence) {}
+
+    public record Result(String text, List<Word> words) {}
 
     public SpeechRecognize(Core core) {
         super(core);
     }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    public synchronized Result execute(Input input, Consumer<Result> output) {
         if (input == null || input.audioPath() == null || input.audioPath().isBlank()) {
             throw new IllegalArgumentException("audioPath is required.");
         }
@@ -66,14 +69,14 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
             byte[] buffer = new byte[4096];
             int read;
             var transcript = new StringBuilder();
+            var words = new ArrayList<Word>();
             while ((read = pcm.read(buffer)) >= 0) {
                 if (recognizer.acceptWaveForm(buffer, read)) {
-                    appendText(transcript, recognizer.getResult());
+                    appendSegment(transcript, words, recognizer.getResult());
                 }
             }
-            String finalJson = recognizer.getFinalResult();
-            appendText(transcript, finalJson);
-            return new Result(transcript.toString().strip(), finalJson);
+            appendSegment(transcript, words, recognizer.getFinalResult());
+            return new Result(transcript.toString(), List.copyOf(words));
         } catch (UnsupportedAudioFileException failure) {
             throw new IllegalArgumentException("Unsupported audio format: " + failure.getMessage(), failure);
         } catch (IOException failure) {
@@ -81,7 +84,7 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
         }
     }
 
-    private synchronized Model ensureModel(Path modelDir) {
+    private Model ensureModel(Path modelDir) {
         if (loadedModel != null && modelDir.equals(loadedModelDir)) {
             return loadedModel;
         }
@@ -104,18 +107,22 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
         }
     }
 
-    private static void appendText(StringBuilder target, String json) {
-        try {
-            JsonNode node = JSON.readTree(json);
-            String chunk = node.path("text").asString("");
-            if (!chunk.isBlank()) {
-                if (target.length() > 0) {
-                    target.append(' ');
-                }
-                target.append(chunk.strip());
+    private static void appendSegment(StringBuilder transcript, List<Word> words, String nativeResult) {
+        var segment = JSON.readTree(nativeResult);
+        String text = segment.path("text").asString("").strip();
+        if (!text.isEmpty()) {
+            if (!transcript.isEmpty()) {
+                transcript.append(' ');
             }
-        } catch (Exception ignored) {
-            // Ignore malformed partial JSON.
+            transcript.append(text);
+        }
+        for (var entry : segment.path("result")) {
+            words.add(new Word(
+                entry.path("word").asString(),
+                entry.path("start").asDouble(),
+                entry.path("end").asDouble(),
+                entry.path("conf").asDouble()
+            ));
         }
     }
 }

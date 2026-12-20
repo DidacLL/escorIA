@@ -16,7 +16,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * Extractive question answering using any owner-configured local ONNX QA model
+ * Extractive question answering using a compatible owner-configured ONNX QA model
  * ({@code qa.onnx.model} + {@code qa.onnx.tokenizer} in {@link ModelConfig}).
  *
  * <p>The loaded ONNX session and tokenizer are owned by this instance and released by {@link #close()}.
@@ -33,6 +33,10 @@ public class OnnxQaExtract extends Operation<TextExtract.Input, TextExtract.Resu
 
     public OnnxQaExtract(Core core) {
         super(core);
+    }
+
+    public static boolean isConfigured() {
+        return ModelConfig.hasFiles("qa.onnx.model", "qa.onnx.tokenizer");
     }
 
     private synchronized OnnxSupport.LoadedModel ensureModel() throws IOException, OrtException {
@@ -125,8 +129,8 @@ public class OnnxQaExtract extends Operation<TextExtract.Input, TextExtract.Resu
                 if (charStart < 0 || charEnd > window.length() || charStart >= charEnd) {
                     return new TextExtract.Result("", -1, -1, bestScore, false);
                 }
-                String span = window.substring(charStart, charEnd).strip();
-                return new TextExtract.Result(span, baseOffset + charStart, baseOffset + charEnd, bestScore, !span.isEmpty());
+                String span = window.substring(charStart, charEnd);
+                return new TextExtract.Result(span, baseOffset + charStart, baseOffset + charEnd, bestScore, !span.isBlank());
             }
         } finally {
             OnnxSupport.closeAll(tensors);

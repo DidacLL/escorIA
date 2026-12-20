@@ -28,9 +28,7 @@ public class TrainingExamples extends Operation<TrainingExamples.Input, Training
 
     @Override
     public Result execute(Input input, Consumer<Result> output) {
-        String store = (input.storeName() == null || input.storeName().isBlank())
-            ? "default"
-            : input.storeName().strip();
+        String store = ExampleStore.name(input.storeName());
         try {
             return switch (input.action()) {
                 case LIST -> {

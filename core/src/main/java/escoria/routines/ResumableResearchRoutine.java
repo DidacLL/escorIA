@@ -4,6 +4,7 @@ import escoria.core.Core;
 import escoria.core.ResumableRoutine;
 import escoria.families.TextRank;
 import escoria.families.TextSummarize;
+import escoria.operations.ExtractiveSummarize;
 
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -41,7 +42,7 @@ public class ResumableResearchRoutine
                 int k = input.topK() > 0 ? input.topK() : 3;
                 TextRank.Result ranked = core.run(
                     TextRank.best(core),
-                    new TextRank.Input(input.query(), input.passages(), k, null)
+                    new TextRank.Input(input.query(), input.passages(), k)
                 ).await();
 
                 selectedCount = ranked.matches().size();
@@ -58,7 +59,7 @@ public class ResumableResearchRoutine
                     combined = (String) values[1];
                 }
                 TextSummarize.Result summarized = core.run(
-                    TextSummarize.best(core),
+                    ExtractiveSummarize.class,
                     new TextSummarize.Input(combined, input.maxSentences() > 0 ? input.maxSentences() : 3)
                 ).await();
                 return new Result(selectedCount, summarized.summary());

@@ -6,7 +6,6 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -16,10 +15,8 @@ import java.util.List;
  * Optional Developer Toolkit helper for persisting owner-supplied labeled text examples under
  * {@code <escoria.root>/information/examples/}.
  *
- * <p>Decouples example storage from individual classification Operations so
- * {@link escoria.operations.TrainingExamples}, {@link escoria.operations.NearestExampleClassifier},
- * {@link escoria.operations.NaiveBayesClassifier}, and {@link escoria.operations.LlmClassifier}
- * remain completely independent.
+ * <p>Used by the owner's example editor Operation and by Routines that load examples
+ * before calling a classifier.
  */
 public final class ExampleStore {
 
@@ -31,9 +28,6 @@ public final class ExampleStore {
     /** Loads all retained examples from {@code storeName}, or an empty list if none exist yet. */
     public static List<TextClassify.Example> load(String storeName) throws IOException {
         synchronized (LOCK) {
-            if (storeName == null || storeName.isBlank()) {
-                return List.of();
-            }
             Path path = storePath(storeName);
             if (!Files.isRegularFile(path)) {
                 return List.of();
@@ -62,22 +56,12 @@ public final class ExampleStore {
         }
     }
 
-    /** Combines retained examples from {@code input.storeName()} with any {@code input.inlineExamples()}. */
-    public static List<TextClassify.Example> collect(TextClassify.Input input) {
-        var all = new ArrayList<TextClassify.Example>();
-        try {
-            all.addAll(load(input.storeName()));
-        } catch (IOException failure) {
-            throw new UncheckedIOException(failure);
-        }
-        if (input.inlineExamples() != null) {
-            all.addAll(input.inlineExamples());
-        }
-        return all;
+    /** Resolves the name shown to the owner, including the shared default. */
+    public static String name(String storeName) {
+        return storeName == null || storeName.isBlank() ? "default" : storeName.strip();
     }
 
     private static Path storePath(String storeName) {
-        String safe = storeName.strip().replaceAll("[^a-zA-Z0-9._-]", "_");
-        return ApplicationPaths.INFORMATION.resolve("examples").resolve(safe + ".json");
+        return ApplicationPaths.INFORMATION.resolve("examples").resolve(name(storeName) + ".json");
     }
 }

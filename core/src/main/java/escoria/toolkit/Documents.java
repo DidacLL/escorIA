@@ -50,12 +50,15 @@ public final class Documents {
         }
     }
 
-    /** Splits text into non-blank chunks of at most {@code maxChars} characters, preferring paragraph/line boundaries. */
+    /** Splits text into non-blank chunks of at most {@code maxChars} UTF-16 units, keeping paragraphs and surrogate pairs intact when possible. */
     public static List<String> chunk(String text, int maxChars) {
         if (text == null || text.isBlank()) {
             return List.of();
         }
-        int limit = Math.max(64, maxChars);
+        if (maxChars <= 0) {
+            throw new IllegalArgumentException("Chunk length must be positive.");
+        }
+        int limit = maxChars;
         var chunks = new ArrayList<String>();
         var current = new StringBuilder();
         for (String paragraph : text.split("\\R\\s*\\R")) {
@@ -73,8 +76,13 @@ public final class Documents {
                 }
                 current.append(trimmed);
             } else {
-                for (int start = 0; start < trimmed.length(); start += limit) {
-                    chunks.add(trimmed.substring(start, Math.min(trimmed.length(), start + limit)));
+                for (int start = 0; start < trimmed.length();) {
+                    int end = start + Math.min(limit, trimmed.length() - start);
+                    if (end < trimmed.length() && Character.isSurrogatePair(trimmed.charAt(end - 1), trimmed.charAt(end))) {
+                        end += end - start == 1 ? 1 : -1;
+                    }
+                    chunks.add(trimmed.substring(start, end));
+                    start = end;
                 }
             }
         }

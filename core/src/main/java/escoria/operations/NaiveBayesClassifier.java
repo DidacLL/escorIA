@@ -3,12 +3,10 @@ package escoria.operations;
 import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.families.TextClassify;
-import escoria.toolkit.ExampleStore;
 import escoria.toolkit.TextProcessing;
 
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -24,8 +22,8 @@ public class NaiveBayesClassifier extends Operation<TextClassify.Input, TextClas
 
     @Override
     public TextClassify.Result execute(TextClassify.Input input, Consumer<TextClassify.Result> output) {
-        List<TextClassify.Example> examples = ExampleStore.collect(input);
-        if (examples.isEmpty()) {
+        var examples = input.examples();
+        if (examples == null || examples.isEmpty()) {
             return new TextClassify.Result("", 0.0, true);
         }
 
@@ -45,8 +43,9 @@ public class NaiveBayesClassifier extends Operation<TextClassify.Input, TextClas
             }
         }
 
-        List<String> queryTokens = TextProcessing.tokenize(input.text());
-        if (queryTokens.isEmpty() || vocabulary.isEmpty()) {
+        var queryTerms = TextProcessing.termFrequencies(input.text());
+        queryTerms.keySet().retainAll(vocabulary);
+        if (queryTerms.isEmpty()) {
             return new TextClassify.Result("", 0.0, true);
         }
 
@@ -60,9 +59,9 @@ public class NaiveBayesClassifier extends Operation<TextClassify.Input, TextClas
             double logProb = Math.log((double) entry.getValue() / totalDocs);
             int totalTokens = classTokenTotals.getOrDefault(label, 0);
             var termCounts = classTermCounts.get(label);
-            for (String token : queryTokens) {
-                int count = termCounts.getOrDefault(token, 0);
-                logProb += Math.log((count + 1.0) / (totalTokens + vocabSize));
+            for (var term : queryTerms.entrySet()) {
+                int count = termCounts.getOrDefault(term.getKey(), 0);
+                logProb += term.getValue() * Math.log((count + 1.0) / (totalTokens + vocabSize));
             }
             logScores.put(label, logProb);
             if (logProb > maxLog) {
@@ -82,8 +81,11 @@ public class NaiveBayesClassifier extends Operation<TextClassify.Input, TextClas
             }
         }
 
-        double confidence = sumExp == 0.0 ? 0.0 : bestExp / sumExp;
-        boolean abstained = logScores.size() > 1 && confidence < (1.0 / logScores.size() + 0.05);
-        return new TextClassify.Result(abstained ? "" : bestLabel, confidence, abstained);
+        double winningLogScore = maxLog;
+        boolean tied = logScores.values().stream()
+            .filter(score -> Math.abs(score - winningLogScore) <= 1e-12)
+            .limit(2).count() > 1;
+        double score = Math.min(1.0, bestExp / sumExp);
+        return new TextClassify.Result(tied ? "" : bestLabel, score, tied);
     }
 }

@@ -3,9 +3,11 @@ package escoria.toolkit;
 import escoria.protocol.ApplicationPaths;
 
 import java.io.IOException;
-import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.Properties;
@@ -15,7 +17,7 @@ import java.util.Properties;
  * {@code <escoria.root>/configuration/models.properties}.
  *
  * <p>Operations read paths directly from this file so the owner can point to or swap local
- * ONNX models, GGUF/llama.cpp servers, Tesseract {@code tessdata} directories, or Vosk models
+ * ONNX models, Tesseract {@code tessdata} directories, or Vosk models
  * without recompiling.
  */
 public final class ModelConfig {
@@ -36,7 +38,9 @@ public final class ModelConfig {
         # Natural-language inference ONNX model (e.g. mDeBERTa, RoBERTa-MNLI)
         # nli.onnx.model=
         # nli.onnx.tokenizer=
-        # nli.onnx.labels=CONTRADICTION,NEUTRAL,ENTAILMENT
+        # Optional order override when the export has no usable id2label metadata.
+        # nli.onnx.labels=
+        # nli.onnx.maxTokens=512
         #
         # Extractive QA ONNX model (e.g. XLM-R, MiniLM, DeBERTa SQuAD)
         # qa.onnx.model=
@@ -48,13 +52,6 @@ public final class ModelConfig {
         # ONNX Runtime execution settings (provider: CPU, CUDA, or DIRECT_ML)
         onnx.provider=CPU
         onnx.threads=4
-        #
-        # Direct local llama.cpp binary and GGUF model (no HTTP server required)
-        # llama.bin=
-        # llama.model=
-        llama.gpuLayers=99
-        llama.ctxSize=2048
-        llama.timeout.seconds=60
         #
         # Recognition assets
         # tesseract.tessdata=
@@ -70,13 +67,17 @@ public final class ModelConfig {
         try {
             if (!Files.exists(FILE)) {
                 Files.createDirectories(FILE.getParent());
-                Files.writeString(FILE, TEMPLATE, StandardCharsets.UTF_8);
+                try {
+                    Files.writeString(FILE, TEMPLATE, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+                } catch (FileAlreadyExistsException ignored) {
+                    // Another operation initialized the file first.
+                }
             }
-            try (InputStream in = Files.newInputStream(FILE)) {
+            try (var in = Files.newBufferedReader(FILE, StandardCharsets.UTF_8)) {
                 props.load(in);
             }
-        } catch (IOException ignored) {
-            // Return whatever defaults are available.
+        } catch (IOException failure) {
+            throw new UncheckedIOException("Cannot read model configuration " + FILE, failure);
         }
         return props;
     }
@@ -107,11 +108,11 @@ public final class ModelConfig {
         return get(key).map(Path::of);
     }
 
-    /** Returns {@code true} when every given path key is configured and exists on disk. */
-    public static boolean hasExistingPaths(String... keys) {
+    /** Returns {@code true} when every given path key names an existing regular file. */
+    public static boolean hasFiles(String... keys) {
         for (String key : keys) {
             var path = getPath(key);
-            if (path.isEmpty() || !Files.exists(path.get())) {
+            if (path.isEmpty() || !Files.isRegularFile(path.get())) {
                 return false;
             }
         }

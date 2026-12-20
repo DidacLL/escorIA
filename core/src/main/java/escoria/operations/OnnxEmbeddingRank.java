@@ -11,29 +11,24 @@ import escoria.families.TextRank;
 import escoria.toolkit.ModelConfig;
 import escoria.toolkit.OnnxSupport;
 import escoria.toolkit.TextProcessing;
-import escoria.toolkit.VectorCache;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * Dense embedding ranking using any owner-configured local ONNX text encoder
+ * Dense embedding ranking using a compatible owner-configured ONNX text encoder
  * ({@code embedding.onnx.model} + {@code embedding.onnx.tokenizer} in {@link ModelConfig}).
  *
  * <p>The loaded ONNX session and tokenizer are owned by this instance and released by
  * {@link #close()}. Ephemeral class-based Runs are closed automatically by Core when finished;
  * callers running repeated queries can reuse one instance via try-with-resources to avoid
  * cold-start overhead.
- *
- * <p>When {@code cacheName} is set, passage vectors are persisted via {@link VectorCache} keyed
- * by both {@code cacheName} and the active model's file fingerprint.
  */
 public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result>
     implements TextRank, AutoCloseable {
@@ -42,6 +37,10 @@ public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result
 
     public OnnxEmbeddingRank(Core core) {
         super(core);
+    }
+
+    public static boolean isConfigured() {
+        return ModelConfig.hasFiles("embedding.onnx.model", "embedding.onnx.tokenizer");
     }
 
     private synchronized OnnxSupport.LoadedModel ensureModel() throws IOException, OrtException {
@@ -72,27 +71,11 @@ public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result
             var loaded = ensureModel();
             float[] queryVec = encode(loaded.session(), loaded.tokenizer(), queryPrefix + input.query());
 
-            boolean useCache = input.cacheName() != null && !input.cacheName().isBlank();
-            Map<String, float[]> cache = useCache
-                ? VectorCache.load(input.cacheName(), loaded.modelFingerprint())
-                : new LinkedHashMap<>();
-            boolean cacheDirty = false;
-
             var scored = new ArrayList<TextRank.Match>(input.candidates().size());
             for (int i = 0; i < input.candidates().size(); i++) {
                 String candidate = input.candidates().get(i);
-                float[] vec = cache.get(candidate);
-                if (vec == null) {
-                    vec = encode(loaded.session(), loaded.tokenizer(), passagePrefix + candidate);
-                    if (useCache) {
-                        cache.put(candidate, vec);
-                        cacheDirty = true;
-                    }
-                }
+                float[] vec = encode(loaded.session(), loaded.tokenizer(), passagePrefix + candidate);
                 scored.add(new TextRank.Match(i, candidate, TextProcessing.cosine(queryVec, vec)));
-            }
-            if (cacheDirty) {
-                VectorCache.save(input.cacheName(), loaded.modelFingerprint(), cache);
             }
 
             scored.sort(Comparator.comparingDouble(TextRank.Match::score).reversed()

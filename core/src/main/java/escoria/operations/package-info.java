@@ -1,6 +1,5 @@
 /**
- * Concrete computational Operations (deterministic, statistical, recognition, in-process ONNX,
- * and direct local {@code llama.cpp}). Discovered automatically by {@link escoria.core.Core} at
- * startup without registration.
+ * Callable computations that Core discovers at startup. Implementations use ordinary algorithms,
+ * statistics and specialized local resources where appropriate.
  */
 package escoria.operations;

@@ -4,26 +4,17 @@ import escoria.core.Core;
 import escoria.core.Routine;
 import escoria.families.EvidenceJudge;
 import escoria.families.TextRank;
+import escoria.operations.OnnxNliJudge;
 
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * Composed Routine demonstrating problem decomposition: narrows a list of candidate passages
- * using {@link TextRank#fastest()} and judges the top passage against a claim using
- * {@link EvidenceJudge#best(Core)}.
- */
+/** Retrieves one relevant passage and uses an explicitly configured NLI model to assess it. */
 public class NarrowAndJudgeRoutine extends Routine<NarrowAndJudgeRoutine.Input, NarrowAndJudgeRoutine.Result> {
 
-    public record Input(String claim, List<String> passages, int shortlistSize) {}
+    public record Input(String claim, List<String> passages) {}
 
-    public record Result(
-        String selectedPassage,
-        double retrievalScore,
-        EvidenceJudge.Verdict verdict,
-        double confidence,
-        String explanation
-    ) {}
+    public record Result(String selectedPassage, double retrievalScore, EvidenceJudge.Result judgment) {}
 
     public NarrowAndJudgeRoutine(Core core) {
         super(core);
@@ -31,24 +22,26 @@ public class NarrowAndJudgeRoutine extends Routine<NarrowAndJudgeRoutine.Input, 
 
     @Override
     public Result execute(Input input, Consumer<Result> output) {
-        int k = input.shortlistSize() > 0 ? input.shortlistSize() : 3;
         TextRank.Result ranked = core.run(
-            TextRank.fastest(),
-            new TextRank.Input(input.claim(), input.passages(), k, null)
+            TextRank.fastest(), new TextRank.Input(input.claim(), input.passages(), 1)
         ).await();
 
-        if (ranked.matches().isEmpty()) {
-            return new Result("", 0.0, EvidenceJudge.Verdict.NEUTRAL, 0.0, "No candidate passages.");
+        if (ranked.matches().isEmpty() || ranked.matches().getFirst().score() <= 0.0) {
+            return new Result("", 0.0, new EvidenceJudge.Result(
+                EvidenceJudge.Verdict.UNRESOLVED, null, "No passage matched the lexical query."
+            ));
         }
-        TextRank.Match top = ranked.matches().get(0);
-        EvidenceJudge.Result judgment = core.run(
-            EvidenceJudge.best(core),
-            new EvidenceJudge.Input(top.text(), input.claim())
-        ).await();
 
-        return new Result(
-            top.text(), top.score(),
-            judgment.verdict(), judgment.confidence(), judgment.explanation()
-        );
+        TextRank.Match top = ranked.matches().getFirst();
+        if (!OnnxNliJudge.isConfigured()) {
+            return new Result(top.text(), top.score(), new EvidenceJudge.Result(
+                EvidenceJudge.Verdict.UNRESOLVED, null, "No NLI model is configured."
+            ));
+        }
+
+        EvidenceJudge.Result judgment = core.run(
+            OnnxNliJudge.class, new EvidenceJudge.Input(top.text(), input.claim())
+        ).await();
+        return new Result(top.text(), top.score(), judgment);
     }
 }

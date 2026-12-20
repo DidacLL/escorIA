@@ -4,6 +4,7 @@ import escoria.core.Core;
 import escoria.core.Routine;
 import escoria.families.TextExtract;
 import escoria.families.TextRank;
+import escoria.operations.OnnxQaExtract;
 import escoria.toolkit.Documents;
 
 import java.io.IOException;
@@ -12,16 +13,13 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * Composed Routine that reads a local document directly via {@link Documents} (Developer Toolkit),
- * chunks it, ranks chunks via {@link TextRank#adaptive(Core)}, and extracts an answer span via
- * {@link TextExtract#best(Core)}.
- */
+/** Retrieves a relevant passage from a document and optionally extracts a source span with a QA model. */
 public class DocumentQaRoutine extends Routine<DocumentQaRoutine.Input, DocumentQaRoutine.Result> {
 
-    public record Input(String documentPath, String question, int chunkChars, String cacheName) {}
+    public record Input(String documentPath, String question, int chunkChars) {}
 
-    public record Result(String answer, String matchedChunk, double rankScore, boolean found) {}
+    /** Answer offsets, when present, are relative to the retrieved passage. */
+    public record Result(String passage, TextExtract.Result extraction) {}
 
     public DocumentQaRoutine(Core core) {
         super(core);
@@ -37,21 +35,22 @@ public class DocumentQaRoutine extends Routine<DocumentQaRoutine.Input, Document
         }
 
         List<String> chunks = Documents.chunk(text, input.chunkChars() > 0 ? input.chunkChars() : 800);
-        if (chunks.isEmpty()) {
-            return new Result("", "", 0.0, false);
+        TextRank.Result ranked = core.run(
+            TextRank.fastest(), new TextRank.Input(input.question(), chunks, 1)
+        ).await();
+
+        if (ranked.matches().isEmpty() || ranked.matches().getFirst().score() <= 0.0) {
+            return new Result("", null);
         }
 
-        TextRank.Result ranked = core.run(
-            TextRank.adaptive(core),
-            new TextRank.Input(input.question(), chunks, 1, input.cacheName())
-        ).await();
+        String passage = ranked.matches().getFirst().text();
+        if (!OnnxQaExtract.isConfigured()) {
+            return new Result(passage, null);
+        }
 
-        TextRank.Match bestChunk = ranked.matches().get(0);
-        TextExtract.Result extracted = core.run(
-            TextExtract.best(core),
-            new TextExtract.Input(bestChunk.text(), input.question())
+        TextExtract.Result answer = core.run(
+            OnnxQaExtract.class, new TextExtract.Input(passage, input.question())
         ).await();
-
-        return new Result(extracted.answer(), bestChunk.text(), bestChunk.score(), extracted.found());
+        return new Result(passage, answer);
     }
 }

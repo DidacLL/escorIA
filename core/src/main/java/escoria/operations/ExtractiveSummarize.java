@@ -8,12 +8,13 @@ import escoria.toolkit.TextProcessing;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
-/**
- * TF-IDF + position extractive summarizer that preserves original wording in document order.
- */
+/** Selects nonduplicate source sentences using coverage of recurring terms. */
 public class ExtractiveSummarize extends Operation<TextSummarize.Input, TextSummarize.Result>
     implements TextSummarize {
 
@@ -23,59 +24,36 @@ public class ExtractiveSummarize extends Operation<TextSummarize.Input, TextSumm
 
     @Override
     public TextSummarize.Result execute(TextSummarize.Input input, Consumer<TextSummarize.Result> output) {
-        List<String> sentences = TextProcessing.sentences(input.text());
-        if (sentences.isEmpty()) {
-            return new TextSummarize.Result("");
-        }
-        int limit = input.maxSentences() > 0 ? Math.min(input.maxSentences(), sentences.size()) : Math.min(3, sentences.size());
-        if (sentences.size() <= limit) {
-            return new TextSummarize.Result(String.join(" ", sentences));
-        }
-
-        var termFreq = new HashMap<String, Integer>();
-        var docFreq = new HashMap<String, Integer>();
-        var sentTokens = new ArrayList<List<String>>(sentences.size());
-        for (String sentence : sentences) {
-            var tokens = TextProcessing.tokenize(sentence);
-            sentTokens.add(tokens);
-            var seen = new java.util.HashSet<String>();
-            for (String token : tokens) {
-                termFreq.merge(token, 1, Integer::sum);
-                if (seen.add(token)) {
-                    docFreq.merge(token, 1, Integer::sum);
-                }
+        var sentences = new ArrayList<String>();
+        var termSets = new ArrayList<Set<String>>();
+        var seen = new HashSet<String>();
+        var sentenceFrequency = new HashMap<String, Integer>();
+        for (String sentence : TextProcessing.sentences(input.text())) {
+            if (!seen.add(TextProcessing.normalize(sentence))) {
+                continue;
+            }
+            Set<String> terms = Set.copyOf(TextProcessing.tokenize(sentence));
+            sentences.add(sentence);
+            termSets.add(terms);
+            for (String term : terms) {
+                sentenceFrequency.merge(term, 1, Integer::sum);
             }
         }
 
         record Scored(int index, double score) {}
         var scored = new ArrayList<Scored>(sentences.size());
-        int n = sentences.size();
-        for (int i = 0; i < n; i++) {
-            var tokens = sentTokens.get(i);
-            double sum = 0.0;
-            for (String token : tokens) {
-                double idf = Math.log(1.0 + (double) n / docFreq.getOrDefault(token, 1));
-                sum += termFreq.getOrDefault(token, 1) * idf;
-            }
-            double avg = tokens.isEmpty() ? 0.0 : sum / tokens.size();
-            double positionBoost = i == 0 ? 1.15 : 1.0;
-            scored.add(new Scored(i, avg * positionBoost));
+        for (int i = 0; i < sentences.size(); i++) {
+            double score = termSets.get(i).stream().mapToInt(sentenceFrequency::get).average().orElse(0.0);
+            scored.add(new Scored(i, score));
         }
-
-        var selectedIndices = scored.stream()
-            .sorted(Comparator.comparingDouble(Scored::score).reversed())
+        int limit = input.maxSentences() > 0 ? input.maxSentences() : 3;
+        String summary = scored.stream()
+            .sorted(Comparator.comparingDouble(Scored::score).reversed().thenComparingInt(Scored::index))
             .limit(limit)
             .map(Scored::index)
             .sorted()
-            .toList();
-
-        var summary = new StringBuilder();
-        for (int idx : selectedIndices) {
-            if (summary.length() > 0) {
-                summary.append(' ');
-            }
-            summary.append(sentences.get(idx));
-        }
-        return new TextSummarize.Result(summary.toString());
+            .map(sentences::get)
+            .collect(Collectors.joining(" "));
+        return new TextSummarize.Result(summary);
     }
 }

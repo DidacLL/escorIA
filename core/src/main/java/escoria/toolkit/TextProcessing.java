@@ -1,5 +1,6 @@
 package escoria.toolkit;
 
+import java.text.BreakIterator;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,7 +16,7 @@ import java.util.regex.Pattern;
 public final class TextProcessing {
 
     private static final Pattern NON_WORD = Pattern.compile("[^\\p{L}\\p{N}]+");
-    private static final Pattern SENTENCE_SPLIT = Pattern.compile("(?<=[.!?])\\s+|\\R+");
+    private static final Pattern MARKS = Pattern.compile("\\p{M}+");
 
     private TextProcessing() {}
 
@@ -25,7 +26,7 @@ public final class TextProcessing {
             return "";
         }
         String decomposed = Normalizer.normalize(text.toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
-        return decomposed.replaceAll("\\p{M}+", "");
+        return MARKS.matcher(decomposed).replaceAll("");
     }
 
     /** Splits normalized text into non-empty alphanumeric tokens. */
@@ -58,8 +59,11 @@ public final class TextProcessing {
             return List.of();
         }
         var result = new ArrayList<String>();
-        for (String part : SENTENCE_SPLIT.split(text.strip())) {
-            String trimmed = part.strip();
+        var sentences = BreakIterator.getSentenceInstance(Locale.ROOT);
+        sentences.setText(text);
+        for (int start = sentences.first(), end = sentences.next(); end != BreakIterator.DONE;
+            start = end, end = sentences.next()) {
+            String trimmed = text.substring(start, end).strip();
             if (!trimmed.isEmpty()) {
                 result.add(trimmed);
             }
@@ -89,17 +93,6 @@ public final class TextProcessing {
         return prev[n];
     }
 
-    /** Normalized Levenshtein similarity in {@code [0.0, 1.0]}. */
-    public static double normalizedSimilarity(String a, String b) {
-        String na = normalize(a);
-        String nb = normalize(b);
-        int max = Math.max(na.length(), nb.length());
-        if (max == 0) {
-            return 1.0;
-        }
-        return 1.0 - (double) levenshtein(na, nb) / max;
-    }
-
     /** Cosine similarity between two dense float vectors (returns 0.0 for zero-norm or mismatched lengths). */
     public static double cosine(float[] a, float[] b) {
         if (a == null || b == null || a.length != b.length || a.length == 0) {
@@ -121,6 +114,9 @@ public final class TextProcessing {
     public static double[] softmax(float[] logits) {
         double max = Double.NEGATIVE_INFINITY;
         for (float v : logits) {
+            if (!Float.isFinite(v)) {
+                throw new IllegalArgumentException("Expected finite class scores.");
+            }
             if (v > max) {
                 max = v;
             }

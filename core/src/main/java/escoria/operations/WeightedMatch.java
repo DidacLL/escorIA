@@ -54,14 +54,20 @@ public class WeightedMatch extends Operation<WeightedMatch.Input, WeightedMatch.
         }
         if (input.weights() != null) {
             for (var pw : input.weights()) {
+                if (!Double.isFinite(pw.weight())) {
+                    throw new IllegalArgumentException("A pair weight must be finite.");
+                }
                 if (pw.weight() <= 0.0) {
                     continue;
                 }
                 String l = "L:" + pw.left();
                 String r = "R:" + pw.right();
                 if (leftSet.contains(l) && rightSet.contains(r)) {
-                    var edge = graph.addEdge(l, r);
-                    if (edge != null) {
+                    var edge = graph.getEdge(l, r);
+                    if (edge == null) {
+                        edge = graph.addEdge(l, r);
+                        graph.setEdgeWeight(edge, pw.weight());
+                    } else if (pw.weight() > graph.getEdgeWeight(edge)) {
                         graph.setEdgeWeight(edge, pw.weight());
                     }
                 }
@@ -84,9 +90,9 @@ public class WeightedMatch extends Operation<WeightedMatch.Input, WeightedMatch.
         }
 
         var unmatchedLeft = input.leftItems() == null ? List.<String>of()
-            : input.leftItems().stream().filter(x -> !matchedLeft.contains(x)).toList();
+            : input.leftItems().stream().filter(x -> !matchedLeft.contains(x)).distinct().toList();
         var unmatchedRight = input.rightItems() == null ? List.<String>of()
-            : input.rightItems().stream().filter(x -> !matchedRight.contains(x)).toList();
+            : input.rightItems().stream().filter(x -> !matchedRight.contains(x)).distinct().toList();
 
         return new Result(matching.getWeight(), List.copyOf(matches), unmatchedLeft, unmatchedRight);
     }

@@ -14,7 +14,6 @@ import ai.onnxruntime.TensorInfo;
 import java.io.IOException;
 import java.nio.IntBuffer;
 import java.nio.LongBuffer;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Locale;
@@ -31,8 +30,7 @@ public final class OnnxSupport {
     public record LoadedModel(
         OrtSession session,
         HuggingFaceTokenizer tokenizer,
-        String provider,
-        String modelFingerprint
+        OrtProvider provider
     ) implements AutoCloseable {
         @Override
         public void close() {
@@ -71,7 +69,16 @@ public final class OnnxSupport {
 
         Path normModel = modelOnnx.toAbsolutePath().normalize();
         Path normTok = tokenizerJson.toAbsolutePath().normalize();
-        String provider = ModelConfig.get("onnx.provider", "CPU").toUpperCase(Locale.ROOT);
+        String configuredProvider = ModelConfig.get("onnx.provider", "CPU").toUpperCase(Locale.ROOT);
+        OrtProvider provider = switch (configuredProvider) {
+            case "CPU" -> OrtProvider.CPU;
+            case "CUDA" -> OrtProvider.CUDA;
+            case "DIRECT_ML" -> OrtProvider.DIRECT_ML;
+            default -> throw new IllegalArgumentException("Unknown ONNX provider: " + configuredProvider);
+        };
+        if (!OrtEnvironment.getAvailableProviders().contains(provider)) {
+            throw new IllegalStateException("ONNX Runtime does not provide " + configuredProvider);
+        }
         int threads = Math.max(1, ModelConfig.getInt("onnx.threads", 4));
         int limit = maxTokens > 0 ? maxTokens : 512;
 
@@ -79,7 +86,7 @@ public final class OnnxSupport {
         OrtSession session = null;
         try {
             session = openSession(normModel, threads, provider);
-            return new LoadedModel(session, tokenizer, provider, fingerprint(normModel));
+            return new LoadedModel(session, tokenizer, provider);
         } catch (OrtException | RuntimeException failure) {
             if (session != null) {
                 try { session.close(); } catch (Exception ignored) {}
@@ -103,28 +110,20 @@ public final class OnnxSupport {
             .build();
     }
 
-    private static OrtSession openSession(Path modelOnnx, int threads, String requestedProvider)
+    private static OrtSession openSession(Path modelOnnx, int threads, OrtProvider requestedProvider)
         throws OrtException {
 
-        var available = OrtEnvironment.getAvailableProviders();
         try (var options = new OrtSession.SessionOptions()) {
             options.setIntraOpNumThreads(threads);
-            if ("CUDA".equals(requestedProvider) && available.contains(OrtProvider.CUDA)) {
+            if (requestedProvider == OrtProvider.CUDA) {
                 options.addCUDA();
-            } else if ("DIRECT_ML".equals(requestedProvider) && available.contains(OrtProvider.DIRECT_ML)) {
+            } else if (requestedProvider == OrtProvider.DIRECT_ML) {
                 options.setExecutionMode(OrtSession.SessionOptions.ExecutionMode.SEQUENTIAL);
                 options.setMemoryPatternOptimization(false);
                 options.addDirectML(0);
             }
             return OrtEnvironment.getEnvironment().createSession(modelOnnx.toString(), options);
         }
-    }
-
-    /** Stable identity string for a model file (name + size + mtime) so caches never mix models. */
-    public static String fingerprint(Path file) throws IOException {
-        long size = Files.size(file);
-        long mtime = Files.getLastModifiedTime(file).toMillis();
-        return file.getFileName().toString() + "-" + size + "-" + mtime;
     }
 
     /** Builds batch-1 {@code input_ids}, {@code attention_mask}, and (when expected) {@code token_type_ids}. */
