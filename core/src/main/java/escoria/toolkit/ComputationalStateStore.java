@@ -72,13 +72,22 @@ public final class ComputationalStateStore {
     public <T> T load(String kind, String name, Metadata expected, Class<T> payloadType)
             throws IOException {
         Objects.requireNonNull(expected);
-        Objects.requireNonNull(payloadType);
-        var type = JSON.getTypeFactory().constructParametricType(Artifact.class, payloadType);
-        Artifact<T> artifact = JSON.readValue(path(kind, name).toFile(), type);
-        if (artifact == null || !expected.equals(artifact.metadata())) {
+        Artifact<T> artifact = read(kind, name, payloadType);
+        if (!expected.equals(artifact.metadata())) {
             throw new IOException("Incompatible computational state: " + kind + "/" + name);
         }
         return artifact.payload();
+    }
+
+    /** Reads metadata and payload together when the consumer derives compatibility from the source. */
+    public <T> Artifact<T> read(String kind, String name, Class<T> payloadType) throws IOException {
+        Objects.requireNonNull(payloadType);
+        var type = JSON.getTypeFactory().constructParametricType(Artifact.class, payloadType);
+        Artifact<T> artifact = JSON.readValue(path(kind, name).toFile(), type);
+        if (artifact == null || artifact.metadata() == null || artifact.payload() == null) {
+            throw new IOException("Invalid computational state: " + kind + "/" + name);
+        }
+        return artifact;
     }
 
     private Path path(String kind, String name) {

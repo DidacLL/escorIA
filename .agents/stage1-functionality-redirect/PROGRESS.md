@@ -66,6 +66,14 @@ Added standalone NaiveBayesFit, adapting the sufficient-statistics computation f
 
 Source inspection only; no Maven execution or new tests. Independent compilation, persistence and prediction verification remain pending.
 
+## Completed slice — Phase 1 VectorCentroidFit
+
+Added standalone VectorCentroidFit with the specified input and summary. Reads the prepared vector artifact once, without loading an encoder, and groups vectors by positional labels. Normalizes each class sum (equivalent to normalizing its arithmetic mean), using double accumulation. Retains centroids, example count and source encoding role under vector-centroid/<name> with vector-centroid-v1 metadata preserving source model identity and dimensions. Labels are exact and case-sensitive, sorted in the summary. Rejects mismatched counts/dimensions, blank labels, nonfinite vectors, squared norms differing from unity by more than 1e-5, and exactly cancelling class sums. Labels must correspond to the current collection order; no separate collection revision is supplied by the accepted contract. Re-fitting replaces the named model.
+
+Extended ComputationalStateStore with a typed read returning metadata and payload together, necessary because the fit contract supplies a collection name rather than its encoder identity/dimensions. Existing exact-match load retains its compatibility check. The fit checks source format and vector metadata before computation; future prediction must check its encoder compatibility. No new dependencies or prediction implementation.
+
+Source inspection only; no Maven execution or new tests. Independent compilation, numerical and persistence verification pending.
+
 ## Exact next pending slice
 
-Phase 1 — VectorCentroidFit: compute and retain normalized class centroids from prepared vectors and corresponding labels.
+Phase 1 — NumericBaselineFit: retain baseline observations and summary statistics, supporting append.
