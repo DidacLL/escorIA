@@ -3,7 +3,7 @@ package escoria.operations.evidence;
 import ai.onnxruntime.OrtException;
 import escoria.core.Core;
 import escoria.core.Operation;
-import escoria.families.EvidenceJudge;
+import escoria.families.EvidenceEvaluate;
 import escoria.operations.support.ModelConfig;
 import escoria.operations.support.OnnxSupport;
 import escoria.toolkit.TextProcessing;
@@ -15,16 +15,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * Scores whether a premise entails, contradicts, or is neutral toward a claim.
+ * Scores whether source text entails, contradicts, or is neutral toward a claim statement.
  * Set {@code nli.onnx.model} and {@code nli.onnx.tokenizer}; specify the export order
  * in {@code nli.onnx.labels} if the model's {@code config.json} has no usable labels.
  */
-public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.Result>
-    implements EvidenceJudge, AutoCloseable {
+public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEvaluate.Result>
+    implements EvidenceEvaluate, AutoCloseable {
 
     private static final String SETTINGS = "nli.onnx";
     private OnnxSupport.LoadedModel model;
@@ -95,16 +96,18 @@ public class OnnxNliJudge extends Operation<EvidenceJudge.Input, EvidenceJudge.R
 
     @Override
     public synchronized Result execute(Input input, Consumer<Result> output) {
-        if (input.premise() == null || input.premise().isBlank()
-            || input.hypothesis() == null || input.hypothesis().isBlank()) {
-            return new Result(Verdict.UNRESOLVED, null, "A premise and a hypothesis are required.");
+        Objects.requireNonNull(input, "input");
+        if (input.sourceText() == null || input.sourceText().isBlank()
+            || input.claim() == null
+            || input.claim().statement() == null || input.claim().statement().isBlank()) {
+            return new Result(Verdict.UNRESOLVED, null, "Source text and a claim statement are required.");
         }
 
         try {
             if (model == null) {
                 openModel();
             }
-            var encoded = model.tokenizer().encode(input.premise(), input.hypothesis());
+            var encoded = model.tokenizer().encode(input.sourceText(), input.claim().statement());
             try (var result = OnnxSupport.run(model, encoded, Set.of(logitsOutput))) {
                 if (!(result.get(0).getValue() instanceof float[][] logits)
                     || logits.length != 1 || logits[0].length != labels.length) {

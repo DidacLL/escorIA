@@ -3,12 +3,13 @@ package escoria.operations.extraction;
 import ai.onnxruntime.OrtException;
 import escoria.core.Core;
 import escoria.core.Operation;
-import escoria.families.TextExtract;
+import escoria.families.Extract;
 import escoria.operations.support.ModelConfig;
 import escoria.operations.support.OnnxSupport;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -19,8 +20,8 @@ import java.util.function.Consumer;
  * <p>The loaded ONNX session and tokenizer are owned by this instance and released by {@link #close()}.
  * Long contexts are scanned in overlapping windows. Answer offsets refer to the original input.
  */
-public class OnnxQaExtract extends Operation<TextExtract.Input, TextExtract.Result>
-    implements TextExtract, AutoCloseable {
+public class OnnxQaExtract extends Operation<Extract.Input, Extract.Result>
+    implements Extract, AutoCloseable {
 
     private static final String SETTINGS = "qa.onnx";
     private OnnxSupport.LoadedModel model;
@@ -66,8 +67,10 @@ public class OnnxQaExtract extends Operation<TextExtract.Input, TextExtract.Resu
 
     @Override
     public synchronized Result execute(Input input, Consumer<Result> output) {
-        String context = input.context() == null ? "" : input.context();
-        if (context.isBlank()) {
+        Objects.requireNonNull(input, "input");
+        String sourceText = input.sourceText() == null ? "" : input.sourceText();
+        String query = buildQuery(input.target());
+        if (sourceText.isBlank() || input.target() == null || query.isBlank()) {
             return new Result("", -1, -1, 0.0, false);
         }
 
@@ -75,12 +78,28 @@ public class OnnxQaExtract extends Operation<TextExtract.Input, TextExtract.Resu
             if (model == null) {
                 openModel();
             }
-            return search(context, input.question());
+            return search(sourceText, query);
         } catch (OrtException failure) {
             throw new IllegalStateException("ONNX QA inference failed: " + failure.getMessage(), failure);
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         }
+    }
+
+    private static String buildQuery(ExtractionTarget target) {
+        if (target == null) {
+            return "";
+        }
+        if (target.description() != null && !target.description().isBlank()) {
+            return target.description().strip();
+        }
+        if (target.fieldName() != null && !target.fieldName().isBlank()) {
+            return target.fieldName().strip();
+        }
+        if (target.patternHint() != null && !target.patternHint().isBlank()) {
+            return target.patternHint().strip();
+        }
+        return "";
     }
 
     private Result search(String context, String question) throws OrtException {
@@ -152,7 +171,10 @@ public class OnnxQaExtract extends Operation<TextExtract.Input, TextExtract.Resu
             int charStart = window.offsetByCodePoints(0, bestStart);
             int charEnd = window.offsetByCodePoints(charStart, bestEnd - bestStart);
             String span = window.substring(charStart, charEnd);
-            return new Result(span, baseOffset + charStart, baseOffset + charEnd, bestMargin, !span.isBlank());
+            if (span.isBlank()) {
+                return new Result("", -1, -1, 0.0, false);
+            }
+            return new Result(span, baseOffset + charStart, baseOffset + charEnd, bestMargin, true);
         }
     }
 

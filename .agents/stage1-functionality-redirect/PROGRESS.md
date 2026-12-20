@@ -152,6 +152,29 @@ Changes:
 Verification:
 - `mvn.cmd test-compile` passed across `escoria`, `local-protocol`, `core`, and `dashboard`.
 
+## Completed slice — Phase 2 Algorithmic and Prepared Capability Families (M1 & M2)
+
+Completed all Phase 2 algorithmic and prepared capability families with strict `Family<I, O>` substitutability, availability-aware selectors (`fastest()`, `best()`, `adaptive()`), and zero re-encoding/refitting in prepared variants:
+- `Rank` (`LexicalRank`, `FuzzyRank`, `VectorRank`, `HybridRankRoutine`) and `PreparedRank` (`PreparedLexicalRank`, `PreparedVectorRank` with `rankWithVector(...)` offline helper, `PreparedHybridRankRoutine`).
+- `OptionResolve` (`ExactAliasResolve`, `SimilarityOptionResolve`, `CascadeOptionResolveRoutine`, shared `OptionNames` helper; deleted legacy `ExactOptionResolve`, `OneEditOptionResolve`).
+- `PairAssignment` (`ExactKeyMatch`, `GreedyWeightedMatch`, `WeightedMatch`) plus `SimilarityAssignmentRoutine` and `VectorSimilarityAssignmentRoutine`.
+- `Classify` (`NearestExampleClassify`, `InlineNaiveBayesClassify`) and `PreparedClassify` (`RuleClassify`, `FittedNaiveBayesClassify`, `CentroidClassify`; deleted legacy `TextClassify`, `NaiveBayesClassifier`, `NearestExampleClassifier`, `TrainingExamples`, `ExampleStore`, `ClassifyRetainedTextRoutine`).
+- `Cluster` (`ExactGroup`, `SimilarityGraphCluster`) and `VectorCluster` (`VectorKMeansCluster`).
+
+## Completed slice — Phase 3 Engineered Capability Routines and Optional Models (M3)
+
+Implemented Phase 3 engineered capability families, composed routines, and ONNX model migrations, removing the legacy `TextExtract` and `EvidenceJudge` contracts:
+- `Extract` (`core/src/main/java/escoria/families/Extract.java`): `ExtractionTarget`, `Input`, `Result` (UTF-16 offsets, exclusive `end`, uniform `new Result("", -1, -1, 0.0, false)` on null/blank `sourceText`, null `target`, or miss), and `fastest()` / `best()` / `adaptive()` selectors.
+- `PatternExtract` (`core/src/main/java/escoria/operations/extraction/PatternExtract.java`): deterministic extraction via explicit `patternHint` regex (group 1 else group 0), labeled `fieldName: value` / `fieldName = value`, ISO-8601 dates/timestamps, and numeric quantities with optional units, verifying `sourceText.substring(start, end).equals(value)`.
+- `LocateAndExtractRoutine` (`core/src/main/java/escoria/routines/LocateAndExtractRoutine.java`): splits text into overlapping surrogate-pair-safe windows (`1200` chars, `300` overlap), ranks passages via `Rank.fastest()`, runs `PatternExtract`, and maps spans back to `sourceText`.
+- `OnnxQaExtract` (`core/src/main/java/escoria/operations/extraction/OnnxQaExtract.java`): migrated from `TextExtract` to `Extract`, building its internal query from `description` falling back to `fieldName` while preserving `isConfigured()`.
+- `StructuredPredicateEvaluate` (`core/src/main/java/escoria/operations/evidence/StructuredPredicateEvaluate.java`): deterministic typed evaluation (`Kind`, `TypedValue` + `parse`, `Operator`, `PredicateSpec`, `Fact`, `Input(List<Fact>, PredicateSpec)` + `Input.of(Map<String, TypedValue>, PredicateSpec)` for Dashboard `OperationInput` compatibility).
+- `EvidenceEvaluate` (`core/src/main/java/escoria/families/EvidenceEvaluate.java`): `Verdict`, `Claim`, `Input`, `Result`, and `fastest()` / `best()` / `adaptive()` selectors.
+- `ExtractAndEvaluateRoutine` (`core/src/main/java/escoria/routines/ExtractAndEvaluateRoutine.java`): treats blank `factKey` or `fieldName` as absent for Dashboard `OperationInput` compatibility; extracts via `LocateAndExtractRoutine`, parses via `TypedValue.parse` using target kind/unit hints, and evaluates via `StructuredPredicateEvaluate`.
+- `StructuredThenNliRoutine` (`core/src/main/java/escoria/routines/StructuredThenNliRoutine.java`): runs `ExtractAndEvaluateRoutine` whenever a non-blank `structuredPredicate` is present (never overriding `CONTRADICTED`/`UNRESOLVED`), and invokes `OnnxNliJudge` only for unstructured linguistic claims.
+- `OnnxNliJudge` (`core/src/main/java/escoria/operations/evidence/OnnxNliJudge.java`): migrated from `EvidenceJudge` to `EvidenceEvaluate`, evaluating `(input.sourceText(), input.claim().statement())` while preserving `isConfigured()`.
+- Deleted legacy `core/src/main/java/escoria/families/TextExtract.java` and `core/src/main/java/escoria/families/EvidenceJudge.java`.
+
 ## Exact next pending slice
 
-Milestone M1 (Phase 2A) — `PreparedVectorRank.rankWithVector`, `PreparedHybridRankRoutine`, `Rank`/`PreparedRank` selectors, `PairAssignment` (`ExactKeyMatch`, `SimilarityAssignmentRoutine`, `VectorSimilarityAssignmentRoutine`), and `OptionResolve` (`ExactAliasResolve`, `SimilarityOptionResolve`, `CascadeOptionResolveRoutine`).
+Phase 3 black-box verification (`Extract`, `StructuredPredicateEvaluate`, `EvidenceEvaluate`, Core discovery, wire JSON round-trips, `RoutineCompiler`, and Dashboard `OperationInput` / Playground checks).
