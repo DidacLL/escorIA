@@ -36,6 +36,7 @@ public class DocumentTextExtract extends Operation<DocumentTextExtract.Input, Do
         String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
         try {
             if (name.endsWith(".pdf")) {
+                // Extract embedded text page-by-page; blank pages signal downstream Routines to fall back to OCR.
                 try (var document = Loader.loadPDF(path.toFile())) {
                     var stripper = new PDFTextStripper();
                     var pages = new ArrayList<PageText>();
@@ -48,6 +49,7 @@ public class DocumentTextExtract extends Operation<DocumentTextExtract.Input, Do
                 }
             }
             if (name.endsWith(".docx")) {
+                // DOCX has no fixed page layout, so expose the full document as logical page 1.
                 return new Result(List.of(pageText(1, Documents.readDocx(path))));
             }
             throw new IllegalArgumentException("Expected a PDF or DOCX document.");

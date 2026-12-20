@@ -73,6 +73,7 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
             var text = new StringBuilder();
             var boxes = new ArrayList<TextBox>();
             if (file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+                // Render selected (or all) PDF pages at 300 DPI before running OCR.
                 try (var document = Loader.loadPDF(file.toFile())) {
                     var renderer = new PDFRenderer(document);
                     if (page != null && (page < 1 || page > document.getNumberOfPages())) {
@@ -86,6 +87,7 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
                     }
                 }
             } else {
+                // Image input (PNG, JPEG, multi-frame TIFF, etc.): iterate through all frames.
                 if (page != null) throw new IllegalArgumentException("Page selection requires PDF.");
                 try (var stream = ImageIO.createImageInputStream(file.toFile())) {
                     if (stream == null) throw new IOException("Cannot open image: " + file);

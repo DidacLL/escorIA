@@ -42,6 +42,7 @@ public class ExtractAndEvaluateRoutine extends Routine<EvidenceEvaluate.Input, E
             return unresolved("Missing target kind hint for '" + predicate.factKey() + "'.");
         }
 
+        // Stage 1: locate and extract the raw value span from sourceText.
         Extract.Result extracted = core.run(
             LocateAndExtractRoutine.class,
             new Extract.Input(input.sourceText(), target)
@@ -50,6 +51,7 @@ public class ExtractAndEvaluateRoutine extends Routine<EvidenceEvaluate.Input, E
             return unresolved("Could not extract field '" + target.fieldName() + "' from source text.");
         }
 
+        // Stage 2: parse the extracted span into the typed value expected by the predicate.
         StructuredPredicateEvaluate.TypedValue parsedValue;
         try {
             parsedValue = StructuredPredicateEvaluate.TypedValue.parse(
@@ -62,6 +64,7 @@ public class ExtractAndEvaluateRoutine extends Routine<EvidenceEvaluate.Input, E
                 + "' as " + hintTarget.kind() + ": " + failure.getMessage());
         }
 
+        // Stage 3: evaluate the structured predicate deterministically on the parsed fact.
         StructuredPredicateEvaluate.Result evaluation = core.run(
             StructuredPredicateEvaluate.class,
             new StructuredPredicateEvaluate.Input(

@@ -85,10 +85,12 @@ public final class OptionNames {
         var ranked = bestPerOption.entrySet().stream()
             .sorted(Map.Entry.<String, Double>comparingByValue(Comparator.reverseOrder()))
             .toList();
+        // Reject everything below minSimilarity as UNRESOLVED.
         double bestScore = ranked.getFirst().getValue();
         if (!Double.isFinite(bestScore) || bestScore < minSimilarity) {
             return new OptionResolve.Result(OptionResolve.Status.UNRESOLVED, null, List.of());
         }
+        // Collect all options within ambiguityMargin of the best score; select only if unique.
         double threshold = ambiguityMargin == 0.0
             ? bestScore
             : bestScore - ambiguityMargin + MARGIN_EPSILON;

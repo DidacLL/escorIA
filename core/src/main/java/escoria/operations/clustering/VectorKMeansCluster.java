@@ -67,6 +67,7 @@ public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cl
             throw new IllegalArgumentException("Cluster count k must be between 1 and " + n + ".");
         }
 
+        // Stage 1: load and validate retained vectors (uniform finite non-zero vectors).
         float[][] vectors = state.vectors();
         for (int i = 0; i < n; i++) {
             float[] vec = vectors[i];
@@ -85,11 +86,14 @@ public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cl
             }
         }
 
+        // Stage 2: deterministic farthest-first seeding (avoids random-seed nondeterminism).
         float[][] centroids = initializeCentroidsFarthestFirst(vectors, k, dimensions);
 
         int[] assignments = new int[n];
         Arrays.fill(assignments, -1);
 
+        // Stage 3: Lloyd's cosine k-means loop — assign each vector to its nearest centroid,
+        // stop early on convergence, then recompute L2-normalized cluster centroids.
         for (int iter = 0; iter < MAX_ITERATIONS; iter++) {
             int[] nextAssignments = new int[n];
             for (int i = 0; i < n; i++) {
@@ -133,6 +137,7 @@ public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cl
             clusters.get(assignments[i]).add(i);
         }
 
+        // Stage 4: drop empty clusters and emit canonically ordered groups.
         var nonEmpty = new ArrayList<List<Integer>>();
         for (var cluster : clusters) {
             if (!cluster.isEmpty()) {

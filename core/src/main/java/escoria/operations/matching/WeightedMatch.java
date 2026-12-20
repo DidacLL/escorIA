@@ -29,6 +29,7 @@ public class WeightedMatch extends Operation<PairAssignment.Input, PairAssignmen
 
     /** Finds the largest total weight without assigning any item twice. */
     private static Result assign(Input input) {
+        // Build a bipartite graph with separate left/right vertex partitions (items may share names across sides).
         var candidates = CandidatePairs.from(input);
         var graph = new SimpleWeightedGraph<Vertex, DefaultWeightedEdge>(DefaultWeightedEdge.class);
         var leftVertices = vertices(candidates.left(), true);
@@ -36,6 +37,7 @@ public class WeightedMatch extends Operation<PairAssignment.Input, PairAssignmen
         leftVertices.forEach(graph::addVertex);
         rightVertices.forEach(graph::addVertex);
 
+        // Keep the maximum weight when duplicate candidate pairs are supplied.
         for (var pair : candidates.eligible()) {
             var left = new Vertex(pair.left(), true);
             var right = new Vertex(pair.right(), false);
@@ -48,6 +50,7 @@ public class WeightedMatch extends Operation<PairAssignment.Input, PairAssignmen
             }
         }
 
+        // Solve optimal maximum-weight one-to-one matching via JGraphT and map edges back to PairWeights.
         var matching = new MaximumWeightBipartiteMatching<>(graph, leftVertices, rightVertices).getMatching();
         var matches = new ArrayList<PairWeight>();
         for (var edge : matching.getEdges()) {

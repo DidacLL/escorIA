@@ -43,6 +43,7 @@ public class FittedNaiveBayesClassify extends Operation<PreparedClassify.Input, 
             return new PreparedClassify.Result("", 0.0, true);
         }
 
+        // Keep only tokens present in the fitted vocabulary; abstain if no known terms appear.
         var rawTerms = TextProcessing.termFrequencies(text);
         var queryTerms = new HashMap<String, Integer>();
         for (var entry : rawTerms.entrySet()) {
@@ -62,6 +63,7 @@ public class FittedNaiveBayesClassify extends Operation<PreparedClassify.Input, 
         double maxLogScore = Double.NEGATIVE_INFINITY;
         int idx = 0;
 
+        // Compute Laplace-smoothed multinomial log-posterior for each class.
         for (var entry : model.classes().entrySet()) {
             String label = entry.getKey();
             NaiveBayesFit.ClassStatistics stats = entry.getValue();
@@ -88,6 +90,7 @@ public class FittedNaiveBayesClassify extends Operation<PreparedClassify.Input, 
             idx++;
         }
 
+        // Abstain on near-ties within tolerance instead of picking an arbitrary class.
         int tiedCount = 0;
         int bestIndex = 0;
         for (int i = 0; i < logScores.length; i++) {
@@ -102,6 +105,7 @@ public class FittedNaiveBayesClassify extends Operation<PreparedClassify.Input, 
             }
         }
 
+        // Shift log-scores by maxLogScore before softmax for numerical stability.
         float[] shiftedLogits = new float[logScores.length];
         for (int i = 0; i < logScores.length; i++) {
             double shifted = Math.max(-1e30, logScores[i] - maxLogScore);

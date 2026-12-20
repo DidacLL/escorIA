@@ -31,6 +31,7 @@ public class ExactGroup extends Operation<Cluster.Input, Cluster.Result> impleme
             return new Cluster.Result(List.of());
         }
 
+        // Bucket item indices by normalized text while preserving first-seen group order.
         var byNormalized = new LinkedHashMap<String, List<Integer>>();
         for (int i = 0; i < items.size(); i++) {
             String normalized = normalize(items.get(i));

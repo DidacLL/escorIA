@@ -48,6 +48,7 @@ public class VectorCentroidFit extends Operation<VectorCentroidFit.Input, Vector
                 throw new IllegalArgumentException("Expected one label per prepared vector.");
             }
 
+            // Sum vectors per class label, then L2-normalize each class sum to produce unit centroids.
             var sums = new TreeMap<String, double[]>();
             for (int i = 0; i < vectors.length; i++) {
                 String label = labels.get(i);

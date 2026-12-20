@@ -34,6 +34,7 @@ public class OnnxVectorPrepare extends Operation<OnnxVectorPrepare.Input, OnnxVe
             throw new IllegalArgumentException("Null text item.");
         }
         List<String> items = List.copyOf(input.items());
+        // Encode all items once under the requested role and persist vectors with modelId/dimensions metadata.
         try (var encoder = new OnnxTextEncoder(ModelConfig.load())) {
             float[][] vectors = new float[items.size()][];
             int dimensions = 0;

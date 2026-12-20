@@ -29,6 +29,8 @@ public class StructuredThenNliRoutine extends Routine<EvidenceEvaluate.Input, Ev
             return new Result(Verdict.UNRESOLVED, null, "Source text and claim are required.");
         }
 
+        // Route claims with a structured predicate exclusively to deterministic extraction+evaluation;
+        // only unstructured linguistic claims fall through to the ONNX NLI model.
         StructuredPredicateEvaluate.PredicateSpec predicate = input.claim().structuredPredicate();
         if (predicate != null && predicate.factKey() != null && !predicate.factKey().isBlank()) {
             return core.run(ExtractAndEvaluateRoutine.class, input).await();

@@ -27,6 +27,7 @@ public class PreparedLexicalRank extends Operation<PreparedRank.Input, PreparedR
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load lexical index " + input.collectionName(), failure);
         }
+        // Tokenize only the query; corpus term frequencies and document frequencies come from the retained index.
         var documents = index.documents();
         var queryTerms = TextProcessing.tokenize(input.query());
         var scores = new double[documents.size()];

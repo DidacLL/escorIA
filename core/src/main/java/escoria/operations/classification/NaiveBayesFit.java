@@ -43,6 +43,7 @@ public class NaiveBayesFit extends Operation<NaiveBayesFit.Input, NaiveBayesFit.
         var termCountsPerLabel = new HashMap<String, Map<String, Long>>();
         var vocabulary = new HashSet<String>();
 
+        // Accumulate per-class document counts, token totals, term frequencies, and global vocabulary.
         for (var example : examples) {
             if (example == null || example.text() == null
                     || example.label() == null || example.label().isBlank()) {

@@ -38,11 +38,13 @@ public class LocateAndExtractRoutine extends Routine<Extract.Input, Extract.Resu
             return notFound();
         }
 
+        // Stage 1: split long source text into overlapping character windows (preserving surrogate pairs).
         List<Window> windows = chunk(sourceText);
         if (windows.isEmpty()) {
             return notFound();
         }
 
+        // Stage 2: rank windows lexically against the target field/description to try likely hits first.
         String query = buildQuery(target);
         List<String> passages = windows.stream().map(Window::text).toList();
         Rank.Result ranked = core.run(
@@ -58,6 +60,7 @@ public class LocateAndExtractRoutine extends Routine<Extract.Input, Extract.Resu
             orderedIndices.add(i);
         }
 
+        // Stage 3: extract from top-ranked shortlist first; fall back to remaining windows only if needed.
         List<Integer> candidates = List.copyOf(orderedIndices);
         int shortlistLimit = Math.min(candidates.size(), SHORTLIST_PASSAGES);
 
@@ -89,6 +92,7 @@ public class LocateAndExtractRoutine extends Routine<Extract.Input, Extract.Resu
             if (!local.found()) {
                 continue;
             }
+            // Translate window-local offsets back to global sourceText indices and verify exact substring match.
             int globalStart = window.baseOffset() + local.start();
             int globalEnd = window.baseOffset() + local.end();
             if (globalStart < 0 || globalEnd > sourceText.length() || globalStart >= globalEnd) {
