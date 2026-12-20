@@ -15,7 +15,7 @@ public class InlineNaiveBayesClassify extends Operation<Classify.Input, Classify
     }
 
     @Override
-    public Classify.Result execute(Classify.Input input, Consumer<Classify.Result> output) {
+    protected Classify.Result execute(Classify.Input input, Consumer<Classify.Result> output) {
         Objects.requireNonNull(input, "input");
         var examples = input.examples();
         if (examples == null || examples.isEmpty()) {

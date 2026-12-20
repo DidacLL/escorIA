@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.PriorityQueue;
 
 /** Orders scores from the ranking Operations while preserving original passage positions. */
-final class RankedPassages {
+public final class RankedPassages {
 
     private static final Comparator<Rank.Match> BEST_FIRST =
         Comparator.comparingDouble(Rank.Match::score).reversed().thenComparingInt(Rank.Match::index);
@@ -16,7 +16,7 @@ final class RankedPassages {
     private RankedPassages() {}
 
     /** Orders scores from any ranking method. Equal scores retain the original input order. */
-    static Rank.Result order(List<String> candidates, double[] scores, int topK) {
+    public static Rank.Result order(List<String> candidates, double[] scores, int topK) {
         if (candidates.size() != scores.length) {
             throw new IllegalArgumentException("Expected one score per candidate.");
         }

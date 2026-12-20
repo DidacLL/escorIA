@@ -12,15 +12,15 @@ import escoria.families.PreparedClassify;
 import escoria.families.PreparedRank;
 import escoria.families.Rank;
 import escoria.families.TextSimilarity;
-import escoria.operations.classification.CentroidClassify;
+import escoria.routines.CentroidClassifyRoutine;
 import escoria.operations.classification.FittedNaiveBayesClassify;
 import escoria.operations.classification.InlineNaiveBayesClassify;
 import escoria.operations.classification.NaiveBayesFit;
-import escoria.operations.classification.NearestExampleClassify;
+import escoria.routines.NearestExampleClassifyRoutine;
 import escoria.operations.classification.RuleClassify;
 import escoria.operations.classification.VectorCentroidFit;
 import escoria.operations.clustering.ExactGroup;
-import escoria.operations.clustering.SimilarityGraphCluster;
+import escoria.routines.SimilarityGraphClusterRoutine;
 import escoria.operations.clustering.VectorKMeansCluster;
 import escoria.operations.evidence.OnnxNliJudge;
 import escoria.operations.evidence.StructuredPredicateEvaluate;
@@ -28,14 +28,14 @@ import escoria.operations.extraction.PatternExtract;
 import escoria.operations.matching.ExactKeyMatch;
 import escoria.operations.matching.GreedyWeightedMatch;
 import escoria.operations.matching.WeightedMatch;
-import escoria.operations.ranking.FuzzyRank;
+import escoria.routines.FuzzyRankRoutine;
 import escoria.operations.ranking.LexicalIndexPrepare;
 import escoria.operations.ranking.LexicalRank;
 import escoria.operations.ranking.OnnxVectorPrepare;
 import escoria.operations.ranking.PreparedLexicalRank;
-import escoria.operations.ranking.PreparedVectorRank;
+import escoria.routines.PreparedVectorRankRoutine;
 import escoria.operations.reference.ExactAliasResolve;
-import escoria.operations.reference.SimilarityOptionResolve;
+import escoria.routines.SimilarityOptionResolveRoutine;
 import escoria.operations.similarity.EditDistanceSimilarity;
 import escoria.operations.similarity.ExactNormalizedSimilarity;
 import escoria.operations.similarity.LexicalSimilarity;
@@ -129,7 +129,7 @@ class RedirectChallengerTest {
     private String uniqueName(String prefix, String kind) {
         String name = prefix + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         trackedArtifacts.add(ApplicationPaths.INFORMATION.resolve("computational")
-            .resolve(kind).resolve(name + ".json"));
+            .resolve(kind).resolve(name + ".bin"));
         return name;
     }
 
@@ -185,7 +185,7 @@ class RedirectChallengerTest {
 
     @Test
     void rankAndPreparedRankBoundaryInputs() throws IOException {
-        for (var impl : List.of(LexicalRank.class, FuzzyRank.class)) {
+        for (var impl : List.of(LexicalRank.class, FuzzyRankRoutine.class)) {
             assertTrue(core.run(impl, new Rank.Input("query", List.of(), 5)).<Rank.Result>await().matches().isEmpty());
 
             var candidates = List.of("   ", "café", "cafe\u0301", "😀 alpha", "🎊 beta");
@@ -214,20 +214,20 @@ class RedirectChallengerTest {
         assertTrue(core.run(PreparedLexicalRank.class,
             new PreparedRank.Input("q", emptyCol, 5)).<PreparedRank.Result>await().matches().isEmpty());
 
-        // PreparedVectorRank & PreparedHybridRankRoutine reject zero-dim queryVector and QUERY-role collection
+        // PreparedVectorRankRoutine & PreparedHybridRankRoutine reject zero-dim queryVector and QUERY-role collection
         String queryCol = uniqueName("query-vec", OnnxVectorPrepare.KIND);
         saveVectors(queryCol, List.of("a"), OnnxVectorPrepare.Role.QUERY, "test-model", new float[][] {{1f, 0f}});
         assertThrows(IllegalArgumentException.class, () ->
-            PreparedVectorRank.rankWithVector(core, new float[0], null, queryCol, 1));
+            PreparedVectorRankRoutine.rankWithVector(core, new float[0], null, queryCol, 1));
         assertThrows(IllegalArgumentException.class, () ->
-            PreparedVectorRank.rankWithVector(core, new float[] {1f, 0f}, null, queryCol, 1));
+            PreparedVectorRankRoutine.rankWithVector(core, new float[] {1f, 0f}, null, queryCol, 1));
     }
 
     @Test
     void optionResolveBoundaryAndUnicode() {
         List<Class<? extends Operation<OptionResolve.Input, OptionResolve.Result>>> impls = List.of(
             ExactAliasResolve.class,
-            SimilarityOptionResolve.class,
+            SimilarityOptionResolveRoutine.class,
             CascadeOptionResolveRoutine.class
         );
 
@@ -254,7 +254,7 @@ class RedirectChallengerTest {
             assertEquals("id1", emojiRes.optionId());
         }
 
-        // Diacritic stripped match: ExactAliasResolve uses NFC (UNRESOLVED), CascadeOptionResolveRoutine resolves via SimilarityOptionResolve
+        // Diacritic stripped match: ExactAliasResolve uses NFC (UNRESOLVED), CascadeOptionResolveRoutine resolves via SimilarityOptionResolveRoutine
         assertEquals(OptionResolve.Status.UNRESOLVED,
             core.run(ExactAliasResolve.class, new OptionResolve.Input("Cafe Creme", options))
                 .<OptionResolve.Result>await().status());
@@ -276,7 +276,7 @@ class RedirectChallengerTest {
 
     @Test
     void classifyAndPreparedClassifyBoundaries() throws IOException {
-        for (var impl : List.of(NearestExampleClassify.class, InlineNaiveBayesClassify.class)) {
+        for (var impl : List.of(NearestExampleClassifyRoutine.class, InlineNaiveBayesClassify.class)) {
             assertTrue(core.run(impl, new Classify.Input("hello", List.of())).<Classify.Result>await().abstained());
             assertTrue(core.run(impl, new Classify.Input("hello", null)).<Classify.Result>await().abstained());
 
@@ -296,19 +296,19 @@ class RedirectChallengerTest {
         }
 
         // Punctuation-only corpus (vocabularySize == 0): InlineNaiveBayesClassify always abstains;
-        // NearestExampleClassify matches identical normalized punctuation ("!!!") via LexicalSimilarity=1.0, abstains on non-matching ("...")
+        // NearestExampleClassifyRoutine matches identical normalized punctuation ("!!!") via LexicalSimilarity=1.0, abstains on non-matching ("...")
         var punctExamples = List.of(
             new NaiveBayesFit.LabeledText("!!!", "a"),
             new NaiveBayesFit.LabeledText("???", "b")
         );
         assertTrue(core.run(InlineNaiveBayesClassify.class,
             new Classify.Input("hello", punctExamples)).<Classify.Result>await().abstained());
-        Classify.Result nearestExactPunct = core.run(NearestExampleClassify.class,
+        Classify.Result nearestExactPunct = core.run(NearestExampleClassifyRoutine.class,
             new Classify.Input("!!!", punctExamples)).await();
         assertFalse(nearestExactPunct.abstained());
         assertEquals("a", nearestExactPunct.label());
         assertEquals(1.0, nearestExactPunct.score(), 1e-12);
-        assertTrue(core.run(NearestExampleClassify.class,
+        assertTrue(core.run(NearestExampleClassifyRoutine.class,
             new Classify.Input("...", punctExamples)).<Classify.Result>await().abstained());
 
         // RuleClassify literal regex metacharacters + multi-label tie abstention
@@ -331,7 +331,7 @@ class RedirectChallengerTest {
         assertEquals("", conflict.label());
         assertEquals(0.0, conflict.score(), 1e-12);
 
-        // CentroidClassify offline vector edge cases
+        // CentroidClassifyRoutine offline vector edge cases
         String vecCol = uniqueName("cent-vec", OnnxVectorPrepare.KIND);
         saveVectors(vecCol, List.of("a", "b"), OnnxVectorPrepare.Role.PASSAGE, "m1",
             new float[][] {{1f, 0f}, {0f, 1f}});
@@ -339,18 +339,18 @@ class RedirectChallengerTest {
         core.run(VectorCentroidFit.class, new VectorCentroidFit.Input(centModel, vecCol, List.of("A", "B"))).await();
 
         // Zero-norm vector abstains; tied vector within 1e-12 abstains; negative dot abstains
-        assertTrue(CentroidClassify.classifyWithVector(core, new float[] {0f, 0f}, "m1", centModel).abstained());
-        assertTrue(CentroidClassify.classifyWithVector(core, new float[] {-1f, -1f}, "m1", centModel).abstained());
-        assertTrue(CentroidClassify.classifyWithVector(core, new float[] {0.70710678f, 0.70710678f}, "m1", centModel).abstained());
+        assertTrue(CentroidClassifyRoutine.classifyWithVector(core, new float[] {0f, 0f}, "m1", centModel).abstained());
+        assertTrue(CentroidClassifyRoutine.classifyWithVector(core, new float[] {-1f, -1f}, "m1", centModel).abstained());
+        assertTrue(CentroidClassifyRoutine.classifyWithVector(core, new float[] {0.70710678f, 0.70710678f}, "m1", centModel).abstained());
         assertThrows(IllegalArgumentException.class, () ->
-            CentroidClassify.classifyWithVector(core, new float[] {1f, 0f}, "wrong-model", centModel));
+            CentroidClassifyRoutine.classifyWithVector(core, new float[] {1f, 0f}, "wrong-model", centModel));
         assertThrows(IllegalArgumentException.class, () ->
-            CentroidClassify.classifyWithVector(core, new float[] {1f, 0f, 0f}, "m1", centModel));
+            CentroidClassifyRoutine.classifyWithVector(core, new float[] {1f, 0f, 0f}, "m1", centModel));
     }
 
     @Test
     void clusterAndVectorClusterBoundaries() throws IOException {
-        for (var impl : List.of(ExactGroup.class, SimilarityGraphCluster.class)) {
+        for (var impl : List.of(ExactGroup.class, SimilarityGraphClusterRoutine.class)) {
             assertTrue(core.run(impl, new Cluster.Input(List.of(), 0, 0.5)).<Cluster.Result>await().groups().isEmpty());
             assertThrows(IllegalArgumentException.class, () -> core.run(impl, null).await());
             assertThrows(IllegalArgumentException.class, () -> core.run(impl, new Cluster.Input(null, 0, 0.5)).await());
@@ -827,15 +827,15 @@ class RedirectChallengerTest {
 
         String col = uniqueName("hybrid-50", LexicalIndexPrepare.KIND);
         trackedArtifacts.add(ApplicationPaths.INFORMATION.resolve("computational")
-            .resolve(OnnxVectorPrepare.KIND).resolve(col + ".json"));
+            .resolve(OnnxVectorPrepare.KIND).resolve(col + ".bin"));
 
         core.run(LexicalIndexPrepare.class, new LexicalIndexPrepare.Input(col, items)).await();
         saveVectors(col, items, OnnxVectorPrepare.Role.PASSAGE, "m1", vectors);
 
         float[] queryVec = new float[] {1f, 0f, 0f, 0f};
 
-        // Case 1: topK = 3 -> PreparedVectorRank finds index 45; PreparedHybridRankRoutine shortlists 32 lexical items, so skips 45!
-        PreparedRank.Result fullDense = PreparedVectorRank.rankWithVector(core, queryVec, "m1", col, 3);
+        // Case 1: topK = 3 -> PreparedVectorRankRoutine finds index 45; PreparedHybridRankRoutine shortlists 32 lexical items, so skips 45!
+        PreparedRank.Result fullDense = PreparedVectorRankRoutine.rankWithVector(core, queryVec, "m1", col, 3);
         PreparedRank.Result hybridShortlist = PreparedHybridRankRoutine.rankWithVector(core, "solar battery", queryVec, "m1", col, 3);
         assertEquals(45, fullDense.matches().getFirst().index());
         assertFalse(hybridShortlist.matches().stream().anyMatch(m -> m.index() == 45),
@@ -849,7 +849,7 @@ class RedirectChallengerTest {
         // Mismatch detection: mismatched item count
         String badCountCol = uniqueName("bad-count", LexicalIndexPrepare.KIND);
         trackedArtifacts.add(ApplicationPaths.INFORMATION.resolve("computational")
-            .resolve(OnnxVectorPrepare.KIND).resolve(badCountCol + ".json"));
+            .resolve(OnnxVectorPrepare.KIND).resolve(badCountCol + ".bin"));
         core.run(LexicalIndexPrepare.class, new LexicalIndexPrepare.Input(badCountCol, items.subList(0, 10))).await();
         saveVectors(badCountCol, items, OnnxVectorPrepare.Role.PASSAGE, "m1", vectors);
         assertThrows(IllegalArgumentException.class, () ->
@@ -858,7 +858,7 @@ class RedirectChallengerTest {
         // Mismatch detection: same count, different text at index 0
         String badTextCol = uniqueName("bad-text", LexicalIndexPrepare.KIND);
         trackedArtifacts.add(ApplicationPaths.INFORMATION.resolve("computational")
-            .resolve(OnnxVectorPrepare.KIND).resolve(badTextCol + ".json"));
+            .resolve(OnnxVectorPrepare.KIND).resolve(badTextCol + ".bin"));
         var alteredItems = new ArrayList<>(items);
         alteredItems.set(0, "changed text");
         core.run(LexicalIndexPrepare.class, new LexicalIndexPrepare.Input(badTextCol, alteredItems)).await();
@@ -894,7 +894,7 @@ class RedirectChallengerTest {
         }
     }
 
-    record StateSample(int worker, int step, String payload) {}
+    record StateSample(int worker, int step, String payload) implements java.io.Serializable {}
 
     @Test
     void concurrentComputationalStateStoreDistinctAndSharedNames(@TempDir Path tempDir) throws Exception {
@@ -951,6 +951,7 @@ class RedirectChallengerTest {
         } finally {
             pool.shutdownNow();
             pool.awaitTermination(10, TimeUnit.SECONDS);
+            ComputationalStateStore.flush();
         }
     }
 

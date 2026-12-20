@@ -18,7 +18,7 @@ public class GreedyWeightedMatch extends Operation<PairAssignment.Input, PairAss
     }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         var candidates = CandidatePairs.from(input);
         var ordered = new ArrayList<>(candidates.eligible());
         // Stable ordering makes supplied pair order the tie-break for equal weights.

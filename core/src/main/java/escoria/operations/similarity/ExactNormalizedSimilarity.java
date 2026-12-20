@@ -14,7 +14,7 @@ public class ExactNormalizedSimilarity extends Operation<TextSimilarity.Input, T
     }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         return new Result(SimilarityText.normalize(input.left())
             .equals(SimilarityText.normalize(input.right())) ? 1.0 : 0.0);
     }

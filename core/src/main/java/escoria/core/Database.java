@@ -142,9 +142,17 @@ public class Database {
             schema = new String(resource.readAllBytes(), StandardCharsets.UTF_8);
         }
 
-        jdbi.useTransaction(handle ->
-            handle.createScript(schema).execute()
-        );
+        jdbi.useTransaction(handle -> {
+            handle.createScript(schema).execute();
+            var columns = handle.createQuery("PRAGMA table_info(routines)")
+                .map((rs, ctx) -> rs.getString("name"))
+                .list();
+            if (!columns.contains("shared_operations")) {
+                handle.execute(
+                    "ALTER TABLE routines ADD COLUMN shared_operations TEXT NOT NULL DEFAULT '[]'"
+                );
+            }
+        });
 
         writer = Executors.newSingleThreadExecutor();
     }
@@ -282,21 +290,25 @@ public class Database {
     /** Inserts or updates an editable Routine source in SQLite on the writer thread. */
     public CompletableFuture<Void> saveRoutine(RoutineSource source) {
         var imports = source.imports() == null ? List.<String>of() : source.imports();
+        var sharedOperations = source.sharedOperations() == null
+            ? List.<String>of() : source.sharedOperations();
 
         return submit(() -> {
             String importsJson = mapper.writeValueAsString(imports);
+            String sharedOperationsJson = mapper.writeValueAsString(sharedOperations);
 
             jdbi.useHandle(handle -> handle.createUpdate("""
                 INSERT INTO routines (
-                    class_name, family, input_type, output_type, resumable, imports, body
+                    class_name, family, input_type, output_type, resumable, imports, shared_operations, body
                 ) VALUES (:className, :family, :inputType, :outputType,
-                          :resumable, :imports, :body)
+                          :resumable, :imports, :sharedOperations, :body)
                 ON CONFLICT(class_name) DO UPDATE SET
                     family = excluded.family,
                     input_type = excluded.input_type,
                     output_type = excluded.output_type,
                     resumable = excluded.resumable,
                     imports = excluded.imports,
+                    shared_operations = excluded.shared_operations,
                     body = excluded.body
                 """)
                 .bind("className", source.className())
@@ -305,6 +317,7 @@ public class Database {
                 .bind("outputType", source.outputType())
                 .bind("resumable", source.resumable())
                 .bind("imports", importsJson)
+                .bind("sharedOperations", sharedOperationsJson)
                 .bind("body", source.body())
                 .execute());
         });

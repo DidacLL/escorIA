@@ -1,19 +1,16 @@
 package escoria.routines;
 
-import ai.onnxruntime.OrtException;
 import escoria.core.Core;
 import escoria.core.Routine;
 import escoria.families.OptionResolve;
+import escoria.operations.encoding.OnnxTextEncode;
+import escoria.operations.ranking.OnnxVectorPrepare;
 import escoria.operations.reference.ExactAliasResolve;
 import escoria.operations.reference.OptionNames;
-import escoria.operations.reference.SimilarityOptionResolve;
-import escoria.operations.similarity.VectorSimilarity;
-import escoria.operations.support.ModelConfig;
+import escoria.operations.similarity.VectorScoreMatrix;
 import escoria.operations.support.OnnxTextEncoder;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
@@ -25,14 +22,25 @@ import java.util.function.Consumer;
  * {@code SELECTED} and {@code AMBIGUOUS}; only {@code UNRESOLVED} cascades.
  */
 public class CascadeOptionResolveRoutine extends Routine<OptionResolve.Input, OptionResolve.Result>
-        implements OptionResolve {
+        implements OptionResolve, AutoCloseable {
+
+    private final OnnxTextEncode encoder;
+    private final boolean createdInternally;
 
     public CascadeOptionResolveRoutine(Core core) {
         super(core);
+        this.encoder = new OnnxTextEncode(core);
+        this.createdInternally = true;
+    }
+
+    public CascadeOptionResolveRoutine(Core core, OnnxTextEncode encoder) {
+        super(core);
+        this.encoder = Objects.requireNonNull(encoder, "encoder");
+        this.createdInternally = false;
     }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         Objects.requireNonNull(input, "input");
 
         Result exact = core.run(ExactAliasResolve.class, input).await();
@@ -40,7 +48,7 @@ public class CascadeOptionResolveRoutine extends Routine<OptionResolve.Input, Op
             return exact;
         }
 
-        Result similarity = core.run(SimilarityOptionResolve.class, input).await();
+        Result similarity = core.run(SimilarityOptionResolveRoutine.class, input).await();
         if (similarity.status() != Status.UNRESOLVED) {
             return similarity;
         }
@@ -51,36 +59,66 @@ public class CascadeOptionResolveRoutine extends Routine<OptionResolve.Input, Op
             return new Result(Status.UNRESOLVED, null, List.of());
         }
 
-        var vectorSimilarity = new VectorSimilarity(core);
-        var bestPerOption = new LinkedHashMap<String, Double>();
-        var encodedNames = new HashMap<String, float[]>();
-        try (var encoder = new OnnxTextEncoder(ModelConfig.load())) {
-            float[] refVector = encoder.encode(input.reference(), false);
-            for (var option : input.options()) {
-                if (option == null) {
-                    continue;
-                }
-                for (String candidate : OptionNames.rawNames(option)) {
-                    float[] candidateVector = encodedNames.get(candidate);
-                    if (candidateVector == null) {
-                        candidateVector = encoder.encode(candidate, false);
-                        encodedNames.put(candidate, candidateVector);
-                    }
-                    double score = vectorSimilarity.execute(
-                        new VectorSimilarity.Input(refVector, candidateVector), ignored -> {}).score();
-                    bestPerOption.merge(option.id(), score, Math::max);
-                }
+        var uniqueCandidates = new LinkedHashMap<String, Integer>();
+        var candidateList = new ArrayList<String>();
+        var optionCandidateIndices = new LinkedHashMap<String, List<Integer>>();
+        for (var option : input.options()) {
+            if (option == null) {
+                continue;
             }
-        } catch (IOException failure) {
-            throw new UncheckedIOException(failure);
-        } catch (OrtException failure) {
-            throw new IllegalStateException("ONNX embedding inference failed.", failure);
+            var indices = optionCandidateIndices.computeIfAbsent(option.id(), ignored -> new ArrayList<>());
+            for (String candidate : OptionNames.rawNames(option)) {
+                int idx = uniqueCandidates.computeIfAbsent(candidate, key -> {
+                    candidateList.add(key);
+                    return candidateList.size() - 1;
+                });
+                indices.add(idx);
+            }
+        }
+        if (candidateList.isEmpty()) {
+            return new Result(Status.UNRESOLVED, null, List.of());
+        }
+
+        var batch = new ArrayList<String>(1 + candidateList.size());
+        batch.add(input.reference());
+        batch.addAll(candidateList);
+
+        OnnxTextEncode.Result encoded = core.run(
+            encoder, new OnnxTextEncode.Input(batch, OnnxVectorPrepare.Role.PASSAGE)
+        ).await();
+
+        float[][] ref = new float[][] { encoded.vectors()[0] };
+        float[][] candidates = new float[candidateList.size()][];
+        System.arraycopy(encoded.vectors(), 1, candidates, 0, candidateList.size());
+
+        VectorScoreMatrix.Result matrix = core.run(
+            VectorScoreMatrix.class,
+            new VectorScoreMatrix.Input(ref, candidates)
+        ).await();
+        double[] scores = matrix.scores()[0];
+
+        var bestPerOption = new LinkedHashMap<String, Double>();
+        for (var entry : optionCandidateIndices.entrySet()) {
+            double best = Double.NEGATIVE_INFINITY;
+            for (int idx : entry.getValue()) {
+                best = Math.max(best, scores[idx]);
+            }
+            if (best > Double.NEGATIVE_INFINITY) {
+                bestPerOption.put(entry.getKey(), best);
+            }
         }
 
         return OptionNames.resolveByScore(
             bestPerOption,
-            SimilarityOptionResolve.DEFAULT_MIN_SIMILARITY,
-            SimilarityOptionResolve.DEFAULT_AMBIGUITY_MARGIN
+            SimilarityOptionResolveRoutine.DEFAULT_MIN_SIMILARITY,
+            SimilarityOptionResolveRoutine.DEFAULT_AMBIGUITY_MARGIN
         );
+    }
+
+    @Override
+    public void close() {
+        if (createdInternally) {
+            encoder.close();
+        }
     }
 }

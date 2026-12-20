@@ -24,7 +24,7 @@ public class ExactGroup extends Operation<Cluster.Input, Cluster.Result> impleme
     }
 
     @Override
-    public Cluster.Result execute(Cluster.Input input, Consumer<Cluster.Result> output) {
+    protected Cluster.Result execute(Cluster.Input input, Consumer<Cluster.Result> output) {
         ClusterGroups.validateInlineInput(input);
         List<String> items = input.items();
         if (items.isEmpty()) {

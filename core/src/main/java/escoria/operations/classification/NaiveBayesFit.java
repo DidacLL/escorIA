@@ -6,6 +6,7 @@ import escoria.toolkit.ComputationalStateStore;
 import escoria.toolkit.TextProcessing;
 
 import java.io.IOException;
+import java.io.Serializable;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -22,9 +23,9 @@ public class NaiveBayesFit extends Operation<NaiveBayesFit.Input, NaiveBayesFit.
     public record FittedModel(String name, int exampleCount, List<String> labels) {}
 
     public record ClassStatistics(double prior, int exampleCount, long tokenCount,
-                                  Map<String, Long> termCounts) {}
+                                  Map<String, Long> termCounts) implements Serializable {}
     public record Model(int exampleCount, int vocabularySize,
-                        Map<String, ClassStatistics> classes) {}
+                        Map<String, ClassStatistics> classes) implements Serializable {}
 
     public static final String KIND = "naive-bayes";
     public static final ComputationalStateStore.Metadata METADATA =
@@ -68,7 +69,7 @@ public class NaiveBayesFit extends Operation<NaiveBayesFit.Input, NaiveBayesFit.
     }
 
     @Override
-    public FittedModel execute(Input input, Consumer<FittedModel> output) {
+    protected FittedModel execute(Input input, Consumer<FittedModel> output) {
         if (input == null) throw new IllegalArgumentException("Model input is required.");
         Model model = fit(input.examples());
         try {

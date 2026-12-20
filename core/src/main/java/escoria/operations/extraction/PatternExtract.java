@@ -58,7 +58,7 @@ public class PatternExtract extends Operation<Extract.Input, Extract.Result> imp
     }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         Objects.requireNonNull(input, "input");
         String sourceText = input.sourceText();
         ExtractionTarget target = input.target();

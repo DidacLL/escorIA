@@ -30,7 +30,7 @@ public class ExactKeyMatch extends Operation<ExactKeyMatch.Input, PairAssignment
     }
 
     @Override
-    public PairAssignment.Result execute(Input input, Consumer<PairAssignment.Result> output) {
+    protected PairAssignment.Result execute(Input input, Consumer<PairAssignment.Result> output) {
         Objects.requireNonNull(input, "input");
         var left = new LinkedHashSet<>(input.leftItems() == null ? List.<String>of() : input.leftItems());
         var right = new LinkedHashSet<>(input.rightItems() == null ? List.<String>of() : input.rightItems());

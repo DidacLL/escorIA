@@ -32,7 +32,7 @@ public class DocumentRecognizeRoutine
     }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         if (input == null || input.filePath() == null || input.filePath().isBlank()) {
             throw new IllegalArgumentException("filePath is required.");
         }

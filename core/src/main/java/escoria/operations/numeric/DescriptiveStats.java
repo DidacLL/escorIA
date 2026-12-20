@@ -16,7 +16,7 @@ public class DescriptiveStats extends Operation<DescriptiveStats.Input, Descript
     public DescriptiveStats(Core core) { super(core); }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         if (input == null) throw new IllegalArgumentException("Observations are required.");
         var stats = NumericStatistics.summarize(input.values());
         double variance = stats.stdDev() * stats.stdDev();

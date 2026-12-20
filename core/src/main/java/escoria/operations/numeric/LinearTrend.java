@@ -14,7 +14,7 @@ public class LinearTrend extends Operation<LinearTrend.Input, LinearTrend.Result
     public LinearTrend(Core core) { super(core); }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         if (input == null || input.xs() == null || input.ys() == null
                 || input.xs().size() != input.ys().size() || input.xs().size() < 2) {
             throw new IllegalArgumentException("At least two paired observations are required.");

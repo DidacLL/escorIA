@@ -191,7 +191,7 @@ class OperationInputRedirectTest {
                                 new FieldDTO("collectionName", stringType),
                                 new FieldDTO("topK", intType))),
                         stringType, List.of("escoria.families.PreparedRank")),
-                new OperationDTO("escoria.operations.reference.SimilarityOptionResolve",
+                new OperationDTO("escoria.routines.SimilarityOptionResolveRoutine",
                         recordType("OptionResolve.Input", List.of(
                                 new FieldDTO("reference", stringType),
                                 new FieldDTO("options", listOf(optionType)))),
@@ -206,7 +206,7 @@ class OperationInputRedirectTest {
                                 new FieldDTO("text", stringType),
                                 new FieldDTO("modelName", stringType))),
                         stringType, List.of("escoria.families.PreparedClassify")),
-                new OperationDTO("escoria.operations.clustering.SimilarityGraphCluster",
+                new OperationDTO("escoria.routines.SimilarityGraphClusterRoutine",
                         recordType("Cluster.Input", List.of(
                                 new FieldDTO("items", listOf(stringType)),
                                 new FieldDTO("maxClusters", intType),

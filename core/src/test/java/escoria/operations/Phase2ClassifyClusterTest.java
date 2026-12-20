@@ -5,15 +5,15 @@ import escoria.core.Operation;
 import escoria.families.Classify;
 import escoria.families.Cluster;
 import escoria.families.PreparedClassify;
-import escoria.operations.classification.CentroidClassify;
+import escoria.routines.CentroidClassifyRoutine;
 import escoria.operations.classification.FittedNaiveBayesClassify;
 import escoria.operations.classification.InlineNaiveBayesClassify;
 import escoria.operations.classification.NaiveBayesFit;
-import escoria.operations.classification.NearestExampleClassify;
+import escoria.routines.NearestExampleClassifyRoutine;
 import escoria.operations.classification.RuleClassify;
 import escoria.operations.classification.VectorCentroidFit;
 import escoria.operations.clustering.ExactGroup;
-import escoria.operations.clustering.SimilarityGraphCluster;
+import escoria.routines.SimilarityGraphClusterRoutine;
 import escoria.operations.clustering.VectorKMeansCluster;
 import escoria.operations.ranking.OnnxVectorPrepare;
 import escoria.operations.support.OnnxTextEncoder;
@@ -89,13 +89,13 @@ class Phase2ClassifyClusterTest {
     private String uniqueName(String prefix, String kind) {
         String name = prefix + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         trackedArtifacts.add(ApplicationPaths.INFORMATION.resolve("computational")
-                .resolve(kind).resolve(name + ".json"));
+                .resolve(kind).resolve(name + ".bin"));
         return name;
     }
 
     private void track(String name, String kind) {
         trackedArtifacts.add(ApplicationPaths.INFORMATION.resolve("computational")
-                .resolve(kind).resolve(name + ".json"));
+                .resolve(kind).resolve(name + ".bin"));
     }
 
     // -------------------------------------------------------------------------
@@ -104,7 +104,7 @@ class Phase2ClassifyClusterTest {
 
     static Stream<Class<? extends Operation<Classify.Input, Classify.Result>>> classifyImpls() {
         return Stream.of(
-                NearestExampleClassify.class,
+                NearestExampleClassifyRoutine.class,
                 InlineNaiveBayesClassify.class,
                 Classify.fastest(),
                 Classify.best(),
@@ -236,31 +236,31 @@ class Phase2ClassifyClusterTest {
         core.run(VectorCentroidFit.class,
                 new VectorCentroidFit.Input(modelName, vecName, List.of("finance", "engineering"))).await();
 
-        PreparedClassify.Result finance = CentroidClassify.classifyWithVector(
+        PreparedClassify.Result finance = CentroidClassifyRoutine.classifyWithVector(
                 core, new float[]{0.9f, 0.1f, 0f}, modelId, modelName);
         assertFalse(finance.abstained());
         assertEquals("finance", finance.label());
         assertTrue(finance.score() > 0.9 && finance.score() <= 1.0);
 
         // null expectedModelId skips modelId check.
-        PreparedClassify.Result eng = CentroidClassify.classifyWithVector(
+        PreparedClassify.Result eng = CentroidClassifyRoutine.classifyWithVector(
                 core, new float[]{0.0f, 1.0f, 0.0f}, null, modelName);
         assertFalse(eng.abstained());
         assertEquals("engineering", eng.label());
 
         // Orthogonal / negative cosine (<= 0.0) and exact tie abstain.
-        assertPreparedAbstained(CentroidClassify.classifyWithVector(
+        assertPreparedAbstained(CentroidClassifyRoutine.classifyWithVector(
                 core, new float[]{0.0f, 0.0f, 1.0f}, modelId, modelName));
-        assertPreparedAbstained(CentroidClassify.classifyWithVector(
+        assertPreparedAbstained(CentroidClassifyRoutine.classifyWithVector(
                 core, new float[]{-1.0f, -1.0f, 0.0f}, modelId, modelName));
         float invSqrt2 = (float) (1.0 / Math.sqrt(2.0));
-        assertPreparedAbstained(CentroidClassify.classifyWithVector(
+        assertPreparedAbstained(CentroidClassifyRoutine.classifyWithVector(
                 core, new float[]{invSqrt2, invSqrt2, 0.0f}, modelId, modelName));
 
         assertThrows(IllegalArgumentException.class, () ->
-                CentroidClassify.classifyWithVector(core, new float[]{1f, 0f, 0f}, "other-model", modelName));
+                CentroidClassifyRoutine.classifyWithVector(core, new float[]{1f, 0f, 0f}, "other-model", modelName));
         assertThrows(IllegalArgumentException.class, () ->
-                CentroidClassify.classifyWithVector(core, new float[]{1f, 0f}, modelId, modelName));
+                CentroidClassifyRoutine.classifyWithVector(core, new float[]{1f, 0f}, modelId, modelName));
     }
 
     @Test
@@ -270,7 +270,7 @@ class Phase2ClassifyClusterTest {
         if (!OnnxTextEncoder.isConfigured()) {
             assertEquals(FittedNaiveBayesClassify.class, PreparedClassify.best());
         } else {
-            assertEquals(CentroidClassify.class, PreparedClassify.best());
+            assertEquals(CentroidClassifyRoutine.class, PreparedClassify.best());
         }
 
         String nbName = uniqueName("shared-prep-cls", NaiveBayesFit.KIND);
@@ -302,9 +302,9 @@ class Phase2ClassifyClusterTest {
                 throw new RuntimeException(e);
             }
             core.run(VectorCentroidFit.class, new VectorCentroidFit.Input(centName, vecName, List.of("L"))).await();
-            assertEquals(CentroidClassify.class, PreparedClassify.forModel(centName));
+            assertEquals(CentroidClassifyRoutine.class, PreparedClassify.forModel(centName));
             assertThrows(IllegalStateException.class, () ->
-                    core.run(CentroidClassify.class, new PreparedClassify.Input("a", centName)).await());
+                    core.run(CentroidClassifyRoutine.class, new PreparedClassify.Input("a", centName)).await());
         }
     }
 
@@ -315,7 +315,7 @@ class Phase2ClassifyClusterTest {
     static Stream<Class<? extends Operation<Cluster.Input, Cluster.Result>>> clusterImpls() {
         return Stream.of(
                 ExactGroup.class,
-                SimilarityGraphCluster.class,
+                SimilarityGraphClusterRoutine.class,
                 Cluster.fastest(),
                 Cluster.best(),
                 Cluster.adaptive()
@@ -327,8 +327,8 @@ class Phase2ClassifyClusterTest {
     void clusterImplementationsAreSubstitutableAndMaintainOrderingInvariants(
             Class<? extends Operation<Cluster.Input, Cluster.Result>> impl) {
         assertEquals(ExactGroup.class, Cluster.fastest());
-        assertEquals(SimilarityGraphCluster.class, Cluster.best());
-        assertEquals(SimilarityGraphCluster.class, Cluster.adaptive());
+        assertEquals(SimilarityGraphClusterRoutine.class, Cluster.best());
+        assertEquals(SimilarityGraphClusterRoutine.class, Cluster.adaptive());
 
         // Empty items -> empty groups.
         Cluster.Result empty = core.run(impl, new Cluster.Input(List.of(), 0, 0.5)).await();
@@ -368,7 +368,7 @@ class Phase2ClassifyClusterTest {
     @Test
     void similarityGraphClusterGroupsLexicallyAdjacentItemsBeforeExactGroup() {
         var items = List.of("red apple pie", "red apple tart", "blue ocean wave");
-        Cluster.Result sim = core.run(SimilarityGraphCluster.class,
+        Cluster.Result sim = core.run(SimilarityGraphClusterRoutine.class,
                 new Cluster.Input(items, 0, 0.5)).await();
         assertClusterInvariants(items.size(), sim.groups());
         assertEquals(2, sim.groups().size());

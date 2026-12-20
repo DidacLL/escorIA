@@ -20,7 +20,7 @@ public class VectorSimilarity extends Operation<VectorSimilarity.Input, VectorSi
     }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         if (input == null || input.left() == null || input.right() == null) {
             throw new IllegalArgumentException("Two vectors are required.");
         }

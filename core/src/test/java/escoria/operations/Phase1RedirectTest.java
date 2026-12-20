@@ -88,6 +88,7 @@ class Phase1RedirectTest {
 
     @AfterEach
     void cleanupArtifacts() throws IOException {
+        ComputationalStateStore.flush();
         for (Path artifact : trackedArtifacts) {
             Files.deleteIfExists(artifact);
         }
@@ -116,7 +117,7 @@ class Phase1RedirectTest {
     private String uniqueName(String prefix, String kind) {
         String name = prefix + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         trackedArtifacts.add(ApplicationPaths.INFORMATION.resolve("computational")
-                .resolve(kind).resolve(name + ".json"));
+                .resolve(kind).resolve(name + ".bin"));
         return name;
     }
 
@@ -124,7 +125,7 @@ class Phase1RedirectTest {
     // 1. ComputationalStateStore restart persistence & metadata validation
     // -------------------------------------------------------------------------
 
-    record SamplePayload(String label, List<Double> weights) {}
+    record SamplePayload(String label, List<Double> weights) implements java.io.Serializable {}
 
     @Test
     void computationalStateStorePersistsAcrossInstancesAndRejectsIncompatibleMetadata(@TempDir Path storeDir)
@@ -169,7 +170,8 @@ class Phase1RedirectTest {
         assertThrows(IllegalArgumentException.class, () -> new ComputationalStateStore.Metadata("v1", " ", 3));
         assertThrows(IllegalArgumentException.class, () -> new ComputationalStateStore.Metadata("v1", "m", 0));
         assertThrows(IllegalArgumentException.class, () -> reader2.read("sample", "../escape", SamplePayload.class));
-        assertThrows(IllegalArgumentException.class, () -> reader2.read("sample", "CON", SamplePayload.class));
+        assertThrows(IllegalArgumentException.class, () -> reader2.read("sample", "a/b", SamplePayload.class));
+        ComputationalStateStore.flush();
     }
 
     // -------------------------------------------------------------------------

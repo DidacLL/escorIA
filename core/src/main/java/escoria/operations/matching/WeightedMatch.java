@@ -23,7 +23,7 @@ public class WeightedMatch extends Operation<PairAssignment.Input, PairAssignmen
     }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         return assign(input);
     }
 

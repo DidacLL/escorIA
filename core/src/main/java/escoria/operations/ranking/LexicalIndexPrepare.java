@@ -6,6 +6,7 @@ import escoria.toolkit.ComputationalStateStore;
 import escoria.toolkit.TextProcessing;
 
 import java.io.IOException;
+import java.io.Serializable;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -24,16 +25,16 @@ public class LexicalIndexPrepare extends Operation<LexicalIndexPrepare.Input, Le
             new ComputationalStateStore.Metadata("lexical-index-v1", null, null);
 
     /** Item identity is its zero-based position in the original collection. */
-    public record Document(int itemIndex, String text, Map<String, Integer> termFrequencies, int length) {}
+    public record Document(int itemIndex, String text, Map<String, Integer> termFrequencies, int length) implements Serializable {}
     public record Index(List<Document> documents, Map<String, Integer> documentFrequencies,
-                        double averageLength) {}
+                        double averageLength) implements Serializable {}
 
     public LexicalIndexPrepare(Core core) {
         super(core);
     }
 
     @Override
-    public PreparedState execute(Input input, Consumer<PreparedState> output) {
+    protected PreparedState execute(Input input, Consumer<PreparedState> output) {
         if (input == null || input.items() == null) {
             throw new IllegalArgumentException("A named collection of text items is required.");
         }

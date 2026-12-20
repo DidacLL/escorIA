@@ -95,7 +95,7 @@ public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEval
     }
 
     @Override
-    public synchronized Result execute(Input input, Consumer<Result> output) {
+    protected synchronized Result execute(Input input, Consumer<Result> output) {
         Objects.requireNonNull(input, "input");
         if (input.sourceText() == null || input.sourceText().isBlank()
             || input.claim() == null

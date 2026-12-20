@@ -16,7 +16,7 @@ public class ExactAliasResolve extends Operation<OptionResolve.Input, OptionReso
     }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         Objects.requireNonNull(input, "input");
         var matches = new LinkedHashSet<String>();
         String reference = OptionNames.normalize(input.reference());

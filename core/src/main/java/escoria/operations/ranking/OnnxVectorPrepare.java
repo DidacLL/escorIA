@@ -8,6 +8,7 @@ import escoria.operations.support.OnnxTextEncoder;
 import escoria.toolkit.ComputationalStateStore;
 
 import java.io.IOException;
+import java.io.Serializable;
 import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.function.Consumer;
@@ -17,7 +18,7 @@ public class OnnxVectorPrepare extends Operation<OnnxVectorPrepare.Input, OnnxVe
     public enum Role { QUERY, PASSAGE }
     public record Input(String collectionName, List<String> items, Role role) {}
     public record PreparedState(String name, int itemCount, int dimensions, String modelId) {}
-    public record Vectors(List<String> items, Role role, float[][] vectors) {}
+    public record Vectors(List<String> items, Role role, float[][] vectors) implements Serializable {}
 
     public static final String KIND = "vector";
     public static final String FORMAT = "onnx-vector-v1";
@@ -25,7 +26,7 @@ public class OnnxVectorPrepare extends Operation<OnnxVectorPrepare.Input, OnnxVe
     public OnnxVectorPrepare(Core core) { super(core); }
 
     @Override
-    public PreparedState execute(Input input, Consumer<PreparedState> output) {
+    protected PreparedState execute(Input input, Consumer<PreparedState> output) {
         if (input == null || input.items() == null || input.items().isEmpty() || input.role() == null) {
             throw new IllegalArgumentException("A nonempty collection and encoding role are required.");
         }

@@ -1,16 +1,14 @@
 package escoria.routines;
 
-import ai.onnxruntime.OrtException;
 import escoria.core.Core;
 import escoria.core.Routine;
 import escoria.families.PreparedRank;
 import escoria.families.Rank;
+import escoria.operations.encoding.OnnxTextEncode;
 import escoria.operations.ranking.LexicalIndexPrepare;
 import escoria.operations.ranking.OnnxVectorPrepare;
 import escoria.operations.ranking.PreparedLexicalRank;
-import escoria.operations.similarity.VectorSimilarity;
-import escoria.operations.support.ModelConfig;
-import escoria.operations.support.OnnxTextEncoder;
+import escoria.operations.similarity.VectorScoreMatrix;
 import escoria.toolkit.ComputationalStateStore;
 
 import java.io.IOException;
@@ -23,17 +21,28 @@ import java.util.function.Consumer;
 
 /** Lexical shortlist over retained corpus statistics followed by dense reranking of shortlisted items only. */
 public class PreparedHybridRankRoutine extends Routine<PreparedRank.Input, PreparedRank.Result>
-        implements PreparedRank {
+        implements PreparedRank, AutoCloseable {
 
     private static final Comparator<Rank.Match> BEST_FIRST =
         Comparator.comparingDouble(Rank.Match::score).reversed().thenComparingInt(Rank.Match::index);
 
+    private final OnnxTextEncode encoder;
+    private final boolean createdInternally;
+
     public PreparedHybridRankRoutine(Core core) {
         super(core);
+        this.encoder = new OnnxTextEncode(core);
+        this.createdInternally = true;
+    }
+
+    public PreparedHybridRankRoutine(Core core, OnnxTextEncode encoder) {
+        super(core);
+        this.encoder = Objects.requireNonNull(encoder, "encoder");
+        this.createdInternally = false;
     }
 
     @Override
-    public PreparedRank.Result execute(PreparedRank.Input input, Consumer<PreparedRank.Result> output) {
+    protected PreparedRank.Result execute(PreparedRank.Input input, Consumer<PreparedRank.Result> output) {
         Objects.requireNonNull(input, "input");
         try {
             var validated = loadAndValidate(input.collectionName());
@@ -46,25 +55,25 @@ public class PreparedHybridRankRoutine extends Routine<PreparedRank.Input, Prepa
 
             int limit = input.topK() <= 0 ? size : Math.min(size, input.topK());
             int shortlistSize = (int) Math.min(size, Math.max(32L, 4L * limit));
-            PreparedRank.Result lexical = runLexicalShortlist(core, input.query(), input.collectionName(), shortlistSize);
+            PreparedRank.Result lexical = core.run(
+                PreparedLexicalRank.class,
+                new PreparedRank.Input(input.query(), input.collectionName(), shortlistSize)
+            ).await();
 
-            float[] queryVector;
-            try (var encoder = new OnnxTextEncoder(ModelConfig.load())) {
-                if (!metadata.modelId().equals(encoder.modelId())) {
-                    throw new IllegalArgumentException("Retained vectors use a different encoder.");
-                }
-                queryVector = encoder.encode(input.query(), true);
+            OnnxTextEncode.Result encoded = core.run(
+                encoder, new OnnxTextEncode.Input(List.of(input.query()), OnnxVectorPrepare.Role.QUERY)
+            ).await();
+            if (!metadata.modelId().equals(encoded.modelId())) {
+                throw new IllegalArgumentException("Retained vectors use a different encoder.");
             }
-            return rerankShortlist(core, metadata, state, lexical, queryVector, limit);
+            return rerankShortlist(core, metadata, state, lexical, encoded.vectors()[0], limit);
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
-        } catch (OrtException failure) {
-            throw new IllegalStateException("ONNX query encoding failed.", failure);
         }
     }
 
     /**
-     * Offline helper accepting a precomputed query vector without invoking {@link OnnxTextEncoder}.
+     * Offline helper accepting a precomputed query vector without invoking {@link OnnxTextEncode}.
      * Validates matching {@link LexicalIndexPrepare} and {@link OnnxVectorPrepare} state, shortlists
      * via {@link PreparedLexicalRank}, and scores only the shortlisted indices against stored vectors.
      */
@@ -76,6 +85,7 @@ public class PreparedHybridRankRoutine extends Routine<PreparedRank.Input, Prepa
         String collectionName,
         int topK
     ) {
+        Objects.requireNonNull(core, "core");
         Objects.requireNonNull(query, "query");
         Objects.requireNonNull(queryVector, "queryVector");
         Objects.requireNonNull(collectionName, "collectionName");
@@ -95,7 +105,10 @@ public class PreparedHybridRankRoutine extends Routine<PreparedRank.Input, Prepa
             }
             int limit = topK <= 0 ? size : Math.min(size, topK);
             int shortlistSize = (int) Math.min(size, Math.max(32L, 4L * limit));
-            PreparedRank.Result lexical = runLexicalShortlist(core, query, collectionName, shortlistSize);
+            PreparedRank.Result lexical = core.run(
+                PreparedLexicalRank.class,
+                new PreparedRank.Input(query, collectionName, shortlistSize)
+            ).await();
             return rerankShortlist(core, metadata, state, lexical, queryVector, limit);
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
@@ -146,19 +159,6 @@ public class PreparedHybridRankRoutine extends Routine<PreparedRank.Input, Prepa
         return new ValidatedStates(lexicalIndex, vectorArtifact);
     }
 
-    private static PreparedRank.Result runLexicalShortlist(
-        Core core,
-        String query,
-        String collectionName,
-        int shortlistSize
-    ) {
-        var lexicalInput = new PreparedRank.Input(query, collectionName, shortlistSize);
-        if (core != null && core.getRoutineCompiler() != null) {
-            return core.run(PreparedLexicalRank.class, lexicalInput).await();
-        }
-        return new PreparedLexicalRank(core).execute(lexicalInput, ignored -> {});
-    }
-
     private static PreparedRank.Result rerankShortlist(
         Core core,
         ComputationalStateStore.Metadata metadata,
@@ -173,19 +173,37 @@ public class PreparedHybridRankRoutine extends Routine<PreparedRank.Input, Prepa
         var shortlist = lexical.matches().stream()
             .sorted(Comparator.comparingInt(Rank.Match::index))
             .toList();
-        var similarity = new VectorSimilarity(core);
-        var scored = new ArrayList<Rank.Match>(shortlist.size());
-        for (var match : shortlist) {
-            int idx = match.index();
+        if (shortlist.isEmpty()) {
+            return new PreparedRank.Result(List.of());
+        }
+        var shortlistVectors = new float[shortlist.size()][];
+        for (int i = 0; i < shortlist.size(); i++) {
+            int idx = shortlist.get(i).index();
             if (idx < 0 || idx >= state.items().size()) {
                 throw new IllegalArgumentException("Shortlisted index out of bounds: " + idx);
             }
-            double score = similarity.execute(
-                new VectorSimilarity.Input(queryVector, state.vectors()[idx]), ignored -> {}).score();
-            scored.add(new Rank.Match(idx, state.items().get(idx), score));
+            shortlistVectors[i] = state.vectors()[idx];
+        }
+        VectorScoreMatrix.Result matrix = core.run(
+            VectorScoreMatrix.class,
+            new VectorScoreMatrix.Input(new float[][] { queryVector }, shortlistVectors)
+        ).await();
+        double[] row = matrix.scores()[0];
+
+        var scored = new ArrayList<Rank.Match>(shortlist.size());
+        for (int i = 0; i < shortlist.size(); i++) {
+            int idx = shortlist.get(i).index();
+            scored.add(new Rank.Match(idx, state.items().get(idx), row[i]));
         }
         scored.sort(BEST_FIRST);
         int resultLimit = Math.min(limit, scored.size());
         return new PreparedRank.Result(List.copyOf(scored.subList(0, resultLimit)));
+    }
+
+    @Override
+    public void close() {
+        if (createdInternally) {
+            encoder.close();
+        }
     }
 }

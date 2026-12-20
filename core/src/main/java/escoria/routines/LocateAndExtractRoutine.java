@@ -30,7 +30,7 @@ public class LocateAndExtractRoutine extends Routine<Extract.Input, Extract.Resu
     }
 
     @Override
-    public Extract.Result execute(Extract.Input input, Consumer<Extract.Result> output) {
+    protected Extract.Result execute(Extract.Input input, Consumer<Extract.Result> output) {
         Objects.requireNonNull(input, "input");
         String sourceText = input.sourceText();
         Extract.ExtractionTarget target = input.target();

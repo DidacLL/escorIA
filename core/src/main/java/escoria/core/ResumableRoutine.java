@@ -22,7 +22,7 @@ public abstract class ResumableRoutine<I, O> extends Routine<I, O> {
     }
 
     @Override
-    public final O execute(I input, Consumer<O> output) {
+    protected final O execute(I input, Consumer<O> output) {
         return execute(input, output, 0, null, (position, values) -> {});
     }
 
@@ -36,7 +36,7 @@ public abstract class ResumableRoutine<I, O> extends Routine<I, O> {
      * @param recordCheckpoint callback supplied by {@link Run} to persist {@code (nextPosition, values)}
      * @return the final output value
      */
-    public abstract O execute(
+    protected abstract O execute(
         I input, Consumer<O> output,
         int position, Object[] values,
         BiConsumer<Integer, Object[]> recordCheckpoint

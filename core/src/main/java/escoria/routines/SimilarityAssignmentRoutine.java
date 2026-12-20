@@ -3,8 +3,8 @@ package escoria.routines;
 import escoria.core.Core;
 import escoria.core.Routine;
 import escoria.families.PairAssignment;
-import escoria.families.TextSimilarity;
-import escoria.operations.similarity.LexicalSimilarity;
+import escoria.families.TextScoreMatrix;
+import escoria.operations.similarity.LexicalScoreMatrix;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -22,7 +22,7 @@ public class SimilarityAssignmentRoutine extends Routine<SimilarityAssignmentRou
     }
 
     @Override
-    public PairAssignment.Result execute(Input input, Consumer<PairAssignment.Result> output) {
+    protected PairAssignment.Result execute(Input input, Consumer<PairAssignment.Result> output) {
         if (input == null) {
             throw new IllegalArgumentException("Input is required.");
         }
@@ -40,13 +40,19 @@ public class SimilarityAssignmentRoutine extends Routine<SimilarityAssignmentRou
             Objects.requireNonNull(item, "rightItems must not contain null elements.");
         }
 
-        var similarity = new LexicalSimilarity(core);
+        TextScoreMatrix.Result matrix = core.run(
+            LexicalScoreMatrix.class,
+            new TextScoreMatrix.Input(leftItems, rightItems)
+        ).await();
+        double[][] scores = matrix.scores();
+
         var weights = new ArrayList<PairAssignment.PairWeight>();
-        for (String left : leftItems) {
-            for (String right : rightItems) {
-                double score = similarity.execute(new TextSimilarity.Input(left, right), ignored -> {}).score();
+        for (int i = 0; i < leftItems.size(); i++) {
+            String left = leftItems.get(i);
+            for (int j = 0; j < rightItems.size(); j++) {
+                double score = scores[i][j];
                 if (score >= input.minWeight()) {
-                    weights.add(new PairAssignment.PairWeight(left, right, score));
+                    weights.add(new PairAssignment.PairWeight(left, rightItems.get(j), score));
                 }
             }
         }

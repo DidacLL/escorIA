@@ -25,7 +25,7 @@ public class DocumentTextExtract extends Operation<DocumentTextExtract.Input, Do
     public DocumentTextExtract(Core core) { super(core); }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         if (input == null || input.filePath() == null || input.filePath().isBlank()) {
             throw new IllegalArgumentException("filePath is required.");
         }

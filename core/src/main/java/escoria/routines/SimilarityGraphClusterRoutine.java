@@ -1,10 +1,11 @@
-package escoria.operations.clustering;
+package escoria.routines;
 
 import escoria.core.Core;
-import escoria.core.Operation;
+import escoria.core.Routine;
 import escoria.families.Cluster;
-import escoria.families.TextSimilarity;
-import escoria.operations.similarity.LexicalSimilarity;
+import escoria.families.TextScoreMatrix;
+import escoria.operations.clustering.ClusterGroups;
+import escoria.operations.similarity.LexicalScoreMatrix;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -12,15 +13,15 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** Clusters items via connected components of pairwise LexicalSimilarity edges above similarityThreshold. */
-public class SimilarityGraphCluster extends Operation<Cluster.Input, Cluster.Result> implements Cluster {
+/** Clusters items via connected components of pairwise {@link LexicalScoreMatrix} edges above {@code similarityThreshold}. */
+public class SimilarityGraphClusterRoutine extends Routine<Cluster.Input, Cluster.Result> implements Cluster {
 
-    public SimilarityGraphCluster(Core core) {
+    public SimilarityGraphClusterRoutine(Core core) {
         super(core);
     }
 
     @Override
-    public Cluster.Result execute(Cluster.Input input, Consumer<Cluster.Result> output) {
+    protected Cluster.Result execute(Cluster.Input input, Consumer<Cluster.Result> output) {
         ClusterGroups.validateInlineInput(input);
         List<String> items = input.items();
         int n = items.size();
@@ -28,17 +29,11 @@ public class SimilarityGraphCluster extends Operation<Cluster.Input, Cluster.Res
             return new Cluster.Result(List.of());
         }
 
-        double[][] similarities = new double[n][n];
-        var lexicalSimilarity = new LexicalSimilarity(core);
-        for (int i = 0; i < n; i++) {
-            similarities[i][i] = 1.0;
-            for (int j = i + 1; j < n; j++) {
-                double score = lexicalSimilarity.execute(
-                        new TextSimilarity.Input(items.get(i), items.get(j)), ignored -> {}).score();
-                similarities[i][j] = score;
-                similarities[j][i] = score;
-            }
-        }
+        TextScoreMatrix.Result matrix = core.run(
+            LexicalScoreMatrix.class,
+            new TextScoreMatrix.Input(items, items)
+        ).await();
+        double[][] similarities = matrix.scores();
 
         double threshold = input.similarityThreshold();
         boolean[] visited = new boolean[n];

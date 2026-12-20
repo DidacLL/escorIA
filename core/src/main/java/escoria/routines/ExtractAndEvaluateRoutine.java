@@ -23,7 +23,7 @@ public class ExtractAndEvaluateRoutine extends Routine<EvidenceEvaluate.Input, E
     }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         Objects.requireNonNull(input, "input");
         if (input.sourceText() == null || input.sourceText().isBlank() || input.claim() == null) {
             return unresolved("Source text and claim are required.");

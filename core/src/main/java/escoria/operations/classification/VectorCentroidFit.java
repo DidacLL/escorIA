@@ -6,6 +6,7 @@ import escoria.operations.ranking.OnnxVectorPrepare;
 import escoria.toolkit.ComputationalStateStore;
 
 import java.io.IOException;
+import java.io.Serializable;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +18,7 @@ import java.util.function.Consumer;
 public class VectorCentroidFit extends Operation<VectorCentroidFit.Input, VectorCentroidFit.FittedModel> {
     public record Input(String modelName, String vectorCollectionName, List<String> labels) {}
     public record FittedModel(String name, int exampleCount, List<String> labels) {}
-    public record Model(int exampleCount, OnnxVectorPrepare.Role role, Map<String, float[]> centroids) {}
+    public record Model(int exampleCount, OnnxVectorPrepare.Role role, Map<String, float[]> centroids) implements Serializable {}
 
     public static final String KIND = "vector-centroid";
     public static final String FORMAT = "vector-centroid-v1";
@@ -25,7 +26,7 @@ public class VectorCentroidFit extends Operation<VectorCentroidFit.Input, Vector
     public VectorCentroidFit(Core core) { super(core); }
 
     @Override
-    public FittedModel execute(Input input, Consumer<FittedModel> output) {
+    protected FittedModel execute(Input input, Consumer<FittedModel> output) {
         if (input == null || input.labels() == null) {
             throw new IllegalArgumentException("A vector collection and corresponding labels are required.");
         }

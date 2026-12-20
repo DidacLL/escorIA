@@ -18,7 +18,7 @@ public class PreparedLexicalRank extends Operation<PreparedRank.Input, PreparedR
     }
 
     @Override
-    public PreparedRank.Result execute(PreparedRank.Input input, Consumer<PreparedRank.Result> output) {
+    protected PreparedRank.Result execute(PreparedRank.Input input, Consumer<PreparedRank.Result> output) {
         Objects.requireNonNull(input, "input");
         LexicalIndexPrepare.Index index;
         try {

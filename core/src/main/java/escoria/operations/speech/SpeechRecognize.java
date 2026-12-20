@@ -47,7 +47,7 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
     }
 
     @Override
-    public synchronized Result execute(Input input, Consumer<Result> output) {
+    protected synchronized Result execute(Input input, Consumer<Result> output) {
         if (input == null || input.filePath() == null || input.filePath().isBlank()) {
             throw new IllegalArgumentException("filePath is required.");
         }

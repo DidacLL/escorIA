@@ -24,7 +24,7 @@ public class FittedNaiveBayesClassify extends Operation<PreparedClassify.Input, 
     }
 
     @Override
-    public PreparedClassify.Result execute(PreparedClassify.Input input, Consumer<PreparedClassify.Result> output) {
+    protected PreparedClassify.Result execute(PreparedClassify.Input input, Consumer<PreparedClassify.Result> output) {
         Objects.requireNonNull(input, "input");
         NaiveBayesFit.Model model;
         try {

@@ -2,11 +2,11 @@ package escoria.families;
 
 import escoria.core.Family;
 import escoria.core.Operation;
-import escoria.operations.classification.CentroidClassify;
 import escoria.operations.classification.FittedNaiveBayesClassify;
 import escoria.operations.classification.NaiveBayesFit;
 import escoria.operations.classification.VectorCentroidFit;
 import escoria.operations.support.OnnxTextEncoder;
+import escoria.routines.CentroidClassifyRoutine;
 import escoria.toolkit.ComputationalStateStore;
 
 /**
@@ -33,7 +33,7 @@ public interface PreparedClassify extends Family<PreparedClassify.Input, Prepare
 
     /** Prefers fitted vector centroids when an ONNX encoder is configured; otherwise falls back to Naive Bayes. */
     static Class<? extends Operation<Input, Result>> best() {
-        return OnnxTextEncoder.isConfigured() ? CentroidClassify.class : FittedNaiveBayesClassify.class;
+        return OnnxTextEncoder.isConfigured() ? CentroidClassifyRoutine.class : FittedNaiveBayesClassify.class;
     }
 
     /** Balanced default that requires no external ONNX encoder. */
@@ -43,19 +43,19 @@ public interface PreparedClassify extends Family<PreparedClassify.Input, Prepare
 
     /**
      * Selects an implementation whose retained artifact actually exists for {@code modelName},
-     * preferring {@link CentroidClassify} when an encoder is configured and centroids are prepared,
+     * preferring {@link CentroidClassifyRoutine} when an encoder is configured and centroids are prepared,
      * otherwise {@link FittedNaiveBayesClassify} when Naive Bayes statistics are prepared.
      */
     static Class<? extends Operation<Input, Result>> forModel(String modelName) {
         var store = new ComputationalStateStore();
         if (OnnxTextEncoder.isConfigured() && store.exists(VectorCentroidFit.KIND, modelName)) {
-            return CentroidClassify.class;
+            return CentroidClassifyRoutine.class;
         }
         if (store.exists(NaiveBayesFit.KIND, modelName)) {
             return FittedNaiveBayesClassify.class;
         }
         if (store.exists(VectorCentroidFit.KIND, modelName)) {
-            return CentroidClassify.class;
+            return CentroidClassifyRoutine.class;
         }
         throw new IllegalArgumentException(
                 "No prepared classifier artifact found for model '" + modelName + "'.");

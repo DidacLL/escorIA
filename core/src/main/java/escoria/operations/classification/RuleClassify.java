@@ -5,6 +5,7 @@ import escoria.core.Operation;
 import escoria.toolkit.ComputationalStateStore;
 
 import java.io.IOException;
+import java.io.Serializable;
 import java.io.UncheckedIOException;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -24,8 +25,8 @@ public class RuleClassify extends Operation<RuleClassify.Input, RuleClassify.Res
 
     public record Input(String text, String rulesetName) {}
     public record Result(String label, double score, boolean abstained) {}
-    public record Rule(String label, String pattern, boolean regex) {}
-    public record Ruleset(List<Rule> rules) {}
+    public record Rule(String label, String pattern, boolean regex) implements Serializable {}
+    public record Ruleset(List<Rule> rules) implements Serializable {}
 
     public static final String KIND = "classify-rules";
     public static final String FORMAT = "classify-rules-v1";
@@ -58,7 +59,7 @@ public class RuleClassify extends Operation<RuleClassify.Input, RuleClassify.Res
     }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         Objects.requireNonNull(input, "input");
         Ruleset ruleset;
         try {

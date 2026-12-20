@@ -3,7 +3,7 @@ package escoria.families;
 import escoria.core.Family;
 import escoria.core.Operation;
 import escoria.operations.clustering.ExactGroup;
-import escoria.operations.clustering.SimilarityGraphCluster;
+import escoria.routines.SimilarityGraphClusterRoutine;
 
 import java.util.List;
 
@@ -25,10 +25,10 @@ public interface Cluster extends Family<Cluster.Input, Cluster.Result> {
     }
 
     static Class<? extends Operation<Input, Result>> best() {
-        return SimilarityGraphCluster.class;
+        return SimilarityGraphClusterRoutine.class;
     }
 
     static Class<? extends Operation<Input, Result>> adaptive() {
-        return SimilarityGraphCluster.class;
+        return SimilarityGraphClusterRoutine.class;
     }
 }

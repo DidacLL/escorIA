@@ -17,7 +17,7 @@ public class BaselineDeviation extends Operation<BaselineDeviation.Input, Baseli
     public BaselineDeviation(Core core) { super(core); }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         if (input == null || !Double.isFinite(input.value())) {
             throw new IllegalArgumentException("A finite observation is required.");
         }

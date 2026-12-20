@@ -29,7 +29,7 @@ public class LineDiff extends Operation<LineDiff.Input, LineDiff.Result> {
     }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         Objects.requireNonNull(input, "input must not be null");
         return compare(input.original(), input.revised());
     }

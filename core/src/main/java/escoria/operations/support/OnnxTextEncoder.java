@@ -5,14 +5,18 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Configured text encoder shared by embedding computations. */
 public final class OnnxTextEncoder implements AutoCloseable {
     private static final String SETTINGS = "embedding.onnx";
+    private record CachedHash(long size, long lastModifiedMillis, String sha256) {}
+    private static final ConcurrentHashMap<Path, CachedHash> FILE_HASH_CACHE = new ConcurrentHashMap<>();
     private final OnnxSupport.LoadedModel model;
     private final String queryPrefix;
     private final String passagePrefix;
@@ -66,13 +70,23 @@ public final class OnnxTextEncoder implements AutoCloseable {
     }
 
     private static String fileHash(Path path) throws IOException, NoSuchAlgorithmException {
+        Path normalized = path.toAbsolutePath().normalize();
+        BasicFileAttributes attrs = Files.readAttributes(normalized, BasicFileAttributes.class);
+        long size = attrs.size();
+        long mtime = attrs.lastModifiedTime().toMillis();
+        CachedHash cached = FILE_HASH_CACHE.get(normalized);
+        if (cached != null && cached.size() == size && cached.lastModifiedMillis() == mtime) {
+            return cached.sha256();
+        }
         var digest = MessageDigest.getInstance("SHA-256");
-        try (var in = Files.newInputStream(path)) {
+        try (var in = Files.newInputStream(normalized)) {
             byte[] buffer = new byte[65536];
             int n;
             while ((n = in.read(buffer)) != -1) digest.update(buffer, 0, n);
         }
-        return HexFormat.of().formatHex(digest.digest());
+        String sha256 = HexFormat.of().formatHex(digest.digest());
+        FILE_HASH_CACHE.put(normalized, new CachedHash(size, mtime, sha256));
+        return sha256;
     }
 
     private float[] embed(String text) throws OrtException {

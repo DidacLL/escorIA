@@ -19,7 +19,7 @@ public class LexicalRank extends Operation<Rank.Input, Rank.Result> implements R
     }
 
     @Override
-    public Rank.Result execute(Rank.Input input, Consumer<Rank.Result> output) {
+    protected Rank.Result execute(Rank.Input input, Consumer<Rank.Result> output) {
         java.util.Objects.requireNonNull(input, "input");
         String query = input.query();
         List<String> candidates = input.candidates();

@@ -6,6 +6,7 @@ import escoria.toolkit.ComputationalStateStore;
 import escoria.toolkit.NumericStatistics;
 
 import java.io.IOException;
+import java.io.Serializable;
 import java.io.UncheckedIOException;
 import java.nio.file.NoSuchFileException;
 import java.util.ArrayList;
@@ -16,8 +17,8 @@ import java.util.function.Consumer;
 public class NumericBaselineFit extends Operation<NumericBaselineFit.Input, NumericBaselineFit.BaselineSummary> {
     public record Input(String baselineName, List<Double> values, boolean append) {}
     public record BaselineSummary(String name, long count, double mean, double stdDev,
-                                  double median, double iqr, double mad) {}
-    public record Baseline(List<Double> values, BaselineSummary summary, double q1, double q3) {}
+                                  double median, double iqr, double mad) implements Serializable {}
+    public record Baseline(List<Double> values, BaselineSummary summary, double q1, double q3) implements Serializable {}
 
     public static final String KIND = "numeric-baseline";
     public static final ComputationalStateStore.Metadata METADATA =
@@ -26,7 +27,7 @@ public class NumericBaselineFit extends Operation<NumericBaselineFit.Input, Nume
     public NumericBaselineFit(Core core) { super(core); }
 
     @Override
-    public BaselineSummary execute(Input input, Consumer<BaselineSummary> output) {
+    protected BaselineSummary execute(Input input, Consumer<BaselineSummary> output) {
         if (input == null || input.values() == null) {
             throw new IllegalArgumentException("Baseline observations are required.");
         }

@@ -9,15 +9,15 @@ import escoria.families.Rank;
 import escoria.operations.matching.ExactKeyMatch;
 import escoria.operations.matching.GreedyWeightedMatch;
 import escoria.operations.matching.WeightedMatch;
-import escoria.operations.ranking.FuzzyRank;
+import escoria.routines.FuzzyRankRoutine;
 import escoria.operations.ranking.LexicalIndexPrepare;
 import escoria.operations.ranking.LexicalRank;
 import escoria.operations.ranking.OnnxVectorPrepare;
 import escoria.operations.ranking.PreparedLexicalRank;
-import escoria.operations.ranking.PreparedVectorRank;
-import escoria.operations.ranking.VectorRank;
+import escoria.routines.PreparedVectorRankRoutine;
+import escoria.routines.VectorRankRoutine;
 import escoria.operations.reference.ExactAliasResolve;
-import escoria.operations.reference.SimilarityOptionResolve;
+import escoria.routines.SimilarityOptionResolveRoutine;
 import escoria.operations.support.OnnxTextEncoder;
 import escoria.protocol.ApplicationPaths;
 import escoria.routines.CascadeOptionResolveRoutine;
@@ -99,7 +99,7 @@ class Phase2RankMatchOptionTest {
     private String uniqueName(String prefix, String kind) {
         String name = prefix + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         trackedArtifacts.add(ApplicationPaths.INFORMATION.resolve("computational")
-                .resolve(kind).resolve(name + ".json"));
+                .resolve(kind).resolve(name + ".bin"));
         return name;
     }
 
@@ -110,12 +110,12 @@ class Phase2RankMatchOptionTest {
     static Stream<Class<? extends Operation<Rank.Input, Rank.Result>>> rankImpls() {
         var list = new ArrayList<Class<? extends Operation<Rank.Input, Rank.Result>>>();
         list.add(LexicalRank.class);
-        list.add(FuzzyRank.class);
+        list.add(FuzzyRankRoutine.class);
         list.add(Rank.fastest());
         list.add(Rank.best());
         list.add(Rank.adaptive());
         if (OnnxTextEncoder.isConfigured()) {
-            list.add(VectorRank.class);
+            list.add(VectorRankRoutine.class);
             list.add(HybridRankRoutine.class);
         }
         return list.stream();
@@ -159,7 +159,7 @@ class Phase2RankMatchOptionTest {
             assertEquals(LexicalRank.class, Rank.best());
             assertEquals(LexicalRank.class, Rank.adaptive());
             var input = new Rank.Input("query", List.of("candidate one"), 1);
-            assertThrows(IllegalStateException.class, () -> core.run(VectorRank.class, input).await());
+            assertThrows(IllegalStateException.class, () -> core.run(VectorRankRoutine.class, input).await());
             assertThrows(IllegalStateException.class, () -> core.run(HybridRankRoutine.class, input).await());
         } else {
             assertEquals(HybridRankRoutine.class, Rank.best());
@@ -207,7 +207,7 @@ class Phase2RankMatchOptionTest {
     void preparedVectorRankAndHybridRoutineWorkOfflineWithoutReencoding() throws IOException {
         String col = uniqueName("prep-hybrid", LexicalIndexPrepare.KIND);
         trackedArtifacts.add(ApplicationPaths.INFORMATION.resolve("computational")
-                .resolve(OnnxVectorPrepare.KIND).resolve(col + ".json"));
+                .resolve(OnnxVectorPrepare.KIND).resolve(col + ".bin"));
 
         // 40 items so shortlistSize = min(40, max(32, 4*2)) = 32 excludes the last item when topK=2.
         var items = new ArrayList<String>(40);
@@ -231,15 +231,15 @@ class Phase2RankMatchOptionTest {
 
         float[] queryVec = {1.0f, 0.0f, 0.0f};
 
-        // PreparedVectorRank scans all stored vectors without encoder -> item 39 ranks #1.
-        PreparedRank.Result vecTop2 = PreparedVectorRank.rankWithVector(core, queryVec, modelId, col, 2);
+        // PreparedVectorRankRoutine scans all stored vectors without encoder -> item 39 ranks #1.
+        PreparedRank.Result vecTop2 = PreparedVectorRankRoutine.rankWithVector(core, queryVec, modelId, col, 2);
         assertEquals(2, vecTop2.matches().size());
         assertEquals(39, vecTop2.matches().get(0).index());
         assertEquals(1.0, vecTop2.matches().get(0).score(), 1e-6);
         assertEquals(5, vecTop2.matches().get(1).index());
 
         // null expectedModelId skips modelId equality check while validating dimensions & PASSAGE role.
-        PreparedRank.Result vecNullModel = PreparedVectorRank.rankWithVector(core, queryVec, null, col, 1);
+        PreparedRank.Result vecNullModel = PreparedVectorRankRoutine.rankWithVector(core, queryVec, null, col, 1);
         assertEquals(39, vecNullModel.matches().get(0).index());
 
         // PreparedHybridRankRoutine shortlists 32 lexical matches -> excludes item 39, so item 5 ranks #1!
@@ -257,14 +257,14 @@ class Phase2RankMatchOptionTest {
 
         // ModelId and dimension mismatch rejections.
         assertThrows(IllegalArgumentException.class, () ->
-                PreparedVectorRank.rankWithVector(core, queryVec, "wrong-model", col, 2));
+                PreparedVectorRankRoutine.rankWithVector(core, queryVec, "wrong-model", col, 2));
         assertThrows(IllegalArgumentException.class, () ->
                 PreparedHybridRankRoutine.rankWithVector(core, "invoice", new float[]{1f, 0f}, modelId, col, 2));
 
         // Mismatched lexical vs vector corpus consistency check in PreparedHybridRankRoutine.
         String mismatchedCol = uniqueName("prep-mismatch", LexicalIndexPrepare.KIND);
         trackedArtifacts.add(ApplicationPaths.INFORMATION.resolve("computational")
-                .resolve(OnnxVectorPrepare.KIND).resolve(mismatchedCol + ".json"));
+                .resolve(OnnxVectorPrepare.KIND).resolve(mismatchedCol + ".bin"));
         core.run(LexicalIndexPrepare.class,
                 new LexicalIndexPrepare.Input(mismatchedCol, List.of("different text", "another"))).await();
         store.save(OnnxVectorPrepare.KIND, mismatchedCol,
@@ -282,14 +282,14 @@ class Phase2RankMatchOptionTest {
                 new ComputationalStateStore.Metadata(OnnxVectorPrepare.FORMAT, modelId, 2),
                 new OnnxVectorPrepare.Vectors(List.of("a"), OnnxVectorPrepare.Role.QUERY, new float[][]{{1f, 0f}}));
         assertThrows(IllegalArgumentException.class, () ->
-                PreparedVectorRank.rankWithVector(core, new float[]{1f, 0f}, null, queryRoleCol, 1));
+                PreparedVectorRankRoutine.rankWithVector(core, new float[]{1f, 0f}, null, queryRoleCol, 1));
     }
 
     @Test
     void preparedRankLiveOnnxOrUnconfiguredCheck() throws IOException {
         String col = uniqueName("prep-onnx", LexicalIndexPrepare.KIND);
         trackedArtifacts.add(ApplicationPaths.INFORMATION.resolve("computational")
-                .resolve(OnnxVectorPrepare.KIND).resolve(col + ".json"));
+                .resolve(OnnxVectorPrepare.KIND).resolve(col + ".bin"));
         var items = List.of("alpha passage", "beta passage");
         core.run(LexicalIndexPrepare.class, new LexicalIndexPrepare.Input(col, items)).await();
 
@@ -301,11 +301,11 @@ class Phase2RankMatchOptionTest {
                     new OnnxVectorPrepare.Vectors(items, OnnxVectorPrepare.Role.PASSAGE,
                             new float[][]{{1f, 0f}, {0f, 1f}}));
             assertThrows(IllegalStateException.class, () ->
-                    core.run(PreparedVectorRank.class, new PreparedRank.Input("alpha", col, 1)).await());
+                    core.run(PreparedVectorRankRoutine.class, new PreparedRank.Input("alpha", col, 1)).await());
             assertThrows(IllegalStateException.class, () ->
                     core.run(PreparedHybridRankRoutine.class, new PreparedRank.Input("alpha", col, 1)).await());
         } else {
-            assertEquals(PreparedVectorRank.class, PreparedRank.best());
+            assertEquals(PreparedVectorRankRoutine.class, PreparedRank.best());
             assertEquals(PreparedHybridRankRoutine.class, PreparedRank.adaptive());
             core.run(OnnxVectorPrepare.class,
                     new OnnxVectorPrepare.Input(col, items, OnnxVectorPrepare.Role.PASSAGE)).await();
@@ -461,7 +461,7 @@ class Phase2RankMatchOptionTest {
     static Stream<Class<? extends Operation<OptionResolve.Input, OptionResolve.Result>>> optionResolveImpls() {
         return Stream.of(
                 ExactAliasResolve.class,
-                SimilarityOptionResolve.class,
+                SimilarityOptionResolveRoutine.class,
                 CascadeOptionResolveRoutine.class,
                 OptionResolve.fastest(),
                 OptionResolve.best(),
@@ -508,7 +508,7 @@ class Phase2RankMatchOptionTest {
         assertEquals(OptionResolve.Status.UNRESOLVED, core.run(ExactAliasResolve.class, typoInput)
                 .<OptionResolve.Result>await().status());
 
-        OptionResolve.Result simRes = core.run(SimilarityOptionResolve.class, typoInput).await();
+        OptionResolve.Result simRes = core.run(SimilarityOptionResolveRoutine.class, typoInput).await();
         assertEquals(OptionResolve.Status.SELECTED, simRes.status());
         assertEquals("opt-1", simRes.optionId());
 
@@ -521,13 +521,13 @@ class Phase2RankMatchOptionTest {
                 new OptionResolve.Option("c1", "Invoice 2025A", List.of()),
                 new OptionResolve.Option("c2", "Invoice 2025B", List.of())
         );
-        OptionResolve.Result nearTie = core.run(SimilarityOptionResolve.class,
+        OptionResolve.Result nearTie = core.run(SimilarityOptionResolveRoutine.class,
                 new OptionResolve.Input("Invoice 2025C", closeOptions)).await();
         assertEquals(OptionResolve.Status.AMBIGUOUS, nearTie.status());
         assertEquals(Set.of("c1", "c2"), Set.copyOf(nearTie.ambiguousIds()));
 
         // Cascade short-circuit check: if ExactAliasResolve is AMBIGUOUS, Cascade must return AMBIGUOUS
-        // immediately without falling through to SimilarityOptionResolve.
+        // immediately without falling through to SimilarityOptionResolveRoutine.
         var exactAmbigOptions = List.of(
                 new OptionResolve.Option("e1", "Target", List.of("alias")),
                 new OptionResolve.Option("e2", "Completely Different Name", List.of("alias"))
@@ -537,9 +537,9 @@ class Phase2RankMatchOptionTest {
         assertEquals(OptionResolve.Status.AMBIGUOUS, exactAmbigCascade.status());
         assertEquals(Set.of("e1", "e2"), Set.copyOf(exactAmbigCascade.ambiguousIds()));
 
-        // Parameter validation on SimilarityOptionResolve.
-        assertThrows(IllegalArgumentException.class, () -> new SimilarityOptionResolve(core, -0.1, 0.05));
-        assertThrows(IllegalArgumentException.class, () -> new SimilarityOptionResolve(core, 0.72, 1.1));
+        // Parameter validation on SimilarityOptionResolveRoutine.
+        assertThrows(IllegalArgumentException.class, () -> new SimilarityOptionResolveRoutine(core, -0.1, 0.05));
+        assertThrows(IllegalArgumentException.class, () -> new SimilarityOptionResolveRoutine(core, 0.72, 1.1));
 
         // Optional live ONNX cascade stage when configured.
         if (OnnxTextEncoder.isConfigured()) {

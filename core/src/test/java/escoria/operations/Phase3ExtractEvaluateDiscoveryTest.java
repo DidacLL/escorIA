@@ -13,15 +13,15 @@ import escoria.families.PreparedClassify;
 import escoria.families.PreparedRank;
 import escoria.families.Rank;
 import escoria.families.TextSimilarity;
-import escoria.operations.classification.CentroidClassify;
+import escoria.routines.CentroidClassifyRoutine;
 import escoria.operations.classification.FittedNaiveBayesClassify;
 import escoria.operations.classification.InlineNaiveBayesClassify;
 import escoria.operations.classification.NaiveBayesFit;
-import escoria.operations.classification.NearestExampleClassify;
+import escoria.routines.NearestExampleClassifyRoutine;
 import escoria.operations.classification.RuleClassify;
 import escoria.operations.classification.VectorCentroidFit;
 import escoria.operations.clustering.ExactGroup;
-import escoria.operations.clustering.SimilarityGraphCluster;
+import escoria.routines.SimilarityGraphClusterRoutine;
 import escoria.operations.clustering.VectorKMeansCluster;
 import escoria.operations.comparison.LineDiff;
 import escoria.operations.document.DocumentTextExtract;
@@ -42,15 +42,15 @@ import escoria.operations.numeric.DescriptiveStats;
 import escoria.operations.numeric.LinearTrend;
 import escoria.operations.numeric.NumericBaselineFit;
 import escoria.operations.ocr.OcrRecognize;
-import escoria.operations.ranking.FuzzyRank;
+import escoria.routines.FuzzyRankRoutine;
 import escoria.operations.ranking.LexicalIndexPrepare;
 import escoria.operations.ranking.LexicalRank;
 import escoria.operations.ranking.OnnxVectorPrepare;
 import escoria.operations.ranking.PreparedLexicalRank;
-import escoria.operations.ranking.PreparedVectorRank;
-import escoria.operations.ranking.VectorRank;
+import escoria.routines.PreparedVectorRankRoutine;
+import escoria.routines.VectorRankRoutine;
 import escoria.operations.reference.ExactAliasResolve;
-import escoria.operations.reference.SimilarityOptionResolve;
+import escoria.routines.SimilarityOptionResolveRoutine;
 import escoria.operations.similarity.EditDistanceSimilarity;
 import escoria.operations.similarity.ExactNormalizedSimilarity;
 import escoria.operations.similarity.LexicalSimilarity;
@@ -171,7 +171,7 @@ class Phase3ExtractEvaluateDiscoveryTest {
     private String uniqueName(String prefix, String kind) {
         String name = prefix + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         trackedArtifacts.add(ApplicationPaths.INFORMATION.resolve("computational")
-                .resolve(kind).resolve(name + ".json"));
+                .resolve(kind).resolve(name + ".bin"));
         return name;
     }
 
@@ -515,12 +515,12 @@ class Phase3ExtractEvaluateDiscoveryTest {
                 EmbeddingTextSimilarityRoutine.class, VectorSimilarity.class,
                 DescriptiveStats.class, BaselineDeviation.class, LinearTrend.class, LineDiff.class,
                 DocumentTextExtract.class, OcrRecognize.class, SpeechRecognize.class, DocumentRecognizeRoutine.class,
-                LexicalRank.class, FuzzyRank.class, VectorRank.class, HybridRankRoutine.class,
-                PreparedLexicalRank.class, PreparedVectorRank.class, PreparedHybridRankRoutine.class,
-                ExactAliasResolve.class, SimilarityOptionResolve.class, CascadeOptionResolveRoutine.class,
-                NearestExampleClassify.class, InlineNaiveBayesClassify.class,
-                RuleClassify.class, FittedNaiveBayesClassify.class, CentroidClassify.class,
-                ExactGroup.class, SimilarityGraphCluster.class, VectorKMeansCluster.class,
+                LexicalRank.class, FuzzyRankRoutine.class, VectorRankRoutine.class, HybridRankRoutine.class,
+                PreparedLexicalRank.class, PreparedVectorRankRoutine.class, PreparedHybridRankRoutine.class,
+                ExactAliasResolve.class, SimilarityOptionResolveRoutine.class, CascadeOptionResolveRoutine.class,
+                NearestExampleClassifyRoutine.class, InlineNaiveBayesClassify.class,
+                RuleClassify.class, FittedNaiveBayesClassify.class, CentroidClassifyRoutine.class,
+                ExactGroup.class, SimilarityGraphClusterRoutine.class, VectorKMeansCluster.class,
                 ExactKeyMatch.class, GreedyWeightedMatch.class, WeightedMatch.class,
                 SimilarityAssignmentRoutine.class, VectorSimilarityAssignmentRoutine.class,
                 PatternExtract.class, LocateAndExtractRoutine.class, OnnxQaExtract.class,
@@ -626,8 +626,13 @@ class Phase3ExtractEvaluateDiscoveryTest {
                             "escoria.families.Extract",
                             "escoria.operations.extraction.PatternExtract"
                     ),
-                    "return core.run(PatternExtract.class, input).await();"
+                    List.of("PatternExtract extractor"),
+                    "return core.run(extractor, input).await();"
             );
+            core.getDatabase().saveRoutine(source).join();
+            RoutineSource persisted = core.getDatabase().getRoutine(className);
+            assertNotNull(persisted);
+            assertEquals(List.of("PatternExtract extractor"), persisted.sharedOperations());
             CompilationResult compiled = core.getRoutineCompiler().compile(source);
             assertTrue(compiled.successful(), "Compilation failed: " + compiled.diagnostics());
             assertTrue(Files.isRegularFile(classFile));
@@ -711,16 +716,16 @@ class Phase3ExtractEvaluateDiscoveryTest {
                 new OnnxVectorPrepare.Vectors(List.of("q-fin", "q-eng"), OnnxVectorPrepare.Role.QUERY,
                         new float[][]{{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}}));
 
-        // Consumer 1: PreparedVectorRank
-        PreparedRank.Result rankOut = PreparedVectorRank.rankWithVector(
+        // Consumer 1: PreparedVectorRankRoutine
+        PreparedRank.Result rankOut = PreparedVectorRankRoutine.rankWithVector(
                 core, new float[]{1.0f, 0.0f, 0.0f}, modelId, vecCol, 2);
         assertEquals(0, rankOut.matches().get(0).index());
 
-        // Consumer 2: VectorCentroidFit + CentroidClassify
+        // Consumer 2: VectorCentroidFit + CentroidClassifyRoutine
         core.run(VectorCentroidFit.class,
                 new VectorCentroidFit.Input(centroidModel, vecCol, List.of("finance", "finance", "engineering", "engineering")))
                 .await();
-        PreparedClassify.Result centOut = CentroidClassify.classifyWithVector(
+        PreparedClassify.Result centOut = CentroidClassifyRoutine.classifyWithVector(
                 core, new float[]{0.0f, 1.0f, 0.0f}, modelId, centroidModel);
         assertEquals("engineering", centOut.label());
 

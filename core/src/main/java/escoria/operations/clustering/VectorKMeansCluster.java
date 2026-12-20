@@ -4,8 +4,8 @@ import escoria.core.Core;
 import escoria.core.Operation;
 import escoria.families.Cluster;
 import escoria.operations.ranking.OnnxVectorPrepare;
-import escoria.operations.similarity.VectorSimilarity;
 import escoria.toolkit.ComputationalStateStore;
+import escoria.toolkit.TextProcessing;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -33,7 +33,7 @@ public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cl
     }
 
     @Override
-    public Cluster.Result execute(Input input, Consumer<Cluster.Result> output) {
+    protected Cluster.Result execute(Input input, Consumer<Cluster.Result> output) {
         if (input == null) {
             throw new IllegalArgumentException("Vector cluster input is required.");
         }
@@ -85,8 +85,7 @@ public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cl
             }
         }
 
-        var similarity = new VectorSimilarity(core);
-        float[][] centroids = initializeCentroidsFarthestFirst(vectors, k, dimensions, similarity);
+        float[][] centroids = initializeCentroidsFarthestFirst(vectors, k, dimensions);
 
         int[] assignments = new int[n];
         Arrays.fill(assignments, -1);
@@ -97,8 +96,7 @@ public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cl
                 int bestCentroid = 0;
                 double bestSim = Double.NEGATIVE_INFINITY;
                 for (int c = 0; c < k; c++) {
-                    double sim = similarity.execute(
-                            new VectorSimilarity.Input(vectors[i], centroids[c]), ignored -> {}).score();
+                    double sim = TextProcessing.cosine(vectors[i], centroids[c]);
                     if (sim > bestSim) {
                         bestSim = sim;
                         bestCentroid = c;
@@ -145,7 +143,7 @@ public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cl
     }
 
     private static float[][] initializeCentroidsFarthestFirst(
-            float[][] vectors, int k, int dimensions, VectorSimilarity similarity) {
+            float[][] vectors, int k, int dimensions) {
         int n = vectors.length;
         float[][] centroids = new float[k][];
         boolean[] chosen = new boolean[n];
@@ -158,8 +156,7 @@ public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cl
 
         double[] minDistances = new double[n];
         for (int i = 1; i < n; i++) {
-            double sim = similarity.execute(
-                    new VectorSimilarity.Input(vectors[i], centroids[0]), ignored -> {}).score();
+            double sim = TextProcessing.cosine(vectors[i], centroids[0]);
             minDistances[i] = 1.0 - sim;
         }
 
@@ -176,8 +173,7 @@ public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cl
             centroids[c] = normalizeCopy(vectors[bestIdx], dimensions);
             for (int i = 0; i < n; i++) {
                 if (!chosen[i]) {
-                    double sim = similarity.execute(
-                            new VectorSimilarity.Input(vectors[i], centroids[c]), ignored -> {}).score();
+                    double sim = TextProcessing.cosine(vectors[i], centroids[c]);
                     double dist = 1.0 - sim;
                     if (dist < minDistances[i]) {
                         minDistances[i] = dist;

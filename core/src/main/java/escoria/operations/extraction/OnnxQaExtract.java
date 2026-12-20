@@ -66,7 +66,7 @@ public class OnnxQaExtract extends Operation<Extract.Input, Extract.Result>
     }
 
     @Override
-    public synchronized Result execute(Input input, Consumer<Result> output) {
+    protected synchronized Result execute(Input input, Consumer<Result> output) {
         Objects.requireNonNull(input, "input");
         String sourceText = input.sourceText() == null ? "" : input.sourceText();
         String query = buildQuery(input.target());

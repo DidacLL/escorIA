@@ -165,7 +165,7 @@ public class StructuredPredicateEvaluate
     }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         Objects.requireNonNull(input, "input");
         PredicateSpec predicate = input.predicate();
         if (predicate == null || predicate.factKey() == null || predicate.factKey().isBlank()

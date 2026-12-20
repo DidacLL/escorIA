@@ -56,6 +56,7 @@ public class RoutineEditor extends BorderPane {
     private final CheckBox resumable = new CheckBox();
     private final ComboBox<OperationDTO> operationPicker = new ComboBox<>();
     private final TextArea imports = new TextArea();
+    private final TextArea sharedOperations = new TextArea();
     private final TextArea body = new TextArea();
     private final TextArea contract = new TextArea();
     private final TextArea diagnostics = new TextArea();
@@ -63,7 +64,7 @@ public class RoutineEditor extends BorderPane {
     private final Tab diagnosticsTab;
     private final Tab contractTab;
     private static final RoutineSource EMPTY = new RoutineSource(
-        "", null, "", "", false, List.of(), ""
+        "", null, "", "", false, List.of(), List.of(), ""
     );
 
     private final Label editState = new Label();
@@ -157,6 +158,10 @@ public class RoutineEditor extends BorderPane {
         imports.setMinHeight(Region.USE_PREF_SIZE);
         imports.setPromptText("One fully qualified Java class per line");
 
+        sharedOperations.setPrefRowCount(2);
+        sharedOperations.setMinHeight(Region.USE_PREF_SIZE);
+        sharedOperations.setPromptText("Optional shared Operations, one '<Type> <name>' per line (e.g. OnnxTextEncode encoder)");
+
         body.setMinHeight(0);
         body.setPrefRowCount(10);
 
@@ -188,6 +193,7 @@ public class RoutineEditor extends BorderPane {
                 operationActions,
                 imports
             ));
+        fields.addRow(6, new Label("Shared Operations"), sharedOperations);
 
         var fieldsScroll = new ScrollPane(fields);
         fieldsScroll.setFitToWidth(true);
@@ -244,6 +250,7 @@ public class RoutineEditor extends BorderPane {
         outputType.textProperty().addListener((observable, oldValue, value) -> updateDirty());
         resumable.selectedProperty().addListener((observable, oldValue, value) -> updateDirty());
         imports.textProperty().addListener((observable, oldValue, value) -> updateDirty());
+        sharedOperations.textProperty().addListener((observable, oldValue, value) -> updateDirty());
         body.textProperty().addListener((observable, oldValue, value) -> updateDirty());
         updateDirty();
         updateContract();
@@ -432,8 +439,12 @@ public class RoutineEditor extends BorderPane {
     }
 
     private List<String> readImports() {
+        return readLines(imports);
+    }
+
+    private List<String> readLines(TextArea area) {
         var lines = new ArrayList<String>();
-        for (String line : imports.getText().lines().toList()) {
+        for (String line : area.getText().lines().toList()) {
             String trimmed = line.strip();
             if (!trimmed.isEmpty()) {
                 lines.add(trimmed);
@@ -451,7 +462,8 @@ public class RoutineEditor extends BorderPane {
             inputType.getText().strip(),
             outputType.getText().strip(),
             resumable.isSelected(),
-            readImports(),
+            readLines(imports),
+            readLines(sharedOperations),
             body.getText()
         );
     }
@@ -473,6 +485,8 @@ public class RoutineEditor extends BorderPane {
         resumable.setSelected(source.resumable());
         imports.setText(source.imports() == null
             ? "" : String.join("\n", source.imports()));
+        sharedOperations.setText(source.sharedOperations() == null
+            ? "" : String.join("\n", source.sharedOperations()));
         body.setText(source.body());
         updateContract();
     }

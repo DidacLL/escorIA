@@ -36,11 +36,12 @@ public abstract class Operation<I, O> {
     }
 
     /**
-     * Runs this Operation on {@code input}.
+     * Runs this Operation on {@code input}. Invoked exclusively by {@link Run} inside
+     * {@code escoria.core}; Operations and Routines invoke other Operations via {@link Core#run}.
      *
      * @param input  ordinary Java input value (may be {@code null}, e.g. for {@code Void})
      * @param output callback for publishing intermediate outputs during execution; ignore if unused
      * @return the final output value
      */
-    public abstract O execute(I input, Consumer<O> output);
+    protected abstract O execute(I input, Consumer<O> output);
 }

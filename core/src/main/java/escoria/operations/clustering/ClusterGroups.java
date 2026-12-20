@@ -11,16 +11,16 @@ import java.util.Objects;
 /**
  * Shared validation and canonical group-ordering helpers for clustering Operations.
  *
- * <p>Kept package-private so {@link ExactGroup}, {@link SimilarityGraphCluster}, and
- * {@link VectorKMeansCluster} stay decoupled from one another while enforcing the same output
+ * <p>Shared by {@link ExactGroup}, {@link escoria.routines.SimilarityGraphClusterRoutine}, and
+ * {@link VectorKMeansCluster} so they stay decoupled from one another while enforcing the same output
  * invariant: item indices sorted ascending within each group, groups ordered by their smallest
  * item index, and {@code groupId} numbered {@code 0..groups.size()-1}.
  */
-final class ClusterGroups {
+public final class ClusterGroups {
 
     private ClusterGroups() {}
 
-    static void validateInlineInput(Cluster.Input input) {
+    public static void validateInlineInput(Cluster.Input input) {
         if (input == null || input.items() == null
                 || input.items().stream().anyMatch(Objects::isNull)
                 || input.maxClusters() < 0
@@ -32,7 +32,7 @@ final class ClusterGroups {
         }
     }
 
-    static Cluster.Result finalizeGroups(List<List<Integer>> rawGroups) {
+    public static Cluster.Result finalizeGroups(List<List<Integer>> rawGroups) {
         var sortedGroups = new ArrayList<List<Integer>>(rawGroups.size());
         for (List<Integer> group : rawGroups) {
             var copy = new ArrayList<Integer>(group);

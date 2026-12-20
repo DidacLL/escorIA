@@ -1,21 +1,23 @@
-package escoria.operations.reference;
+package escoria.routines;
 
 import escoria.core.Core;
-import escoria.core.Operation;
+import escoria.core.Routine;
 import escoria.families.OptionResolve;
-import escoria.families.TextSimilarity;
-import escoria.operations.similarity.EditDistanceSimilarity;
+import escoria.families.TextScoreMatrix;
+import escoria.operations.reference.OptionNames;
+import escoria.operations.similarity.EditDistanceScoreMatrix;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
- * Resolves a reference against option names and aliases using {@link EditDistanceSimilarity}
+ * Resolves a reference against option names and aliases using {@link EditDistanceScoreMatrix}
  * with parameterized similarity threshold and ambiguity margin.
  */
-public class SimilarityOptionResolve extends Operation<OptionResolve.Input, OptionResolve.Result>
+public class SimilarityOptionResolveRoutine extends Routine<OptionResolve.Input, OptionResolve.Result>
         implements OptionResolve {
 
     public static final double DEFAULT_MIN_SIMILARITY = 0.72;
@@ -24,11 +26,11 @@ public class SimilarityOptionResolve extends Operation<OptionResolve.Input, Opti
     private final double minSimilarity;
     private final double ambiguityMargin;
 
-    public SimilarityOptionResolve(Core core) {
+    public SimilarityOptionResolveRoutine(Core core) {
         this(core, DEFAULT_MIN_SIMILARITY, DEFAULT_AMBIGUITY_MARGIN);
     }
 
-    public SimilarityOptionResolve(Core core, double minSimilarity, double ambiguityMargin) {
+    public SimilarityOptionResolveRoutine(Core core, double minSimilarity, double ambiguityMargin) {
         super(core);
         if (!Double.isFinite(minSimilarity) || minSimilarity < 0.0 || minSimilarity > 1.0) {
             throw new IllegalArgumentException("minSimilarity must be in [0.0, 1.0].");
@@ -41,23 +43,37 @@ public class SimilarityOptionResolve extends Operation<OptionResolve.Input, Opti
     }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         Objects.requireNonNull(input, "input");
         if (OptionNames.normalize(input.reference()).isEmpty()
                 || input.options() == null || input.options().isEmpty()) {
             return new Result(Status.UNRESOLVED, null, List.of());
         }
-        var similarity = new EditDistanceSimilarity(core);
-        var bestPerOption = new LinkedHashMap<String, Double>();
+
+        var candidateOptionIds = new ArrayList<String>();
+        var candidateNames = new ArrayList<String>();
         for (var option : input.options()) {
             if (option == null) {
                 continue;
             }
             for (String candidate : OptionNames.rawNames(option)) {
-                double score = similarity.execute(
-                    new TextSimilarity.Input(input.reference(), candidate), ignored -> {}).score();
-                bestPerOption.merge(option.id(), score, Math::max);
+                candidateOptionIds.add(option.id());
+                candidateNames.add(candidate);
             }
+        }
+        if (candidateNames.isEmpty()) {
+            return new Result(Status.UNRESOLVED, null, List.of());
+        }
+
+        TextScoreMatrix.Result matrix = core.run(
+            EditDistanceScoreMatrix.class,
+            new TextScoreMatrix.Input(List.of(input.reference()), candidateNames)
+        ).await();
+        double[] row = matrix.scores()[0];
+
+        var bestPerOption = new LinkedHashMap<String, Double>();
+        for (int i = 0; i < candidateNames.size(); i++) {
+            bestPerOption.merge(candidateOptionIds.get(i), row[i], Math::max);
         }
         return OptionNames.resolveByScore(bestPerOption, minSimilarity, ambiguityMargin);
     }

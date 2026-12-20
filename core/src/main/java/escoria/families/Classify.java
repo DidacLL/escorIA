@@ -4,7 +4,7 @@ import escoria.core.Family;
 import escoria.core.Operation;
 import escoria.operations.classification.InlineNaiveBayesClassify;
 import escoria.operations.classification.NaiveBayesFit;
-import escoria.operations.classification.NearestExampleClassify;
+import escoria.routines.NearestExampleClassifyRoutine;
 
 import java.util.List;
 
@@ -19,7 +19,7 @@ public interface Classify extends Family<Classify.Input, Classify.Result> {
     record Result(String label, double score, boolean abstained) {}
 
     static Class<? extends Operation<Input, Result>> fastest() {
-        return NearestExampleClassify.class;
+        return NearestExampleClassifyRoutine.class;
     }
 
     static Class<? extends Operation<Input, Result>> best() {

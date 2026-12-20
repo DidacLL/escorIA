@@ -15,7 +15,7 @@ public class EditDistanceSimilarity extends Operation<TextSimilarity.Input, Text
     }
 
     @Override
-    public Result execute(Input input, Consumer<Result> output) {
+    protected Result execute(Input input, Consumer<Result> output) {
         String left = SimilarityText.normalize(input.left());
         String right = SimilarityText.normalize(input.right());
         if (left.equals(right)) {
