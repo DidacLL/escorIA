@@ -124,11 +124,18 @@ final class ModelConfig {
         return get(key).map(Path::of);
     }
 
-    /** Returns {@code true} when every given path key names an existing regular file. */
+    /** Returns {@code true} when every given path key names a nonempty regular file. */
     boolean hasFiles(String... keys) {
         for (String key : keys) {
             var path = getPath(key);
             if (path.isEmpty() || !Files.isRegularFile(path.get())) {
+                return false;
+            }
+            try {
+                if (Files.size(path.get()) == 0) {
+                    return false;
+                }
+            } catch (IOException unreadable) {
                 return false;
             }
         }

@@ -34,7 +34,9 @@ implementation through `core.run(...).await()`. For example, callers can use
 [`TextRank`](core/src/main/java/escoria/families/TextRank.java) with
 `LexicalTextRank.class`, `FuzzyTextRank.class` or `OnnxEmbeddingRank.class`.
 The match index identifies the original passage and the selected implementation
-defines the score.
+defines the score. Call `TextRank.best(core)` when the Routine should prefer
+the configured encoder for semantic coverage and use lexical ranking when no
+encoder files are available.
 
 ```java
 var rankingInput = new TextRank.Input(query, passages, 5);

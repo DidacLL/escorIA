@@ -37,6 +37,11 @@ public class OnnxEmbeddingRank extends Operation<TextRank.Input, TextRank.Result
         super(core);
     }
 
+    /** Indicates whether the owner supplied both the model and tokenizer files. */
+    public static boolean isConfigured() {
+        return ModelConfig.load().hasFiles(SETTINGS + ".model", SETTINGS + ".tokenizer");
+    }
+
     private void openModel() throws IOException, OrtException {
         var config = ModelConfig.load();
         queryPrefix = config.prefix(SETTINGS + ".queryPrefix");
