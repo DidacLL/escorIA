@@ -14,8 +14,9 @@ import java.util.List;
  * @param inputType  concrete input class name (used when {@code family} is empty)
  * @param outputType concrete output class name (used when {@code family} is empty)
  * @param resumable  whether to generate a {@code ResumableRoutine} supporting top-level {@code checkpoint(...)}
- * @param imports    explicit Java class imports selected or entered by the author (e.g. Operations, records, JDK classes)
- * @param body       raw Java statements for the {@code execute} method body
+ * @param imports          explicit Java class imports selected or entered by the author (e.g. Operations, records, JDK classes)
+ * @param sharedOperations optional shared Operation declarations (one {@code <Type> <name>} per line)
+ * @param body             raw Java statements for the {@code execute} method body
  */
 public record RoutineSource(
     String className,
@@ -24,5 +25,11 @@ public record RoutineSource(
     String outputType,
     boolean resumable,
     List<String> imports,
+    List<String> sharedOperations,
     String body
-) {}
+) {
+    public RoutineSource {
+        imports = imports == null ? List.of() : List.copyOf(imports);
+        sharedOperations = sharedOperations == null ? List.of() : List.copyOf(sharedOperations);
+    }
+}

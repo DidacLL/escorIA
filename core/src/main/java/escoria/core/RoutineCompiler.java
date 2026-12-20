@@ -67,6 +67,7 @@ public class RoutineCompiler {
                 info.outputType().getCanonicalName(),
                 info.type(),
                 source.imports(),
+                source.sharedOperations(),
                 source.body(),
                 source.resumable()
             );
@@ -78,6 +79,7 @@ public class RoutineCompiler {
             source.outputType(),
             null,
             source.imports(),
+            source.sharedOperations(),
             source.body(),
             source.resumable()
         );
@@ -89,17 +91,18 @@ public class RoutineCompiler {
         String outputType,
         Class<?> family,
         List<String> imports,
+        List<String> sharedOperations,
         String body,
         boolean resumable
     ) {
         if (resumable) {
             return generateResumable(
-                className, inputType, outputType, family, imports, body
+                className, inputType, outputType, family, imports, sharedOperations, body
             );
         }
 
         return generateClass(
-            className, inputType, outputType, family, imports, false,
+            className, inputType, outputType, family, imports, sharedOperations, false,
             executionMethod(inputType, outputType, body)
         );
     }
@@ -107,10 +110,55 @@ public class RoutineCompiler {
     private String executionMethod(String inputType, String outputType, String body) {
         return """
             @Override
-            public %s execute(%s input, Consumer<%s> output) {
+            protected %s execute(%s input, Consumer<%s> output) {
                 %s
             }
             """.formatted(outputType, inputType, outputType, body);
+    }
+
+    private record SharedOperation(String type, String name) {}
+
+    /**
+     * Parses optional {@code "<Type> <name>"} declarations for shared Operation fields so generated
+     * Routines follow the same {@code (Core)} + {@code (Core, SharedOp...)} + {@code AutoCloseable}
+     * convention as handwritten Routines.
+     */
+    private static List<SharedOperation> parseSharedOperations(List<String> entries) {
+        if (entries == null || entries.isEmpty()) {
+            return List.of();
+        }
+        var parsed = new ArrayList<SharedOperation>();
+        var seenNames = new java.util.HashSet<String>();
+        for (String raw : entries) {
+            if (raw == null || raw.isBlank()) {
+                continue;
+            }
+            String[] parts = raw.strip().split("\\s+");
+            if (parts.length != 2) {
+                throw new IllegalArgumentException(
+                    "Shared Operation must be '<Type> <name>': " + raw
+                );
+            }
+            String type = parts[0].replace('$', '.');
+            String name = parts[1];
+            if (!type.matches("[A-Za-z_][A-Za-z0-9_.]*")) {
+                throw new IllegalArgumentException("Invalid shared Operation type: " + type);
+            }
+            if (!javax.lang.model.SourceVersion.isIdentifier(name)
+                    || javax.lang.model.SourceVersion.isKeyword(name)
+                    || name.equals("core")
+                    || name.equals("input")
+                    || name.equals("output")
+                    || name.equals("createdInternally")
+                    || name.startsWith("__escoria")) {
+                throw new IllegalArgumentException("Invalid shared Operation field name: " + name);
+            }
+            if (!seenNames.add(name)) {
+                throw new IllegalArgumentException("Duplicate shared Operation field name: " + name);
+            }
+            parsed.add(new SharedOperation(type, name));
+        }
+        return List.copyOf(parsed);
     }
 
     private String generateClass(
@@ -119,6 +167,7 @@ public class RoutineCompiler {
         String outputType,
         Class<?> family,
         List<String> imports,
+        List<String> sharedOperations,
         boolean resumable,
         String execution
     ) {
@@ -129,11 +178,20 @@ public class RoutineCompiler {
             ? ""
             : "package " + className.substring(0, separator) + ";";
 
-        String interfaces = family == null
+        var shared = parseSharedOperations(sharedOperations);
+        var ifaceList = new ArrayList<String>();
+        if (family != null) {
+            ifaceList.add(family.getCanonicalName());
+        }
+        if (!shared.isEmpty()) {
+            ifaceList.add("AutoCloseable");
+        }
+        String interfaces = ifaceList.isEmpty()
             ? ""
-            : " implements " + family.getCanonicalName();
+            : " implements " + String.join(", ", ifaceList);
 
         String superclass = resumable ? "ResumableRoutine" : "Routine";
+        String constructorsAndFields = generateConstructorsAndFields(name, shared);
 
         return """
             %s
@@ -146,10 +204,7 @@ public class RoutineCompiler {
 
             public class %s extends %s<%s, %s>%s {
 
-                public %s(Core core) {
-                    super(core);
-                }
-
+            %s
                 %s
             }
             """.formatted(
@@ -161,9 +216,103 @@ public class RoutineCompiler {
                 inputType,
                 outputType,
                 interfaces,
-                name,
+                constructorsAndFields,
                 execution
             );
+    }
+
+    private static String generateConstructorsAndFields(String name, List<SharedOperation> shared) {
+        if (shared.isEmpty()) {
+            return """
+                    public %s(Core core) {
+                        super(core);
+                    }
+                """.formatted(name);
+        }
+
+        var builder = new StringBuilder();
+        for (var param : shared) {
+            builder.append("    private final ").append(param.type())
+                .append(' ').append(param.name()).append(";\n");
+        }
+        builder.append("    private final boolean createdInternally;\n\n");
+
+        // Default (Core) constructor required for discovery, core.run(Class, input) and recovery.
+        // If any later constituent constructor fails, close already-constructed AutoCloseables.
+        builder.append("    public ").append(name).append("(Core core) {\n");
+        builder.append("        super(core);\n");
+        if (shared.size() == 1) {
+            var param = shared.getFirst();
+            builder.append("        this.").append(param.name())
+                .append(" = new ").append(param.type()).append("(core);\n");
+        } else {
+            for (var param : shared) {
+                builder.append("        ").append(param.type()).append(" __init_")
+                    .append(param.name()).append(" = null;\n");
+            }
+            builder.append("        try {\n");
+            for (var param : shared) {
+                builder.append("            __init_").append(param.name())
+                    .append(" = new ").append(param.type()).append("(core);\n");
+            }
+            builder.append("        } catch (Throwable failure) {\n");
+            for (int i = shared.size() - 1; i >= 0; i--) {
+                var param = shared.get(i);
+                builder.append("            if (__init_").append(param.name()).append(" instanceof AutoCloseable c) {\n");
+                builder.append("                try { c.close(); } catch (Exception suppressed) { failure.addSuppressed(suppressed); }\n");
+                builder.append("            }\n");
+            }
+            builder.append("            throw failure;\n");
+            builder.append("        }\n");
+            for (var param : shared) {
+                builder.append("        this.").append(param.name())
+                    .append(" = __init_").append(param.name()).append(";\n");
+            }
+        }
+        builder.append("        this.createdInternally = true;\n");
+        builder.append("    }\n\n");
+
+        // Shared-instance constructor for outer Routines reusing warm Operations across sub-Routines.
+        String paramList = shared.stream()
+            .map(p -> p.type() + " " + p.name())
+            .collect(Collectors.joining(", "));
+        builder.append("    public ").append(name).append("(Core core, ").append(paramList).append(") {\n");
+        builder.append("        super(core);\n");
+        for (var param : shared) {
+            builder.append("        this.").append(param.name())
+                .append(" = java.util.Objects.requireNonNull(").append(param.name())
+                .append(", \"").append(param.name()).append("\");\n");
+        }
+        builder.append("        this.createdInternally = false;\n");
+        builder.append("    }\n\n");
+
+        // Close only internally created AutoCloseable fields; caller-owned shared instances stay alive.
+        builder.append("    @Override\n");
+        builder.append("    public void close() {\n");
+        builder.append("        if (!createdInternally) {\n");
+        builder.append("            return;\n");
+        builder.append("        }\n");
+        builder.append("        RuntimeException failure = null;\n");
+        for (int i = shared.size() - 1; i >= 0; i--) {
+            var param = shared.get(i);
+            builder.append("        if (this.").append(param.name()).append(" instanceof AutoCloseable c) {\n");
+            builder.append("            try {\n");
+            builder.append("                c.close();\n");
+            builder.append("            } catch (Exception ex) {\n");
+            builder.append("                RuntimeException wrapped = ex instanceof RuntimeException r ? r : new RuntimeException(ex);\n");
+            builder.append("                if (failure == null) {\n");
+            builder.append("                    failure = wrapped;\n");
+            builder.append("                } else {\n");
+            builder.append("                    failure.addSuppressed(wrapped);\n");
+            builder.append("                }\n");
+            builder.append("            }\n");
+            builder.append("        }\n");
+        }
+        builder.append("        if (failure != null) {\n");
+        builder.append("            throw failure;\n");
+        builder.append("        }\n");
+        builder.append("    }\n");
+        return builder.toString();
     }
 
     /** Emits only the explicit imports chosen by the Routine author. */
@@ -258,12 +407,12 @@ public class RoutineCompiler {
     // TODO: Verify generated switch cases and retained-variable types against representative Routines (see TECHDEBT.md).
     private List<Segment> analyzeBody(
         String className, String inputType, String outputType,
-        Class<?> family, List<String> imports, String body
+        Class<?> family, List<String> imports, List<String> sharedOperations, String body
     ) {
         // Temporary dummy checkpoint(...) method lets javac attribute the author's code unchanged.
         String methodSource = executionMethod(inputType, outputType, body);
         String source = generateClass(
-            className, inputType, outputType, family, imports, false,
+            className, inputType, outputType, family, imports, sharedOperations, false,
             methodSource + "\nprivate void checkpoint(Object... values) {}"
         );
         int pass1BodyStart = locateBodyStart(source, methodSource, body);
@@ -406,14 +555,15 @@ public class RoutineCompiler {
         String outputType,
         Class<?> family,
         List<String> imports,
+        List<String> sharedOperations,
         String body
     ) {
-        var segments = analyzeBody(className, inputType, outputType, family, imports, body);
+        var segments = analyzeBody(className, inputType, outputType, family, imports, sharedOperations, body);
         var bodySpans = new ArrayList<BodySpan>();
 
         var members = new StringBuilder("""
             @Override
-            public %s execute(%s input, Consumer<%s> output,
+            protected %s execute(%s input, Consumer<%s> output,
                 int __escoriaPosition, Object[] __escoriaValues,
                 java.util.function.BiConsumer<Integer, Object[]> __escoriaRecorder) {
 
@@ -465,7 +615,7 @@ public class RoutineCompiler {
 
         String execution = members.toString();
         String full = generateClass(
-            className, inputType, outputType, family, imports, true, execution
+            className, inputType, outputType, family, imports, sharedOperations, true, execution
         );
         int executionStart = full.indexOf(execution);
         return new GeneratedRoutine(full, bodySpans.stream()
@@ -481,10 +631,11 @@ public class RoutineCompiler {
         String outputType,
         Class<?> family,
         List<String> imports,
+        List<String> sharedOperations,
         String body
     ) {
         return generateResumableWithLocations(
-            className, inputType, outputType, family, imports, body
+            className, inputType, outputType, family, imports, sharedOperations, body
         ).source();
     }
 
@@ -516,12 +667,14 @@ public class RoutineCompiler {
     ) {
         if (source.resumable()) {
             return generateResumableWithLocations(
-                source.className(), input, output, family, source.imports(), source.body()
+                source.className(), input, output, family,
+                source.imports(), source.sharedOperations(), source.body()
             );
         }
         String method = executionMethod(input, output, source.body());
         String full = generateClass(
-            source.className(), input, output, family, source.imports(), false, method
+            source.className(), input, output, family,
+            source.imports(), source.sharedOperations(), false, method
         );
         int start = locateBodyStart(full, method, source.body());
         if (start < 0) {

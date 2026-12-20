@@ -1,0 +1,148 @@
+package escoria.operations.support;
+
+import escoria.protocol.ApplicationPaths;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.Path;
+import java.util.Optional;
+import java.util.Properties;
+
+/**
+ * Reads the owner-editable settings used by the built-in local integrations.
+ *
+ * @hidden
+ */
+public final class ModelConfig {
+
+    static final Path FILE = ApplicationPaths.CONFIGURATION.resolve("models.properties");
+
+    private static final String TEMPLATE = """
+        # escorIA local computational resources configuration
+        # Point to any compatible local model files or binaries without recompiling.
+        #
+        # Dense text embedding with a compatible ONNX text encoder
+        # embedding.onnx.model=
+        # embedding.onnx.tokenizer=
+        # embedding.onnx.queryPrefix=
+        # embedding.onnx.passagePrefix=
+        # embedding.onnx.maxTokens=512
+        # embedding.onnx.output=last_hidden_state
+        # embedding.onnx.pooling=mean
+        #
+        # Natural-language inference ONNX model (e.g. mDeBERTa, RoBERTa-MNLI)
+        # nli.onnx.model=
+        # nli.onnx.tokenizer=
+        # Optional order override when the export has no usable id2label metadata.
+        # nli.onnx.labels=
+        # nli.onnx.maxTokens=512
+        # nli.onnx.output=logits
+        #
+        # Extractive QA export with a classification token for no answer
+        # qa.onnx.model=
+        # qa.onnx.tokenizer=
+        # qa.onnx.maxTokens=512
+        # qa.onnx.startOutput=start_logits
+        # qa.onnx.endOutput=end_logits
+        # qa.onnx.noAnswerTokenIndex=0
+        # qa.onnx.windowChars=1200
+        # qa.onnx.overlapChars=300
+        # qa.onnx.maxAnswerTokens=41
+        #
+        # Optional DJL native tokenizer library path (leave blank to use default DJL resolution)
+        # djl.tokenizer.library=
+        #
+        # ONNX Runtime execution settings (provider: CPU, CUDA, or DIRECT_ML)
+        onnx.provider=CPU
+        onnx.threads=4
+        #
+        # Recognition assets
+        # tesseract.tessdata=
+        # tesseract.language=eng
+        # vosk.model=
+        """;
+
+    private final Properties values;
+
+    private ModelConfig(Properties values) {
+        this.values = values;
+    }
+
+    /** Loads current properties, creating a documented template file if none exists yet. */
+    public static ModelConfig load() {
+        var props = new Properties();
+        try {
+            if (!Files.exists(FILE)) {
+                Files.createDirectories(FILE.getParent());
+                try {
+                    Files.writeString(FILE, TEMPLATE, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+                } catch (FileAlreadyExistsException ignored) {
+                    // Another operation initialized the file first.
+                }
+            }
+            try (var in = Files.newBufferedReader(FILE, StandardCharsets.UTF_8)) {
+                props.load(in);
+            }
+        } catch (IOException failure) {
+            throw new UncheckedIOException("Cannot read model configuration " + FILE, failure);
+        }
+        return new ModelConfig(props);
+    }
+
+    public Optional<String> get(String key) {
+        String value = values.getProperty(key);
+        if (value == null || value.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(value.strip());
+    }
+
+    public String get(String key, String defaultValue) {
+        return get(key).orElse(defaultValue);
+    }
+
+    public int getInt(String key, int defaultValue) {
+        return get(key).map(v -> {
+            try {
+                return Integer.parseInt(v);
+            } catch (NumberFormatException invalid) {
+                throw new IllegalArgumentException(key + " must be an integer.", invalid);
+            }
+        }).orElse(defaultValue);
+    }
+
+    public String prefix(String key) {
+        // A trailing space in an encoder prefix can be part of its input format.
+        return values.getProperty(key, "");
+    }
+
+    public Path requirePath(String key) {
+        return getPath(key).orElseThrow(() -> new IllegalStateException("Configure " + key + " in " + FILE));
+    }
+
+    public Optional<Path> getPath(String key) {
+        return get(key).map(Path::of);
+    }
+
+    /** Returns {@code true} when every given path key names a nonempty regular file. */
+    public boolean hasFiles(String... keys) {
+        for (String key : keys) {
+            var path = getPath(key);
+            if (path.isEmpty() || !Files.isRegularFile(path.get())) {
+                return false;
+            }
+            try {
+                if (Files.size(path.get()) == 0) {
+                    return false;
+                }
+            } catch (IOException unreadable) {
+                return false;
+            }
+        }
+        return true;
+    }
+}

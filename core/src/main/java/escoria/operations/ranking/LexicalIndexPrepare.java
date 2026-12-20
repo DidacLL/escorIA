@@ -1,0 +1,71 @@
+package escoria.operations.ranking;
+
+import escoria.core.Core;
+import escoria.core.Operation;
+import escoria.toolkit.ComputationalStateStore;
+import escoria.toolkit.TextProcessing;
+
+import java.io.IOException;
+import java.io.Serializable;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/** Prepares reusable lexical statistics for a named collection of text items. */
+public class LexicalIndexPrepare extends Operation<LexicalIndexPrepare.Input, LexicalIndexPrepare.PreparedState> {
+
+    public record Input(String collectionName, List<String> items) {}
+    public record PreparedState(String name, int itemCount, String kind) {}
+
+    public static final String KIND = "lexical";
+    public static final ComputationalStateStore.Metadata METADATA =
+            new ComputationalStateStore.Metadata("lexical-index-v1", null, null);
+
+    /** Item identity is its zero-based position in the original collection. */
+    public record Document(int itemIndex, String text, Map<String, Integer> termFrequencies, int length) implements Serializable {}
+    public record Index(List<Document> documents, Map<String, Integer> documentFrequencies,
+                        double averageLength) implements Serializable {}
+
+    public LexicalIndexPrepare(Core core) {
+        super(core);
+    }
+
+    @Override
+    protected PreparedState execute(Input input, Consumer<PreparedState> output) {
+        if (input == null || input.items() == null) {
+            throw new IllegalArgumentException("A named collection of text items is required.");
+        }
+
+        // Compute BM25 corpus statistics for the collection.
+        List<String> items = new ArrayList<>(input.items());
+        var documents = new ArrayList<Document>(items.size());
+        var documentFrequencies = new HashMap<String, Integer>();
+        double totalLength = 0.0;
+
+        for (int i = 0; i < items.size(); i++) {
+            String text = items.get(i);
+            if (text == null) {
+                throw new IllegalArgumentException("Null text at item " + i);
+            }
+            var frequencies = TextProcessing.termFrequencies(text);
+            int length = frequencies.values().stream().mapToInt(Integer::intValue).sum();
+            documents.add(new Document(i, text, frequencies, length));
+            totalLength += length;
+            for (String term : frequencies.keySet()) {
+                documentFrequencies.merge(term, 1, Integer::sum);
+            }
+        }
+
+        double averageLength = documents.isEmpty() ? 0.0 : totalLength / documents.size();
+        var index = new Index(documents, documentFrequencies, averageLength);
+        try {
+            new ComputationalStateStore().save(KIND, input.collectionName(), METADATA, index);
+        } catch (IOException failure) {
+            throw new UncheckedIOException("Cannot retain lexical index " + input.collectionName(), failure);
+        }
+        return new PreparedState(input.collectionName(), documents.size(), KIND);
+    }
+}

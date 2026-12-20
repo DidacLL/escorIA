@@ -31,5 +31,6 @@ CREATE TABLE IF NOT EXISTS routines (
     output_type TEXT,
     resumable INTEGER NOT NULL,
     imports TEXT NOT NULL DEFAULT '[]',
+    shared_operations TEXT NOT NULL DEFAULT '[]',
     body TEXT NOT NULL
 );

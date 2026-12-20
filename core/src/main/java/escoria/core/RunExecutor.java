@@ -35,18 +35,18 @@ class RunExecutor {
 
     /** Constructs a fresh instance of {@code type} via its {@code (Core)} constructor and runs it. */
     <I, O> Run run(Class<? extends Operation<I, O>> type, I input) {
-        return run(constructOperation(type), input);
+        return start(new Run(constructOperation(type), input, currentCaller()), true);
     }
 
     /** Starts a new Run on an existing Operation instance, attributing any enclosing Run as caller. */
     <I, O> Run run(Operation<I, O> operation, I input) {
-        return start(new Run(operation, input, currentCaller()));
+        return start(new Run(operation, input, currentCaller()), false);
     }
 
     /** Untyped entry point used by {@link CoreEndpoints} after decoding JSON input to the concrete class. */
     Run runRaw(Class<? extends Operation<?, ?>> type, Object input, String callerId) {
         String caller = callerId == null || callerId.isBlank() ? null : callerId;
-        return start(new Run(constructOperation(type), input, caller));
+        return start(new Run(constructOperation(type), input, caller), true);
     }
 
     private String currentCaller() {
@@ -91,11 +91,23 @@ class RunExecutor {
         }
     }
 
-    private Run start(Run run) {
+    private Run start(Run run, boolean closeOnFinish) {
         UUID id = run.getId();
 
         run.thread = new Thread(
-            () -> ScopedValue.where(CURRENT_RUN, id).run(run::execute),
+            () -> ScopedValue.where(CURRENT_RUN, id).run(() -> {
+                try {
+                    run.execute();
+                } finally {
+                    if (closeOnFinish && run.getOperation() instanceof AutoCloseable closeable) {
+                        try {
+                            closeable.close();
+                        } catch (Exception ignored) {
+                            // Best-effort cleanup of ephemeral Operation resources.
+                        }
+                    }
+                }
+            }),
             "run-" + id
         );
 
@@ -151,7 +163,7 @@ class RunExecutor {
         start(new Run(
             saved.id(), saved.callerId(), operation, input,
             saved.startedAt(), outputs, checkpoint
-        ));
+        ), true);
     }
 
     /** Returns all Runs retained in memory for the current session. */
