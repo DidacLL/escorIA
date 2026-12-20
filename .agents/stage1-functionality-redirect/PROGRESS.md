@@ -94,6 +94,10 @@ Added standalone DescriptiveStats with the specified input and result records. E
 
 Added standalone BaselineDeviation with the specified input and result records. Reads NumericBaselineFit state using exact metadata compatibility and does not modify observations. Computes signed population z-score and modified z-score (normal-consistency factor 0.6744897501960817 applied to raw MAD). Interprets outsideIqr as strictly outside Tukey inner fences (1.5 IQR), not merely outside the middle half of observations. Zero spread at the corresponding center returns zero; zero spread away from the center rejects the computation because the specified primitive-double result has no explicit undefined representation. Nonfinite observations and unrepresentable scores are rejected. This convention limits deviation checks for constant or zero-MAD baselines and requires independent review. Missing/incompatible artifacts fail. No new dependencies or tests; source inspection only.
 
+## Completed slice — Phase 1 LinearTrend
+
+Added standalone LinearTrend with the specified paired-list input and slope, intercept and R-squared output. Ordinary least squares with intercept uses centered online covariance and variance accumulation, with power-of-two scaling to reduce overflow. Requires at least two finite pairs and nonconstant x; constant y returns slope zero and R-squared one (perfect constant fit convention, rather than undefined R-squared). Rejects nonfinite results. Floating-point rounding, extreme dynamic ranges and near-degenerate inputs remain numerical limitations. No retained state, dependencies or new tests. Source inspection only; independent compilation and numerical verification pending.
+
 ## Exact next pending slice
 
-Phase 1 — LinearTrend.
+Phase 1 — DocumentTextExtract.
