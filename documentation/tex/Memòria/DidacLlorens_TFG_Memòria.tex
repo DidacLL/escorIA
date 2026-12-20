@@ -93,7 +93,7 @@ L'experimentació també ha requerit desenvolupar i contrastar els mecanismes d'
 A data de 20 de desembre de 2026 s'ha integrat la primera part de la realització, amb el Core resident i el Dashboard independent. La memòria presenta els resultats obtinguts en l'estudi de tècniques computacionals i en els prototips d'enginyeria. Encara resta avaluar l'assistent a partir de la integració de la funcionalitat de la segona part, actualment en desenvolupament.
 
 \section*{Declaració d’ús d’IA}
-En el desenvolupament i la preparació d'aquesta memòria s'han utilitzat eines d'intel·ligència artificial per investigar, proposar, redactar, implementar i revisar material. L'estudiant defineix els objectius i les decisions del projecte i és responsable de revisar el contingut i les fonts de la versió final. El capítol 6 exposa contribucions i limitacions observades, sense atribuir als instruments una autoria o una validació autònomes.
+En el desenvolupament i la preparació d'aquesta memòria s'han utilitzat eines d'intel·ligència artificial per investigar, proposar, redactar, implementar i revisar material.
 
 \chapter{Introducció}
 
@@ -133,11 +133,11 @@ AAAAT (\emph{Agent-Agnostic Auto Application Tracker}) \cite{aaaat2026} conserva
 
 \begin{pxDiagram}[caption={Separació de dades i contribució computacional a partir del domini},label=fig:mem-antecedent-data,framed=false]
 \begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,rounded corners=2pt,align=center,font=\small,text width=32mm,inner sep=4pt}]
-\node (data) at (-4,1.8) {Dades originals\\locals};
+\node (data) at (-4.8,1.8) {Dades originals\\locals};
 \node (domain) at (0,1.8) {Coneixement\\del domini};
-\node (minimal) at (4,1.8) {Material pertinent\\minimitzat};
+\node (minimal) at (4.8,1.8) {Material pertinent\\minimitzat};
 \node (action) at (0,-.4) {Integració local\\del resultat};
-\node (compute) at (4,-.4) {Computació\\seleccionada};
+\node (compute) at (4.8,-.4) {Computació\\seleccionada};
 \end{scope}
 \draw[->,>=Stealth] (data)--(domain);
 \draw[->,>=Stealth] (domain)--(minimal);
@@ -303,12 +303,12 @@ En dues execucions de preparació de cent passatges es van distingir la iniciali
 
 \begin{pxDiagram}[caption={Fronteres de les mesures de preparació i consum de representacions},label=fig:mem-cost-preparacio,framed=false]
 \begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,rounded corners=2pt,align=center,font=\small,text width=34mm,inner sep=5pt}]
-\node (load) at (-4,2) {Inicialització\\2,54 / 2,41 s};
+\node (load) at (-4.8,2) {Inicialització\\2,54 / 2,41 s};
 \node (prepare) at (0,2) {100 passatges\\646 / 561 ms};
-\node (store) at (4,2) {Vectors\\preparats};
-\node (query) at (-4,-.4) {Consulta\\Codificació no mesurada aquí};
+\node (store) at (4.8,2) {Vectors\\preparats};
+\node (query) at (-4.8,-.4) {Consulta\\Codificació no mesurada aquí};
 \node (scan) at (0,-.4) {Escaneig numèric\\0,55 ms};
-\node (use) at (4,-.4) {Resultat\\i ús posterior};
+\node (use) at (4.8,-.4) {Resultat\\i ús posterior};
 \end{scope}
 \draw[->,>=Stealth] (load)--(prepare);
 \draw[->,>=Stealth] (prepare)--(store);
@@ -325,7 +325,7 @@ En el primer experiment, una consulta sobre escacs va obtenir una similitud apro
 
 \begin{pxDiagram}[caption={Solapament entre les puntuacions dels passatges pertinents i dels distractors en la prova multilingüe},label=fig:mem-solapament,framed=false]
 \begin{scope}[x=42cm,y=.8cm,font=\small]
-\draw[->] (.64,-.6)--(.855,-.6) node[below]{Cosinus};
+\draw[->] (.64,-.6)--(.855,-.6) node[right,font=\scriptsize]{Cosinus};
 \foreach \x/\lab in {.65/{0,65},.70/{0,70},.75/{0,75},.79/{0,79},.83/{0,83}}{
  \draw[gray!45] (\x,-.55)--(\x,2.4);
  \node[below] at (\x,-.6){\lab};
@@ -336,7 +336,7 @@ En el primer experiment, una consulta sobre escacs va obtenir una similitud apro
 \draw[secondaryColor] (.659,-.15)--(.659,.15) (.793,-.15)--(.793,.15);
 \foreach \x/\lab in {.792/EN,.825/ES,.833/CA}{
  \fill[primaryColor] (\x,1) circle (2pt);
- \node[above,font=\scriptsize] at (\x,1.12){\lab};
+ \node[above,font=\scriptsize] at (\x,{1.14+0.65*(\x>.83)}){\lab};
 }
 \draw[dashed,primaryColor] (.79,-.4)--(.79,2.15);
 \node[anchor=west,font=\scriptsize] at (.79,2.15){Llindar assajat};
@@ -466,23 +466,23 @@ L'\gls{operacio} representa la funcionalitat accessible a l'aplicació, amb un c
 La \gls{rutina} és una Operation que al seu torn pot compondre altres Operations mitjançant les abstraccions disponibles al llenguatge Java: variables, referències, condicions, iteracions, mètodes, classes i biblioteques. El comportament que es genera amb aquesta composició forma part del propi programari. La figura~\ref{fig:mem-model} mostra les relacions entre la implementació de les Operations, la composició, els contractes de substitució i l'execució. Les fletxes contínues entre les classes de funcionalitat representen herència i les discontínues indiquen la possibilitat d'implementar un contracte o utilitzar el Core per invocar altres Operations.
 
 \begin{pxDiagram}[caption={Model de composició i responsabilitat d'execució},label=fig:mem-model,framed=false]
-\begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,rounded corners=2pt,align=center,font=\small,text width=30mm,inner sep=4pt}]
-\node (op) at (-1.5,2.4) {\texttt{Operation}\\contracte funcional};
-\node (fam) at (-5,2.4) {\texttt{Family}\\contracte comú};
-\node (impl) at (-5,.7) {Implementació\\especialitzada};
-\node (rt) at (-1.5,.7) {\texttt{Routine}\\composició};
-\node (res) at (-1.5,-1) {\texttt{ResumableRoutine}};
-\node (core) at (3.3,2.4) {\texttt{Core}\\invocació};
-\node (run) at (3.3,.7) {\texttt{Run}\\estat de la crida};
+\begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,rounded corners=2pt,align=center,font=\small,text width=38mm,inner sep=4pt}]
+\node (op) at (0,2.8) {\texttt{Operation}\\contracte funcional};
+\node (fam) at (-5.2,2.8) {\texttt{Family}\\contracte comú};
+\node (impl) at (-5.2,0.4) {Implementació\\especialitzada};
+\node (rt) at (0,0.4) {\texttt{Routine}\\composició};
+\node (res) at (0,-2.0) {\texttt{ResumableRoutine}};
+\node (core) at (5.2,2.8) {\texttt{Core}\\invocació};
+\node (run) at (5.2,0.4) {\texttt{Run}\\estat de la crida};
 \end{scope}
 \draw[->,>=Stealth] (impl)--(op);
 \draw[->,>=Stealth] (rt)--(op);
 \draw[->,>=Stealth] (res)--(rt);
 \draw[dashed,->,>=Stealth] (impl)--(fam);
-\draw[dashed,->,>=Stealth] (rt.west) -| (fam.south east);
+\draw[dashed,->,>=Stealth] (rt.west) -- ++(-.55,0) |- (fam.east);
 \draw[->,>=Stealth] (core)--(run);
 \draw[->,>=Stealth] (run)--(op);
-\draw[dashed,->,>=Stealth] (rt.east) -- ++(.4,0) |- (core.west);
+\draw[dashed,->,>=Stealth] (rt.east) -- ++(.55,0) |- (core.west);
 \end{pxDiagram}
 
 Un contracte de \gls{familia} permet oferir implementacions alternatives d'una mateixa contribució. La substituïbilitat exigeix compartir el significat de l'entrada i de la sortida: dos càlculs que reben cadenes i retornen una coincidència poden resoldre problemes diferents si una cadena designa literalment el text i l'altra una expressió regular. El problema de la substitució, quan intervenen computacions estadístiques, incorpora també les propietats de la qualitat, el cost i la cobertura investigades al capítol~\ref{cap:investigacio}. La família ofereix un punt de comparació entre tècniques i permet escollir la més pertinent segons l'activitat, els recursos i les preferències. Una composició implementada com a Routine pot oferir el mateix contracte que una implementació que empra un model directament: l'equivalència s'estableix per la contribució funcional, no per la tècnica d'implementació.
@@ -503,12 +503,12 @@ El Core resident i el Dashboard són aplicacions independents. És el Core qui m
 
 \begin{pxDiagram}[caption={Fronteres entre funcionalitat, representació de l'execució i informació preparada},label=fig:mem-frontiers,framed=false]
 \begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,rounded corners=2pt,align=center,font=\small,text width=31mm,inner sep=4pt}]
-\node (dash) at (-4,2.5) {Dashboard};
+\node (dash) at (-4.8,2.5) {Dashboard};
 \node (server) at (0,2.5) {CoreServer\\TCP / JSON};
-\node (run) at (4,2.5) {Run\\valors en memòria};
-\node (db) at (4,.5) {SQLite\\historial};
+\node (run) at (4.8,2.5) {Run\\valors en memòria};
+\node (db) at (4.8,.5) {SQLite\\historial};
 \node (routine) at (0,.5) {Routine i\\Operations};
-\node (res) at (-4,.5) {Biblioteques\\i recursos locals};
+\node (res) at (-4.8,.5) {Biblioteques\\i recursos locals};
 \node (data) at (0,-1.5) {Informació\\del propietari};
 \end{scope}
 \draw[<->,>=Stealth] (dash)--(server);
@@ -560,13 +560,13 @@ La investigació del capítol~\ref{cap:investigacio} va establir que l'obtenció
 Una conseqüència immediata d'aquest canvi és que l'execució d'una Routine deixa de dependre de l'enregistrament a la base de dades. La revisió anterior retornava un UUID en la crida interna, de manera que calia recuperar el valor de la base de dades, convertir-lo des de JSON i reconstruir-lo amb informació de tipus. En una Routine, però, la dada ja existeix dins el mateix procés. Atès que l'enregistrament és asíncron, aquest recorregut també introduïa una dependència temporal entre la disponibilitat de l'output en memòria i la disponibilitat de la seva representació històrica. La figura~\ref{fig:mem-composicio-viva} representa les relacions que s'han desenvolupat per resoldre el problema.
 
 \begin{pxDiagram}[caption={Accés als resultats en una composició viva i en la recuperació d'informació històrica},label=fig:mem-composicio-viva,framed=false]
-\begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,rounded corners=2pt,align=center,font=\small,text width=34mm,inner sep=4pt}]
-\node (routine) at (-4,1.8) {Routine};
+\begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,rounded corners=2pt,align=center,font=\small,text width=30mm,inner sep=4pt}]
+\node (routine) at (-4.8,1.8) {Routine};
 \node (run) at (0,1.8) {Run};
-\node (value) at (4,1.8) {Resultat Java};
-\node (uuid) at (-4,-.2) {Identificador UUID};
+\node (value) at (4.8,1.8) {Resultat Java};
+\node (uuid) at (-4.8,-.2) {Identificador UUID};
 \node (db) at (0,-.2) {Enregistrament\\SQLite};
-\node (hist) at (4,-.2) {Resultat\\reconstituït};
+\node (hist) at (4.8,-.2) {Resultat\\reconstituït};
 \end{scope}
 \draw[->,>=Stealth] (routine)--node[above,font=\scriptsize]{crida}(run);
 \draw[->,>=Stealth] (run)--node[above,font=\scriptsize]{await}(value);
@@ -593,12 +593,12 @@ La continuació d'una Routine després d'una interrupció planteja un problema d
 
 \begin{pxDiagram}[caption={Autoria i generació del codi executable amb continuació explícita},label=fig:mem-routine-source,framed=false]
 \begin{scope}[every node/.style={draw=primaryColor!65,fill=primaryColor!5,rounded corners=2pt,align=center,font=\small,text width=34mm,inner sep=4pt}]
-\node (src) at (-4,2) {Font editable\\RoutineSource};
+\node (src) at (-4.8,2) {Font editable\\RoutineSource};
 \node (gen) at (0,2) {Anàlisi i generació\\RoutineCompiler};
-\node (clazz) at (4,2) {Classe Java\\compilada};
-\node (checkpoint) at (-4,0) {Checkpoint\\posició i valors};
+\node (clazz) at (4.8,2) {Classe Java\\compilada};
+\node (checkpoint) at (-4.8,0) {Checkpoint\\posició i valors};
 \node (entry) at (0,0) {Entrada generada\\cas del switch};
-\node (run) at (4,0) {Continuació\\del Run};
+\node (run) at (4.8,0) {Continuació\\del Run};
 \end{scope}
 \draw[->,>=Stealth] (src)--(gen);
 \draw[->,>=Stealth] (gen)--(clazz);
@@ -665,16 +665,16 @@ La combinació entre treball assistit i observació directa és especialment rel
 
 \section{Autoria, continuïtat i implicacions de l'experiència}
 
-La desviació s'ha observat també en l'elaboració del text acadèmic. En la reescriptura assistida de la motivació del TFG, una sessió va suavitzar la meva crítica a la indústria de la intel·ligència artificial i hi va introduir matisacions defensives favorables als proveïdors que no responien a la meva posició. La intervenció tenia una conseqüència intel·lectual especialment greu, ja que modificava la concepció del propi objecte de recerca substituint-la per un marc més favorable a la indústria que proveeix l'assistent. Aquest és un altre exemple del risc de delegar la governança d'una feina a un sistema controlat per un tercer. He pogut identificar i corregir la modificació del text, però a partir de l'efecte observat no puc establir quines intencions internes hi ha en el model o en el proveïdor.
+La desviació s'ha observat també en l'elaboració del text acadèmic. En la reescriptura assistida de la motivació del TFG, una sessió va suavitzar la meva crítica a la indústria de la intel·ligència artificial i hi va introduir matisacions defensives favorables als proveïdors que no responien a la meva posició. La intervenció tenia una conseqüència intel·lectual especialment greu, ja que modificava la concepció del propi objecte de recerca substituint-la per un marc més favorable a la indústria que proveeix l'assistent. Aquest és un altre exemple del risc de delegar la governança d'una feina a un sistema controlat per un tercer. He pogut identificar i corregir la modificació del text.
 
 Al llarg del treball he pogut distribuir la recerca i la implementació entre sessions d'IA, amb la feina de seleccionar, interpretar i integrar-ne les aportacions. La responsabilitat de l'enginyer adquireix especial importància quan les decisions poden modificar el sentit del producte o l'objecte d'una investigació. El coneixement conservat al repositori orienta les contribucions, però també cal preservar-ne la relació amb la finalitat per la qual s'ha obtingut. L'annex~\ref{ann:metodologia} documenta els episodis i els artefactes primaris.
 
-L'experiència correspon a un projecte individual amb variacions en serveis, eines, tasques, recursos i mètode de treball. Els casos estudiats permeten identificar com es produeixen els problemes i les seves conseqüències d'enginyeria. Caldria un altre disseny experimental per comparar quantitativament la productivitat o atribuir els resultats a característiques internes dels proveïdors.
+L'experiència correspon a un projecte individual amb variacions en serveis, eines, tasques, recursos i mètode de treball. Els casos estudiats permeten identificar com es produeixen els problemes i les seves conseqüències d'enginyeria. Caldria un altre disseny experimental per comparar quantitativament la productivitat.
 
 \chapter{Avaluació experimental d’escorIA}
 
 \section{Estat i objectiu}
-L'avaluació de l'aplicació integrada resta pendent. Les investigacions del capítol 3 caracteritzen computacions en casos i condicions concrets i les comprovacions del capítol 5 examinen mecanismes i recorreguts de programari. Ambdues aporten coneixement per a aquesta avaluació, que es podrà efectuar un cop s'integri la funcionalitat de la segona part, actualment en desenvolupament.
+El 20 de desembre s'ha observat a Windows l'execució d'escorIA a la revisió \texttt{d787c12}, amb el Core i el Dashboard com a processos independents. L'annex d'execució de l'informe PAC3 documenta amb captures el recorregut des de la descoberta i invocació d'una Operation fins a la consulta del Run, l'autoria i compilació d'una Routine Java i la recuperació de l'historial després de reiniciar el Core. Les investigacions del capítol 3 caracteritzen computacions en casos i condicions concrets i les comprovacions del capítol 5 examinen mecanismes i recorreguts de programari. Ambdues aporten coneixement per a aquesta avaluació, que es podrà efectuar un cop s'integri la funcionalitat de la segona part, actualment en desenvolupament.
 
 L'avaluació pendent ha de relacionar les funcionalitats efectivament disponibles amb situacions d'ús que permetin observar-ne les entrades, les sortides i els efectes. Interessa comparar, quan hi hagi alternatives pertinents, què resol el programari ordinari, què aporta una computació especialitzada i com canvien el resultat i els recursos quan es prepara o es reutilitza informació. Les comparacions han d'explicitar el maquinari, les versions, les dades, la configuració, la preparació i el criteri de correcció. Una resposta formalment vàlida, una execució sense errors i una resposta útil són resultats diferents.
 

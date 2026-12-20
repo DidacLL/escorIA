@@ -28,7 +28,7 @@ Els PDF de [GitHub Pages](https://didacll.github.io/escorIA/documentation/) pode
 ## PAC3 — conjunt de treball a 20 de desembre de 2026
 
 - [Memòria acumulativa](Mem%C3%B2ria/DidacLlorens_TFG_Mem%C3%B2ria.tex).
-- [Informe PAC3](PAC3/DidacLlorens_TFG_PAC3.tex).
+- [Informe PAC3](PAC3/DidacLlorens_TFG_PAC3.tex), amb l’annex [Observació de l’aplicació en execució](PAC3/ObservacioAplicacio.tex) i [l’evidència original](PAC3/evidencia-execucio/).
 
 La memòria conté els annexos A--E, amb numeració pròpia i referències internes. Els enllaços següents també permeten compilar els informes per separat:
 - Annex A. [Investigació computacional](research/InformeInvestigacioComputacional.tex).

@@ -1,6 +1,5 @@
 \input{../TFGPreamble.tex}
-\LoadPreamble[DIA,PM,diagrams-config={unit=1cm,float=H}]{PAC3}[Informe de seguiment]
-\renewcommand{\pxDEFnoplagi}[1]{El present informe correspon al TFG de Dídac Llorens Bravo. S'han utilitzat eines d'intel·ligència artificial en el desenvolupament i la redacció, tal com es documenta a la memòria del treball.}
+\LoadPreamble[ANX,DIA,PM,diagrams-config={unit=1cm,float=H}]{PAC3}[Informe de seguiment]
 \pxTABsetup{preset=p3c-data,paragraphcoltype=p,align=l,width={\dimexpr\linewidth-4\tabcolsep\relax},float=H}
 \begin{document}
 \setcounter{section}{-1}
@@ -11,7 +10,7 @@
 
 Dídac Llorens Bravo. Grau d'Enginyeria Informàtica, Universitat Oberta de Catalunya. Data de tall: 20 de desembre de 2026.
 
-L'informe cobreix el treball realitzat des de la PAC2 i pren com a referència els objectius i el calendari del pla de treball lliurat a la PAC1. La pràctica del desenvolupament ha posat de manifest la necessitat de revisar part de la planificació inicial. Amb aquesta PAC s'entrega la memòria acumulativa del TFG, en la qual s'exposen els fonaments de la investigació i les decisions d'enginyeria amb les corresponents evidències. La memòria inclou cinc annexos que documenten les investigacions, la realització i l'evolució del projecte amb més profunditat.
+L'informe cobreix el treball realitzat des de la PAC2 i pren com a referència els objectius i el calendari del pla de treball lliurat a la PAC1. La pràctica del desenvolupament ha posat de manifest la necessitat de revisar part de la planificació inicial. Amb aquesta PAC s'entrega la memòria acumulativa del TFG, en la qual s'exposen els fonaments de la investigació i les decisions d'enginyeria amb les corresponents evidències. La memòria inclou cinc annexos que documenten les investigacions, la realització i l'evolució del projecte amb més profunditat. A aquest informe s'adjunta l'observació de l'aplicació en execució del 20 de desembre.
 
 \section{Descripció de l'avanç del projecte}
 
@@ -19,7 +18,7 @@ El treball parteix de la convicció que la capacitat d'una aplicació \brb{AI-na
 
 En el període posterior a la PAC2 hem aprofundit substancialment en les possibilitats computacionals dels models locals i altres tècniques, en les relacions entre els components del programari que les han d'aprofitar i en les propietats del medi on es realitzarà i s'executarà l'aplicació. S'han obtingut resultats d'investigació que haurien estat difícils de preveure en elaborar el pla inicial, i les dificultats de la seva materialització han obligat a replantejar la forma de treballar amb les eines d'IA durant el desenvolupament. L'aplicació experimental escorIA comença a prendre forma a partir d'aquest coneixement.
 
-En la primera part de l'etapa 1 s'han implementat i integrat el Core resident, el protocol de comunicació local i el Dashboard com a procés independent. Ja és possible descobrir la funcionalitat que el programa exposa, invocar-la, compondre-la en Routines escrites en Java i consultar les execucions i els seus resultats. La segona part, en curs, consisteix en el desenvolupament de les funcionalitats que han d'aprofitar aquesta base i permetre estudiar la utilitat de la composició en activitats reals de l'usuari. La fita prevista per a la PAC3, disposar del sistema integrat i haver contrastat les alternatives de resolució, no s'ha assolit íntegrament. El treball de la primera part consta com a integrat a la \href{https://github.com/DidacLL/escorIA/pull/117}{PR 117}, amb les contribucions de les \href{https://github.com/DidacLL/escorIA/pull/118}{PR 118} i \href{https://github.com/DidacLL/escorIA/pull/119}{PR 119}. La incorporació de la \href{https://github.com/DidacLL/escorIA/pull/120}{PR 120} és l'últim avenç de la segona part a la data de tall.
+En la primera part de l'etapa 1 s'han implementat i integrat el Core resident, el protocol de comunicació local i el Dashboard com a procés independent. Ja és possible descobrir la funcionalitat que el programa exposa, invocar-la, compondre-la en Routines escrites en Java i consultar les execucions i els seus resultats. La segona part, en curs, consisteix en el desenvolupament de les funcionalitats que han d'aprofitar aquesta base i permetre estudiar la utilitat de la composició en activitats reals de l'usuari. La fita prevista per a la PAC3, disposar del sistema integrat i haver contrastat les alternatives de resolució, no s'ha assolit íntegrament. El treball de la primera part consta com a integrat a la \href{https://github.com/DidacLL/escorIA/pull/117}{PR 117}, amb les contribucions de les \href{https://github.com/DidacLL/escorIA/pull/118}{PR 118} i \href{https://github.com/DidacLL/escorIA/pull/119}{PR 119}. La incorporació de la \href{https://github.com/DidacLL/escorIA/pull/120}{PR 120} és l'últim avenç de la segona part a la data de tall. El 20 de desembre s'ha executat l'aplicació a Windows a partir de la revisió \texttt{d787c12}. En l'annex~\ref{ann:pac3-e2e} es recullen l'execució d'una Operation, la inspecció del resultat, l'autoria i compilació d'una Routine i la recuperació de l'historial després de reiniciar el Core.
 
 \subsection{Grau de compliment dels objectius i resultats previstos en el pla de treball}
 
@@ -243,6 +242,7 @@ El resultat del període de seguiment és el coneixement acumulat amb les invest
  {{Annex C. Arquitectura de programari d'escorIA},{Especificació de la base implementada amb vistes de desplegament, classes, contractes, seqüències d'execució, autoria i recuperació, i esquema de dades sobre el codi actual.}}
  {{Annex D. Desenvolupament assistit per intel·ligència artificial},{Contribucions i casos de l'experiència d'enginyeria assistida, dificultats observades, evolució de les formes de col·laboració i evidències.}}
  {{Annex E. Evolució de la concepció, disseny i abast},{Registre dels canvis de direcció, els treballs realitzats durant els cicles de correcció i les seves motivacions i conseqüències.}}
+ {{Annex de la PAC3. Observació de l'aplicació en execució},{Recorreguts observats a Windows el 20 de desembre, amb les vuit captures de l'aplicació, les condicions d'execució i els resultats.}}
  {{Codi i recursos a d787c12},{Instantània de l'etapa 1 a 20 de desembre, amb la base integrada i la segona part en desenvolupament.}}
 
 \subsection{Localització del codi i de l'evidència}
@@ -257,5 +257,7 @@ En el feedback de la PAC2 el tutor va indicar que l'absència de la memòria acu
 En la comunicació posterior del 8 de desembre vam aclarir la naturalesa de la prova de concepte i la relació entre els lliuraments. El tutor va confirmar que la memòria és el document central del TFG i s'ha de lliurar de manera incremental a cada PAC. Els annexos complementaris i el repositori Git permeten consultar l'evidència del desenvolupament. Així, a la PAC3 es presenta la memòria actualitzada amb les investigacions, el treball d'enginyeria, l'arquitectura i l'evolució de les decisions. Aquest informe fa el seguiment de l'avanç respecte del pla de treball.
 
 En l'avaluació de la PAC4 es podran reprendre les qüestions que el tutor havia plantejat des de la PAC1, en particular la possibilitat d'explicar el valor de la proposta a partir de proves de concepte de diferents complexitats. El grau de desenvolupament efectiu de la funcionalitat i l'evidència corresponent determinaran l'abast de l'avaluació final.
+
+\pxAddAnnex[name=Annex,label=ann:pac3-e2e]{Observació de l'aplicació en execució}{\input{ObservacioAplicacio-contingut.tex}}
 
 \end{document}

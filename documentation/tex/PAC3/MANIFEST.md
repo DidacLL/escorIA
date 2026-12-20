@@ -5,7 +5,9 @@ Aquest manifest identifica la versió de treball de la PAC3. Els PDF de revision
 | Document | Font |
 |---|---|
 | Memòria acumulativa amb annexos A–E | [DidacLlorens_TFG_Memòria.tex](../Mem%C3%B2ria/DidacLlorens_TFG_Mem%C3%B2ria.tex) |
-| Informe de seguiment PAC3 | [DidacLlorens_TFG_PAC3.tex](DidacLlorens_TFG_PAC3.tex) |
+| Informe de seguiment PAC3 amb annex d’execució | [DidacLlorens_TFG_PAC3.tex](DidacLlorens_TFG_PAC3.tex) |
+| Observació de l’aplicació en execució (versió autònoma de l’annex de PAC3) | [ObservacioAplicacio.tex](ObservacioAplicacio.tex) |
+| Registre original i captures | [Registre](evidencia-execucio/escoria-e2e-academic-handoff.md), [captures](evidencia-execucio/screenshots/) |
 | Instantània del producte | [d787c1235e7bbb9be7c3b35f49526a57b062bef7.zip](https://github.com/DidacLL/escorIA/archive/d787c1235e7bbb9be7c3b35f49526a57b062bef7.zip) |
 
 La memòria incorpora els cinc annexos, identificats al seu índex i referenciats al cos del text. Es mantenen també les versions autònomes per facilitar la consulta. Totes dues presentacions comparteixen els fitxers de contingut, sense duplicar-ne la redacció.
@@ -22,4 +24,4 @@ Els PDF corresponents s'obtenen mitjançant l'artefacte documentation-pdf del fl
 
 L'evidència històrica s'identifica en els informes amb revisions i artefactes primaris. Les proves exploratòries inicials amb condicions no prou controlades s'exclouen de l'evidència quantitativa. Es manté pendent la valoració integrada de l'aplicació.
 
-La declaració de la portada PAC3 i la de la memòria expliciten l'ús d'eines d'IA. Cal verificar-ne l'aplicabilitat amb les instruccions acadèmiques abans del lliurament. Els documents requereixen la revisió de l'autor.
+L'annex de la PAC3 documenta les observacions del 20 de desembre en l'execució local de la revisió d787c12, amb les captures originals i les condicions del recorregut.

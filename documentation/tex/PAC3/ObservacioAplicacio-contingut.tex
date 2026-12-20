@@ -1,0 +1,114 @@
+% Document parcial de la PAC3, compartit amb la versió autònoma.
+\section{Entorn i condicions de l'execució}
+
+El 20 de desembre de 2026 s'ha fet una comprovació del programari d'escorIA en execució sobre Windows 10 Pro de 64 bits, amb Temurin Java 25.0.5.1 i JavaFX 25.0.5.1. La revisió del programari és \href{https://github.com/DidacLL/escorIA/tree/d787c1235e7bbb9be7c3b35f49526a57b062bef7}{\texttt{d787c12}} de la branca \texttt{plan/stage1}. Abans i després de l'execució es va comprovar l'estat de Git, sense modificacions locals al codi font.
+
+La compilació del projecte Maven s'ha realitzat fora de línia amb \texttt{install -DskipTests}. S'han iniciat el Core i el Dashboard com a processos Java independents, amb les classes de desenvolupament compilades i les dependències disponibles localment. Per observar l'execució s'ha establert una arrel de dades nova, \texttt{app-data}, independent de les dades habituals de l'aplicació. S'ha emprat el Dashboard de forma interactiva amb Computer Use. La prova correspon a l'execució del programari en desenvolupament i no a la seva instal·lació mitjançant MSI.
+
+El recorregut permet observar com s'utilitza l'arquitectura a partir de diverses activitats. Es descobreix i s'invoca una Operation, es consulta la informació que conserva el Core, s'escriu i compila una nova Routine i, després de reiniciar el Core, s'executa la classe generada i es recupera l'historial. Les captures provenen de la mateixa sessió, amb les dades sintètiques introduïdes en el transcurs de la comprovació.
+
+\section{Connexió i descoberta de la funcionalitat}
+
+Amb el Core ja en execució, la pantalla Home del Dashboard n'indica la disponibilitat. La connexió local permet obtenir les dades necessàries per presentar l'estat de l'aplicació des del procés independent de la interfície.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.94\linewidth,height=.68\textheight,keepaspectratio]{evidencia-execucio/screenshots/01-home.png}
+\caption{Home del Dashboard connectat al Core.}
+\label{fig:e2e-home}
+\end{figure}
+
+\clearpage
+A Playground s'obtenen les Operations i Routines descobertes, els seus noms, descripcions, tipus i famílies. En seleccionar \emph{Edit-Distance Similarity}, el tipus d'entrada determina els dos camps de text que presenta la interfície. Els controls es construeixen a partir de la descripció de l'entrada, i la mateixa interfície serveix per accedir a les diverses funcionalitats que exposa el Core.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.94\linewidth,height=.68\textheight,keepaspectratio]{evidencia-execucio/screenshots/02-playground.png}
+\caption{Descoberta de les funcionalitats i edició de l'entrada de la similitud per distància d'edició.}
+\label{fig:e2e-playground}
+\end{figure}
+
+\clearpage
+\section{Execució d'una Operation i inspecció del resultat}
+
+S'han introduït els textos \texttt{kitten} i \texttt{sitting} i s'ha invocat l'Operation mitjançant el botó Run. El resultat ha estat \texttt{0.5714285714285714}, coherent amb tres edicions sobre la longitud màxima de set caràcters, és a dir, $1-3/7=4/7$. La interfície presenta el resultat retornat pel Core i la informació temporal de l'execució.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.94\linewidth,height=.68\textheight,keepaspectratio]{evidencia-execucio/screenshots/03-similarity-run.png}
+\caption{Execució de l'Operation amb les dues cadenes i obtenció de la seva similitud.}
+\label{fig:e2e-similarity}
+\end{figure}
+
+\clearpage
+A Activity es pot consultar el Run \texttt{55737021-4239-473c-9543-c8ac85958351}, amb l'origen de la crida, les marques temporals, l'entrada i la sortida. El temps de 18,0007 ms és el que ha enregistrat l'aplicació en aquesta execució particular. La dada identifica l'execució observada, sense constituir una mesura experimental de rendiment.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.94\linewidth,height=.68\textheight,keepaspectratio]{evidencia-execucio/screenshots/04-activity-run.png}
+\caption{Inspecció de la mateixa execució a Activity.}
+\label{fig:e2e-activity}
+\end{figure}
+
+\clearpage
+\section{Autoria i compilació d'una Routine}
+
+Des de Configuration s'ha creat \texttt{escoria.custom.AcademicUppercase}, amb entrada i sortida del tipus \texttt{java.lang.String}. El cos Java introduït és el següent:
+
+\begin{quote}
+\texttt{return input.toUpperCase(java.util.Locale.ROOT);}
+\end{quote}
+
+Aquest exemple exerceix el mecanisme d'autoria amb una transformació de resultat conegut. En desar la font apareix la Routine a la llista de Configuration. Els controls permeten editar la classe, els tipus, les importacions i el cos de la font.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.94\linewidth,height=.68\textheight,keepaspectratio]{evidencia-execucio/screenshots/05-routine-editor.png}
+\caption{Creació i edició de la Routine AcademicUppercase al Dashboard.}
+\label{fig:e2e-editor}
+\end{figure}
+
+\clearpage
+L'acció Compile ha produït el missatge \emph{Compiled. Available at the next Core start.} La referència de crida mostra la signatura d'execució amb els tipus de la Routine. El Core de la sessió actual conserva les classes carregades i descobreix la nova classe quan es torna a iniciar.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.94\linewidth,height=.68\textheight,keepaspectratio]{evidencia-execucio/screenshots/06-routine-compiled.png}
+\caption{Resultat de la compilació i referència de la Routine.}
+\label{fig:e2e-compiled}
+\end{figure}
+
+\clearpage
+\section{Descoberta i execució de la nova Routine després de l'arrencada}
+
+Des de Home s'ha aturat el Core mitjançant Stop Core i el Dashboard n'ha mostrat l'estat Stopped. En intentar Start Core, el Dashboard ha indicat que no trobava el llançador a l'arrel de desenvolupament aïllada. S'ha iniciat el Core externament amb la mateixa arrel de dades, tal com s'havia fet al principi de la comprovació. El Dashboard ha recuperat la connexió. L'absència del llançador en aquest entorn correspon a les condicions d'execució descrites a l'inici de l'informe.
+
+A Playground s'ha descobert la nova classe i s'ha executat amb l'entrada \texttt{escorIA}. El resultat ha estat \texttt{ESCORIA}. L'execució té l'identificador \texttt{152eda89-88f1-4895-8e84-1d98cb372793}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.94\linewidth,height=.68\textheight,keepaspectratio]{evidencia-execucio/screenshots/07-authored-routine-result.png}
+\caption{Execució de la Routine escrita i compilada des de Configuration.}
+\label{fig:e2e-routine-result}
+\end{figure}
+
+\clearpage
+\section{Historial de les execucions}
+
+Després de l'arrencada es poden consultar els dos Runs a la vista All Runs d'Activity, inclosa l'execució de similitud anterior a l'aturada. Se'n conserven la identitat, les entrades i els resultats. El comptador de sessió de Home, en canvi, ha començat de nou amb l'arrencada del Core. Es pot observar d'aquesta manera la diferència entre l'activitat de la sessió i la informació persistent.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.94\linewidth,height=.68\textheight,keepaspectratio]{evidencia-execucio/screenshots/08-all-runs.png}
+\caption{Historial amb les execucions de les dues sessions del Core.}
+\label{fig:e2e-history}
+\end{figure}
+
+\clearpage
+\section{Resultats de la comprovació}
+
+S'ha pogut seguir una execució des de l'entrada que s'introdueix al Dashboard fins a la seva realització en el Core i la posterior consulta de les dades que aquest conserva. S'ha exercitat també el cicle d'autoria d'una Routine, des de la seva font Java fins a la descoberta i execució de la classe que en resulta. La mateixa funcionalitat d'inspecció permet accedir als resultats de la classe integrada al programari i als de la classe que s'acaba de crear des del Dashboard.
+
+La comprovació abasta una Operation de comparació textual, una Routine elemental i un reinici ordinari del Core. Els assajos de composició entre Operations, la continuació d'execucions interrompudes, la concurrència, els recorreguts amb errors, les notificacions, les comparacions de tècniques i els recursos de computació especialitzats corresponen a altres comprovacions. Amb la funcionalitat de la segona part en desenvolupament, les observacions d'aquest document aporten evidència concreta sobre l'ús del programari integrat a la data de tall.
+
+El registre original de l'observació, \texttt{escoria-e2e-academic-handoff.md}, i les vuit captures PNG es conserven al directori \texttt{evidencia-execucio} d'aquesta PAC. La revisió exacta del codi i les condicions d'execució permeten identificar el resultat observat.

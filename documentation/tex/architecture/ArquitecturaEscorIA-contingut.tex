@@ -15,21 +15,21 @@ El sistema està desenvolupat en Java 25. El projecte Maven es divideix en \text
 \tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=4pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
 
 \begin{scope}[every node/.style={uml}]
-\node[text width=37mm] (dash) at (-4,3.8) {\textbf{Procés Dashboard}\\JavaFX\\\texttt{Dashboard}};
-\node[text width=37mm] (core) at (4,3.8) {\textbf{Procés Core resident}\\Java 25\\\texttt{Core}};
-\node[text width=37mm] (client) at (-4,1.8) {\texttt{CoreClient}\\\texttt{LocalProtocol}};
-\node[text width=37mm] (server) at (4,1.8) {\texttt{CoreServer}\\\texttt{CoreEndpoints}};
-\node[text width=35mm] (logs) at (-4,-.5) {\texttt{logs/}\\registre Java};
-\node[text width=35mm] (root) at (0,-.5) {\texttt{ApplicationPaths}\\arrel d'instal·lació};
-\node[text width=35mm] (db) at (4,-.5) {\texttt{escoria.db}\\SQLite};
-\node[text width=35mm] (info) at (4,-2.5) {Informació i\\configuració};
-\node[text width=35mm] (class) at (0,-2.5) {\texttt{classes/}\\Routines compilades};
+\node[text width=37mm] (dash) at (-4.8,4.2) {\textbf{Procés Dashboard}\\JavaFX\\\texttt{Dashboard}};
+\node[text width=37mm] (core) at (4.8,4.2) {\textbf{Procés Core resident}\\Java 25\\\texttt{Core}};
+\node[text width=37mm] (client) at (-4.8,1.8) {\texttt{CoreClient}\\\texttt{LocalProtocol}};
+\node[text width=37mm] (server) at (4.8,1.8) {\texttt{CoreServer}\\\texttt{CoreEndpoints}};
+\node[text width=35mm] (logs) at (-4.8,-0.9) {\texttt{logs/}\\registre Java};
+\node[text width=35mm] (root) at (0,-0.9) {\texttt{ApplicationPaths}\\arrel d'instal·lació};
+\node[text width=35mm] (db) at (4.8,-0.9) {\texttt{escoria.db}\\SQLite};
+\node[text width=35mm] (info) at (4.8,-3.2) {Informació i\\configuració};
+\node[text width=35mm] (class) at (0,-3.2) {\texttt{classes/}\\Routines compilades};
 \end{scope}
 \draw[->] (dash)--(client);
 \draw[<->,thick] (client)--node[above,font=\scriptsize]{TCP loopback:8765} (server);
 \draw[->] (server)--(core);
-\draw[->] (core.east) -- ++(.6,0)|-(db.east);
-\draw[->] (core.east) -- ++(1.0,0)|-(info.east);
+\draw[->] (core.east) -- ++(.55,0)|-(db.east);
+\draw[->] (core.north east) -- ++(1.1,0)|-(info.east);
 \draw[->] (dash.west) -- ++(-.65,0)|-(logs.west);
 \draw[dashed,->] (root)--(logs);
 \draw[dashed,->] (root)--(db);
@@ -61,18 +61,18 @@ La classe abstracta \texttt{Operation<I,O>} defineix el contracte comú de la fu
 
 \begin{pxDiagram}[caption={Jerarquia de funcionalitat, família i composició (classes i interfície reals)},label=fig:arch-operations,framed=false]
 \tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=4pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
-\node[uml,text width=49mm] (op) at (0,3.5) {{\scriptsize\itshape abstracta}\\\textbf{\texttt{Operation<I,O>}}\\\rule{\linewidth}{.35pt}\\{\scriptsize {\ttfamily\# core: Core}}\\\rule{\linewidth}{.35pt}\\{\scriptsize \# execute(I, Consumer<O>): O\\+ getTitle(): String\\+ getDescription(): String}};
-\node[uml,text width=30mm] (family) at (5,3.5) {{\scriptsize\itshape interfície}\\\textbf{\texttt{Family<I,O>}}};
-\node[uml,text width=39mm] (routine) at (0,0.5) {{\scriptsize\itshape abstracta}\\\textbf{\texttt{Routine<I,O>}}\\\rule{\linewidth}{.35pt}\\{\scriptsize \# Routine(Core)}};
-\node[uml,text width=30mm] (atomic) at (-5,0.5) {\textbf{\texttt{Operation concreta}}\\\rule{\linewidth}{.35pt}\\{\scriptsize implementa execute(...)}};
-\node[uml,text width=48mm] (resume) at (0,-2.5) {{\scriptsize\itshape abstracta}\\\textbf{\texttt{ResumableRoutine<I,O>}}\\\rule{\linewidth}{.35pt}\\{\scriptsize \# execute(I, Consumer<O>,\\int, Object[], BiConsumer): O}};
-\node[uml,text width=30mm] (rimpl) at (5,-0.5) {\textbf{\texttt{Routine concreta}}\\\rule{\linewidth}{.35pt}\\{\scriptsize compon crides}};
+\node[uml,text width=49mm] (op) at (0,3.8) {{\scriptsize\itshape abstracta}\\\textbf{\texttt{Operation<I,O>}}\\\rule{\linewidth}{.35pt}\\{\scriptsize {\ttfamily\# core: Core}}\\\rule{\linewidth}{.35pt}\\{\scriptsize \# execute(I, Consumer<O>): O\\+ getTitle(): String\\+ getDescription(): String}};
+\node[uml,text width=30mm] (family) at (5.5,3.8) {{\scriptsize\itshape interfície}\\\textbf{\texttt{Family<I,O>}}};
+\node[uml,text width=39mm] (routine) at (0,0.1) {{\scriptsize\itshape abstracta}\\\textbf{\texttt{Routine<I,O>}}\\\rule{\linewidth}{.35pt}\\{\scriptsize \# Routine(Core)}};
+\node[uml,text width=30mm] (atomic) at (-5.4,0.1) {\textbf{\texttt{Operation concreta}}\\\rule{\linewidth}{.35pt}\\{\scriptsize implementa execute(...)}};
+\node[uml,text width=48mm] (resume) at (0,-3.2) {{\scriptsize\itshape abstracta}\\\textbf{\texttt{ResumableRoutine<I,O>}}\\\rule{\linewidth}{.35pt}\\{\scriptsize \# execute(I, Consumer<O>,\\int, Object[], BiConsumer): O}};
+\node[uml,text width=30mm] (rimpl) at (5.5,0.1) {\textbf{\texttt{Routine concreta}}\\\rule{\linewidth}{.35pt}\\{\scriptsize compon crides}};
 \draw[generalization] (routine)--(op);
 \draw[generalization] (atomic.north) |- (op.west);
 \draw[generalization] (resume)--(routine);
 \draw[generalization] (rimpl.west) -- (routine.east);
 \draw[dashed,-{Triangle[open]},draw=primaryColor!80] (rimpl.north)--(family.south);
-\draw[dashed,-{Triangle[open]},draw=primaryColor!80] (atomic.east) -- ++(.55,0) |- (family.west);
+\draw[dashed,-{Triangle[open]},draw=primaryColor!80] (atomic.west) -- ++(-.55,0) |- (0,6.1) -| (family.north);
 
 \end{pxDiagram}
 
@@ -84,21 +84,21 @@ La classe \texttt{Core} conté els registres de classes i crea les instàncies a
 
 \begin{pxDiagram}[caption={Diagrama de classes de coordinació del Core (relacions estructurals)},label=fig:arch-core,framed=false]
 \tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=4pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
-\node[uml,text width=43mm] (core) at (0,4.1) {\textbf{\texttt{Core}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - operations: Map\\- families: Map}\\\rule{\linewidth}{.35pt}\\{\scriptsize + start(); + stop()\\+ run(...): Run\\+ getOperations(); getFamilies()}};
-\node[uml,text width=39mm] (exec) at (-4.7,1.4) {\textbf{\texttt{RunExecutor}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - core: Core\\- runs: Map<UUID,Run>}\\\rule{\linewidth}{.35pt}\\{\scriptsize run(...): Run\\runRaw(...): Run\\resume(RunDTO)}};
-\node[uml,text width=41mm] (compiler) at (0,1.1) {\textbf{\texttt{RoutineCompiler}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - core: Core\\- classes: Path}\\\rule{\linewidth}{.35pt}\\{\scriptsize + generate(RoutineSource)\\+ compile(RoutineSource)}};
-\node[uml,text width=37mm] (db) at (4.7,1.4) {\textbf{\texttt{Database}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - path: Path\\- writer: ExecutorService}\\\rule{\linewidth}{.35pt}\\{\scriptsize + open(); + close()\\recordRun(Run)\\finishRun(Run)}};
-\node[uml,text width=39mm] (run) at (-4.7,-2.3) {\textbf{\texttt{Run}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - id: UUID\\- callerId: String\\- operation: Operation<?,?>}\\\rule{\linewidth}{.35pt}\\{\scriptsize + await(): O\\+ getOutput(): O\\execute()}};
-\node[uml,text width=37mm] (op) at (0,-2.3) {{\scriptsize\itshape abstracta}\\\textbf{\texttt{Operation<I,O>}}\\\rule{\linewidth}{.35pt}\\{\scriptsize \# core: Core}\\\rule{\linewidth}{.35pt}\\{\scriptsize \# execute(I,Consumer<O>): O}};
-\node[uml,text width=37mm] (server) at (4.7,-2.3) {\textbf{\texttt{CoreServer}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - endpoints: CoreEndpoints\\- socket: ServerSocket}\\\rule{\linewidth}{.35pt}\\{\scriptsize + bind(); + start(); + stop()}};
+\node[uml,text width=43mm] (core) at (0,5.3) {\textbf{\texttt{Core}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - operations: Map\\- families: Map}\\\rule{\linewidth}{.35pt}\\{\scriptsize + start(); + stop()\\+ run(...): Run\\+ getOperations(); getFamilies()}};
+\node[uml,text width=39mm] (exec) at (-5.3,1.2) {\textbf{\texttt{RunExecutor}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - core: Core\\- runs: Map<UUID,Run>}\\\rule{\linewidth}{.35pt}\\{\scriptsize run(...): Run\\runRaw(...): Run\\resume(RunDTO)}};
+\node[uml,text width=41mm] (compiler) at (0,1.2) {\textbf{\texttt{RoutineCompiler}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - core: Core\\- classes: Path}\\\rule{\linewidth}{.35pt}\\{\scriptsize + generate(RoutineSource)\\+ compile(RoutineSource)}};
+\node[uml,text width=37mm] (db) at (5.3,1.2) {\textbf{\texttt{Database}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - path: Path\\- writer: ExecutorService}\\\rule{\linewidth}{.35pt}\\{\scriptsize + open(); + close()\\recordRun(Run)\\finishRun(Run)}};
+\node[uml,text width=39mm] (run) at (-5.3,-2.8) {\textbf{\texttt{Run}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - id: UUID\\- callerId: String\\- operation: Operation<?,?>}\\\rule{\linewidth}{.35pt}\\{\scriptsize + await(): O\\+ getOutput(): O\\execute()}};
+\node[uml,text width=37mm] (op) at (0,-2.8) {{\scriptsize\itshape abstracta}\\\textbf{\texttt{Operation<I,O>}}\\\rule{\linewidth}{.35pt}\\{\scriptsize \# core: Core}\\\rule{\linewidth}{.35pt}\\{\scriptsize \# execute(I,\\Consumer<O>): O}};
+\node[uml,text width=37mm] (server) at (5.3,-2.8) {\textbf{\texttt{CoreServer}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - endpoints: CoreEndpoints\\- socket: ServerSocket}\\\rule{\linewidth}{.35pt}\\{\scriptsize + bind(); + start(); + stop()}};
 \draw[association] (core)--node[above left,font=\scriptsize]{1} (exec);
 \draw[association] (core)--node[right,font=\scriptsize]{1} (compiler);
 \draw[association] (core)--node[above right,font=\scriptsize]{1} (db);
 \draw[association] (exec)--node[left,font=\scriptsize]{0..*} (run);
 \draw[association] (run)--node[above,font=\scriptsize]{1} (op);
-\draw[dependency] (run.south) -- ++(0,-.5) -| (db.east);
-\draw[association] (core.east)--++(4.5,0)|-(server.east);
-\draw[dependency] (op.west) -- ++(-.4,0) |- (core.west);
+\draw[dependency] (run.south) -- ++(0,-.55) -| (2.7,-.5) |- (db.west);
+\draw[association] (core.east)--(8.0,5.3)|-(server.east);
+\draw[dependency] (op.west) -- (-2.75,-2.8) |- (core.west);
 
 \end{pxDiagram}
 
@@ -126,11 +126,11 @@ L'estat de cada Run es pot determinar a partir dels seus instants d'inici i fina
 
 \begin{pxDiagram}[caption={Estat observable de l'execució, derivat dels camps reals de Run},label=fig:arch-state,framed=false]
 \begin{scope}[every node/.style={draw=primaryColor!70,fill=primaryColor!5,rounded corners=3pt,align=center,text width=34mm,inner sep=5pt,font=\small}]
-\node (new) at (-4,2) {Publicat\\inici i final absents};
+\node (new) at (-4.8,2) {Publicat\\inici i final absents};
 \node (running) at (0,2) {En execució\\inici present};
-\node (resumed) at (0,-.2) {Recuperat\\inici anterior};
-\node (done) at (4,3.0) {Finalitzat\\sense incidència};
-\node (failed) at (4,.5) {Finalitzat\\amb incidència};
+\node (resumed) at (0,-0.6) {Recuperat\\inici anterior};
+\node (done) at (4.8,3.3) {Finalitzat\\sense incidència};
+\node (failed) at (4.8,0.2) {Finalitzat\\amb incidència};
 \end{scope}
 \draw[->,>=Stealth] (new)--node[above,font=\scriptsize]{inici del fil}(running);
 \draw[->,>=Stealth] (resumed)--node[right,font=\scriptsize]{represa}(running);
@@ -144,27 +144,27 @@ La finalització del Run i el seu enregistrament històric es produeixen en fils
 Amb les dues sobrecàrregues del mètode públic \texttt{Core.run} és possible invocar una Operation especificant-ne la classe, de manera que es construeix una instància per a la crida, o bé proporcionant una instància ja construïda. En el primer cas el RunExecutor tanca la instància \texttt{AutoCloseable} quan finalitza el fil. En el segon és responsabilitat de qui ha construït l'objecte determinar quan cal tancar-lo o alliberar-ne els recursos. Aquesta distinció possibilita aprofitar els recursos que pot conservar una instància entre crides successives d'una composició. No obstant això, en la revisió examinada, RunExecutor no garanteix de forma general l'exclusió mútua de les crides a una mateixa instància. Els objectes que conservin recursos amb estat mutable han de tenir aquesta propietat en compte.
 
 \begin{pxDiagram}[caption={Invocació interna d'una funcionalitat composta i relació entre Runs},label=fig:arch-compose,framed=false]
-\tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=4pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
-\node[uml,text width=27mm,font=\scriptsize] (p0) at (-6,0) {Routine\\en Run A};
-\node[uml,text width=27mm,font=\scriptsize] (p1) at (-3,0) {Core};
-\node[uml,text width=27mm,font=\scriptsize] (p2) at (0,0) {RunExecutor};
-\node[uml,text width=27mm,font=\scriptsize] (p3) at (3,0) {Run B};
-\node[uml,text width=27mm,font=\scriptsize] (p4) at (6,0) {Operation B};
-\draw[densely dashed,secondaryColor!70] (p0.south)--(-6,-10.65);
-\draw[densely dashed,secondaryColor!70] (p1.south)--(-3,-10.65);
-\draw[densely dashed,secondaryColor!70] (p2.south)--(0,-10.65);
-\draw[densely dashed,secondaryColor!70] (p3.south)--(3,-10.65);
-\draw[densely dashed,secondaryColor!70] (p4.south)--(6,-10.65);
-\draw[ ->,>=Stealth] (-6,-1)--node[above,font=\scriptsize,align=center]{run(instance, I)} (-3,-1);
-\draw[ ->,>=Stealth] (-3,-2)--node[above,font=\scriptsize,align=center]{run(instance, I)} (0,-2);
-\draw[ ->,>=Stealth] (0,-3)--node[above,font=\scriptsize,align=center]{crea / publica Run B} (3,-3);
-\draw[dashed,->,>=Stealth] (0,-4)--node[above,font=\scriptsize,align=center]{Run B} (-3,-4);
-\draw[dashed,->,>=Stealth] (-3,-5)--node[above,font=\scriptsize,align=center]{Run B} (-6,-5);
-\draw[ ->,>=Stealth] (3,-6)--node[above,font=\scriptsize,align=center]{execute(I, Consumer)} (6,-6);
-\draw[ ->,>=Stealth] (6,-7)--node[above,font=\scriptsize,align=center]{publish(O)} (3,-7);
-\draw[dashed,->,>=Stealth] (6,-8)--node[above,font=\scriptsize,align=center]{return O / error} (3,-8);
-\draw[ ->,>=Stealth] (-6,-9)--node[above,font=\scriptsize,align=center]{await()} (3,-9);
-\draw[dashed,->,>=Stealth] (3,-10)--node[above,font=\scriptsize,align=center]{resultat / incidència} (-6,-10);
+\tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=2pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
+\node[uml,text width=24mm,font=\scriptsize] (p0) at (-6,0) {Routine\\en Run A};
+\node[uml,text width=24mm,font=\scriptsize] (p1) at (-3,0) {Core};
+\node[uml,text width=24mm,font=\scriptsize] (p2) at (0,0) {RunExecutor};
+\node[uml,text width=24mm,font=\scriptsize] (p3) at (3,0) {Run B};
+\node[uml,text width=24mm,font=\scriptsize] (p4) at (6,0) {Operation B};
+\draw[densely dashed,secondaryColor!70] (p0.south)--(-6,-12.547);
+\draw[densely dashed,secondaryColor!70] (p1.south)--(-3,-12.547);
+\draw[densely dashed,secondaryColor!70] (p2.south)--(0,-12.547);
+\draw[densely dashed,secondaryColor!70] (p3.south)--(3,-12.547);
+\draw[densely dashed,secondaryColor!70] (p4.south)--(6,-12.547);
+\draw[ ->,>=Stealth] (-6,-1.45)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{run(instance, I)} (-3,-1.45);
+\draw[ ->,>=Stealth] (-3,-2.6)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{run(instance, I)} (0,-2.6);
+\draw[ ->,>=Stealth] (0,-3.75)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{crea / publica\\Run B} (3,-3.75);
+\draw[dashed,->,>=Stealth] (0,-4.9)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{Run B} (-3,-4.9);
+\draw[dashed,->,>=Stealth] (-3,-6.05)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{Run B} (-6,-6.05);
+\draw[ ->,>=Stealth] (3,-7.2)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{execute(I,\\Consumer)} (6,-7.2);
+\draw[ ->,>=Stealth] (6,-8.35)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{publish(O)} (3,-8.35);
+\draw[dashed,->,>=Stealth] (6,-9.5)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{return O / error} (3,-9.5);
+\draw[ ->,>=Stealth] (-6,-10.65)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{await()} (3,-10.65);
+\draw[dashed,->,>=Stealth] (3,-11.8)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{resultat / incidència} (-6,-11.8);
 \end{pxDiagram}
 
 Al diagrama es representa la seqüència lògica de la crida, amb la particularitat que un cop s'ha iniciat el fil de B, aquest i el d'A poden avançar concurrentment. Poder consultar la finalització i el resultat directament sobre el Run mitjançant \texttt{await()} permet compondre funcionalitat sense haver de fer operacions de lectura i escriptura a SQLite per intercanviar els resultats. Si la funcionalitat necessita preparar informació per aprofitar-la en computacions posteriors, la gestiona ella mateixa. En el codi de la segona part s'ha incorporat \texttt{ComputationalStateStore} per conservar binaris mitjançant la publicació per substitució atòmica i amb una memòria cau de lectura que es comprova a partir de la mida i la data de modificació del fitxer. Perquè una preparació tingui èxit cal haver completat aquesta publicació. La revisió \href{https://github.com/DidacLL/escorIA/commit/2948069}{2948069} documenta la distinció entre la persistència funcional i l'escriptura asíncrona de l'historial.
@@ -177,13 +177,13 @@ El protocol local utilitza un transport TCP limitat a l'adreça de loopback, al 
 
 \begin{pxDiagram}[caption={Classes de comunicació i adaptació de la frontera de procés},label=fig:arch-protocol,framed=false]
 \tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=4pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
-\node[uml,text width=44mm] (client) at (-4,3) {\textbf{\texttt{CoreClient}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - socket: Socket\\- mapper: ObjectMapper}\\\rule{\linewidth}{.35pt}\\{\scriptsize + connect(); disconnect()\\+ run(...): UUID\\+ getRun(UUID): RunDTO}};
-\node[uml,text width=32mm] (wire) at (0,3) {{\scriptsize\itshape classe utilitària}\\\textbf{\texttt{LocalProtocol}}\\\rule{\linewidth}{.35pt}\\{\scriptsize + read(...): T\\+ write(...)}};
-\node[uml,text width=41mm] (server) at (4,3) {\textbf{\texttt{CoreServer}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - socket: ServerSocket\\- clients: Map<Socket,Thread>}\\\rule{\linewidth}{.35pt}\\{\scriptsize + bind(); start(); stop()\\- handleConnection(Socket)}};
-\node[uml,text width=38mm] (req) at (-4,0.1) {{\scriptsize\itshape record}\\\textbf{\texttt{Request}}\\\rule{\linewidth}{.35pt}\\{\scriptsize method: String\\arguments: JsonNode}};
+\node[uml,text width=44mm] (client) at (-5.2,3.9) {\textbf{\texttt{CoreClient}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - socket: Socket\\- mapper: ObjectMapper}\\\rule{\linewidth}{.35pt}\\{\scriptsize + connect(); disconnect()\\+ run(...): UUID\\+ getRun(UUID): RunDTO}};
+\node[uml,text width=32mm] (wire) at (0,3.9) {{\scriptsize\itshape classe utilitària}\\\textbf{\texttt{LocalProtocol}}\\\rule{\linewidth}{.35pt}\\{\scriptsize + read(...): T\\+ write(...)}};
+\node[uml,text width=41mm] (server) at (5.2,3.9) {\textbf{\texttt{CoreServer}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - socket: ServerSocket\\- clients: Map<Socket,Thread>}\\\rule{\linewidth}{.35pt}\\{\scriptsize + bind(); start(); stop()\\- handleConnection(Socket)}};
+\node[uml,text width=38mm] (req) at (-5.2,0.1) {{\scriptsize\itshape record}\\\textbf{\texttt{Request}}\\\rule{\linewidth}{.35pt}\\{\scriptsize method: String\\arguments: JsonNode}};
 \node[uml,text width=38mm] (resp) at (0,0.1) {{\scriptsize\itshape record}\\\textbf{\texttt{Response}}\\\rule{\linewidth}{.35pt}\\{\scriptsize result: JsonNode\\error: String}};
-\node[uml,text width=42mm] (end) at (4,0.1) {\textbf{\texttt{CoreEndpoints}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - core: Core\\- mapper: ObjectMapper}\\\rule{\linewidth}{.35pt}\\{\scriptsize + handle(Request): Response\\- run(RunRequest): UUID}};
-\node[uml,text width=34mm] (core) at (4,-2.4) {\textbf{\texttt{Core}}\\\rule{\linewidth}{.35pt}\\{\scriptsize + getOperations()\\+ getDatabase()}};
+\node[uml,text width=42mm] (end) at (5.2,0.1) {\textbf{\texttt{CoreEndpoints}}\\\rule{\linewidth}{.35pt}\\{\scriptsize - core: Core\\- mapper: ObjectMapper}\\\rule{\linewidth}{.35pt}\\{\scriptsize + handle(Request): Response\\- run(RunRequest): UUID}};
+\node[uml,text width=34mm] (core) at (5.2,-3.2) {\textbf{\texttt{Core}}\\\rule{\linewidth}{.35pt}\\{\scriptsize + getOperations()\\+ getDatabase()}};
 \draw[dependency] (client)--(wire);
 \draw[dependency] (server)--(wire);
 \draw[association] (server)--node[right,font=\scriptsize]{1} (end);
@@ -191,7 +191,7 @@ El protocol local utilitza un transport TCP limitat a l'adreça de loopback, al 
 \draw[dependency] (client)--(req);
 \draw[dependency] (client.south east)--(resp.north west);
 \draw[dependency] (end.west)--(resp.east);
-\draw[dependency] (end.south west) -- ++(-.5,-.5) -| (req.south);
+\draw[dependency] (end.south west) -- ++(-.4,-.55) -| (req.south);
 
 \end{pxDiagram}
 
@@ -201,14 +201,14 @@ Mitjançant els missatges del protocol, i especialment la informació dels tipus
 
 \begin{pxDiagram}[caption={Contractes de descoberta i descripció recursiva de tipus},label=fig:arch-types,framed=false]
 \tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=4pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
-\node[uml,text width=47mm] (operation) at (-3.9,3.3) {{\scriptsize\itshape record}\\\textbf{\texttt{OperationDTO}}\\\rule{\linewidth}{.35pt}\\{\scriptsize className, title, description\\inputType, outputType: TypeDTO\\families: List<String>}};
-\node[uml,text width=43mm] (family) at (4.3,3.3) {{\scriptsize\itshape record}\\\textbf{\texttt{FamilyDTO}}\\\rule{\linewidth}{.35pt}\\{\scriptsize className: String\\inputType: String\\outputType: String}};
-\node[uml,text width=47mm] (type) at (-1.7,0.2) {{\scriptsize\itshape record}\\\textbf{\texttt{TypeDTO}}\\\rule{\linewidth}{.35pt}\\{\scriptsize name, description: String\\elementType: TypeDTO\\fields: List<FieldDTO>\\enumValues: List<String>}};
-\node[uml,text width=40mm] (field) at (4.3,0.2) {{\scriptsize\itshape record}\\\textbf{\texttt{FieldDTO}}\\\rule{\linewidth}{.35pt}\\{\scriptsize name, description: String\\type: TypeDTO}};
-\draw[association] (operation)--node[above,font=\scriptsize]{2 tipus} (type);
+\node[uml,text width=47mm] (operation) at (-4.1,3.6) {{\scriptsize\itshape record}\\\textbf{\texttt{OperationDTO}}\\\rule{\linewidth}{.35pt}\\{\scriptsize className, title, description\\inputType, outputType: TypeDTO\\families: List<String>}};
+\node[uml,text width=43mm] (family) at (4.3,3.6) {{\scriptsize\itshape record}\\\textbf{\texttt{FamilyDTO}}\\\rule{\linewidth}{.35pt}\\{\scriptsize className: String\\inputType: String\\outputType: String}};
+\node[uml,text width=47mm] (type) at (-4.1,-0.1) {{\scriptsize\itshape record}\\\textbf{\texttt{TypeDTO}}\\\rule{\linewidth}{.35pt}\\{\scriptsize name, description: String\\elementType: TypeDTO\\fields: List<FieldDTO>\\enumValues: List<String>}};
+\node[uml,text width=40mm] (field) at (4.3,-0.1) {{\scriptsize\itshape record}\\\textbf{\texttt{FieldDTO}}\\\rule{\linewidth}{.35pt}\\{\scriptsize name, description: String\\type: TypeDTO}};
+\draw[association] (operation)--node[right,font=\scriptsize,fill=white,inner sep=1pt]{2 tipus} (type);
 \draw[association] (type)--node[above,font=\scriptsize]{0..* camps} (field);
 \draw[association] (field.south) -- ++(0,-.6) -| (type.south);
-\draw[association] (type.west) -- ++(-.7,0) -- ++(0,-1.7) -| (type.south west) node[pos=.3,left,font=\scriptsize]{element};
+\draw[association] (type.west) -- ++(-.7,0) |- node[pos=.75,left,font=\scriptsize]{element} (type.south west);
 \draw[dashed,->] (operation)--node[above,font=\scriptsize]{noms} (family);
 
 \end{pxDiagram}
@@ -226,29 +226,29 @@ Mitjançant els missatges del protocol, i especialment la informació dels tipus
 \subsection{Seqüència d'una execució iniciada des del Dashboard}
 
 \begin{pxDiagram}[caption={Enviament d'una petició Run des del Playground al Core},label=fig:arch-run-request,framed=false]
-\tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=4pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
-\node[uml,text width=21mm,font=\scriptsize] (p0) at (-6,0) {Playground\\View};
-\node[uml,text width=21mm,font=\scriptsize] (p1) at (-3.6,0) {CoreRequest};
-\node[uml,text width=21mm,font=\scriptsize] (p2) at (-1.2,0) {CoreClient};
-\node[uml,text width=21mm,font=\scriptsize] (p3) at (1.2,0) {CoreServer};
-\node[uml,text width=21mm,font=\scriptsize] (p4) at (3.6,0) {CoreEndpoints};
-\node[uml,text width=21mm,font=\scriptsize] (p5) at (6,0) {RunExecutor};
-\draw[densely dashed,secondaryColor!70] (p0.south)--(-6,-10.65);
-\draw[densely dashed,secondaryColor!70] (p1.south)--(-3.6,-10.65);
-\draw[densely dashed,secondaryColor!70] (p2.south)--(-1.2,-10.65);
-\draw[densely dashed,secondaryColor!70] (p3.south)--(1.2,-10.65);
-\draw[densely dashed,secondaryColor!70] (p4.south)--(3.6,-10.65);
-\draw[densely dashed,secondaryColor!70] (p5.south)--(6,-10.65);
-\draw[ ->,>=Stealth] (-6,-1)--node[above,font=\scriptsize,align=center]{create(task)} (-3.6,-1);
-\draw[ ->,>=Stealth] (-3.6,-2)--node[above,font=\scriptsize,align=center]{run(class, value, caller)} (-1.2,-2);
-\draw[ ->,>=Stealth] (-1.2,-3)--node[above,font=\scriptsize,align=center]{Request: run} (1.2,-3);
-\draw[ ->,>=Stealth] (1.2,-4)--node[above,font=\scriptsize,align=center]{handle(Request)} (3.6,-4);
-\draw[ ->,>=Stealth] (3.6,-5)--node[above,font=\scriptsize,align=center]{runRaw(type, I, caller)} (6,-5);
-\draw[dashed,->,>=Stealth] (6,-6)--node[above,font=\scriptsize,align=center]{Run} (3.6,-6);
-\draw[dashed,->,>=Stealth] (3.6,-7)--node[above,font=\scriptsize,align=center]{Response(UUID)} (1.2,-7);
-\draw[dashed,->,>=Stealth] (1.2,-8)--node[above,font=\scriptsize,align=center]{Response} (-1.2,-8);
-\draw[dashed,->,>=Stealth] (-1.2,-9)--node[above,font=\scriptsize,align=center]{UUID} (-3.6,-9);
-\draw[dashed,->,>=Stealth] (-3.6,-10)--node[above,font=\scriptsize,align=center]{Task: resultat} (-6,-10);
+\tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=2pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
+\node[uml,text width=18mm,font=\scriptsize] (p0) at (-6,0) {Playground\\View};
+\node[uml,text width=18mm,font=\scriptsize] (p1) at (-3.6,0) {CoreRequest};
+\node[uml,text width=18mm,font=\scriptsize] (p2) at (-1.2,0) {CoreClient};
+\node[uml,text width=18mm,font=\scriptsize] (p3) at (1.2,0) {CoreServer};
+\node[uml,text width=18mm,font=\scriptsize] (p4) at (3.6,0) {CoreEndpoints};
+\node[uml,text width=18mm,font=\scriptsize] (p5) at (6,0) {RunExecutor};
+\draw[densely dashed,secondaryColor!70] (p0.south)--(-6,-12.547);
+\draw[densely dashed,secondaryColor!70] (p1.south)--(-3.6,-12.547);
+\draw[densely dashed,secondaryColor!70] (p2.south)--(-1.2,-12.547);
+\draw[densely dashed,secondaryColor!70] (p3.south)--(1.2,-12.547);
+\draw[densely dashed,secondaryColor!70] (p4.south)--(3.6,-12.547);
+\draw[densely dashed,secondaryColor!70] (p5.south)--(6,-12.547);
+\draw[ ->,>=Stealth] (-6,-1.45)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{create(task)} (-3.6,-1.45);
+\draw[ ->,>=Stealth] (-3.6,-2.6)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{run(class, value,\\caller)} (-1.2,-2.6);
+\draw[ ->,>=Stealth] (-1.2,-3.75)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{Request: run} (1.2,-3.75);
+\draw[ ->,>=Stealth] (1.2,-4.9)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{handle(Request)} (3.6,-4.9);
+\draw[ ->,>=Stealth] (3.6,-6.05)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{runRaw(type, I,\\caller)} (6,-6.05);
+\draw[dashed,->,>=Stealth] (6,-7.2)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{Run} (3.6,-7.2);
+\draw[dashed,->,>=Stealth] (3.6,-8.35)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{Response(UUID)} (1.2,-8.35);
+\draw[dashed,->,>=Stealth] (1.2,-9.5)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{Response} (-1.2,-9.5);
+\draw[dashed,->,>=Stealth] (-1.2,-10.65)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{UUID} (-3.6,-10.65);
+\draw[dashed,->,>=Stealth] (-3.6,-11.8)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{Task: resultat} (-6,-11.8);
 \end{pxDiagram}
 
 El valor que s'envia s'obté mitjançant \texttt{OperationInput.getValue()}. La mateixa petició d'enviament s'executa en una tasca de fons JavaFX a través de \texttt{CoreRequest}. En rebre l'identificador del Run, la interfície ja en pot consultar l'estat i els resultats mitjançant peticions posteriors. El Core realitza la computació en un altre fil, de manera que pot continuar encara que es tanqui la connexió per la qual s'ha sol·licitat l'execució.
@@ -271,27 +271,27 @@ El valor que s'envia s'obté mitjançant \texttt{OperationInput.getValue()}. La 
 La relació explícita de claus foranes és la dels resultats intermedis amb el seu Run. El camp textual \texttt{caller\_id} pot representar l'identificador d'un Run pare o un identificador extern i, per tant, l'esquema no imposa una estructura d'arbre mitjançant una clau forana. \texttt{routines} conserva el codi font editable per nom de classe. És el Core qui manté les relacions entre Runs que s'estan executant i aquestes relacions no depenen d'haver enregistrat els Runs a la base de dades.
 
 \begin{pxDiagram}[caption={Publicació de resultats: informació en memòria i enregistres asíncrons},label=fig:arch-write,framed=false]
-\tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=4pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
-\node[uml,text width=27mm,font=\scriptsize] (p0) at (-6,0) {RunExecutor};
-\node[uml,text width=27mm,font=\scriptsize] (p1) at (-3,0) {Run};
-\node[uml,text width=27mm,font=\scriptsize] (p2) at (0,0) {Operation};
-\node[uml,text width=27mm,font=\scriptsize] (p3) at (3,0) {Database};
-\node[uml,text width=27mm,font=\scriptsize] (p4) at (6,0) {Fil escriptor};
-\draw[densely dashed,secondaryColor!70] (p0.south)--(-6,-10.65);
-\draw[densely dashed,secondaryColor!70] (p1.south)--(-3,-10.65);
-\draw[densely dashed,secondaryColor!70] (p2.south)--(0,-10.65);
-\draw[densely dashed,secondaryColor!70] (p3.south)--(3,-10.65);
-\draw[densely dashed,secondaryColor!70] (p4.south)--(6,-10.65);
-\draw[ ->,>=Stealth] (-6,-1)--node[above,font=\scriptsize,align=center]{inicia fil} (-3,-1);
-\draw[ ->,>=Stealth] (-3,-2)--node[above,font=\scriptsize,align=center]{recordRun(this)} (3,-2);
-\draw[ ->,>=Stealth] (3,-3)--node[above,font=\scriptsize,align=center]{encua INSERT} (6,-3);
-\draw[ ->,>=Stealth] (-3,-4)--node[above,font=\scriptsize,align=center]{execute(input,publish)} (0,-4);
-\draw[ ->,>=Stealth] (0,-5)--node[above,font=\scriptsize,align=center]{Consumer.accept(valor)} (-3,-5);
-\draw[ ->,>=Stealth] (-3,-6)--node[above,font=\scriptsize,align=center]{recordIntermediateOutput(...)} (3,-6);
-\draw[ ->,>=Stealth] (3,-7)--node[above,font=\scriptsize,align=center]{encua serialització+INSERT} (6,-7);
-\draw[dashed,->,>=Stealth] (0,-8)--node[above,font=\scriptsize,align=center]{O o incidència} (-3,-8);
-\draw[ ->,>=Stealth] (-3,-9)--node[above,font=\scriptsize,align=center]{finishRun(this)} (3,-9);
-\draw[ ->,>=Stealth] (3,-10)--node[above,font=\scriptsize,align=center]{encua UPDATE} (6,-10);
+\tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=2pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
+\node[uml,text width=24mm,font=\scriptsize] (p0) at (-6,0) {RunExecutor};
+\node[uml,text width=24mm,font=\scriptsize] (p1) at (-3,0) {Run};
+\node[uml,text width=24mm,font=\scriptsize] (p2) at (0,0) {Operation};
+\node[uml,text width=24mm,font=\scriptsize] (p3) at (3,0) {Database};
+\node[uml,text width=24mm,font=\scriptsize] (p4) at (6,0) {Fil escriptor};
+\draw[densely dashed,secondaryColor!70] (p0.south)--(-6,-12.547);
+\draw[densely dashed,secondaryColor!70] (p1.south)--(-3,-12.547);
+\draw[densely dashed,secondaryColor!70] (p2.south)--(0,-12.547);
+\draw[densely dashed,secondaryColor!70] (p3.south)--(3,-12.547);
+\draw[densely dashed,secondaryColor!70] (p4.south)--(6,-12.547);
+\draw[ ->,>=Stealth] (-6,-1.45)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{inicia fil} (-3,-1.45);
+\draw[ ->,>=Stealth] (-3,-2.6)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{recordRun(this)} (3,-2.6);
+\draw[ ->,>=Stealth] (3,-3.75)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{encua INSERT} (6,-3.75);
+\draw[ ->,>=Stealth] (-3,-4.9)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{execute(input,\\publish)} (0,-4.9);
+\draw[ ->,>=Stealth] (0,-6.05)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{Consumer.accept\\(valor)} (-3,-6.05);
+\draw[ ->,>=Stealth] (-3,-7.2)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{recordIntermediateOutput(...)} (3,-7.2);
+\draw[ ->,>=Stealth] (3,-8.35)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{encua serialització\\+ INSERT} (6,-8.35);
+\draw[dashed,->,>=Stealth] (0,-9.5)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{O o incidència} (-3,-9.5);
+\draw[ ->,>=Stealth] (-3,-10.65)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{finishRun(this)} (3,-10.65);
+\draw[ ->,>=Stealth] (3,-11.8)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{encua UPDATE} (6,-11.8);
 \end{pxDiagram}
 
 Al diagrama s'observa l'ordre en què un Run sol·licita les escriptures. Aquest ordre és important perquè, en publicar un resultat intermedi, cal conservar la correspondència entre el seu ordre dins la llista de valors i el de les sol·licituds d'escriptura. Per aquest motiu es fan les dues operacions dins d'un mateix bloc sincronitzat. L'execució del servei escriptor té lloc de manera asíncrona. El resultat final i la incidència es fan observables quan es publica l'instant de finalització. El fil que espera un resultat pot recuperar-lo del mateix Run, mentre que si és la interfície qui el consulta, el servidor genera la representació JSON en el fil de la petició.
@@ -301,27 +301,27 @@ Al diagrama s'observa l'ordre en què un Run sol·licita les escriptures. Aquest
 Durant l'arrencada es consulten les files amb \texttt{finished\_at IS NULL AND checkpoint IS NOT NULL}. Perquè es pugui reprendre una execució, la classe de l'Operation ha d'haver estat descoberta i ha de ser una ResumableRoutine. El checkpoint és un record intern que conté \texttt{position} i \texttt{values}. El RunExecutor reconstrueix la instància i restaura els valors amb els tipus corresponents, crea el Run amb la identitat i l'estat recuperats i n'inicia el fil d'execució. Per tant, les execucions es poden recuperar a partir dels punts expressament definits a la Routine, dels valors que s'han pogut enregistrar i de les classes disponibles en la següent arrencada. La recuperació no implica poder desfer o restaurar transaccionalment els efectes externs que ja hagi tingut el codi de la Routine.
 
 \begin{pxDiagram}[caption={Arrencada i recuperació d'una Routine amb checkpoint desat},label=fig:arch-recovery,framed=false]
-\tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=4pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
-\node[uml,text width=27mm,font=\scriptsize] (p0) at (-6,0) {Core};
-\node[uml,text width=27mm,font=\scriptsize] (p1) at (-3,0) {Database};
-\node[uml,text width=27mm,font=\scriptsize] (p2) at (0,0) {RunExecutor};
-\node[uml,text width=27mm,font=\scriptsize] (p3) at (3,0) {Run};
-\node[uml,text width=27mm,font=\scriptsize] (p4) at (6,0) {Resumable\\Routine};
-\draw[densely dashed,secondaryColor!70] (p0.south)--(-6,-10.65);
-\draw[densely dashed,secondaryColor!70] (p1.south)--(-3,-10.65);
-\draw[densely dashed,secondaryColor!70] (p2.south)--(0,-10.65);
-\draw[densely dashed,secondaryColor!70] (p3.south)--(3,-10.65);
-\draw[densely dashed,secondaryColor!70] (p4.south)--(6,-10.65);
-\draw[ ->,>=Stealth] (-6,-1)--node[above,font=\scriptsize,align=center]{getInterruptedRunsWithCheckpoint()} (-3,-1);
-\draw[dashed,->,>=Stealth] (-3,-2)--node[above,font=\scriptsize,align=center]{RunDTO candidats} (-6,-2);
-\draw[ ->,>=Stealth] (-6,-3)--node[above,font=\scriptsize,align=center]{resume(saved)} (0,-3);
-\draw[ ->,>=Stealth] (0,-4)--node[above,font=\scriptsize,align=center]{restoreCheckpoint + restoreValue} (-3,-4);
-\draw[dashed,->,>=Stealth] (-3,-5)--node[above,font=\scriptsize,align=center]{valors restaurats} (0,-5);
-\draw[ ->,>=Stealth] (0,-6)--node[above,font=\scriptsize,align=center]{crea Run amb UUID original} (3,-6);
-\draw[ ->,>=Stealth] (0,-7)--node[above,font=\scriptsize,align=center]{inicia fil} (3,-7);
-\draw[ ->,>=Stealth] (3,-8)--node[above,font=\scriptsize,align=center]{execute(input,publish,pos,values,save)} (6,-8);
-\draw[ ->,>=Stealth] (6,-9)--node[above,font=\scriptsize,align=center]{checkpoint(pos,values)} (3,-9);
-\draw[ ->,>=Stealth] (3,-10)--node[above,font=\scriptsize,align=center]{saveCheckpoint(id,checkpoint)} (-3,-10);
+\tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=2pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
+\node[uml,text width=24mm,font=\scriptsize] (p0) at (-6,0) {Core};
+\node[uml,text width=24mm,font=\scriptsize] (p1) at (-3,0) {Database};
+\node[uml,text width=24mm,font=\scriptsize] (p2) at (0,0) {RunExecutor};
+\node[uml,text width=24mm,font=\scriptsize] (p3) at (3,0) {Run};
+\node[uml,text width=24mm,font=\scriptsize] (p4) at (6,0) {Resumable\\Routine};
+\draw[densely dashed,secondaryColor!70] (p0.south)--(-6,-12.547);
+\draw[densely dashed,secondaryColor!70] (p1.south)--(-3,-12.547);
+\draw[densely dashed,secondaryColor!70] (p2.south)--(0,-12.547);
+\draw[densely dashed,secondaryColor!70] (p3.south)--(3,-12.547);
+\draw[densely dashed,secondaryColor!70] (p4.south)--(6,-12.547);
+\draw[ ->,>=Stealth] (-6,-1.45)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{getInterruptedRuns\\WithCheckpoint()} (-3,-1.45);
+\draw[dashed,->,>=Stealth] (-3,-2.6)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{RunDTO candidats} (-6,-2.6);
+\draw[ ->,>=Stealth] (-6,-3.75)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{resume(saved)} (0,-3.75);
+\draw[ ->,>=Stealth] (0,-4.9)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{restoreCheckpoint\\+ restoreValue} (-3,-4.9);
+\draw[dashed,->,>=Stealth] (-3,-6.05)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{valors restaurats} (0,-6.05);
+\draw[ ->,>=Stealth] (0,-7.2)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{crea Run amb\\UUID original} (3,-7.2);
+\draw[ ->,>=Stealth] (0,-8.35)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{inicia fil} (3,-8.35);
+\draw[ ->,>=Stealth] (3,-9.5)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{execute(input,publish,\\pos,values,save)} (6,-9.5);
+\draw[ ->,>=Stealth] (6,-10.65)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{checkpoint(pos,\\values)} (3,-10.65);
+\draw[ ->,>=Stealth] (3,-11.8)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{saveCheckpoint(id,\\checkpoint)} (-3,-11.8);
 \end{pxDiagram}
 
 \section{Autoria de Routines i generació del programari}
@@ -330,13 +330,13 @@ El \texttt{RoutineCompiler} rep una \texttt{RoutineSource}, resol la família qu
 
 \begin{pxDiagram}[caption={Classes i dades de l'autoria: font, compilador i resultat},label=fig:arch-compiler,framed=false]
 \tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=4pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
-\node[uml,text width=41mm] (editor) at (-4,3.4) {\textbf{\texttt{RoutineEditor}}\\\rule{\linewidth}{.35pt}\\{\scriptsize baseline, activeSource\\body, sharedOperations}\\\rule{\linewidth}{.35pt}\\{\scriptsize readForm()\\save(); compile()}};
-\node[uml,text width=39mm] (source) at (0,3.4) {{\scriptsize\itshape record}\\\textbf{\texttt{RoutineSource}}\\\rule{\linewidth}{.35pt}\\{\scriptsize className, imports\\sharedOperations, body\\family, resumable}};
-\node[uml,text width=41mm] (compiler) at (4,3.4) {\textbf{\texttt{RoutineCompiler}}\\\rule{\linewidth}{.35pt}\\{\scriptsize core, classes: Path}\\\rule{\linewidth}{.35pt}\\{\scriptsize generate(source)\\compile(source)}};
-\node[uml,text width=41mm] (database) at (-4,0.4) {\textbf{\texttt{Database}}\\\rule{\linewidth}{.35pt}\\{\scriptsize saveRoutine(source)\\getRoutines()}};
-\node[uml,text width=39mm] (result) at (0,0.4) {{\scriptsize\itshape record}\\\textbf{\texttt{CompilationResult}}\\\rule{\linewidth}{.35pt}\\{\scriptsize successful: boolean\\diagnostics: List<String>}};
-\node[uml,text width=41mm] (java) at (4,0.4) {{\scriptsize\itshape API JDK}\\\textbf{\texttt{JavaCompiler}}\\\rule{\linewidth}{.35pt}\\{\scriptsize JDK, JavaFileObject}\\\rule{\linewidth}{.35pt}\\{\scriptsize getTask(...).call()}};
-\node[uml,text width=41mm] (class) at (4,-2.3) {\textbf{\texttt{fitxer .class}}\\\rule{\linewidth}{.35pt}\\{\scriptsize classes/}};
+\node[uml,text width=41mm] (editor) at (-5.4,4) {\textbf{\texttt{RoutineEditor}}\\\rule{\linewidth}{.35pt}\\{\scriptsize baseline, activeSource\\body, sharedOperations}\\\rule{\linewidth}{.35pt}\\{\scriptsize readForm()\\save(); compile()}};
+\node[uml,text width=39mm] (source) at (0,4) {{\scriptsize\itshape record}\\\textbf{\texttt{RoutineSource}}\\\rule{\linewidth}{.35pt}\\{\scriptsize className, imports\\sharedOperations, body\\family, resumable}};
+\node[uml,text width=41mm] (compiler) at (5.4,4) {\textbf{\texttt{RoutineCompiler}}\\\rule{\linewidth}{.35pt}\\{\scriptsize core, classes: Path}\\\rule{\linewidth}{.35pt}\\{\scriptsize generate(source)\\compile(source)}};
+\node[uml,text width=41mm] (database) at (-5.4,0.1) {\textbf{\texttt{Database}}\\\rule{\linewidth}{.35pt}\\{\scriptsize saveRoutine(source)\\getRoutines()}};
+\node[uml,text width=43mm] (result) at (0,0.1) {{\scriptsize\itshape record}\\\textbf{\texttt{CompilationResult}}\\\rule{\linewidth}{.35pt}\\{\scriptsize successful: boolean\\diagnostics: List<String>}};
+\node[uml,text width=41mm] (java) at (5.4,0.1) {{\scriptsize\itshape API JDK}\\\textbf{\texttt{JavaCompiler}}\\\rule{\linewidth}{.35pt}\\{\scriptsize JDK, JavaFileObject}\\\rule{\linewidth}{.35pt}\\{\scriptsize getTask(...).call()}};
+\node[uml,text width=41mm] (class) at (5.4,-3.3) {\textbf{\texttt{fitxer .class}}\\\rule{\linewidth}{.35pt}\\{\scriptsize classes/}};
 \draw[dependency] (editor)--(source);
 \draw[dependency] (source)--(compiler);
 \draw[dependency] (editor)--(database);
@@ -350,25 +350,25 @@ El \texttt{RoutineCompiler} rep una \texttt{RoutineSource}, resol la família qu
 Les relacions de dependència que mostra el diagrama corresponen als intercanvis de dades entre classes. El Dashboard accedeix a les funcionalitats de Database i RoutineCompiler a través dels missatges del protocol local, de manera que les classes que les implementen no han d'estar disponibles al procés de la interfície.
 
 \begin{pxDiagram}[caption={Desament i compilació d'una Routine des de l'editor},label=fig:arch-compile,framed=false]
-\tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=4pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
-\node[uml,text width=27mm,font=\scriptsize] (p0) at (-6,0) {RoutineEditor};
-\node[uml,text width=27mm,font=\scriptsize] (p1) at (-3,0) {CoreClient};
-\node[uml,text width=27mm,font=\scriptsize] (p2) at (0,0) {CoreEndpoints};
-\node[uml,text width=27mm,font=\scriptsize] (p3) at (3,0) {Database};
-\node[uml,text width=27mm,font=\scriptsize] (p4) at (6,0) {RoutineCompiler};
-\draw[densely dashed,secondaryColor!70] (p0.south)--(-6,-8.65);
-\draw[densely dashed,secondaryColor!70] (p1.south)--(-3,-8.65);
-\draw[densely dashed,secondaryColor!70] (p2.south)--(0,-8.65);
-\draw[densely dashed,secondaryColor!70] (p3.south)--(3,-8.65);
-\draw[densely dashed,secondaryColor!70] (p4.south)--(6,-8.65);
-\draw[ ->,>=Stealth] (-6,-1)--node[above,font=\scriptsize,align=center]{compileRoutine(source)} (-3,-1);
-\draw[ ->,>=Stealth] (-3,-2)--node[above,font=\scriptsize,align=center]{Request: compileRoutine} (0,-2);
-\draw[ ->,>=Stealth] (0,-3)--node[above,font=\scriptsize,align=center]{saveRoutine(source).join()} (3,-3);
-\draw[dashed,->,>=Stealth] (3,-4)--node[above,font=\scriptsize,align=center]{font desada} (0,-4);
-\draw[ ->,>=Stealth] (0,-5)--node[above,font=\scriptsize,align=center]{compile(source)} (6,-5);
-\draw[dashed,->,>=Stealth] (6,-6)--node[above,font=\scriptsize,align=center]{CompilationResult} (0,-6);
-\draw[dashed,->,>=Stealth] (0,-7)--node[above,font=\scriptsize,align=center]{Response(result)} (-3,-7);
-\draw[dashed,->,>=Stealth] (-3,-8)--node[above,font=\scriptsize,align=center]{resultat i diagnòstics} (-6,-8);
+\tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=2pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
+\node[uml,text width=24mm,font=\scriptsize] (p0) at (-6,0) {RoutineEditor};
+\node[uml,text width=24mm,font=\scriptsize] (p1) at (-3,0) {CoreClient};
+\node[uml,text width=24mm,font=\scriptsize] (p2) at (0,0) {CoreEndpoints};
+\node[uml,text width=24mm,font=\scriptsize] (p3) at (3,0) {Database};
+\node[uml,text width=24mm,font=\scriptsize] (p4) at (6,0) {RoutineCompiler};
+\draw[densely dashed,secondaryColor!70] (p0.south)--(-6,-10.248);
+\draw[densely dashed,secondaryColor!70] (p1.south)--(-3,-10.248);
+\draw[densely dashed,secondaryColor!70] (p2.south)--(0,-10.248);
+\draw[densely dashed,secondaryColor!70] (p3.south)--(3,-10.248);
+\draw[densely dashed,secondaryColor!70] (p4.south)--(6,-10.248);
+\draw[ ->,>=Stealth] (-6,-1.45)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{compileRoutine\\(source)} (-3,-1.45);
+\draw[ ->,>=Stealth] (-3,-2.6)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{Request:\\compileRoutine} (0,-2.6);
+\draw[ ->,>=Stealth] (0,-3.75)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{saveRoutine(source)\\.join()} (3,-3.75);
+\draw[dashed,->,>=Stealth] (3,-4.9)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{font desada} (0,-4.9);
+\draw[ ->,>=Stealth] (0,-6.05)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{compile(source)} (6,-6.05);
+\draw[dashed,->,>=Stealth] (6,-7.2)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{CompilationResult} (0,-7.2);
+\draw[dashed,->,>=Stealth] (0,-8.35)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{Response(result)} (-3,-8.35);
+\draw[dashed,->,>=Stealth] (-3,-9.5)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{resultat i diagnòstics} (-6,-9.5);
 \end{pxDiagram}
 
 Es desa la font abans d'intentar compilar-la, ja que l'usuari ha de poder continuar editant-la encara que el compilador hi detecti errors. Quan la compilació té èxit es produeix el fitxer que es descobrirà a la propera arrencada del Core. Això permet conservar les classes que ja s'han carregat en el procés mentre dura l'execució. El generador conserva la correspondència entre les parts del codi produït i el cos editable per poder indicar a l'usuari les posicions dels diagnòstics que retorna el compilador.
@@ -379,25 +379,25 @@ La classe \texttt{Dashboard} crea la finestra i organitza la interfície en quat
 
 \begin{pxDiagram}[caption={Classes de les superfícies d'interacció i els components que contenen},label=fig:arch-dashboard,framed=false]
 \tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=4pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
-\node[uml,text width=36mm] (dash) at (0,4) {{\scriptsize\itshape JavaFX Application}\\\textbf{\texttt{Dashboard}}\\\rule{\linewidth}{.35pt}\\{\scriptsize + start(Stage)}};
-\node[uml,text width=32mm] (home) at (-4.9,1.5) {\textbf{\texttt{HomeView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize setObserving(...)}};
-\node[uml,text width=32mm] (activity) at (-1.6,1.5) {\textbf{\texttt{ActivityView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize refresh()\\refreshDetails()}};
-\node[uml,text width=31mm] (config) at (1.6,1.5) {\textbf{\texttt{ConfigurationView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize ensureLoaded()\\mayClose(...)}};
-\node[uml,text width=33mm] (play) at (4.9,1.5) {\textbf{\texttt{PlaygroundView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize execute()\\refreshResult()}};
-\node[uml,text width=31mm] (logs) at (-4.9,-1.4) {\textbf{\texttt{LogView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize setObserving(...)}};
-\node[uml,text width=31mm] (details) at (-1.6,-1.4) {\textbf{\texttt{RunDetails}}\\\rule{\linewidth}{.35pt}\\{\scriptsize show(RunDTO)}};
-\node[uml,text width=31mm] (editor) at (1.6,-1.4) {\textbf{\texttt{RoutineEditor}}\\\rule{\linewidth}{.35pt}\\{\scriptsize save(); compile()}};
-\node[uml,text width=31mm] (opinput) at (4.9,-1.4) {\textbf{\texttt{OperationInput}}\\\rule{\linewidth}{.35pt}\\{\scriptsize show(TypeDTO)\\getValue()}};
-\node[uml,text width=31mm] (compare) at (4.9,-3.6) {\textbf{\texttt{RunComparison}}\\\rule{\linewidth}{.35pt}\\{\scriptsize openRun(UUID)}};
-\node[uml,text width=31mm] (value) at (-1.6,-3.6) {\textbf{\texttt{ValueView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize show(JsonNode)}};
+\node[uml,text width=36mm] (dash) at (0,5) {{\scriptsize\itshape JavaFX Application}\\\textbf{\texttt{Dashboard}}\\\rule{\linewidth}{.35pt}\\{\scriptsize + start(Stage)}};
+\node[uml,text width=36mm] (home) at (-6.9,1.5) {\textbf{\texttt{HomeView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize setObserving(...)}};
+\node[uml,text width=36mm] (activity) at (-2.3,1.5) {\textbf{\texttt{ActivityView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize refresh()\\refreshDetails()}};
+\node[uml,text width=36mm] (config) at (2.3,1.5) {\textbf{\texttt{ConfigurationView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize ensureLoaded()\\mayClose(...)}};
+\node[uml,text width=36mm] (play) at (6.9,1.5) {\textbf{\texttt{PlaygroundView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize execute()\\refreshResult()}};
+\node[uml,text width=36mm] (logs) at (-6.9,-1.8) {\textbf{\texttt{LogView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize setObserving(...)}};
+\node[uml,text width=36mm] (details) at (-2.3,-1.8) {\textbf{\texttt{RunDetails}}\\\rule{\linewidth}{.35pt}\\{\scriptsize show(RunDTO)}};
+\node[uml,text width=36mm] (editor) at (2.3,-1.8) {\textbf{\texttt{RoutineEditor}}\\\rule{\linewidth}{.35pt}\\{\scriptsize save(); compile()}};
+\node[uml,text width=36mm] (opinput) at (6.9,-1.8) {\textbf{\texttt{OperationInput}}\\\rule{\linewidth}{.35pt}\\{\scriptsize show(TypeDTO)\\getValue()}};
+\node[uml,text width=36mm] (compare) at (6.9,-4.5) {\textbf{\texttt{RunComparison}}\\\rule{\linewidth}{.35pt}\\{\scriptsize openRun(UUID)}};
+\node[uml,text width=36mm] (value) at (-2.3,-4.5) {\textbf{\texttt{ValueView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize show(JsonNode)}};
 \foreach \child in {home,activity,config,play}{\draw[association] (dash.south)--(\child.north);}
 \draw[association] (activity)--(logs);
 \draw[association] (activity)--(details);
 \draw[association] (config)--(editor);
 \draw[association] (play)--(opinput);
-\draw[association] (play.east)--++(.25,0)|-(compare.east);
-\draw[association] (play.south west)--(details.north east);
-\draw[association] (compare)--node[below,font=\scriptsize]{2} (details);
+\draw[association] (play.east)--++(.55,0)|-(compare.east);
+\draw[association] (play.south west)--++(-.4,-.55)-|(details.north east);
+\draw[association] (compare.west)--(0,-4.5)|-node[near end,above,font=\scriptsize]{2} (details.east);
 \draw[association] (details)--node[left,font=\scriptsize]{0..*} (value);
 
 \end{pxDiagram}
@@ -409,31 +409,31 @@ En el diagrama s'han agrupat les classes principals i els seus components intern
 Mentre és visible, \texttt{ActivityView} recupera periòdicament els resums dels Runs de sessió. Si l'usuari consulta l'historial es recuperen tant els Runs de la sessió com els registrats a la base de dades. \texttt{CoreEndpoints.getRunSummaries()} combina els resums llegits de SQLite amb els de la sessió i dona prioritat als que són presents en memòria, més recents. Els detalls del Run seleccionat es demanen per separat, de manera que si el Run ha acabat i el seu resum no canvia, tampoc no és necessari tornar a transmetre'n els valors. Això permet mantenir l'observació contínua de l'activitat amb peticions freqüents i, alhora, evitar la transferència de tots els valors de totes les execucions a cada actualització.
 
 \begin{pxDiagram}[caption={Observació de resums i consulta de detall amb prioritat de l'estat viu},label=fig:arch-observe,framed=false]
-\tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=4pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
-\node[uml,text width=27mm,font=\scriptsize] (p0) at (-6,0) {ActivityView};
-\node[uml,text width=27mm,font=\scriptsize] (p1) at (-3,0) {CoreRequest\\CoreClient};
-\node[uml,text width=27mm,font=\scriptsize] (p2) at (0,0) {CoreEndpoints};
-\node[uml,text width=27mm,font=\scriptsize] (p3) at (3,0) {RunExecutor};
-\node[uml,text width=27mm,font=\scriptsize] (p4) at (6,0) {Database};
-\draw[densely dashed,secondaryColor!70] (p0.south)--(-6,-14.65);
-\draw[densely dashed,secondaryColor!70] (p1.south)--(-3,-14.65);
-\draw[densely dashed,secondaryColor!70] (p2.south)--(0,-14.65);
-\draw[densely dashed,secondaryColor!70] (p3.south)--(3,-14.65);
-\draw[densely dashed,secondaryColor!70] (p4.south)--(6,-14.65);
-\draw[ ->,>=Stealth] (-6,-1)--node[above,font=\scriptsize,align=center]{getSessionRunSummaries()} (-3,-1);
-\draw[ ->,>=Stealth] (-3,-2)--node[above,font=\scriptsize,align=center]{Request} (0,-2);
-\draw[ ->,>=Stealth] (0,-3)--node[above,font=\scriptsize,align=center]{getRuns()} (3,-3);
-\draw[dashed,->,>=Stealth] (3,-4)--node[above,font=\scriptsize,align=center]{Runs en memòria} (0,-4);
-\draw[dashed,->,>=Stealth] (0,-5)--node[above,font=\scriptsize,align=center]{RunSummary[]} (-3,-5);
-\draw[dashed,->,>=Stealth] (-3,-6)--node[above,font=\scriptsize,align=center]{actualitza arbre} (-6,-6);
-\draw[ ->,>=Stealth] (-6,-7)--node[above,font=\scriptsize,align=center]{getRun(id)} (-3,-7);
-\draw[ ->,>=Stealth] (-3,-8)--node[above,font=\scriptsize,align=center]{Request} (0,-8);
-\draw[ ->,>=Stealth] (0,-9)--node[above,font=\scriptsize,align=center]{getRun(id)} (3,-9);
-\draw[dashed,->,>=Stealth] (3,-10)--node[above,font=\scriptsize,align=center]{Run / null} (0,-10);
-\draw[ ->,>=Stealth] (0,-11)--node[above,font=\scriptsize,align=center]{getRun(id) si absent} (6,-11);
-\draw[dashed,->,>=Stealth] (6,-12)--node[above,font=\scriptsize,align=center]{RunDTO històric} (0,-12);
-\draw[dashed,->,>=Stealth] (0,-13)--node[above,font=\scriptsize,align=center]{RunDTO} (-3,-13);
-\draw[dashed,->,>=Stealth] (-3,-14)--node[above,font=\scriptsize,align=center]{RunDetails.show(...)} (-6,-14);
+\tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=2pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
+\node[uml,text width=24mm,font=\scriptsize] (p0) at (-6,0) {ActivityView};
+\node[uml,text width=24mm,font=\scriptsize] (p1) at (-3,0) {CoreRequest\\CoreClient};
+\node[uml,text width=24mm,font=\scriptsize] (p2) at (0,0) {CoreEndpoints};
+\node[uml,text width=24mm,font=\scriptsize] (p3) at (3,0) {RunExecutor};
+\node[uml,text width=24mm,font=\scriptsize] (p4) at (6,0) {Database};
+\draw[densely dashed,secondaryColor!70] (p0.south)--(-6,-17.148);
+\draw[densely dashed,secondaryColor!70] (p1.south)--(-3,-17.148);
+\draw[densely dashed,secondaryColor!70] (p2.south)--(0,-17.148);
+\draw[densely dashed,secondaryColor!70] (p3.south)--(3,-17.148);
+\draw[densely dashed,secondaryColor!70] (p4.south)--(6,-17.148);
+\draw[ ->,>=Stealth] (-6,-1.45)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{getSessionRun\\Summaries()} (-3,-1.45);
+\draw[ ->,>=Stealth] (-3,-2.6)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{Request} (0,-2.6);
+\draw[ ->,>=Stealth] (0,-3.75)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{getRuns()} (3,-3.75);
+\draw[dashed,->,>=Stealth] (3,-4.9)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{Runs en memòria} (0,-4.9);
+\draw[dashed,->,>=Stealth] (0,-6.05)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{RunSummary[]} (-3,-6.05);
+\draw[dashed,->,>=Stealth] (-3,-7.2)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{actualitza arbre} (-6,-7.2);
+\draw[ ->,>=Stealth] (-6,-8.35)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{getRun(id)} (-3,-8.35);
+\draw[ ->,>=Stealth] (-3,-9.5)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{Request} (0,-9.5);
+\draw[ ->,>=Stealth] (0,-10.65)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{getRun(id)} (3,-10.65);
+\draw[dashed,->,>=Stealth] (3,-11.8)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{Run / null} (0,-11.8);
+\draw[ ->,>=Stealth] (0,-12.95)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{getRun(id) si absent} (6,-12.95);
+\draw[dashed,->,>=Stealth] (6,-14.1)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{RunDTO històric} (0,-14.1);
+\draw[dashed,->,>=Stealth] (0,-15.25)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{RunDTO} (-3,-15.25);
+\draw[dashed,->,>=Stealth] (-3,-16.4)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{RunDetails.show\\(...)} (-6,-16.4);
 \end{pxDiagram}
 
 La consulta a Database indicada al diagrama només té lloc quan el Run no es troba al mapa de sessió. Per obtenir l'historial es fa servir l'altre mètode, que combina les dues fonts de dades. El camp \texttt{callerId} dels resums permet presentar les relacions jeràrquiques entre execucions, que es poden reconèixer també en les de sessions anteriors perquè els Runs mantenen la seva identitat al registre històric. LogView consulta directament els fitxers de registre que va escrivint el procés Core, sense haver d'enviar-hi peticions amb cada línia que es llegeix.
@@ -448,13 +448,13 @@ RoutineEditor manté una \texttt{RoutineSource} de referència (\texttt{baseline
 El protocol també defineix Notification i NotificationResponse. En la revisió examinada, Core manté un mapa de PendingNotification amb un missatge i, quan cal, un CompletableFuture de resposta. \texttt{notifyOwner} afegeix un missatge i retorna immediatament. \texttt{askOwner}, en canvi, espera la resposta al fil que ha fet la invocació. CoreEndpoints implementa la consulta dels missatges i la recepció de les respostes. NotificationsBar consulta els missatges i permet que des del Dashboard es transmeti la resposta o confirmació a CoreClient. Es tracta d'una funcionalitat que es pot emprar des d'una computació. En particular, l'espera en un Run no impedeix que la resta de Runs continuïn executant-se o que es realitzin noves composicions. Quan s'atura el Core es cancel·len les futures que mantenen un fil esperant la resposta, atès que ja no té sentit mantenir aquesta espera quan s'atura el procés.
 
 \begin{pxDiagram}[caption={Relació de missatges disponibles al Core i la seva presentació},label=fig:arch-notify,framed=false]
-\begin{scope}[every node/.style={draw=primaryColor!75,fill=primaryColor!5,rounded corners=2pt,text width=31mm,align=center,font=\small,inner sep=4pt}]
-\node (bar) at (-4,2.1) {\texttt{NotificationsBar}\\JavaFX};
+\begin{scope}[every node/.style={draw=primaryColor!75,fill=primaryColor!5,rounded corners=2pt,text width=36mm,align=center,font=\small,inner sep=4pt}]
+\node (bar) at (-4.8,2.1) {\texttt{NotificationsBar}\\JavaFX};
 \node (req) at (0,2.1) {\texttt{CoreClient}\\consulta i resposta};
-\node (ep) at (4,2.1) {\texttt{CoreEndpoints}\\despatx};
-\node (core) at (4,-.2) {\texttt{Core}\\mapa de pendents};
-\node (pending) at (0,-.2) {\texttt{PendingNotification}\\notification, reply};
-\node (notify) at (-4,-.2) {\texttt{Notification}\\record protocol};
+\node (ep) at (4.8,2.1) {\texttt{CoreEndpoints}\\despatx};
+\node (core) at (4.8,-0.5) {\texttt{Core}\\mapa de pendents};
+\node (pending) at (0,-0.5) {\texttt{PendingNotification}\\notification, reply};
+\node (notify) at (-4.8,-0.5) {\texttt{Notification}\\record protocol};
 \end{scope}
 \draw[<->,>=Stealth] (bar)--(req);
 \draw[<->,>=Stealth] (req)--(ep);
@@ -468,26 +468,26 @@ El protocol també defineix Notification i NotificationResponse. En la revisió 
 En començar la inicialització es construeix i vincula el socket local, abans d'obrir SQLite. D'aquesta manera, si ja hi ha un procés vinculat al port no es pot continuar la inicialització de les dades. Després el Core crea els directoris, inicialitza el registre, obre Database, crea RunExecutor i RoutineCompiler, descobreix la funcionalitat i reprèn els Runs recuperables. Finalment comença a acceptar connexions. Quan s'atura el Core es deixa d'acceptar peticions, es tanquen les connexions i es cancel·len les esperes de resposta a les notificacions pendents. S'espera la finalització dels Runs, incloent-hi els fills encara actius, i que el fil escriptor hagi acabat la feina pendent abans de tancar Database. Els darrers recursos que es tanquen són el registre i el carregador.
 
 \begin{pxDiagram}[caption={Inicialització de la base resident i activació del servei},label=fig:arch-start,framed=false]
-\tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=4pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
-\node[uml,text width=27mm,font=\scriptsize] (p0) at (-6,0) {Core};
-\node[uml,text width=27mm,font=\scriptsize] (p1) at (-3,0) {CoreServer};
-\node[uml,text width=27mm,font=\scriptsize] (p2) at (0,0) {Database};
-\node[uml,text width=27mm,font=\scriptsize] (p3) at (3,0) {RunExecutor};
-\node[uml,text width=27mm,font=\scriptsize] (p4) at (6,0) {RoutineCompiler};
-\draw[densely dashed,secondaryColor!70] (p0.south)--(-6,-9.65);
-\draw[densely dashed,secondaryColor!70] (p1.south)--(-3,-9.65);
-\draw[densely dashed,secondaryColor!70] (p2.south)--(0,-9.65);
-\draw[densely dashed,secondaryColor!70] (p3.south)--(3,-9.65);
-\draw[densely dashed,secondaryColor!70] (p4.south)--(6,-9.65);
-\draw[ ->,>=Stealth] (-6,-1)--node[above,font=\scriptsize,align=center]{bind()} (-3,-1);
-\draw[ ->,>=Stealth] (-6,-2)--node[above,font=\scriptsize,align=center]{open()} (0,-2);
-\draw[ ->,>=Stealth] (-6,-3)--node[above,font=\scriptsize,align=center]{new RunExecutor(this)} (3,-3);
-\draw[ ->,>=Stealth] (-6,-4)--node[above,font=\scriptsize,align=center]{new RoutineCompiler(this, classes)} (6,-4);
-\draw[->,>=Stealth] (-6,-5)--++(.45,0)--++(0,-.35)--(-6,-5.35) node[pos=.4,right,font=\scriptsize,align=left]{descoberta};
-\draw[ ->,>=Stealth] (-6,-6)--node[above,font=\scriptsize,align=center]{consulta Runs amb checkpoint} (0,-6);
-\draw[dashed,->,>=Stealth] (0,-7)--node[above,font=\scriptsize,align=center]{candidats} (-6,-7);
-\draw[ ->,>=Stealth] (-6,-8)--node[above,font=\scriptsize,align=center]{resume(saved)} (3,-8);
-\draw[ ->,>=Stealth] (-6,-9)--node[above,font=\scriptsize,align=center]{start()} (-3,-9);
+\tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=2pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
+\node[uml,text width=24mm,font=\scriptsize] (p0) at (-6,0) {Core};
+\node[uml,text width=24mm,font=\scriptsize] (p1) at (-3,0) {CoreServer};
+\node[uml,text width=24mm,font=\scriptsize] (p2) at (0,0) {Database};
+\node[uml,text width=24mm,font=\scriptsize] (p3) at (3,0) {RunExecutor};
+\node[uml,text width=24mm,font=\scriptsize] (p4) at (6,0) {RoutineCompiler};
+\draw[densely dashed,secondaryColor!70] (p0.south)--(-6,-11.398);
+\draw[densely dashed,secondaryColor!70] (p1.south)--(-3,-11.398);
+\draw[densely dashed,secondaryColor!70] (p2.south)--(0,-11.398);
+\draw[densely dashed,secondaryColor!70] (p3.south)--(3,-11.398);
+\draw[densely dashed,secondaryColor!70] (p4.south)--(6,-11.398);
+\draw[ ->,>=Stealth] (-6,-1.45)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{bind()} (-3,-1.45);
+\draw[ ->,>=Stealth] (-6,-2.6)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{open()} (0,-2.6);
+\draw[ ->,>=Stealth] (-6,-3.75)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{new RunExecutor(this)} (3,-3.75);
+\draw[ ->,>=Stealth] (-6,-4.9)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{new RoutineCompiler(this, classes)} (6,-4.9);
+\draw[->,>=Stealth] (-6,-6.05)--++(.45,0)--++(0,-.35)--(-6,-6.452) node[pos=.4,right,font=\scriptsize,align=left]{descoberta};
+\draw[ ->,>=Stealth] (-6,-7.2)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{consulta Runs amb checkpoint} (0,-7.2);
+\draw[dashed,->,>=Stealth] (0,-8.35)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{candidats} (-6,-8.35);
+\draw[ ->,>=Stealth] (-6,-9.5)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{resume(saved)} (3,-9.5);
+\draw[ ->,>=Stealth] (-6,-10.65)--node[above,font=\scriptsize,align=center,fill=white,inner sep=1pt]{start()} (-3,-10.65);
 \end{pxDiagram}
 
 \clearpage
