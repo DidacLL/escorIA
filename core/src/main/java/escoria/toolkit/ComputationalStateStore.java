@@ -1,0 +1,96 @@
+package escoria.toolkit;
+
+import escoria.protocol.ApplicationPaths;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Objects;
+
+/**
+ * File-backed storage for named computational artifacts, not an Operation.
+ * Each artifact is a JSON document containing its own compatibility metadata
+ * and payload. Producers and consumers define the payload record and format.
+ */
+public final class ComputationalStateStore {
+    private static final ObjectMapper JSON = JsonMapper.builder().build();
+    private final Path root;
+
+    public ComputationalStateStore() {
+        this(ApplicationPaths.INFORMATION.resolve("computational"));
+    }
+
+    public ComputationalStateStore(Path root) {
+        this.root = Objects.requireNonNull(root);
+    }
+
+    /**
+     * Format identifies the payload schema (including its version).
+     * Model identity and dimensions are absent for non-vector artifacts.
+     */
+    public record Metadata(String format, String modelId, Integer dimensions) {
+        public Metadata {
+            if (format == null || format.isBlank()) {
+                throw new IllegalArgumentException("Artifact format is required.");
+            }
+            if ((modelId == null) != (dimensions == null)
+                    || (modelId != null && (modelId.isBlank() || dimensions <= 0))) {
+                throw new IllegalArgumentException("Vector metadata requires a model identity and positive dimensions.");
+            }
+        }
+    }
+
+    public record Artifact<T>(Metadata metadata, T payload) {
+        public Artifact {
+            Objects.requireNonNull(metadata);
+            Objects.requireNonNull(payload);
+        }
+    }
+
+    /** Replaces a named artifact only after serialization succeeds. */
+    public <T> void save(String kind, String name, Metadata metadata, T payload) throws IOException {
+        Path target = path(kind, name);
+        var artifact = new Artifact<>(metadata, payload);
+        Files.createDirectories(target.getParent());
+        Path temporary = Files.createTempFile(target.getParent(), "state-", ".tmp");
+        try {
+            JSON.writeValue(temporary.toFile(), artifact);
+            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    /**
+     * Loads a typed artifact. Missing files and incompatible metadata are errors,
+     * not empty state. A null expected model/dimension pair means non-vector state.
+     */
+    public <T> T load(String kind, String name, Metadata expected, Class<T> payloadType)
+            throws IOException {
+        Objects.requireNonNull(expected);
+        Objects.requireNonNull(payloadType);
+        var type = JSON.getTypeFactory().constructParametricType(Artifact.class, payloadType);
+        Artifact<T> artifact = JSON.readValue(path(kind, name).toFile(), type);
+        if (artifact == null || !expected.equals(artifact.metadata())) {
+            throw new IOException("Incompatible computational state: " + kind + "/" + name);
+        }
+        return artifact.payload();
+    }
+
+    private Path path(String kind, String name) {
+        return root.resolve(segment(kind)).resolve(segment(name) + ".json");
+    }
+
+    // Portable single path components; no traversal or Windows device names.
+    private static String segment(String value) {
+        if (value == null || !value.matches("[A-Za-z0-9][A-Za-z0-9_-]{0,119}")
+                || value.matches("(?i)CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]")) {
+            throw new IllegalArgumentException("Invalid computational state name: " + value);
+        }
+        return value;
+    }
+}

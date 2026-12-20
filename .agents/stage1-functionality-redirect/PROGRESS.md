@@ -42,6 +42,12 @@ Both arrays must be nonnull, nonempty, of equal dimension and entirely finite; i
 
 Source inspection against the Java 25 Operation contract and redirect completed. No new tests or Maven execution were performed in the connector-only environment; independent verification remains pending.
 
+## Completed slice — Phase 1 retained computational state helper
+
+Added `escoria.toolkit.ComputationalStateStore`, ordinary Java using the existing Jackson dependency. Named JSON artifacts live under `ApplicationPaths.INFORMATION/computational/<kind>/<name>.json`; an explicit root constructor permits independent verification. Each document contains typed payload and metadata (schema identifier including version, optional model identity and vector dimension). Reads require exact metadata compatibility; missing or incompatible artifacts fail rather than returning empty state. Producers remain responsible for validating payload shape and defining model identity. Writes serialize to a sibling temporary file and atomically replace the target; unsupported atomic moves fail rather than silently degrading. Names are portable ASCII identifiers, case sensitivity follows the filesystem. Concurrent replacements are last-writer-wins; read-modify-write coordination, if needed, belongs to the preparation Operation. JSON is the initial format; binary optimization is not implemented.
+
+Source review against ApplicationPaths, existing Jackson usage and core dependencies completed. No new tests or Maven execution; restart persistence and Windows filesystem behavior remain for independent verification.
+
 ## Exact next pending slice
 
-Phase 1 — retained computational state storage helper: establish an ordinary Java state store supporting subsequent preparation Operations and durable named artifacts, with compatibility metadata where needed. Preparation Operations and embedding composition remain pending.
+Phase 1 — LexicalIndexPrepare: compute and retain token frequencies, document frequencies, lengths and item references using the state helper. Other preparation Operations remain pending.
