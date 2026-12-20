@@ -102,6 +102,10 @@ Added standalone LinearTrend with the specified paired-list input and slope, int
 
 Added standalone DocumentTextExtract with the specified Input and Result and PageText(int page, String text, boolean hasNativeText). Reuses PDFBox extraction from Documents and the existing POI Documents.readDocx helper. PDF pages retain one-based physical page numbers, including empty pages; native text availability means nonblank extractable text, not proof of a complete or accurate text layer. Mixed text/image pages with any extractable text are not identified as needing OCR. DOCX is flow-based and POI does not render physical pages: returns one logical document unit, not fabricated pagination. This is a partial limitation of the requested per-page DOCX contract; true physical pagination requires a rendering capability not present in the existing dependencies. PDF extraction iterates the document per page and may be inefficient for large documents. Unsupported extensions and unreadable files fail. No OCR, new dependencies or changes to existing consumers. Source inspection only; independent compilation and document verification pending.
 
+## Completed slice — Phase 1 OcrRecognize
+
+Upgraded the existing standalone Operation to return text, language and word-level TextBox records with one-based page identity, top-left pixel coordinates and native Tesseract confidence (0–100, not a calibrated probability). PDF pages are rendered individually at 300 DPI using existing PDFBox; images use ImageIO, including multiple frames where supported by the reader. Text retains page boundaries using form feeds. Existing language and tessdata configuration and static recognize entry point are preserved. Text and boxes are obtained through separate Tess4J calls on the same raster; this incurs extra recognition work and does not guarantee exact text-to-box alignment. Image format support depends on installed ImageIO readers. No new dependencies or OCR composition. Source inspection only; native execution, compilation and geometry verification pending.
+
 ## Exact next pending slice
 
-Phase 1 — OcrRecognize bounding boxes.
+Phase 1 — SpeechRecognize contract reconciliation.

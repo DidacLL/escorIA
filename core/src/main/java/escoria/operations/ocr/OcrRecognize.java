@@ -5,6 +5,17 @@ import escoria.core.Operation;
 import escoria.operations.support.ModelConfig;
 import net.sourceforge.tess4j.Tesseract;
 import net.sourceforge.tess4j.TesseractException;
+import net.sourceforge.tess4j.ITessAPI;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.rendering.PDFRenderer;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,7 +30,10 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
 
     public record Input(String filePath, String language) {}
 
-    public record Result(String text, String language) {}
+    /** One-based page, pixel coordinates from the top left, native confidence (0–100). */
+    public record TextBox(String text, int page, int x, int y, int width, int height, float confidence) {}
+
+    public record Result(String text, String language, List<TextBox> boxes) {}
 
     public OcrRecognize(Core core) {
         super(core);
@@ -49,10 +63,50 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
         tesseract.setDatapath(tessdata.toString());
         tesseract.setLanguage(language);
         try {
-            String text = tesseract.doOCR(file.toFile());
-            return new Result(text == null ? "" : text.strip(), language);
+            var text = new StringBuilder();
+            var boxes = new ArrayList<TextBox>();
+            if (file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+                try (var document = Loader.loadPDF(file.toFile())) {
+                    var renderer = new PDFRenderer(document);
+                    for (int i = 0; i < document.getNumberOfPages(); i++) {
+                        if (i > 0) text.append('\f');
+                        recognizePage(tesseract, renderer.renderImageWithDPI(i, 300), i + 1, text, boxes);
+                    }
+                }
+            } else {
+                try (var stream = ImageIO.createImageInputStream(file.toFile())) {
+                    if (stream == null) throw new IOException("Cannot open image: " + file);
+                    var readers = ImageIO.getImageReaders(stream);
+                    if (!readers.hasNext()) throw new IOException("Unsupported image: " + file);
+                    var reader = readers.next();
+                    try {
+                        reader.setInput(stream);
+                        int count = reader.getNumImages(true);
+                        for (int i = 0; i < count; i++) {
+                            if (i > 0) text.append('\f');
+                            recognizePage(tesseract, reader.read(i), i + 1, text, boxes);
+                        }
+                    } finally {
+                        reader.dispose();
+                    }
+                }
+            }
+            return new Result(text.toString(), language, List.copyOf(boxes));
+        } catch (IOException failure) {
+            throw new UncheckedIOException("Cannot read OCR input: " + file, failure);
         } catch (TesseractException failure) {
             throw new IllegalStateException("Tesseract OCR failed: " + failure.getMessage(), failure);
+        }
+    }
+
+    private static void recognizePage(Tesseract tesseract, BufferedImage image, int page,
+                                      StringBuilder text, List<TextBox> boxes) throws TesseractException {
+        String recognized = tesseract.doOCR(image);
+        if (recognized != null) text.append(recognized.strip());
+        for (var word : tesseract.getWords(image, ITessAPI.TessPageIteratorLevel.RIL_WORD)) {
+            var bounds = word.getBoundingBox();
+            boxes.add(new TextBox(word.getText(), page, bounds.x, bounds.y,
+                    bounds.width, bounds.height, word.getConfidence()));
         }
     }
 }
