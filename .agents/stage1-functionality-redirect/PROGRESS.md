@@ -48,6 +48,12 @@ Added `escoria.toolkit.ComputationalStateStore`, ordinary Java using the existin
 
 Source review against ApplicationPaths, existing Jackson usage and core dependencies completed. No new tests or Maven execution; restart persistence and Windows filesystem behavior remain for independent verification.
 
+## Completed slice — Phase 1 LexicalIndexPrepare
+
+Added standalone `escoria.operations.ranking.LexicalIndexPrepare` with the specified Input and PreparedState records. Reuses TextProcessing.termFrequencies and the corpus-statistics computation from LexicalTextRank. Persists per-document term frequencies, token lengths, corpus document frequencies and average length using ComputationalStateStore (kind lexical, format lexical-index-v1). Original text and zero-based item positions are retained so later ranking can return original matches and align with vectors prepared from the same ordered collection. Duplicate and blank items remain distinct; null items are rejected. Empty collections are valid and have average length zero; future BM25 scoring must handle zero average length. Re-preparing a name replaces the prior artifact. No ranking or Family changes in this slice.
+
+Source inspection against Operation, TextProcessing, LexicalTextRank and ComputationalStateStore completed. No new tests or Maven execution; independent compilation and persistence verification pending.
+
 ## Exact next pending slice
 
-Phase 1 — LexicalIndexPrepare: compute and retain token frequencies, document frequencies, lengths and item references using the state helper. Other preparation Operations remain pending.
+Phase 1 — OnnxVectorPrepare: retain normalized vectors with model identity and dimension compatibility metadata, reusing OnnxSupport and ModelConfig.
