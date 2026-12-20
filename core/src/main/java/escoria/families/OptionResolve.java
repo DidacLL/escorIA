@@ -1,6 +1,9 @@
 package escoria.families;
 
 import escoria.core.Family;
+import escoria.core.Operation;
+import escoria.operations.reference.ExactAliasResolve;
+import escoria.routines.CascadeOptionResolveRoutine;
 
 import java.util.List;
 
@@ -22,4 +25,16 @@ public interface OptionResolve extends Family<OptionResolve.Input, OptionResolve
 
     /** Ambiguous IDs identify competing candidates at the selected method's best match. */
     record Result(Status status, String optionId, List<String> ambiguousIds) {}
+
+    static Class<? extends Operation<Input, Result>> fastest() {
+        return ExactAliasResolve.class;
+    }
+
+    static Class<? extends Operation<Input, Result>> best() {
+        return CascadeOptionResolveRoutine.class;
+    }
+
+    static Class<? extends Operation<Input, Result>> adaptive() {
+        return CascadeOptionResolveRoutine.class;
+    }
 }

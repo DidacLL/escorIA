@@ -1,0 +1,208 @@
+package escoria.operations.clustering;
+
+import escoria.core.Core;
+import escoria.core.Operation;
+import escoria.families.Cluster;
+import escoria.families.VectorCluster;
+import escoria.operations.ranking.OnnxVectorPrepare;
+import escoria.operations.similarity.VectorSimilarity;
+import escoria.toolkit.ComputationalStateStore;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
+
+/** Deterministic-seed cosine k-means clustering over retained OnnxVectorPrepare vectors. */
+public class VectorKMeansCluster extends Operation<VectorCluster.Input, VectorCluster.Result>
+        implements VectorCluster {
+
+    private static final int MAX_ITERATIONS = 100;
+
+    public VectorKMeansCluster(Core core) {
+        super(core);
+    }
+
+    @Override
+    public VectorCluster.Result execute(VectorCluster.Input input, Consumer<VectorCluster.Result> output) {
+        if (input == null) {
+            throw new IllegalArgumentException("Vector cluster input is required.");
+        }
+        ComputationalStateStore.Artifact<OnnxVectorPrepare.Vectors> artifact;
+        try {
+            artifact = new ComputationalStateStore().read(
+                    OnnxVectorPrepare.KIND, input.vectorCollectionName(), OnnxVectorPrepare.Vectors.class);
+        } catch (IOException failure) {
+            throw new UncheckedIOException("Cannot load vector collection " + input.vectorCollectionName(), failure);
+        }
+
+        var metadata = artifact.metadata();
+        var state = artifact.payload();
+        if (!OnnxVectorPrepare.FORMAT.equals(metadata.format())
+                || metadata.modelId() == null
+                || metadata.dimensions() == null
+                || metadata.dimensions() <= 0
+                || state.role() == null
+                || state.items() == null
+                || state.vectors() == null
+                || state.vectors().length == 0
+                || state.items().size() != state.vectors().length
+                || state.items().stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("Incompatible retained vector collection.");
+        }
+
+        int n = state.vectors().length;
+        int dimensions = metadata.dimensions();
+        int k = input.k();
+        if (k < 1 || k > n) {
+            throw new IllegalArgumentException("Cluster count k must be between 1 and " + n + ".");
+        }
+
+        float[][] vectors = state.vectors();
+        for (int i = 0; i < n; i++) {
+            float[] vec = vectors[i];
+            if (vec == null || vec.length != dimensions) {
+                throw new IllegalArgumentException("Invalid vector dimensions at item " + i);
+            }
+            double normSq = 0.0;
+            for (int d = 0; d < dimensions; d++) {
+                if (!Float.isFinite(vec[d])) {
+                    throw new IllegalArgumentException("Nonfinite vector component at item " + i);
+                }
+                normSq += (double) vec[d] * vec[d];
+            }
+            if (normSq == 0.0) {
+                throw new IllegalArgumentException("Zero-magnitude vector at item " + i);
+            }
+        }
+
+        var similarity = new VectorSimilarity(core);
+        float[][] centroids = initializeCentroidsFarthestFirst(vectors, k, dimensions, similarity);
+
+        int[] assignments = new int[n];
+        Arrays.fill(assignments, -1);
+
+        for (int iter = 0; iter < MAX_ITERATIONS; iter++) {
+            int[] nextAssignments = new int[n];
+            for (int i = 0; i < n; i++) {
+                int bestCentroid = 0;
+                double bestSim = Double.NEGATIVE_INFINITY;
+                for (int c = 0; c < k; c++) {
+                    double sim = similarity.execute(
+                            new VectorSimilarity.Input(vectors[i], centroids[c]), ignored -> {}).score();
+                    if (sim > bestSim) {
+                        bestSim = sim;
+                        bestCentroid = c;
+                    }
+                }
+                nextAssignments[i] = bestCentroid;
+            }
+            if (Arrays.equals(assignments, nextAssignments)) {
+                break;
+            }
+            assignments = nextAssignments;
+
+            double[][] sums = new double[k][dimensions];
+            int[] counts = new int[k];
+            for (int i = 0; i < n; i++) {
+                int c = assignments[i];
+                counts[c]++;
+                for (int d = 0; d < dimensions; d++) {
+                    sums[c][d] += vectors[i][d];
+                }
+            }
+            for (int c = 0; c < k; c++) {
+                if (counts[c] > 0) {
+                    centroids[c] = normalize(sums[c], centroids[c]);
+                }
+            }
+        }
+
+        var clusters = new ArrayList<List<Integer>>(k);
+        for (int c = 0; c < k; c++) {
+            clusters.add(new ArrayList<>());
+        }
+        for (int i = 0; i < n; i++) {
+            clusters.get(assignments[i]).add(i);
+        }
+
+        var nonEmpty = new ArrayList<List<Integer>>();
+        for (var cluster : clusters) {
+            if (!cluster.isEmpty()) {
+                nonEmpty.add(cluster);
+            }
+        }
+        Cluster.Result ordered = ExactGroup.finalizeGroups(nonEmpty);
+        return new VectorCluster.Result(ordered.groups());
+    }
+
+    private static float[][] initializeCentroidsFarthestFirst(
+            float[][] vectors, int k, int dimensions, VectorSimilarity similarity) {
+        int n = vectors.length;
+        float[][] centroids = new float[k][];
+        boolean[] chosen = new boolean[n];
+
+        chosen[0] = true;
+        centroids[0] = normalizeCopy(vectors[0], dimensions);
+        if (k == 1) {
+            return centroids;
+        }
+
+        double[] minDistances = new double[n];
+        for (int i = 1; i < n; i++) {
+            double sim = similarity.execute(
+                    new VectorSimilarity.Input(vectors[i], centroids[0]), ignored -> {}).score();
+            minDistances[i] = 1.0 - sim;
+        }
+
+        for (int c = 1; c < k; c++) {
+            int bestIdx = -1;
+            double farthestDist = Double.NEGATIVE_INFINITY;
+            for (int i = 0; i < n; i++) {
+                if (!chosen[i] && minDistances[i] > farthestDist) {
+                    farthestDist = minDistances[i];
+                    bestIdx = i;
+                }
+            }
+            chosen[bestIdx] = true;
+            centroids[c] = normalizeCopy(vectors[bestIdx], dimensions);
+            for (int i = 0; i < n; i++) {
+                if (!chosen[i]) {
+                    double sim = similarity.execute(
+                            new VectorSimilarity.Input(vectors[i], centroids[c]), ignored -> {}).score();
+                    double dist = 1.0 - sim;
+                    if (dist < minDistances[i]) {
+                        minDistances[i] = dist;
+                    }
+                }
+            }
+        }
+        return centroids;
+    }
+
+    private static float[] normalizeCopy(float[] vector, int dimensions) {
+        double[] copy = new double[dimensions];
+        for (int d = 0; d < dimensions; d++) {
+            copy[d] = vector[d];
+        }
+        return normalize(copy, vector);
+    }
+
+    private static float[] normalize(double[] sum, float[] fallback) {
+        double norm = 0.0;
+        for (double v : sum) {
+            norm = Math.hypot(norm, v);
+        }
+        if (norm == 0.0) {
+            return Arrays.copyOf(fallback, fallback.length);
+        }
+        float[] result = new float[sum.length];
+        for (int d = 0; d < sum.length; d++) {
+            result[d] = (float) (sum[d] / norm);
+        }
+        return result;
+    }
+}

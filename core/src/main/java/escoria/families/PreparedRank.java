@@ -4,6 +4,8 @@ import escoria.core.Family;
 import escoria.core.Operation;
 import escoria.operations.ranking.PreparedLexicalRank;
 import escoria.operations.ranking.PreparedVectorRank;
+import escoria.operations.support.OnnxTextEncoder;
+import escoria.routines.PreparedHybridRankRoutine;
 import java.util.List;
 import java.util.Objects;
 
@@ -18,7 +20,11 @@ public interface PreparedRank extends Family<PreparedRank.Input, PreparedRank.Re
     record Result(List<Rank.Match> matches) {}
 
     static Class<? extends Operation<Input, Result>> best() {
-        return PreparedVectorRank.class;
+        return OnnxTextEncoder.isConfigured() ? PreparedVectorRank.class : PreparedLexicalRank.class;
+    }
+
+    static Class<? extends Operation<Input, Result>> adaptive() {
+        return OnnxTextEncoder.isConfigured() ? PreparedHybridRankRoutine.class : PreparedLexicalRank.class;
     }
 
     static Class<? extends Operation<Input, Result>> fastest() {

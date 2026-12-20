@@ -3,6 +3,7 @@ package escoria.families;
 import escoria.core.Family;
 import escoria.core.Operation;
 import escoria.operations.ranking.LexicalRank;
+import escoria.operations.support.OnnxTextEncoder;
 import escoria.routines.HybridRankRoutine;
 import java.util.List;
 
@@ -22,7 +23,12 @@ public interface Rank extends Family<Rank.Input, Rank.Result> {
     record Result(List<Match> matches) {}
 
     static Class<? extends Operation<Input, Result>> best() {
-        return HybridRankRoutine.class;
+        return OnnxTextEncoder.isConfigured() ? HybridRankRoutine.class : LexicalRank.class;
+    }
+
+    static Class<? extends Operation<Input, Result>> adaptive() {
+        return OnnxTextEncoder.isConfigured() && Runtime.getRuntime().availableProcessors() >= 2
+            ? HybridRankRoutine.class : LexicalRank.class;
     }
 
     static Class<? extends Operation<Input, Result>> fastest() {

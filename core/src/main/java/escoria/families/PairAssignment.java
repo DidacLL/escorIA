@@ -1,6 +1,10 @@
 package escoria.families;
 
 import escoria.core.Family;
+import escoria.core.Operation;
+import escoria.operations.matching.ExactKeyMatch;
+import escoria.operations.matching.GreedyWeightedMatch;
+import escoria.operations.matching.WeightedMatch;
 
 import java.util.List;
 
@@ -19,4 +23,16 @@ public interface PairAssignment extends Family<PairAssignment.Input, PairAssignm
         List<String> unmatchedLeft,
         List<String> unmatchedRight
     ) {}
+
+    static Class<? extends Operation<Input, Result>> fastest() {
+        return ExactKeyMatch.class;
+    }
+
+    static Class<? extends Operation<Input, Result>> best() {
+        return WeightedMatch.class;
+    }
+
+    static Class<? extends Operation<Input, Result>> adaptive() {
+        return GreedyWeightedMatch.class;
+    }
 }
