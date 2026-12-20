@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /** Prepares reusable lexical statistics for a named collection of text items. */
-@Describe(title = "Index Texts for Fast Search", value = "Pre-indexes a list of texts and saves the index so future keyword searches run instantly.")
+@Describe(title = "Build Keyword Index", value = "Pre-indexes a list of texts and saves the index so future keyword searches run instantly.")
 public class LexicalIndexPrepare extends Operation<LexicalIndexPrepare.Input, LexicalIndexPrepare.PreparedState> {
 
     @Describe("Collection name and text items to index for BM25 retrieval.")

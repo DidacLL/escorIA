@@ -18,7 +18,7 @@ import java.util.function.Consumer;
  * ranks candidate passages using {@link Rank} from target metadata, runs {@link PatternExtract}
  * on top candidate passages, and maps matched spans back to the original {@code sourceText}.
  */
-@Describe(title = "Find & Extract from Long Text", value = "Splits long text into chunks, locates the most relevant section, and extracts the target value.")
+@Describe(title = "Long-Text Extract", value = "Splits long text into chunks, locates the most relevant section, and extracts the target value.")
 public class LocateAndExtractRoutine extends Routine<Extract.Input, Extract.Result> implements Extract {
 
     private static final int WINDOW_CHARS = 1200;

@@ -11,7 +11,7 @@ import java.util.HashSet;
 import java.util.function.Consumer;
 
 /** Builds an assignment by taking the highest-weight remaining compatible pair. */
-@Describe(title = "Fast One-to-One Pairing", value = "Pairs items from two lists quickly by picking the highest-scoring available matches first.")
+@Describe(title = "Fast Pairing", value = "Pairs items from two lists quickly by picking the highest-scoring available matches first.")
 public class GreedyWeightedMatch extends Operation<PairAssignment.Input, PairAssignment.Result>
     implements PairAssignment {
 

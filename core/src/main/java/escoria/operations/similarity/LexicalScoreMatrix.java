@@ -16,7 +16,7 @@ import java.util.function.Consumer;
  * Atomic Jaccard token-set similarity matrix over two text batches, pre-normalizing and
  * pre-tokenizing each item once in {@code O(M + N)}.
  */
-@Describe(title = "Score Word Overlap Table", value = "Builds a table of shared-word similarity scores between every text in two lists.")
+@Describe(title = "Word Score Matrix", value = "Builds a table of shared-word similarity scores between every text in two lists.")
 public class LexicalScoreMatrix extends Operation<TextScoreMatrix.Input, TextScoreMatrix.Result>
         implements TextScoreMatrix {
 

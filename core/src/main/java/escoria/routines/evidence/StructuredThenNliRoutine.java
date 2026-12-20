@@ -16,7 +16,7 @@ import java.util.function.Consumer;
  * unstructured linguistic claims (no structured predicate or blank {@code factKey}) to
  * {@link OnnxNliJudge}.
  */
-@Describe(title = "Verify Claim Against Text (Auto)", value = "Checks structured rules deterministically when provided, and falls back to the AI model for free-text statements.")
+@Describe(title = "Smart Claim Check", value = "Checks structured rules deterministically when provided, and falls back to the AI model for free-text statements.")
 public class StructuredThenNliRoutine extends Routine<EvidenceEvaluate.Input, EvidenceEvaluate.Result>
     implements EvidenceEvaluate, AutoCloseable {
 

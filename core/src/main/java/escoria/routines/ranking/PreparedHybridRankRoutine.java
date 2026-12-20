@@ -21,7 +21,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Lexical shortlist over retained corpus statistics followed by dense reranking of shortlisted items only. */
-@Describe(title = "Search Saved Collection (Keywords + Meaning)", value = "Shortlists a saved collection with keyword search, then re-orders the shortlist by meaning.")
+@Describe(title = "Saved Hybrid Search", value = "Shortlists a saved collection with keyword search, then re-orders the shortlist by meaning.")
 public class PreparedHybridRankRoutine extends Routine<PreparedRank.Input, PreparedRank.Result>
         implements PreparedRank, AutoCloseable {
 

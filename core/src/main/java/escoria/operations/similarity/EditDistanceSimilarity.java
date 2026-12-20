@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 import escoria.toolkit.TextProcessing;
 
 /** Levenshtein similarity over normalized UTF-16 code units. */
-@Describe(title = "Compare Texts by Spelling", value = "Scores how similar two texts are (0 to 1) based on how few character edits turn one into the other.")
+@Describe(title = "Spelling Similarity", value = "Scores how similar two texts are (0 to 1) based on how few character edits turn one into the other.")
 public class EditDistanceSimilarity extends Operation<TextSimilarity.Input, TextSimilarity.Result>
     implements TextSimilarity {
 

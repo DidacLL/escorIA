@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
  * have a distinct lifecycle from models fitted on labeled examples ({@link NaiveBayesFit},
  * {@link VectorCentroidFit}) and are not interchangeable on the same fitted model artifact.
  */
-@Describe(title = "Classify Text (Custom Rules)", value = "Categorizes text by matching it against your own saved keyword or pattern rules.")
+@Describe(title = "Rule Classifier", value = "Categorizes text by matching it against your own saved keyword or pattern rules.")
 public class RuleClassify extends Operation<RuleClassify.Input, RuleClassify.Result> {
 
     @Describe("Input text and name of the stored keyword/regex ruleset.")

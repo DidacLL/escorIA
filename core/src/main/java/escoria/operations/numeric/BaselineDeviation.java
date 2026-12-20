@@ -10,7 +10,7 @@ import java.io.UncheckedIOException;
 import java.util.function.Consumer;
 
 /** Compares an observation against a retained baseline without updating it. */
-@Describe(title = "Check If a Number Is Unusual", value = "Measures how far a new number deviates from a previously saved baseline of normal values.")
+@Describe(title = "Anomaly Check", value = "Measures how far a new number deviates from a previously saved baseline of normal values.")
 public class BaselineDeviation extends Operation<BaselineDeviation.Input, BaselineDeviation.Result> {
     @Describe("Named numeric baseline and new observation to test for deviation.")
     public record Input(

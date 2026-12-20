@@ -15,7 +15,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Cold dense retrieval Routine: encodes query and candidates via {@link OnnxTextEncode} and scores via {@link VectorScoreMatrix}. */
-@Describe(title = "Search Texts by Meaning", value = "Ranks a list of texts by how closely their meaning matches the search query.")
+@Describe(title = "Meaning Search", value = "Ranks a list of texts by how closely their meaning matches the search query.")
 public class VectorRankRoutine extends Routine<Rank.Input, Rank.Result>
         implements Rank, AutoCloseable {
 

@@ -20,7 +20,7 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /** Classifies text against fitted {@link VectorCentroidFit} class centroids without refitting. */
-@Describe(title = "Classify Text (Saved Meaning Model)", value = "Assigns a category to text by comparing its meaning against a saved category model.")
+@Describe(title = "Saved Meaning Classifier", value = "Assigns a category to text by comparing its meaning against a saved category model.")
 public class CentroidClassifyRoutine extends Routine<PreparedClassify.Input, PreparedClassify.Result>
         implements PreparedClassify, AutoCloseable {
 

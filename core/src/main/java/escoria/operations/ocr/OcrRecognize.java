@@ -27,7 +27,7 @@ import java.util.function.Consumer;
  * Reads {@code tesseract.tessdata} and {@code tesseract.language} from {@code models.properties}
  * when not overridden in the input.
  */
-@Describe(title = "Read Text from Image or PDF (OCR)", value = "Recognizes printed text and word positions from an image or scanned PDF.")
+@Describe(title = "Image / PDF OCR", value = "Recognizes printed text and word positions from an image or scanned PDF.")
 public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Result> {
 
     public record Input(String filePath, String language, Integer page) {

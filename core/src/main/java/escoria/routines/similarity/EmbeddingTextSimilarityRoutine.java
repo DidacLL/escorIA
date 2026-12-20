@@ -13,7 +13,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Symmetric semantic comparison using {@link OnnxTextEncode} and {@link VectorSimilarity}. */
-@Describe(title = "Compare Texts by Meaning", value = "Scores how similar two texts are in meaning using the local embedding model.")
+@Describe(title = "Meaning Similarity", value = "Scores how similar two texts are in meaning using the local embedding model.")
 public class EmbeddingTextSimilarityRoutine extends Routine<TextSimilarity.Input, TextSimilarity.Result>
         implements TextSimilarity, AutoCloseable {
 
