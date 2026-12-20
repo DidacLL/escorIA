@@ -13,7 +13,7 @@ La base de treball recuperada és la [instantània del 9 de desembre, anterior a
 | Revisions posteriors de la PAC1 i la PAC2 | Conservades a Git | [Branca acadèmica posterior al 10 de desembre](https://github.com/DidacLL/escorIA/tree/5afcf66a068f5d4ed925ce988ab67ca514a01ac0/documentation/tex). |
 | Informes de suport | Conservats a Git | [Fonts i annexos històrics](https://github.com/DidacLL/escorIA/tree/12ffdaf3c6ce0cd8fe565ff81a8ec1c277e4b1e0/documentation/tex). |
 
-La PAC0, la PAC1 i la PAC2 recuperades mantenen el text exacte de la instantània. La memòria incorpora la rectificació del 12 de desembre, amb les precisions necessàries per distingir els resultats anteriors, el disseny retirat i la realització pendent. Els informes de suport de la PAC3 documenten les investigacions de manera independent i complementària.
+La PAC0, la PAC1 i la PAC2 recuperades mantenen el text exacte de la instantània. La memòria incorpora la rectificació del 12 de desembre, amb les precisions necessàries per distingir els resultats anteriors, el disseny retirat i la realització pendent. Els cinc annexos de la memòria de la PAC3 desenvolupen les investigacions i l'evidència. Els seus fitxers de contingut són comuns amb les versions PDF autònomes, de manera que les dues formes de consulta recullen la mateixa documentació.
 
 Els documents comparteixen el [preàmbul](TFGPreamble.tex) i la [bibliografia](references.bib) recuperats. Per compilar localment des de l'arrel, feu servir `./documentation/tex/build.ps1 -Document 'Memòria/DidacLlorens_TFG_Memòria.tex'` o indiqueu la ruta de l'altre document.
 
@@ -29,11 +29,13 @@ Els PDF de [GitHub Pages](https://didacll.github.io/escorIA/documentation/) pode
 
 - [Memòria acumulativa](Mem%C3%B2ria/DidacLlorens_TFG_Mem%C3%B2ria.tex).
 - [Informe PAC3](PAC3/DidacLlorens_TFG_PAC3.tex).
-- [Investigació computacional](research/InformeInvestigacioComputacional.tex).
-- [Disseny i verificació](architecture/InformeDissenyEscorIA.tex).
-- [Arquitectura detallada de la base realitzada](architecture/ArquitecturaEscorIA.tex).
-- [Evolució de la concepció, disseny i abast](development/EvolucioDissenyEscorIA.tex).
-- [Desenvolupament assistit per IA](development/InformeEntornDesenvolupament.tex).
+
+La memòria conté els annexos A--E, amb numeració pròpia i referències internes. Els enllaços següents també permeten compilar els informes per separat:
+- Annex A. [Investigació computacional](research/InformeInvestigacioComputacional.tex).
+- Annex B. [Disseny i verificació](architecture/InformeDissenyEscorIA.tex).
+- Annex C. [Arquitectura detallada de la base realitzada](architecture/ArquitecturaEscorIA.tex).
+- Annex D. [Desenvolupament assistit per IA](development/InformeEntornDesenvolupament.tex).
+- Annex E. [Evolució de la concepció, disseny i abast](development/EvolucioDissenyEscorIA.tex).
 - [Instantània de l'etapa 1 (d787c12)](https://github.com/DidacLL/escorIA/archive/d787c1235e7bbb9be7c3b35f49526a57b062bef7.zip): primera part integrada, segona en curs. Consulteu el [manifest](PAC3/MANIFEST.md) per al conjunt de fitxers i l'estat de compilació.
 
 ### Procedència de les publicacions
