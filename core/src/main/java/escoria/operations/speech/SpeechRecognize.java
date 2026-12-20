@@ -21,7 +21,8 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Offline speech recognition over a local WAV audio file using Vosk.
+ * Offline speech recognition over a local audio file using Vosk.
+ * Audio must be readable and convertible to mono 16 kHz PCM by Java Sound.
  * Reads {@code vosk.model} from {@code models.properties} when not supplied directly.
  * The loaded acoustic model is owned by this instance and released by {@link #close()}.
  */
@@ -34,11 +35,12 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
     private Path loadedModelDir;
     private Model loadedModel;
 
-    public record Input(String audioPath, String modelPath) {}
+    public record Input(String filePath, String modelPath) {}
 
-    public record Word(String text, double startSeconds, double endSeconds, double confidence) {}
+    /** Times are seconds from the beginning of the audio; confidence is native Vosk output. */
+    public record Word(String word, double startSeconds, double endSeconds, double confidence) {}
 
-    public record Result(String text, List<Word> words) {}
+    public record Result(String transcript, List<Word> words) {}
 
     public SpeechRecognize(Core core) {
         super(core);
@@ -46,10 +48,10 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
 
     @Override
     public synchronized Result execute(Input input, Consumer<Result> output) {
-        if (input == null || input.audioPath() == null || input.audioPath().isBlank()) {
-            throw new IllegalArgumentException("audioPath is required.");
+        if (input == null || input.filePath() == null || input.filePath().isBlank()) {
+            throw new IllegalArgumentException("filePath is required.");
         }
-        Path audioFile = Path.of(input.audioPath());
+        Path audioFile = Path.of(input.filePath());
         if (!Files.isRegularFile(audioFile)) {
             throw new IllegalArgumentException("Audio file not found: " + audioFile);
         }
@@ -75,7 +77,7 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
             var transcript = new StringBuilder();
             var words = new ArrayList<Word>();
             while ((read = pcm.read(buffer)) >= 0) {
-                if (recognizer.acceptWaveForm(buffer, read)) {
+                if (read > 0 && recognizer.acceptWaveForm(buffer, read)) {
                     appendSegment(transcript, words, recognizer.getResult());
                 }
             }

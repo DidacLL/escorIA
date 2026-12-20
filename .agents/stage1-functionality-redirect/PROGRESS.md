@@ -106,6 +106,10 @@ Added standalone DocumentTextExtract with the specified Input and Result and Pag
 
 Upgraded the existing standalone Operation to return text, language and word-level TextBox records with one-based page identity, top-left pixel coordinates and native Tesseract confidence (0–100, not a calibrated probability). PDF pages are rendered individually at 300 DPI using existing PDFBox; images use ImageIO, including multiple frames where supported by the reader. Text retains page boundaries using form feeds. Existing language and tessdata configuration and static recognize entry point are preserved. Text and boxes are obtained through separate Tess4J calls on the same raster; this incurs extra recognition work and does not guarantee exact text-to-box alignment. Image format support depends on installed ImageIO readers. No new dependencies or OCR composition. Source inspection only; native execution, compilation and geometry verification pending.
 
+## Completed slice — Phase 1 SpeechRecognize
+
+Reconciled the existing standalone Vosk Operation with the specified Input(filePath, modelPath), Result(transcript, words) and Word(word, startSeconds, endSeconds, confidence) record names. Preserved the existing cached model, configured default model path, Java Sound conversion to mono 16 kHz PCM, segment accumulation and final flush. Zero-length reads are not passed to Vosk. Timings are seconds from audio start and confidence is native Vosk output, not calibrated. Audio support remains limited to formats readable and convertible by Java Sound; no new codecs or dependencies. Renamed record components change serialized field names; consumers must use the accepted contract. Source inspection only; no Maven execution or new tests. Native recognition and timing verification remain pending.
+
 ## Exact next pending slice
 
-Phase 1 — SpeechRecognize contract reconciliation.
+Phase 1 — DocumentRecognizeRoutine: compose native document extraction and page-selective OCR.
