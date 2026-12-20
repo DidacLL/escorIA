@@ -1,0 +1,218 @@
+% Cos compartit per l'annex de la memòria i el document autònom.
+\pxTABsetup{preset=p3c-data,paragraphcoltype=p,align=l,width={\dimexpr\linewidth-4\tabcolsep\relax},float=H}
+
+\section{Objecte i condicions de les investigacions}
+
+El capítol d'investigació computacional de la memòria desenvolupa la relació entre la capacitat que pot aportar cada tècnica i la que pot proporcionar l'enginyeria de l'aplicació. Aquí es documenten les condicions concretes de les proves i els resultats obtinguts. Part de les proves es van dur a terme amb prototips que posteriorment s'han substituït, però les dades que aporten sobre les computacions que es van experimentar continuen essent rellevants. L'avaluació de la utilitat de l'assistent integrat correspon a una fase posterior.
+
+S'han emprat quatre procediments de comprovació, en funció de la naturalesa del problema: el contrast numèric amb una realització de referència, l'examen de respostes a problemes semàntics acotats, la verificació dels resultats d'algorismes mitjançant una solució independent i les mesures de temps i recursos d'execució. Les mostres petites permeten conèixer propietats i limitacions concretes de les computacions. Per estimar la precisió o la fiabilitat general dels models caldrien altres experiments. S'han exclòs les mesures de les exploracions inicials les condicions de les quals no havien estat prou controlades.
+
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Medi de les proves de viabilitat computacional}]
+ {Component,Condicions}
+ {{Ordinador},{MSI P65 Creator 8RD}}
+ {{Processador},{Intel Core i7-8750H (6 nuclis i 12 processadors lògics)}}
+ {{Memòria},{24 GiB RAM}}
+ {{GPU},{NVIDIA GeForce GTX 1050 Ti}}
+ {{Sistema},{Windows 10 Pro 22H2}}
+ {{Entorn Java},{Temurin 25.0.5.1 amb runtime Java enllaçat}}
+ {{Inferència neuronal},{CPU}}
+
+Les investigacions A.1--A.23 del diari de l'etapa inicial permeten recuperar el context en què es van dur a terme els experiments. Les fonts enllaçades a cada apartat identifiquen la revisió exacta dels artefactes emprats en les proves i els seus resultats. Aquest informe s'ha elaborat a partir d'aquests registres, sense repetir totes les execucions.
+
+\section{Representacions semàntiques: preparació, compatibilitat i rellevància}
+
+\subsection{Contrast de la realització Java amb la de referència}
+
+Es va assajar un codificador E5-small multilingüe quantitzat mitjançant ONNX Runtime \cite{wang2024multilinguale5,e5modelcard}. Abans d'estudiar l'ús semàntic de les seves representacions era necessari comprovar que la computació sobre l'entorn Java reproduïa la de referència en Python, tant en la tokenització com en l'avaluació del graf i en la representació numèrica del resultat.
+
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Resultats de contrast de la representació i límits d'entrada},label=tab:enc]
+ {Propietat,Observació}
+ {{Tokenització Java/Python},{Sis seqüències coincidents}}
+ {{Diferència màxima de components sobre el mateix graf},{Aproximadament $5,6\cdot10^{-17}$}}
+ {{Cosinus mínim amb la representació original en coma flotant},{0,99484}}
+ {{Rellevància multilingüe},{Passatge ferroviari per davant de la recepta en els tres casos examinats}}
+ {{Entrada de 656 tokens},{Excedeix la capacitat assajada}}
+
+La coincidència numèrica amb la realització de referència mostra que la computació sobre Java és compatible per a les dades assajades. Determinar quines distincions semàntiques preserven els vectors obtinguts requereix, en canvi, provar-los en problemes de significat.
+
+\subsection{Trams temporals de la contribució}
+
+\pxTable[width={\dimexpr\linewidth-66pt\relax},caption={Mesures assajades en el tractament de cent passatges curts}]
+ {Tram,Un fil,Dos fils}
+ {{Inicialització},{2,54 s},{2,41 s}}
+ {{Preparació de 100 passatges},{646 ms},{561 ms}}
+ {{Escaneig de vectors preparats},{Aproximadament 0,55 ms},{Aproximadament 0,55 ms}}
+
+La diferència entre els costos de preparar la informació i de recuperar-la és especialment rellevant en una aplicació capaç d'executar feina independentment de la interacció amb l'usuari. La mesura de l'escaneig correspon exclusivament a la comparació de vectors preparats, sense incloure la codificació de la consulta ni l'obtenció i càrrega del material. Per a un conjunt de $n$ vectors de dimensió $d$ normalitzats, l'escaneig directe comporta $n$ productes escalars de dimensió $d$. L'obtenció del vector, en canvi, comporta l'execució de la transformació del codificador. Si el material no ha canviat, el programari pot aprofitar en consultes posteriors les representacions ja conservades i prescindir de tornar a computar-les.
+
+En proves posteriors es van emprar E5-small (384 components) i E5-base (768 components). Es van recuperar els resultats amb les configuracions corresponents després de reiniciar l'aplicació de prova. També es va comprovar que les representacions denses es podien utilitzar amb el codificador desactivat. La compatibilitat de les representacions depèn del significat de la transformació que les ha produït, ja que dos vectors de la mateixa dimensionalitat obtinguts amb transformacions diferents poden correspondre a espais diferents.
+
+\subsection{Solapament i casos negatius}
+
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Rellevància en casos multilingües i solapament de puntuacions}]
+ {Cas,Similitud observada}
+ {{Passatge pertinent en anglès},{0,792}}
+ {{Passatge pertinent en castellà},{0,825}}
+ {{Passatge pertinent en català},{0,833}}
+ {{Sis distractors},{0,659--0,793}}
+ {{Consulta d'escacs sobre una recepta (prova anterior)},{Aproximadament 0,746}}
+
+Prenent 0,79 com a llindar, es van admetre les tres respostes esperades, però també un distractor en castellà. També es va observar un cas en què tant la recuperació amb E5-small com la lèxica prioritzaven una data límit de garantia sobre una data límit de lliurament. Per a l'enginyeria de l'aplicació això introdueix una distinció important: la similitud permet ordenar alternatives, però per determinar si un document conté concretament la informació que es necessita calen altres criteris. Les puntuacions obtingudes no proporcionen encara una funció calibrada de rellevància.
+
+\textbf{Evidència primària.} \href{https://github.com/DidacLL/escorIA/blob/18766fc26b4e9c2d70644f6355bd2e02eb3d6a61/.agents/worker/operation-design/windows-proof/EncoderProof.java}{Codi de la prova de codificació (revisió 18766fc)}. \href{https://github.com/DidacLL/escorIA/blob/18766fc26b4e9c2d70644f6355bd2e02eb3d6a61/.agents/worker/operation-design/windows-proof/REPORT.md}{informe de viabilitat}. \href{https://github.com/DidacLL/escorIA/blob/4177e6a9ee3dc7c57e3387435792d21028f3e26d/.agents/orchestrator/stage1-computational-functionality/VERIFICATION.md}{registre de comprovacions posteriors (4177e6a)}. \href{https://github.com/DidacLL/escorIA/blob/e5942ae83a38b4e7dbcabbce08304ba3f570119f/.agents/orchestrator/stage1-repertoire/VERIFICATION.md}{proves multilingües i de reutilització (e5942ae)}.
+
+\section{Inferència generativa i discriminativa sobre alternatives}
+
+\subsection{Restricció a un vocabulari i adequació semàntica}
+
+Es va executar Qwen3-0.6B-Q8\_0 a la CPU amb llama.cpp restringint la sortida de les tries i judicis al vocabulari admissible. En les vuit peticions de la taula es va obtenir una etiqueta vàlida, però algunes d'aquestes etiquetes representaven respostes errònies.
+
+\pxTable[width={\dimexpr\linewidth-66pt\relax},caption={Contrast de judicis i seleccions de Qwen3-0.6B},cellmode=paragraph]
+ {Problema,Referència,Observació}
+ {{Tren abans de les 9 h (ordre 11 i 8 h)},{8 h},{11 h}}
+ {{Ordre invers},{8 h},{8 h}}
+ {{Preu no disponible},{No seleccionar},{Tria}}
+ {{Dues sortides admissibles a les 8 h},{Sense tria única},{Tria}}
+ {{Arribada a les 8 h, abans de les 9 h},{Sustentada},{Sustentada}}
+ {{No opera diumenge / opera diumenge},{Contradita},{Sustentada}}
+ {{Preu no indicat},{Indeterminada},{Sustentada}}
+ {{Confirmació pendent / confirmada},{Contradita},{Sustentada}}
+
+Tan sols es van obtenir dos encerts semàntics. És especialment il·lustratiu el canvi de resposta en invertir l'ordre de les alternatives, perquè en aquest cas un simple criteri de comparació d'hores aplicat pel programari resoldria part de la tasca que s'havia delegat al model. En les proves d'extracció, els tres casos positius produïren substrings vàlids, si bé una petició de l'hora va retornar la frase que la contenia. Una petició d'un preu absent va produir una citació inapropiada. El límit de generació també va provocar un JSON incomplet amb estat de terminació per longitud, un error en l'execució de la generació diferent de l'error en la tria del significat.
+
+\subsection{Distribució de probabilitats}
+
+Es va comprovar que les etiquetes assignades a les alternatives corresponien a tokens individuals diferents i es van recuperar les 151.936 probabilitats prèvies al mostreig. Això permet obtenir una puntuació per a cadascuna de les alternatives a partir de la mateixa computació, sense esperar que el model generi una seqüència. El codi del prototip sol·licitava inicialment 1.024 probabilitats i ampliava la petició fins a 16.384 quan calia. Si malgrat això no podia obtenir totes les puntuacions, calia identificar aquesta circumstància abans de poder donar la comparació per completa.
+
+\pxTable[width={\dimexpr\linewidth-66pt\relax},caption={Encerts de les dues formes d'explotació del model en dotze casos}]
+ {Model,Descodificació restringida,Comparació directa}
+ {{Qwen3-0.6B},7/12,7/12}
+ {{Qwen3-4B},8/12,8/12}
+
+L'interès d'obtenir directament aquestes probabilitats és la possibilitat d'aprofitar el model com a recurs discriminatiu del programari. En les proves no es va observar, però, una millora de l'exactitud agregada: el 4B va escollir erròniament una alternativa quan n'hi havia dues d'admissibles amb ambdues maneres d'obtenir la decisió.
+
+\subsection{Marges, ordre i abstenció}
+
+En una prova de dotze casos de desenvolupament i nou casos addicionals es va exigir un marge de quatre unitats logarítmiques i acord en invertir les alternatives.
+
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Distribució de resultats de la regla selectiva},label=tab:select]
+ {Resultat,Casos}
+ {{Tria correcta},6}
+ {{Abstenció correcta},8}
+ {{Tria vàlida no resolta},7}
+ {{Tria incorrecta},0}
+ {{Total},21}
+
+En els casos que requerien efectuar una tria, la cobertura va ser de $6/(6+7)=46,2\%$, mentre que en els vuit casos en què calia no triar es van obtenir totes vuit abstencions. La restricció del criteri de decisió va deixar, doncs, set casos sense resoldre. Els resultats descriuen aquesta mostra i caldrien més proves per conèixer la fiabilitat general del procediment. Es va assajar també una etapa addicional de confirmació sí/no, però no va corregir la selecció errònia que s'havia observat prèviament, ni va millorar les decisions acceptades sota la regla. Les passades individuals es van situar aproximadament entre dos i tres segons. El cost d'una nova inferència només és justificable si aporta alguna capacitat efectiva a la resolució del problema.
+
+\textbf{Evidència primària.} \href{https://github.com/DidacLL/escorIA/blob/18766fc26b4e9c2d70644f6355bd2e02eb3d6a61/.agents/worker/operation-design/windows-proof/GeneratorProof.java}{prova generativa de novembre}. \href{https://github.com/DidacLL/escorIA/blob/3d2101ffe20c600de861bc19a8bc5b6ab84841a1/.agents/orchestrator/stage1-computational-functionality/VERIFICATION.md}{comparacions discriminatives i selectives (3d2101ff)}.
+
+\section{Inferència de llenguatge natural i extracció}
+
+\subsection{Error decisiu i cas no resolt}
+
+La regla assajada per al reconeixement d'implicació en llenguatge natural (NLI) requeria una probabilitat guanyadora mínima de 0,60 i una comprovació amb una frase oposada. Es van comparar mDeBERTa-v3-base multilingüe quantitzat en ONNX i MiniLMv2 multilingüe amb l'exportació assajada.
+
+\pxTable[width={\dimexpr\linewidth-78pt\relax},caption={Distribució de resultats del judici d'evidència}]
+ {Mostra,Esperat,Omès,Erroni}
+ {{mDeBERTa (25 casos de desenvolupament)},15,10,0}
+ {{MiniLMv2 (25 casos de desenvolupament)},14,5,6}
+ {{mDeBERTa (30 casos addicionals)},19,10,1}
+
+La falsa implicació del conjunt addicional es va produir en una comparació de límit de pes en castellà. També es van observar problemes aritmètics o temporals compostos que van quedar sense resoldre, i en una prova posterior es va documentar una falsa implicació d'una contradicció en català. La probabilitat guanyadora és una magnitud pròpia de la computació del model, que no es pot equiparar a la probabilitat que l'afirmació sigui certa. L'aplicació d'un llindar regula quins resultats s'accepten i, per avaluar-ne la utilitat, cal estudiar tant aquests resultats com els casos que el procediment deixa sense resoldre.
+
+L'artefacte ONNX quantitzat de mDeBERTa tenia uns 339 MB. L'obertura del graf es va observar en 10,7 s i l'execució completa dels 30 casos i comprovacions addicionals, incloent la inicialització, en 14,4 s. Aquesta darrera mesura inclou altres comprovacions i, per tant, és insuficient per determinar la latència de cada inferència. La durada de la càrrega i la de la computació són qüestions diferenciades per a l'enginyeria d'un sistema que manté recursos inicialitzats entre successives execucions.
+
+\subsection{Correspondència entre fragment original i entrada codificada}
+
+Es va assajar XLM-R quantitzat com a recurs d'extracció de respostes. La computació selecciona un fragment del text original a partir de les posicions que estima, cosa que permet conservar la relació directa entre la informació obtinguda i la seva font.
+
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Propietats i límits de l'extracció de fragments}]
+ {Propietat,Observació}
+ {{Anglès, castellà i català},{Fragments originals amb accents}}
+ {{Unicode suplementari},{Correspondència preservada}}
+ {{Finestres solapades},{Fragment recuperat}}
+ {{Exemple sense resposta},{Cap fragment}}
+ {{Dues dades en una petició},{No resolta}}
+
+A més de la computació que estima les posicions, cal l'enginyeria que transforma aquestes posicions en una referència fidel al text original. Els resultats de les proves mostren la importància d'aquesta transformació quan hi ha caràcters Unicode suplementaris o quan la informació s'ha dividit en finestres. La petició amb dues dades va quedar sense resoldre: obtenir un fragment i compondre una resposta a partir de diverses informacions són problemes diferents.
+
+\textbf{Evidència primària.} \href{https://github.com/DidacLL/escorIA/blob/4177e6a9ee3dc7c57e3387435792d21028f3e26d/.agents/orchestrator/stage1-computational-functionality/VERIFICATION.md}{registre de NLI i holdout}. \href{https://github.com/DidacLL/escorIA/blob/e5942ae83a38b4e7dbcabbce08304ba3f570119f/.agents/orchestrator/stage1-repertoire/VERIFICATION.md}{registre d'extracció multilingüe}.
+
+\section{Transformació i aprenentatge}
+
+\subsection{Fidelitat de transformació i ús dels recursos}
+
+Es van comparar nou reformulacions amb restriccions de contingut emprant generació directa i generació en mode de raonament.
+
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Resultats de reformulació i límits de la generació}]
+ {Model i mecanisme,Observació}
+ {{Qwen3-0.6B directe},{Pèrdua de restriccions en exemples castellans i catalans}}
+ {{Qwen3-0.6B amb raonament},{Nou casos sense reformulació final en 170 tokens}}
+ {{Qwen3-4B directe},{Nou transformacions completes, set de les quals fidels segons l'examen}}
+ {{Qwen3-4B directe (cost)},{2,8--4,2 s en les transformacions completades}}
+
+Es va observar ambigüitat temporal en una compressió anglesa i una alteració de la capitalització d'un nom en català. En una prova independent de reformulació cortesa, Qwen3-4B Q4\_K\_M (artefacte aproximat de 2,50 GB) va realitzar la transformació anglesa conservant les restriccions, però va retornar sense canvis les versions castellana i catalana. Va caldre corregir el criteri emprat en la primera verificació, que havia donat per vàlida una transformació pel fet d'haver obtingut un text que conservava el contingut original. La fidelitat del contingut que cal mantenir i la transformació que s'ha demanat s'han d'examinar conjuntament.
+
+\subsection{Informació derivada d'exemples}
+
+\pxTable[width={\dimexpr\linewidth-78pt\relax},caption={Classificació amb nou títols etiquetats i set exemples independents}]
+ {Mètode,Encert,Error,Abstenció}
+ {{Veí més proper},5,1,1}
+ {{Naive Bayes},4,2,1}
+
+El procediment ajustat de Naive Bayes i el d'una sola crida van obtenir les mateixes decisions en els set casos. Des del punt de vista de l'enginyeria, això permet estudiar la possibilitat de separar l'ajust del classificador del seu ús posterior conservant la informació derivada dels exemples. Caldrien, però, altres mostres per estimar la capacitat de generalització predictiva del procediment.
+
+\textbf{Evidència primària.} \href{https://github.com/DidacLL/escorIA/blob/3d2101ffe20c600de861bc19a8bc5b6ab84841a1/.agents/orchestrator/stage1-computational-functionality/VERIFICATION.md}{transformacions i pressupost de generació}. \href{https://github.com/DidacLL/escorIA/blob/4177e6a9ee3dc7c57e3387435792d21028f3e26d/.agents/orchestrator/stage1-computational-functionality/VERIFICATION.md}{proves en tres llengües i aprenentatge amb informació preparada}.
+
+\section{Càlcul estructural i verificació independent}
+
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Dominis finits contrastats amb solucions independents}]
+ {Problema,Comprovació}
+ {{Aparellament ponderat (JGraphT 1.5.3)},{Amb 3 vèrtexs per partició i 9 arestes possibles, acord amb l'enumeració en les 512 configuracions i els 2 casos addicionals (514 casos)}}
+ {{Diferències de línies},{Reconstrucció i minimalitat respecte de LCS en 132.496 parelles ordenades}}
+ {{Assignació amb capacitats},{768 casos contrastats amb l'enumeració exhaustiva}}
+
+En el cas de l'aparellament ponderat, els pesos poden provenir d'una computació que estima la relació semàntica entre els elements. L'algorisme d'optimització opera sobre aquests pesos i les restriccions del problema i el seu resultat es pot comprovar independentment de la qualitat semàntica dels pesos. Si $d_i$ és la demanda d'un element i $C_j$ la capacitat d'una destinació, l'assignació sota capacitat es pot formular com
+\[
+\sum_j x_{ij}=1,\qquad
+\sum_i d_i x_{ij}\leq C_j,\qquad
+x_{ij}=0\text{ si la destinació no és admissible}.
+\]
+A diferència de l'aparellament un a un, una destinació pot admetre més d'un element. A partir de les dades originals es pot verificar si una assignació trobada respecta totes les condicions especificades. En canvi, una cerca interrompuda que no ha trobat una assignació no n'acredita la inexistència. Les dimensions dels casos assajats delimiten les conclusions de les proves, i la complexitat i el rendiment de la cerca per a dimensions arbitràries requereixen una anàlisi pròpia.
+
+\textbf{Evidència primària.} \href{https://github.com/DidacLL/escorIA/blob/18766fc26b4e9c2d70644f6355bd2e02eb3d6a61/.agents/worker/operation-design/windows-proof/BoundaryProof.java}{enumeració inicial}. \href{https://github.com/DidacLL/escorIA/blob/4177e6a9ee3dc7c57e3387435792d21028f3e26d/.agents/orchestrator/stage1-computational-functionality/VERIFICATION.md}{comprovacions independents de diferències, aparellaments i capacitats}.
+
+\section{Adquisició i caracterització de recursos}
+
+\pxTable[width={\dimexpr\linewidth-54pt\relax},caption={Proves acotades de reconeixement i correspondència amb la font}]
+ {Propietat,Observació}
+ {{OCR amb Tesseract \cite{smith2007tesseract} i PDFBox},{Text exacte en tres mostres netes en català, castellà i anglès}}
+ {{Posicions OCR},{Coordenades de paraula dins els límits de la pàgina}}
+ {{Pàgina buida},{Cap paraula}}
+ {{Model de llengua absent},{Fallada d'inicialització detectada}}
+ {{Vosk anglès \cite{voskmodels}},{15 paraules amb posició temporal}}
+ {{Vosk castellà},{6 edicions sobre 29 paraules de referència}}
+ {{Vosk català},{5 edicions sobre 27 paraules de referència}}
+ {{Conversió d'àudio},{16.001 frames mono en les entrades estèreo d'un segon assajades}}
+ {{Àudio truncat},{Detectat}}
+
+Els errors de paraules de les mostres castellana i catalana equivalen a 20,7\% i 18,5\% respectivament. Són les proporcions observades en aquestes dues mostres i no es poden extrapolar a tota la llengua corresponent. A banda de la fidelitat del reconeixement, també s'ha estudiat la preservació de la relació espacial o temporal amb la font original, ja que permet que les composicions i la inspecció posterior treballin amb informació més rica que el text obtingut.
+
+\pxTable[width={\dimexpr\linewidth-78pt\relax},caption={Ocupació de memòria en processos JVM nous amb feines diferents}]
+ {Càrrega,Vida del procés,Working set,Memòria privada}
+ {{OCR},{2,10 s},154 MiB,516 MiB}
+ {{Veu multilingüe},{6,56 s},241 MiB,1.039 MiB}
+ {{E5 (un fil)},{4,05 s},708 MiB,961 MiB}
+ {{E5 (dos fils)},{3,77 s},704 MiB,1.077 MiB}
+ {{Generació (onze peticions)},{22,94 s},134 MiB,500 MiB}
+
+La generació requeria, a més, un procés separat llama.cpp de working set aproximat de 1.237 MiB i 706 MiB de memòria privada. La taula mostra els recursos amb què es van dur a terme feines diferents, no presenta una comparativa de rendiment entre tècniques. Es va provar també la coexistència d'OCR, veu i E5 dins la mateixa JVM amb dos ordres diferents d'inicialització de les biblioteques natives. En OCR, el temps observat d'una primera execució en calent va ser de 989 ms i el d'una repetició de 86 ms, si bé la prova no va aïllar el motiu de la diferència.
+
+\textbf{Evidència primària.} \href{https://github.com/DidacLL/escorIA/blob/18766fc26b4e9c2d70644f6355bd2e02eb3d6a61/.agents/worker/operation-design/windows-proof/RecognitionProof.java}{reconeixement}. \href{https://github.com/DidacLL/escorIA/blob/18766fc26b4e9c2d70644f6355bd2e02eb3d6a61/.agents/worker/operation-design/windows-proof/CombinedProof.java}{coexistència}. \href{https://github.com/DidacLL/escorIA/blob/18766fc26b4e9c2d70644f6355bd2e02eb3d6a61/.agents/worker/operation-design/windows-proof/REPORT.md}{mesures originals}.
+
+\section{Síntesi i límits de l'evidència}
+
+Una de les aportacions principals de les investigacions és conèixer com es poden aprofitar de manera conjunta computacions de naturalesa molt diversa. Per exemple, una representació semàntica preparada amb anterioritat es pot conservar localment i reutilitzar en altres execucions. Una computació amb un model lingüístic pot proporcionar puntuacions per a una tria o una estimació sobre l'evidència disponible. Sobre una matriu de pesos obtinguts mitjançant aquestes computacions es poden resoldre problemes d'assignació amb algorismes que operen amb les restriccions conegudes pel programari. L'organització del còmput i de la informació permet, doncs, formular els problemes de manera diferent i evitar delegar en una única inferència responsabilitats que poden ser assumides per l'enginyeria del sistema. És aquest principi, i la possibilitat material d'aprofitar aquestes tècniques en maquinari personal d'ús general, el que fonamenta la concepció d'escorIA. La utilitat de l'assistent que en resulta es podrà avaluar a mesura que s'integri i es verifiqui la seva funcionalitat.
+
+El diari de l'etapa inicial \href{https://github.com/DidacLL/escorIA/blob/91dbe35c811deb8d44d5193af7dcec8b84604677/documentation/research/Stage1_implementation_and_experimental_diary.md#L3085-L4058}{A.1--A.23} recull el context ampli i l'inventari d'evidència de les investigacions. La \href{https://github.com/DidacLL/escorIA/blob/91dbe35c811deb8d44d5193af7dcec8b84604677/documentation/research/Stage1_implementation_and_experimental_diary.md#L11202-L11321}{síntesi E.2--E.7} en distingeix els resultats quantitatius. Els enllaços als artefactes primaris d'aquest informe permeten recuperar els casos, les condicions més detallades i les comprovacions originals.
