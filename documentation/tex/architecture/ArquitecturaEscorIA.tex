@@ -385,13 +385,13 @@ La interfície s'organitza en \texttt{Dashboard}, que crea la finestra i les qua
 \tikzset{uml/.style={draw=primaryColor!80,fill=primaryColor!4,rounded corners=1pt,align=center,inner sep=4pt,font=\small},association/.style={draw=primaryColor!80},dependency/.style={dashed,->,>=Stealth,draw=primaryColor!80},generalization/.style={-{Triangle[open,length=3mm,width=2mm]},draw=primaryColor!80}}
 \node[uml,text width=36mm] (dash) at (0,4) {{\scriptsize\itshape JavaFX Application}\\\textbf{\texttt{Dashboard}}\\\rule{\linewidth}{.35pt}\\{\scriptsize + start(Stage)}};
 \node[uml,text width=32mm] (home) at (-4.9,1.5) {\textbf{\texttt{HomeView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize setObserving(...)}};
-\node[uml,text width=32mm] (activity) at (-1.6,1.5) {\textbf{\texttt{ActivityView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize refresh()\refreshDetails()}};
-\node[uml,text width=31mm] (config) at (1.6,1.5) {\textbf{\texttt{ConfigurationView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize ensureLoaded()\mayClose(...)}};
-\node[uml,text width=33mm] (play) at (4.9,1.5) {\textbf{\texttt{PlaygroundView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize execute()\refreshResult()}};
+\node[uml,text width=32mm] (activity) at (-1.6,1.5) {\textbf{\texttt{ActivityView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize refresh()\\refreshDetails()}};
+\node[uml,text width=31mm] (config) at (1.6,1.5) {\textbf{\texttt{ConfigurationView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize ensureLoaded()\\mayClose(...)}};
+\node[uml,text width=33mm] (play) at (4.9,1.5) {\textbf{\texttt{PlaygroundView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize execute()\\refreshResult()}};
 \node[uml,text width=31mm] (logs) at (-4.9,-1.4) {\textbf{\texttt{LogView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize setObserving(...)}};
 \node[uml,text width=31mm] (details) at (-1.6,-1.4) {\textbf{\texttt{RunDetails}}\\\rule{\linewidth}{.35pt}\\{\scriptsize show(RunDTO)}};
 \node[uml,text width=31mm] (editor) at (1.6,-1.4) {\textbf{\texttt{RoutineEditor}}\\\rule{\linewidth}{.35pt}\\{\scriptsize save(); compile()}};
-\node[uml,text width=31mm] (opinput) at (4.9,-1.4) {\textbf{\texttt{OperationInput}}\\\rule{\linewidth}{.35pt}\\{\scriptsize show(TypeDTO)\getValue()}};
+\node[uml,text width=31mm] (opinput) at (4.9,-1.4) {\textbf{\texttt{OperationInput}}\\\rule{\linewidth}{.35pt}\\{\scriptsize show(TypeDTO)\\getValue()}};
 \node[uml,text width=31mm] (compare) at (4.9,-3.6) {\textbf{\texttt{RunComparison}}\\\rule{\linewidth}{.35pt}\\{\scriptsize openRun(UUID)}};
 \node[uml,text width=31mm] (value) at (-1.6,-3.6) {\textbf{\texttt{ValueView}}\\\rule{\linewidth}{.35pt}\\{\scriptsize show(JsonNode)}};
 \foreach \child in {home,activity,config,play}{\draw[association] (dash.south)--(\child.north);}
