@@ -6,6 +6,7 @@
   {\pxTFGsetup{title={Aplicacions~AI-native~amb~inferència~local~i~sobirania~de~l'usuari:~Una~prova~de~concepte~en~maquinari~d'ús~general}}}
 \ExplSyntaxOff
 \pxTFGsetup{keywords={Assistència personal, computació local, sobirania de l'usuari}}
+\pxTABsetup{preset=p3c-data,paragraphcoltype=p,align=l,width={\dimexpr\linewidth-4\tabcolsep\relax},float=H}
 \begin{document}
 \setcounter{section}{-1}
 
@@ -32,7 +33,7 @@ El projecte manté la pregunta sobre la possibilitat d’una assistència person
 \item[Avaluació final prevista per a PAC3] Pendent — Depèn de completar i integrar prou funcionalitat.
 \end{description}
 
-Les proves han revelat, entre altres resultats, que una resposta formalment vàlida pot ser semànticament incorrecta i que la preparació de representacions pot separar-se de la seva reutilització. Són resultats de recerca sobre casos i condicions concrets, no una mesura de l’assistent complet. La memòria en presenta les condicions i els límits.
+L'avanç científic i tècnic s'observa en tres conjunts d'evidències: la caracterització de contribucions computacionals en maquinari personal (representacions, comparacions, selecció, extracció i resolució estructural), les proves de viabilitat d'enginyeria (residència, compilació, recursos, fidelitat de la informació i concurrència) i la realització de la base integrada. La memòria relaciona aquests resultats amb la pregunta de recerca. Els informes complementaris recullen les dades i les revisions primàries.
 
 \subsection{Justificació dels canvis}
 
@@ -46,7 +47,7 @@ Una primera línia de disseny i implementació va acumular supòsits i mecanisme
 
 En relació amb la base i la primera integració previstes a T2–T3, s’han investigat mecanismes Java locals, execució resident, composició, recursos i interacció, i s’ha integrat una primera part de la plataforma. Les proves històriques de viabilitat són evidència d’aquests mecanismes en les condicions examinades, no caracteritzacions del producte final.
 
-Pel que fa a T4, s’han comparat tècniques especialitzades, representacions preparades, generació i càlcul convencional en investigacions acotades. Les diferències entre validesa estructural, adequació semàntica i cobertura de les decisions informen la selecció i la verificació de funcionalitats. La realització d’aquestes funcionalitats en la segona part continua oberta. Per a T5 s’ha identificat la necessitat d’avaluar sobre una aplicació integrada; aquesta avaluació no s’ha completat.
+Pel que fa a T4, s’han comparat tècniques especialitzades, representacions preparades, generació i càlcul convencional en investigacions acotades. Les diferències entre validesa estructural, adequació semàntica i cobertura de les decisions informen la selecció i la verificació de funcionalitats. La realització de la segona part continua oberta. El 20 de desembre s'ha integrat la PR 120 a la branca de l'etapa 1 (\texttt{d787c12}); els canvis recents refinen la distinció entre computacions elementals, composició, durada dels recursos i informació preparada persistent. La integració d'aquesta contribució representa progrés de realització; encara cal completar l'acceptació de la segona part. Per a T5 s’ha identificat la necessitat d’avaluar sobre una aplicació integrada; aquesta avaluació no s’ha completat.
 
 \subsection{Activitats no previstes i realitzades o programades}
 
@@ -66,15 +67,33 @@ El pla de la PAC1 preveia T1 de delimitació fins al 22 d’octubre; T2 de base 
 \item[Vídeo 16 de gener i defensa 18–25 de gener] Mantenir les fites acadèmiques previstes i preparar la presentació amb els resultats efectivament assolits.
 \end{description}
 
-L’ordre revisat és provisional, no una garantia de durades. Per mitigar el retard es manté estable la direcció acordada, se separen la base i la funcionalitat per facilitar-ne la integració, es limita l’abast especulatiu i es prioritzen verificacions de comportament i una avaluació experimental enfocada. Si el temps no permet completar una comparació, es comunicarà com a pendent en lloc d’inferir-la de proves separades.
+El cronograma actualitzat mostra la finestra real de realització de la primera part a partir del 17 de desembre, la integració en curs a la data de tall i la seqüència de treball proposada fins al lliurament final. Les finestres futures són estimacions de planificació subjectes a l'estat de la funcionalitat; les fites acadèmiques es mantenen.
+
+\noindent\begin{minipage}{\linewidth}
+\pxGantt{start=17/12/2026,end=25/01/2027,days-per-block=20,label-max-width=40mm}
+\pxGanttItem{Realització base (fet)}{17/12/2026}{19/12/2026}
+\pxGanttItem{Funcionalitat en curs}{20/12/2026}{20/12/2026}
+\pxGanttItem{Funcionalitat i integració (prev.)}{21/12/2026}{30/12/2026}
+\pxGanttItem{Verificació i avaluació (prev.)}{27/12/2026}{08/01/2027}
+\pxGanttItem{Memòria i resultats (prev.)}{21/12/2026}{10/01/2027}
+\pxGanttItem{PAC4}{10/01/2027}{10/01/2027}
+\pxGanttItem{Presentació i vídeo}{11/01/2027}{16/01/2027}
+\pxGanttItem{Defensa}{18/01/2027}{25/01/2027}
+\pxGanttEnd
+\end{minipage}
+
+La seqüència prioritza obtenir un increment utilitzable amb prou marge per exercitar-lo i documentar-lo. Per mitigar el retard es manté estable la direcció acordada, se separen la base i la funcionalitat per facilitar-ne la integració, es limita l’abast especulatiu i es prioritzen verificacions de comportament i una avaluació experimental enfocada. Si el temps no permet completar una comparació, es comunicarà com a pendent en lloc d’inferir-la de proves separades.
 
 \section{Resultats parcials i entregables adjunts}
-El conjunt preparat per al lliurament conté els fitxers següents:
-\begin{itemize}
-\item La memòria acumulativa \texttt{DidacLlorens\_TFG\_Memòria.pdf}, amb l'estat i les conclusions provisionals.
-\item Aquest informe \texttt{DidacLlorens\_TFG\_PAC3.pdf}.
-\item \texttt{escoria-part1-91dbe35c.zip}, selecció de fonts de la primera part integrada, corresponent a la revisió \texttt{91dbe35c}.
-\item \texttt{escoria-part2-wip-7b663ccc.zip}, selecció de fonts de la segona part en desenvolupament a la revisió \texttt{7b663ccc}.
-\end{itemize}
-Els arxius de codi són subconjunts seleccionats, no distribucions completes ni una aplicació final validada. El manifest identifica les revisions completes, els fitxers i les seves empremtes. La segona part i l'avaluació integrada resten pendents.
+
+\pxTable[caption={Documents i evidències del lliurament de seguiment},cellmode=paragraph]
+ {Document o material,Resultat que es documenta}
+ {{Memòria acumulativa},{Fonaments de la recerca, resultats computacionals, disseny, realització, discussió i conclusions provisionals.}}
+ {{Informe PAC3},{Compliment d'objectius, activitats, desviacions i cronograma actualitzat.}}
+ {{Investigació computacional},{Condicions d'assaig, dades, contrasts de realitzacions, computacions especialitzades i traçabilitat.}}
+ {{Disseny i verificació d'escorIA},{Viabilitat Java, costos materials, composició, persistència, interfície i comprovacions de realització.}}
+ {{Desenvolupament assistit per intel·ligència artificial},{Contribucions i episodis d'enginyeria, coordinació, interpretació d'evidències i integració.}}
+ {{Codi i recursos de treball a la revisió d787c12},{Instantània de l'etapa 1 amb la primera part integrada i el treball de la segona part en curs.}}
+
+Els tres informes complementaris són annexos documentals independents de la memòria. La font del producte és accessible a \href{https://github.com/DidacLL/escorIA/tree/d787c1235e7bbb9be7c3b35f49526a57b062bef7}{la revisió immutable d787c12}, amb \href{https://github.com/DidacLL/escorIA/archive/d787c1235e7bbb9be7c3b35f49526a57b062bef7.zip}{arxiu ZIP de la instantània}. Aquesta revisió documenta el codi disponible a la data de tall: la distribució final i l'avaluació de la funcionalitat integrada resten pendents. Els informes identifiquen també els registres de les proves històriques que han aportat coneixement al desenvolupament.
 \end{document}

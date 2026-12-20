@@ -1,0 +1,86 @@
+\input{../TFGPreamble.tex}
+\LoadPreamble*[DIA,diagrams-config={unit=1cm,float=H}]{Informe}[Desenvolupament assistit per intel·ligència artificial: experiència i evidència]
+\PECTeXcover{text-title={Desenvolupament assistit per intel·ligència artificial}}
+\renewcommand{\pxDEFnoplagi}[1]{Document complementari del TFG d'escorIA. Data de tall: 20 de desembre de 2026.}
+\pxTABsetup{preset=p3c-data,paragraphcoltype=p,align=l,width={\dimexpr\linewidth-4\tabcolsep\relax},float=H}
+\begin{document}
+
+\section{Context i mètode de l'estudi}
+
+La construcció d'escorIA constitueix una experiència de desenvolupament individual assistida per diversos serveis d'IA, amb un repositori públic com a medi d'intercanvi i de continuïtat del treball. El desenvolupament ha comprès investigació computacional, enginyeria de programari i elaboració acadèmica. L'enginyer estableix el propòsit, pren les decisions de producte i avalua les contribucions; les eines contribueixen a obtenir, elaborar i verificar resultats de naturalesa diversa. L'interès metodològic consisteix a examinar les relacions entre aquestes activitats i les seves conseqüències sobre el coneixement, el disseny i la realització.
+
+L'anàlisi recupera episodis documentats de l'etapa inicial. Pren com a índex els casos C.2--C.36 del diari de desenvolupament, consolidats a C.37--C.38; el repositori permet examinar les revisions de codi i els artefactes de prova. Aquesta metodologia de reconstrucció qualitativa estudia fets i canvis observables, sota les condicions històriques en què van succeir. L'explicació d'una seqüència d'enginyeria es distingeix de l'atribució d'intencions o causes internes als sistemes d'IA.
+
+Font de la reconstrucció: \href{https://github.com/DidacLL/escorIA/blob/91dbe35c811deb8d44d5193af7dcec8b84604677/documentation/research/Stage1_implementation_and_experimental_diary.md}{diari d'etapa 1, revisió 91dbe35c}. Els identificadors de casos que segueixen corresponen a l'estructura del diari, amb referències a les revisions tècniques.
+
+\section{Organització de la recerca i de la realització}
+
+El projecte ha posat en relació formes complementàries de treball: descoberta d'alternatives, investigació de propietats concretes, realització del programari, mesura dels seus comportaments i elaboració del coneixement. En les investigacions computacionals, l'assistència ha contribuït a elaborar contrasts de realitzacions, analitzar configuracions, construir exemples amb criteris de correcció i exercitar algorismes. Les proves de viabilitat de programari, per la seva banda, han requerit treball específic sobre Java, comunicació local entre processos, compilació, recursos i mecanismes d'interfície. Els informes complementaris de computació i enginyeria identifiquen els resultats i artefactes d'aquestes contribucions.
+
+Els Plans han estat un recurs de coordinació temporal per donar continuïtat a conjunts de treball amb resultats relacionats. La direcció del projecte, els contractes i el coneixement tècnic rellevants han evolucionat cap a documents de responsabilitat pròpia. La història Git ha permès recuperar l'evidència generada en contribucions substituïdes, i les branques de realització han facilitat la feina paral·lela en parts que compartien contractes. Els casos C.30--C.34 documenten l'evolució d'aquesta organització, incloent els problemes de coordinació, revisió i integració contínua.
+
+\begin{pxDiagram}[caption={Relació entre activitats i formes d'evidència en el desenvolupament},label=fig:metode,framed=false]
+\begin{scope}[every node/.style={draw=primaryColor!70,fill=primaryColor!7,rounded corners=2pt,text width=34mm,align=center,font=\small,inner sep=4pt}]
+\node (question) at (0,3.8) {Propòsit i qüestió\\d'enginyeria};
+\node (research) at (-4,1.8) {Investigacions\\i alternatives};
+\node (impl) at (0,1.8) {Realització\\i composició};
+\node (test) at (4,1.8) {Verificació\\i ús};
+\node (record) at (0,-.3) {Repositori: codi,\\resultats i decisions};
+\end{scope}
+\draw[->,>=Stealth] (question)--(research);
+\draw[->,>=Stealth] (question)--(impl);
+\draw[->,>=Stealth] (research)--(impl);
+\draw[->,>=Stealth] (impl)--(test);
+\draw[->,>=Stealth] (research)--(record);
+\draw[->,>=Stealth] (impl)--(record);
+\draw[->,>=Stealth] (test)--(record);
+\draw[->,>=Stealth] (test.north) |- (question.east);
+\end{pxDiagram}
+
+\section{Relació entre pregunta, assaig i decisió computacional}
+
+Una dificultat observada durant la recerca ha estat delimitar l'espai de problemes. En el bloqueig conceptual recollit a C.2, la possibilitat de construir diferents abstraccions va ocupar una part substancial de les decisions; els encàrrecs de treball successius van permetre separar incerteses tècniques concretes. La posterior exploració de tècniques a la PR 33 comprenia alternatives de naturalesa diferenciada, entre les quals procediments de comparació estructural i assignació. L'interès d'aquesta ampliació de la recerca és que situa les possibilitats del còmput més enllà de les capacitats d'un generador de text.
+
+En els casos C.3 i C.4 s'observa una relació problemàtica entre les premisses de la recerca i la síntesi posterior. En les investigacions paral·leles inicials, diversos encàrrecs partien d'un mateix conjunt de categories proposat amb anterioritat. La seva convergència podia explicar-se per la dependència d'aquest punt de partida i aportava informació limitada sobre l'espai d'alternatives. En altres contribucions, els contrasts havien mostrat que la validesa estructural d'una resposta podia coexistir amb una interpretació incorrecta. Tot i així, el disseny posterior va tendir a concentrar diverses funcionalitats en variants de generació guiada per instruccions i JSON.
+
+\pxTable[caption={Relació entre evidència i evolució de la recerca},cellmode=paragraph]
+ {Cas i registre,Relació observada}
+ {{C.2; \href{https://github.com/DidacLL/escorIA/commit/0f673a69}{0f673a69} i \href{https://github.com/DidacLL/escorIA/pull/17}{PR 17}},{De la discussió d'abstraccions a la separació de preguntes tècniques exercitables.}}
+ {{C.3; \href{https://github.com/DidacLL/escorIA/pull/18}{PR 18} i \href{https://github.com/DidacLL/escorIA/pull/33}{PR 33}},{Efecte del punt de partida compartit; ampliació a famílies de tècniques i problemes complementaris.}}
+ {{C.4; \href{https://github.com/DidacLL/escorIA/commit/01b0c7f4}{01b0c7f4}},{Separació entre evidència empírica i decisió de disseny: resultats d'adequació semàntica que no es transferien a la selecció funcional.}}
+ {{C.10, C.24 i C.25},{Transformació de condicions particulars d'assaig o hipòtesis d'implementació en obligacions generals de l'aplicació.}}
+
+Aquesta experiència motiva una articulació de la recerca basada en el significat i les propietats de les contribucions. Les propostes d'implementació són material per a l'estudi, mentre que el contrast de comportaments identifica propietats efectivament exercitades. Aquesta distinció és particularment important en una recerca sobre composició, perquè les propietats de les contribucions determinen les relacions que poden establir amb altres computacions.
+
+\section{Relació entre propietat d'enginyeria i mecanisme}
+
+En l'evolució del disseny s'han observat casos en què una implementació particular acabava redefinint la propietat que havia de preservar. La comunicació entre processos, la informació dels Runs i la composició de funcionalitat en són exemples. La revisió dels contractes va requerir tornar a situar la propietat en el context de l'aplicació i prendre decisions sobre quina part del sistema la realitzava.
+
+\pxTable[caption={Casos de precisió i preservació de propietats d'enginyeria},cellmode=paragraph]
+ {Registre,Problema i resultat de la intervenció}
+ {{C.13; \href{https://github.com/DidacLL/escorIA/commit/4534cb3e}{4534cb3e}},{Una fallada del gestor de registre alterava el resultat comunicat d'una execució. Es va aïllar el mecanisme de registre i es va preparar una regressió concreta.}}
+ {{C.14; \href{https://github.com/DidacLL/escorIA/commit/9627e053}{9627e053}},{En l'ús directe del Dashboard la selecció d'una altra Routine destruïa una edició. El tractament de l'estat no desat va permetre delimitar el recorregut d'interacció.}}
+ {{C.18; \href{https://github.com/DidacLL/escorIA/commit/ca95c267}{ca95c267}},{Separació del desenvolupament de la base d'execució i interacció de la investigació i realització de funcionalitat computacional.}}
+ {{C.20; \href{https://github.com/DidacLL/escorIA/commit/47befc43}{47befc43}, \href{https://github.com/DidacLL/escorIA/commit/5bb5b3ef}{5bb5b3ef}},{Trasllat de l'escriptura i després de la serialització fora del camí de la computació: precisió progressiva de la propietat de l'execució.}}
+ {{C.21--C.22; \href{https://github.com/DidacLL/escorIA/commit/8321a646}{8321a646}},{Revisió de la identitat d'execució, l'estat i la composició directa, evitant convertir la persistència històrica en un mecanisme necessari per invocar altres computacions.}}
+ {{C.23},{Disseny col·laboratiu de la continuació Java: ús de la semàntica i els mecanismes del compilador, generació de casos i conservació explícita de valors.}}
+ {{\href{https://github.com/DidacLL/escorIA/commit/eec7da9}{eec7da9}},{Revisió dels límits i del còdec de transport després d'identificar el caràcter incidental del límit inicial d'1 MiB.}}
+ {{\href{https://github.com/DidacLL/escorIA/commit/2948069}{2948069}, PR 120},{Refinament de les durades d'instàncies compartides i de la publicació d'informació preparada. En aquesta relació, l'èxit de preparar estat persistent exigeix que se n'hagi completat l'escriptura.}}
+
+Els casos posen en relació dos tipus d'aportació. La formulació d'una propietat permet delimitar l'encàrrec i identificar un comportament esperat; l'exercici del mecanisme permet obtenir evidència sobre la seva realització. El cas del generador de Routines exemplifica una contribució positiva de disseny: en comptes d'intentar abstraure tota la semàntica del còmput, la relació entre anàlisi del compilador, codi executable i punt de recuperació permet construir un mecanisme explícit sobre Java. La correcció d'una incidència d'interacció, al seu torn, es pot basar en el recorregut observable i comprovar que les transicions preservin la informació de l'usuari.
+
+\section{Recuperació de coneixement i integració de contribucions}
+
+La substitució de la realització inicial va comportar la necessitat de recuperar el coneixement obtingut. El cas C.7 identifica les relacions entre el coneixement adquirit durant els assajos i la direcció acceptada per al producte. Els contrastos sobre transport, capacitat de representació, compilació i proves algorísmiques segueixen essent interpretables quan la seva pregunta i les seves condicions són conegudes. En canvi, la recuperació de descripcions o catàlegs sense contrast amb el codi pot propagar decisions ja superades (C.19).
+
+La coordinació entre les PR \href{https://github.com/DidacLL/escorIA/pull/118}{118} i \href{https://github.com/DidacLL/escorIA/pull/119}{119} mostra l'aplicació de la separació del Core i del Dashboard en treball paral·lel. La representació recursiva de tipus de les entrades i els resums d'execució van donar lloc a peticions de modificació de contracte. La integració no era simplement la verificació de dues compilacions independents, sinó la confrontació del comportament de les parts a través del contracte compartit. Les revisions \texttt{5707240} i \texttt{85c7016} documenten aquests refinaments. L'ús directe a Windows va afegir observacions sobre recorreguts que no quedaven completament exercitats per les proves aïllades.
+
+\section{Implicacions metodològiques i abast}
+
+L'experiència permet distingir la capacitat de generar una proposta, la capacitat d'investigar una propietat i la capacitat d'integrar una contribució coherent amb el problema d'enginyeria. Les aportacions de recerca i realització d'escorIA mostren l'abast tècnic que pot tenir l'assistència. L'organització del treball al voltant de resultats revisables ha permès recuperar, combinar i corregir aportacions entre serveis i sessions; la seva utilitat depèn de situar-les en relació amb els propòsits del projecte i de preservar l'evidència i els límits de les comprovacions.
+
+El cas també mostra la importància de l'autoritat sobre l'objecte d'estudi. Durant l'elaboració acadèmica s'ha observat una substitució del posicionament de l'autor respecte de la indústria de la intel·ligència artificial per una formulació més favorable a aquella indústria; l'autor l'ha identificada i corregida. Això amplia la dimensió del control d'un resultat assistit des del comportament del programari fins a la preservació de la seva autoria intel·lectual.
+
+Els episodis estudiats corresponen a un projecte i unes condicions de treball particulars. Són relacions documentades a través de resultats, revisions i ús directe, no observacions estadísticament independents. Una estimació de productivitat comparada exigiria controlar les tasques, el temps, la qualitat, el context i els recursos disponibles per a cada forma de treball. La contribució d'aquest informe és qualitativa: identifica formes de treball substancial, mecanismes de transferència del coneixement i problemes observables de la seva interpretació i integració.
+
+\end{document}

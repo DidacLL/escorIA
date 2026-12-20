@@ -1,6 +1,6 @@
 # Documentació acadèmica del TFG
 
-La documentació acadèmica recull el projecte i les evidències disponibles en el moment de redactar-la. La memòria inclou el disseny i la feina anteriors a la reconciliació del 12 de desembre de 2026. Per a les decisions vigents, vegeu l’[arquitectura](../ARCHITECTURE.md) i els [compromisos de les dues etapes](../../STAGE-1.md).
+La documentació acadèmica recull el projecte i les evidències disponibles en el moment de redactar-la. La revisió de treball de la PAC3 recupera la recerca, el disseny i les contribucions d'enginyeria de l'etapa inicial, i incorpora l'estat a 20 de desembre de 2026. Per a les decisions vigents, vegeu l’[arquitectura](../ARCHITECTURE.md) i els [compromisos de les dues etapes](../../STAGE-1.md).
 
 La base de treball recuperada és la [instantània del 9 de desembre, anterior al 10 de desembre](https://github.com/DidacLL/escorIA/tree/df859359faa16886b34af455451edc1d6d015282/documentation/tex), amb la PAC0, la PAC1 revisada, la PAC2 revisada i la memòria acumulativa, el preàmbul, la bibliografia i el context de compilació corresponents.
 
@@ -13,9 +13,9 @@ La base de treball recuperada és la [instantània del 9 de desembre, anterior a
 | Revisions posteriors de la PAC1 i la PAC2 | Conservades a Git | [Branca acadèmica posterior al 10 de desembre](https://github.com/DidacLL/escorIA/tree/5afcf66a068f5d4ed925ce988ab67ca514a01ac0/documentation/tex). |
 | Informes de suport | Conservats a Git | [Fonts i annexos històrics](https://github.com/DidacLL/escorIA/tree/12ffdaf3c6ce0cd8fe565ff81a8ec1c277e4b1e0/documentation/tex). |
 
-La PAC0, la PAC1 i la PAC2 recuperades mantenen el text exacte de la instantània. La memòria incorpora la rectificació del 12 de desembre, amb les precisions necessàries per distingir els resultats anteriors, el disseny retirat i la realització pendent. Els informes de suport ja incorporats a la memòria no es publiquen com a documents de treball independents.
+La PAC0, la PAC1 i la PAC2 recuperades mantenen el text exacte de la instantània. La memòria incorpora la rectificació del 12 de desembre, amb les precisions necessàries per distingir els resultats anteriors, el disseny retirat i la realització pendent. Els informes de suport de la PAC3 documenten les investigacions de manera independent i complementària.
 
-Els quatre documents comparteixen el [preàmbul](TFGPreamble.tex) i la [bibliografia](references.bib) recuperats. Per compilar localment des de l'arrel, feu servir `./documentation/tex/build.ps1 -Document 'Memòria/DidacLlorens_TFG_Memòria.tex'` o indiqueu la ruta de l'altre document.
+Els documents comparteixen el [preàmbul](TFGPreamble.tex) i la [bibliografia](references.bib) recuperats. Per compilar localment des de l'arrel, feu servir `./documentation/tex/build.ps1 -Document 'Memòria/DidacLlorens_TFG_Memòria.tex'` o indiqueu la ruta de l'altre document.
 
 La [recepta històrica de compilació](https://github.com/DidacLL/escorIA/blob/df859359faa16886b34af455451edc1d6d015282/.github/workflows/latex.yml) apuntava a la branca principal de P3CTeX i a una etiqueta variable de la imatge TeX Live. Els registres de les sis execucions de sota identifiquen la revisió i l’empremta de la imatge que es van fer servir. El [flux de CI d’aquesta branca](../../.github/workflows/latex.yml) fixa aquests mateixos valors.
 
@@ -24,6 +24,15 @@ Els PDF de [GitHub Pages](https://didacll.github.io/escorIA/documentation/) pode
 - Edició de la memòria del 8 de desembre. [Branca acadèmica](https://github.com/DidacLL/escorIA/actions/runs/48139003870), [comprovació de la PR](https://github.com/DidacLL/escorIA/actions/runs/48139026087).
 - Instantània anterior al 10 de desembre. [Branca acadèmica](https://github.com/DidacLL/escorIA/actions/runs/48193065600), [comprovació de la PR](https://github.com/DidacLL/escorIA/actions/runs/48193072373).
 - Revisió del 10 de desembre. [Branca acadèmica](https://github.com/DidacLL/escorIA/actions/runs/48638867981), [comprovació de la PR](https://github.com/DidacLL/escorIA/actions/runs/48638882350).
+
+## PAC3 — conjunt de treball a 20 de desembre de 2026
+
+- [Memòria acumulativa](Mem%C3%B2ria/DidacLlorens_TFG_Mem%C3%B2ria.tex).
+- [Informe PAC3](PAC3/DidacLlorens_TFG_PAC3.tex).
+- [Investigació computacional](research/InformeInvestigacioComputacional.tex).
+- [Disseny i verificació](architecture/InformeDissenyEscorIA.tex).
+- [Desenvolupament assistit per IA](development/InformeEntornDesenvolupament.tex).
+- [Instantània de l'etapa 1 (d787c12)](https://github.com/DidacLL/escorIA/archive/d787c1235e7bbb9be7c3b35f49526a57b062bef7.zip): primera part integrada, segona en curs. Consulteu el [manifest](PAC3/MANIFEST.md) per al conjunt de fitxers i l'estat de compilació.
 
 ### Procedència de les publicacions
 
@@ -38,4 +47,5 @@ La [CI actual](../../.github/README.md) publica automàticament des de `main` i 
 
 Els [apunts històrics de metodologia de la branca acadèmica](https://github.com/DidacLL/escorIA/blob/5afcf66a068f5d4ed925ce988ab67ca514a01ac0/documentation/.agents/latex-expert/AI-ASSISTED-DEVELOPMENT.md) conserven les observacions del 10 de desembre sobre la CI i les limitacions dels enfocaments centrats en prompts.
 
-La PAC3 haurà d’explicar l’evolució del projecte i distingir els compromisos del pla original, els lliuraments efectius i els resultats verificats. Els lliuraments anteriors i la memòria anterior a la rectificació es conserven a les revisions històriques indicades.
+La PAC3 explica l’evolució del projecte i distingeix els compromisos del pla original, els lliuraments efectius i els resultats verificats. Els lliuraments anteriors i la memòria anterior a la rectificació es conserven a les revisions històriques indicades.
+
