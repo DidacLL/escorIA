@@ -34,6 +34,14 @@ Reuses existing TextProcessing normalization, tokenization and two-row Levenshte
 
 Source review only; independent tests and CI compilation remain pending. Existing TextMatch and ranking code are not used by this family; their disposition remains separate work.
 
+## Completed slice — Phase 1 VectorSimilarity
+
+Introduced standalone `core/src/main/java/escoria/operations/similarity/VectorSimilarity.java` with `Input(float[] left, float[] right)` and `Result(double score)`. This is a cosine similarity computation, not a `TextSimilarity` strategy or a new Family: cosine ranges from -1 to 1, so it must not be interpreted as the normalized text score contract.
+
+Both arrays must be nonnull, nonempty, of equal dimension and entirely finite; invalid inputs raise `IllegalArgumentException`. Zero magnitude on either side returns 0.0 (undefined direction); other scores retain negative values for opposed directions. Computation scales components before accumulation and clamps rounding overflow to [-1, 1]. Neither input array is mutated. No model or retained-state dependency was introduced.
+
+Source inspection against the Java 25 Operation contract and redirect completed. No new tests or Maven execution were performed in the connector-only environment; independent verification remains pending.
+
 ## Exact next pending slice
 
-Phase 1 — VectorSimilarity: implement the vector-pair cosine contract before embedding composition. Retained vector preparation and EmbeddingTextSimilarityRoutine remain pending.
+Phase 1 — retained computational state storage helper: establish an ordinary Java state store supporting subsequent preparation Operations and durable named artifacts, with compatibility metadata where needed. Preparation Operations and embedding composition remain pending.
