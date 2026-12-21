@@ -101,7 +101,7 @@ class RoutineCodeAreaTest {
             return null;
         });
         awaitLintSettled(status);
-        assertEquals("Syntax OK · Ctrl+Space for suggestions", onFxThread(status::getText));
+        assertEquals("Body syntax OK · Ctrl+Space suggestions · Ctrl+Insert insert by title", onFxThread(status::getText));
 
         String badCheckpoint = """
             if (true) {
@@ -143,7 +143,7 @@ class RoutineCodeAreaTest {
         });
         awaitLintSettled(status);
         String msg = onFxThread(status::getText);
-        assertTrue(msg.startsWith("Syntax:"), () -> "Expected syntax error status, got: " + msg);
+        assertTrue(msg.startsWith("Lint:"), () -> "Expected lint error status, got: " + msg);
     }
 
     @Test
@@ -165,7 +165,33 @@ class RoutineCodeAreaTest {
         // Wait for deferred Platform.runLater auto-replacement.
         onFxThread(() -> null);
 
-        assertEquals("core.run(ExtractText", onFxThread(area::getText));
+        assertEquals("core.run(ExtractText.class", onFxThread(area::getText));
         assertEquals(List.of("escoria.operations.ExtractText"), addedImports);
+    }
+
+    @Test
+    void flagsMissingDotClassInCoreRunAndShowsIncompleteHeader() throws Exception {
+        var status = onFxThread(Label::new);
+        var area = onFxThread(() -> new RoutineCodeArea(List::of, s -> {}, status, () -> false));
+        area.setKnownClassNames(() -> java.util.Set.of("CentroidClassifyRoutine"));
+        area.setHeaderValidation(() -> "Select a Family or enter both Input type and Output type.");
+
+        onFxThread(() -> {
+            area.replaceText("core.run(CentroidClassifyRoutine, input);");
+            return null;
+        });
+        awaitLintSettled(status);
+        String missingClass = onFxThread(status::getText);
+        assertTrue(missingClass.contains("CentroidClassifyRoutine.class"),
+            () -> "Expected missing .class hint, got: " + missingClass);
+
+        onFxThread(() -> {
+            area.replaceText("return input;");
+            return null;
+        });
+        awaitLintSettled(status);
+        String headerMsg = onFxThread(status::getText);
+        assertTrue(headerMsg.startsWith("Incomplete Routine:"),
+            () -> "Expected incomplete header message, got: " + headerMsg);
     }
 }

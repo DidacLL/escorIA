@@ -61,6 +61,7 @@ public class RoutineEditor extends BorderPane {
     private final TextArea imports = new TextArea();
     private final TextArea sharedOperations = new TextArea();
     private final Label syntaxStatus = new Label();
+    private final Label parameterHint = new Label();
     private final RoutineCodeArea body = new RoutineCodeArea(
         this::editorSuggestions,
         this::titleEntries,
@@ -69,6 +70,7 @@ public class RoutineEditor extends BorderPane {
         resumable::isSelected,
         RoutineCodeArea.DEFAULT_TITLE_SHORTCUT
     );
+    private final KeyBindings keyBindings;
     private final TextArea contract = new TextArea();
     private final TextArea diagnostics = new TextArea();
     private final TabPane bottomTabs = new TabPane();
@@ -86,6 +88,16 @@ public class RoutineEditor extends BorderPane {
     private boolean loaded;
 
     public RoutineEditor() {
+        this(new KeyBindings());
+    }
+
+    RoutineEditor(KeyBindings keyBindings) {
+        this.keyBindings = keyBindings == null ? new KeyBindings() : keyBindings;
+        applyShortcuts();
+        this.keyBindings.addListener(this::applyShortcuts);
+        body.setHeaderValidation(this::headerValidationError);
+        body.setKnownClassNames(this::knownOperationClassNames);
+        body.setCaretHintUpdater(this::updateParameterHint);
 
         routines.setCellFactory(view -> new ListCell<>() {
             @Override
@@ -163,10 +175,10 @@ public class RoutineEditor extends BorderPane {
 
         contract.setEditable(false);
         contract.setMinHeight(0);
-        family.valueProperty().addListener((o, previous, selected) -> updateContract());
+        family.valueProperty().addListener((o, previous, selected) -> { updateContract(); body.recheck(); });
         operationPicker.valueProperty().addListener((o, previous, selected) -> updateContract());
-        inputType.textProperty().addListener((o, previous, value) -> updateContract());
-        outputType.textProperty().addListener((o, previous, value) -> updateContract());
+        inputType.textProperty().addListener((o, previous, value) -> { updateContract(); body.recheck(); });
+        outputType.textProperty().addListener((o, previous, value) -> { updateContract(); body.recheck(); });
         resumable.selectedProperty().addListener((o, previous, value) -> { updateContract(); body.recheck(); });
         sharedOperations.textProperty().addListener((o, previous, value) -> updateContract());
 
@@ -181,6 +193,8 @@ public class RoutineEditor extends BorderPane {
         body.setMinHeight(0);
         var bodyScroll = new VirtualizedScrollPane<>(body);
         bodyScroll.setMinHeight(0);
+        parameterHint.setWrapText(true);
+        parameterHint.setStyle("-fx-text-fill: #335c81; -fx-font-size: 11px;");
         syntaxStatus.setWrapText(true);
 
         diagnostics.setEditable(false);
@@ -202,21 +216,21 @@ public class RoutineEditor extends BorderPane {
         title.setPromptText("Short human-friendly title");
         description.setPromptText("Brief explanation of what this Routine does");
 
-        fields.addRow(0, new Label("Class name"), className);
-        fields.addRow(1, new Label("Title"), title);
-        fields.addRow(2, new Label("Description"), description);
-        fields.addRow(3, new Label("Family"),
+        fields.addRow(0, new Label("Class name *"), className);
+        fields.addRow(1, new Label("Title (optional)"), title);
+        fields.addRow(2, new Label("Description (optional)"), description);
+        fields.addRow(3, new Label("Family * (or I/O)"),
             new HBox(8, family, clearFamily));
-        fields.addRow(4, new Label("Input type"), inputType);
-        fields.addRow(5, new Label("Output type"), outputType);
-        fields.addRow(6, new Label("Resumable"), resumable);
-        fields.addRow(7, new Label("Imports"),
+        fields.addRow(4, new Label("Input type *"), inputType);
+        fields.addRow(5, new Label("Output type *"), outputType);
+        fields.addRow(6, new Label("Resumable (optional)"), resumable);
+        fields.addRow(7, new Label("Imports (optional)"),
             new VBox(6,
                 operationPicker,
                 operationActions,
                 imports
             ));
-        fields.addRow(8, new Label("Shared Operations"), sharedOperations);
+        fields.addRow(8, new Label("Shared Operations (optional)"), sharedOperations);
 
         var fieldsScroll = new ScrollPane(fields);
         fieldsScroll.setFitToWidth(true);
@@ -246,7 +260,7 @@ public class RoutineEditor extends BorderPane {
         VBox.setVgrow(routines, Priority.ALWAYS);
 
         var actionsBar = new FlowPane(8, 4, save, compile, editState);
-        var bodyPane = new VBox(6, new Label("Java body"), bodyScroll, syntaxStatus, actionsBar);
+        var bodyPane = new VBox(4, new Label("Java body (line numbers are body-relative)"), bodyScroll, parameterHint, syntaxStatus, actionsBar);
         bodyPane.setMinHeight(0);
         bodyPane.setPadding(new Insets(4));
         VBox.setVgrow(bodyScroll, Priority.ALWAYS);
@@ -259,7 +273,7 @@ public class RoutineEditor extends BorderPane {
 
         var editorSplit = new SplitPane(fieldsScroll, bodyPane, bottomTabs);
         editorSplit.setOrientation(Orientation.VERTICAL);
-        editorSplit.setDividerPositions(0.32, 0.74);
+        editorSplit.setDividerPositions(0.42, 0.76);
         editorSplit.setMinWidth(0);
 
         var split = new SplitPane(list, editorSplit);
@@ -267,7 +281,7 @@ public class RoutineEditor extends BorderPane {
         setPadding(new Insets(8));
         setCenter(split);
 
-        className.textProperty().addListener((observable, oldValue, value) -> updateDirty());
+        className.textProperty().addListener((observable, oldValue, value) -> { updateDirty(); body.recheck(); });
         title.textProperty().addListener((observable, oldValue, value) -> updateDirty());
         description.textProperty().addListener((observable, oldValue, value) -> updateDirty());
         family.valueProperty().addListener((observable, oldValue, value) -> updateDirty());
@@ -279,6 +293,93 @@ public class RoutineEditor extends BorderPane {
         body.textProperty().addListener((observable, oldValue, value) -> updateDirty());
         updateDirty();
         updateContract();
+        updateParameterHint();
+    }
+
+    private void applyShortcuts() {
+        body.setShortcuts(
+            keyBindings.get(KeyBindings.INSERT_BY_TITLE),
+            keyBindings.get(KeyBindings.SUGGESTIONS)
+        );
+        body.recheck();
+    }
+
+    private String headerValidationError() {
+        if (className.getText().isBlank()) {
+            return "Class name is required.";
+        }
+        if (family.getValue() == null
+            && (inputType.getText().isBlank() || outputType.getText().isBlank())) {
+            return "Select a Family or enter both Input type and Output type.";
+        }
+        return "";
+    }
+
+    private java.util.Set<String> knownOperationClassNames() {
+        var names = new java.util.HashSet<String>();
+        for (var operation : operationPicker.getItems()) {
+            String display = ClassNames.display(operation.className());
+            names.add(display);
+            names.add(operation.className().replace('$', '.'));
+        }
+        for (var routine : routines.getItems()) {
+            if (routine.className() != null && !routine.className().isBlank()) {
+                names.add(ClassNames.display(routine.className()));
+                names.add(routine.className().replace('$', '.'));
+            }
+        }
+        return names;
+    }
+
+    private void updateParameterHint() {
+        String text = body.getText();
+        int caret = Math.max(0, Math.min(body.getCaretPosition(), text.length()));
+        int line = 1;
+        for (int i = 0; i < caret; i++) {
+            if (text.charAt(i) == '\n') line++;
+        }
+        String before = text.substring(0, caret);
+
+        var newMatcher = java.util.regex.Pattern.compile(
+            "\\bnew\\s+([A-Za-z_][A-Za-z0-9_.]*)\\s*\\([^);]*$"
+        ).matcher(before);
+        if (newMatcher.find()) {
+            String ctorType = newMatcher.group(1);
+            for (TypeDTO type : knownTypes()) {
+                if (sameType(type.name(), ctorType) && type.fields() != null && !type.fields().isEmpty()) {
+                    parameterHint.setText("Body line " + line + " · " + ClassNames.display(type.name())
+                        + "(" + formatFields(type) + ")");
+                    return;
+                }
+            }
+        }
+
+        var runMatcher = java.util.regex.Pattern.compile(
+            "\\bcore\\s*\\.\\s*run\\s*\\(\\s*([A-Za-z_][A-Za-z0-9_.]*)(?:\\.class)?[^;]*$"
+        ).matcher(before);
+        if (runMatcher.find()) {
+            String opName = runMatcher.group(1);
+            for (var op : operationPicker.getItems()) {
+                if (sameType(op.className(), opName)) {
+                    String inDesc = op.inputType() == null ? "?" : ClassNames.display(op.inputType().name())
+                        + (op.inputType().fields() != null && !op.inputType().fields().isEmpty()
+                            ? "(" + formatFields(op.inputType()) + ")" : "");
+                    String outDesc = op.outputType() == null ? "?" : ClassNames.display(op.outputType().name());
+                    parameterHint.setText("Body line " + line + " · core.run(" + ClassNames.display(op.className())
+                        + ".class, input: " + inDesc + ") -> " + outDesc);
+                    return;
+                }
+            }
+        }
+
+        parameterHint.setText("Body line " + line + " · " + ClassNames.display(inputType.getText().strip())
+            + " input -> " + ClassNames.display(outputType.getText().strip()));
+    }
+
+    private static String formatFields(TypeDTO type) {
+        return String.join(", ", type.fields().stream()
+            .map(f -> ClassNames.display(f.type() == null ? "?" : f.type().name()) + " " + f.name())
+            .toList());
     }
 
     public void ensureLoaded() {
@@ -815,8 +916,17 @@ public class RoutineEditor extends BorderPane {
 
     private void compile() {
         var source = readForm();
-        if (source.className().isBlank()) {
-            diagnostics.setText("Enter a class name.");
+        String validation = headerValidationError();
+        if (!validation.isEmpty()) {
+            diagnostics.setText("Cannot compile: " + validation);
+            bottomTabs.getSelectionModel().select(diagnosticsTab);
+            if (source.className().isBlank()) {
+                className.requestFocus();
+            } else if (source.inputType().isBlank()) {
+                inputType.requestFocus();
+            } else if (source.outputType().isBlank()) {
+                outputType.requestFocus();
+            }
             return;
         }
 
@@ -827,27 +937,28 @@ public class RoutineEditor extends BorderPane {
             String status = result.successful()
                 ? "Compiled. Available at the next Core start."
                 : "Compilation failed. Source saved.";
-            diagnostics.setText(status + (messages.isEmpty() ? "" : "\n\n" + messages));
+            var matcher = java.util.regex.Pattern.compile(
+                "(?m)^Body line (\\d+), column (\\d+):"
+            ).matcher(messages);
+            boolean hasBodyLine = matcher.find();
+            String note = !result.successful() && !messages.isEmpty() && !hasBodyLine
+                ? "\n\n(Line numbers below refer to the generated Java class, not the body editor.)"
+                : "";
+            diagnostics.setText(status + note + (messages.isEmpty() ? "" : "\n\n" + messages));
             bottomTabs.getSelectionModel().select(diagnosticsTab);
-            if (!result.successful()) {
-                // A Core diagnostic starts with the editable location when one exists.
-                var matcher = java.util.regex.Pattern.compile(
-                    "(?m)^Body line (\\d+), column (\\d+):"
-                ).matcher(messages);
-                if (matcher.find()) {
-                    int line = Integer.parseInt(matcher.group(1));
-                    int column = Integer.parseInt(matcher.group(2));
-                    int offset = 0;
-                    String[] lines = body.getText().split("\\n", -1);
-                    for (int i = 0; i < Math.min(line - 1, lines.length); i++) {
-                        offset += lines[i].length() + 1;
-                    }
-                    if (line > 0 && line <= lines.length) {
-                        body.moveTo(Math.min(offset + Math.max(0, column - 1),
-                            offset + lines[line - 1].length()));
-                        body.requestFollowCaret();
-                        body.requestFocus();
-                    }
+            if (!result.successful() && hasBodyLine) {
+                int line = Integer.parseInt(matcher.group(1));
+                int column = Integer.parseInt(matcher.group(2));
+                int offset = 0;
+                String[] lines = body.getText().split("\\n", -1);
+                for (int i = 0; i < Math.min(line - 1, lines.length); i++) {
+                    offset += lines[i].length() + 1;
+                }
+                if (line > 0 && line <= lines.length) {
+                    body.moveTo(Math.min(offset + Math.max(0, column - 1),
+                        offset + lines[line - 1].length()));
+                    body.requestFollowCaret();
+                    body.requestFocus();
                 }
             }
         });

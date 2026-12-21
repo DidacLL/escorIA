@@ -37,6 +37,8 @@ final class RoutineCodeArea extends CodeArea {
     }
     static final KeyCombination DEFAULT_TITLE_SHORTCUT =
         new KeyCodeCombination(KeyCode.INSERT, KeyCombination.CONTROL_DOWN);
+    static final KeyCombination DEFAULT_SUGGESTIONS_SHORTCUT =
+        new KeyCodeCombination(KeyCode.SPACE, KeyCombination.CONTROL_DOWN);
     private record Problem(int start, int end, String message) {}
     private static final Pattern TOKENS = Pattern.compile(
         "(?<COMMENT>//[^\\n]*|/\\*[\\s\\S]*?(?:\\*/|$))|" +
@@ -50,7 +52,11 @@ final class RoutineCodeArea extends CodeArea {
     private final Consumer<String> addImport;
     private final Label lintStatus;
     private final BooleanSupplier resumable;
-    private final KeyCombination titleShortcut;
+    private volatile KeyCombination titleShortcut;
+    private volatile KeyCombination suggestionsShortcut = DEFAULT_SUGGESTIONS_SHORTCUT;
+    private Runnable caretHintUpdater = () -> {};
+    private Supplier<String> headerValidation = () -> "";
+    private Supplier<java.util.Set<String>> knownClassNames = java.util.Set::of;
     private final Popup popup = new Popup();
     private final ListView<Suggestion> choices = new ListView<>();
     private final Popup titlePopup = new Popup();
@@ -125,7 +131,7 @@ final class RoutineCodeArea extends CodeArea {
             if (this.titleShortcut.match(e)) {
                 showTitleSuggestions(true);
                 e.consume();
-            } else if (e.isControlDown() && e.getCode() == KeyCode.SPACE) {
+            } else if (this.suggestionsShortcut.match(e)) {
                 titlePopup.hide();
                 showSuggestions();
                 e.consume();
@@ -143,8 +149,28 @@ final class RoutineCodeArea extends CodeArea {
             if (!applyingTitle) updateTitleSuggestions(false);
             scheduleLint(b);
         });
-        caretPositionProperty().addListener((o, a, b) -> applyStyles());
+        caretPositionProperty().addListener((o, a, b) -> {
+            applyStyles();
+            caretHintUpdater.run();
+        });
         scheduleLint("");
+    }
+
+    void setShortcuts(KeyCombination titleShortcut, KeyCombination suggestionsShortcut) {
+        this.titleShortcut = titleShortcut == null ? DEFAULT_TITLE_SHORTCUT : titleShortcut;
+        this.suggestionsShortcut = suggestionsShortcut == null ? DEFAULT_SUGGESTIONS_SHORTCUT : suggestionsShortcut;
+    }
+
+    void setCaretHintUpdater(Runnable caretHintUpdater) {
+        this.caretHintUpdater = caretHintUpdater == null ? () -> {} : caretHintUpdater;
+    }
+
+    void setHeaderValidation(Supplier<String> headerValidation) {
+        this.headerValidation = headerValidation == null ? () -> "" : headerValidation;
+    }
+
+    void setKnownClassNames(Supplier<java.util.Set<String>> knownClassNames) {
+        this.knownClassNames = knownClassNames == null ? java.util.Set::of : knownClassNames;
     }
 
     void recheck() { scheduleLint(getText()); }
@@ -184,12 +210,31 @@ final class RoutineCodeArea extends CodeArea {
                         }
                     }
                 });
+                var classes = knownClassNames.get();
+                if (!classes.isEmpty()) {
+                    var runCall = Pattern.compile("\\bcore\\s*\\.\\s*run\\s*\\(\\s*([A-Za-z_][A-Za-z0-9_.]*)\\s*(?=[,)])").matcher(text);
+                    while (runCall.find()) {
+                        String arg = runCall.group(1);
+                        if (!arg.endsWith(".class") && classes.contains(arg)) {
+                            found.add(new Problem(runCall.start(1), runCall.end(1),
+                                "core.run expects " + arg + ".class (or an instance), not the bare class name"));
+                        }
+                    }
+                }
+                String headerIssue = headerValidation.get();
                 Platform.runLater(() -> {
                     if (revision != current) return;
                     problems = List.copyOf(found);
-                    lintStatus.setText(found.isEmpty() ? "Syntax OK · Ctrl+Space for suggestions" :
-                        "Syntax: " + found.getFirst().message());
+                    if (!found.isEmpty()) {
+                        lintStatus.setText("Lint: " + found.getFirst().message());
+                    } else if (headerIssue != null && !headerIssue.isBlank()) {
+                        lintStatus.setText("Incomplete Routine: " + headerIssue);
+                    } else {
+                        lintStatus.setText("Body syntax OK · " + suggestionsShortcut.getDisplayText()
+                            + " suggestions · " + titleShortcut.getDisplayText() + " insert by title");
+                    }
                     applyStyles();
+                    caretHintUpdater.run();
                 });
             } catch (Throwable failure) {
                 Platform.runLater(() -> {
@@ -355,9 +400,15 @@ final class RoutineCodeArea extends CodeArea {
     }
 
     private void replaceWithTitle(int start, int end, TitleEntry entry) {
+        String text = getText();
+        String before = text.substring(0, Math.max(0, Math.min(start, text.length())));
+        boolean insideCoreRun = Pattern.compile("(?s).*\\bcore\\s*\\.\\s*run\\s*\\(\\s*$").matcher(before).matches();
+        String insertion = insideCoreRun && !entry.displayClass().endsWith(".class")
+            ? entry.displayClass() + ".class"
+            : entry.displayClass();
         applyingTitle = true;
         try {
-            replaceText(start, end, entry.displayClass());
+            replaceText(start, end, insertion);
             if (entry.importName() != null) addImport.accept(entry.importName());
         } finally {
             applyingTitle = false;
