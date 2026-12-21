@@ -1,8 +1,8 @@
-# Routine Editor Tooling — Research
+# Routine Editor Tooling — Research and Decision
 
 **Date:** 2026-12-21  
 **Area:** Dashboard (`stage2-dashboard`)  
-**Candidate:** RichTextFX `0.11.8` + JavaParser `3.28.x` + existing RoutineEditor DTOs. This is a research proposal, not an accepted decision or proof that existing data is sufficient. Verify compatibility and usefulness in the actual app, including packaging, before choosing.
+**Decision:** Use **RichTextFX `0.11.8`** (JavaFX editor control) + **JavaParser `3.28.x`** (syntax lint on the method body) + **existing DTOs already loaded by `RoutineEditor`** (suggestions for Operations, Families, types, and escorIA helpers). No new Core endpoints.
 
 ---
 
@@ -10,54 +10,54 @@
 
 escorIA is a personal, local, Java 25 + JavaFX 25 application for a single owner on their own computer. A **Routine** is an ordinary Java `execute(input, output)` method body authored in [RoutineEditor.java](../../dashboard/src/main/java/escoria/dashboard/RoutineEditor.java) to compose Operations.
 
-The current editor exposes a Java Routine body. The following are candidate ways to improve authoring, subject to actual needs and verification:
+The owner needs a comfortable **single-method JavaFX editor**, not a full IDE inside escorIA:
 
 - Syntax highlighting and line numbers
 - Bracket matching and basic auto-indent
 - Lightweight linting for obvious syntax mistakes and unclosed braces while editing
 - Simple suggestions so the owner knows which Operations, Families, types, fields, and `core.*` / `checkpoint(...)` helpers are available
 
-Current observations and considerations:
+Explicit scope boundaries:
 
-- The current Dashboard uses JavaFX; alternatives that add another toolkit or browser need their integration costs assessed.
-- Compilation and type-checking currently live in Core's [RoutineCompiler.java](../../core/src/main/java/escoria/core/RoutineCompiler.java) via the existing `compileRoutine` request.
-- Assess any additional classpath access against the existing frontend and Core boundaries.
+- **JavaFX only.** Introducing another UI toolkit (Swing or an embedded browser engine) solely for the Routine body editor is out of scope.
+- **Not a compiler or IDE.** Authoritative compilation and type-checking already live in Core's [RoutineCompiler.java](../../core/src/main/java/escoria/core/RoutineCompiler.java) via the existing `compileRoutine` request.
+- **No classpath or folder scanning from Dashboard.** Dashboard stays decoupled from Core's classpath and communicates through `local-protocol` endpoints when Core interaction is needed.
 - **Existing baseline in `RoutineEditor`:** The editor already loads `FamilyDTO`, `OperationDTO` (including `TypeDTO` fields and enum values), and `RoutineSource` from Core via [CoreClient.java](../../local-protocol/src/main/java/escoria/protocol/CoreClient.java), and already jumps the caret to `"Body line X, column Y:"` diagnostics returned by `compileRoutine`.
 
 ---
 
-## 2. Candidate Summary
+## 2. Decision Summary
 
-| Layer | Candidate | Maven Coordinates | Claimed fit to verify |
+| Layer | Selected Solution | Maven Coordinates | Why Selected |
 |---|---|---|---|
-| **Editor control** | **RichTextFX (candidate)** | `org.fxmisc.richtext:richtextfx:0.11.8` | Mature JavaFX-native `CodeArea` with explicit JavaFX 25+ compatibility, line numbers, `StyleSpans` highlighting, CSS error/bracket styling, and JavaFX `Popup` compatibility. |
-| **Syntax lint** | **JavaParser (candidate)** | `com.github.javaparser:javaparser-core` (`3.28.x`) | Pure Java, supports `LanguageLevel.JAVA_25`, parses a bare method body directly (`parseBlock("{" + body + "}")`) with no compiler or classpath required. |
-| **Suggestions** | **Existing `RoutineEditor` DTOs (candidate)** | *(none — already in Dashboard)* | May avoid new dependencies or Core changes; assess whether existing metadata supports escorIA Operations, Families (including auto-import), `input`/`output` fields and enums, `sharedOperations`, `core.*`, and `checkpoint(...)`. |
+| **Editor control** | **RichTextFX** | `org.fxmisc.richtext:richtextfx:0.11.8` | Mature JavaFX-native `CodeArea` with explicit JavaFX 25+ compatibility, line numbers, `StyleSpans` highlighting, CSS error/bracket styling, and JavaFX `Popup` compatibility. |
+| **Syntax lint** | **JavaParser** | `com.github.javaparser:javaparser-core` (`3.28.x`) | Pure Java, supports `LanguageLevel.JAVA_25`, parses a bare method body directly (`parseBlock("{" + body + "}")`) with no compiler or classpath required. |
+| **Suggestions** | **Existing `RoutineEditor` DTOs** | *(none — already in Dashboard)* | Zero new dependencies and zero Core changes; covers escorIA Operations, Families (with auto-import), `input`/`output` fields and enums, `sharedOperations`, `core.*`, and `checkpoint(...)`. |
 
 ---
 
-## 3. Options Considered
+## 3. In-Scope Options Evaluated
 
 ### 3.1 JavaFX Editor Control (replacing `TextArea body`)
 
-#### RichTextFX `0.11.8` — *Candidate*
+#### RichTextFX `0.11.8` — *Selected*
 - **Role:** Native JavaFX foundation for code editors (`CodeArea` + `VirtualizedScrollPane`).
 - **JavaFX 25 compatibility:** Version `0.11.8` or higher is required for JavaFX 25+. Earlier versions throw `IncompatibleClassChangeError` due to `TextFlow.getUnderlineShape` changes in newer JavaFX releases.
 - **Capabilities:** Built-in line numbering (`LineNumberFactory`), span-based CSS styling (`StyleSpans`) for syntax highlighting, error underlines, and bracket highlights, plus standard JavaFX caret coordinates for positioning a completion `Popup`.
 - **What we implement directly:** Java token/keyword/string/comment highlighter, bracket matching, auto-indent, and a thin JavaFX `Popup` for suggestions.
 - **Trade-offs:** Adds `richtextfx` and its transitive FXMisc jars (`reactfx`, `wellbehavedfx`, `undofx`, `flowless`). Must be kept aligned with future JavaFX major upgrades.
 
-#### JavaFX 25 `CodeArea` (`jfx.incubator.richtext`) — *Alternative*
+#### JavaFX 25 `CodeArea` (`jfx.incubator.richtext`) — *Not selected*
 - **Role:** OpenJFX's built-in incubating code editor control backed by `CodeTextModel` and `SyntaxDecorator`.
 - **Advantages:** Zero third-party dependencies, virtualized rendering, built-in `setLineNumbersEnabled(true)`.
-- **Trade-offs to verify:**
+- **Why not selected:**
   - Marked as an **incubator** API in JavaFX 25 (package names and SPIs may change across releases).
   - `SyntaxDecorator` is a one-way text-to-paragraph transformer: it provides syntax coloring, **not** native wavy error underlines or per-span hover tooltips (those require manual mouse-coordinate hit-testing and overlays).
   - Requires adding `org.openjfx:jfx-incubator-richtext` (and its incubator module) alongside `javafx.controls`.
 
 ### 3.2 Lightweight Syntax Lint
 
-#### JavaParser `3.28.x` (`LanguageLevel.JAVA_25`) — *Candidate*
+#### JavaParser `3.28.x` (`LanguageLevel.JAVA_25`) — *Selected*
 - **Role:** Pure-Java AST parser for fast syntactic feedback on the method body while editing.
 - **Fit for a single method body:** Can parse the body directly with `parseBlock("{" + body + "}")` without wrapping it in a full class or providing a classpath.
 - **What it catches:** Missing semicolons, unmatched braces/parentheses, malformed syntax, and simple structural checks (e.g., `checkpoint(...)` placed inside a nested block instead of top-level).
@@ -65,7 +65,7 @@ Current observations and considerations:
 
 ### 3.3 Class, Operation, and Helper Suggestions
 
-#### Existing `RoutineEditor` DTOs — *Candidate*
+#### Existing `RoutineEditor` DTOs — *Selected*
 - **Role:** Lightweight JavaFX `Popup` suggestions powered by the `FamilyDTO`, `OperationDTO`, `TypeDTO`, `sharedOperations`, and `resumable` data `RoutineEditor` already holds.
 - **What it suggests:**
   - Available Operations and Families (with automatic import insertion into `imports`)
@@ -76,11 +76,11 @@ Current observations and considerations:
 
 ---
 
-## 4. Other Alternatives Considered
+## 4. Out-of-Scope Alternatives Considered
 
-The following options were considered with the listed trade-offs. They are not excluded by project scope; verify material claims before deciding:
+The following options were researched and explicitly marked **out of scope** for escorIA's Routine editor:
 
-| Candidate | Category | Claimed trade-offs to verify |
+| Candidate | Category | Why Out of Scope |
 |---|---|---|
 | **RSyntaxTextArea `4.1.0` + `RSTALanguageSupport` (`languagesupport:4.0.0`)** | Swing code editor via `SwingNode` | Requires a second UI toolkit (Swing/AWT) and `javafx-swing`. Introduces Windows HiDPI fractional-scaling blurriness inside nested `SplitPane`s (`JDK-8252255`, `JDK-8211294`), Swing `PopupFactory` layering/dismissal bugs affecting completion popups and tooltips, and EDT-to-FX thread/focus friction across `TabPane` switches and modal `Alert` dialogs. |
 | **Monaco Editor / CodeMirror via JavaFX `WebView`** | Embedded browser editor | Pulls in `javafx-web` (WebKit engine), adds high memory overhead and a JS-to-Java bridge purely to edit one Java method body. |
@@ -99,9 +99,9 @@ The following options were considered with the listed trade-offs. They are not e
 
 ## 5. Implementation Notes
 
-- If selected, replace `private final TextArea body` in [RoutineEditor.java](../../dashboard/src/main/java/escoria/dashboard/RoutineEditor.java) with RichTextFX `CodeArea` wrapped in `VirtualizedScrollPane`, attaching a stylesheet for Java tokens and error/bracket markers.
-- If selected, run JavaParser (`LanguageLevel.JAVA_25`) asynchronously/debounced on body edits so typing is never blocked; do not route live lint through `RoutineEditor.request(...)` (which disables the editor while a Core request is in flight).
-- The current `compileRoutine` compiles in Core. Assess any editor or shared-interface changes against actual needs and coordinate with Core.
+- Replace `private final TextArea body` in [RoutineEditor.java](../../dashboard/src/main/java/escoria/dashboard/RoutineEditor.java) with RichTextFX `CodeArea` wrapped in `VirtualizedScrollPane`, attaching a stylesheet for Java tokens and error/bracket markers.
+- Run JavaParser (`LanguageLevel.JAVA_25`) asynchronously/debounced on body edits so typing is never blocked; do not route live lint through `RoutineEditor.request(...)` (which disables the editor while a Core request is in flight).
+- Keep `compileRoutine` in Core unchanged as the single authoritative compilation step.
 - Note for future packaging: [distribution/build.ps1](../../distribution/build.ps1) currently copies `core` runtime dependencies and `dashboard`'s `org.openjfx` dependencies, so any non-OpenJFX jars added to [dashboard/pom.xml](../../dashboard/pom.xml) (`richtextfx`, `javaparser-core`) must be included when packaging a standalone build.
 
 ---
