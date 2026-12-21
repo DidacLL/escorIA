@@ -7,7 +7,7 @@
 | Area | Contribution |
 |---|---|
 | [Product design #128](https://github.com/DidacLL/escorIA/pull/128) | Design and evaluate the visible experience across real workflows and areas. |
-| [Companion #123](https://github.com/DidacLL/escorIA/pull/123) | Explore the desktop pet and its interactions. The pet is the normal presence; forms open when needed. The current character is temporary. |
+| [Companion #123](https://github.com/DidacLL/escorIA/pull/123) | Desktop pet whose functionality comes from specific assigned Routines. Its design and possible responses remain undecided; the character is temporary. |
 | [Dashboard #124](https://github.com/DidacLL/escorIA/pull/124) | Refine the advanced interface for use, authoring, observation and experimentation. |
 | [Core #125](https://github.com/DidacLL/escorIA/pull/125) | Adapt the runtime and shared interfaces for actual needs that arise. |
 | [Experiments #126](https://github.com/DidacLL/escorIA/pull/126) | Explore and develop Operations, Routines, computational techniques and retained information. Integrate useful results; experiments may also stand alone. |
