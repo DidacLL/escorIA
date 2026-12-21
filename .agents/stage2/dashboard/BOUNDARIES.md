@@ -1,0 +1,9 @@
+# Dashboard — working boundaries and Core requests
+
+Read AGENTS.md, NORTHSTAR, PRODUCT, STAGE-1 and the Dashboard portions of PRODUCT-MAP and ARCHITECTURE, then the current PR #124 code and plan. For shared contracts use [Stage 2 coordination](https://github.com/DidacLL/escorIA/blob/stage2/.agents/stage2/COORDINATION.md) and INPUTS-OUTPUTS; consult Core sources when a concrete dependency warrants it. This role note is an aid, not an alternative architecture.
+
+The Dashboard is an independent Core consumer and an advanced owner interface. Use the existing CoreClient/protocol for app actions; normal local files and documentation remain directly accessible. Do not add a competing Core, direct escoria.db connection, private wire protocol, synchronous UI polling on the JavaFX thread, model-shaped I/O, or UI state as the sole authoritative Run or retained-information state. Do not require the Companion or supervise ordinary Runs. Preserve owner-entered Java, explicit diagnostics and editable source.
+
+When an established Core endpoint suffices, use it. If a UI journey needs a shared endpoint, DTO, database or runtime change, write .agents/stage2/requests/dashboard/<short-id>.md on this branch with the observed need, current API, evidence and example. Core #125 can accept, decline or refine it and records the response under its core/responses/dashboard-<short-id>.md. Read the actual response and integrated revision before consuming a new contract; don't patch the Core/protocol/database in the UI branch to sidestep it. Continue independent UI work.
+
+Coordinate actual visual and interaction consistency with Companion #123, and experiment workflows/real input/output needs with #126. Surface and verify important behaviour on Windows; prior UX reports are evidence at their own revisions, not a list of present defects. The engineer decides consequential changes to product or accepted architecture.
