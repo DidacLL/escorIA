@@ -17,3 +17,7 @@ Investigate useful retained information, examples, preparation and work between 
 Use the Dashboard and actual application where appropriate. Specify the task, inputs, resources and expected contribution; test correctness, relevance, fidelity and effects separately from successful execution. Compare alternatives on the same meaningful cases when drawing a comparative conclusion; record configuration, quality, abstention/failures and relevant time/resources. Existing Stage 1 reports already contain integrated checks and efficiency comparisons; reuse them before proposing new work. Tests may be exact, empirical or exploratory according to the question; avoid invented accuracy claims.
 
 Turn promising results into maintainable Java Operations/Routines, and integrate verified useful work into stage2. Keep unsuccessful and recreational experiments where useful; shipping is not required for value. Coordinate UI or Core needs with their work areas using actual examples. No specific scenario or model is mandatory. Academic reporting should distinguish research on components, app behaviour and evaluated assistance without treating the TFG as the full product scope.
+
+## Working with other areas
+
+Read [the role-specific boundaries](BOUNDARIES.md) before implementing or requesting a shared change. It identifies the Core request route, what the contributor can decide directly and the accepted boundaries relevant to this area. Check the current Stage 2 coordination document and actual PR heads for responses and integrated revisions.
