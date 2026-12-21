@@ -6,7 +6,7 @@
 
 | Area | Contribution |
 |---|---|
-| [Product design #128](https://github.com/DidacLL/escorIA/pull/128) | Develop the product concept and visual identity, including image, colour palette and style, with the engineer. |
+| [Product design #128](https://github.com/DidacLL/escorIA/pull/128) | Develop the product concept and visual identity, with the engineer. |
 | [Companion #123](https://github.com/DidacLL/escorIA/pull/123) | Desktop pet whose functionality comes from specific assigned Routines. Its design and possible responses remain undecided; the character is temporary. |
 | [Dashboard #124](https://github.com/DidacLL/escorIA/pull/124) | Refine the advanced interface for use, authoring, observation and experimentation. |
 | [Core #125](https://github.com/DidacLL/escorIA/pull/125) | Adapt the runtime and shared interfaces for actual needs that arise. |
