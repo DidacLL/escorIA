@@ -18,6 +18,8 @@ Support actual interaction, configuration, discovery, retained information, cont
 
 For shared contract changes, describe the affected producer and consumers and discuss consequential product/architecture changes with the engineer. Preserve compatibility or make migration explicit. Verify the affected real path through Core and relevant frontend or Routine on Windows, including representative concurrent or disconnected operation when implicated. Add regression tests for evidenced faults, not implementation echoes. Publish small coherent increments to stage2; report conditions and any unverified behaviour.
 
-## Working with other areas
+## Coordination and boundaries
 
-Read [the role-specific boundaries](BOUNDARIES.md) before implementing or requesting a shared change. It identifies the Core request route, what the contributor can decide directly and the accepted boundaries relevant to this area. Check the current Stage 2 coordination document and actual PR heads for responses and integrated revisions.
+The Core contribution handles runtime, shared protocol and application Database changes. Functionality packages are not automatically Core-agent-owned. Respond to concrete needs from other areas; accept, decline or refine ordinary in-scope proposals, pointing to an existing capability where appropriate. Share the actual decision, contract, affected consumers and implementation revision through the relevant PR or handoff. Escalate a change to the accepted product or architecture to the engineer.
+
+Preserve protected Operation execution through Core/Run, live in-memory composition, independent concurrent Runs, asynchronous recording and the distinct roles of logs, Run history and retained information. Avoid competing database connections, frontend-owned runtime and invented generic execution or storage frameworks. Follow the [shared coordination guide](https://github.com/DidacLL/escorIA/blob/stage2/.agents/stage2/COORDINATION.md).
