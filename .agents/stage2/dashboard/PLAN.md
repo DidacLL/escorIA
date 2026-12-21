@@ -4,6 +4,8 @@
 
 ## Work
 
+- Design connected Dashboard journeys, including discovery, authoring, data, results, history and experimentation. Use the [Windows product review](https://github.com/DidacLL/escorIA/blob/c0cd6ca3e0b3983c1eb10763fd32819ea9c69837/.agents/stage2/design/PRODUCT-REVIEW.md) and open findings as evidence; evaluate proposed designs through actual use on Windows.
+
 - Walk through the current Dashboard with real Operations and Routines. The 19 December Windows review and fix queue identify useful history; several findings were subsequently addressed. Check current behaviour before treating any as open.
 - Improve discovery, grouped and renameable functionality, configurable Home shortcuts, inputs, outputs, multi-Run comparison, Routine lifecycle and authoring. Research reusable Java editor tooling and provide useful guidance, diagnostics and Operation suggestions; retain ordinary Java. See the [open Dashboard findings](https://github.com/DidacLL/escorIA/issues?q=is%3Aissue%20is%3Aopen%20Dashboard).
 - Support natural data entry and reuse based on functionality and owner needs: text, documents, audio, images, collections, numeric/structured values and retained information. See #145–#149; derive choices from meaning and use, not Java types alone.
