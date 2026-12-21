@@ -1,9 +1,0 @@
-# Experiments and functionality — working boundaries
-
-Read AGENTS.md, NORTHSTAR, PRODUCT, STAGE-1, INPUTS-OUTPUTS and relevant RESEARCH and DRIFT evidence. Use [Stage 2 coordination](https://github.com/DidacLL/escorIA/blob/stage2/.agents/stage2/COORDINATION.md) for interfaces and handoffs. Existing Operations and the Stage 1 report are actual work; examples and historical code are evidence rather than a fixed repertoire.
-
-Develop independently useful functionality with ordinary Java and libraries. Operations execute through Core/Run; compose Operations through Core rather than calling protected execute, forcing SQLite/JSON through computation, or putting a mandatory model/prompt at the centre. Routines are Operations, not a separate pipeline language. Inputs are supplied values, not the universe of available resources; Operations may obtain their own data and perform effects. A family requires shared meaning and genuine interchangeability, not just matching records. No ordinary OS/library call automatically deserves a new Operation.
-
-Functionality packages, algorithms, resources and appropriately owned information are this area's direct work. Developing, executing, testing and integrating Operations and Routines under the accepted contracts requires no Core petition. There is no identified Core request from experiments. If actual work later establishes that a shared runtime, protocol, application Database or schema change is necessary, coordinate that specific change with Core #125 using the shared route; do not bypass accepted boundaries. The engineer decides consequential product or architecture changes.
-
-Coordinate real input, context, presentation and use needs with Companion #123 and Dashboard #124, and integrate verified useful work into stage2. Experiments may remain useful without being shipped. Distinguish successful execution, formal output, semantic quality, usefulness and resource cost.
