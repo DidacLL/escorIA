@@ -40,7 +40,7 @@ The following guides describe responsibilities, not separate agents or mandatory
 | Assess defects and maintenance | [Maintenance](workflows/REPOSITORY-MAINTENANCE.md) |
 | Academic writing | [LaTeX](workflows/LATEX-EXPERT.md) |
 
-For Stage 2 findings, use the [finding and issue guide](https://github.com/DidacLL/escorIA/blob/stage2/.agents/stage2/FINDINGS.md).
+For Stage 2 findings, search existing issues and create or update one linked to the responsible area PR. Bring concrete shared runtime, protocol or database changes to Core #125; ordinary experiments need no Core permission.
 
 ## Shared work and publication
 
