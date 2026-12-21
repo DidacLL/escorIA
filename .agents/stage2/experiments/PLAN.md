@@ -6,6 +6,7 @@
 
 - Investigate actual opportunities using current functionality and research. Product examples are possibilities, not a mandatory backlog. Engineer independently useful capabilities; ordinary library and OS calls need not become Operations.
 - Compare appropriate conventional, algorithmic, statistical, recognition and model-backed methods. Models may provide representations, scores or generation; a failed prompt does not establish a general model limitation. Alternatives in a family must serve the same purpose.
+- Research and exercise OS capabilities for observation, information and actions with Operations and Routines; coordinate owner discovery and use with Dashboard #142 and design #128. See #141.
 - Explore retained information, examples, preparation and work between interactions, including what they enable later. Separate preparation and reuse costs when relevant.
 - Test what a contribution accomplishes, including correctness, usefulness and resource costs appropriate to the task. Reuse existing Stage 1 verification and research rather than repeating it by default. Integrate useful verified work to `stage2`; exploratory work need not ship.
 
