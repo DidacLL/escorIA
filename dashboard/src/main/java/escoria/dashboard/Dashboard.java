@@ -16,8 +16,14 @@ public class Dashboard extends Application {
     @Override
     public void start(Stage stage) {
 
-        var configuration = new ConfigurationView();
+        var keyBindings = new KeyBindings();
+        var routineEditor = new RoutineEditor(keyBindings);
+        var configuration = new ConfigurationView(keyBindings);
         var playground = new PlaygroundView();
+
+        var routinesTab = new Tab(
+            "Routines", routineEditor
+        );
 
         var configurationTab = new Tab(
             "Configuration", configuration
@@ -46,6 +52,7 @@ public class Dashboard extends Application {
         navigation.getTabs().addAll(
             homeTab,
             activityTab,
+            routinesTab,
             configurationTab,
             playgroundTab
         );
@@ -59,8 +66,8 @@ public class Dashboard extends Application {
             .addListener((observable, previous, selected) -> {
                 home.setObserving(selected == homeTab);
                 activity.setObserving(selected == activityTab);
-                if (selected == configurationTab) {
-                    configuration.ensureLoaded();
+                if (selected == routinesTab) {
+                    routineEditor.ensureLoaded();
                 }
                 playground.setObserving(selected == playgroundTab);
             });
@@ -68,7 +75,7 @@ public class Dashboard extends Application {
         var notifications = new NotificationsBar();
 
         stage.setOnCloseRequest(event -> {
-            if (!configuration.mayClose(stage::hide)) {
+            if (!routineEditor.mayClose(stage::hide)) {
                 event.consume();
             }
         });

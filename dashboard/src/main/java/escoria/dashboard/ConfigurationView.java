@@ -13,8 +13,6 @@ import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Tab;
-import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.ColumnConstraints;
@@ -25,27 +23,21 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 /**
- * Configuration destination: editable frontend settings / keybindings and Routine editing.
+ * Configuration destination: local folders and editable frontend settings / keybindings.
  */
 public class ConfigurationView extends BorderPane {
 
     private final KeyBindings keyBindings;
-    private final RoutineEditor routineEditor;
     private final Label status = new Label();
     private final Map<String, TextField> shortcutFields = new LinkedHashMap<>();
 
     public ConfigurationView() {
-        this.keyBindings = new KeyBindings();
-        this.routineEditor = new RoutineEditor(keyBindings);
+        this(new KeyBindings());
+    }
 
-        var tabs = new TabPane();
-        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        tabs.getTabs().addAll(
-            new Tab("Routines", routineEditor),
-            new Tab("Settings", buildSettingsPane())
-        );
-
-        setCenter(tabs);
+    ConfigurationView(KeyBindings keyBindings) {
+        this.keyBindings = keyBindings == null ? new KeyBindings() : keyBindings;
+        setCenter(buildSettingsPane());
         setBottom(status);
     }
 
@@ -129,14 +121,6 @@ public class ConfigurationView extends BorderPane {
         } catch (IOException failure) {
             status.setText(failure.getMessage());
         }
-    }
-
-    public void ensureLoaded() {
-        routineEditor.ensureLoaded();
-    }
-
-    public boolean mayClose(Runnable closeAfterResolution) {
-        return routineEditor.mayClose(closeAfterResolution);
     }
 
     private void open(Path directory) {
