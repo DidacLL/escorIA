@@ -1,23 +1,13 @@
-# Companion — proposed work plan
+# Companion — Stage 2
 
-Status: proposal within Stage 2, for engineer review. PR #123 targets stage2. The engineer clarified the Companion is a desktop pet; its normal presence is the pet, and a form opens only when needed. The current temporary drawing and generic activity panel are a prototype, not an accepted visual identity, workflow or full Stage 2 plan.
+**Outcome:** Explore the Companion as escorIA's desktop pet and its everyday interactions. The pet is its normal presence; forms open when needed. The current character and generic panel are temporary prototypes, not an accepted visual design.
 
-## Discover the experience
+## Work
 
-Investigate with the engineer how a pet should inhabit the desktop: appearance, personality, scale, motion, placement, visibility, interaction and the degree of attention it demands. A simple temporary character is permitted while exploring; do not turn it into the final identity by assumption. Consider the owner's ability to move, configure and dismiss it. Maintain configurable transparency and always-on-top behaviour.
+- Explore appearance, movement, placement and interaction with the engineer. Preserve configurable transparency and always-on-top behaviour; avoid assuming the temporary character is final.
+- Develop interaction around useful functionality: available context, results, controls, notifications and questions. The owner should not need to understand Operation class names or computational contracts.
+- Use the application and Windows desktop to assess the experience, frontend independence, connection and interaction behaviour. Verify packaging when changed.
 
-Explore how the pet provides convenient access to selected functionality, supplies available context, presents results, offers controls and makes questions or notifications accessible. The owner need not understand class names or computational contracts. Forms or other surfaces should open for a real interaction, not become the pet's default state. Do not invent a mandatory chatbot, central intelligence or global confirmation process. Appearance and behaviour should be shaped by actual assistance and use.
+The Companion is independent of the Dashboard and the Core continues when the pet closes. It may use ordinary local resources directly. Coordinate real functionality and experience needs with experiments #126 and Dashboard #124. Bring a concrete shared runtime, protocol or application Database change to Core #125; continue independent design and implementation meanwhile.
 
-## Relationship to the application
-
-The pet and Dashboard are independent frontends to the resident Core, not dependencies of each other. Operations and Routines remain ordinary application functionality and can obtain information or use OS resources directly. The pet may convey contextual information and interact with work; it should not own Core lifetimes or require the Dashboard to stay open. Investigate triggers, context and owner interaction as actual features emerge; coordinate Core needs with #125, Dashboard needs with #124, and capabilities with #126.
-
-## Work and verification
-
-Examine the current PR prototype honestly: it demonstrates basic transparent presentation, protocol access and notifications, but generic forms and a static placeholder do not establish the intended product experience. Experiment with visual and interaction alternatives before committing to a design; discuss consequential product choices with the engineer. Deliver small useful improvements guided by direct Windows use. Verify desktop presence, positioning and opacity, appropriate interaction surfaces, connection/reconnection, notifications/questions and independent frontend lifecycles where affected. Check packaging and real display scaling when changed. Record what was actually observed, preserve owner preferences and other app data, and do not claim universal accessibility or final visual acceptance from a smoke test.
-
-## Coordination and boundaries
-
-The pet is an independent Core frontend, not a Dashboard dependency. It can access ordinary local resources directly where useful; do not make all discovered Operations or technical input forms its default experience. Closing it must not interrupt Core Runs. Use CoreClient for shared application actions and do not open a competing application database or create a private backend.
-
-For a real need to change the shared runtime, protocol or application Database, describe the pet interaction and current behaviour to Core #125; Core can accept, decline or refine an in-scope change. Continue independent visual and interaction work. Coordinate actual functionality and experience directly with experiments #126 and Dashboard #124. Follow the [shared coordination guide](https://github.com/DidacLL/escorIA/blob/stage2/.agents/stage2/COORDINATION.md).
+Use the current code, the engineer's decisions and relevant project evidence critically. See [Stage 2 coordination](https://github.com/DidacLL/escorIA/blob/stage2/.agents/stage2/COORDINATION.md) for shared boundaries.
