@@ -2,6 +2,7 @@
 
 Stage 2 develops everyday assistance and the product experience through use and experimentation with the Stage 1 application. It integrates related work on the Companion, Dashboard experience, Core adaptations and experiments with Operations and Routines. These areas are not an exhaustive catalogue of the stage.
 
+- [Product design](https://github.com/DidacLL/escorIA/pull/128)
 - [Companion](https://github.com/DidacLL/escorIA/pull/123)
 - [Dashboard](https://github.com/DidacLL/escorIA/pull/124)
 - [Core adaptations](https://github.com/DidacLL/escorIA/pull/125)
