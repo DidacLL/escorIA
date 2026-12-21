@@ -101,7 +101,7 @@ The following options were considered with the listed trade-offs. They are not e
 
 - If selected, replace `private final TextArea body` in [RoutineEditor.java](../../dashboard/src/main/java/escoria/dashboard/RoutineEditor.java) with RichTextFX `CodeArea` wrapped in `VirtualizedScrollPane`, attaching a stylesheet for Java tokens and error/bracket markers.
 - If selected, run JavaParser (`LanguageLevel.JAVA_25`) asynchronously/debounced on body edits so typing is never blocked; do not route live lint through `RoutineEditor.request(...)` (which disables the editor while a Core request is in flight).
-- Keep `compileRoutine` in Core unchanged as the single authoritative compilation step.
+- The current `compileRoutine` compiles in Core. Assess any editor or shared-interface changes against actual needs and coordinate with Core.
 - Note for future packaging: [distribution/build.ps1](../../distribution/build.ps1) currently copies `core` runtime dependencies and `dashboard`'s `org.openjfx` dependencies, so any non-OpenJFX jars added to [dashboard/pom.xml](../../dashboard/pom.xml) (`richtextfx`, `javaparser-core`) must be included when packaging a standalone build.
 
 ---
