@@ -363,10 +363,10 @@ public class RoutineEditor extends BorderPane {
         }
         for (String declaration : readLines(sharedOperations)) {
             String[] parts = declaration.strip().split("\\s+");
-            if (parts.length < 2) continue;
+            if (parts.length != 2) continue;
             for (var shared : operationPicker.getItems()) {
-                if (!sameType(shared.className(), parts[parts.length - 2])) continue;
-                lines.append("\nShared Operation: ").append(parts[parts.length - 1])
+                if (!sameType(shared.className(), parts[0])) continue;
+                lines.append("\nShared Operation: ").append(parts[1])
                     .append(" (").append(shared.className()).append(")\n");
                 appendType(lines, "Input", shared.inputType(), "  ");
                 appendType(lines, "Output", shared.outputType(), "  ");
@@ -502,17 +502,17 @@ public class RoutineEditor extends BorderPane {
     }
 
     private List<TypeDTO> knownTypes() {
-        var types = new ArrayList<TypeDTO>();
+        var types = new java.util.LinkedHashMap<String, TypeDTO>();
         for (var operation : operationPicker.getItems()) {
             collectTypes(types, operation.inputType());
             collectTypes(types, operation.outputType());
         }
-        return types;
+        return List.copyOf(types.values());
     }
 
-    private static void collectTypes(List<TypeDTO> types, TypeDTO type) {
-        if (type == null) return;
-        types.add(type);
+    private static void collectTypes(java.util.Map<String, TypeDTO> types, TypeDTO type) {
+        if (type == null || type.name() == null || types.containsKey(type.name())) return;
+        types.put(type.name(), type);
         if (type.fields() != null)
             for (var field : type.fields()) collectTypes(types, field.type());
         collectTypes(types, type.elementType());
@@ -567,8 +567,11 @@ public class RoutineEditor extends BorderPane {
             if (type.name() == null) continue;
             String display = ClassNames.display(type.name());
             int lastDot = display.lastIndexOf('.');
-            if (lastDot > 0 && display.substring(0, lastDot).endsWith(receiver))
-                result.add(new RoutineCodeArea.Suggestion(display.substring(lastDot + 1), null));
+            if (lastDot > 0) {
+                String parent = display.substring(0, lastDot);
+                if (parent.equals(receiver) || parent.endsWith("." + receiver))
+                    result.add(new RoutineCodeArea.Suggestion(display.substring(lastDot + 1), null));
+            }
         }
     }
 
@@ -808,6 +811,7 @@ public class RoutineEditor extends BorderPane {
                     if (line > 0 && line <= lines.length) {
                         body.moveTo(Math.min(offset + Math.max(0, column - 1),
                             offset + lines[line - 1].length()));
+                        body.requestFollowCaret();
                         body.requestFocus();
                     }
                 }

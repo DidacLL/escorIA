@@ -33,7 +33,7 @@ final class RoutineCodeArea extends CodeArea {
     private record Problem(int start, int end, String message) {}
     private static final Pattern TOKENS = Pattern.compile(
         "(?<COMMENT>//[^\\n]*|/\\*[\\s\\S]*?(?:\\*/|$))|" +
-        "(?<STRING>\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*')|" +
+        "(?<STRING>\"\"\"[\\s\\S]*?(?:\"\"\"|$)|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*')|" +
         "(?<KEYWORD>\\b(?:abstract|assert|boolean|break|byte|case|catch|char|class|const|continue|default|do|double|else|enum|extends|final|finally|float|for|if|implements|import|instanceof|int|interface|long|native|new|package|private|protected|public|record|return|sealed|short|static|strictfp|super|switch|synchronized|this|throw|throws|transient|try|var|void|volatile|while|yield|true|false|null)\\b)");
     private static final ScheduledExecutorService LINT = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "Routine syntax check"); t.setDaemon(true); return t;
@@ -90,34 +90,48 @@ final class RoutineCodeArea extends CodeArea {
         applyStyles();
         lintStatus.setText("Checking syntax…");
         pending = LINT.schedule(() -> {
-            var parser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_25));
-            var result = parser.parseBlock("{" + text + "}");
-            List<Problem> found = new ArrayList<>();
-            for (var problem : result.getProblems()) {
-                int start = problem.getLocation().flatMap(range -> range.getBegin().getRange())
-                    .map(range -> offset(text, range.begin.line, range.begin.column)).orElse(0);
-                start = Math.max(0, Math.min(start, Math.max(0, text.length() - 1)));
-                found.add(new Problem(start, Math.min(text.length(), start + 1), problem.getMessage()));
-            }
-            if (checkCheckpoints) result.getResult().ifPresent(block -> {
-                for (var call : block.findAll(com.github.javaparser.ast.expr.MethodCallExpr.class)) {
-                    if (!call.getNameAsString().equals("checkpoint") || call.getScope().isPresent()) continue;
-                    var statement = call.getParentNode().orElse(null);
-                    if (!(statement instanceof com.github.javaparser.ast.stmt.ExpressionStmt) ||
-                        statement.getParentNode().orElse(null) != block) {
-                        int start = call.getRange().map(range -> offset(text, range.begin.line, range.begin.column)).orElse(0);
-                        start = Math.max(0, Math.min(start, Math.max(0, text.length() - 1)));
-                        found.add(new Problem(start, Math.min(text.length(), start + 1), "checkpoint must be a top-level body statement"));
-                    }
+            try {
+                var parser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_25));
+                var result = parser.parseBlock("{" + text + "}");
+                List<Problem> found = new ArrayList<>();
+                for (var problem : result.getProblems()) {
+                    var rangeOpt = problem.getLocation().flatMap(range -> range.getBegin().getRange());
+                    int rawStart = rangeOpt.map(range -> offset(text, range.begin.line, range.begin.column)).orElse(0);
+                    int start = Math.max(0, Math.min(rawStart, Math.max(0, text.length() - 1)));
+                    int rawEnd = rangeOpt.map(range -> offset(text, range.end.line, range.end.column) + 1).orElse(start + 1);
+                    int end = Math.min(text.length(), Math.max(start + 1, rawEnd));
+                    found.add(new Problem(start, end, problem.getMessage()));
                 }
-            });
-            Platform.runLater(() -> {
-                if (revision != current) return;
-                problems = List.copyOf(found);
-                lintStatus.setText(found.isEmpty() ? "Syntax OK · Ctrl+Space for suggestions" :
-                    "Syntax: " + found.getFirst().message());
-                applyStyles();
-            });
+                if (checkCheckpoints) result.getResult().ifPresent(block -> {
+                    for (var call : block.findAll(com.github.javaparser.ast.expr.MethodCallExpr.class)) {
+                        if (!call.getNameAsString().equals("checkpoint") || call.getScope().isPresent()) continue;
+                        var statement = call.getParentNode().orElse(null);
+                        if (!(statement instanceof com.github.javaparser.ast.stmt.ExpressionStmt) ||
+                            statement.getParentNode().orElse(null) != block) {
+                            var rangeOpt = call.getRange();
+                            int rawStart = rangeOpt.map(range -> offset(text, range.begin.line, range.begin.column)).orElse(0);
+                            int start = Math.max(0, Math.min(rawStart, Math.max(0, text.length() - 1)));
+                            int rawEnd = rangeOpt.map(range -> offset(text, range.end.line, range.end.column) + 1).orElse(start + 1);
+                            int end = Math.min(text.length(), Math.max(start + 1, rawEnd));
+                            found.add(new Problem(start, end, "checkpoint must be a top-level body statement"));
+                        }
+                    }
+                });
+                Platform.runLater(() -> {
+                    if (revision != current) return;
+                    problems = List.copyOf(found);
+                    lintStatus.setText(found.isEmpty() ? "Syntax OK · Ctrl+Space for suggestions" :
+                        "Syntax: " + found.getFirst().message());
+                    applyStyles();
+                });
+            } catch (Throwable failure) {
+                Platform.runLater(() -> {
+                    if (revision != current) return;
+                    problems = List.of();
+                    lintStatus.setText("Syntax check failed: " + failure.getMessage());
+                    applyStyles();
+                });
+            }
         }, 300, TimeUnit.MILLISECONDS);
     }
     private static int offset(String text, int line, int column) {
@@ -147,7 +161,14 @@ final class RoutineCodeArea extends CodeArea {
             if (match >= 0) { styles.get(index).add("matching-bracket"); styles.get(match).add("matching-bracket"); }
         }
         var spans = new StyleSpansBuilder<Collection<String>>();
-        for (var style : styles) spans.add(style, 1);
+        int runStart = 0;
+        for (int i = 1; i < styles.size(); i++) {
+            if (!styles.get(i).equals(styles.get(runStart))) {
+                spans.add(styles.get(runStart), i - runStart);
+                runStart = i;
+            }
+        }
+        spans.add(styles.get(runStart), styles.size() - runStart);
         setStyleSpans(0, spans.create());
     }
     private static int matchingBracket(String text, int index, List<java.util.Set<String>> styles) {
