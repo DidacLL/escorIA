@@ -12,11 +12,11 @@ The application must be working before development of its actual assistance and 
 
 Windows is the initial implementation platform.
 
-### Part 2 — Functionality
+### Part 2 — Functionality and experimentation
 
 Develop useful Operations, alternative implementations and Routines using the working application.
 
-Develop family selection methods where applicable, drawing on the example strategies described in [ARCHITECTURE](documentation/ARCHITECTURE.md).
+Investigate and experiment with computational techniques and compositions. Develop family selection methods where applicable, drawing on the example strategies described in [ARCHITECTURE](documentation/ARCHITECTURE.md). Use escorIA's Dashboard for experimentation and comparison.
 
 Complete Stage 1 with a sufficiently versatile selection of useful system functionality and computational contributions to begin Stage 2 development and experimentation directly.
 
@@ -24,6 +24,6 @@ Complete Stage 1 with a sufficiently versatile selection of useful system functi
 
 Develop the Companion and everyday assistance functionality using the Stage 1 application.
 
-Experiment with computational techniques, Operations and Routines in the application. Explore and evaluate useful behaviour as features emerge from this work.
+Explore and evaluate useful behaviour through Operations and Routines.
 
 Design and refine the product UI.

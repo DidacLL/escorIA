@@ -58,7 +58,7 @@ Experimentation is a purpose of escorIA in its own right. It can be practical, s
 
 ## Companion
 
-The Companion is escorIA's everyday desktop pet, with configurable transparency and always-on-top behaviour. Its presence is the pet itself; a form or other interface opens only when the owner or the functionality needs one.
+The Companion is the everyday interface of escorIA: a desktop companion with configurable transparency and always-on-top behaviour.
 
 It provides convenient access to selected Operations and Routines, presents their results, offers controls and allows the owner to answer questions.
 

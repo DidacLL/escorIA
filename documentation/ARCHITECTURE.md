@@ -222,7 +222,7 @@ The Dashboard provides access to available Operations (including Routines and al
 
 ## Companion
 
-The Companion presents a desktop pet using JavaFX, with configurable transparency and always-on-top behaviour. Forms and other interaction surfaces open when needed rather than constituting its default presence.
+The Companion uses a JavaFX window with configurable transparency and always-on-top behaviour.
 
 It uses CoreClient to access the running Core and can use local information and computer resources directly.
 

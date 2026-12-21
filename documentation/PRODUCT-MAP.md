@@ -70,7 +70,7 @@ The Dashboard communicates with the Core to execute Operations, access applicati
 
 ## Companion
 
-The Companion is escorIA's everyday desktop pet. A form or other interface is opened when needed; it is not the pet's default presence.
+The Companion is the everyday interface of escorIA.
 
 It provides a desktop window with configurable transparency and always-on-top behaviour.
 
