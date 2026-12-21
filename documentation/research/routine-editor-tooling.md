@@ -28,11 +28,11 @@ Current observations and considerations:
 
 ## 2. Candidate Summary
 
-| Layer | Selected Solution | Maven Coordinates | Why Selected |
+| Layer | Candidate | Maven Coordinates | Claimed fit to verify |
 |---|---|---|---|
 | **Editor control** | **RichTextFX (candidate)** | `org.fxmisc.richtext:richtextfx:0.11.8` | Mature JavaFX-native `CodeArea` with explicit JavaFX 25+ compatibility, line numbers, `StyleSpans` highlighting, CSS error/bracket styling, and JavaFX `Popup` compatibility. |
 | **Syntax lint** | **JavaParser (candidate)** | `com.github.javaparser:javaparser-core` (`3.28.x`) | Pure Java, supports `LanguageLevel.JAVA_25`, parses a bare method body directly (`parseBlock("{" + body + "}")`) with no compiler or classpath required. |
-| **Suggestions** | **Existing `RoutineEditor` DTOs (candidate)** | *(none — already in Dashboard)* | Zero new dependencies and zero Core changes; covers escorIA Operations, Families (with auto-import), `input`/`output` fields and enums, `sharedOperations`, `core.*`, and `checkpoint(...)`. |
+| **Suggestions** | **Existing `RoutineEditor` DTOs (candidate)** | *(none — already in Dashboard)* | May avoid new dependencies or Core changes; assess whether existing metadata supports escorIA Operations, Families (including auto-import), `input`/`output` fields and enums, `sharedOperations`, `core.*`, and `checkpoint(...)`. |
 
 ---
 
