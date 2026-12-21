@@ -32,6 +32,10 @@ try {
         '-DincludeScope=runtime','-DincludeGroupIds=org.openjfx',
         "-DoutputDirectory=$javafxDir")
 
+    Run $Mvn @('-pl','dashboard','dependency:copy-dependencies',
+        '-DincludeScope=runtime','-DexcludeGroupIds=org.openjfx',
+        "-DoutputDirectory=$inputDir" )
+
     $pom = [xml](Get-Content 'pom.xml' -Raw)
     $version = $pom.project.version
     $coreJar = "core-$version.jar"

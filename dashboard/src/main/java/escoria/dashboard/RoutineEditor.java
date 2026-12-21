@@ -12,6 +12,7 @@ import escoria.protocol.FieldDTO;
 import escoria.protocol.OperationDTO;
 import escoria.protocol.RoutineSource;
 import escoria.protocol.TypeDTO;
+import org.fxmisc.flowless.VirtualizedScrollPane;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.scene.control.Alert;
@@ -59,7 +60,8 @@ public class RoutineEditor extends BorderPane {
     private final ComboBox<OperationDTO> operationPicker = new ComboBox<>();
     private final TextArea imports = new TextArea();
     private final TextArea sharedOperations = new TextArea();
-    private final TextArea body = new TextArea();
+    private final Label syntaxStatus = new Label();
+    private final RoutineCodeArea body = new RoutineCodeArea(this::editorSuggestions, this::addEditorImport, syntaxStatus, resumable::isSelected);
     private final TextArea contract = new TextArea();
     private final TextArea diagnostics = new TextArea();
     private final TabPane bottomTabs = new TabPane();
@@ -158,7 +160,7 @@ public class RoutineEditor extends BorderPane {
         operationPicker.valueProperty().addListener((o, previous, selected) -> updateContract());
         inputType.textProperty().addListener((o, previous, value) -> updateContract());
         outputType.textProperty().addListener((o, previous, value) -> updateContract());
-        resumable.selectedProperty().addListener((o, previous, value) -> updateContract());
+        resumable.selectedProperty().addListener((o, previous, value) -> { updateContract(); body.recheck(); });
 
         imports.setPrefRowCount(2);
         imports.setMinHeight(Region.USE_PREF_SIZE);
@@ -169,7 +171,9 @@ public class RoutineEditor extends BorderPane {
         sharedOperations.setPromptText("Optional shared Operations, one '<Type> <name>' per line (e.g. OnnxTextEncode encoder)");
 
         body.setMinHeight(0);
-        body.setPrefRowCount(10);
+        var bodyScroll = new VirtualizedScrollPane<>(body);
+        bodyScroll.setMinHeight(0);
+        syntaxStatus.setWrapText(true);
 
         diagnostics.setEditable(false);
         diagnostics.setMinHeight(0);
@@ -234,10 +238,10 @@ public class RoutineEditor extends BorderPane {
         VBox.setVgrow(routines, Priority.ALWAYS);
 
         var actionsBar = new FlowPane(8, 4, save, compile, editState);
-        var bodyPane = new VBox(6, new Label("Java body"), body, actionsBar);
+        var bodyPane = new VBox(6, new Label("Java body"), bodyScroll, syntaxStatus, actionsBar);
         bodyPane.setMinHeight(0);
         bodyPane.setPadding(new Insets(4));
-        VBox.setVgrow(body, Priority.ALWAYS);
+        VBox.setVgrow(bodyScroll, Priority.ALWAYS);
 
         diagnosticsTab = new Tab("Diagnostics", diagnostics);
         contractTab = new Tab("Callable reference", contract);
@@ -438,6 +442,83 @@ public class RoutineEditor extends BorderPane {
         return name;
     }
 
+    private void addEditorImport(String name) {
+        if (name == null || !name.contains(".") || name.startsWith("java.lang.")) return;
+        var values = new LinkedHashSet<>(readImports());
+        values.add(name.replace('$', '.'));
+        imports.setText(String.join("\n", values));
+    }
+
+    private List<RoutineCodeArea.Suggestion> editorSuggestions() {
+        var result = new ArrayList<RoutineCodeArea.Suggestion>();
+        String before = body.getText().substring(0, body.getCaretPosition());
+        int prefix = before.length();
+        while (prefix > 0 && Character.isJavaIdentifierPart(before.charAt(prefix - 1))) prefix--;
+        String context = before.substring(0, prefix);
+        if (context.endsWith("core.")) {
+            for (String value : List.of("run(", "askOwner(", "notifyOwner("))
+                result.add(new RoutineCodeArea.Suggestion(value, null));
+        } else if (context.endsWith("output.")) {
+            result.add(new RoutineCodeArea.Suggestion("accept(", null));
+        } else if (context.endsWith("input.")) {
+            addFields(result, inputType.getText());
+        } else if (context.endsWith(".")) {
+            result.add(new RoutineCodeArea.Suggestion("await()", null));
+            addEnumSuggestions(result, context);
+        } else {
+            for (var operation : operationPicker.getItems()) addTypeSuggestion(result, operation.className());
+            for (var item : family.getItems()) addTypeSuggestion(result, item.className());
+            for (var operation : operationPicker.getItems()) {
+                addTypeSuggestions(result, operation.inputType());
+                addTypeSuggestions(result, operation.outputType());
+            }
+            for (String value : List.of("core", "input", "output")) result.add(new RoutineCodeArea.Suggestion(value, null));
+            if (resumable.isSelected()) result.add(new RoutineCodeArea.Suggestion("checkpoint(", null));
+            for (String declaration : readLines(sharedOperations)) {
+                var parts = declaration.strip().split("\\s+");
+                if (parts.length > 1) result.add(new RoutineCodeArea.Suggestion(parts[parts.length - 1], null));
+            }
+        }
+        return result;
+    }
+
+    private void addFields(List<RoutineCodeArea.Suggestion> result, String name) {
+        for (var op : operationPicker.getItems()) {
+            for (TypeDTO type : new TypeDTO[] {op.inputType(), op.outputType()}) {
+                if (type != null && (type.name().equals(name) || ClassNames.display(type.name()).equals(name)) && type.fields() != null)
+                    for (var field : type.fields()) result.add(new RoutineCodeArea.Suggestion(field.name() + "()", null));
+            }
+        }
+    }
+    private void addEnumSuggestions(List<RoutineCodeArea.Suggestion> result, String context) {
+        String name = context.substring(0, context.length() - 1);
+        int i = name.length();
+        while (i > 0 && Character.isJavaIdentifierPart(name.charAt(i - 1))) i--;
+        name = name.substring(i);
+        for (var op : operationPicker.getItems()) {
+            addEnumValues(result, op.inputType(), name);
+            addEnumValues(result, op.outputType(), name);
+        }
+    }
+    private static void addEnumValues(List<RoutineCodeArea.Suggestion> result, TypeDTO type, String name) {
+        if (type == null) return;
+        if ((ClassNames.display(type.name()).equals(name) || type.name().endsWith("." + name) || type.name().endsWith("$" + name)) && type.enumValues() != null)
+            for (String value : type.enumValues()) result.add(new RoutineCodeArea.Suggestion(value, null));
+        if (type.fields() != null) for (var field : type.fields()) addEnumValues(result, field.type(), name);
+        addEnumValues(result, type.elementType(), name);
+    }
+    private static void addTypeSuggestions(List<RoutineCodeArea.Suggestion> result, TypeDTO type) {
+        if (type == null) return;
+        addTypeSuggestion(result, type.name());
+        if (type.fields() != null) for (var field : type.fields()) addTypeSuggestions(result, field.type());
+        addTypeSuggestions(result, type.elementType());
+    }
+    private static void addTypeSuggestion(List<RoutineCodeArea.Suggestion> result, String name) {
+        if (name == null || !name.contains(".") || name.contains("<") || name.endsWith("[]")) return;
+        String canonical = name.replace('$', '.');
+        String simple = canonical.substring(canonical.lastIndexOf('.') + 1);
+        result.add(new RoutineCodeArea.Suggestion(simple, canonical));
+    }
     private void openDocumentation() {
         var selected = operationPicker.getValue();
         try {
@@ -504,7 +585,7 @@ public class RoutineEditor extends BorderPane {
             ? "" : String.join("\n", source.imports()));
         sharedOperations.setText(source.sharedOperations() == null
             ? "" : String.join("\n", source.sharedOperations()));
-        body.setText(source.body());
+        body.replaceText(source.body() == null ? "" : source.body());
         updateContract();
     }
 
@@ -653,7 +734,7 @@ public class RoutineEditor extends BorderPane {
                         offset += lines[i].length() + 1;
                     }
                     if (line > 0 && line <= lines.length) {
-                        body.positionCaret(Math.min(offset + Math.max(0, column - 1),
+                        body.moveTo(Math.min(offset + Math.max(0, column - 1),
                             offset + lines[line - 1].length()));
                         body.requestFocus();
                     }

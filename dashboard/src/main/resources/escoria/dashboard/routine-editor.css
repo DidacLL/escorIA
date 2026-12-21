@@ -1,0 +1,5 @@
+.keyword { -fx-fill: #8a2c83; -fx-font-weight: bold; }
+.string { -fx-fill: #177750; }
+.comment { -fx-fill: #75808a; }
+.syntax-error { -fx-underline: true; -fx-fill: #bb2525; }
+.matching-bracket { -rtfx-background-color: #e3dc8a; }
