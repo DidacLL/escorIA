@@ -18,6 +18,8 @@ Use the Dashboard and actual application where appropriate. Specify the task, in
 
 Turn promising results into maintainable Java Operations/Routines, and integrate verified useful work into stage2. Keep unsuccessful and recreational experiments where useful; shipping is not required for value. Coordinate UI or Core needs with their work areas using actual examples. No specific scenario or model is mandatory. Academic reporting should distinguish research on components, app behaviour and evaluated assistance without treating the TFG as the full product scope.
 
-## Working with other areas
+## Coordination and boundaries
 
-Read [the role-specific boundaries](BOUNDARIES.md) before implementing or requesting a shared change. It identifies the accepted boundaries relevant to this area. Ordinary experimentation and functionality development do not require a Core request. Check the current Stage 2 coordination document and actual PR heads for responses and integrated revisions.
+Develop, run and test Operations and Routines directly under existing contracts; ordinary experimentation does not require Core approval. Use Core for Operation execution and in-memory composition, ordinary Java and libraries, and local files or OS resources as appropriate. Do not bypass execution through direct execute calls, introduce competing application-database connections, or require models or prompts for the baseline.
+
+Coordinate actual functionality and data needs directly with Dashboard #124 and Companion #123. If an actual experiment establishes a need to change the shared runtime, protocol or application Database, bring that specific need to Core #125. Follow the [shared coordination guide](https://github.com/DidacLL/escorIA/blob/stage2/.agents/stage2/COORDINATION.md).
