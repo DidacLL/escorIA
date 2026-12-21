@@ -8,7 +8,7 @@
 
 Used the existing Windows Core and Dashboard as separate processes with a new isolated application root. The checkout's Core, Dashboard and protocol source match the local `origin/main` Stage 1 integration (`a04ac01`); the launched JARs were existing build artifacts dated 20 December, not freshly rebuilt in this session. Their exact correspondence to the source revision has not been independently established. The review therefore distinguishes what was seen from source analysis. No installed MSI or clean host was tested.
 
-Interactive journeys: Home; Playground discovery; Exact Similarity (`café`, `CAFE`) and its result; switching to Edit-Distance Similarity; structured extraction input and switching implementations; unconfigured Extractive QA; OCR with its optional page empty; Activity and Comparison; creating and compiling a `Greeting` Routine using `String` and `return input.toUpperCase();`; selecting the `Rank` family and inspecting its contract. Inspected the relevant Java input, editor, endpoint and Operation code. Test data and the Routine are confined to the isolated root.
+Interactive journeys: Home; Playground discovery; Exact Similarity (`café`, `CAFE`) and its result; switching to Edit-Distance Similarity; structured extraction input and switching implementations; unconfigured Extractive QA; OCR with its optional page empty; Activity and Comparison; creating and compiling a `Greeting` Routine using `String` and `return input.toUpperCase();`, restarting Core separately, discovering it in Playground and running it successfully (`escorIA` → `ESCORIA`); selecting the `Rank` family and inspecting its contract. Inspected the relevant Java input, editor, endpoint and Operation code. Test data and the Routine are confined to the isolated root.
 
 The wider product is not exhausted by these journeys. Retained-information editing, installed startup/restart, long-running work, multi-window/DPI accessibility and real model-backed results were not fully exercised here. Existing prior reports are useful evidence for their own revisions, but are not a substitute for testing the present build.
 
@@ -98,7 +98,7 @@ The wider product is not exhausted by these journeys. Retained-information editi
 
 **Observed:** Home is a plain list of status/buttons over a large empty recent-activity area. Playground presents a dense technical list next to a long stacked metadata/form/result column; Configuration places multiple technical controls in split panes. Labels, white space and hierarchy do not consistently distinguish the owner's next action, advanced details, work state and results. The screens rely largely on default controls and do not form a clear product experience.
 
-**Impact:** incremental spacing changes alone will not answer how the product should support learning, experimentation and everyday use. A product-design contribution should examine the whole visible experience, real workflows and visual language, then coordinate implementation with Dashboard, Core and functionality owners. Do not treat the current temporary Companion drawing or a mockup as an approved design.
+**Impact:** incremental spacing changes alone will not answer how the product should support learning and experimentation. A product-design contribution should examine the whole visible experience, real workflows and visual language, then coordinate implementation with Dashboard, Core and functionality owners. Do not treat the current temporary Companion drawing or a mockup as an approved design.
 
 ## Follow-up and boundaries
 
