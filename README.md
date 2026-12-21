@@ -8,7 +8,7 @@ The research asks how much useful assistance ordinary computers can provide by c
 
 Stage 1 integrated the resident Core, local protocol, Dashboard, Windows packaging and an initial repertoire of Operations, families and Routines in [PR #117](https://github.com/DidacLL/escorIA/pull/117). Research and verification evidence remains available alongside the implementation.
 
-[Stage 2](STAGE-1.md) develops the Companion, everyday assistance and product UI. Experimentation with Operations, Routines and computational techniques is part of discovering useful behaviour. The first Companion implementation connects independently to the Core, presents available activities and their results, and handles owner messages. Its window opacity and always-on-top setting are saved in `configuration/companion.properties` under the application root.
+[Stage 2](STAGE-1.md) develops the Companion, everyday assistance and product UI. Experimentation with Operations, Routines and computational techniques is part of discovering useful behaviour. The Companion starts as a temporary desktop pet; double-click it to open activities and messages, drag to move it, or right-click for options. The pet connects independently to the Core. Its opacity and always-on-top setting are saved in `configuration/companion.properties` under the application root.
 
 | Start here | What it covers |
 |---|---|

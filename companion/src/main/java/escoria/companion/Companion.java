@@ -19,6 +19,7 @@ import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.scene.Scene;
+import javafx.scene.Group;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
@@ -28,9 +29,18 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
+import javafx.scene.shape.Ellipse;
+import javafx.scene.shape.QuadCurve;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
+import javafx.stage.StageStyle;
 import javafx.util.Duration;
 
 /** Independent everyday frontend for the resident Core. */
@@ -45,6 +55,10 @@ public final class Companion extends Application {
     private final VBox notices = new VBox(6);
     private final Label status = new Label("Connecting to Core…");
     private final TextArea result = new TextArea();
+    private final Button messageBadge = new Button();
+    private Stage panel;
+    private double dragX;
+    private double dragY;
     private InputForm form;
     private UUID runId;
     private final java.util.Map<UUID, VBox> noticeRows = new HashMap<>();
@@ -55,6 +69,7 @@ public final class Companion extends Application {
 
     @Override public void start(Stage stage) {
         var properties = loadSettings();
+        stage.initStyle(StageStyle.TRANSPARENT);
         stage.setTitle("escorIA Companion");
         stage.setAlwaysOnTop(Boolean.parseBoolean(properties.getProperty("alwaysOnTop", "true")));
         double opacity;
@@ -98,13 +113,75 @@ public final class Companion extends Application {
         content.setPadding(new Insets(12));
         var scroll = new ScrollPane(content);
         scroll.setFitToWidth(true);
-        stage.setScene(new Scene(scroll, 390, 580));
+        panel = new Stage();
+        panel.initOwner(stage);
+        panel.setTitle("escorIA");
+        panel.setScene(new Scene(scroll, 390, 580));
+
+        var pet = createPet();
+        var surface = new Pane(pet, messageBadge);
+        surface.setPickOnBounds(false);
+        surface.setStyle("-fx-background-color: transparent;");
+        messageBadge.setLayoutX(116);
+        messageBadge.setLayoutY(10);
+        messageBadge.setVisible(false);
+        messageBadge.setOnAction(event -> showPanel());
+        pet.setOnMousePressed(event -> {
+            dragX = event.getScreenX() - stage.getX();
+            dragY = event.getScreenY() - stage.getY();
+        });
+        pet.setOnMouseDragged(event -> {
+            stage.setX(event.getScreenX() - dragX);
+            stage.setY(event.getScreenY() - dragY);
+        });
+        pet.setOnMouseClicked(event -> {
+            if (event.getButton() == javafx.scene.input.MouseButton.PRIMARY && event.getClickCount() == 2) showPanel();
+        });
+        var open = new MenuItem("Open escorIA");
+        open.setOnAction(event -> showPanel());
+        var quit = new MenuItem("Close Companion");
+        quit.setOnAction(event -> stage.close());
+        var menu = new ContextMenu(open, quit);
+        pet.setOnContextMenuRequested(event -> menu.show(pet, event.getScreenX(), event.getScreenY()));
+        var scene = new Scene(surface, 180, 170, Color.TRANSPARENT);
+        stage.setScene(scene);
         stage.setOnHidden(event -> stopPolling());
+        var screen = Screen.getPrimary().getVisualBounds();
+        stage.setX(screen.getMaxX() - 210);
+        stage.setY(screen.getMaxY() - 200);
         stage.show();
         timer = new Timeline(new KeyFrame(Duration.seconds(1), event -> refresh()));
         timer.setCycleCount(Timeline.INDEFINITE);
         timer.play();
         refresh();
+    }
+
+    /** A temporary neutral character while the Companion's appearance is explored. */
+    private Group createPet() {
+        var leftEar = new Ellipse(51, 42, 18, 30);
+        var rightEar = new Ellipse(113, 42, 18, 30);
+        leftEar.setFill(Color.web("#e8b88a"));
+        rightEar.setFill(Color.web("#e8b88a"));
+        var body = new Ellipse(82, 91, 61, 64);
+        body.setFill(Color.web("#f5d2ab"));
+        body.setStroke(Color.web("#805d50"));
+        body.setStrokeWidth(2);
+        var leftEye = new Circle(62, 84, 5, Color.web("#343046"));
+        var rightEye = new Circle(101, 84, 5, Color.web("#343046"));
+        var mouth = new QuadCurve(73, 105, 82, 114, 91, 105);
+        mouth.setFill(Color.TRANSPARENT);
+        mouth.setStroke(Color.web("#805d50"));
+        mouth.setStrokeWidth(2.5);
+        var pet = new Group(leftEar, rightEar, body, leftEye, rightEye, mouth);
+        pet.setCursor(javafx.scene.Cursor.HAND);
+        javafx.scene.control.Tooltip.install(pet, new javafx.scene.control.Tooltip(
+            "Drag to move · Double-click to open · Right-click for options"));
+        return pet;
+    }
+
+    private void showPanel() {
+        panel.show();
+        panel.toFront();
     }
 
     private ListCell<OperationDTO> operationCell() {
@@ -177,6 +254,8 @@ public final class Companion extends Application {
     }
 
     private void showNotifications(List<Notification> pending) {
+        messageBadge.setText(pending.size() == 1 ? "1 message" : pending.size() + " messages");
+        messageBadge.setVisible(!pending.isEmpty());
         var active = new HashSet<UUID>();
         for (var notification : pending) {
             active.add(notification.id());
