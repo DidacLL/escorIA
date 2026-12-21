@@ -16,3 +16,7 @@ Use the current integrated revision on Windows. Walk through Home, Activity, Con
 ## Dependencies and verification
 
 Work from actual integrated Core endpoints; describe missing capabilities to #125 with a user journey and evidence instead of forcing a frontend workaround into the architecture. Coordinate presentation shared with the pet without making either frontend depend on the other. Check the Windows UI with representative real Operations and Routines, independent frontend closure, saved edits, meaningful errors, comparison and settings. Add focused automated checks when they protect observed behaviour. Existing tests, fixes and user information must be preserved. Report residual limitations and whether any change needs a shared design decision.
+
+## Working with other areas
+
+Read [the role-specific boundaries](BOUNDARIES.md) before implementing or requesting a shared change. It identifies the Core request route, what the contributor can decide directly and the accepted boundaries relevant to this area. Check the current Stage 2 coordination document and actual PR heads for responses and integrated revisions.
