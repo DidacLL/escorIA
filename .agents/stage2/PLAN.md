@@ -1,6 +1,6 @@
 # Stage 2
 
-**Objective:** Develop escorIA's product experience and useful functionality by experimenting with the implemented application. Experimentation is part of the product and helps features emerge; it is not a fixed feature catalogue or a prerequisite to development.
+**Objective:** Develop escorIA's product experience and useful functionality through design, use and experimentation with the application. Experimentation is part of the product and helps features emerge; it is not a fixed feature catalogue or a prerequisite to development.
 
 ## Work
 
