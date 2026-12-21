@@ -143,14 +143,15 @@ final class RoutineCodeArea extends CodeArea {
         int caret = getCaretPosition();
         int index = caret > 0 && "()[]{}".indexOf(text.charAt(caret - 1)) >= 0 ? caret - 1 : caret;
         if (index < text.length() && "()[]{}".indexOf(text.charAt(index)) >= 0) {
-            int match = matchingBracket(text, index);
+            int match = matchingBracket(text, index, styles);
             if (match >= 0) { styles.get(index).add("matching-bracket"); styles.get(match).add("matching-bracket"); }
         }
         var spans = new StyleSpansBuilder<Collection<String>>();
         for (var style : styles) spans.add(style, 1);
         setStyleSpans(0, spans.create());
     }
-    private static int matchingBracket(String text, int index) {
+    private static int matchingBracket(String text, int index, List<java.util.Set<String>> styles) {
+        if (styles.get(index).contains("comment") || styles.get(index).contains("string")) return -1;
         String opens = "([{", closes = ")]}";
         char c = text.charAt(index);
         int type = opens.indexOf(c), direction = 1;
@@ -158,6 +159,7 @@ final class RoutineCodeArea extends CodeArea {
         if (type < 0) return -1;
         int depth = 0;
         for (int i = index; i >= 0 && i < text.length(); i += direction) {
+            if (styles.get(i).contains("comment") || styles.get(i).contains("string")) continue;
             char ch = text.charAt(i);
             if (ch == c) depth++;
             else if (ch == (direction == 1 ? closes.charAt(type) : opens.charAt(type)) && --depth == 0) return i;

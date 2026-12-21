@@ -161,6 +161,7 @@ public class RoutineEditor extends BorderPane {
         inputType.textProperty().addListener((o, previous, value) -> updateContract());
         outputType.textProperty().addListener((o, previous, value) -> updateContract());
         resumable.selectedProperty().addListener((o, previous, value) -> { updateContract(); body.recheck(); });
+        sharedOperations.textProperty().addListener((o, previous, value) -> updateContract());
 
         imports.setPrefRowCount(2);
         imports.setMinHeight(Region.USE_PREF_SIZE);
@@ -360,6 +361,17 @@ public class RoutineEditor extends BorderPane {
         } else if (selectedFamily == null) {
             lines.append("\nSelect a family or Operation to inspect its contract.");
         }
+        for (String declaration : readLines(sharedOperations)) {
+            String[] parts = declaration.strip().split("\\s+");
+            if (parts.length < 2) continue;
+            for (var shared : operationPicker.getItems()) {
+                if (!sameType(shared.className(), parts[parts.length - 2])) continue;
+                lines.append("\nShared Operation: ").append(parts[parts.length - 1])
+                    .append(" (").append(shared.className()).append(")\n");
+                appendType(lines, "Input", shared.inputType(), "  ");
+                appendType(lines, "Output", shared.outputType(), "  ");
+            }
+        }
         contract.setText(lines.toString());
     }
 
@@ -460,32 +472,50 @@ public class RoutineEditor extends BorderPane {
                 result.add(new RoutineCodeArea.Suggestion(value, null));
         } else if (context.endsWith("output.")) {
             result.add(new RoutineCodeArea.Suggestion("accept(", null));
-        } else if (context.endsWith("input.")) {
-            addFields(result, inputType.getText());
         } else if (context.endsWith(".")) {
             String receiver = memberReceiver(context);
-            if (isRunReceiver(context, receiver)) {
+            if ("input".equals(receiver)) addFields(result, inputType.getText());
+            if (isRunReceiver(context, receiver))
                 result.add(new RoutineCodeArea.Suggestion("await()", null));
-            }
-            if (!receiver.isEmpty() && hasDeclaredType(before, receiver, outputType.getText())) {
-                addFields(result, outputType.getText());
+            if (!receiver.isEmpty()) {
+                for (TypeDTO type : knownTypes()) {
+                    if (hasDeclaredType(before, receiver, type.name()))
+                        addFields(result, type.name());
+                }
+                addNestedTypes(result, receiver);
             }
             addEnumSuggestions(result, context);
         } else {
             for (var operation : operationPicker.getItems()) addTypeSuggestion(result, operation.className());
             for (var item : family.getItems()) addTypeSuggestion(result, item.className());
-            for (var operation : operationPicker.getItems()) {
-                addTypeSuggestions(result, operation.inputType());
-                addTypeSuggestions(result, operation.outputType());
-            }
-            for (String value : List.of("core", "input", "output")) result.add(new RoutineCodeArea.Suggestion(value, null));
+            for (TypeDTO type : knownTypes()) addTypeSuggestion(result, type.name());
+            for (String value : List.of("core", "input", "output"))
+                result.add(new RoutineCodeArea.Suggestion(value, null));
             if (resumable.isSelected()) result.add(new RoutineCodeArea.Suggestion("checkpoint(", null));
             for (String declaration : readLines(sharedOperations)) {
                 var parts = declaration.strip().split("\\s+");
-                if (parts.length > 1) result.add(new RoutineCodeArea.Suggestion(parts[parts.length - 1], null));
+                if (parts.length > 1)
+                    result.add(new RoutineCodeArea.Suggestion(parts[parts.length - 1], null));
             }
         }
         return result;
+    }
+
+    private List<TypeDTO> knownTypes() {
+        var types = new ArrayList<TypeDTO>();
+        for (var operation : operationPicker.getItems()) {
+            collectTypes(types, operation.inputType());
+            collectTypes(types, operation.outputType());
+        }
+        return types;
+    }
+
+    private static void collectTypes(List<TypeDTO> types, TypeDTO type) {
+        if (type == null) return;
+        types.add(type);
+        if (type.fields() != null)
+            for (var field : type.fields()) collectTypes(types, field.type());
+        collectTypes(types, type.elementType());
     }
 
     private static String memberReceiver(String context) {
@@ -493,6 +523,14 @@ public class RoutineEditor extends BorderPane {
         int start = end;
         while (start > 0 && Character.isJavaIdentifierPart(context.charAt(start - 1))) start--;
         return context.substring(start, end);
+    }
+
+    private static boolean sameType(String actual, String entered) {
+        if (actual == null || entered == null) return false;
+        String canonical = actual.replace('$', '.');
+        String name = entered.strip().replace('$', '.');
+        return canonical.equals(name) || ClassNames.display(canonical).equals(name)
+            || canonical.endsWith("." + name);
     }
 
     private static boolean hasDeclaredType(String source, String variable, String type) {
@@ -503,7 +541,7 @@ public class RoutineEditor extends BorderPane {
             java.util.regex.Pattern.quote(simple) + "|" +
             java.util.regex.Pattern.quote(ClassNames.display(canonical)) + ")";
         String variableName = java.util.regex.Pattern.quote(variable);
-        return java.util.regex.Pattern.compile("\\b" + types + "\\s+" + variableName + "\\b").matcher(source).find()
+        return java.util.regex.Pattern.compile("(?<![\\w.$])" + types + "\\s+" + variableName + "\\b").matcher(source).find()
             || java.util.regex.Pattern.compile("\\bvar\\s+" + variableName + "\\s*=\\s*new\\s+" + types + "\\s*\\(").matcher(source).find();
     }
 
@@ -517,42 +555,42 @@ public class RoutineEditor extends BorderPane {
     }
 
     private void addFields(List<RoutineCodeArea.Suggestion> result, String name) {
-        for (var op : operationPicker.getItems()) {
-            for (TypeDTO type : new TypeDTO[] {op.inputType(), op.outputType()}) {
-                if (type != null && (type.name().equals(name) || ClassNames.display(type.name()).equals(name) || type.name().endsWith("." + name) || type.name().endsWith("$" + name)) && type.fields() != null)
-                    for (var field : type.fields()) result.add(new RoutineCodeArea.Suggestion(field.name() + "()", null));
-            }
+        for (TypeDTO type : knownTypes()) {
+            if (sameType(type.name(), name) && type.fields() != null)
+                for (var field : type.fields())
+                    result.add(new RoutineCodeArea.Suggestion(field.name() + "()", null));
         }
     }
+
+    private void addNestedTypes(List<RoutineCodeArea.Suggestion> result, String receiver) {
+        for (TypeDTO type : knownTypes()) {
+            if (type.name() == null) continue;
+            String display = ClassNames.display(type.name());
+            int lastDot = display.lastIndexOf('.');
+            if (lastDot > 0 && display.substring(0, lastDot).endsWith(receiver))
+                result.add(new RoutineCodeArea.Suggestion(display.substring(lastDot + 1), null));
+        }
+    }
+
     private void addEnumSuggestions(List<RoutineCodeArea.Suggestion> result, String context) {
-        String name = context.substring(0, context.length() - 1);
-        int i = name.length();
-        while (i > 0 && Character.isJavaIdentifierPart(name.charAt(i - 1))) i--;
-        name = name.substring(i);
-        for (var op : operationPicker.getItems()) {
-            addEnumValues(result, op.inputType(), name);
-            addEnumValues(result, op.outputType(), name);
+        String name = memberReceiver(context);
+        for (TypeDTO type : knownTypes()) {
+            if (sameType(type.name(), name) && type.enumValues() != null)
+                for (String value : type.enumValues())
+                    result.add(new RoutineCodeArea.Suggestion(value, null));
         }
     }
-    private static void addEnumValues(List<RoutineCodeArea.Suggestion> result, TypeDTO type, String name) {
-        if (type == null) return;
-        if ((ClassNames.display(type.name()).equals(name) || type.name().endsWith("." + name) || type.name().endsWith("$" + name)) && type.enumValues() != null)
-            for (String value : type.enumValues()) result.add(new RoutineCodeArea.Suggestion(value, null));
-        if (type.fields() != null) for (var field : type.fields()) addEnumValues(result, field.type(), name);
-        addEnumValues(result, type.elementType(), name);
-    }
-    private static void addTypeSuggestions(List<RoutineCodeArea.Suggestion> result, TypeDTO type) {
-        if (type == null) return;
-        addTypeSuggestion(result, type.name());
-        if (type.fields() != null) for (var field : type.fields()) addTypeSuggestions(result, field.type());
-        addTypeSuggestions(result, type.elementType());
-    }
+
     private static void addTypeSuggestion(List<RoutineCodeArea.Suggestion> result, String name) {
         if (name == null || !name.contains(".") || name.contains("<") || name.endsWith("[]")) return;
         String canonical = name.replace('$', '.');
-        String simple = canonical.substring(canonical.lastIndexOf('.') + 1);
-        result.add(new RoutineCodeArea.Suggestion(simple, canonical));
+        String display = ClassNames.display(canonical);
+        int start = canonical.length() - display.length();
+        int nested = display.indexOf('.');
+        String importName = nested < 0 ? canonical : canonical.substring(0, start) + display.substring(0, nested);
+        result.add(new RoutineCodeArea.Suggestion(display, importName));
     }
+
     private void openDocumentation() {
         var selected = operationPicker.getValue();
         try {
