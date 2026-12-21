@@ -16,6 +16,8 @@ The pet and Dashboard are independent frontends to the resident Core, not depend
 
 Examine the current PR prototype honestly: it demonstrates basic transparent presentation, protocol access and notifications, but generic forms and a static placeholder do not establish the intended product experience. Experiment with visual and interaction alternatives before committing to a design; discuss consequential product choices with the engineer. Deliver small useful improvements guided by direct Windows use. Verify desktop presence, positioning and opacity, appropriate interaction surfaces, connection/reconnection, notifications/questions and independent frontend lifecycles where affected. Check packaging and real display scaling when changed. Record what was actually observed, preserve owner preferences and other app data, and do not claim universal accessibility or final visual acceptance from a smoke test.
 
-## Working with other areas
+## Coordination and boundaries
 
-Read [the role-specific boundaries](BOUNDARIES.md) before implementing or requesting a shared change. It identifies the Core request route, what the contributor can decide directly and the accepted boundaries relevant to this area. Check the current Stage 2 coordination document and actual PR heads for responses and integrated revisions.
+The pet is an independent Core frontend, not a Dashboard dependency. It can access ordinary local resources directly where useful; do not make all discovered Operations or technical input forms its default experience. Closing it must not interrupt Core Runs. Use CoreClient for shared application actions and do not open a competing application database or create a private backend.
+
+For a real need to change the shared runtime, protocol or application Database, describe the pet interaction and current behaviour to Core #125; Core can accept, decline or refine an in-scope change. Continue independent visual and interaction work. Coordinate actual functionality and experience directly with experiments #126 and Dashboard #124. Follow the [shared coordination guide](https://github.com/DidacLL/escorIA/blob/stage2/.agents/stage2/COORDINATION.md).
