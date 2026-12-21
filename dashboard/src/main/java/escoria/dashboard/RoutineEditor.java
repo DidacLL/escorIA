@@ -75,7 +75,7 @@ public class RoutineEditor extends BorderPane {
     private final ComboBox<FamilyDTO> family = new ComboBox<>();
     private final TextField inputType = new TextField();
     private final TextField outputType = new TextField();
-    private final CheckBox resumable = new CheckBox("Resumable across Core restarts (uses checkpoint(...))");
+    private final CheckBox resumable = new CheckBox();
     private final Label validationBanner = new Label();
 
     private final ComboBox<OperationDTO> operationPicker = new ComboBox<>();
@@ -227,7 +227,12 @@ public class RoutineEditor extends BorderPane {
         identityGrid.add(labeled("Family", "optional — or set Input & Output below", new HBox(6, family, clearFamily)), 0, 2, 2, 1);
         identityGrid.add(labeled("Input type *", "required if no Family", inputType), 0, 3);
         identityGrid.add(labeled("Output type *", "required if no Family", outputType), 1, 3);
-        identityGrid.add(resumable, 0, 4, 2, 1);
+        var resumableRow = new HBox(8,
+            resumable,
+            new Label("Resumable across Core restarts (optional — uses checkpoint(...))")
+        );
+        resumableRow.setAlignment(Pos.CENTER_LEFT);
+        identityGrid.add(resumableRow, 0, 4, 2, 1);
 
         validationBanner.setWrapText(true);
         validationBanner.setMaxWidth(Double.MAX_VALUE);
@@ -433,30 +438,49 @@ public class RoutineEditor extends BorderPane {
 
     private String operationCallSnippet(OperationDTO op) {
         String opDisplay = ClassNames.display(op.className());
-        String inputExpr;
         if (op.inputType() == null || op.inputType().name().equals("java.lang.Void")) {
-            inputExpr = "null";
-        } else {
-            inputExpr = constructorSkeleton(op.inputType());
+            return "var result = core.run(" + opDisplay + ".class, null).await();";
         }
-        return "var result = core.run(" + opDisplay + ".class, " + inputExpr + ").await();";
+        String inputExpr = constructorSkeleton(op.inputType(), true);
+        return "var result = core.run(\n    " + opDisplay + ".class,\n    "
+            + inputExpr.replace("\n", "\n    ") + "\n).await();";
+    }
+
+    private static String defaultLiteral(TypeDTO type) {
+        if (type == null || type.name() == null) return "null";
+        String name = type.name();
+        if (type.enumValues() != null && !type.enumValues().isEmpty()) {
+            return ClassNames.display(name) + "." + type.enumValues().getFirst();
+        }
+        if (name.startsWith("java.util.List<")) return "List.of()";
+        if (name.endsWith("[]")) return "new " + name.substring(0, name.length() - 2) + "[0]";
+        return switch (name) {
+            case "java.lang.String" -> "\"\"";
+            case "int", "java.lang.Integer", "long", "java.lang.Long" -> "0";
+            case "double", "java.lang.Double", "float", "java.lang.Float" -> "0.0";
+            case "boolean", "java.lang.Boolean" -> "false";
+            default -> "null";
+        };
     }
 
     private static String constructorSkeleton(TypeDTO type) {
+        return constructorSkeleton(type, false);
+    }
+
+    private static String constructorSkeleton(TypeDTO type, boolean multiline) {
         String display = ClassNames.display(type.name());
         if (type.fields() == null || type.fields().isEmpty()) {
-            return switch (type.name()) {
-                case "java.lang.String" -> "\"\"";
-                case "int", "java.lang.Integer", "long", "java.lang.Long" -> "0";
-                case "double", "java.lang.Double", "float", "java.lang.Float" -> "0.0";
-                case "boolean", "java.lang.Boolean" -> "false";
-                default -> "new " + display + "()";
-            };
+            return defaultLiteral(type);
         }
-        String args = String.join(", ", type.fields().stream()
-            .map(f -> "/* " + ClassNames.display(f.type() == null ? "?" : f.type().name()) + " " + f.name() + " */")
-            .toList());
-        return "new " + display + "(" + args + ")";
+        var args = type.fields().stream()
+            .map(f -> defaultLiteral(f.type()) + " /* "
+                + ClassNames.display(f.type() == null ? "?" : f.type().name())
+                + " " + f.name() + " */")
+            .toList();
+        if (!multiline || args.size() == 1) {
+            return "new " + display + "(" + String.join(", ", args) + ")";
+        }
+        return "new " + display + "(\n    " + String.join(",\n    ", args) + "\n)";
     }
 
     private void insertSelectedOperationCall() {
