@@ -18,7 +18,7 @@ Operations are ordinary Java objects and Routines are Operations composed using 
 - Dashboard #124: improve real owner and author journeys, experimentation, values, configuration and observation; verify prior fixes against the current revision rather than re-opening historical findings by assumption.
 - Core #125: respond to evidenced needs from UI, assistance and experiments. Preserve independent concurrent Runs, frontend independence, ordinary Java composition and inspectability; change shared architecture only with engineer agreement.
 - Experiments #126: explore and engineer capabilities, alternatives, retained preparation and compositions; independently useful Operations and Routines may be integrated when ready. Experiments may also remain useful in their own right.
-- Everyday assistance is an integrated product concern across branches, not automatically a fifth framework or a fixed scenario. It includes owner-initiated and established autonomous behaviour, context, actions, owner information and interaction. Identify promising real uses through investigation and use; examples are not mandated features.
+- Useful assistance is an outcome of the areas working together: context, actions, retained information, interaction and work over time come from their actual contributions. Do not isolate it as a separate subsystem, fixed scenario or extra branch. Identify promising possibilities through investigation and use; examples are not mandated features.
 - Information and configuration, accessibility and product UI, local resource integration, packaging and TFG evidence cross the work areas. Put changes with their owning contribution and coordinate shared effects.
 
 ## Progression
@@ -38,3 +38,9 @@ Reviewers assess purpose, observable contribution and end-to-end effects, not cl
 ## Initial discussion points
 
 Which emerging assistance opportunities merit attention first; intended pet appearance and interaction; and which current Dashboard pain points matter most are open to exploration with the engineer. No example, specific model, response modality or general scheduler is assumed. The working plans on the four branches describe how to investigate and deliver, not a predetermined set of features.
+
+## Drift review and operational handoffs
+
+The initial plan identified shared work but did not define how frontend or functionality contributors obtain Core changes, nor how the Core response reaches them. The scoped [coordination and boundaries](COORDINATION.md) now defines that route, current ownership, request and response contents, and integration. Contributors can work from their role-specific boundary notes without reconstructing the whole application, while still following AGENTS.md and consulting authoritative shared contracts when a need crosses them.
+
+The review also makes whole-stage coverage explicit in COORDINATION.md without converting product dimensions, examples or unverified prototype behaviour into a compulsory feature catalogue. Useful assistance emerges from integration of the areas, not a separate department. The existing Companion implementation remains exploratory and does not establish a final design. Existing reports, fixes and prior research are evidence at their actual revisions; they are neither automatically current defects nor work to repeat.
