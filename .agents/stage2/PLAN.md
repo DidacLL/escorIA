@@ -41,6 +41,6 @@ Which emerging assistance opportunities merit attention first; intended pet appe
 
 ## Drift review and operational handoffs
 
-The initial plan identified shared work but did not define how frontend or functionality contributors obtain Core changes, nor how the Core response reaches them. The scoped [coordination and boundaries](COORDINATION.md) now defines that route, current ownership, request and response contents, and integration. Contributors can work from their role-specific boundary notes without reconstructing the whole application, while still following AGENTS.md and consulting authoritative shared contracts when a need crosses them.
+The [coordination guide](COORDINATION.md) identifies accepted architectural boundaries and a direct route for actual shared Core changes. Each area plan describes its own responsibilities and dependencies, so contributors can work independently while following AGENTS.md and consulting the authoritative shared contracts relevant to their work.
 
 The review also makes whole-stage coverage explicit in COORDINATION.md without converting product dimensions, examples or unverified prototype behaviour into a compulsory feature catalogue. Useful assistance emerges from integration of the areas, not a separate department. The existing Companion implementation remains exploratory and does not establish a final design. Existing reports, fixes and prior research are evidence at their actual revisions; they are neither automatically current defects nor work to repeat.
