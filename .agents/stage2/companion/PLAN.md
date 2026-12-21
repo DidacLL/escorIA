@@ -5,7 +5,7 @@
 ## Work
 
 - Explore appearance, movement, placement and interaction with the engineer; the character and interaction are not yet designed.
-- Design the pet and its interactions with the engineer. It is not a Dashboard for exploring Operations, providing arbitrary inputs or inspecting outputs. Remove the conflicting generic panel under #153.
+- Design the pet and its interactions with the engineer. The pet is not a Dashboard for exploring Operations or inspecting Runs.
 - Use the application and Windows desktop to assess the experience, frontend independence, connection and interaction behaviour. Verify packaging when changed.
 
 The Companion is independent of the Dashboard and the Core continues when the pet closes. It may use ordinary local resources directly. Coordinate real functionality and experience needs with experiments #126 and Dashboard #124. Bring a concrete shared runtime, protocol or application Database change to Core #125; continue independent design and implementation meanwhile.

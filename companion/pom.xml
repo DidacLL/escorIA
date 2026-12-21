@@ -10,11 +10,6 @@
     <artifactId>companion</artifactId>
     <dependencies>
         <dependency>
-            <groupId>escoria</groupId>
-            <artifactId>local-protocol</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>
             <version>25.0.5.1</version>
