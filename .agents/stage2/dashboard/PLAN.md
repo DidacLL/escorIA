@@ -17,6 +17,8 @@ Use the current integrated revision on Windows. Walk through Home, Activity, Con
 
 Work from actual integrated Core endpoints; describe missing capabilities to #125 with a user journey and evidence instead of forcing a frontend workaround into the architecture. Coordinate presentation shared with the pet without making either frontend depend on the other. Check the Windows UI with representative real Operations and Routines, independent frontend closure, saved edits, meaningful errors, comparison and settings. Add focused automated checks when they protect observed behaviour. Existing tests, fixes and user information must be preserved. Report residual limitations and whether any change needs a shared design decision.
 
-## Working with other areas
+## Coordination and boundaries
 
-Read [the role-specific boundaries](BOUNDARIES.md) before implementing or requesting a shared change. It identifies the Core request route, what the contributor can decide directly and the accepted boundaries relevant to this area. Check the current Stage 2 coordination document and actual PR heads for responses and integrated revisions.
+The Dashboard independently uses CoreClient for shared application actions and may access ordinary local files and documentation directly. Preserve owner-written Java, drafts, diagnostics and the Core's ownership of Runs and retained information. Do not introduce a private backend, a competing application-database connection or blocking UI polling.
+
+For a real need to change the shared Core runtime, protocol or application Database, describe the affected journey and existing behaviour to Core #125; Core can accept, decline or refine an in-scope change. Continue UI work that does not depend on it. Coordinate actual experience and data needs directly with Companion #123 and experiments #126. Follow the [shared coordination guide](https://github.com/DidacLL/escorIA/blob/stage2/.agents/stage2/COORDINATION.md).
