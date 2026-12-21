@@ -87,7 +87,9 @@ final class RoutineCodeArea extends CodeArea {
         this.titleShortcut = titleShortcut == null ? DEFAULT_TITLE_SHORTCUT : titleShortcut;
         setParagraphGraphicFactory(LineNumberFactory.get(this));
         getStylesheets().add(RoutineCodeArea.class.getResource("routine-editor.css").toExternalForm());
-        choices.setPrefSize(320, 180);
+        getStyleClass().add("routine-code-area");
+        choices.setPrefSize(440, 210);
+        choices.getStyleClass().add("routine-popup-list");
         popup.getContent().add(choices);
         popup.setAutoHide(true);
         choices.setOnMouseClicked(e -> { if (e.getClickCount() == 2) acceptSuggestion(); });
@@ -95,7 +97,8 @@ final class RoutineCodeArea extends CodeArea {
             if (e.getCode() == KeyCode.ENTER || e.getCode() == KeyCode.TAB) { acceptSuggestion(); e.consume(); }
             else if (e.getCode() == KeyCode.ESCAPE) { popup.hide(); requestFocus(); e.consume(); }
         });
-        titleChoices.setPrefSize(380, 180);
+        titleChoices.setPrefSize(460, 210);
+        titleChoices.getStyleClass().add("routine-popup-list");
         titlePopup.getContent().add(titleChoices);
         titlePopup.setAutoHide(true);
         titleChoices.setOnMouseClicked(e -> { if (e.getClickCount() == 2) acceptTitleChoice(); });
@@ -226,12 +229,15 @@ final class RoutineCodeArea extends CodeArea {
                     if (revision != current) return;
                     problems = List.copyOf(found);
                     if (!found.isEmpty()) {
-                        lintStatus.setText("Lint: " + found.getFirst().message());
+                        lintStatus.setText("Lint: " + friendlyMessage(found.getFirst().message()));
+                        setStatusStyle("routine-status-error");
                     } else if (headerIssue != null && !headerIssue.isBlank()) {
                         lintStatus.setText("Incomplete Routine: " + headerIssue);
+                        setStatusStyle("routine-status-warn");
                     } else {
                         lintStatus.setText("Body syntax OK · " + suggestionsShortcut.getDisplayText()
                             + " suggestions · " + titleShortcut.getDisplayText() + " insert by title");
+                        setStatusStyle("routine-status-ok");
                     }
                     applyStyles();
                     caretHintUpdater.run();
@@ -246,6 +252,25 @@ final class RoutineCodeArea extends CodeArea {
             }
         }, 300, TimeUnit.MILLISECONDS);
     }
+    private void setStatusStyle(String styleClass) {
+        lintStatus.getStyleClass().removeAll("routine-status-ok", "routine-status-warn", "routine-status-error");
+        lintStatus.getStyleClass().add(styleClass);
+    }
+
+    static String friendlyMessage(String raw) {
+        if (raw == null || raw.isBlank()) return "Syntax error.";
+        String cleaned = raw.replaceFirst("^Parse error\\.\\s*", "");
+        int expectedIdx = cleaned.indexOf(", expected one of");
+        if (expectedIdx > 0) {
+            String foundPart = cleaned.substring(0, expectedIdx).trim();
+            return foundPart + " — expected an expression, type, or valid statement.";
+        }
+        if (cleaned.contains("Encountered \"<EOF>\"")) {
+            return "Unexpected end of body — check for missing '}' or ';'.";
+        }
+        return cleaned.length() > 160 ? cleaned.substring(0, 157) + "..." : cleaned;
+    }
+
     private static int offset(String text, int line, int column) {
         int pos = 0;
         for (int i = 1; i < line && pos < text.length(); i++) {
@@ -307,7 +332,13 @@ final class RoutineCodeArea extends CodeArea {
     private void showSuggestions() {
         int start = prefixStart();
         String prefix = getText().substring(start, getCaretPosition());
-        var items = suggestions.get().stream().filter(s -> s.text().regionMatches(true, 0, prefix, 0, prefix.length())).distinct().sorted(java.util.Comparator.comparing(Suggestion::text)).toList();
+        var items = suggestions.get().stream()
+            .filter(s -> prefix.isEmpty() || s.text().toLowerCase(java.util.Locale.ROOT).contains(prefix.toLowerCase(java.util.Locale.ROOT)))
+            .distinct()
+            .sorted(java.util.Comparator
+                .comparing((Suggestion s) -> !s.text().regionMatches(true, 0, prefix, 0, prefix.length()))
+                .thenComparing(Suggestion::text, String.CASE_INSENSITIVE_ORDER))
+            .toList();
         if (items.isEmpty()) { popup.hide(); return; }
         choices.setItems(FXCollections.observableArrayList(items));
         choices.getSelectionModel().selectFirst();
