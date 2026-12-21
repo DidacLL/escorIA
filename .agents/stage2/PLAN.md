@@ -6,12 +6,13 @@
 
 | Area | Contribution |
 |---|---|
-| [Companion #123](https://github.com/DidacLL/escorIA/pull/123) | Explore the desktop pet and its interactions. The pet is the normal presence; forms open when needed. The current character is temporary. |
+| [Product design #128](https://github.com/DidacLL/escorIA/pull/128) | Design and evaluate the visible experience across real workflows and areas. |
+| [Companion #123](https://github.com/DidacLL/escorIA/pull/123) | Desktop pet whose functionality comes from specific assigned Routines. Its design and possible responses remain undecided; the character is temporary. |
 | [Dashboard #124](https://github.com/DidacLL/escorIA/pull/124) | Refine the advanced interface for use, authoring, observation and experimentation. |
 | [Core #125](https://github.com/DidacLL/escorIA/pull/125) | Adapt the runtime and shared interfaces for actual needs that arise. |
 | [Experiments #126](https://github.com/DidacLL/escorIA/pull/126) | Explore and develop Operations, Routines, computational techniques and retained information. Integrate useful results; experiments may also stand alone. |
 
-The areas jointly produce assistance through actions, available context, information retained over time and interactions. They do not exhaust the possibilities of Stage 2. Integrate coherent increments on `stage2`; evaluate the combined behaviour and owner experience on Windows. The engineer decides consequential product and architecture changes and accepts delivery.
+The areas jointly produce assistance through actions, available context, information retained over time and interactions. They do not exhaust the possibilities of Stage 2. Integrate coherent increments on `stage2`; evaluate combined owner journeys on Windows, including discovery, authoring, execution, interaction, history and recovery. The engineer decides consequential product and architecture changes and accepts delivery.
 
 ## Context and decisions
 
@@ -19,4 +20,4 @@ Start from the current branch, code and relevant PR. The code shows what exists,
 
 Keep the application useful without a mandatory LLM or dedicated GPU. Operations and Routines can use ordinary Java, libraries and computer resources; functionality can obtain information or act independently of its output. Retained information, logs and Run records serve different purposes. Ordinary established behaviour need not be supervised.
 
-[Coordination and shared boundaries](COORDINATION.md) covers concrete cross-area dependencies. Each area plan covers its own work. The TFG uses existing evidence and further results where relevant; it does not define the whole product.
+[Open findings](https://github.com/DidacLL/escorIA/issues?q=is%3Aissue%20is%3Aopen) track work across areas; [coordination and shared boundaries](COORDINATION.md) covers concrete cross-area dependencies. Each area plan covers its own work. The TFG uses existing evidence and further results where relevant; it does not define the whole product.
