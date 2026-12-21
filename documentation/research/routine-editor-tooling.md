@@ -2,6 +2,7 @@
 
 **Date:** 2026-12-21  
 **Area:** Dashboard (`stage2-dashboard`)  
+**Decision status:** Accepted by the engineer on 21 December 2026.  
 **Decision:** Use **RichTextFX `0.11.8`** (JavaFX editor control) + **JavaParser `3.28.x`** (syntax lint on the method body) + **existing DTOs already loaded by `RoutineEditor`** (suggestions for Operations, Families, types, and escorIA helpers). No new Core endpoints.
 
 ---
