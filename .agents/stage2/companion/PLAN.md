@@ -15,3 +15,7 @@ The pet and Dashboard are independent frontends to the resident Core, not depend
 ## Work and verification
 
 Examine the current PR prototype honestly: it demonstrates basic transparent presentation, protocol access and notifications, but generic forms and a static placeholder do not establish the intended product experience. Experiment with visual and interaction alternatives before committing to a design; discuss consequential product choices with the engineer. Deliver small useful improvements guided by direct Windows use. Verify desktop presence, positioning and opacity, appropriate interaction surfaces, connection/reconnection, notifications/questions and independent frontend lifecycles where affected. Check packaging and real display scaling when changed. Record what was actually observed, preserve owner preferences and other app data, and do not claim universal accessibility or final visual acceptance from a smoke test.
+
+## Working with other areas
+
+Read [the role-specific boundaries](BOUNDARIES.md) before implementing or requesting a shared change. It identifies the Core request route, what the contributor can decide directly and the accepted boundaries relevant to this area. Check the current Stage 2 coordination document and actual PR heads for responses and integrated revisions.
