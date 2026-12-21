@@ -6,7 +6,7 @@
 
 - Walk through the current Dashboard with real Operations and Routines. The 19 December Windows review and fix queue identify useful history; several findings were subsequently addressed. Check current behaviour before treating any as open.
 - Improve discovery, grouped and renameable functionality, configurable Home shortcuts, inputs, outputs, multi-Run comparison, Routine lifecycle and authoring. Research reusable Java editor tooling and provide useful guidance, diagnostics and Operation suggestions; retain ordinary Java. See the [open Dashboard findings](https://github.com/DidacLL/escorIA/issues?q=is%3Aissue%20is%3Aopen%20Dashboard).
-- Support natural data entry and reuse across actual contracts: text, documents, audio, images, collections, numeric/structured values and retained information. See #138; derive choices from meaning and use, not Java types alone.
+- Support natural data entry and reuse across actual contracts: text, documents, audio, images, collections, numeric/structured values and retained information. See #145–#149; derive choices from meaning and use, not Java types alone.
 - Present actual results in ways owners can understand, inspect, copy, save and reuse where appropriate, including progress and history. See #150 and #151; preserve exact data and meaningful distinctions.
 - Exercise meaningful Windows journeys, including OS-capability discovery and use, owner messages, window sizes, disconnection and installed startup/restart. Preserve owner-written Java, drafts and diagnostics; record untested paths.
 
