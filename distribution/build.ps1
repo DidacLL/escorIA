@@ -36,8 +36,10 @@ try {
     $version = $pom.project.version
     $coreJar = "core-$version.jar"
     $dashboardJar = "dashboard-$version.jar"
+    $companionJar = "companion-$version.jar"
     Copy-Item "core\target\$coreJar" $inputDir
     Copy-Item "dashboard\target\$dashboardJar" $inputDir
+    Copy-Item "companion\target\$companionJar" $inputDir
 
     # Keep only platform-classified JavaFX jars on the module path (empty aggregator jars have duplicate module names).
     Get-ChildItem $javafxDir -Filter 'javafx-*.jar' |
@@ -58,9 +60,18 @@ win-console=false
 java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enable-native-access=javafx.graphics --module-path `$APPDIR/javafx --add-modules javafx.controls
 "@, $utf8NoBom)
 
+    $companionLauncher = Join-Path $build 'companion.properties'
+    [System.IO.File]::WriteAllText($companionLauncher, @"
+main-jar=$companionJar
+main-class=escoria.companion.Companion
+win-console=false
+java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enable-native-access=javafx.graphics --module-path `$APPDIR/javafx --add-modules javafx.controls
+"@, $utf8NoBom)
+
     Run "$bin\jpackage.exe" @('--type','app-image','--name','escorIA',
         '--input',$inputDir,'--main-jar',$coreJar,'--main-class','escoria.core.Core',
         '--add-launcher',"escorIA-dashboard=$dashboardLauncher",
+        '--add-launcher',"escorIA-companion=$companionLauncher",
         '--runtime-image',$runtime,'--win-console',
         '--java-options','-Descoria.root=$ROOTDIR',
         '--java-options','--enable-native-access=ALL-UNNAMED','--dest',$image)

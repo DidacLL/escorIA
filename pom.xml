@@ -19,6 +19,7 @@
         <module>local-protocol</module>
         <module>core</module>
         <module>dashboard</module>
+        <module>companion</module>
     </modules>
 
     <dependencies>

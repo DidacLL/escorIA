@@ -6,11 +6,9 @@ The research asks how much useful assistance ordinary computers can provide by c
 
 ## Development status
 
-**Stage 1 development baseline, 17 December 2026.** The product, architecture and technical decisions have been reconciled and accepted in [PR #113](https://github.com/DidacLL/escorIA/pull/113). The previous application implementation is historical ([revision](https://github.com/DidacLL/escorIA/tree/336fd1a5842c11d38ce51c3071cf48518757f16e)); it is not the basis for new implementation. Academic work, research and engineering evidence remain available.
+Stage 1 integrated the resident Core, local protocol, Dashboard, Windows packaging and an initial repertoire of Operations, families and Routines in [PR #117](https://github.com/DidacLL/escorIA/pull/117). Research and verification evidence remains available alongside the implementation.
 
-Development continues within Stage 1 and the established academic plan. `main` is the accepted baseline; [`plan/stage1`](https://github.com/DidacLL/escorIA/tree/plan/stage1) integrates Stage 1 and [`plan/stage1-application`](https://github.com/DidacLL/escorIA/tree/plan/stage1-application) implements Part 1 (resident Core, `local-protocol`, JavaFX Dashboard, and Windows packaging). Find active Plans in the [open pull requests](https://github.com/DidacLL/escorIA/pulls). Previous closed assignments and other historical branches are evidence, not work to resume. Stage 1 Part 2 (useful Operations, families, Routines, and computational experiments) builds directly on this application base.
-
-[Stage 1 and Stage 2](STAGE-1.md) remain the academic commitments. Stage 1 first develops and verifies the Core and Dashboard independently of their eventual functionality, then develops useful Operations and experiments with the working application. Stage 2 develops the Companion, everyday assistance behaviour and the product UI.
+[Stage 2](STAGE-1.md) develops the Companion, everyday assistance and product UI. Experimentation with Operations, Routines and computational techniques is part of discovering useful behaviour. The first Companion implementation connects independently to the Core, presents available activities and their results, and handles owner messages. Its window opacity and always-on-top setting are saved in `configuration/companion.properties` under the application root.
 
 | Start here | What it covers |
 |---|---|
