@@ -3,8 +3,6 @@ package escoria.companion;
 import escoria.protocol.ApplicationPaths;
 import escoria.protocol.CoreClient;
 import escoria.protocol.Notification;
-import escoria.protocol.OperationDTO;
-import escoria.protocol.RunDTO;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
@@ -22,12 +20,9 @@ import javafx.scene.Scene;
 import javafx.scene.Group;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
-import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
-import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
@@ -50,17 +45,12 @@ public final class Companion extends Application {
         thread.setDaemon(true);
         return thread;
     });
-    private final ComboBox<OperationDTO> operations = new ComboBox<>();
-    private final VBox input = new VBox(4);
     private final VBox notices = new VBox(6);
     private final Label status = new Label("Connecting to Core…");
-    private final TextArea result = new TextArea();
     private final Button messageBadge = new Button();
     private Stage panel;
     private double dragX;
     private double dragY;
-    private InputForm form;
-    private UUID runId;
     private final java.util.Map<UUID, VBox> noticeRows = new HashMap<>();
     private boolean polling;
     private Timeline timer;
@@ -93,23 +83,8 @@ public final class Companion extends Application {
             if (!changing) saveSettings(stage);
         });
 
-        operations.setPromptText("Choose an activity");
-        operations.setMaxWidth(Double.MAX_VALUE);
-        operations.setCellFactory(view -> operationCell());
-        operations.setButtonCell(operationCell());
-        operations.valueProperty().addListener((o, old, selected) -> {
-            input.getChildren().clear();
-            form = selected == null ? null : new InputForm(selected.inputType());
-            if (form != null) input.getChildren().add(form);
-        });
-        var run = new Button("Run");
-        run.setOnAction(event -> startRun());
-        result.setEditable(false);
-        result.setWrapText(true);
-        result.setPrefRowCount(5);
         var content = new VBox(8, new HBox(10, onTop, new Label("Opacity"), transparency),
-            status, new Label("Activity"), operations, input, run, new Label("Result"), result,
-            new Label("Messages"), notices);
+            status, new Label("Messages"), notices);
         content.setPadding(new Insets(12));
         var scroll = new ScrollPane(content);
         scroll.setFitToWidth(true);
@@ -184,73 +159,25 @@ public final class Companion extends Application {
         panel.toFront();
     }
 
-    private ListCell<OperationDTO> operationCell() {
-        return new ListCell<>() {
-            @Override protected void updateItem(OperationDTO item, boolean empty) {
-                super.updateItem(item, empty);
-                setText(empty || item == null ? null :
-                    item.title() == null || item.title().isBlank() ? item.className() : item.title());
-            }
-        };
-    }
-
     private void refresh() {
         if (polling) return;
         polling = true;
-        UUID current = runId;
         requests.submit(() -> {
             try {
                 var client = new CoreClient();
                 try {
                     client.connect();
-                    var available = client.getOperations();
                     var pending = client.getNotifications();
-                    RunDTO run = current == null ? null : client.getRun(current);
                     Platform.runLater(() -> {
                         polling = false;
                         status.setText("Core connected");
-                        if (!operations.getItems().equals(available)) {
-                            var selected = operations.getValue();
-                            operations.getItems().setAll(available);
-                            if (selected != null) available.stream()
-                                .filter(op -> op.className().equals(selected.className()))
-                                .findFirst().ifPresent(operations::setValue);
-                        }
                         showNotifications(pending);
-                        if (current != null && current.equals(runId) && run != null) showRun(run);
                     });
                 } finally { client.disconnect(); }
             } catch (Exception failure) {
                 Platform.runLater(() -> { polling = false; status.setText("Core unavailable"); });
             }
         });
-    }
-
-    private void startRun() {
-        var selected = operations.getValue();
-        if (selected == null || form == null) { status.setText("Choose an activity first"); return; }
-        final Object value;
-        try { value = form.getValue(); }
-        catch (RuntimeException failure) { status.setText("Check the input: " + failure.getMessage()); return; }
-        runId = null;
-        result.setText("Starting…");
-        requests.submit(() -> {
-            var client = new CoreClient();
-            try {
-                client.connect();
-                UUID started = client.run(selected.className(), value, "companion");
-                Platform.runLater(() -> { runId = started; result.setText("Running…"); });
-            } catch (Exception failure) {
-                Platform.runLater(() -> result.setText("Could not start: " + failure.getMessage()));
-            } finally { try { client.disconnect(); } catch (IOException ignored) {} }
-        });
-    }
-
-    private void showRun(RunDTO run) {
-        if (run.exception() != null) result.setText("Failed: " + run.exception());
-        else if (run.finishedAt() == null) result.setText("Running…");
-        else if (run.output() == null) result.setText("Completed");
-        else result.setText(run.output().isString() ? run.output().asString() : run.output().toPrettyString());
     }
 
     private void showNotifications(List<Notification> pending) {
