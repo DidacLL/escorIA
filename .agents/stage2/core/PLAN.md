@@ -17,3 +17,7 @@ Support actual interaction, configuration, discovery, retained information, cont
 ## Integration and verification
 
 For shared contract changes, describe the affected producer and consumers and discuss consequential product/architecture changes with the engineer. Preserve compatibility or make migration explicit. Verify the affected real path through Core and relevant frontend or Routine on Windows, including representative concurrent or disconnected operation when implicated. Add regression tests for evidenced faults, not implementation echoes. Publish small coherent increments to stage2; report conditions and any unverified behaviour.
+
+## Working with other areas
+
+Read [the role-specific boundaries](BOUNDARIES.md) before implementing or requesting a shared change. It identifies the Core request route, what the contributor can decide directly and the accepted boundaries relevant to this area. Check the current Stage 2 coordination document and actual PR heads for responses and integrated revisions.
