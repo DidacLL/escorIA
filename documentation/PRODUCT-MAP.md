@@ -20,11 +20,11 @@ The Core runs independently of the application's interfaces. The owner can start
 
 At startup, it discovers available Operation classes. Instances are created as needed.
 
-The Core executes Operations regardless of their origin, including those invoked by other Operations. Each execution is a Run. A common execution endpoint gives local consumers access to the functionality. Inputs and outputs are ordinary Java values. Starting an Operation immediately returns its Run ID, through which callers can obtain execution information and available outputs, including during execution and across sessions. A caller may wait for the final output when needed.
+The Core executes Operations regardless of their origin, including those invoked by Routines. Each execution is a Run. A common execution endpoint gives local consumers access to the functionality. Inputs and outputs are ordinary Java values. Starting an Operation immediately returns its Run in memory (or Run ID over the local protocol). Callers can obtain execution information and available outputs during execution and by ID across sessions. A caller may wait for the execution to finish when needed.
 
-Runs can execute concurrently, independently of recording or unrelated work. Closing an interface does not interrupt them. Operations, including Routines, can support continuation through explicit checkpoints. At startup the Core checks for interrupted Runs and wakes those supporting continuation under their original IDs. The executing functionality continues from its saved checkpoint with its retained values.
+Runs can execute concurrently, independently of recording or unrelated work. Closing an interface does not interrupt them. Routines can opt into continuation through explicit checkpoints. At startup the Core checks for interrupted Runs with a recorded checkpoint and wakes those supporting continuation under their original IDs. Interrupted Runs without a checkpoint are not restarted. The executing Routine continues from its saved checkpoint with its retained values.
 
-An Operation can ask the owner a question asynchronously. The answer is returned to the execution that requested it, which can then continue. Several executions can independently ask questions and receive answers. Unrelated executions continue normally.
+Running Operations and Routines can send notifications or ask the owner a question through the Core (`notifyOwner` / `askOwner`); any connected UI (Dashboard, Companion) can display pending notifications and submit replies while unrelated executions continue normally.
 
 Operations can record their execution through ordinary logs, which the Dashboard can display.
 
@@ -34,13 +34,13 @@ Every Run is recorded, including its input, intermediate and final outputs and e
 
 ## Dashboard
 
-The Dashboard gives the owner direct access to escorIA's functionality, configuration, activity and experimentation. The owner can receive and answer questions from running Operations.
+The Dashboard gives the owner direct access to escorIA's functionality, configuration, activity and experimentation.
 
 ### Home
 
-The owner can discover available Operations, including Routines and alternative implementations of families.
+Home is the welcome and overview surface of escorIA. It presents application state, relevant recent activity, convenient shortcuts and direct functionality triggers.
 
-The owner can consult an Operation's documentation, select an implementation directly, provide inputs, execute it and consult its available outputs. Inputs and outputs are presented according to their actual types and structures.
+Information and functionality contributed by Routines can also be presented here as escorIA develops.
 
 ### Activity
 
@@ -56,7 +56,9 @@ The Core saves the code, generates the class and compiles it on request. Success
 
 ### Playground
 
-The owner can experiment directly with Operations and Routines, use different inputs and configurations, compare alternative implementations and alternative compositions, and examine their results and computational costs. Where families offer selection strategies, their behaviour can also be compared through experiments.
+The owner can discover available Operations, including Routines and alternative implementations of families, consult their documentation, select implementations, provide inputs, execute them and examine their outputs. Inputs and outputs are presented according to their actual types and structures.
+
+The owner can experiment with different inputs, configurations, implementations and compositions, comparing their results and computational costs. Where families offer selection strategies, their behaviour can also be compared through experiments.
 
 The owner can consult previous Runs and their outputs for experimentation.
 

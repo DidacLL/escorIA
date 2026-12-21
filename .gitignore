@@ -40,9 +40,7 @@ __pycache__/
 node_modules/
 build/
 dist/
-/.escoria
 /.idea
-/core/target
-/dashboard/target
-/local-protocol/target
+target/
+.escoria/
 escoria.iml

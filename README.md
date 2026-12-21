@@ -8,7 +8,7 @@ The research asks how much useful assistance ordinary computers can provide by c
 
 **Stage 1 development baseline, 17 December 2026.** The product, architecture and technical decisions have been reconciled and accepted in [PR #113](https://github.com/DidacLL/escorIA/pull/113). The previous application implementation is historical ([revision](https://github.com/DidacLL/escorIA/tree/336fd1a5842c11d38ce51c3071cf48518757f16e)); it is not the basis for new implementation. Academic work, research and engineering evidence remain available.
 
-Development continues within Stage 1 and the established academic plan. `main` is the accepted baseline; [`plan/stage1`](https://github.com/DidacLL/escorIA/tree/plan/stage1) integrates Stage 1 and [`plan/stage1-application`](https://github.com/DidacLL/escorIA/tree/plan/stage1-application) develops Part 1. Find their current Plans in the [open pull requests](https://github.com/DidacLL/escorIA/pulls). Initial work concerns the concrete Java classes and their relationships, discussed with the engineer. Previous closed assignments and other historical branches are evidence, not work to resume. The application is not yet implemented.
+Development continues within Stage 1 and the established academic plan. `main` is the accepted baseline; [`plan/stage1`](https://github.com/DidacLL/escorIA/tree/plan/stage1) integrates Stage 1 and [`plan/stage1-application`](https://github.com/DidacLL/escorIA/tree/plan/stage1-application) implements Part 1 (resident Core, `local-protocol`, JavaFX Dashboard, and Windows packaging). Find active Plans in the [open pull requests](https://github.com/DidacLL/escorIA/pulls). Previous closed assignments and other historical branches are evidence, not work to resume. Stage 1 Part 2 (useful Operations, families, Routines, and computational experiments) builds directly on this application base.
 
 [Stage 1 and Stage 2](STAGE-1.md) remain the academic commitments. Stage 1 first develops and verifies the Core and Dashboard independently of their eventual functionality, then develops useful Operations and experiments with the working application. Stage 2 develops the Companion, everyday assistance behaviour and the product UI.
 
@@ -25,3 +25,40 @@ Development continues within Stage 1 and the established academic plan. `main` i
 The design selects Java 25 and JavaFX, with local TCP/JSON for live communication with the resident Core. Routines compose Operations through ordinary Java. Operations can use libraries, files and existing tools directly. The application is independent of the particular Operations implemented within it.
 
 [Possible uses](documentation/ideas/POSSIBLE-USES.md) are speculative examples, not product requirements.
+
+## Working on an Operation
+
+Implementations are grouped into capability packages such as
+[`escoria.operations.ranking`](core/src/main/java/escoria/operations/ranking) and
+[`escoria.operations.classification`](core/src/main/java/escoria/operations/classification).
+
+Start with the input and result types at the top of an Operation, or in its
+[family](core/src/main/java/escoria/families). A Routine invokes the selected
+implementation through `core.run(...).await()`. For example, callers can use
+[`Rank`](core/src/main/java/escoria/families/Rank.java) with
+`LexicalRank.class`, `FuzzyRank.class`, `VectorRank.class` or `HybridRankRoutine.class`.
+The match index identifies the original passage and the selected implementation
+defines the score. Call `Rank.best()` when the Routine should prefer
+the configured encoder for semantic coverage and use lexical ranking when no
+encoder files are available.
+
+```java
+var rankingInput = new Rank.Input(query, passages, 5);
+Rank.Result ranking = core.run(LexicalRank.class, rankingInput).await();
+```
+
+The [Developer Toolkit](core/src/main/java/escoria/toolkit) provides shared
+support such as reading documents, tokenizing text and comparing vectors.
+Each built-in implementation owns its computational behaviour.
+
+### Local model settings
+
+For built-in model-backed Operations, editable settings are in
+`configuration/models.properties` under the escorIA installation root.
+The model and tokenizer paths select files. Options such as the encoder's
+output name and pooling or the QA export's no-answer token describe how
+that specific model is used. See
+[`OnnxTextEncoder`](core/src/main/java/escoria/operations/support/OnnxTextEncoder.java),
+[`OnnxNliJudge`](core/src/main/java/escoria/operations/evidence/OnnxNliJudge.java) and
+[`OnnxQaExtract`](core/src/main/java/escoria/operations/extraction/OnnxQaExtract.java).
+New Operation instances read the settings when they open their resources.

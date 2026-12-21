@@ -121,6 +121,8 @@ The November Windows proof enumerated 310 AppsFolder entries and observed Charac
 
 This is evidence that these ordinary programming facilities can serve the exercised purposes. It does not choose a production class structure, parser, waiting mechanism, protocol or log format. It did not exercise the JavaFX UI, separate processes, a packaged runtime, Windows, JDK 25 execution or the actual escorIA application. No new model or computational-quality experiment was performed.
 
+[Stage 1 verification, live model inference, and efficiency report](research/stage1-verification-and-efficiency.md) records end-to-end verification of the integrated Stage 1 application on Windows / Java 25 (separate Core JVM + JavaFX Dashboard, 5 simultaneous real local model engines in one JVM with zero native DLL collisions: E5 ONNX, Tesseract OCR, Vosk ASR, DistilBERT QA ONNX, DeBERTa NLI ONNX) and quantitative before/after efficiency benchmarks showing the impact of atomic batch/stage Operations, warm shared-Operation reuse, and durable binary `.bin` state with `mtime+size`-validated in-memory caching.
+
 ## Historical source index
 
 - [Earlier accepted SDD](https://github.com/DidacLL/escorIA/tree/5561d74537659bb94d6bbfbd4cd5253a244a7c93/documentation/design) and [Stage 1 revision after withdrawal](https://github.com/DidacLL/escorIA/tree/27b71b727ee12312595a17e3824ed76d66e8d83a). The old catalogue, domain and technical contracts, assignments and code have historical status. [Drift record](../.agents/DRIFT.md).
