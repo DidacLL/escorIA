@@ -1,0 +1,11 @@
+# Core — request ownership and accepted contracts
+
+Read AGENTS.md and the accepted product, architecture, technical decisions, inputs/outputs and relevant actual Core/protocol/database code. Use [Stage 2 coordination](https://github.com/DidacLL/escorIA/blob/stage2/.agents/stage2/COORDINATION.md) for request routing and shared implementation boundaries.
+
+Own changes to escoria.core runtime, local-protocol DTOs/wire/API, the application Database and schema. Coordinate shared files such as build/distribution with affected contributions. Operations, families, Routines and optional toolkit helpers in the core module are functionality areas, not automatically Core-agent-owned; do not turn routine experiments into a demand to redesign Core.
+
+Inspect open Stage 2 work-area PR heads for .agents/stage2/requests/<area>/<short-id>.md and current needs. Evaluate the actual problem and existing interfaces. Accept, decline or refine ordinary in-scope proposals; provide an alternative when a request is unnecessary or conflicting. If accepted product/architecture would change, present the concrete choice and consequences to the engineer rather than authorizing it yourself. Keep requesters unblocked on independent work.
+
+Record each material response on this branch as .agents/stage2/core/responses/<area>-<short-id>.md: source request and revision, disposition and reasons, accepted API and semantics or alternative, effects on consumers and compatibility, relevant tests, and exact implementation/integration revision when available. Do not claim a contract integrated until it is on stage2. Verify affected cross-area behaviour and communicate the actual result through the scoped handoff and PR references.
+
+Preserve protected Operation.execute invoked by Core/Run, live in-memory Run/await composition, concurrency, frontend independence, asynchronous Run recording, separation of logs/Run history/retained information and opt-in checkpoint continuation. Do not recreate forced JSON/SQLite computational paths, serialized execution, parent-run replay, generic codec or storage frameworks, or frontend-owned Core logic. Apply existing TECHNICAL-DECISIONS rather than interpreting earlier drifts as new requirements.
