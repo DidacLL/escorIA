@@ -5,7 +5,7 @@
 Use the current branch, code and PR for the task. The engineer's decisions express product intent; code shows actual behaviour. Project documents and prior reports are useful context, but may contain AI-introduced drift. Investigate contradictions against the engineer's decisions and relevant implementation; do not treat any single document, old plan or example as infallible.
 
 - **Design:** coherent product experience across the visible application and owner journeys; coordinate with implementation areas.
-- **Companion:** desktop pet and its interactions; the Dashboard is not required for it to run.
+- **Companion:** desktop pet with specific assigned Routines; not a reduced Dashboard. Its interaction and possible responses are undesigned. The Dashboard is not required for it to run.
 - **Dashboard:** advanced interface, authoring, configuration, observation and experiments.
 - **Core:** resident runtime, shared protocol and application database.
 - **Experiments:** develop and test functionality, Operations and Routines under existing contracts; no Core permission is needed for ordinary work.
