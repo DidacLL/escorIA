@@ -4,7 +4,7 @@
 
 ## Work
 
-- Explore appearance, movement, placement and interaction with the engineer. Preserve configurable transparency and always-on-top behaviour; avoid assuming the temporary character is final.
+- Explore appearance, movement, placement and interaction with the engineer; the character and interaction are not yet designed.
 - Design the pet and its interactions with the engineer. It is not a Dashboard for exploring Operations, providing arbitrary inputs or inspecting outputs. Remove the conflicting generic panel under #153.
 - Use the application and Windows desktop to assess the experience, frontend independence, connection and interaction behaviour. Verify packaging when changed.
 
