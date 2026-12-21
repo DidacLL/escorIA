@@ -93,6 +93,10 @@ final class RoutineCodeArea extends CodeArea {
         titlePopup.getContent().add(titleChoices);
         titlePopup.setAutoHide(true);
         titleChoices.setOnMouseClicked(e -> { if (e.getClickCount() == 2) acceptTitleChoice(); });
+        titleChoices.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.ENTER || e.getCode() == KeyCode.TAB) { acceptTitleChoice(); e.consume(); }
+            else if (e.getCode() == KeyCode.ESCAPE) { titlePopup.hide(); requestFocus(); e.consume(); }
+        });
         addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (titlePopup.isShowing()) {
                 if (e.getCode() == KeyCode.DOWN) {
