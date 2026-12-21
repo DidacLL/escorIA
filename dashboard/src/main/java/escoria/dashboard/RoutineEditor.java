@@ -61,7 +61,14 @@ public class RoutineEditor extends BorderPane {
     private final TextArea imports = new TextArea();
     private final TextArea sharedOperations = new TextArea();
     private final Label syntaxStatus = new Label();
-    private final RoutineCodeArea body = new RoutineCodeArea(this::editorSuggestions, this::addEditorImport, syntaxStatus, resumable::isSelected);
+    private final RoutineCodeArea body = new RoutineCodeArea(
+        this::editorSuggestions,
+        this::titleEntries,
+        this::addEditorImport,
+        syntaxStatus,
+        resumable::isSelected,
+        RoutineCodeArea.DEFAULT_TITLE_SHORTCUT
+    );
     private final TextArea contract = new TextArea();
     private final TextArea diagnostics = new TextArea();
     private final TabPane bottomTabs = new TabPane();
@@ -452,6 +459,33 @@ public class RoutineEditor extends BorderPane {
             name = name.substring(0, name.length() - 2);
         }
         return name;
+    }
+
+    private List<RoutineCodeArea.TitleEntry> titleEntries() {
+        var entries = new java.util.LinkedHashMap<String, RoutineCodeArea.TitleEntry>();
+        for (var operation : operationPicker.getItems()) {
+            addTitleEntry(entries, operation.title(), operation.className());
+        }
+        for (var routine : routines.getItems()) {
+            addTitleEntry(entries, routine.title(), routine.className());
+        }
+        return List.copyOf(entries.values());
+    }
+
+    private static void addTitleEntry(
+        java.util.Map<String, RoutineCodeArea.TitleEntry> target,
+        String title,
+        String className
+    ) {
+        if (title == null || title.isBlank() || className == null || className.isBlank()) return;
+        String canonical = className.replace('$', '.');
+        String display = ClassNames.display(canonical);
+        int start = canonical.length() - display.length();
+        int nested = display.indexOf('.');
+        String importName = canonical.contains(".")
+            ? (nested < 0 ? canonical : canonical.substring(0, start) + display.substring(0, nested))
+            : null;
+        target.putIfAbsent(canonical, new RoutineCodeArea.TitleEntry(title.strip(), display, importName));
     }
 
     private void addEditorImport(String name) {

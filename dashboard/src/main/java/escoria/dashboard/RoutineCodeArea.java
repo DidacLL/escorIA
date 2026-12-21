@@ -19,6 +19,8 @@ import javafx.geometry.Bounds;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.Popup;
 import org.fxmisc.richtext.CodeArea;
@@ -30,6 +32,11 @@ final class RoutineCodeArea extends CodeArea {
     record Suggestion(String text, String importName) {
         @Override public String toString() { return text; }
     }
+    record TitleEntry(String title, String displayClass, String importName) {
+        @Override public String toString() { return title + "  →  " + displayClass; }
+    }
+    static final KeyCombination DEFAULT_TITLE_SHORTCUT =
+        new KeyCodeCombination(KeyCode.INSERT, KeyCombination.CONTROL_DOWN);
     private record Problem(int start, int end, String message) {}
     private static final Pattern TOKENS = Pattern.compile(
         "(?<COMMENT>//[^\\n]*|/\\*[\\s\\S]*?(?:\\*/|$))|" +
@@ -39,20 +46,39 @@ final class RoutineCodeArea extends CodeArea {
         Thread t = new Thread(r, "Routine syntax check"); t.setDaemon(true); return t;
     });
     private final Supplier<List<Suggestion>> suggestions;
+    private final Supplier<List<TitleEntry>> titleEntries;
     private final Consumer<String> addImport;
     private final Label lintStatus;
     private final BooleanSupplier resumable;
+    private final KeyCombination titleShortcut;
     private final Popup popup = new Popup();
     private final ListView<Suggestion> choices = new ListView<>();
+    private final Popup titlePopup = new Popup();
+    private final ListView<TitleEntry> titleChoices = new ListView<>();
+    private boolean applyingTitle;
+    private int titleReplaceStart = -1;
     private ScheduledFuture<?> pending;
     private long revision;
     private List<Problem> problems = List.of();
 
     RoutineCodeArea(Supplier<List<Suggestion>> suggestions, Consumer<String> addImport, Label lintStatus, BooleanSupplier resumable) {
+        this(suggestions, List::of, addImport, lintStatus, resumable, DEFAULT_TITLE_SHORTCUT);
+    }
+
+    RoutineCodeArea(
+        Supplier<List<Suggestion>> suggestions,
+        Supplier<List<TitleEntry>> titleEntries,
+        Consumer<String> addImport,
+        Label lintStatus,
+        BooleanSupplier resumable,
+        KeyCombination titleShortcut
+    ) {
         this.suggestions = suggestions;
+        this.titleEntries = titleEntries;
         this.addImport = addImport;
         this.lintStatus = lintStatus;
         this.resumable = resumable;
+        this.titleShortcut = titleShortcut == null ? DEFAULT_TITLE_SHORTCUT : titleShortcut;
         setParagraphGraphicFactory(LineNumberFactory.get(this));
         getStylesheets().add(RoutineCodeArea.class.getResource("routine-editor.css").toExternalForm());
         choices.setPrefSize(320, 180);
@@ -63,9 +89,43 @@ final class RoutineCodeArea extends CodeArea {
             if (e.getCode() == KeyCode.ENTER || e.getCode() == KeyCode.TAB) { acceptSuggestion(); e.consume(); }
             else if (e.getCode() == KeyCode.ESCAPE) { popup.hide(); requestFocus(); e.consume(); }
         });
+        titleChoices.setPrefSize(380, 180);
+        titlePopup.getContent().add(titleChoices);
+        titlePopup.setAutoHide(true);
+        titleChoices.setOnMouseClicked(e -> { if (e.getClickCount() == 2) acceptTitleChoice(); });
         addEventFilter(KeyEvent.KEY_PRESSED, e -> {
-            if (e.isControlDown() && e.getCode() == KeyCode.SPACE) { showSuggestions(); e.consume(); }
-            else if (e.getCode() == KeyCode.ENTER && !e.isControlDown() && !e.isAltDown()) {
+            if (titlePopup.isShowing()) {
+                if (e.getCode() == KeyCode.DOWN) {
+                    int next = Math.min(titleChoices.getItems().size() - 1,
+                        titleChoices.getSelectionModel().getSelectedIndex() + 1);
+                    titleChoices.getSelectionModel().select(next);
+                    titleChoices.scrollTo(next);
+                    e.consume();
+                    return;
+                } else if (e.getCode() == KeyCode.UP) {
+                    int prev = Math.max(0, titleChoices.getSelectionModel().getSelectedIndex() - 1);
+                    titleChoices.getSelectionModel().select(prev);
+                    titleChoices.scrollTo(prev);
+                    e.consume();
+                    return;
+                } else if (e.getCode() == KeyCode.ENTER || e.getCode() == KeyCode.TAB) {
+                    acceptTitleChoice();
+                    e.consume();
+                    return;
+                } else if (e.getCode() == KeyCode.ESCAPE) {
+                    titlePopup.hide();
+                    e.consume();
+                    return;
+                }
+            }
+            if (this.titleShortcut.match(e)) {
+                showTitleSuggestions(true);
+                e.consume();
+            } else if (e.isControlDown() && e.getCode() == KeyCode.SPACE) {
+                titlePopup.hide();
+                showSuggestions();
+                e.consume();
+            } else if (e.getCode() == KeyCode.ENTER && !e.isControlDown() && !e.isAltDown()) {
                 int caret = getCaretPosition();
                 String before = getText().substring(0, caret);
                 String line = before.substring(before.lastIndexOf('\n') + 1);
@@ -75,7 +135,10 @@ final class RoutineCodeArea extends CodeArea {
                 e.consume();
             }
         });
-        textProperty().addListener((o, a, b) -> scheduleLint(b));
+        textProperty().addListener((o, a, b) -> {
+            if (!applyingTitle) updateTitleSuggestions(false);
+            scheduleLint(b);
+        });
         caretPositionProperty().addListener((o, a, b) -> applyStyles());
         scheduleLint("");
     }
@@ -210,5 +273,93 @@ final class RoutineCodeArea extends CodeArea {
         replaceText(prefixStart(), getCaretPosition(), selected.text());
         if (selected.importName() != null) addImport.accept(selected.importName());
         popup.hide(); requestFocus();
+    }
+
+    private int atTitleStart(String text, int caret) {
+        int lineStart = text.lastIndexOf('\n', Math.max(0, caret - 1)) + 1;
+        for (int i = caret - 1; i >= lineStart; i--) {
+            char ch = text.charAt(i);
+            if (ch == '@') {
+                var styles = getStyleAtPosition(i);
+                if (styles.contains("comment") || styles.contains("string")) return -1;
+                return i;
+            }
+            if (ch == ';' || ch == '{' || ch == '}' || ch == '(' || ch == ')') return -1;
+        }
+        return -1;
+    }
+
+    private void showTitleSuggestions(boolean force) {
+        popup.hide();
+        updateTitleSuggestions(force);
+    }
+
+    private void updateTitleSuggestions(boolean force) {
+        String text = getText();
+        int caret = getCaretPosition();
+        int atStart = atTitleStart(text, caret);
+        if (atStart < 0 && !force) {
+            titlePopup.hide();
+            return;
+        }
+        String query = atStart >= 0 ? text.substring(atStart + 1, caret) : "";
+        String lower = query.toLowerCase(java.util.Locale.ROOT);
+        var all = titleEntries.get();
+        var matches = all.stream()
+            .filter(entry -> lower.isEmpty() || entry.title().toLowerCase(java.util.Locale.ROOT).contains(lower))
+            .sorted(java.util.Comparator
+                .comparing((TitleEntry e) -> !e.title().toLowerCase(java.util.Locale.ROOT).startsWith(lower))
+                .thenComparing(TitleEntry::title, String.CASE_INSENSITIVE_ORDER))
+            .toList();
+
+        if (!query.isEmpty()) {
+            var exact = matches.stream()
+                .filter(entry -> entry.title().equalsIgnoreCase(query))
+                .toList();
+            if (exact.size() == 1) {
+                var match = exact.getFirst();
+                int replaceStart = atStart;
+                int replaceEnd = caret;
+                String expected = text;
+                Platform.runLater(() -> {
+                    if (applyingTitle || !getText().equals(expected)) return;
+                    if (replaceStart < 0 || replaceEnd > getLength()) return;
+                    replaceWithTitle(replaceStart, replaceEnd, match);
+                });
+                return;
+            }
+        }
+
+        if (matches.isEmpty()) {
+            titlePopup.hide();
+            return;
+        }
+        titleReplaceStart = atStart >= 0 ? atStart : caret;
+        titleChoices.setItems(FXCollections.observableArrayList(matches));
+        titleChoices.getSelectionModel().selectFirst();
+        Bounds bounds = getCaretBounds().orElse(null);
+        if (bounds == null || getScene() == null) return;
+        titlePopup.show(getScene().getWindow(), bounds.getMinX(), bounds.getMaxY());
+    }
+
+    private void acceptTitleChoice() {
+        var selected = titleChoices.getSelectionModel().getSelectedItem();
+        if (selected == null) return;
+        int caret = getCaretPosition();
+        int start = titleReplaceStart >= 0 && titleReplaceStart <= caret ? titleReplaceStart : caret;
+        replaceWithTitle(start, caret, selected);
+    }
+
+    private void replaceWithTitle(int start, int end, TitleEntry entry) {
+        applyingTitle = true;
+        try {
+            replaceText(start, end, entry.displayClass());
+            if (entry.importName() != null) addImport.accept(entry.importName());
+        } finally {
+            applyingTitle = false;
+        }
+        titleReplaceStart = -1;
+        titlePopup.hide();
+        requestFocus();
     }
 }

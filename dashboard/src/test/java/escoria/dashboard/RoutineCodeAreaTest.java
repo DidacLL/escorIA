@@ -145,4 +145,27 @@ class RoutineCodeAreaTest {
         String msg = onFxThread(status::getText);
         assertTrue(msg.startsWith("Syntax:"), () -> "Expected syntax error status, got: " + msg);
     }
+
+    @Test
+    void replacesExactTitleCaseInsensitivelyAndAddsImport() {
+        var addedImports = new java.util.ArrayList<String>();
+        var status = onFxThread(Label::new);
+        var entries = List.of(
+            new RoutineCodeArea.TitleEntry("Extract Text", "ExtractText", "escoria.operations.ExtractText"),
+            new RoutineCodeArea.TitleEntry("Rank Items", "RankItems", "escoria.operations.RankItems")
+        );
+        var area = onFxThread(() -> new RoutineCodeArea(
+            List::of, () -> entries, addedImports::add, status, () -> false, RoutineCodeArea.DEFAULT_TITLE_SHORTCUT
+        ));
+
+        onFxThread(() -> {
+            area.replaceText("core.run(@extract text");
+            return null;
+        });
+        // Wait for deferred Platform.runLater auto-replacement.
+        onFxThread(() -> null);
+
+        assertEquals("core.run(ExtractText", onFxThread(area::getText));
+        assertEquals(List.of("escoria.operations.ExtractText"), addedImports);
+    }
 }
