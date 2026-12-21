@@ -40,6 +40,8 @@ The following guides describe responsibilities, not separate agents or mandatory
 | Assess defects and maintenance | [Maintenance](workflows/REPOSITORY-MAINTENANCE.md) |
 | Academic writing | [LaTeX](workflows/LATEX-EXPERT.md) |
 
+For Stage 2 findings, use the [finding and issue guide](https://github.com/DidacLL/escorIA/blob/stage2/.agents/stage2/FINDINGS.md).
+
 ## Shared work and publication
 
 - The engineer authorizes the objective. Direct work needs no Plan. A Plan has one branch and PR with its approved outcome, scope, milestones and acceptance. Its working brief is not another specification. Use the current branch and PR, not the original brief revision, to recover active work. Keep the approved PR description fixed except for verified milestone completion and corrections to active references; changes to its agreed content require engineer agreement.
