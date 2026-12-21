@@ -20,4 +20,4 @@ Turn promising results into maintainable Java Operations/Routines, and integrate
 
 ## Working with other areas
 
-Read [the role-specific boundaries](BOUNDARIES.md) before implementing or requesting a shared change. It identifies the Core request route, what the contributor can decide directly and the accepted boundaries relevant to this area. Check the current Stage 2 coordination document and actual PR heads for responses and integrated revisions.
+Read [the role-specific boundaries](BOUNDARIES.md) before implementing or requesting a shared change. It identifies the accepted boundaries relevant to this area. Ordinary experimentation and functionality development do not require a Core request. Check the current Stage 2 coordination document and actual PR heads for responses and integrated revisions.
