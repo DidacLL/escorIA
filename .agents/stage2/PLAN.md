@@ -16,6 +16,8 @@ The areas jointly produce assistance through actions, available context, informa
 
 ## Context and decisions
 
+The engineer accepted the [Routine editor tooling decision](https://github.com/DidacLL/escorIA/blob/stage2-dashboard/documentation/research/routine-editor-tooling.md) for Dashboard #124 and confirmed that the [Windows product review](https://github.com/DidacLL/escorIA/blob/c0cd6ca3e0b3983c1eb10763fd32819ea9c69837/.agents/stage2/design/PRODUCT-REVIEW.md) used the current version. The review's other stated coverage limits remain.
+
 Start from the current branch, code and relevant PR. The code shows what exists, not automatically what is intended. Explicit engineer decisions establish intent; investigate discrepancies rather than treating an AI-written document or implementation as infallible. Use project documents, research, prior reports and historical code selectively for the question at hand; examples are not requirements. Preserve useful Stage 1 results and verify whether historical findings still apply.
 
 Keep the application useful without a mandatory LLM or dedicated GPU. Operations and Routines can use ordinary Java, libraries and computer resources; functionality can obtain information or act independently of its output. Retained information, logs and Run records serve different purposes. Ordinary established behaviour need not be supervised.
