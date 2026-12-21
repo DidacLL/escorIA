@@ -1,9 +1,0 @@
-# Companion — working boundaries and Core requests
-
-Read AGENTS.md, NORTHSTAR, PRODUCT, STAGE-1 and the Companion portions of PRODUCT-MAP and ARCHITECTURE, plus the engineer's clarification in this PR: the Companion is a desktop pet; its default presence is the pet and forms open only when needed. Use [Stage 2 coordination](https://github.com/DidacLL/escorIA/blob/stage2/.agents/stage2/COORDINATION.md) for shared boundaries. The placeholder pet and generic panel in this branch are a prototype, not accepted product design.
-
-The pet is an independent frontend to the resident Core; it must not require the Dashboard to run or terminate Core work on close. Use CoreClient/local protocol for shared app actions. The pet may use ordinary local resources directly where useful; do not infer that every interaction or context source must be represented by an Operation. Do not convert internal computational types or all discovered Operations into the default experience, impose an LLM/chatbot, require owner supervision, add an independent backend, bypass Core via direct execute, or open escoria.db. Present owner questions and results appropriately to real interactions without asserting a universal UI.
-
-If a pet interaction needs a new shared Core/protocol/database capability, write .agents/stage2/requests/companion/<short-id>.md on this branch: the owner activity, current capability, concrete unmet need, examples, lifetime/concurrency and verification where relevant. Core #125 evaluates it and records an accepted, declined, clarification-needed or engineer-decision-needed response in its core/responses/companion-<short-id>.md. Consume the actual integrated contract, not a private shortcut. Continue independent visual/interaction work.
-
-Coordinate practical experience and available functionality with Dashboard #124 and experiments #126; use stage2 integration for cross-area behaviour. Product and consequential architecture choices belong to the engineer.
