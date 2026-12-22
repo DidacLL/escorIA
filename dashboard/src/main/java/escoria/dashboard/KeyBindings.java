@@ -6,15 +6,12 @@ import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 
 /**
  * Editable Dashboard shortcuts persisted in {@code dashboard.properties} under
@@ -106,13 +103,10 @@ final class KeyBindings {
         if (!Files.exists(file)) {
             return;
         }
-        var props = new Properties();
-        try (InputStream in = Files.newInputStream(file)) {
-            props.load(in);
-            for (String key : props.stringPropertyNames()) {
-                String val = props.getProperty(key);
-                if (val != null && !val.isBlank()) {
-                    values.put(key, val.strip());
+        try {
+            for (var entry : ConfigFileStore.readProperties(file).entrySet()) {
+                if (!entry.getValue().isBlank()) {
+                    values.put(entry.getKey(), entry.getValue().strip());
                 }
             }
         } catch (IOException ignored) {
@@ -129,18 +123,10 @@ final class KeyBindings {
                 );
             }
         }
+        var saved = new LinkedHashMap<>(values);
+        saved.putAll(updated);
+        ConfigFileStore.writeProperties(file, saved, "escorIA Dashboard settings");
         values.putAll(updated);
-        Path parent = file.getParent();
-        if (parent != null) {
-            Files.createDirectories(parent);
-        }
-        var props = new Properties();
-        for (var entry : values.entrySet()) {
-            props.setProperty(entry.getKey(), entry.getValue());
-        }
-        try (OutputStream out = Files.newOutputStream(file)) {
-            props.store(out, "escorIA Dashboard settings");
-        }
         for (var listener : listeners) {
             listener.run();
         }

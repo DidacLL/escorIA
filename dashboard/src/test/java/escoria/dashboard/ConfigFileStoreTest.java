@@ -56,6 +56,24 @@ class ConfigFileStoreTest {
     }
 
     @Test
+    void propertiesEditorReadsAndWritesTheSameUtf8AsCore() throws Exception {
+        Path configuration = tempDir.resolve("escoria.properties");
+        String model = "recursos/embeddings-ç漢.onnx";
+        Files.writeString(configuration, "embedding.onnx.model=" + model + "\n");
+        var edited = new java.util.LinkedHashMap<>(ConfigFileStore.readProperties(configuration));
+        assertEquals(model, edited.get("embedding.onnx.model"));
+        edited.put("desktop.text.size", "31");
+        ConfigFileStore.writeProperties(configuration, edited, "Configuració");
+
+        var properties = new java.util.Properties();
+        try (var reader = Files.newBufferedReader(configuration)) {
+            properties.load(reader);
+        }
+        assertEquals(model, properties.getProperty("embedding.onnx.model"));
+        assertEquals("31", properties.getProperty("desktop.text.size"));
+    }
+
+    @Test
     void readsLeadingCommentsAndDescribesKnownFiles() throws Exception {
         Path props = tempDir.resolve("custom.properties");
         Files.writeString(props, "# Recommended models by VRAM\n# Mon Dec 22 02:00:00 CET 2026\ncpu=tiny\n");

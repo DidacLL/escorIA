@@ -54,7 +54,12 @@ Each built-in implementation owns its computational behaviour.
 ### Local model settings
 
 For built-in model-backed Operations, editable settings are in
-`configuration/escoria.properties` under the escorIA installation root.
+`configuration/escoria.properties` under the escorIA installation root. This
+UTF-8 file also holds shared desktop settings such as overlay text style.
+Dashboard shortcuts are stored separately in `configuration/dashboard.properties`.
+
+To reuse model settings from a Stage 1 installation, copy the keys you want
+from its `models.properties` into `escoria.properties`.
 The model and tokenizer paths select files. Options such as the encoder's
 output name and pooling or the QA export's no-answer token describe how
 that specific model is used. See

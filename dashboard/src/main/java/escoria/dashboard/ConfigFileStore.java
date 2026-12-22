@@ -4,8 +4,6 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -65,7 +63,7 @@ final class ConfigFileStore {
 
     static Map<String, String> readProperties(Path file) throws IOException {
         var props = new Properties();
-        try (InputStream in = Files.newInputStream(file)) {
+        try (var in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             props.load(in);
         }
         var ordered = new LinkedHashMap<String, String>();
@@ -84,7 +82,7 @@ final class ConfigFileStore {
                 props.setProperty(key, entry.getValue() == null ? "" : entry.getValue());
             }
         }
-        try (OutputStream out = Files.newOutputStream(file)) {
+        try (var out = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
             props.store(out, comment);
         }
     }

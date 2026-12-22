@@ -32,9 +32,11 @@ try {
         '-DincludeScope=runtime','-DincludeGroupIds=org.openjfx',
         "-DoutputDirectory=$javafxDir")
 
+    # Dashboard editor dependencies belong on the application classpath.
+    # JavaFX stays on the separately assembled module path above.
     Run $Mvn @('-pl','dashboard','dependency:copy-dependencies',
         '-DincludeScope=runtime','-DexcludeGroupIds=org.openjfx',
-        "-DoutputDirectory=$inputDir" )
+        "-DoutputDirectory=$inputDir")
 
     $pom = [xml](Get-Content 'pom.xml' -Raw)
     $version = $pom.project.version

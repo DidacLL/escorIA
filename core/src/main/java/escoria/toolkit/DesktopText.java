@@ -42,7 +42,7 @@ public final class DesktopText {
         /** Reads optional desktop.text.position, desktop.text.color (#RRGGBB), and desktop.text.size settings. */
         public static Style defaults() throws IOException {
             var settings = new Properties();
-            var file = ApplicationPaths.CONFIGURATION.resolve("escoria.properties");
+            var file = ApplicationPaths.ESCORIA_PROPERTIES;
             if (Files.exists(file)) {
                 try (var reader = Files.newBufferedReader(file)) {
                     settings.load(reader);
