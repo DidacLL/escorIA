@@ -676,6 +676,70 @@ class Phase3ExtractEvaluateDiscoveryTest {
     }
 
     @Test
+    void deletingRoutineRemovesItsSourceAndCompiledNestButPreservesRuns() throws Exception {
+        String className = "escoria.custom.DeleteTestRoutine_" + UUID.randomUUID().toString().replace("-", "");
+        String neighbor = className + "$Separate";
+        String stringType = String.class.getName();
+        var source = new RoutineSource(className, "Delete test", "", null, stringType, stringType,
+            false, List.of(), List.of(), """
+                class Helper {
+                    String format() { return "[" + input + "]"; }
+                }
+                return new Helper().format();
+                """);
+        var separate = new RoutineSource(neighbor, "Separate Routine", "", null, stringType, stringType,
+            false, List.of(), List.of(), "return input;");
+        Path classFile = ApplicationPaths.CLASSES.resolve(className.replace('.', '/') + ".class");
+        Path helperFile = classFile.resolveSibling(classFile.getFileName().toString().replace(".class", "$1Helper.class"));
+        Path separateFile = ApplicationPaths.CLASSES.resolve(neighbor.replace('.', '/') + ".class");
+        trackedArtifacts.addAll(List.of(classFile, helperFile, separateFile));
+
+        var client = new CoreClient();
+        try {
+            client.connect();
+            assertTrue(client.compileRoutine(source).successful());
+            assertTrue(client.compileRoutine(separate).successful());
+            assertTrue(Files.isRegularFile(helperFile));
+        } finally {
+            client.disconnect();
+        }
+
+        core.stop();
+        core = new Core();
+        core.start();
+        UUID runId;
+        try {
+            client.connect();
+            assertTrue(core.getOperations().containsKey(className));
+            client.deleteRoutine(className);
+            client.deleteRoutine(className);
+            assertTrue(client.getRoutines().stream().noneMatch(routine -> routine.className().equals(className)));
+            assertFalse(Files.exists(classFile));
+            assertFalse(Files.exists(helperFile));
+            assertTrue(Files.isRegularFile(separateFile));
+
+            // A previously loaded Routine can still use its nested code in the current Core.
+            runId = client.run(className, "test", "test");
+            assertEquals("[test]", awaitRun(client, runId).output().asString());
+        } finally {
+            client.disconnect();
+        }
+
+        core.stop();
+        core = new Core();
+        core.start();
+        try {
+            client.connect();
+            assertFalse(core.getOperations().containsKey(className));
+            assertTrue(core.getOperations().containsKey(neighbor));
+            assertEquals("[test]", client.getRun(runId).output().asString());
+            client.deleteRoutine(neighbor);
+        } finally {
+            client.disconnect();
+        }
+    }
+
+    @Test
     void playgroundWorkflowsColdVsPreparedAndFourConsumerRepresentationReuse() throws IOException {
         // (a) Cold inline vs prepared once + queried N times (Rank vs PreparedRank, Classify vs PreparedClassify)
         var docs = List.of("invoice overdue notice", "kernel panic log", "quarterly budget summary");
