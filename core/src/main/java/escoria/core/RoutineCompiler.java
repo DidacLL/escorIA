@@ -11,7 +11,9 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import javax.lang.model.SourceVersion;
@@ -49,6 +51,7 @@ public class RoutineCompiler {
 
     private final Core core;
     private final Path classes;
+    private final Set<String> retainedNests = new HashSet<>();
 
     public RoutineCompiler(Core core, Path classes) {
         this.core = core;
@@ -757,6 +760,10 @@ public class RoutineCompiler {
         }
 
         Files.createDirectories(classes);
+        String className = source.className();
+        if (core.getOperations().containsKey(className) && !retainedNests.contains(className)) {
+            retainCurrentNest(className, readCompiledNest(className).members());
+        }
 
         try (var manager = compiler.getStandardFileManager(
             diagnostics, null, StandardCharsets.UTF_8
@@ -785,55 +792,60 @@ public class RoutineCompiler {
      */
     synchronized void deleteCompiledRoutine(String className) throws IOException {
         // An invalid class name can be saved as a draft, but has no corresponding class file.
-        if (!SourceVersion.isName(className)) {
-            return;
-        }
+        if (!SourceVersion.isName(className)) return;
 
+        var nest = readCompiledNest(className);
+        retainCurrentNest(className, nest.members());
+        for (Path file : nest.members()) {
+            Files.deleteIfExists(file);
+        }
+        if (nest.hasHost()) Files.deleteIfExists(nest.host());
+    }
+
+    private record CompiledNest(Path host, boolean hasHost, List<Path> members) {}
+
+    private CompiledNest readCompiledNest(String className) throws IOException {
         String internalName = className.replace('.', '/');
         Path classFile = classes.resolve(internalName + ".class");
         String fileName = classFile.getFileName().toString();
         String nestedPrefix = fileName.substring(0, fileName.length() - ".class".length()) + "$";
-        var nestedFiles = new ArrayList<Path>();
+        var members = new ArrayList<Path>();
         var classFiles = ClassFile.of();
-        boolean hasClassFile = false;
+        boolean hasHost = false;
 
         try (var files = Files.newDirectoryStream(classFile.getParent())) {
             for (Path file : files) {
                 String name = file.getFileName().toString();
                 if (name.equals(fileName)) {
-                    hasClassFile = classFiles.parse(file).thisClass().asInternalName().equals(internalName);
+                    hasHost = classFiles.parse(file).thisClass().asInternalName().equals(internalName);
                 } else if (name.startsWith(nestedPrefix) && name.endsWith(".class")
                     && classFiles.parse(file).findAttribute(Attributes.nestHost())
                         .map(host -> host.nestHost().asInternalName().equals(internalName))
                         .orElse(false)) {
-                    nestedFiles.add(file);
+                    members.add(file);
                 }
             }
         } catch (NoSuchFileException absent) {
-            return;
+            return new CompiledNest(classFile, false, List.of());
         }
+        return new CompiledNest(classFile, hasHost, members);
+    }
 
+    private void retainCurrentNest(String className, List<Path> members) throws IOException {
         var loaded = core.getOperations().get(className);
-        if (loaded != null) {
-            // Later Runs in this Core can still reach local and anonymous classes in the body.
-            // Load their definitions before removing the files, without running initializers.
-            String packagePrefix = className.substring(0, className.lastIndexOf('.') + 1);
-            for (Path file : nestedFiles) {
-                String name = file.getFileName().toString();
-                String binaryName = packagePrefix + name.substring(0, name.length() - ".class".length());
-                try {
-                    Class.forName(binaryName, false, loaded.type().getClassLoader());
-                } catch (ClassNotFoundException | LinkageError failure) {
-                    throw new IOException("Cannot keep " + binaryName + " available until Core restarts.", failure);
-                }
+        if (loaded == null || retainedNests.contains(className)) return;
+
+        // The outer class was loaded at startup. Resolve its helpers before touching their files.
+        String packagePrefix = className.substring(0, className.lastIndexOf('.') + 1);
+        for (Path file : members) {
+            String name = file.getFileName().toString();
+            String binaryName = packagePrefix + name.substring(0, name.length() - ".class".length());
+            try {
+                Class.forName(binaryName, false, loaded.type().getClassLoader());
+            } catch (ClassNotFoundException | LinkageError failure) {
+                throw new IOException("Cannot keep " + binaryName + " available until Core restarts.", failure);
             }
         }
-
-        for (Path file : nestedFiles) {
-            Files.deleteIfExists(file);
-        }
-        if (hasClassFile) {
-            Files.deleteIfExists(classFile);
-        }
+        retainedNests.add(className);
     }
 }

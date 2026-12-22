@@ -1,6 +1,5 @@
 package escoria.core;
 
-import java.io.IOException;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.Arrays;
@@ -32,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Process-boundary request dispatcher for {@link CoreServer}.
  *
  * <p>Adapts incoming JSON {@link Request}s to {@link Core}, {@link RunExecutor}, {@link Database}
- * and {@link RoutineCompiler}, keeping transport and JSON concerns out of {@code Core}. All JSON
+ * and {@link RoutineAuthoring}, keeping transport and JSON concerns out of {@code Core}. All JSON
  * conversion here runs on socket worker threads, never on Operation execution threads.
  */
 public class CoreEndpoints {
@@ -71,33 +70,18 @@ public class CoreEndpoints {
 
                 case "getSystemResources" -> core.getSystemResources();
 
-                case "getRoutines" -> core.getDatabase().getRoutines();
+                case "getRoutines" -> core.getRoutineAuthoring().list();
 
                 case "saveRoutine" -> {
-                    var source = mapper.treeToValue(
-                        request.arguments(), RoutineSource.class
-                    );
-                    synchronized (core.getRoutineCompiler()) {
-                        // Wait for the async writer so subsequent reads see the saved source.
-                        core.getDatabase().saveRoutine(source).join();
-                    }
+                    core.getRoutineAuthoring().save(mapper.treeToValue(request.arguments(), RoutineSource.class));
                     yield null;
                 }
 
-                case "compileRoutine" -> {
-                    var source = mapper.treeToValue(
-                        request.arguments(), RoutineSource.class
-                    );
-                    var compiler = core.getRoutineCompiler();
-                    synchronized (compiler) {
-                        // Always save before compiling so failed edits stay preserved in SQLite.
-                        core.getDatabase().saveRoutine(source).join();
-                        yield compiler.compile(source);
-                    }
-                }
+                case "compileRoutine" -> core.getRoutineAuthoring()
+                    .compile(mapper.treeToValue(request.arguments(), RoutineSource.class));
 
                 case "deleteRoutine" -> {
-                    deleteRoutine(mapper.treeToValue(request.arguments(), String.class));
+                    core.getRoutineAuthoring().delete(mapper.treeToValue(request.arguments(), String.class));
                     yield null;
                 }
 
@@ -128,23 +112,6 @@ public class CoreEndpoints {
 
         } catch (Exception exception) {
             return new Response(null, exception.toString());
-        }
-    }
-
-    private void deleteRoutine(String className) throws IOException {
-        if (className == null || className.isBlank()) {
-            throw new IllegalArgumentException("A Routine class name is required.");
-        }
-
-        var compiler = core.getRoutineCompiler();
-        var database = core.getDatabase();
-        synchronized (compiler) {
-            if (database.getRoutine(className) == null) {
-                return;
-            }
-            // Keep the editable source if file removal fails so deletion can be retried.
-            compiler.deleteCompiledRoutine(className);
-            database.deleteRoutine(className).join();
         }
     }
 

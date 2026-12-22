@@ -96,10 +96,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -693,7 +698,60 @@ class Phase3ExtractEvaluateDiscoveryTest {
     }
 
     @Test
-    void deletingRoutineRemovesItsSourceAndCompiledNestButPreservesRuns() throws Exception {
+    void shutdownCancelsOwnerQuestionsAndClosesAdmission() throws Exception {
+        var runningCore = core;
+        var client = new CoreClient();
+        var answered = new FutureTask<>(() -> runningCore.askOwner("Reconnect check"));
+        var waiter = Thread.ofVirtual().start(answered);
+        Thread pending = null;
+        Thread late = null;
+        boolean stopped = false;
+        try {
+            client.connect();
+            UUID reconnectQuestion = awaitQuestion(client, "Reconnect check");
+            client.disconnect();
+            client.connect();
+            client.respondNotification(reconnectQuestion, "answer");
+            assertEquals("answer", answered.get(3, TimeUnit.SECONDS));
+
+            var duringStop = new FutureTask<>(() -> runningCore.askOwner("Pending at shutdown"));
+            pending = Thread.ofVirtual().start(duringStop);
+            awaitQuestion(client, "Pending at shutdown");
+            client.disconnect();
+            core.stop();
+            stopped = true;
+            var cancelled = assertThrows(ExecutionException.class, () -> duringStop.get(3, TimeUnit.SECONDS));
+            assertInstanceOf(CancellationException.class, cancelled.getCause());
+
+            var afterStop = new FutureTask<>(() -> runningCore.askOwner("Late question"));
+            late = Thread.ofVirtual().start(afterStop);
+            var rejected = assertThrows(ExecutionException.class, () -> afterStop.get(3, TimeUnit.SECONDS));
+            assertInstanceOf(CancellationException.class, rejected.getCause());
+        } finally {
+            client.disconnect();
+            waiter.interrupt();
+            if (pending != null) pending.interrupt();
+            if (late != null) late.interrupt();
+            if (stopped) {
+                core = new Core();
+                core.start();
+            }
+        }
+    }
+
+    private static UUID awaitQuestion(CoreClient client, String message) throws IOException, InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+        while (System.nanoTime() < deadline) {
+            for (var notification : client.getNotifications()) {
+                if (notification.message().equals(message)) return notification.id();
+            }
+            Thread.sleep(25);
+        }
+        throw new AssertionError("Owner question did not appear: " + message);
+    }
+
+    @Test
+    void routineEditsActivateOnRestartAndDeletionPreservesRuns() throws Exception {
         String className = "escoria.custom.DeleteTestRoutine_" + UUID.randomUUID().toString().replace("-", "");
         String neighbor = className + "$Separate";
         String stringType = String.class.getName();
@@ -704,6 +762,15 @@ class Phase3ExtractEvaluateDiscoveryTest {
                 }
                 return new Helper().format();
                 """);
+        var replacement = new RoutineSource(className, "Delete test", "", null, stringType, stringType,
+            false, List.of(), List.of(), """
+                class Helper {
+                    String revisedFormat() { return "{" + input + "}"; }
+                }
+                return new Helper().revisedFormat();
+                """);
+        var invalidDraft = new RoutineSource(className, "Delete test", "", null, stringType, stringType,
+            false, List.of(), List.of(), "return missingName;");
         var separate = new RoutineSource(neighbor, "Separate Routine", "", null, stringType, stringType,
             false, List.of(), List.of(), "return input;");
         Path classFile = ApplicationPaths.CLASSES.resolve(className.replace('.', '/') + ".class");
@@ -724,10 +791,34 @@ class Phase3ExtractEvaluateDiscoveryTest {
         core.stop();
         core = new Core();
         core.start();
+        UUID originalRunId;
+        try {
+            client.connect();
+            assertTrue(core.getOperations().containsKey(className));
+            assertTrue(client.compileRoutine(replacement).successful());
+
+            // The original outer class has been discovered, but its local helper has not been used.
+            originalRunId = client.run(className, "test", "test");
+            var originalRun = awaitRun(client, originalRunId);
+            assertNull(originalRun.exception());
+            assertEquals("[test]", originalRun.output().asString());
+
+            assertFalse(client.compileRoutine(invalidDraft).successful());
+            assertEquals(invalidDraft, client.getRoutines().stream()
+                .filter(routine -> routine.className().equals(className)).findFirst().orElseThrow());
+        } finally {
+            client.disconnect();
+        }
+
+        core.stop();
+        core = new Core();
+        core.start();
         UUID runId;
         try {
             client.connect();
             assertTrue(core.getOperations().containsKey(className));
+            assertEquals(invalidDraft, client.getRoutines().stream()
+                .filter(routine -> routine.className().equals(className)).findFirst().orElseThrow());
             client.deleteRoutine(className);
             client.deleteRoutine(className);
             assertTrue(client.getRoutines().stream().noneMatch(routine -> routine.className().equals(className)));
@@ -737,7 +828,9 @@ class Phase3ExtractEvaluateDiscoveryTest {
 
             // A previously loaded Routine can still use its nested code in the current Core.
             runId = client.run(className, "test", "test");
-            assertEquals("[test]", awaitRun(client, runId).output().asString());
+            var revisedRun = awaitRun(client, runId);
+            assertNull(revisedRun.exception());
+            assertEquals("{test}", revisedRun.output().asString());
         } finally {
             client.disconnect();
         }
@@ -749,7 +842,8 @@ class Phase3ExtractEvaluateDiscoveryTest {
             client.connect();
             assertFalse(core.getOperations().containsKey(className));
             assertTrue(core.getOperations().containsKey(neighbor));
-            assertEquals("[test]", client.getRun(runId).output().asString());
+            assertEquals("[test]", client.getRun(originalRunId).output().asString());
+            assertEquals("{test}", client.getRun(runId).output().asString());
             client.deleteRoutine(neighbor);
         } finally {
             client.disconnect();
