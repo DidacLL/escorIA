@@ -38,6 +38,9 @@ public class Dashboard extends Application {
         var activity = new ActivityView(runId -> {
             navigation.getSelectionModel().select(playgroundTab);
             playground.compareRun(runId);
+        }, run -> {
+            navigation.getSelectionModel().select(playgroundTab);
+            playground.reuseInput(run);
         });
         var activityTab = new Tab("Activity", activity);
 

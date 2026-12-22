@@ -2,6 +2,7 @@ package escoria.dashboard;
 
 import escoria.protocol.CoreClient;
 import escoria.protocol.OperationDTO;
+import escoria.protocol.RunDTO;
 import escoria.protocol.TypeDTO;
 
 import java.io.IOException;
@@ -28,12 +29,16 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.Clipboard;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Direct computational experimentation with available
@@ -41,6 +46,7 @@ import javafx.scene.layout.VBox;
  */
 public class PlaygroundView extends BorderPane {
 
+    private static final JsonMapper JSON = JsonMapper.builder().build();
     private final ListView<OperationDTO> operations =
         new ListView<>();
     private final javafx.collections.ObservableList<OperationDTO> discovered =
@@ -60,14 +66,16 @@ public class PlaygroundView extends BorderPane {
     private final OperationInput input = new OperationInput();
     private final Button run = new Button("Run");
     private final Button clearInput = new Button("Clear input");
-    private final RunDetails result = new RunDetails();
+    private final Button pasteInput = new Button("Paste input");
+    private final RunLabels labels = new RunLabels();
+    private final RunDetails result = new RunDetails(labels);
     private final Button refreshResult = new Button("Refresh result");
     private final Button compareResult = new Button("Compare");
 
     private final Button operationDocumentation =
         new Button("Operation documentation");
 
-    private final RunComparison comparison = new RunComparison();
+    private final RunComparison comparison = new RunComparison(this::reuseInput);
     private final TabPane workspace;
     private final Tab comparisonTab;
 
@@ -76,6 +84,8 @@ public class PlaygroundView extends BorderPane {
 
     private UUID runId;
     private boolean loaded;
+    private boolean loadingOperations;
+    private RunDTO pendingInput;
     private boolean observing;
     private boolean loadingResult;
     private boolean finished;
@@ -179,6 +189,11 @@ public class PlaygroundView extends BorderPane {
                 input.show(activeOperation.inputType());
             }
         });
+        pasteInput.setMinWidth(Region.USE_PREF_SIZE);
+        pasteInput.setTooltip(new Tooltip("Paste text or a complete JSON value into this input."));
+        pasteInput.setDisable(true);
+        pasteInput.setOnAction(event -> pasteInput());
+        result.setOnReuseInput(this::reuseInput);
 
         result.setMinHeight(0);
 
@@ -218,7 +233,7 @@ public class PlaygroundView extends BorderPane {
         scroll.setMinWidth(0);
         scroll.setMinHeight(0);
 
-        var inputActions = new FlowPane(8, 6, run, clearInput);
+        var inputActions = new FlowPane(8, 6, run, pasteInput, clearInput);
         inputActions.setPadding(new Insets(6, 8, 6, 8));
         var form = new BorderPane(scroll);
         form.setMinHeight(0);
@@ -336,6 +351,8 @@ public class PlaygroundView extends BorderPane {
         operationDocumentation.setDisable(operation == null);
         run.setDisable(!input.isSupported());
         clearInput.setDisable(operation == null || !input.isSupported());
+        pasteInput.setDisable(!input.isSupported() || "void".equals(operation.inputType().name())
+            || "java.lang.Void".equals(operation.inputType().name()));
         runId = null;
         finished = false;
         refreshResult.setDisable(true);
@@ -376,6 +393,8 @@ public class PlaygroundView extends BorderPane {
     }
 
     private void refresh() {
+        if (loadingOperations) return;
+        loadingOperations = true;
         var task = CoreRequest.create(CoreClient::getOperations);
 
         if (!loaded) {
@@ -384,7 +403,9 @@ public class PlaygroundView extends BorderPane {
         }
 
         task.setOnSucceeded(event -> {
+            loadingOperations = false;
             var found = task.getValue();
+            labels.update(found);
             if (!loaded || !found.equals(discovered)) {
                 var selectedFamily = familyFilter.getValue();
                 var families = found.stream()
@@ -404,9 +425,12 @@ public class PlaygroundView extends BorderPane {
             loaded = true;
             setDisable(false);
             status.setText("");
+            applyRecordedInput();
         });
 
         task.setOnFailed(event -> {
+            loadingOperations = false;
+            pendingInput = null;
             setDisable(false);
             status.setText(task.getException().toString());
         });
@@ -414,6 +438,70 @@ public class PlaygroundView extends BorderPane {
         var thread = new Thread(task, "Operation discovery");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    public void reuseInput(RunDTO run) {
+        pendingInput = run;
+        workspace.getSelectionModel().selectFirst();
+        if (!loadingOperations) {
+            refresh();
+        }
+    }
+
+    private void applyRecordedInput() {
+        var recorded = pendingInput;
+        pendingInput = null;
+        if (recorded == null) return;
+
+        var operation = discovered.stream()
+            .filter(candidate -> candidate.className().equals(recorded.operationClass()))
+            .findFirst().orElse(null);
+        if (operation == null) {
+            status.setText("The Operation for this Run is no longer available.");
+            return;
+        }
+
+        try {
+            var draft = OperationInput.recordedDraft(operation.inputType(), recorded.input());
+            search.clear();
+            familyFilter.setValue(null);
+            operations.getSelectionModel().select(operation);
+            operations.scrollTo(operation);
+            applyDraft(operation.inputType(), draft);
+            status.setText("Recorded input loaded. Edit it or run the Operation.");
+        } catch (IllegalArgumentException failure) {
+            status.setText("Could not reuse this input: " + failure.getMessage());
+        }
+    }
+
+    private void pasteInput() {
+        if (activeOperation == null) return;
+        var contents = Clipboard.getSystemClipboard().getString();
+        if (contents == null) {
+            status.setText("The clipboard contains no text.");
+            return;
+        }
+        var type = activeOperation.inputType();
+        try {
+            boolean plainText = type.enumValues() != null || switch (type.name()) {
+                case "java.lang.String", "java.nio.file.Path", "java.time.Instant", "java.util.UUID",
+                     "java.lang.Character", "char" -> true;
+                default -> false;
+            };
+            JsonNode value = plainText ? JSON.valueToTree(contents)
+                : JSON.readTree(contents);
+            var draft = OperationInput.recordedDraft(type, value);
+            applyDraft(type, draft);
+            status.setText("Input pasted.");
+        } catch (IllegalArgumentException | JacksonException failure) {
+            status.setText("Could not paste this input: " + failure.getMessage());
+        }
+    }
+
+    private void applyDraft(TypeDTO type, Object draft) {
+        input.show(type);
+        input.restoreDraft(draft);
+        savedInputs.put(type, input.captureDraft());
     }
 
     private void execute() {

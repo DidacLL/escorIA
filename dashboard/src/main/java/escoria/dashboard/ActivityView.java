@@ -1,6 +1,8 @@
 package escoria.dashboard;
 
 import escoria.protocol.RunSummary;
+import escoria.protocol.RunDTO;
+import escoria.protocol.CoreClient;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -34,7 +36,8 @@ public class ActivityView extends BorderPane {
     private final TreeView<RunSummary> runs = new TreeView<>(root);
     private final Map<String, TreeItem<RunSummary>> items = new HashMap<>();
     private final LogView logs = new LogView();
-    private final RunDetails details = new RunDetails();
+    private final RunLabels labels = new RunLabels();
+    private final RunDetails details = new RunDetails(labels);
     private final Label status = new Label();
     private final ComboBox<String> runSelection = new ComboBox<>();
     private final Button compare = new Button("Compare");
@@ -42,6 +45,7 @@ public class ActivityView extends BorderPane {
 
     private boolean loadingRuns;
     private boolean loadingDetails;
+    private boolean loadingLabels;
     private boolean reloadRequested = true;
     private boolean observing;
     private RunSummary inspected;
@@ -50,8 +54,9 @@ public class ActivityView extends BorderPane {
         new KeyFrame(Duration.millis(250), event -> refresh())
     );
 
-    public ActivityView(Consumer<UUID> openInComparison) {
+    public ActivityView(Consumer<UUID> openInComparison, Consumer<RunDTO> reuseInput) {
         this.openInComparison = openInComparison;
+        details.setOnReuseInput(reuseInput);
         root.setExpanded(true);
         runs.setShowRoot(false);
         runs.setCellFactory(view -> new TreeCell<>() {
@@ -59,16 +64,11 @@ public class ActivityView extends BorderPane {
             protected void updateItem(RunSummary run, boolean empty) {
                 super.updateItem(run, empty);
                 setText(empty || run == null ? null :
-                    ClassNames.display(run.operationClass()) + "\n"
-                    + (run.failed() ? "Failed"
-                        : run.finishedAt() != null ? "Completed"
-                        : run.startedAt() == null ? "Queued"
-                        : "Unfinished")
-                    + " | " + (run.startedAt() == null ? "Not started" : run.startedAt())
-                    + "\nCalled by: "
-                    + (run.callerId() == null ? "Unspecified" : run.callerId()));
+                    labels.title(run.operationClass()) + "\n"
+                    + RunLabels.state(run) + " · " + RunLabels.time(run.startedAt()));
                 setTooltip(empty || run == null ? null
-                    : new Tooltip(run.operationClass()));
+                    : new Tooltip(run.operationClass() + "\nRun: " + run.id()
+                        + (run.callerId() == null ? "" : "\nCalled by: " + run.callerId())));
             }
         });
 
@@ -86,7 +86,10 @@ public class ActivityView extends BorderPane {
 
         var refresh = new Button("Refresh");
         refresh.setMinWidth(Region.USE_PREF_SIZE);
-        refresh.setOnAction(event -> requestReload());
+        refresh.setOnAction(event -> {
+            refreshLabels();
+            requestReload();
+        });
 
         compare.setMinWidth(Region.USE_PREF_SIZE);
         compare.setDisable(true);
@@ -126,6 +129,7 @@ public class ActivityView extends BorderPane {
         this.observing = observing;
         logs.setObserving(observing);
         if (observing) {
+            refreshLabels();
             refresh();
             timer.play();
         } else {
@@ -137,6 +141,23 @@ public class ActivityView extends BorderPane {
         reloadRequested = true;
         inspected = null;
         refresh();
+    }
+
+    private void refreshLabels() {
+        if (loadingLabels) return;
+        loadingLabels = true;
+        var task = CoreRequest.create(CoreClient::getOperations);
+        task.setOnSucceeded(event -> {
+            loadingLabels = false;
+            labels.update(task.getValue());
+            runs.refresh();
+            inspected = null;
+            refreshDetails();
+        });
+        task.setOnFailed(event -> loadingLabels = false);
+        var thread = new Thread(task, "Run labels");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     private void refresh() {

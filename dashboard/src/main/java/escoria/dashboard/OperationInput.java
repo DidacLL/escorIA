@@ -19,15 +19,20 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextInputControl;
+import javafx.scene.control.TextArea;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
+import tools.jackson.databind.JsonNode;
 
 public class OperationInput extends VBox {
 
     private TypeDTO type;
 
-    private TextField text;
+    private TextInputControl text;
+    private String restoredText;
     private CheckBox checkbox;
     private ComboBox<String> enumeration;
     private VBox collectionElements;
@@ -46,6 +51,7 @@ public class OperationInput extends VBox {
         children.clear();
 
         text = null;
+        restoredText = null;
         checkbox = null;
         enumeration = null;
         collectionElements = null;
@@ -136,9 +142,27 @@ public class OperationInput extends VBox {
 
             default -> {
                 if (isSupported()) {
-                    text = new TextField();
-                    text.setPromptText(isBoxedNumber() ? "Leave blank for no value" : type.name());
-                    getChildren().add(text);
+                    if ("java.lang.String".equals(type.name())) {
+                        var area = new TextArea();
+                        area.setPrefRowCount(2);
+                        area.setWrapText(true);
+                        area.textProperty().addListener((o, previous, current) -> restoredText = null);
+                        text = area;
+                    } else {
+                        text = new TextField();
+                    }
+                    text.setPromptText(isBoxedNumber(type.name()) ? "Leave blank for no value" : type.name());
+                    if ("java.nio.file.Path".equals(type.name())) {
+                        var choose = new Button("Choose file…");
+                        choose.setOnAction(event -> {
+                            var file = new FileChooser().showOpenDialog(getScene().getWindow());
+                            if (file != null) text.setText(file.getAbsolutePath());
+                        });
+                        HBox.setHgrow(text, Priority.ALWAYS);
+                        getChildren().add(new HBox(6, text, choose));
+                    } else {
+                        getChildren().add(text);
+                    }
                 } else {
                     getChildren().add(new Label(
                         "Unsupported input type: " + type.name()
@@ -174,7 +198,7 @@ public class OperationInput extends VBox {
             return checkbox.isSelected();
         }
         if (text != null) {
-            return text.getText();
+            return enteredText();
         }
         return null;
     }
@@ -213,11 +237,68 @@ public class OperationInput extends VBox {
         }
         if (text != null && draft instanceof String value) {
             text.setText(value);
+            if ("java.lang.String".equals(type.name())) {
+                // JavaFX can strip control characters from text displayed in the editor.
+                // Preserve the supplied text exactly until the owner edits it.
+                restoredText = value;
+            }
         }
     }
 
     public boolean isSupported() {
         return isSupported(type);
+    }
+
+    /**
+     * Converts a recorded or pasted JSON value to a form draft without changing a live form.
+     * Retain the current draft when a historic contract and the currently discovered one differ.
+     */
+    static Object recordedDraft(TypeDTO type, JsonNode value) {
+        if (!isSupported(type)) throw new IllegalArgumentException("This input cannot be edited in Playground.");
+        if (value == null || value.isNull()) {
+            if ("void".equals(type.name()) || "java.lang.Void".equals(type.name())) return null;
+            if (isBoxedNumber(type.name())) return "";
+            throw new IllegalArgumentException("No value was recorded for " + type.name() + ".");
+        }
+        if (type.fields() != null) {
+            if (!value.isObject() || value.size() != type.fields().size()) throw incompatible(type);
+            var draft = new LinkedHashMap<String, Object>();
+            for (var field : type.fields()) {
+                if (!value.has(field.name())) throw incompatible(type);
+                try {
+                    draft.put(field.name(), recordedDraft(field.type(), value.get(field.name())));
+                } catch (IllegalArgumentException failure) {
+                    throw new IllegalArgumentException(field.name() + ": " + failure.getMessage(), failure);
+                }
+            }
+            return draft;
+        }
+        if (type.elementType() != null) {
+            if (!value.isArray()) throw incompatible(type);
+            var draft = new ArrayList<>();
+            for (var item : value) {
+                draft.add(recordedDraft(type.elementType(), item));
+            }
+            return draft;
+        }
+        if (type.enumValues() != null) {
+            if (!value.isString() || !type.enumValues().contains(value.asString())) throw incompatible(type);
+            return value.asString();
+        }
+        if ("boolean".equals(type.name()) || "java.lang.Boolean".equals(type.name())) {
+            if (!value.isBoolean()) throw incompatible(type);
+            return value.asBoolean();
+        }
+        if (!value.isString() && !value.isNumber()) throw incompatible(type);
+        if (("java.lang.String".equals(type.name()) || "java.nio.file.Path".equals(type.name()))
+            && !value.isString()) throw incompatible(type);
+        String text = value.isString() ? value.asString() : value.toString();
+        parseTextValue(type.name(), text);
+        return text;
+    }
+
+    private static IllegalArgumentException incompatible(TypeDTO type) {
+        return new IllegalArgumentException("Value does not fit " + ClassNames.display(type.name()) + ".");
     }
 
     private static boolean isSupported(TypeDTO type) {
@@ -336,16 +417,20 @@ public class OperationInput extends VBox {
             case "boolean", "java.lang.Boolean" ->
                 checkbox.isSelected();
 
-            default -> parseTextValue(text.getText());
+            default -> parseTextValue(type.name(), enteredText());
         };
     }
 
-    private Object parseTextValue(String value) {
-        if (value.isBlank() && isBoxedNumber()) {
+    private String enteredText() {
+        return restoredText == null ? text.getText() : restoredText;
+    }
+
+    private static Object parseTextValue(String typeName, String value) {
+        if (value.isBlank() && isBoxedNumber(typeName)) {
             return null;
         }
 
-        return switch (type.name()) {
+        return switch (typeName) {
             case "java.lang.String" -> value;
 
             case "byte", "java.lang.Byte" ->
@@ -400,13 +485,13 @@ public class OperationInput extends VBox {
             }
 
             default -> throw new IllegalArgumentException(
-                "Unsupported input type: " + type.name()
+                "Unsupported input type: " + typeName
             );
         };
     }
 
-    private boolean isBoxedNumber() {
-        return switch (type.name()) {
+    private static boolean isBoxedNumber(String typeName) {
+        return switch (typeName) {
             case "java.lang.Byte", "java.lang.Short", "java.lang.Integer",
                  "java.lang.Long", "java.lang.Float", "java.lang.Double" -> true;
             default -> false;
