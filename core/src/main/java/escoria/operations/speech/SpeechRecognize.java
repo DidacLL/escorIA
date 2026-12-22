@@ -4,12 +4,12 @@ import escoria.core.Core;
 import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.operations.support.ModelConfig;
+import escoria.toolkit.AudioCapture;
 import org.vosk.Model;
 import org.vosk.Recognizer;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.UnsupportedAudioFileException;
@@ -31,7 +31,7 @@ import java.util.function.Consumer;
 public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechRecognize.Result>
     implements AutoCloseable {
 
-    private static final float SAMPLE_RATE = 16000f;
+    private static final float SAMPLE_RATE = AudioCapture.SPEECH_PCM.getSampleRate();
     private static final ObjectMapper JSON = JsonMapper.builder().build();
 
     private Path loadedModelDir;
@@ -75,29 +75,41 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
 
     /** Transcribes a file using an already opened Vosk model. The caller owns the model. */
     public static Result transcribe(Path audioFile, Model model) {
-        // Convert to the mono 16-bit PCM format used by the recognizer before feeding audio.
-        var pcmFormat = new AudioFormat(SAMPLE_RATE, 16, 1, true, false);
-        try (AudioInputStream source = AudioSystem.getAudioInputStream(audioFile.toFile());
-             AudioInputStream pcm = AudioSystem.getAudioInputStream(pcmFormat, source);
-             var recognizer = new Recognizer(model, SAMPLE_RATE)) {
-
-            recognizer.setWords(true);
-            byte[] buffer = new byte[4096];
-            int read;
+        try (AudioInputStream source = AudioSystem.getAudioInputStream(audioFile.toFile())) {
             var transcript = new StringBuilder();
             var words = new ArrayList<Word>();
-            while ((read = pcm.read(buffer)) >= 0) {
-                if (read > 0 && recognizer.acceptWaveForm(buffer, read)) {
-                    appendSegment(transcript, words, recognizer.getResult());
+            listen(source, model, segment -> {
+                if (!segment.transcript().isEmpty()) {
+                    if (!transcript.isEmpty()) transcript.append(' ');
+                    transcript.append(segment.transcript());
                 }
-            }
-            // Flush the final segment even if no pause ended it before the end of the file.
-            appendSegment(transcript, words, recognizer.getFinalResult());
+                words.addAll(segment.words());
+            });
             return new Result(transcript.toString(), List.copyOf(words));
         } catch (UnsupportedAudioFileException failure) {
             throw new IllegalArgumentException("Unsupported audio format: " + failure.getMessage(), failure);
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
+        }
+    }
+
+    /**
+     * Recognizes completed speech segments from a file or live capture until the stream ends or the
+     * calling thread is interrupted. The stream is closed on return. The caller owns the model.
+     */
+    public static void listen(AudioInputStream source, Model model, Consumer<Result> onSegment) throws IOException {
+        try (AudioInputStream input = source;
+             var pcm = AudioSystem.getAudioInputStream(AudioCapture.SPEECH_PCM, input);
+             var recognizer = new Recognizer(model, SAMPLE_RATE)) {
+            recognizer.setWords(true);
+            byte[] buffer = new byte[4096];
+            int read;
+            while (!Thread.currentThread().isInterrupted() && (read = pcm.read(buffer)) >= 0) {
+                if (read > 0 && recognizer.acceptWaveForm(buffer, read)) {
+                    emitSegment(onSegment, recognizer.getResult());
+                }
+            }
+            emitSegment(onSegment, recognizer.getFinalResult());
         }
     }
 
@@ -131,15 +143,10 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
 
 
 
-    private static void appendSegment(StringBuilder transcript, List<Word> words, String nativeResult) {
+    private static void emitSegment(Consumer<Result> output, String nativeResult) {
         var segment = JSON.readTree(nativeResult);
         String text = segment.path("text").asString("").strip();
-        if (!text.isEmpty()) {
-            if (!transcript.isEmpty()) {
-                transcript.append(' ');
-            }
-            transcript.append(text);
-        }
+        var words = new ArrayList<Word>();
         for (var entry : segment.path("result")) {
             words.add(new Word(
                 entry.path("word").asString(),
@@ -147,6 +154,9 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
                 entry.path("end").asDouble(),
                 entry.path("conf").asDouble()
             ));
+        }
+        if (!text.isEmpty() || !words.isEmpty()) {
+            output.accept(new Result(text, List.copyOf(words)));
         }
     }
 }

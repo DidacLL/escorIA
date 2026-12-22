@@ -28,6 +28,7 @@ import java.util.logging.SimpleFormatter;
 
 import escoria.protocol.ApplicationPaths;
 import escoria.protocol.Notification;
+import escoria.protocol.SystemResources;
 
 import io.github.classgraph.ClassGraph;
 
@@ -75,6 +76,7 @@ public class Core {
     private RoutineCompiler routineCompiler;
     private Database database;
     private CoreServer server;
+    private SystemResourceProbe resourceProbe;
 
     public static void main(String[] args) throws IOException {
         var core = new Core();
@@ -111,6 +113,7 @@ public class Core {
 
             database = new Database(directory.resolve("escoria.db"));
             database.open();
+            resourceProbe = new SystemResourceProbe(directory);
 
             executor = new RunExecutor(this);
             routineCompiler = new RoutineCompiler(this, classes);
@@ -349,6 +352,11 @@ public class Core {
             return resolveTypeArguments(raw, target, Map.of());
         }
         return null;
+    }
+
+    /** Reads the host's available resources without changing any settings. */
+    public SystemResources getSystemResources() {
+        return resourceProbe.read();
     }
 
     /** Discovered Family interfaces keyed by fully qualified name. */
