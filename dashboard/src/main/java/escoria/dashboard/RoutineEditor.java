@@ -49,6 +49,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 import org.fxmisc.flowless.VirtualizedScrollPane;
 
 public class RoutineEditor extends BorderPane {
@@ -319,8 +320,10 @@ public class RoutineEditor extends BorderPane {
 
         // --- One quiet footer line + actions ---
         sigHint.getStyleClass().add("routine-sig-hint");
+        sigHint.setWrapText(true);
         sigHint.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(sigHint, Priority.ALWAYS);
+        sigHint.managedProperty().bind(sigHint.textProperty().isNotEmpty());
+        sigHint.visibleProperty().bind(sigHint.textProperty().isNotEmpty());
 
         var save = new Button("Save");
         save.setMinWidth(Region.USE_PREF_SIZE);
@@ -335,11 +338,11 @@ public class RoutineEditor extends BorderPane {
         var spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        var footerBar = new HBox(10, save, compile, editState, spacer, sigHint, syntaxStatus);
+        var footerBar = new HBox(10, save, compile, editState, spacer, syntaxStatus);
         footerBar.getStyleClass().add("routine-footer-bar");
         footerBar.setAlignment(Pos.CENTER_LEFT);
 
-        var editorCard = new VBox(8, toolbar, bodyScroll, footerBar);
+        var editorCard = new VBox(8, toolbar, bodyScroll, sigHint, footerBar);
         editorCard.getStyleClass().add("routine-card");
         editorCard.setMinHeight(0);
         VBox.setVgrow(bodyScroll, Priority.ALWAYS);
@@ -395,7 +398,13 @@ public class RoutineEditor extends BorderPane {
     private static Label helpBadge(String tooltipText) {
         var badge = new Label("?");
         badge.getStyleClass().add("routine-help-badge");
-        badge.setTooltip(new Tooltip(tooltipText));
+        var tip = new Tooltip(tooltipText);
+        tip.setShowDelay(Duration.millis(150));
+        tip.setShowDuration(Duration.seconds(15));
+        tip.setHideDelay(Duration.millis(100));
+        tip.setWrapText(true);
+        tip.setMaxWidth(320);
+        badge.setTooltip(tip);
         return badge;
     }
 
