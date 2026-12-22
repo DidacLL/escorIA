@@ -1,5 +1,6 @@
 package escoria.toolkit;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -10,25 +11,39 @@ import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.BooleanControl;
-import javax.sound.sampled.Clip;
 import javax.sound.sampled.DataLine;
 import javax.sound.sampled.FloatControl;
 import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.Mixer;
+import javax.sound.sampled.SourceDataLine;
 import javax.sound.sampled.UnsupportedAudioFileException;
 
-/** Plays finite sampled audio with controls scoped to the open clip. */
+/** Plays finite sampled audio with controls scoped to the open playback session. */
 public final class AudioPlayback implements AutoCloseable {
 
-    private final Clip clip;
+    private final SourceDataLine output;
+    private final byte[] samples;
+    private final int frameSize;
+    private final double frameRate;
+    private final int totalFrames;
 
-    private AudioPlayback(Clip clip) {
-        this.clip = clip;
+    // All transport state and output writes are guarded by this instance.
+    private Thread player;
+    private int startFrame;
+    private long outputStart;
+    private int queuedBytes;
+
+    private AudioPlayback(SourceDataLine output, byte[] samples) {
+        this.output = output;
+        this.samples = samples;
+        frameSize = output.getFormat().getFrameSize();
+        frameRate = output.getFormat().getFrameRate();
+        totalFrames = samples.length / frameSize;
     }
 
-    /** Lists output mixers advertising clips in the supplied format. */
+    /** Lists output mixers advertising support for the supplied audio format. */
     public static List<Mixer.Info> devices(AudioFormat format) {
-        var type = new DataLine.Info(Clip.class, format);
+        var type = new DataLine.Info(SourceDataLine.class, format);
         return Arrays.stream(AudioSystem.getMixerInfo())
             .filter(device -> AudioSystem.getMixer(device).isLineSupported(type))
             .toList();
@@ -42,78 +57,140 @@ public final class AudioPlayback implements AutoCloseable {
     /** Preloads a Java Sound audio file on the selected mixer, or on the default when null. */
     public static AudioPlayback open(Path file, Mixer.Info device)
         throws IOException, UnsupportedAudioFileException, LineUnavailableException {
+        byte[] samples;
+        AudioFormat format;
         try (var source = AudioSystem.getAudioInputStream(file.toFile())) {
-            return open(source, device);
+            format = source.getFormat();
+            samples = readSamples(source);
         }
+        return openOutput(format, samples, device);
     }
 
     /** Preloads a finite stream. The caller owns the stream. */
     public static AudioPlayback open(AudioInputStream source, Mixer.Info device)
         throws IOException, LineUnavailableException {
-        var type = new DataLine.Info(Clip.class, source.getFormat());
-        var line = (Clip) (device == null ? AudioSystem.getLine(type) : AudioSystem.getMixer(device).getLine(type));
+        return openOutput(source.getFormat(), readSamples(source), device);
+    }
+
+    private static byte[] readSamples(AudioInputStream source) throws IOException {
+        int frameSize = source.getFormat().getFrameSize();
+        if (frameSize <= 0) throw new IllegalArgumentException("Audio must have a fixed frame size.");
+        var samples = new ByteArrayOutputStream();
+        var buffer = new byte[Math.max(1, 8192 / frameSize) * frameSize];
+        int count;
+        while ((count = source.read(buffer)) != -1) samples.write(buffer, 0, count);
+        return samples.toByteArray();
+    }
+
+    private static AudioPlayback openOutput(AudioFormat format, byte[] samples, Mixer.Info device)
+        throws LineUnavailableException {
+        var output = AudioSystem.getSourceDataLine(format, device);
         try {
-            line.open(source);
-            return new AudioPlayback(line);
-        } catch (IOException | LineUnavailableException | RuntimeException | Error failure) {
-            line.close();
+            output.open(format);
+            return new AudioPlayback(output, samples);
+        } catch (LineUnavailableException | RuntimeException | Error failure) {
+            output.close();
             throw failure;
         }
     }
 
-    /** Starts or resumes playback. At the end of the clip, play starts again at the beginning. */
+    /** Starts or resumes playback. At the end, play starts again at the beginning. */
     public synchronized void play() {
         checkOpen();
-        if (clip.isRunning()) return;
-        if (clip.getFramePosition() >= clip.getFrameLength()) clip.setFramePosition(0);
-        clip.start();
+        if (player != null || totalFrames == 0) return;
+        if (startFrame == totalFrames) startFrame = 0;
+        queuedBytes = startFrame * frameSize;
+        outputStart = output.getLongFramePosition();
+        output.start();
+        player = Thread.ofVirtual().name("escoria-audio-playback").start(this::transfer);
     }
 
-    /** Pauses while retaining the current playback position. */
+    /** Pauses while retaining the last rendered position. */
     public synchronized void pause() {
         checkOpen();
-        clip.stop();
+        if (player == null) return;
+        output.stop();
+        startFrame = renderedFrame();
+        player = null;
+        output.flush();
     }
 
     /** Stops playback and rewinds to the beginning. */
     public synchronized void stop() {
         pause();
-        clip.setFramePosition(0);
+        startFrame = 0;
     }
 
-    /** Seeks within the clip. Playback continues if it was running. */
+    /** Seeks within the audio. Playback continues if it was running. */
     public synchronized void seek(Duration position) {
         checkOpen();
         if (position.isNegative() || position.compareTo(duration()) > 0) {
-            throw new IllegalArgumentException("Playback position is outside the clip.");
+            throw new IllegalArgumentException("Playback position is outside the audio duration.");
         }
-        clip.setMicrosecondPosition(position.toNanos() / 1_000);
+        boolean wasPlaying = player != null;
+        pause();
+        startFrame = (int) Math.min(totalFrames, Math.round(position.toNanos() / 1e9 * frameRate));
+        if (wasPlaying && startFrame < totalFrames) play();
     }
 
     public synchronized boolean isPlaying() {
         checkOpen();
-        return clip.isRunning();
+        return player != null;
     }
 
     public synchronized Duration position() {
         checkOpen();
-        return Duration.of(clip.getMicrosecondPosition(), java.time.temporal.ChronoUnit.MICROS);
+        return frameTime(player == null ? startFrame : renderedFrame());
     }
 
     public synchronized Duration duration() {
         checkOpen();
-        return Duration.of(clip.getMicrosecondLength(), java.time.temporal.ChronoUnit.MICROS);
+        return frameTime(totalFrames);
+    }
+
+    private Duration frameTime(int frames) {
+        return Duration.ofNanos(Math.round(frames * 1e9 / frameRate));
+    }
+
+    private int renderedFrame() {
+        long frames = output.getLongFramePosition() - outputStart;
+        return (int) Math.clamp(startFrame + frames, startFrame, queuedBytes / frameSize);
+    }
+
+    private void transfer() {
+        synchronized (this) {
+            try {
+                while (player == Thread.currentThread() && output.isOpen()) {
+                    // Only queue bytes that fit, so controls can take the same lock without waiting
+                    // for the device to render a blocking write.
+                    int bytes = Math.min(samples.length - queuedBytes, output.available());
+                    bytes -= bytes % frameSize;
+                    if (bytes > 0) queuedBytes += output.write(samples, queuedBytes, bytes);
+
+                    if (queuedBytes == samples.length && renderedFrame() == totalFrames) {
+                        output.stop();
+                        startFrame = totalFrames;
+                        return;
+                    }
+                    wait(5);
+                }
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+            } finally {
+                if (player == Thread.currentThread()) player = null;
+            }
+        }
     }
 
     public synchronized boolean supportsGain() {
         checkOpen();
-        return clip.isControlSupported(FloatControl.Type.MASTER_GAIN);
+        return output.isControlSupported(FloatControl.Type.MASTER_GAIN);
     }
 
-    /** Gain range in decibels supported by the selected mixer for this clip. */
+    /** Gain range in decibels supported by the selected mixer for this playback session. */
     public record Gain(float minimum, float maximum, float current) {}
 
-    /** @throws UnsupportedOperationException if the mixer does not expose per-clip gain */
+    /** @throws UnsupportedOperationException if the mixer does not expose playback gain */
     public synchronized Gain gain() {
         var control = gainControl();
         return new Gain(control.getMinimum(), control.getMaximum(), control.getValue());
@@ -126,10 +203,10 @@ public final class AudioPlayback implements AutoCloseable {
 
     public synchronized boolean supportsMute() {
         checkOpen();
-        return clip.isControlSupported(BooleanControl.Type.MUTE);
+        return output.isControlSupported(BooleanControl.Type.MUTE);
     }
 
-    /** @throws UnsupportedOperationException if the mixer does not expose per-clip mute */
+    /** @throws UnsupportedOperationException if the mixer does not expose playback mute */
     public synchronized boolean isMuted() {
         return muteControl().getValue();
     }
@@ -139,21 +216,22 @@ public final class AudioPlayback implements AutoCloseable {
     }
 
     private FloatControl gainControl() {
-        if (!supportsGain()) throw new UnsupportedOperationException("Per-clip gain is unavailable on this mixer.");
-        return (FloatControl) clip.getControl(FloatControl.Type.MASTER_GAIN);
+        if (!supportsGain()) throw new UnsupportedOperationException("Playback gain is unavailable on this mixer.");
+        return (FloatControl) output.getControl(FloatControl.Type.MASTER_GAIN);
     }
 
     private BooleanControl muteControl() {
-        if (!supportsMute()) throw new UnsupportedOperationException("Per-clip mute is unavailable on this mixer.");
-        return (BooleanControl) clip.getControl(BooleanControl.Type.MUTE);
+        if (!supportsMute()) throw new UnsupportedOperationException("Playback mute is unavailable on this mixer.");
+        return (BooleanControl) output.getControl(BooleanControl.Type.MUTE);
     }
 
     private void checkOpen() {
-        if (!clip.isOpen()) throw new IllegalStateException("Audio playback is closed.");
+        if (!output.isOpen()) throw new IllegalStateException("Audio playback is closed.");
     }
 
     @Override
     public synchronized void close() {
-        clip.close();
+        player = null;
+        output.close();
     }
 }

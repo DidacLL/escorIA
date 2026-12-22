@@ -32,7 +32,8 @@ enum WindowsSelection implements DesktopSelection {
             Thread.startVirtualThread(response);
             try {
                 if (!process.waitFor(4, TimeUnit.SECONDS)) {
-                    throw new IOException("Windows UI Automation selection lookup timed out.");
+                    // A slow provider should only cost this hover, not end the watcher.
+                    return Optional.empty();
                 }
                 byte[] bytes = response.get();
                 if (process.exitValue() != 0 || bytes.length > 12_000) {
