@@ -22,7 +22,7 @@ class KeyBindingsTest {
 
     @Test
     void savesReloadsAndNotifiesListeners() throws Exception {
-        Path file = tempDir.resolve("keybindings.properties");
+        Path file = tempDir.resolve("dashboard.properties");
         var bindings = new KeyBindings(file);
         var notified = new AtomicInteger();
         bindings.addListener(notified::incrementAndGet);

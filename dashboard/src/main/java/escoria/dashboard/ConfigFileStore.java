@@ -108,7 +108,7 @@ final class ConfigFileStore {
 
     static String describe(Path file, Kind kind) {
         String name = file.getFileName() == null ? "" : file.getFileName().toString().toLowerCase(Locale.ROOT);
-        if (name.equals("escoria.properties") || name.equals("models.properties")) {
+        if (name.equals("escoria.properties")) {
             return "Core settings (local models, binaries, and shared escorIA options).";
         }
         if (name.equals("dashboard.properties")) {
