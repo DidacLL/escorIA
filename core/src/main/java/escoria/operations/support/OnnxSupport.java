@@ -55,15 +55,9 @@ public final class OnnxSupport {
 
         Path normModel = config.requirePath(prefix + ".model").toAbsolutePath().normalize();
         Path normTok = config.requirePath(prefix + ".tokenizer").toAbsolutePath().normalize();
-        String configuredProvider = config.get("onnx.provider", "CPU").toUpperCase(Locale.ROOT);
-        OrtProvider provider = switch (configuredProvider) {
-            case "CPU" -> OrtProvider.CPU;
-            case "CUDA" -> OrtProvider.CUDA;
-            case "DIRECT_ML" -> OrtProvider.DIRECT_ML;
-            default -> throw new IllegalArgumentException("Unknown ONNX provider: " + configuredProvider);
-        };
+        OrtProvider provider = configuredProvider(config);
         if (!OrtEnvironment.getAvailableProviders().contains(provider)) {
-            throw new IllegalStateException("ONNX Runtime does not provide " + configuredProvider);
+            throw new IllegalStateException("ONNX Runtime does not provide " + provider);
         }
         int threads = Math.max(1, config.getInt("onnx.threads", 4));
         int limit = config.getInt(prefix + ".maxTokens", 512);
@@ -83,6 +77,16 @@ public final class OnnxSupport {
             tokenizer.close();
             throw failure;
         }
+    }
+
+    static OrtProvider configuredProvider(ModelConfig config) {
+        String configured = config.get("onnx.provider", "CPU").toUpperCase(Locale.ROOT);
+        return switch (configured) {
+            case "CPU" -> OrtProvider.CPU;
+            case "CUDA" -> OrtProvider.CUDA;
+            case "DIRECT_ML" -> OrtProvider.DIRECT_ML;
+            default -> throw new IllegalArgumentException("Unknown ONNX provider: " + configured);
+        };
     }
 
     private static HuggingFaceTokenizer openTokenizer(Path tokenizerJson, int maxTokens, Path library)

@@ -158,6 +158,7 @@ class Phase2RankMatchOptionTest {
         if (!OnnxTextEncoder.isConfigured()) {
             assertEquals(LexicalRank.class, Rank.best());
             assertEquals(LexicalRank.class, Rank.adaptive());
+            assertEquals(LexicalRank.class, Rank.adaptive(core));
             var input = new Rank.Input("query", List.of("candidate one"), 1);
             assertThrows(IllegalStateException.class, () -> core.run(VectorRankRoutine.class, input).await());
             assertThrows(IllegalStateException.class, () -> core.run(HybridRankRoutine.class, input).await());

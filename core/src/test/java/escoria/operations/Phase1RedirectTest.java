@@ -405,6 +405,7 @@ class Phase1RedirectTest {
         Assumptions.assumeFalse(OnnxTextEncoder.isConfigured());
         assertEquals(LexicalSimilarity.class, TextSimilarity.best());
         assertEquals(LexicalSimilarity.class, TextSimilarity.adaptive());
+        assertEquals(LexicalSimilarity.class, TextSimilarity.adaptive(core));
         assertThrows(IllegalStateException.class, () -> core.run(EmbeddingTextSimilarityRoutine.class,
                 new TextSimilarity.Input("alpha", "beta")).await());
         assertThrows(NullPointerException.class, () -> core.run(EmbeddingTextSimilarityRoutine.class, null).await());
