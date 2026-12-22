@@ -108,6 +108,30 @@ final class RoutineCodeArea extends CodeArea {
             else if (e.getCode() == KeyCode.ESCAPE) { titlePopup.hide(); requestFocus(); e.consume(); }
         });
         addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (popup.isShowing()) {
+                if (e.getCode() == KeyCode.DOWN) {
+                    int next = Math.min(choices.getItems().size() - 1,
+                        choices.getSelectionModel().getSelectedIndex() + 1);
+                    choices.getSelectionModel().select(next);
+                    choices.scrollTo(next);
+                    e.consume();
+                    return;
+                } else if (e.getCode() == KeyCode.UP) {
+                    int prev = Math.max(0, choices.getSelectionModel().getSelectedIndex() - 1);
+                    choices.getSelectionModel().select(prev);
+                    choices.scrollTo(prev);
+                    e.consume();
+                    return;
+                } else if (e.getCode() == KeyCode.ENTER || e.getCode() == KeyCode.TAB) {
+                    acceptSuggestion();
+                    e.consume();
+                    return;
+                } else if (e.getCode() == KeyCode.ESCAPE) {
+                    popup.hide();
+                    e.consume();
+                    return;
+                }
+            }
             if (titlePopup.isShowing()) {
                 if (e.getCode() == KeyCode.DOWN) {
                     int next = Math.min(titleChoices.getItems().size() - 1,
@@ -156,7 +180,10 @@ final class RoutineCodeArea extends CodeArea {
             }
         });
         textProperty().addListener((o, a, b) -> {
-            if (!applyingTitle) updateTitleSuggestions(false);
+            if (!applyingTitle) {
+                if (popup.isShowing()) showSuggestions();
+                updateTitleSuggestions(false);
+            }
             scheduleLint(b);
         });
         caretPositionProperty().addListener((o, a, b) -> {
@@ -355,7 +382,6 @@ final class RoutineCodeArea extends CodeArea {
         Bounds bounds = getCaretBounds().orElse(null);
         if (bounds == null || getScene() == null) return;
         popup.show(getScene().getWindow(), bounds.getMinX(), bounds.getMaxY());
-        choices.requestFocus();
     }
     private void acceptSuggestion() {
         var selected = choices.getSelectionModel().getSelectedItem();
