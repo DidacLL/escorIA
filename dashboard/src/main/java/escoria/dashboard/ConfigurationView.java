@@ -4,30 +4,49 @@ import java.awt.Desktop;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import escoria.protocol.ApplicationPaths;
-
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.SplitPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextInputDialog;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 /**
- * Configuration destination: local folders and editable frontend settings / keybindings.
+ * Configuration destination: discovers, parses, and edits local configuration and retained
+ * information files directly in the UI, plus frontend keybindings.
  */
 public class ConfigurationView extends BorderPane {
 
+    private record Entry(String group, String label, Path path, boolean shortcuts) {
+        static Entry shortcutsEntry() {
+            return new Entry("Shortcuts", "Keybindings", KeyBindings.DEFAULT_FILE, true);
+        }
+    }
+
     private final KeyBindings keyBindings;
+    private final ListView<Entry> fileList = new ListView<>();
+    private final BorderPane editorHost = new BorderPane();
     private final Label status = new Label();
     private final Map<String, TextField> shortcutFields = new LinkedHashMap<>();
 
@@ -37,21 +56,142 @@ public class ConfigurationView extends BorderPane {
 
     ConfigurationView(KeyBindings keyBindings) {
         this.keyBindings = keyBindings == null ? new KeyBindings() : keyBindings;
-        setCenter(buildSettingsPane());
+
+        var refreshBtn = new Button("Refresh");
+        refreshBtn.setMinWidth(Region.USE_PREF_SIZE);
+        refreshBtn.setOnAction(e -> refreshFiles(null));
+
+        var newFileBtn = new Button("+ New file");
+        newFileBtn.setMinWidth(Region.USE_PREF_SIZE);
+        newFileBtn.setOnAction(e -> createNewConfigFile());
+
+        var openConfigBtn = new Button("Config folder");
+        openConfigBtn.setMinWidth(Region.USE_PREF_SIZE);
+        openConfigBtn.setOnAction(e -> open(ApplicationPaths.CONFIGURATION));
+
+        var openInfoBtn = new Button("Info folder");
+        openInfoBtn.setMinWidth(Region.USE_PREF_SIZE);
+        openInfoBtn.setOnAction(e -> open(ApplicationPaths.INFORMATION));
+
+        var topBar = new FlowPane(8, 6, refreshBtn, newFileBtn, openConfigBtn, openInfoBtn);
+        topBar.setPadding(new Insets(8));
+
+        fileList.setCellFactory(view -> new ListCell<>() {
+            @Override
+            protected void updateItem(Entry item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setGraphic(null);
+                    setTooltip(null);
+                    return;
+                }
+                var titleLbl = new Label(item.label());
+                titleLbl.setStyle("-fx-font-weight: 600; -fx-font-size: 12.5px;");
+                var groupLbl = new Label(item.group());
+                groupLbl.setStyle("-fx-text-fill: #656d76; -fx-font-size: 11px;");
+                var cell = new VBox(1, titleLbl, groupLbl);
+                cell.setPadding(new Insets(2, 0, 2, 0));
+                setText(null);
+                setGraphic(cell);
+                setTooltip(item.path() == null ? null : new Tooltip(item.path().toString()));
+            }
+        });
+        fileList.getSelectionModel().selectedItemProperty().addListener((obs, prev, selected) -> {
+            if (selected != null) {
+                showEntry(selected);
+            }
+        });
+
+        var sidebar = new VBox(6, fileList);
+        sidebar.setPadding(new Insets(0, 4, 0, 8));
+        VBox.setVgrow(fileList, Priority.ALWAYS);
+
+        var split = new SplitPane(sidebar, editorHost);
+        split.setDividerPositions(0.26);
+
+        status.setPadding(new Insets(4, 10, 6, 10));
+        status.setWrapText(true);
+
+        setTop(topBar);
+        setCenter(split);
         setBottom(status);
+
+        refreshFiles(null);
     }
 
-    private ScrollPane buildSettingsPane() {
-        var configuration = new Button("Open configuration folder");
-        configuration.setMinWidth(Region.USE_PREF_SIZE);
-        configuration.setOnAction(event -> open(ApplicationPaths.CONFIGURATION));
+    private void refreshFiles(Path selectPath) {
+        var previous = selectPath != null ? selectPath
+            : (fileList.getSelectionModel().getSelectedItem() == null ? null
+                : fileList.getSelectionModel().getSelectedItem().path());
+        var entries = new java.util.ArrayList<Entry>();
+        entries.add(Entry.shortcutsEntry());
 
-        var information = new Button("Open retained information folder");
-        information.setMinWidth(Region.USE_PREF_SIZE);
-        information.setOnAction(event -> open(ApplicationPaths.INFORMATION));
+        for (Path p : ConfigFileStore.discover(ApplicationPaths.CONFIGURATION)) {
+            if (p.equals(keyBindings.file())) continue;
+            entries.add(new Entry("Configuration",
+                ApplicationPaths.CONFIGURATION.relativize(p).toString(), p, false));
+        }
+        for (Path p : ConfigFileStore.discover(ApplicationPaths.INFORMATION)) {
+            entries.add(new Entry("Retained info",
+                ApplicationPaths.INFORMATION.relativize(p).toString(), p, false));
+        }
 
-        var folders = new FlowPane(8, 6, configuration, information);
+        fileList.getItems().setAll(entries);
+        Entry toSelect = entries.getFirst();
+        if (previous != null) {
+            for (Entry e : entries) {
+                if (previous.equals(e.path())) {
+                    toSelect = e;
+                    break;
+                }
+            }
+        }
+        fileList.getSelectionModel().select(toSelect);
+    }
 
+    private void createNewConfigFile() {
+        var dialog = new TextInputDialog("custom.properties");
+        dialog.setTitle("New configuration file");
+        dialog.setHeaderText("Create a file under " + ApplicationPaths.CONFIGURATION);
+        dialog.setContentText("File name (e.g. recommendations.properties or settings.json):");
+        dialog.showAndWait().ifPresent(rawName -> {
+            String name = rawName.strip();
+            if (name.isEmpty()) return;
+            Path target = ApplicationPaths.CONFIGURATION.resolve(name).normalize();
+            if (!target.startsWith(ApplicationPaths.CONFIGURATION.normalize())) {
+                status.setText("File name must stay inside the configuration folder.");
+                return;
+            }
+            try {
+                if (!Files.exists(target)) {
+                    String initial = ConfigFileStore.kindOf(target) == ConfigFileStore.Kind.JSON ? "{}\n" : "";
+                    ConfigFileStore.writeText(target, initial);
+                }
+                refreshFiles(target);
+                status.setText("Created " + name);
+            } catch (IOException failure) {
+                status.setText("Could not create file: " + failure.getMessage());
+            }
+        });
+    }
+
+    private void showEntry(Entry entry) {
+        if (entry.shortcuts()) {
+            editorHost.setCenter(buildShortcutsPane());
+            return;
+        }
+        Path file = entry.path();
+        switch (ConfigFileStore.kindOf(file)) {
+            case PROPERTIES -> editorHost.setCenter(buildPropertiesEditor(file));
+            case JSON -> editorHost.setCenter(buildTextEditor(file, true));
+            case TEXT -> editorHost.setCenter(buildTextEditor(file, false));
+            case BINARY -> editorHost.setCenter(buildBinaryInfo(file));
+        }
+    }
+
+    private ScrollPane buildShortcutsPane() {
+        shortcutFields.clear();
         var labelColumn = new ColumnConstraints();
         labelColumn.setMinWidth(Region.USE_PREF_SIZE);
         var valueColumn = new ColumnConstraints();
@@ -79,23 +219,191 @@ public class ConfigurationView extends BorderPane {
         reset.setMinWidth(Region.USE_PREF_SIZE);
         reset.setOnAction(event -> resetShortcuts());
 
-        var actions = new FlowPane(8, 6, save, reset);
         var hint = new Label("Stored in " + keyBindings.file() + " (shared by frontends; Core is independent).");
         hint.setWrapText(true);
+        hint.setStyle("-fx-text-fill: #57606a; -fx-font-size: 11.5px;");
 
         var content = new VBox(12,
-            new Label("Local folders"),
-            folders,
             new Label("Keybindings (e.g. Ctrl+Insert, Ctrl+Space, Alt+K)"),
             grid,
-            actions,
+            new FlowPane(8, 6, save, reset),
             hint
         );
         content.setPadding(new Insets(12));
-
         var scroll = new ScrollPane(content);
         scroll.setFitToWidth(true);
         return scroll;
+    }
+
+    private BorderPane buildPropertiesEditor(Path file) {
+        var rowsBox = new VBox(6);
+        var rowFields = new java.util.ArrayList<TextField[]>();
+        var rawArea = new TextArea();
+        rawArea.setStyle("-fx-font-family: \"Consolas\"; -fx-font-size: 12.5px;");
+
+        Runnable reload = () -> {
+            rowsBox.getChildren().clear();
+            rowFields.clear();
+            try {
+                var entries = ConfigFileStore.readProperties(file);
+                for (var e : entries.entrySet()) {
+                    addPropertyRow(rowsBox, rowFields, e.getKey(), e.getValue());
+                }
+                rawArea.setText(ConfigFileStore.readText(file));
+                status.setText("Loaded " + file.getFileName());
+            } catch (IOException failure) {
+                status.setText("Failed to read " + file.getFileName() + ": " + failure.getMessage());
+            }
+        };
+        reload.run();
+
+        var addBtn = new Button("+ Add entry");
+        addBtn.setOnAction(e -> addPropertyRow(rowsBox, rowFields, "", ""));
+
+        var tabs = new TabPane();
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+
+        var formScroll = new ScrollPane(new VBox(8, rowsBox, addBtn));
+        formScroll.setFitToWidth(true);
+        formScroll.setPadding(new Insets(8));
+
+        var formTab = new Tab("Entries", formScroll);
+        var rawTab = new Tab("Raw text", rawArea);
+        tabs.getTabs().addAll(formTab, rawTab);
+
+        var saveBtn = new Button("Save");
+        saveBtn.setOnAction(e -> {
+            try {
+                if (tabs.getSelectionModel().getSelectedItem() == rawTab) {
+                    ConfigFileStore.writeText(file, rawArea.getText());
+                } else {
+                    var updated = new LinkedHashMap<String, String>();
+                    for (var pair : rowFields) {
+                        String k = pair[0].getText().strip();
+                        if (!k.isEmpty()) updated.put(k, pair[1].getText());
+                    }
+                    ConfigFileStore.writeProperties(file, updated, "Updated from escorIA Dashboard");
+                }
+                reload.run();
+                if (file.equals(keyBindings.file())) keyBindings.load();
+                status.setText("Saved " + file.getFileName());
+            } catch (IOException failure) {
+                status.setText("Failed to save " + file.getFileName() + ": " + failure.getMessage());
+            }
+        });
+
+        var reloadBtn = new Button("Reload");
+        reloadBtn.setOnAction(e -> reload.run());
+
+        var openBtn = new Button("Open externally");
+        openBtn.setOnAction(e -> open(file));
+
+        var header = new Label(file.toString());
+        header.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #57606a;");
+        var bar = new HBox(8, saveBtn, reloadBtn, openBtn, header);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.setPadding(new Insets(8));
+
+        var pane = new BorderPane(tabs);
+        pane.setTop(bar);
+        return pane;
+    }
+
+    private static void addPropertyRow(VBox rowsBox, java.util.List<TextField[]> rowFields, String key, String value) {
+        var keyField = new TextField(key);
+        keyField.setPromptText("key");
+        keyField.setPrefWidth(220);
+        var valField = new TextField(value);
+        valField.setPromptText("value");
+        HBox.setHgrow(valField, Priority.ALWAYS);
+        var pair = new TextField[]{keyField, valField};
+        rowFields.add(pair);
+
+        var removeBtn = new Button("Remove");
+        var row = new HBox(6, keyField, valField, removeBtn);
+        row.setAlignment(Pos.CENTER_LEFT);
+        removeBtn.setOnAction(e -> {
+            rowFields.remove(pair);
+            rowsBox.getChildren().remove(row);
+        });
+        rowsBox.getChildren().add(row);
+    }
+
+    private BorderPane buildTextEditor(Path file, boolean isJson) {
+        var area = new TextArea();
+        area.setStyle("-fx-font-family: \"Consolas\"; -fx-font-size: 12.5px;");
+        Runnable reload = () -> {
+            try {
+                area.setText(ConfigFileStore.readText(file));
+                status.setText("Loaded " + file.getFileName());
+            } catch (IOException failure) {
+                status.setText("Failed to read " + file.getFileName() + ": " + failure.getMessage());
+            }
+        };
+        reload.run();
+
+        var saveBtn = new Button("Save");
+        saveBtn.setOnAction(e -> {
+            try {
+                if (isJson) {
+                    ConfigFileStore.writeJson(file, area.getText());
+                    area.setText(ConfigFileStore.readText(file));
+                } else {
+                    ConfigFileStore.writeText(file, area.getText());
+                }
+                status.setText("Saved " + file.getFileName());
+            } catch (Exception failure) {
+                status.setText("Cannot save " + file.getFileName() + ": " + failure.getMessage());
+            }
+        });
+
+        var reloadBtn = new Button("Reload");
+        reloadBtn.setOnAction(e -> reload.run());
+
+        var openBtn = new Button("Open externally");
+        openBtn.setOnAction(e -> open(file));
+
+        var bar = new HBox(8, saveBtn, reloadBtn);
+        if (isJson) {
+            var formatBtn = new Button("Format JSON");
+            formatBtn.setOnAction(e -> {
+                try {
+                    area.setText(ConfigFileStore.formatJson(area.getText()));
+                    status.setText("Formatted JSON.");
+                } catch (Exception failure) {
+                    status.setText("Invalid JSON: " + failure.getMessage());
+                }
+            });
+            bar.getChildren().add(formatBtn);
+        }
+        var header = new Label(file.toString());
+        header.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #57606a;");
+        bar.getChildren().addAll(openBtn, header);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.setPadding(new Insets(8));
+
+        var pane = new BorderPane(area);
+        pane.setTop(bar);
+        return pane;
+    }
+
+    private VBox buildBinaryInfo(Path file) {
+        String details;
+        try {
+            var attrs = Files.readAttributes(file, BasicFileAttributes.class);
+            details = "File: " + file + "\nSize: " + attrs.size() + " bytes\nModified: " + attrs.lastModifiedTime();
+        } catch (IOException failure) {
+            details = "File: " + file + "\nCould not read metadata: " + failure.getMessage();
+        }
+        var openBtn = new Button("Open externally");
+        openBtn.setOnAction(e -> open(file));
+        var box = new VBox(10,
+            new Label("Binary / non-text file (not editable inline)"),
+            new Label(details),
+            openBtn
+        );
+        box.setPadding(new Insets(12));
+        return box;
     }
 
     private void saveShortcuts() {
@@ -123,10 +431,12 @@ public class ConfigurationView extends BorderPane {
         }
     }
 
-    private void open(Path directory) {
+    private void open(Path target) {
         try {
-            Files.createDirectories(directory);
-            Desktop.getDesktop().open(directory.toFile());
+            if (target.equals(ApplicationPaths.CONFIGURATION) || target.equals(ApplicationPaths.INFORMATION)) {
+                Files.createDirectories(target);
+            }
+            Desktop.getDesktop().open(target.toFile());
             status.setText("");
         } catch (IOException | IllegalArgumentException | UnsupportedOperationException failure) {
             status.setText(failure.toString());
