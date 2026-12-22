@@ -154,7 +154,7 @@ public class ConfigurationView extends BorderPane {
         var dialog = new TextInputDialog("custom.properties");
         dialog.setTitle("New configuration file");
         dialog.setHeaderText("Create a file under " + ApplicationPaths.CONFIGURATION);
-        dialog.setContentText("File name (e.g. recommendations.properties or settings.json):");
+        dialog.setContentText("File name (e.g. escoria.properties, dashboard.properties, or notes.txt):");
         dialog.showAndWait().ifPresent(rawName -> {
             String name = rawName.strip();
             if (name.isEmpty()) return;

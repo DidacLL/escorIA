@@ -19,7 +19,7 @@ import java.util.Properties;
  */
 public final class ModelConfig {
 
-    static final Path FILE = ApplicationPaths.CONFIGURATION.resolve("models.properties");
+    static final Path FILE = ApplicationPaths.CONFIGURATION.resolve("escoria.properties");
 
     private static final String TEMPLATE = """
         # escorIA local computational resources configuration

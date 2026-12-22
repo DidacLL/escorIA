@@ -57,7 +57,7 @@ class ConfigFileStoreTest {
 
     @Test
     void readsLeadingCommentsAndDescribesKnownFiles() throws Exception {
-        Path props = tempDir.resolve("recommendations.properties");
+        Path props = tempDir.resolve("custom.properties");
         Files.writeString(props, "# Recommended models by VRAM\n# Mon Dec 22 02:00:00 CET 2026\ncpu=tiny\n");
         assertEquals("Recommended models by VRAM", ConfigFileStore.readLeadingComments(props));
         assertTrue(ConfigFileStore.describe(tempDir.resolve("escoria.properties"), ConfigFileStore.Kind.PROPERTIES).contains("Core settings"));

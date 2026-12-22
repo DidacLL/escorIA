@@ -24,7 +24,7 @@ import java.util.function.Consumer;
 
 /**
  * Optical character recognition over an image or PDF file using Tesseract (Tess4J).
- * Reads {@code tesseract.tessdata} and {@code tesseract.language} from {@code models.properties}
+ * Reads {@code tesseract.tessdata} and {@code tesseract.language} from {@code escoria.properties}
  * when not overridden in the input.
  */
 @Describe(title = "OCR Recognize", value = "Recognizes printed text and word positions from an image or scanned PDF.")
