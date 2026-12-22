@@ -55,6 +55,7 @@ final class RoutineCodeArea extends CodeArea {
     private volatile KeyCombination titleShortcut;
     private volatile KeyCombination suggestionsShortcut = DEFAULT_SUGGESTIONS_SHORTCUT;
     private Runnable caretHintUpdater = () -> {};
+    private Runnable onSave = () -> {};
     private Supplier<String> headerValidation = () -> "";
     private Supplier<java.util.Set<String>> knownClassNames = java.util.Set::of;
     private final Popup popup = new Popup();
@@ -138,6 +139,12 @@ final class RoutineCodeArea extends CodeArea {
                 titlePopup.hide();
                 showSuggestions();
                 e.consume();
+            } else if (e.isControlDown() && e.getCode() == KeyCode.S) {
+                onSave.run();
+                e.consume();
+            } else if (e.getCode() == KeyCode.TAB && !e.isControlDown() && !e.isAltDown() && !e.isShiftDown() && !popup.isShowing()) {
+                replaceSelection("    ");
+                e.consume();
             } else if (e.getCode() == KeyCode.ENTER && !e.isControlDown() && !e.isAltDown()) {
                 int caret = getCaretPosition();
                 String before = getText().substring(0, caret);
@@ -166,6 +173,10 @@ final class RoutineCodeArea extends CodeArea {
 
     void setCaretHintUpdater(Runnable caretHintUpdater) {
         this.caretHintUpdater = caretHintUpdater == null ? () -> {} : caretHintUpdater;
+    }
+
+    void setOnSave(Runnable onSave) {
+        this.onSave = onSave == null ? () -> {} : onSave;
     }
 
     void setHeaderValidation(Supplier<String> headerValidation) {

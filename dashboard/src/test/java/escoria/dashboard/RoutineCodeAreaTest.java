@@ -203,4 +203,16 @@ class RoutineCodeAreaTest {
         assertEquals("PatataFrita", RoutineEditor.classNameFromTitle("  patata-frita! "));
         assertEquals("", RoutineEditor.classNameFromTitle("   "));
     }
+
+    @Test
+    void translatesCommonCompilerErrorsIntoPlainHints() {
+        String hint = RoutineEditor.friendlyCompilerSummary(
+            "error: cannot find symbol\nerror: missing return statement\nerror: ';' expected"
+        );
+        assertTrue(hint.contains("Quick hint:"));
+        assertTrue(hint.contains("wasn't recognized"));
+        assertTrue(hint.contains("return"));
+        assertTrue(hint.contains("semicolon"));
+        assertEquals("", RoutineEditor.friendlyCompilerSummary(""));
+    }
 }
