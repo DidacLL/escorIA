@@ -1,5 +1,7 @@
 package escoria.toolkit;
 
+import java.awt.Point;
+import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -62,11 +64,28 @@ final class WindowsDesktop implements MouseButtons, ForegroundApplication {
         }
     }
 
+    /** UI Automation consumes physical desktop coordinates, including on scaled displays. */
+    Point physicalPointer() throws IOException {
+        try (var arena = Arena.ofConfined()) {
+            var point = arena.allocate(2L * Integer.BYTES, Integer.BYTES);
+            if ((int) User32.GET_PHYSICAL_CURSOR_POS.invokeExact(point) == 0) {
+                throw new IOException("Could not read the Windows physical pointer position.");
+            }
+            return new Point(point.getAtIndex(ValueLayout.JAVA_INT, 0), point.getAtIndex(ValueLayout.JAVA_INT, 1));
+        } catch (IOException | RuntimeException | Error failure) {
+            throw failure;
+        } catch (Throwable failure) {
+            throw new IOException("Could not read the Windows physical pointer position.", failure);
+        }
+    }
+
     private static final class User32 {
         private static final SymbolLookup LIBRARY = SymbolLookup.libraryLookup("user32.dll", Arena.global());
         private static final Linker LINKER = Linker.nativeLinker();
         private static final MethodHandle GET_ASYNC_KEY_STATE = bind("GetAsyncKeyState",
             FunctionDescriptor.of(ValueLayout.JAVA_SHORT, ValueLayout.JAVA_INT));
+        private static final MethodHandle GET_PHYSICAL_CURSOR_POS = bind("GetPhysicalCursorPos",
+            FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
         private static final MethodHandle GET_FOREGROUND_WINDOW = bind("GetForegroundWindow",
             FunctionDescriptor.of(ValueLayout.ADDRESS));
         private static final MethodHandle GET_WINDOW_THREAD_PROCESS_ID = bind("GetWindowThreadProcessId",

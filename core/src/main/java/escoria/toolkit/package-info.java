@@ -4,7 +4,8 @@
  * {@link escoria.toolkit.MouseButtons}, {@link escoria.toolkit.ForegroundApplication},
  * and {@link escoria.toolkit.DesktopApplications}), independent desktop text and forms
  * ({@link escoria.toolkit.DesktopText}, {@link escoria.toolkit.DesktopForms}),
- * microphone capture ({@link escoria.toolkit.AudioCapture}),
+ * selected text ({@link escoria.toolkit.DesktopSelection}),
+ * audio capture and playback ({@link escoria.toolkit.AudioCapture}, {@link escoria.toolkit.AudioPlayback}),
  * retained computational state persistence
  * ({@link escoria.toolkit.ComputationalStateStore}), text normalization/tokenization
  * ({@link escoria.toolkit.TextProcessing}), and exact numerical statistics

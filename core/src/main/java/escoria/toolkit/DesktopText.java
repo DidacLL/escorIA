@@ -15,9 +15,11 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Function;
 
 import escoria.protocol.ApplicationPaths;
 import javax.swing.BorderFactory;
@@ -93,12 +95,75 @@ public final class DesktopText {
         return show(text, Style.defaults(), duration, true);
     }
 
+    /**
+     * Watches for a stationary pointer over selected text until the caller interrupts this thread.
+     * Each dwell samples once. The function runs on the calling thread and can return null or blank
+     * to suppress the suggestion. Moving the pointer or pressing the primary button dismisses it.
+     * Use a background thread, and keep the function responsive to interruption.
+     */
+    public static void watchSelectionHover(Duration dwell, Duration display, Function<String, String> suggest)
+        throws IOException, InterruptedException {
+        Objects.requireNonNull(suggest);
+        if (dwell.isZero() || dwell.isNegative()) throw new IllegalArgumentException("Hover dwell must be positive.");
+        long dwellNanos = dwell.toNanos();
+        displayMillis(display);
+        if (EventQueue.isDispatchThread()) throw new IllegalStateException("Hover watching requires a background thread.");
+        if (GraphicsEnvironment.isHeadless()) throw new UnsupportedOperationException("No interactive desktop.");
+
+        var selection = DesktopSelection.system()
+            .orElseThrow(() -> new UnsupportedOperationException("Desktop text selection is unavailable on this system."));
+        var buttons = MouseButtons.system();
+        var style = Style.defaults();
+        Point previous = null;
+        long stableSince = 0;
+        boolean sampled = false;
+        Overlay overlay = null;
+        try {
+            while (true) {
+                var point = hoverPoint(buttons);
+                if (point == null || !point.equals(previous)) {
+                    if (overlay != null) {
+                        overlay.close();
+                        overlay = null;
+                    }
+                    previous = point;
+                    stableSince = System.nanoTime();
+                    sampled = false;
+                } else if (!sampled && System.nanoTime() - stableSince >= dwellNanos) {
+                    sampled = true;
+                    var text = selection.underPointer();
+                    if (text.isPresent() && point.equals(hoverPoint(buttons))) {
+                        var suggestion = suggest.apply(text.get());
+                        if (Thread.interrupted()) throw new InterruptedException();
+                        if (suggestion != null && !suggestion.isBlank() && point.equals(hoverPoint(buttons))) {
+                            overlay = show(suggestion, style, display, true);
+                        }
+                    }
+                }
+                Thread.sleep(40);
+            }
+        } finally {
+            if (overlay != null) overlay.close();
+        }
+    }
+
+    private static Point hoverPoint(Optional<MouseButtons> buttons) {
+        if (buttons.isPresent() && buttons.get().isDown(MouseButtons.Button.LEFT)) return null;
+        var pointer = MouseInfo.getPointerInfo();
+        return pointer == null ? null : pointer.getLocation();
+    }
+
+    private static int displayMillis(Duration duration) {
+        int millis = Math.toIntExact(duration.toMillis());
+        if (millis <= 0) throw new IllegalArgumentException("Display duration must be at least one millisecond.");
+        return millis;
+    }
+
     private static Overlay show(String text, Style style, Duration duration, boolean nearPointer)
         throws InterruptedException {
         Objects.requireNonNull(text);
         Objects.requireNonNull(style);
-        int millis = Math.toIntExact(duration.toMillis());
-        if (millis <= 0) throw new IllegalArgumentException("Display duration must be at least one millisecond.");
+        int millis = displayMillis(duration);
         if (GraphicsEnvironment.isHeadless()) throw new UnsupportedOperationException("No interactive desktop.");
         if (EventQueue.isDispatchThread()) return open(text, style, millis, nearPointer);
 
