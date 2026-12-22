@@ -193,14 +193,13 @@ CoreServer provides the common execution endpoint: a local consumer identifies t
 
 ## Dashboard
 
-The Dashboard provides five destinations:
+The Dashboard provides four destinations:
 
 | Destination | Responsibility |
 |---|---|
 | Home | Welcome and overview: Core status, recent session activity and shortcuts. |
 | Activity | Ordinary logs and Run information. |
-| Routines | Creating, editing, saving and compiling Routines. |
-| Configuration | Settings, keybindings and retained information. |
+| Configuration | Settings, retained information and Routine editing. |
 | Playground | Operation discovery, documentation, direct execution, outputs and Run comparison. |
 
 The Dashboard is an interface to the Core. It obtains application data and Run information through the Core, and can access ordinary local files directly.

@@ -46,15 +46,13 @@ Information and functionality contributed by Routines can also be presented here
 
 Activity is a log console extended with Run information. The owner can observe running work and inspect recorded execution information, including inputs, available outputs, execution times and exceptions.
 
-### Routines
-
-The owner can create, open, modify and save Routine code. A simple form supplies the title (and optional class override), input/output types or family, and a Java editor accepts the instructions of `execute`, without restrictions on the code. The editor provides access to available Operations, family contracts and Developer Toolkit documentation.
-
-The Core saves the code, generates the class and compiles it on request. Successfully compiled classes become available at the next Core start. The source remains editable if compilation fails; the Dashboard displays compiler diagnostics.
-
 ### Configuration
 
-The owner can consult and modify application configuration (`escoria.properties`, `dashboard.properties`, `companion.properties`), Operation parameters, defaults, prompts and retained information directly through the Dashboard. Configuration belongs to the functionality that uses it, including implementation preferences where that functionality provides them.
+The owner can consult and modify application configuration, Operation parameters, defaults, prompts and retained information. Configuration belongs to the functionality that uses it, including implementation preferences where that functionality provides them.
+
+The owner can create, open, modify and save Routine code. A simple form supplies the class information and a text editor accepts the raw Java body of `execute`, without restrictions on the code. The editor provides access to available Operations, family contracts and Developer Toolkit documentation.
+
+The Core saves the code, generates the class and compiles it on request. Successfully compiled classes become available at the next Core start. The source remains editable if compilation fails; the Dashboard displays compiler diagnostics.
 
 ### Playground
 
