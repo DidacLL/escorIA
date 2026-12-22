@@ -96,6 +96,12 @@ public class CoreClient {
         );
     }
 
+    /** Reads Core's installed and currently available system resources on demand. */
+    public SystemResources getSystemResources() throws IOException {
+        var response = request(new Request("getSystemResources", null));
+        return mapper.treeToValue(response.result(), SystemResources.class);
+    }
+
     /** Returns lightweight summaries for all Runs retained in memory for the current session. */
     public List<RunSummary> getSessionRunSummaries() throws IOException {
         var response = request(new Request("getSessionRunSummaries", null));

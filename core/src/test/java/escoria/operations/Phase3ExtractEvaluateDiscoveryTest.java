@@ -676,6 +676,23 @@ class Phase3ExtractEvaluateDiscoveryTest {
     }
 
     @Test
+    void readsSystemResourcesThroughTheCoreProtocol() throws IOException {
+        var client = new CoreClient();
+        try {
+            client.connect();
+            var resources = client.getSystemResources();
+            assertEquals(core.getSystemResources().installed(), resources.installed());
+            assertTrue(resources.installed().logicalProcessors() > 0);
+            assertEquals(ApplicationPaths.ROOT.toAbsolutePath().normalize().toString(),
+                resources.available().disk().path());
+            assertNotNull(resources.available().disk().usableBytes());
+            assertNotNull(resources.gpus());
+        } finally {
+            client.disconnect();
+        }
+    }
+
+    @Test
     void deletingRoutineRemovesItsSourceAndCompiledNestButPreservesRuns() throws Exception {
         String className = "escoria.custom.DeleteTestRoutine_" + UUID.randomUUID().toString().replace("-", "");
         String neighbor = className + "$Separate";

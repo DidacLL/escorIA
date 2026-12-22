@@ -69,6 +69,8 @@ public class CoreEndpoints {
 
                 case "getFamilies" -> getFamilies();
 
+                case "getSystemResources" -> core.getSystemResources();
+
                 case "getRoutines" -> core.getDatabase().getRoutines();
 
                 case "saveRoutine" -> {
