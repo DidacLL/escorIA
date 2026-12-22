@@ -16,6 +16,7 @@ import javafx.collections.FXCollections;
 import javafx.collections.transformation.FilteredList;
 import javafx.util.Duration;
 import javafx.geometry.Insets;
+import javafx.geometry.Orientation;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -179,8 +180,7 @@ public class PlaygroundView extends BorderPane {
             }
         });
 
-        result.setPrefHeight(260);
-        result.setMinHeight(140);
+        result.setMinHeight(0);
 
         refreshResult.setMinWidth(Region.USE_PREF_SIZE);
         refreshResult.setDisable(true);
@@ -208,9 +208,7 @@ public class PlaygroundView extends BorderPane {
             new Label("Output type"), outputType,
             new Label("Families"), families,
             operationDocumentation,
-            new Label("Input"), input,
-            new FlowPane(8, 6, run, clearInput, refreshResult, compareResult),
-            new Label("Execution"), result
+            new Label("Input"), input
         );
 
         details.setPadding(new Insets(8));
@@ -220,7 +218,23 @@ public class PlaygroundView extends BorderPane {
         scroll.setMinWidth(0);
         scroll.setMinHeight(0);
 
-        var split = new SplitPane(discovery, scroll);
+        var inputActions = new FlowPane(8, 6, run, clearInput);
+        inputActions.setPadding(new Insets(6, 8, 6, 8));
+        var form = new BorderPane(scroll);
+        form.setMinHeight(0);
+        form.setBottom(inputActions);
+
+        var resultActions = new FlowPane(8, 6, refreshResult, compareResult);
+        resultActions.setPadding(new Insets(6, 8, 6, 8));
+        var results = new BorderPane(result);
+        results.setMinHeight(0);
+        results.setTop(resultActions);
+
+        var execution = new SplitPane(form, results);
+        execution.setOrientation(Orientation.VERTICAL);
+        execution.setDividerPositions(0.52);
+        execution.setMinWidth(0);
+        var split = new SplitPane(discovery, execution);
         split.setDividerPositions(0.35);
 
         setPadding(new Insets(8));
@@ -430,6 +444,7 @@ public class PlaygroundView extends BorderPane {
         task.setOnSucceeded(event -> {
             runId = task.getValue();
             finished = false;
+            result.showMessage("Run submitted");
 
             refreshResult.setDisable(false);
             compareResult.setDisable(false);

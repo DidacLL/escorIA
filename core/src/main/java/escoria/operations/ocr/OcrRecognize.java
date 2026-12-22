@@ -30,7 +30,12 @@ import java.util.function.Consumer;
 @Describe(title = "OCR Recognize", value = "Recognizes printed text and word positions from an image or scanned PDF.")
 public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Result> {
 
-    public record Input(String filePath, String language, Integer page) {
+    public record Input(
+        String filePath,
+        String language,
+        @Describe("PDF page number, starting at 1. Leave blank for all pages or for an image.")
+        Integer page
+    ) {
         public Input(String filePath, String language) { this(filePath, language, null); }
     }
 

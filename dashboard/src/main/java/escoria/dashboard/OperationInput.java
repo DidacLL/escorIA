@@ -137,7 +137,7 @@ public class OperationInput extends VBox {
             default -> {
                 if (isSupported()) {
                     text = new TextField();
-                    text.setPromptText(type.name());
+                    text.setPromptText(isBoxedNumber() ? "Leave blank for no value" : type.name());
                     getChildren().add(text);
                 } else {
                     getChildren().add(new Label(
@@ -341,6 +341,10 @@ public class OperationInput extends VBox {
     }
 
     private Object parseTextValue(String value) {
+        if (value.isBlank() && isBoxedNumber()) {
+            return null;
+        }
+
         return switch (type.name()) {
             case "java.lang.String" -> value;
 
@@ -398,6 +402,14 @@ public class OperationInput extends VBox {
             default -> throw new IllegalArgumentException(
                 "Unsupported input type: " + type.name()
             );
+        };
+    }
+
+    private boolean isBoxedNumber() {
+        return switch (type.name()) {
+            case "java.lang.Byte", "java.lang.Short", "java.lang.Integer",
+                 "java.lang.Long", "java.lang.Float", "java.lang.Double" -> true;
+            default -> false;
         };
     }
 }

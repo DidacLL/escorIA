@@ -5,6 +5,7 @@ import escoria.protocol.RunDTO;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -50,6 +51,9 @@ public class RunDetails extends ScrollPane {
 
     private final TextArea exception = new TextArea();
     private final TitledPane exceptionSection;
+    private final TitledPane outputSection;
+    private final TitledPane intermediateSection;
+    private UUID displayedRun;
 
     private final VBox content;
 
@@ -99,15 +103,22 @@ public class RunDetails extends ScrollPane {
         exception.setWrapText(true);
         exception.setPrefRowCount(4);
 
-        exceptionSection = section("Exception", exception, false);
+        exceptionSection = section("Failure details", exception, false);
+        exceptionSection.managedProperty().bind(exceptionSection.visibleProperty());
+        outputSection = section("Output", output, true);
+        outputSection.managedProperty().bind(outputSection.visibleProperty());
+        intermediateSection = section("Intermediate outputs", intermediate, true);
+        intermediateSection.managedProperty().bind(intermediateSection.visibleProperty());
+        message.setWrapText(true);
+        message.setStyle("-fx-font-weight: bold;");
 
         content = new VBox(
             8,
-            metadata,
-            section("Input", input, true),
-            section("Intermediate outputs", intermediate, true),
-            section("Output", output, true),
             exceptionSection,
+            outputSection,
+            intermediateSection,
+            section("Run details", metadata, false),
+            section("Input", input, false),
             section("Checkpoint", checkpoint, false)
         );
 
@@ -136,9 +147,14 @@ public class RunDetails extends ScrollPane {
             return;
         }
 
-        message.setText("");
-        message.setVisible(false);
-        message.setManaged(false);
+        boolean failed = run.exception() != null;
+        if (failed) {
+            message.setText("Run failed");
+        } else if (run.finishedAt() != null) {
+            message.setText(run.output() == null ? "Completed without an output" : "Run completed");
+        } else {
+            message.setText(run.startedAt() == null ? "Run submitted" : "Run unfinished");
+        }
 
         content.setVisible(true);
         content.setManaged(true);
@@ -174,18 +190,23 @@ public class RunDetails extends ScrollPane {
 
         input.show(run.input());
         output.show(run.output());
+        outputSection.setVisible(run.output() != null);
         checkpoint.show(run.checkpoint());
 
         showIntermediate(run.intermediateOutputs());
+        intermediateSection.setVisible(!run.intermediateOutputs().isEmpty());
 
         var failure = run.exception() == null
             ? ""
             : run.exception();
 
-        if (!failure.equals(exception.getText())) {
+        if (!run.id().equals(displayedRun) || !failure.equals(exception.getText())) {
             exception.setText(failure);
+            exceptionSection.setExpanded(failed);
+            setVvalue(0);
         }
-        exceptionSection.setExpanded(run.exception() != null);
+        exceptionSection.setVisible(failed);
+        displayedRun = run.id();
     }
 
     private void showIntermediate(List<JsonNode> values) {
@@ -239,6 +260,7 @@ public class RunDetails extends ScrollPane {
     }
 
     public void showMessage(String text) {
+        displayedRun = null;
         content.setVisible(false);
         content.setManaged(false);
 
