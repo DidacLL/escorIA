@@ -3,20 +3,14 @@ package escoria.core;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.lang.classfile.Attributes;
-import java.lang.classfile.ClassFile;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 
-import javax.lang.model.SourceVersion;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.VariableElement;
@@ -51,11 +45,12 @@ public class RoutineCompiler {
 
     private final Core core;
     private final Path classes;
-    private final Set<String> retainedNests = new HashSet<>();
+    private final RoutineClassFiles classFiles;
 
     public RoutineCompiler(Core core, Path classes) {
         this.core = core;
         this.classes = classes;
+        this.classFiles = new RoutineClassFiles(classes);
     }
 
     /** Generates the complete Java source for {@code source} (using family types when a family is set). */
@@ -760,10 +755,7 @@ public class RoutineCompiler {
         }
 
         Files.createDirectories(classes);
-        String className = source.className();
-        if (core.getOperations().containsKey(className) && !retainedNests.contains(className)) {
-            retainCurrentNest(className, readCompiledNest(className).members());
-        }
+        classFiles.retainLoadedNest(activeClass(source.className()));
 
         try (var manager = compiler.getStandardFileManager(
             diagnostics, null, StandardCharsets.UTF_8
@@ -791,61 +783,11 @@ public class RoutineCompiler {
      * Core keeps its startup discovery snapshot until restart.
      */
     synchronized void deleteCompiledRoutine(String className) throws IOException {
-        // An invalid class name can be saved as a draft, but has no corresponding class file.
-        if (!SourceVersion.isName(className)) return;
-
-        var nest = readCompiledNest(className);
-        retainCurrentNest(className, nest.members());
-        for (Path file : nest.members()) {
-            Files.deleteIfExists(file);
-        }
-        if (nest.hasHost()) Files.deleteIfExists(nest.host());
+        classFiles.delete(className, activeClass(className));
     }
 
-    private record CompiledNest(Path host, boolean hasHost, List<Path> members) {}
-
-    private CompiledNest readCompiledNest(String className) throws IOException {
-        String internalName = className.replace('.', '/');
-        Path classFile = classes.resolve(internalName + ".class");
-        String fileName = classFile.getFileName().toString();
-        String nestedPrefix = fileName.substring(0, fileName.length() - ".class".length()) + "$";
-        var members = new ArrayList<Path>();
-        var classFiles = ClassFile.of();
-        boolean hasHost = false;
-
-        try (var files = Files.newDirectoryStream(classFile.getParent())) {
-            for (Path file : files) {
-                String name = file.getFileName().toString();
-                if (name.equals(fileName)) {
-                    hasHost = classFiles.parse(file).thisClass().asInternalName().equals(internalName);
-                } else if (name.startsWith(nestedPrefix) && name.endsWith(".class")
-                    && classFiles.parse(file).findAttribute(Attributes.nestHost())
-                        .map(host -> host.nestHost().asInternalName().equals(internalName))
-                        .orElse(false)) {
-                    members.add(file);
-                }
-            }
-        } catch (NoSuchFileException absent) {
-            return new CompiledNest(classFile, false, List.of());
-        }
-        return new CompiledNest(classFile, hasHost, members);
-    }
-
-    private void retainCurrentNest(String className, List<Path> members) throws IOException {
-        var loaded = core.getOperations().get(className);
-        if (loaded == null || retainedNests.contains(className)) return;
-
-        // The outer class was loaded at startup. Resolve its helpers before touching their files.
-        String packagePrefix = className.substring(0, className.lastIndexOf('.') + 1);
-        for (Path file : members) {
-            String name = file.getFileName().toString();
-            String binaryName = packagePrefix + name.substring(0, name.length() - ".class".length());
-            try {
-                Class.forName(binaryName, false, loaded.type().getClassLoader());
-            } catch (ClassNotFoundException | LinkageError failure) {
-                throw new IOException("Cannot keep " + binaryName + " available until Core restarts.", failure);
-            }
-        }
-        retainedNests.add(className);
+    private Class<?> activeClass(String className) {
+        var operation = core.getOperations().get(className);
+        return operation == null ? null : operation.type();
     }
 }

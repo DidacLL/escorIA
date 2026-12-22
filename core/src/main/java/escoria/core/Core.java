@@ -11,16 +11,11 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import java.util.logging.FileHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -61,15 +56,9 @@ public class Core {
         Class<?> outputType
     ) {}
 
-    private record PendingNotification(
-        Notification notification,
-        CompletableFuture<String> reply
-    ) {}
-
     private Map<String, OperationInfo> operations = Map.of();
     private Map<String, FamilyInfo> families = Map.of();
-    private final Map<UUID, PendingNotification> notifications = new HashMap<>();
-    private boolean notificationsOpen; // Guarded by notifications.
+    private final OwnerNotifications ownerNotifications = new OwnerNotifications();
 
     private URLClassLoader routineClassLoader;
     private FileHandler logHandler;
@@ -123,9 +112,7 @@ public class Core {
 
             discoverOperations();
 
-            synchronized (notifications) {
-                notificationsOpen = true;
-            }
+            ownerNotifications.open();
             resumeInterruptedRuns();
 
             server.start();
@@ -137,13 +124,7 @@ public class Core {
 
     /** Stops frontend requests, awaits active computation and drains pending database writes. */
     public void stop() {
-        synchronized (notifications) {
-            notificationsOpen = false;
-            notifications.values().forEach(pending -> {
-                if (pending.reply() != null) pending.reply().cancel(true);
-            });
-            notifications.clear();
-        }
+        ownerNotifications.close();
         if (server != null) {
             server.stop();
         }
@@ -395,7 +376,7 @@ public class Core {
      * immediately. Automatically attributes the enclosing Run UUID when called inside a Run.
      */
     public void notifyOwner(String message) {
-        enqueueNotification(message, null);
+        ownerNotifications.post(currentRunId(), message);
     }
 
     /**
@@ -404,52 +385,19 @@ public class Core {
      * Shutdown cancels pending questions and prevents new ones from waiting.
      */
     public String askOwner(String message) {
-        var reply = new CompletableFuture<String>();
-        UUID id = enqueueNotification(message, reply);
-        try {
-            return reply.get();
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException(interrupted);
-        } catch (ExecutionException failure) {
-            throw new RuntimeException(failure.getCause());
-        } finally {
-            synchronized (notifications) {
-                notifications.remove(id);
-            }
-        }
-    }
-
-    private UUID enqueueNotification(String message, CompletableFuture<String> reply) {
-        var id = UUID.randomUUID();
-        var runId = executor == null ? null : executor.currentRunId();
-        synchronized (notifications) {
-            if (!notificationsOpen) {
-                if (reply != null) throw new CancellationException("Core is not accepting owner questions.");
-                return null;
-            }
-            notifications.put(id, new PendingNotification(
-                new Notification(id, runId, message, reply != null, Instant.now()), reply));
-        }
-        return id;
+        return ownerNotifications.ask(currentRunId(), message);
     }
 
     List<Notification> getNotifications() {
-        synchronized (notifications) {
-            return notifications.values().stream()
-                .map(PendingNotification::notification)
-                .sorted(Comparator.comparing(Notification::createdAt))
-                .toList();
-        }
+        return ownerNotifications.list();
     }
 
     void respondNotification(UUID id, String answer) {
-        synchronized (notifications) {
-            var pending = notifications.remove(id);
-            if (pending != null && pending.reply() != null) {
-                pending.reply().complete(answer);
-            }
-        }
+        ownerNotifications.respond(id, answer);
+    }
+
+    private UUID currentRunId() {
+        return executor == null ? null : executor.currentRunId();
     }
 
     RunExecutor getRunExecutor() {

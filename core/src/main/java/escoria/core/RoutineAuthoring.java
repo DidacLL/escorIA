@@ -10,6 +10,7 @@ import escoria.protocol.RoutineSource;
 final class RoutineAuthoring {
 
     private final Database database;
+    // Share the compiler monitor with direct callers of the existing compile API.
     private final RoutineCompiler compiler;
 
     RoutineAuthoring(Database database, RoutineCompiler compiler) {

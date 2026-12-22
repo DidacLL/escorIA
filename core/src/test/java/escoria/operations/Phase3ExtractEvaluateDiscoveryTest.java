@@ -757,6 +757,8 @@ class Phase3ExtractEvaluateDiscoveryTest {
         String stringType = String.class.getName();
         var source = new RoutineSource(className, "Delete test", "", null, stringType, stringType,
             false, List.of(), List.of(), """
+                class OldBase {}
+                class OldHelper extends OldBase {}
                 class Helper {
                     String format() { return "[" + input + "]"; }
                 }
@@ -776,7 +778,9 @@ class Phase3ExtractEvaluateDiscoveryTest {
         Path classFile = ApplicationPaths.CLASSES.resolve(className.replace('.', '/') + ".class");
         Path helperFile = classFile.resolveSibling(classFile.getFileName().toString().replace(".class", "$1Helper.class"));
         Path separateFile = ApplicationPaths.CLASSES.resolve(neighbor.replace('.', '/') + ".class");
-        trackedArtifacts.addAll(List.of(classFile, helperFile, separateFile));
+        Path oldBaseFile = classFile.resolveSibling(classFile.getFileName().toString().replace(".class", "$1OldBase.class"));
+        Path oldHelperFile = classFile.resolveSibling(classFile.getFileName().toString().replace(".class", "$1OldHelper.class"));
+        trackedArtifacts.addAll(List.of(classFile, helperFile, oldBaseFile, oldHelperFile, separateFile));
 
         var client = new CoreClient();
         try {
@@ -813,6 +817,9 @@ class Phase3ExtractEvaluateDiscoveryTest {
         core.stop();
         core = new Core();
         core.start();
+        // A leftover class from the superseded revision no longer has all of its dependencies.
+        assertTrue(Files.isRegularFile(oldHelperFile));
+        Files.delete(oldBaseFile);
         UUID runId;
         try {
             client.connect();
@@ -824,6 +831,7 @@ class Phase3ExtractEvaluateDiscoveryTest {
             assertTrue(client.getRoutines().stream().noneMatch(routine -> routine.className().equals(className)));
             assertFalse(Files.exists(classFile));
             assertFalse(Files.exists(helperFile));
+            assertFalse(Files.exists(oldHelperFile));
             assertTrue(Files.isRegularFile(separateFile));
 
             // A previously loaded Routine can still use its nested code in the current Core.
