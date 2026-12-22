@@ -111,6 +111,8 @@ public class RoutineEditor extends BorderPane {
     private RoutineSource baseline = EMPTY;
     private RoutineSource activeSource;
     private boolean changingSelection;
+    private boolean customClassName;
+    private boolean updatingClassName;
     private boolean requestInFlight;
     private boolean loaded;
 
@@ -190,11 +192,11 @@ public class RoutineEditor extends BorderPane {
         VBox.setVgrow(routines, Priority.ALWAYS);
 
         // --- Compact header card ---
-        className.setPromptText("my.routines.MyRoutine");
-        title.setPromptText("Friendly name");
+        title.setPromptText("e.g. Summarize notes");
+        className.setPromptText("Auto-generated from Title");
         description.setPromptText("Brief description of what this Routine does");
-        inputType.setPromptText("java.lang.String");
-        outputType.setPromptText("java.lang.String");
+        inputType.setPromptText("e.g. String");
+        outputType.setPromptText("e.g. String");
 
         family.setCellFactory(view -> familyCell());
         family.setButtonCell(familyCell());
@@ -228,12 +230,11 @@ public class RoutineEditor extends BorderPane {
         m2.setPercentWidth(33);
         mainGrid.getColumnConstraints().addAll(m0, m1, m2);
 
-        mainGrid.add(field("Class name *", "Unique name for this Routine, e.g. my.routines.SummarizeNotes.", className), 0, 0);
-        mainGrid.add(field("Title", "A friendly name you can search for (also works with @name in the editor).", title), 1, 0, 2, 1);
+        mainGrid.add(field("Title *", "Name for this Routine, e.g. Summarize notes. Used for display, @name insertion, and auto-generating the Java class name.", title), 0, 0, 3, 1);
 
         mainGrid.add(field("Family", "Optional group of interchangeable Operations. Picking one automatically fills Input and Output for you.", new HBox(4, family, clearFamily)), 0, 1);
-        mainGrid.add(field("Input type *", "What this Routine receives when it runs, e.g. java.lang.String.", inputType), 1, 1);
-        mainGrid.add(field("Output type *", "What this Routine returns when it finishes, e.g. java.lang.String.", outputType), 2, 1);
+        mainGrid.add(field("Input type *", "What this Routine receives when it runs, e.g. String.", inputType), 1, 1);
+        mainGrid.add(field("Output type *", "What this Routine returns when it finishes, e.g. String.", outputType), 2, 1);
 
         // --- Collapsed Advanced / Optional section ---
         imports.setPrefRowCount(2);
@@ -262,10 +263,11 @@ public class RoutineEditor extends BorderPane {
         );
         resumableRow.setAlignment(Pos.CENTER_LEFT);
 
-        advGrid.add(field("Description", "Short note explaining what this Routine does.", description), 0, 0);
-        advGrid.add(resumableRow, 1, 0);
-        advGrid.add(field("Imports", "Extra Java classes this Routine needs. Added automatically when you insert an Operation.", imports), 0, 1);
-        advGrid.add(field("Shared Operations", "Only needed for heavy Operations (like loaded AI models) you want to keep ready in memory instead of loading each time.\nFormat: <Type> <name>", sharedOperations), 1, 1);
+        advGrid.add(field("Class name", "Automatically generated from Title. Only edit if you need a specific Java identifier.", className), 0, 0);
+        advGrid.add(field("Description", "Short note explaining what this Routine does.", description), 1, 0);
+        advGrid.add(resumableRow, 0, 1, 2, 1);
+        advGrid.add(field("Imports", "Extra Java classes this Routine needs. Added automatically when you insert an Operation.", imports), 0, 2);
+        advGrid.add(field("Shared Operations", "Only needed for heavy Operations (like loaded AI models) you want to keep ready in memory instead of loading each time.\nFormat: <Type> <name>", sharedOperations), 1, 2);
 
         var advancedPane = new TitledPane("Advanced (optional)", advGrid);
         advancedPane.getStyleClass().add("routine-advanced-pane");
@@ -384,8 +386,24 @@ public class RoutineEditor extends BorderPane {
         setCenter(split);
 
         // --- Listeners ---
-        className.textProperty().addListener((o, a, b) -> { updateDirty(); body.recheck(); });
-        title.textProperty().addListener((o, a, b) -> updateDirty());
+        className.textProperty().addListener((o, a, b) -> {
+            if (!updatingClassName && activeSource == null) {
+                customClassName = !b.isBlank();
+            }
+            updateDirty();
+            body.recheck();
+        });
+        title.textProperty().addListener((o, a, b) -> {
+            if (activeSource == null && !customClassName) {
+                updatingClassName = true;
+                try {
+                    className.setText(classNameFromTitle(b));
+                } finally {
+                    updatingClassName = false;
+                }
+            }
+            updateDirty();
+        });
         description.textProperty().addListener((o, a, b) -> updateDirty());
         family.valueProperty().addListener((o, a, b) -> updateDirty());
         inputType.textProperty().addListener((o, a, b) -> { updateDirty(); updateContract(); updateParameterHint(); body.recheck(); });
@@ -528,9 +546,24 @@ public class RoutineEditor extends BorderPane {
         body.recheck();
     }
 
+    static String classNameFromTitle(String title) {
+        if (title == null || title.isBlank()) return "";
+        var result = new StringBuilder();
+        for (String part : title.strip().split("[^A-Za-z0-9]+")) {
+            if (part.isEmpty()) continue;
+            result.append(Character.toUpperCase(part.charAt(0)));
+            if (part.length() > 1) result.append(part.substring(1));
+        }
+        if (result.isEmpty()) return "";
+        if (Character.isDigit(result.charAt(0))) {
+            result.insert(0, "Routine");
+        }
+        return result.toString();
+    }
+
     private String headerValidationError() {
         if (className.getText().isBlank()) {
-            return "Enter a Class name.";
+            return "Enter a Title.";
         }
         if (family.getValue() == null
             && (inputType.getText().isBlank() || outputType.getText().isBlank())) {
@@ -1039,6 +1072,7 @@ public class RoutineEditor extends BorderPane {
 
     private void presentSource(RoutineSource source) {
         activeSource = source;
+        customClassName = source != null;
         restoreSelection();
         showSource(source == null ? EMPTY : source);
         baseline = readForm();
@@ -1111,9 +1145,9 @@ public class RoutineEditor extends BorderPane {
     private void save(Runnable afterSave) {
         var source = readForm();
         if (source.className().isBlank()) {
-            diagnostics.setText("Cannot save: enter a Class name first.");
+            diagnostics.setText("Cannot save: enter a Title first.");
             bottomTabs.getSelectionModel().select(diagnosticsTab);
-            className.requestFocus();
+            title.requestFocus();
             return;
         }
         request(client -> {
@@ -1132,7 +1166,7 @@ public class RoutineEditor extends BorderPane {
         if (!validation.isEmpty()) {
             diagnostics.setText("Cannot compile: " + validation);
             bottomTabs.getSelectionModel().select(diagnosticsTab);
-            if (source.className().isBlank()) className.requestFocus();
+            if (source.className().isBlank()) title.requestFocus();
             else if (source.inputType().isBlank()) inputType.requestFocus();
             else if (source.outputType().isBlank()) outputType.requestFocus();
             return;

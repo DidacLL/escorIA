@@ -194,4 +194,13 @@ class RoutineCodeAreaTest {
         assertTrue(headerMsg.startsWith("Fill in:"),
             () -> "Expected incomplete header message, got: " + headerMsg);
     }
+
+    @Test
+    void derivesValidJavaClassNameFromTitle() {
+        assertEquals("SummarizeNotes", RoutineEditor.classNameFromTitle("summarize notes"));
+        assertEquals("MyOperation", RoutineEditor.classNameFromTitle("myOperation"));
+        assertEquals("Routine2Step", RoutineEditor.classNameFromTitle("2 step"));
+        assertEquals("PatataFrita", RoutineEditor.classNameFromTitle("  patata-frita! "));
+        assertEquals("", RoutineEditor.classNameFromTitle("   "));
+    }
 }
