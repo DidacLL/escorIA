@@ -60,7 +60,9 @@ class ConfigFileStoreTest {
         Path props = tempDir.resolve("recommendations.properties");
         Files.writeString(props, "# Recommended models by VRAM\n# Mon Dec 22 02:00:00 CET 2026\ncpu=tiny\n");
         assertEquals("Recommended models by VRAM", ConfigFileStore.readLeadingComments(props));
-        assertTrue(ConfigFileStore.describe(props, ConfigFileStore.Kind.PROPERTIES).contains("informative only"));
+        assertTrue(ConfigFileStore.describe(tempDir.resolve("escoria.properties"), ConfigFileStore.Kind.PROPERTIES).contains("Core settings"));
+        assertTrue(ConfigFileStore.describe(tempDir.resolve("dashboard.properties"), ConfigFileStore.Kind.PROPERTIES).contains("Dashboard settings"));
+        assertTrue(ConfigFileStore.describe(tempDir.resolve("companion.properties"), ConfigFileStore.Kind.PROPERTIES).contains("Companion settings"));
         assertTrue(ConfigFileStore.describe(tempDir.resolve("settings.json"), ConfigFileStore.Kind.JSON).contains("JSON"));
     }
 }

@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Properties;
 
 /**
- * Editable frontend shortcuts persisted in an ordinary properties file under
+ * Editable Dashboard shortcuts persisted in {@code dashboard.properties} under
  * {@link ApplicationPaths#CONFIGURATION}. Core remains completely independent of these bindings.
  */
 final class KeyBindings {
@@ -28,7 +28,7 @@ final class KeyBindings {
     static final String DEFAULT_INSERT_BY_TITLE = "Ctrl+Insert";
     static final String DEFAULT_SUGGESTIONS = "Ctrl+Space";
 
-    static final Path DEFAULT_FILE = ApplicationPaths.CONFIGURATION.resolve("keybindings.properties");
+    static final Path DEFAULT_FILE = ApplicationPaths.CONFIGURATION.resolve("dashboard.properties");
 
     private static final Map<String, String> DEFAULTS = new LinkedHashMap<>();
     static {
@@ -139,7 +139,7 @@ final class KeyBindings {
             props.setProperty(entry.getKey(), entry.getValue());
         }
         try (OutputStream out = Files.newOutputStream(file)) {
-            props.store(out, "escorIA frontend keybindings (Dashboard / Companion)");
+            props.store(out, "escorIA Dashboard settings");
         }
         for (var listener : listeners) {
             listener.run();

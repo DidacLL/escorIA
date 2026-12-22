@@ -219,7 +219,7 @@ public class ConfigurationView extends BorderPane {
         reset.setMinWidth(Region.USE_PREF_SIZE);
         reset.setOnAction(event -> resetShortcuts());
 
-        var hint = new Label("Stored in " + keyBindings.file() + " (shared by frontends; Core is independent).");
+        var hint = new Label("Stored in " + keyBindings.file() + " (Dashboard settings; Core is independent).");
         hint.setWrapText(true);
         hint.setStyle("-fx-text-fill: #57606a; -fx-font-size: 11.5px;");
 

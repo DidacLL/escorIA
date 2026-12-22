@@ -108,14 +108,14 @@ final class ConfigFileStore {
 
     static String describe(Path file, Kind kind) {
         String name = file.getFileName() == null ? "" : file.getFileName().toString().toLowerCase(Locale.ROOT);
-        if (name.equals("keybindings.properties")) {
-            return "Keyboard shortcuts shared by escorIA frontends (e.g. Ctrl+Insert, Ctrl+Space, Alt+K).";
+        if (name.equals("escoria.properties") || name.equals("models.properties")) {
+            return "Core settings (local models, binaries, and shared escorIA options).";
         }
-        if (name.contains("recommend")) {
-            return "Suggested features and models by hardware tier (informative only — never locks anything).";
+        if (name.equals("dashboard.properties")) {
+            return "Dashboard settings (keyboard shortcuts, Home buttons, and UI preferences).";
         }
-        if (name.contains("shortcut") || name.contains("home")) {
-            return "Quick-launch buttons and favorites shown on the Home screen.";
+        if (name.equals("companion.properties")) {
+            return "Companion settings (shortcuts, window behavior, and assigned Routines).";
         }
         return switch (kind) {
             case PROPERTIES -> "Key/value settings file. Edit entries below, or switch to Raw text to add # comment notes.";
