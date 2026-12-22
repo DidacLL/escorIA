@@ -65,14 +65,12 @@ public class RoutineEditor extends BorderPane {
     );
 
     private static final String BODY_PLACEHOLDER = """
-        // Example: call an Operation and return its output
-        // Type @ to pick an Operation by title, or Ctrl+Space for snippets.
+        // Write plain Java instructions for what this Routine should do.
         //
-        // var result = core.run(
-        //     SomeOperation.class,
-        //     new SomeOperation.Input("value")
-        // ).await();
-        // return result;""";
+        //   • Read what was passed in with `input`
+        //   • Type `@` to find and insert an Operation by its name
+        //   • Click "Template" or "Insert call" above to start faster
+        //   • Finish with `return` to send back the result""";
 
     private final List<RoutineSource> allRoutines = new ArrayList<>();
     private final javafx.collections.ObservableList<RoutineSource> routineItems = FXCollections.observableArrayList();
@@ -230,12 +228,12 @@ public class RoutineEditor extends BorderPane {
         m2.setPercentWidth(33);
         mainGrid.getColumnConstraints().addAll(m0, m1, m2);
 
-        mainGrid.add(field("Class name *", "Java class name for this Routine (required).", className), 0, 0);
-        mainGrid.add(field("Title", "Optional human-friendly name used for display and @title insertion.", title), 1, 0, 2, 1);
+        mainGrid.add(field("Class name *", "Unique name for this Routine, e.g. my.routines.SummarizeNotes.", className), 0, 0);
+        mainGrid.add(field("Title", "A friendly name you can search for (also works with @name in the editor).", title), 1, 0, 2, 1);
 
-        mainGrid.add(field("Family", "Optional Family interface. Selecting one locks Input and Output types to its contract.", new HBox(4, family, clearFamily)), 0, 1);
-        mainGrid.add(field("Input type *", "Concrete input class (required if no Family is selected).", inputType), 1, 1);
-        mainGrid.add(field("Output type *", "Concrete output class (required if no Family is selected).", outputType), 2, 1);
+        mainGrid.add(field("Family", "Optional group of interchangeable Operations. Picking one automatically fills Input and Output for you.", new HBox(4, family, clearFamily)), 0, 1);
+        mainGrid.add(field("Input type *", "What this Routine receives when it runs, e.g. java.lang.String.", inputType), 1, 1);
+        mainGrid.add(field("Output type *", "What this Routine returns when it finishes, e.g. java.lang.String.", outputType), 2, 1);
 
         // --- Collapsed Advanced / Optional section ---
         imports.setPrefRowCount(2);
@@ -260,14 +258,14 @@ public class RoutineEditor extends BorderPane {
         var resumableRow = new HBox(6,
             resumable,
             new Label("Resumable"),
-            helpBadge("Allows this Routine to continue across Core restarts using top-level checkpoint(...) statements.")
+            helpBadge("Let this Routine pick up where it left off after a restart using checkpoint(value).")
         );
         resumableRow.setAlignment(Pos.CENTER_LEFT);
 
-        advGrid.add(field("Description", "Optional explanation shown in documentation and discovery views.", description), 0, 0);
+        advGrid.add(field("Description", "Short note explaining what this Routine does.", description), 0, 0);
         advGrid.add(resumableRow, 1, 0);
-        advGrid.add(field("Imports", "Optional Java imports. Usually added automatically when you insert an Operation.", imports), 0, 1);
-        advGrid.add(field("Shared Operations", "Advanced: '<Type> <fieldName>' per line. Keeps heavy Operations (like loaded models) warm across calls and generates AutoCloseable cleanup.", sharedOperations), 1, 1);
+        advGrid.add(field("Imports", "Extra Java classes this Routine needs. Added automatically when you insert an Operation.", imports), 0, 1);
+        advGrid.add(field("Shared Operations", "Only needed for heavy Operations (like loaded AI models) you want to keep ready in memory instead of loading each time.\nFormat: <Type> <name>", sharedOperations), 1, 1);
 
         var advancedPane = new TitledPane("Advanced (optional)", advGrid);
         advancedPane.getStyleClass().add("routine-advanced-pane");
@@ -294,9 +292,17 @@ public class RoutineEditor extends BorderPane {
         docsLink.setTooltip(new Tooltip("Open Javadoc for the selected Operation (or all documentation)."));
         docsLink.setOnAction(event -> openDocumentation());
 
-        var bodyHeading = new Label("Java body");
+        var bodyHeading = new Label("Instructions");
         bodyHeading.getStyleClass().add("routine-heading");
-        var bodyHelp = helpBadge("Line numbers in the editor are body-relative. Type @title to insert an Operation, or Ctrl+Space for snippets.");
+        var bodyHelp = helpBadge(
+            "Write plain Java instructions for what this Routine should do.\n\n"
+            + "• Use `input` to read what was passed in\n"
+            + "• Use `core.run(...)` to run another Operation\n"
+            + "• Use `return` to send back the result\n\n"
+            + "Shortcuts:\n"
+            + "• Type `@` (or Ctrl+Insert) to find an Operation by name\n"
+            + "• Press Ctrl+Space for code suggestions"
+        );
 
         var toolbar = new HBox(8,
             bodyHeading,
@@ -1141,7 +1147,7 @@ public class RoutineEditor extends BorderPane {
             var matcher = Pattern.compile("(?m)^Body line (\\d+), column (\\d+):").matcher(messages);
             boolean hasBodyLine = matcher.find();
             String note = !result.successful() && !messages.isEmpty() && !hasBodyLine
-                ? "\n\n(Line numbers below refer to the generated class, not the body editor.)"
+                ? "\n\nCheck the Class name, Input/Output types, and Imports (under Advanced) for the issue shown below."
                 : "";
             diagnostics.setText(status + note + (messages.isEmpty() ? "" : "\n\n" + messages));
             bottomTabs.getSelectionModel().select(diagnosticsTab);

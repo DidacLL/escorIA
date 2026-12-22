@@ -229,14 +229,13 @@ final class RoutineCodeArea extends CodeArea {
                     if (revision != current) return;
                     problems = List.copyOf(found);
                     if (!found.isEmpty()) {
-                        lintStatus.setText("Lint: " + friendlyMessage(found.getFirst().message()));
+                        lintStatus.setText(friendlyMessage(found.getFirst().message()));
                         setStatusStyle("routine-status-error");
                     } else if (headerIssue != null && !headerIssue.isBlank()) {
-                        lintStatus.setText("Incomplete Routine: " + headerIssue);
+                        lintStatus.setText("Fill in: " + headerIssue);
                         setStatusStyle("routine-status-warn");
                     } else {
-                        lintStatus.setText("Body syntax OK · " + suggestionsShortcut.getDisplayText()
-                            + " suggestions · " + titleShortcut.getDisplayText() + " insert by title");
+                        lintStatus.setText("Ready");
                         setStatusStyle("routine-status-ok");
                     }
                     applyStyles();

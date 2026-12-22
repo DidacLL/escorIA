@@ -101,7 +101,7 @@ class RoutineCodeAreaTest {
             return null;
         });
         awaitLintSettled(status);
-        assertEquals("Body syntax OK · Ctrl+Space suggestions · Ctrl+Insert insert by title", onFxThread(status::getText));
+        assertEquals("Ready", onFxThread(status::getText));
 
         String badCheckpoint = """
             if (true) {
@@ -143,7 +143,7 @@ class RoutineCodeAreaTest {
         });
         awaitLintSettled(status);
         String msg = onFxThread(status::getText);
-        assertTrue(msg.startsWith("Lint:"), () -> "Expected lint error status, got: " + msg);
+        assertFalse(msg.isBlank() || msg.equals("Ready"), () -> "Expected syntax error status, got: " + msg);
     }
 
     @Test
@@ -191,7 +191,7 @@ class RoutineCodeAreaTest {
         });
         awaitLintSettled(status);
         String headerMsg = onFxThread(status::getText);
-        assertTrue(headerMsg.startsWith("Incomplete Routine:"),
+        assertTrue(headerMsg.startsWith("Fill in:"),
             () -> "Expected incomplete header message, got: " + headerMsg);
     }
 }
