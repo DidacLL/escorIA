@@ -14,11 +14,12 @@ The research asks how much useful assistance ordinary computers can provide by c
 |---|---|
 | Companion and its everyday interactions | [#123](https://github.com/DidacLL/escorIA/pull/123) |
 | Dashboard experience, Routine authoring and experimentation | [#124](https://github.com/DidacLL/escorIA/pull/124) |
-| Core adaptations for needs arising in Stage 2 | [#125](https://github.com/DidacLL/escorIA/pull/125) |
+| Core shutdown and Routine authoring | [#168](https://github.com/DidacLL/escorIA/pull/168) |
 | Operations, Routines and computational experiments | [#126](https://github.com/DidacLL/escorIA/pull/126) |
+| Resource-aware selection in existing families | [#166](https://github.com/DidacLL/escorIA/pull/166) |
 | Product concept and visual identity | [#128](https://github.com/DidacLL/escorIA/pull/128) |
 
-See the [delivery stages](STAGE-1.md) for the scope of each stage and the [open issues](https://github.com/DidacLL/escorIA/issues?q=is%3Aissue%20is%3Aopen) for specific work and findings.
+Merged into Stage 2 so far are [Routine deletion (#125)](https://github.com/DidacLL/escorIA/pull/125), [desktop access (#164)](https://github.com/DidacLL/escorIA/pull/164), [system resource observations (#165)](https://github.com/DidacLL/escorIA/pull/165), and [desktop interaction and audio (#167)](https://github.com/DidacLL/escorIA/pull/167). See the [Stage 2 work plan](https://github.com/DidacLL/escorIA/blob/stage2/.agents/stage2/PLAN.md) and [open findings](https://github.com/DidacLL/escorIA/issues?q=is%3Aissue%20is%3Aopen) for scope and progress.
 
 | Start here | What it covers |
 |---|---|
@@ -33,6 +34,12 @@ See the [delivery stages](STAGE-1.md) for the scope of each stage and the [open 
 The design selects Java 25 and JavaFX, with local TCP/JSON for live communication with the resident Core. Routines compose Operations through ordinary Java. Operations can use libraries, files and existing tools directly. The application is independent of the particular Operations implemented within it.
 
 [Possible uses](documentation/ideas/POSSIBLE-USES.md) are speculative examples, not product requirements.
+
+### Code entry points
+
+- [Core](core/src/main/java/escoria/core/Core.java) owns the resident application. [Run](core/src/main/java/escoria/core/Run.java) holds one execution and its values.
+- [CoreClient](local-protocol/src/main/java/escoria/protocol/CoreClient.java) is the local client used by the independent frontends. Start at [Dashboard](dashboard/src/main/java/escoria/dashboard/Dashboard.java) for the advanced interface.
+- [Families](core/src/main/java/escoria/families) describe interchangeable functionality. [Operations](core/src/main/java/escoria/operations) perform computations or actions, and [Routines](core/src/main/java/escoria/routines) compose them. The [Developer Toolkit](core/src/main/java/escoria/toolkit) provides shared Java helpers.
 
 ## Working on an Operation
 
