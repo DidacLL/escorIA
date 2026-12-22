@@ -309,6 +309,7 @@ class Phase3ExtractEvaluateDiscoveryTest {
                 new Extract.ExtractionTarget("pallets", "How many pallets are in sector B?", null));
         if (!OnnxQaExtract.isConfigured()) {
             assertEquals(LocateAndExtractRoutine.class, Extract.best());
+            assertEquals(LocateAndExtractRoutine.class, Extract.adaptive(core));
             assertThrows(IllegalStateException.class, () -> core.run(OnnxQaExtract.class, input).await());
         } else {
             assertEquals(OnnxQaExtract.class, Extract.best());
@@ -476,6 +477,7 @@ class Phase3ExtractEvaluateDiscoveryTest {
         var unstructuredNullPred = new EvidenceEvaluate.Claim("Inspection occurred in bay 4.", null, null);
         if (!OnnxNliJudge.isConfigured()) {
             assertEquals(ExtractAndEvaluateRoutine.class, EvidenceEvaluate.best());
+            assertEquals(ExtractAndEvaluateRoutine.class, EvidenceEvaluate.adaptive(core));
             assertThrows(IllegalStateException.class, () -> core.run(OnnxNliJudge.class,
                     new EvidenceEvaluate.Input(report, unstructuredNullPred)).await());
             assertThrows(IllegalStateException.class, () -> core.run(StructuredThenNliRoutine.class,

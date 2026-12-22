@@ -1,10 +1,7 @@
 package escoria.operations.support;
 
-import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
-import ai.onnxruntime.OrtProvider;
 import escoria.core.Core;
-import escoria.protocol.SystemResources;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -43,11 +40,7 @@ public final class OnnxTextEncoder implements AutoCloseable {
 
     /** Indicates whether the owner supplied both the embedding model and tokenizer files. */
     public static boolean isConfigured() {
-        return isConfigured(ModelConfig.load());
-    }
-
-    private static boolean isConfigured(ModelConfig config) {
-        return config.hasFiles(SETTINGS + ".model", SETTINGS + ".tokenizer");
+        return ModelConfig.load().hasFiles(SETTINGS + ".model", SETTINGS + ".tokenizer");
     }
 
     /**
@@ -56,37 +49,7 @@ public final class OnnxTextEncoder implements AutoCloseable {
      * model, provider and workload. Missing measurements leave that part of the choice open.
      */
     public static boolean isAdaptiveCandidate(Core core, int minimumCpuProcessors) {
-        var config = ModelConfig.load();
-        if (!isConfigured(config)) {
-            return false;
-        }
-        try {
-            var provider = OnnxSupport.configuredProvider(config);
-            long modelBytes = Files.size(config.requirePath(SETTINGS + ".model"));
-            return hasHeadroom(core.getSystemResources(), provider, modelBytes, minimumCpuProcessors)
-                && OrtEnvironment.getAvailableProviders().contains(provider);
-        } catch (IOException | IllegalArgumentException | LinkageError unavailable) {
-            return false;
-        }
-    }
-
-    static boolean hasHeadroom(SystemResources resources, OrtProvider provider,
-                               long modelBytes, int minimumCpuProcessors) {
-        var available = resources.available();
-        if (available.freeMemoryBytes() != null && available.freeMemoryBytes() < modelBytes) {
-            return false;
-        }
-        if (provider == OrtProvider.CPU) {
-            return resources.installed().logicalProcessors() >= minimumCpuProcessors
-                && (available.cpuLoad() == null || available.cpuLoad() < 1.0);
-        }
-        // A single NVIDIA reading can inform CUDA. A list of devices is not a mapping from
-        // driver IDs to the device chosen by ONNX Runtime, and DirectML uses a separate mapping.
-        if (provider == OrtProvider.CUDA && resources.gpus().size() == 1) {
-            var freeVram = resources.gpus().getFirst().freeMemoryBytes();
-            return freeVram == null || freeVram >= modelBytes;
-        }
-        return true;
+        return OnnxSupport.isAdaptiveCandidate(core, SETTINGS, minimumCpuProcessors);
     }
 
     public String modelId() { return modelId; }

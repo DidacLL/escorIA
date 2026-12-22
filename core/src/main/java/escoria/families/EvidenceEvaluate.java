@@ -1,5 +1,6 @@
 package escoria.families;
 
+import escoria.core.Core;
 import escoria.core.Describe;
 import escoria.core.Family;
 import escoria.core.Operation;
@@ -62,5 +63,11 @@ public interface EvidenceEvaluate extends Family<EvidenceEvaluate.Input, Evidenc
 
     static Class<? extends Operation<Input, Result>> adaptive() {
         return ExtractAndEvaluateRoutine.class;
+    }
+
+    /** Preserves structured evaluation and uses NLI for prose only when its resources are available. */
+    static Class<? extends Operation<Input, Result>> adaptive(Core core) {
+        return OnnxNliJudge.isAdaptiveCandidate(core) ? StructuredThenNliRoutine.class
+            : ExtractAndEvaluateRoutine.class;
     }
 }

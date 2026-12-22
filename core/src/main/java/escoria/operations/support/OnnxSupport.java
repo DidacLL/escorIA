@@ -11,9 +11,12 @@ import ai.onnxruntime.OrtProvider;
 import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.TensorInfo;
 
+import escoria.core.Core;
+import escoria.protocol.SystemResources;
 import java.io.IOException;
 import java.nio.IntBuffer;
 import java.nio.LongBuffer;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Locale;
@@ -87,6 +90,44 @@ public final class OnnxSupport {
             case "DIRECT_ML" -> OrtProvider.DIRECT_ML;
             default -> throw new IllegalArgumentException("Unknown ONNX provider: " + configured);
         };
+    }
+
+    /**
+     * Checks a configured model against the current observations before selecting its implementation.
+     * The model file size is a coarse pressure check. Missing measurements leave that check open.
+     */
+    public static boolean isAdaptiveCandidate(Core core, String prefix, int minimumCpuProcessors) {
+        var config = ModelConfig.load();
+        if (!config.hasFiles(prefix + ".model", prefix + ".tokenizer")) {
+            return false;
+        }
+        try {
+            var provider = configuredProvider(config);
+            long modelBytes = Files.size(config.requirePath(prefix + ".model"));
+            return OrtEnvironment.getAvailableProviders().contains(provider)
+                && hasHeadroom(core.getSystemResources(), provider, modelBytes, minimumCpuProcessors);
+        } catch (IOException | IllegalArgumentException | LinkageError unavailable) {
+            return false;
+        }
+    }
+
+    static boolean hasHeadroom(SystemResources resources, OrtProvider provider,
+                               long modelBytes, int minimumCpuProcessors) {
+        var available = resources.available();
+        if (available.freeMemoryBytes() != null && available.freeMemoryBytes() < modelBytes) {
+            return false;
+        }
+        if (provider == OrtProvider.CPU) {
+            return resources.installed().logicalProcessors() >= minimumCpuProcessors
+                && (available.cpuLoad() == null || available.cpuLoad() < 1.0);
+        }
+        // Driver IDs do not identify the default CUDA device when several GPUs are observed.
+        // DirectML uses a separate device mapping.
+        if (provider == OrtProvider.CUDA && resources.gpus().size() == 1) {
+            var freeVram = resources.gpus().getFirst().freeMemoryBytes();
+            return freeVram == null || freeVram >= modelBytes;
+        }
+        return true;
     }
 
     private static HuggingFaceTokenizer openTokenizer(Path tokenizerJson, int maxTokens, Path library)
