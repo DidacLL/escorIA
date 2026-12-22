@@ -1,7 +1,7 @@
 # Operation and Routine Triggers — Product Concept
 
 **Date:** 2026-12-22  
-**Status:** Cross-area product concept (tracked with Design `#128`; no Core `#125` petition required today)
+**Status:** Cross-area product concept (Stage 2 scoping; no lane petition posted yet)
 
 ---
 
@@ -26,7 +26,6 @@ The following are expressive examples of possible triggers we may eventually bui
 
 | Area | Responsibility / Effect |
 |---|---|
-| **Design (`#128`)** | Define the coherent owner experience across Dashboard and Companion so assigning a trigger feels like one concept rather than disconnected ad-hoc settings screens. |
 | **Dashboard** | Owns Home button bindings and the UI for editing trigger assignments (alongside editable configuration files under `ApplicationPaths.CONFIGURATION`). |
 | **Companion** | Owns its own trigger/action bindings independently of Dashboard. |
 | **Operations / Experiments** | Implements specific trigger mechanisms only when real use justifies them. |
