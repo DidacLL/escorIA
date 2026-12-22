@@ -108,6 +108,7 @@ public class RoutineEditor extends BorderPane {
     private final Tab contractTab;
 
     private final Label editState = new Label();
+    private final Button delete = new Button("Delete");
     private final KeyBindings keyBindings;
     private RoutineSource baseline = EMPTY;
     private RoutineSource activeSource;
@@ -344,11 +345,15 @@ public class RoutineEditor extends BorderPane {
         compile.setMinWidth(Region.USE_PREF_SIZE);
         compile.setOnAction(event -> compile());
 
+        delete.setMinWidth(Region.USE_PREF_SIZE);
+        delete.setDisable(true);
+        delete.setOnAction(event -> deleteRoutine());
+
         editState.setStyle("-fx-text-fill: #9a6700; -fx-font-size: 12px;");
         var spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        var footerBar = new HBox(10, save, compile, editState, spacer, syntaxStatus);
+        var footerBar = new HBox(10, save, compile, editState, spacer, syntaxStatus, delete);
         footerBar.getStyleClass().add("routine-footer-bar");
         footerBar.setAlignment(Pos.CENTER_LEFT);
 
@@ -1187,6 +1192,7 @@ public class RoutineEditor extends BorderPane {
 
     private void presentSource(RoutineSource source) {
         activeSource = source;
+        delete.setDisable(source == null);
         customClassName = source != null;
         restoreSelection();
         showSource(source == null ? EMPTY : source);
@@ -1316,6 +1322,42 @@ public class RoutineEditor extends BorderPane {
                     body.requestFocus();
                 }
             }
+        });
+    }
+
+    private void deleteRoutine() {
+        var source = activeSource;
+        if (source == null || requestInFlight) return;
+
+        String name = source.title().isBlank() ? source.className() : source.title();
+        var deleteChoice = new ButtonType("Delete");
+        var dialog = new Alert(Alert.AlertType.CONFIRMATION);
+        dialog.initOwner(getScene().getWindow());
+        dialog.setTitle("Delete Routine");
+        dialog.setHeaderText("Delete " + name + "?");
+        String changes = isDirty() ? " Unsaved changes to this Routine will also be lost." : "";
+        dialog.setContentText(
+            "The saved source and compiled files will be removed." + changes
+                + "\n\nRun history will remain. A loaded copy can still run until Core restarts. "
+                + "After restart, Routines that call it may fail."
+        );
+        dialog.getButtonTypes().setAll(deleteChoice, ButtonType.CANCEL);
+        if (dialog.showAndWait().orElse(ButtonType.CANCEL) != deleteChoice) return;
+
+        request(client -> {
+            client.deleteRoutine(source.className());
+            return source.className();
+        }, deletedName -> {
+            changingSelection = true;
+            try {
+                allRoutines.removeIf(item -> item.className().equals(deletedName));
+                routineItems.setAll(allRoutines);
+            } finally {
+                changingSelection = false;
+            }
+            presentSource(null);
+            diagnostics.setText("Deleted " + name + ". Restart Core if it is still listed in Playground.");
+            bottomTabs.getSelectionModel().select(diagnosticsTab);
         });
     }
 
