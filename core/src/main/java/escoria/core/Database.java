@@ -337,6 +337,14 @@ public class Database {
         });
     }
 
+    /** Removes editable source without affecting any recorded Runs. */
+    CompletableFuture<Void> deleteRoutine(String className) {
+        return submit(() -> jdbi.useHandle(handle -> handle
+            .createUpdate("DELETE FROM routines WHERE class_name = :name")
+            .bind("name", className)
+            .execute()));
+    }
+
     /** Returns the saved Routine source for {@code className}, or {@code null} if not found. */
     public RoutineSource getRoutine(String className) {
         return jdbi.withHandle(handle -> handle
