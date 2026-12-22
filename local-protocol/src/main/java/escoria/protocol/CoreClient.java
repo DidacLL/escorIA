@@ -131,6 +131,11 @@ public class CoreClient {
         request(new Request("saveRoutine", mapper.valueToTree(source)));
     }
 
+    /** Deletes a saved Routine. A compiled copy already loaded by Core stays available until restart. */
+    public void deleteRoutine(String className) throws IOException {
+        request(new Request("deleteRoutine", mapper.valueToTree(className)));
+    }
+
     /** Saves the Routine source and compiles it in the Core, returning compiler diagnostics. */
     public CompilationResult compileRoutine(RoutineSource source) throws IOException {
         var response = request(

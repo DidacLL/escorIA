@@ -1,5 +1,6 @@
 package escoria.core;
 
+import java.io.IOException;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.Arrays;
@@ -74,8 +75,10 @@ public class CoreEndpoints {
                     var source = mapper.treeToValue(
                         request.arguments(), RoutineSource.class
                     );
-                    // Wait for the async writer so subsequent reads see the saved source.
-                    core.getDatabase().saveRoutine(source).join();
+                    synchronized (core.getRoutineCompiler()) {
+                        // Wait for the async writer so subsequent reads see the saved source.
+                        core.getDatabase().saveRoutine(source).join();
+                    }
                     yield null;
                 }
 
@@ -83,9 +86,17 @@ public class CoreEndpoints {
                     var source = mapper.treeToValue(
                         request.arguments(), RoutineSource.class
                     );
-                    // Always save before compiling so failed edits stay preserved in SQLite.
-                    core.getDatabase().saveRoutine(source).join();
-                    yield core.getRoutineCompiler().compile(source);
+                    var compiler = core.getRoutineCompiler();
+                    synchronized (compiler) {
+                        // Always save before compiling so failed edits stay preserved in SQLite.
+                        core.getDatabase().saveRoutine(source).join();
+                        yield compiler.compile(source);
+                    }
+                }
+
+                case "deleteRoutine" -> {
+                    deleteRoutine(mapper.treeToValue(request.arguments(), String.class));
+                    yield null;
                 }
 
                 case "getNotifications" -> core.getNotifications();
@@ -115,6 +126,23 @@ public class CoreEndpoints {
 
         } catch (Exception exception) {
             return new Response(null, exception.toString());
+        }
+    }
+
+    private void deleteRoutine(String className) throws IOException {
+        if (className == null || className.isBlank()) {
+            throw new IllegalArgumentException("A Routine class name is required.");
+        }
+
+        var compiler = core.getRoutineCompiler();
+        var database = core.getDatabase();
+        synchronized (compiler) {
+            if (database.getRoutine(className) == null) {
+                return;
+            }
+            // Keep the editable source if file removal fails so deletion can be retried.
+            compiler.deleteCompiledRoutine(className);
+            database.deleteRoutine(className).join();
         }
     }
 
