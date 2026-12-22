@@ -54,4 +54,13 @@ class ConfigFileStoreTest {
         // Original valid file must remain intact.
         assertEquals(saved, ConfigFileStore.readText(json));
     }
+
+    @Test
+    void readsLeadingCommentsAndDescribesKnownFiles() throws Exception {
+        Path props = tempDir.resolve("recommendations.properties");
+        Files.writeString(props, "# Recommended models by VRAM\n# Mon Dec 22 02:00:00 CET 2026\ncpu=tiny\n");
+        assertEquals("Recommended models by VRAM", ConfigFileStore.readLeadingComments(props));
+        assertTrue(ConfigFileStore.describe(props, ConfigFileStore.Kind.PROPERTIES).contains("informative only"));
+        assertTrue(ConfigFileStore.describe(tempDir.resolve("settings.json"), ConfigFileStore.Kind.JSON).contains("JSON"));
+    }
 }

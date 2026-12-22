@@ -89,6 +89,42 @@ final class ConfigFileStore {
         }
     }
 
+    static String readLeadingComments(Path file) throws IOException {
+        var comments = new java.util.ArrayList<String>();
+        for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+            String trimmed = line.strip();
+            if (trimmed.isEmpty()) continue;
+            if (trimmed.startsWith("#") || trimmed.startsWith("!")) {
+                String text = trimmed.substring(1).strip();
+                if (!text.isEmpty() && !text.matches("[A-Z][a-z]{2} [A-Z][a-z]{2} \\d{2} .*")) {
+                    comments.add(text);
+                }
+            } else {
+                break;
+            }
+        }
+        return String.join("\n", comments);
+    }
+
+    static String describe(Path file, Kind kind) {
+        String name = file.getFileName() == null ? "" : file.getFileName().toString().toLowerCase(Locale.ROOT);
+        if (name.equals("keybindings.properties")) {
+            return "Keyboard shortcuts shared by escorIA frontends (e.g. Ctrl+Insert, Ctrl+Space, Alt+K).";
+        }
+        if (name.contains("recommend")) {
+            return "Suggested features and models by hardware tier (informative only — never locks anything).";
+        }
+        if (name.contains("shortcut") || name.contains("home")) {
+            return "Quick-launch buttons and favorites shown on the Home screen.";
+        }
+        return switch (kind) {
+            case PROPERTIES -> "Key/value settings file. Edit entries below, or switch to Raw text to add # comment notes.";
+            case JSON -> "Structured JSON file. Format and syntax are validated automatically before saving.";
+            case TEXT -> "Plain UTF-8 text file. Changes are saved directly to disk.";
+            case BINARY -> "Non-text file (for example a model or asset). Use Open externally to inspect it.";
+        };
+    }
+
     static String readText(Path file) throws IOException {
         return Files.readString(file, StandardCharsets.UTF_8);
     }

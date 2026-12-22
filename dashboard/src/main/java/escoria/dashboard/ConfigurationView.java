@@ -240,11 +240,17 @@ public class ConfigurationView extends BorderPane {
         var rowFields = new java.util.ArrayList<TextField[]>();
         var rawArea = new TextArea();
         rawArea.setStyle("-fx-font-family: \"Consolas\"; -fx-font-size: 12.5px;");
+        var commentNote = new Label();
+        commentNote.setWrapText(true);
+        commentNote.setStyle("-fx-text-fill: #57606a; -fx-font-size: 11.5px; -fx-padding: 4 8 4 8; -fx-background-color: #f6f8fa; -fx-border-color: #d8dee4; -fx-border-radius: 4; -fx-background-radius: 4;");
+        commentNote.managedProperty().bind(commentNote.textProperty().isNotEmpty());
+        commentNote.visibleProperty().bind(commentNote.textProperty().isNotEmpty());
 
         Runnable reload = () -> {
             rowsBox.getChildren().clear();
             rowFields.clear();
             try {
+                commentNote.setText(ConfigFileStore.readLeadingComments(file));
                 var entries = ConfigFileStore.readProperties(file);
                 for (var e : entries.entrySet()) {
                     addPropertyRow(rowsBox, rowFields, e.getKey(), e.getValue());
@@ -263,7 +269,7 @@ public class ConfigurationView extends BorderPane {
         var tabs = new TabPane();
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
 
-        var formScroll = new ScrollPane(new VBox(8, rowsBox, addBtn));
+        var formScroll = new ScrollPane(new VBox(8, commentNote, rowsBox, addBtn));
         formScroll.setFitToWidth(true);
         formScroll.setPadding(new Insets(8));
 
@@ -302,10 +308,14 @@ public class ConfigurationView extends BorderPane {
         header.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #57606a;");
         var bar = new HBox(8, saveBtn, reloadBtn, openBtn, header);
         bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(8));
+        var desc = new Label(ConfigFileStore.describe(file, ConfigFileStore.Kind.PROPERTIES));
+        desc.setWrapText(true);
+        desc.setStyle("-fx-font-size: 12px; -fx-text-fill: #24292f;");
+        var topBox = new VBox(4, bar, desc);
+        topBox.setPadding(new Insets(8));
 
         var pane = new BorderPane(tabs);
-        pane.setTop(bar);
+        pane.setTop(topBox);
         return pane;
     }
 
@@ -313,6 +323,10 @@ public class ConfigurationView extends BorderPane {
         var keyField = new TextField(key);
         keyField.setPromptText("key");
         keyField.setPrefWidth(220);
+        String knownLabel = KeyBindings.label(key);
+        if (!knownLabel.equals(key)) {
+            keyField.setTooltip(new Tooltip(knownLabel));
+        }
         var valField = new TextField(value);
         valField.setPromptText("value");
         HBox.setHgrow(valField, Priority.ALWAYS);
@@ -380,10 +394,14 @@ public class ConfigurationView extends BorderPane {
         header.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #57606a;");
         bar.getChildren().addAll(openBtn, header);
         bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(8));
+        var desc = new Label(ConfigFileStore.describe(file, isJson ? ConfigFileStore.Kind.JSON : ConfigFileStore.Kind.TEXT));
+        desc.setWrapText(true);
+        desc.setStyle("-fx-font-size: 12px; -fx-text-fill: #24292f;");
+        var topBox = new VBox(4, bar, desc);
+        topBox.setPadding(new Insets(8));
 
         var pane = new BorderPane(area);
-        pane.setTop(bar);
+        pane.setTop(topBox);
         return pane;
     }
 
@@ -399,6 +417,7 @@ public class ConfigurationView extends BorderPane {
         openBtn.setOnAction(e -> open(file));
         var box = new VBox(10,
             new Label("Binary / non-text file (not editable inline)"),
+            new Label(ConfigFileStore.describe(file, ConfigFileStore.Kind.BINARY)),
             new Label(details),
             openBtn
         );
