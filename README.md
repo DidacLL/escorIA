@@ -6,11 +6,19 @@ The research asks how much useful assistance ordinary computers can provide by c
 
 ## Development status
 
-**Stage 1 development baseline, 17 December 2026.** The product, architecture and technical decisions have been reconciled and accepted in [PR #113](https://github.com/DidacLL/escorIA/pull/113). The previous application implementation is historical ([revision](https://github.com/DidacLL/escorIA/tree/336fd1a5842c11d38ce51c3071cf48518757f16e)); it is not the basis for new implementation. Academic work, research and engineering evidence remain available.
+**Stage 1 is merged into `main`.** [Stage 1 integration (#117)](https://github.com/DidacLL/escorIA/pull/117) brings together the [Windows application foundation (#118)](https://github.com/DidacLL/escorIA/pull/118), including the resident Core, local protocol and JavaFX Dashboard, and the [Operations, families, Routines and computational experiments (#120)](https://github.com/DidacLL/escorIA/pull/120) built on it.
 
-Development continues within Stage 1 and the established academic plan. `main` is the accepted baseline; [`plan/stage1`](https://github.com/DidacLL/escorIA/tree/plan/stage1) integrates Stage 1 and [`plan/stage1-application`](https://github.com/DidacLL/escorIA/tree/plan/stage1-application) implements Part 1 (resident Core, `local-protocol`, JavaFX Dashboard, and Windows packaging). Find active Plans in the [open pull requests](https://github.com/DidacLL/escorIA/pulls). Previous closed assignments and other historical branches are evidence, not work to resume. Stage 1 Part 2 (useful Operations, families, Routines, and computational experiments) builds directly on this application base.
+**Stage 2 is active.** The [Stage 2 plan and integration PR (#127)](https://github.com/DidacLL/escorIA/pull/127) brings work together on [`stage2`](https://github.com/DidacLL/escorIA/tree/stage2) to develop everyday assistance and the product experience through design, use and experimentation.
 
-[Stage 1 and Stage 2](STAGE-1.md) remain the academic commitments. Stage 1 first develops and verifies the Core and Dashboard independently of their eventual functionality, then develops useful Operations and experiments with the working application. Stage 2 develops the Companion, everyday assistance behaviour and the product UI.
+| Current work area | Pull request |
+|---|---|
+| Companion and its everyday interactions | [#123](https://github.com/DidacLL/escorIA/pull/123) |
+| Dashboard experience, Routine authoring and experimentation | [#124](https://github.com/DidacLL/escorIA/pull/124) |
+| Core adaptations for needs arising in Stage 2 | [#125](https://github.com/DidacLL/escorIA/pull/125) |
+| Operations, Routines and computational experiments | [#126](https://github.com/DidacLL/escorIA/pull/126) |
+| Product concept and visual identity | [#128](https://github.com/DidacLL/escorIA/pull/128) |
+
+See the [delivery stages](STAGE-1.md) for the scope of each stage and the [open issues](https://github.com/DidacLL/escorIA/issues?q=is%3Aissue%20is%3Aopen) for specific work and findings.
 
 | Start here | What it covers |
 |---|---|
