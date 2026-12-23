@@ -26,15 +26,17 @@ The design selects Java 25 and JavaFX, with local TCP/JSON for live communicatio
 
 [Possible uses](documentation/ideas/POSSIBLE-USES.md) are speculative examples, not product requirements.
 
-### Replacing a Windows installation
+### Windows upgrades
 
-The current MSI uninstaller removes the installation directory, including
-owner-created files stored there. Before removing an installation, stop
-Core and Dashboard and back up the full installation directory to a
-separate location. After installing the replacement, restore the owner
-files you want to keep, such as configuration, retained information,
-compiled Routines, logs and the SQLite database. Keep the backup until
-the replacement has been checked.
+Close Core and Dashboard before upgrading. The Windows build script produces
+MSI version `1.0.1` by default. It backs up owner files before removing a
+previous installation and restores them to the replacement. The recovery copy
+is kept under `%LOCALAPPDATA%` in an `escorIA-upgrade-*` folder.
+Pass a higher `-AppVersion` to the [build script](distribution/build.ps1) for
+a later upgrade package.
+
+Directly uninstalling a package still removes the installation directory.
+Before a standalone uninstall, back up owner files outside that directory.
 
 ## Working on an Operation
 
