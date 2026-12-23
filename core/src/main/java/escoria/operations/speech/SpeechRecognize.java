@@ -24,7 +24,7 @@ import java.util.function.Consumer;
 /**
  * Offline speech recognition over a local audio file using Vosk.
  * Audio must be readable and convertible to mono 16 kHz PCM by Java Sound.
- * Reads {@code vosk.model} from {@code models.properties} when not supplied directly.
+ * Reads {@code vosk.model} from {@code escoria.properties} when not supplied directly.
  * The loaded acoustic model is owned by this instance and released by {@link #close()}.
  */
 @Describe(title = "Speech Recognize", value = "Converts spoken audio (WAV) into written text with timestamps for each word.")
