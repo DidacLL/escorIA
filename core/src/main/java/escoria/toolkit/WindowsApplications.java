@@ -11,9 +11,12 @@ import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
@@ -103,6 +106,77 @@ final class WindowsApplications implements DesktopApplications {
             throw new IOException("Could not request application launch.", failure);
         }
     }
+
+    @Override
+    public Handoff handoff(Application application, Predicate<Window> target, Duration timeout)
+        throws IOException, InterruptedException {
+        Objects.requireNonNull(application);
+        Objects.requireNonNull(target);
+        long waitNanos = timeout.toNanos();
+        if (waitNanos <= 0) throw new IllegalArgumentException("Handoff timeout must be positive.");
+        if (Thread.interrupted()) throw new InterruptedException();
+
+        var candidates = matching(target);
+        boolean launched = candidates.isEmpty();
+        if (launched) launch(application);
+
+        long started = System.nanoTime();
+        if (launched) candidates = matching(target);
+        WindowsAppWindows.Candidate restoreRequested = null;
+        WindowsAppWindows.Candidate activationRequested = null;
+        boolean wasReady = false;
+        while (true) {
+            if (Thread.interrupted()) throw new InterruptedException();
+            if (candidates.size() > 1) return new Handoff(HandoffStatus.AMBIGUOUS, launched);
+
+            long remaining = waitNanos - (System.nanoTime() - started);
+            if (remaining <= 0) {
+                var status = wasReady ? HandoffStatus.FOCUS_NOT_VERIFIED : HandoffStatus.WINDOW_NOT_READY;
+                return new Handoff(status, launched);
+            }
+
+            if (!candidates.isEmpty()) {
+                var candidate = candidates.getFirst();
+                int probeMillis = (int) Math.clamp(TimeUnit.NANOSECONDS.toMillis(remaining), 1, 100);
+                if (WindowsAppWindows.responsive(candidate, probeMillis)) {
+                    if (WindowsAppWindows.minimized(candidate)) {
+                        if (!sameWindow(candidate, restoreRequested)) {
+                            WindowsAppWindows.requestFocus(candidate, true);
+                            restoreRequested = candidate;
+                        }
+                    } else {
+                        wasReady = true;
+                        if (WindowsAppWindows.foreground(candidate)) {
+                            return new Handoff(HandoffStatus.FOCUSED, launched);
+                        }
+                        if (!sameWindow(candidate, activationRequested)) {
+                            WindowsAppWindows.requestFocus(candidate, false);
+                            activationRequested = candidate;
+                            if (WindowsAppWindows.foreground(candidate)) {
+                                return new Handoff(HandoffStatus.FOCUSED, launched);
+                            }
+                        }
+                    }
+                }
+            }
+
+            remaining = waitNanos - (System.nanoTime() - started);
+            if (remaining > 0) {
+                TimeUnit.NANOSECONDS.sleep(Math.min(remaining, TimeUnit.MILLISECONDS.toNanos(50)));
+                candidates = matching(target);
+            }
+        }
+    }
+
+    private static List<WindowsAppWindows.Candidate> matching(Predicate<Window> target) throws IOException {
+        return WindowsAppWindows.visibleWindows().stream().filter(candidate -> target.test(candidate.window())).toList();
+    }
+
+    private static boolean sameWindow(WindowsAppWindows.Candidate first, WindowsAppWindows.Candidate second) {
+        return second != null && first.handle().equals(second.handle()) && first.threadId() == second.threadId()
+            && first.window().processId() == second.window().processId();
+    }
+
 
     private static final class Shell32 {
         private static final MethodHandle EXECUTE = Linker.nativeLinker().downcallHandle(
