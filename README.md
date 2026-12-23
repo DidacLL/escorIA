@@ -26,6 +26,16 @@ The design selects Java 25 and JavaFX, with local TCP/JSON for live communicatio
 
 [Possible uses](documentation/ideas/POSSIBLE-USES.md) are speculative examples, not product requirements.
 
+### Replacing a Windows installation
+
+The current MSI uninstaller removes the installation directory, including
+owner-created files stored there. Before removing an installation, stop
+Core and Dashboard and back up the full installation directory to a
+separate location. After installing the replacement, restore the owner
+files you want to keep, such as configuration, retained information,
+compiled Routines, logs and the SQLite database. Keep the backup until
+the replacement has been checked.
+
 ## Working on an Operation
 
 Implementations are grouped into capability packages such as
