@@ -66,7 +66,7 @@ java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enabl
 "@, $utf8NoBom)
 
     Run "$bin\jpackage.exe" @('--type','app-image','--name','escorIA','--app-version',$AppVersion,
-        '--input',$inputDir,'--main-jar',$coreJar,'--main-class','escoria.core.Core',
+        '--input',$inputDir,'--main-jar',$coreJar,'--main-class','escoria.application.Application',
         '--add-launcher',"escorIA-dashboard=$dashboardLauncher",
         '--runtime-image',$runtime,'--win-console',
         '--java-options','-Descoria.root=$ROOTDIR',

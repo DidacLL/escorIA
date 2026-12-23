@@ -79,3 +79,12 @@ that specific model is used. See
 [`OnnxNliJudge`](core/src/main/java/escoria/operations/evidence/OnnxNliJudge.java) and
 [`OnnxQaExtract`](core/src/main/java/escoria/operations/extraction/OnnxQaExtract.java).
 New Operation instances read the settings when they open their resources.
+
+### Optional document inbox
+
+Set `document.inbox.directory` in `configuration/escoria.properties` to an
+existing folder. Relative paths resolve from the escorIA installation root.
+Start or restart the installed Core, then move completed PDF or DOCX files
+into the inbox from another folder on the same drive. Core runs the existing
+Document Text Extract Operation and records the results in Run history.
+Files already in the inbox are left alone.

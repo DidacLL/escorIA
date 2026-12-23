@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.logging.FileHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -68,6 +69,7 @@ public class Core {
     private Database database;
     private CoreServer server;
     private SystemResourceProbe resourceProbe;
+    private AutoCloseable backgroundListener;
 
     public static void main(String[] args) throws IOException {
         var core = new Core();
@@ -80,6 +82,14 @@ public class Core {
 
     /** Initializes storage, logging, discovery, crash recovery and the local TCP server. */
     public void start() throws IOException {
+        start(core -> null);
+    }
+
+    /**
+     * Starts one optional background listener after Core is ready to run Operations.
+     * The listener is closed before shutdown waits for active Runs.
+     */
+    public synchronized void start(Function<Core, AutoCloseable> startListener) throws IOException {
         try {
             // Bind the loopback port first so a duplicate Core fails before opening SQLite or resuming Runs.
             server = new CoreServer(this);
@@ -115,6 +125,7 @@ public class Core {
             ownerNotifications.open();
             resumeInterruptedRuns();
 
+            backgroundListener = startListener.apply(this);
             server.start();
         } catch (IOException | RuntimeException | Error failure) {
             stop();
@@ -123,8 +134,17 @@ public class Core {
     }
 
     /** Stops frontend requests, awaits active computation and drains pending database writes. */
-    public void stop() {
+    public synchronized void stop() {
         ownerNotifications.close();
+        if (backgroundListener != null) {
+            try {
+                backgroundListener.close();
+            } catch (Exception failure) {
+                logger.log(Level.WARNING, "Cannot close background listener", failure);
+            } finally {
+                backgroundListener = null;
+            }
+        }
         if (server != null) {
             server.stop();
         }
