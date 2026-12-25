@@ -6,20 +6,11 @@ The research asks how much useful assistance ordinary computers can provide by c
 
 ## Development status
 
-**Stage 1 is merged into `main`.** [Stage 1 integration (#117)](https://github.com/DidacLL/escorIA/pull/117) brings together the [Windows application foundation (#118)](https://github.com/DidacLL/escorIA/pull/118), including the resident Core, local protocol and JavaFX Dashboard, and the [Operations, families, Routines and computational experiments (#120)](https://github.com/DidacLL/escorIA/pull/120) built on it.
+**Stage 1 is merged into `main`.** [Stage 1 integration (#117)](https://github.com/DidacLL/escorIA/pull/117) brings together the [Windows application foundation (#118)](https://github.com/DidacLL/escorIA/pull/118) and the [computational functionality (#120)](https://github.com/DidacLL/escorIA/pull/120) built on it.
 
-**Stage 2 is active.** The [Stage 2 plan and integration PR (#127)](https://github.com/DidacLL/escorIA/pull/127) brings work together on [`stage2`](https://github.com/DidacLL/escorIA/tree/stage2) to develop everyday assistance and the product experience through design, use and experimentation.
+**Stage 2 is active.** Work integrates on [`stage2` (#127)](https://github.com/DidacLL/escorIA/pull/127). The [current Stage 2 work plan](https://github.com/DidacLL/escorIA/blob/stage2/.agents/stage2/PLAN.md) is the authoritative entry point for active contributions and their scope. Ordinary development and collaborative computational experimentation proceed independently. [AGENTS.md](https://github.com/DidacLL/escorIA/blob/stage2/AGENTS.md) guides AI contributors. [Open findings](https://github.com/DidacLL/escorIA/issues?q=is%3Aissue%20is%3Aopen) are not a mandatory release checklist.
 
-| Current work area | Pull request |
-|---|---|
-| Companion and its everyday interactions | [#123](https://github.com/DidacLL/escorIA/pull/123) |
-| Dashboard experience, Routine authoring and experimentation | [#124](https://github.com/DidacLL/escorIA/pull/124) |
-| Core shutdown and Routine authoring | [#168](https://github.com/DidacLL/escorIA/pull/168) |
-| Operations, Routines and computational experiments | [#126](https://github.com/DidacLL/escorIA/pull/126) |
-| Resource-aware selection in existing families | [#166](https://github.com/DidacLL/escorIA/pull/166) |
-| Product concept and visual identity | [#128](https://github.com/DidacLL/escorIA/pull/128) |
-
-Merged into Stage 2 so far are [Routine deletion (#125)](https://github.com/DidacLL/escorIA/pull/125), [desktop access (#164)](https://github.com/DidacLL/escorIA/pull/164), [system resource observations (#165)](https://github.com/DidacLL/escorIA/pull/165), and [desktop interaction and audio (#167)](https://github.com/DidacLL/escorIA/pull/167). See the [Stage 2 work plan](https://github.com/DidacLL/escorIA/blob/stage2/.agents/stage2/PLAN.md) and [open findings](https://github.com/DidacLL/escorIA/issues?q=is%3Aissue%20is%3Aopen) for scope and progress.
+[Stage 1 and Stage 2](STAGE-1.md) describe the delivery stages. Historical designs, branches and research are evidence, not current assignments.
 
 | Start here | What it covers |
 |---|---|
