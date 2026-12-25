@@ -15,6 +15,10 @@ public final class Documentation {
         openPage("index.html");
     }
 
+    public static void openToolkit() throws IOException {
+        openPage("escoria/toolkit/package-summary.html");
+    }
+
     public static void open(String className) throws IOException {
         openPage(className.replace('.', '/').replace('$', '.') + ".html");
     }
