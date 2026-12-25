@@ -630,6 +630,22 @@ Its functionality can exploit the existing architecture through assigned Routine
 
 It does not require the Core to acquire Companion-specific semantics.
 
+### 12.1 Expressive contextual assistance — follow-up illustration
+
+The engineer proposed an example linking the Companion's visual direction to the computational functionality of escorIA as a whole. A Companion related to the frame of an application window could express information about that application or the activity occurring there with minimal occupation of the desktop. It could also communicate through a limited repertoire of emojis or geometric expressions.
+
+The value is not merely decorative feedback. When the relevant context and available responses are known, many interactions, responses and even conversational turns can be resolved by **selecting an appropriate existing expression rather than generating language**. Acknowledgement, attention, affirmation, negation, uncertainty, requests for information and indications of activity are illustrative possibilities; the exact meaning depends on the circumstances. Whether a particular response is sufficient or correct is a computational and interaction-design question, not a property of the emoji itself.
+
+An ordinary computation can derive a response from observed application state, contextual information, known facts, accumulated experience or the result of another Operation. A deterministic rule, lookup, comparison, classifier or constrained model-based selection may be sufficient for the actual problem. This exploits information already shared with the owner through the desktop and through the ongoing interaction. It does not imply a compulsory interpretation or classification stage.
+
+The example also illustrates two computational tempos: lightweight functionality can keep observing, communicating and responding while further work takes place independently, reserving an LLM for the more demanding thinking when useful. The slower work might instead use ordinary software or another computational technique, and not every interaction requires it. Concurrent Runs and ordinary Routine composition already permit such overlapping activity; ongoing work can be expressed by a managing Routine as discussed in §6. The two lanes describe behaviour in the example, not new execution tiers, a scheduler, a compulsory pipeline or a requirement to use an LLM. Acknowledging an interaction or showing ongoing work must not imply a substantive result that has not been established.
+
+The same idea applies to geometric animation. A Routine could convert observed context into a selection from the Companion's available expressions. The computational functionality determines the appropriate expression; the Companion renders the corresponding geometric animation using its parameterized morphology. A concrete Routine may use ordinary typed return values (an enum is one possible implementation), without knowing how the shape is rendered. Straightforward frontend reactions to known events need not be Routines at all. No universal expression vocabulary, enum, protocol extension, mandatory mapping layer or new Core responsibility was agreed.
+
+The design opportunity is a useful expressive vocabulary that includes brief nonverbal communication as well as readable surfaces for information that needs them, with the geometry operating in relation to the owner's actual desktop activity. The computational opportunity extends beyond the Companion: obtaining available alternatives, selecting a suitable result, using retained information and doing more costly work only where it contributes. This is a concrete illustration of the established AI-native conception in §3, rather than a new architectural feature.
+
+The exact repertoire, window integration, temporal composition and rendering remain open to actual design, implementation and experiments. The example is not an assigned feature list. Established geometric rendering, interaction facilities, configurable activation, tooling and other ordinary engineering work can progress independently of experiments on computational interpretation or response quality.
+
 ## 13. Development responsibilities
 
 The discussion identifies the following contributions to Stage 2.
