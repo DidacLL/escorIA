@@ -1,0 +1,140 @@
+.routine-editor {
+    -fx-background-color: #f6f8fa;
+}
+
+.routine-sidebar {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #d8dee4;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 10;
+}
+
+.routine-card {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #d8dee4;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 10 12 10 12;
+}
+
+.routine-heading {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1f2328;
+}
+
+.routine-label {
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #24292f;
+}
+
+.routine-help-badge {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #57606a;
+    -fx-background-color: #eaeef2;
+    -fx-background-radius: 10;
+    -fx-padding: 0 5 0 5;
+    -fx-cursor: hand;
+}
+
+.routine-help-badge:hover {
+    -fx-background-color: #d0d7de;
+    -fx-text-fill: #1f2328;
+}
+
+.routine-code-area {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 13px;
+    -fx-background-color: #ffffff;
+    -fx-border-color: #d8dee4;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-padding: 4;
+}
+
+.routine-code-area .lineno {
+    -fx-background-color: #f6f8fa;
+    -fx-text-fill: #8c959f;
+    -fx-padding: 0 10 0 6;
+    -fx-font-size: 12px;
+}
+
+.routine-placeholder {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 12.5px;
+    -fx-text-fill: #8c959f;
+    -fx-padding: 8 12 8 44;
+}
+
+.routine-footer-bar {
+    -fx-padding: 2 2 0 2;
+}
+
+.routine-status-ok {
+    -fx-text-fill: #57606a;
+    -fx-font-size: 11.5px;
+}
+
+.routine-status-warn {
+    -fx-text-fill: #9a6700;
+    -fx-font-size: 11.5px;
+}
+
+.routine-status-error {
+    -fx-text-fill: #cf222e;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: 600;
+}
+
+.routine-sig-hint {
+    -fx-text-fill: #0969da;
+    -fx-font-family: "Consolas";
+    -fx-font-size: 11.5px;
+}
+
+.routine-mono-area {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 12px;
+}
+
+.routine-primary-button {
+    -fx-background-color: #1f883d;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-background-radius: 5;
+    -fx-padding: 5 14 5 14;
+}
+
+.routine-primary-button:hover {
+    -fx-background-color: #1a7f37;
+}
+
+.routine-advanced-pane > .title {
+    -fx-background-color: transparent;
+    -fx-padding: 4 0 4 0;
+}
+
+.routine-advanced-pane > *.content {
+    -fx-background-color: #f6f8fa;
+    -fx-border-color: #d8dee4;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-padding: 8 10 8 10;
+}
+
+.keyword { -fx-fill: #8250df; -fx-font-weight: bold; }
+.string { -fx-fill: #0a3069; }
+.comment { -fx-fill: #6e7781; -fx-font-style: italic; }
+.syntax-error { -fx-underline: true; -fx-fill: #cf222e; }
+.matching-bracket { -rtfx-background-color: #fff8c5; }
+
+.routine-popup-list {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 12px;
+    -fx-border-color: #d8dee4;
+    -fx-background-color: #ffffff;
+    -fx-effect: dropshadow(gaussian, rgba(31, 35, 40, 0.16), 10, 0.1, 0, 3);
+}

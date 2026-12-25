@@ -1,12 +1,15 @@
 package escoria.dashboard;
 
-import escoria.protocol.CoreClient;
+import escoria.protocol.OperationDTO;
+import escoria.protocol.RunDTO;
 import escoria.protocol.RunSummary;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -25,6 +28,8 @@ import javafx.scene.layout.VBox;
 
 public class RunComparison extends BorderPane {
 
+    private record LoadedRuns(List<RunSummary> runs, List<OperationDTO> operations) {}
+
     private final List<RunSummary> allRuns = new ArrayList<>();
     private final ComboBox<String> operationFilter = new ComboBox<>();
     private final ComboBox<String> stateFilter = new ComboBox<>();
@@ -34,15 +39,22 @@ public class RunComparison extends BorderPane {
     private final ComboBox<RunSummary> left = new ComboBox<>();
     private final ComboBox<RunSummary> right = new ComboBox<>();
 
-    private final RunDetails leftDetails = new RunDetails();
-    private final RunDetails rightDetails = new RunDetails();
+    private final RunLabels labels = new RunLabels();
+    private final RunDetails leftDetails = new RunDetails(labels);
+    private final RunDetails rightDetails = new RunDetails(labels);
 
     private final Label status = new Label();
+    private final Label inputs = new Label();
+    private RunDTO leftRun;
+    private RunDTO rightRun;
     private UUID pendingLeftId;
     private UUID pendingRightId;
     private boolean updatingSelectors;
+    private boolean loadingRuns;
 
-    public RunComparison() {
+    public RunComparison(Consumer<RunDTO> reuseInput) {
+        leftDetails.setOnReuseInput(reuseInput);
+        rightDetails.setOnReuseInput(reuseInput);
 
         operationFilter.setPromptText("All Operations");
         operationFilter.setCellFactory(view -> operationFilterCell());
@@ -109,7 +121,9 @@ public class RunComparison extends BorderPane {
         split.setDividerPositions(0.5);
 
         setPadding(new Insets(8));
-        setTop(controls);
+        inputs.setWrapText(true);
+        inputs.managedProperty().bind(inputs.textProperty().isNotEmpty());
+        setTop(new VBox(4, controls, inputs));
         setCenter(split);
         setBottom(status);
     }
@@ -138,7 +152,7 @@ public class RunComparison extends BorderPane {
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
-                setText(empty || item == null ? null : ClassNames.display(item));
+                setText(empty || item == null ? null : labels.title(item));
                 setTooltip(empty || item == null ? null : new Tooltip(item));
             }
         };
@@ -168,12 +182,12 @@ public class RunComparison extends BorderPane {
                     setTooltip(null);
                     return;
                 }
-                String state = runState(run);
+                String state = RunLabels.state(run);
                 String shortId = run.id().toString().substring(0, 8);
                 setText(
-                    ClassNames.display(run.operationClass())
+                    labels.title(run.operationClass())
                         + " | " + state
-                        + (run.startedAt() == null ? "" : " | " + run.startedAt())
+                        + (run.startedAt() == null ? "" : " | " + RunLabels.time(run.startedAt()))
                         + " | " + shortId
                 );
                 setTooltip(new Tooltip(
@@ -183,13 +197,6 @@ public class RunComparison extends BorderPane {
                 ));
             }
         };
-    }
-
-    private static String runState(RunSummary run) {
-        return run.failed() ? "Failed"
-            : run.finishedAt() != null ? "Completed"
-            : run.startedAt() == null ? "Queued"
-            : "Unfinished";
     }
 
     private void applyFilter() {
@@ -204,13 +211,15 @@ public class RunComparison extends BorderPane {
                 || selectedState == null
                 || ("Unfinished".equals(selectedState)
                     ? (!run.failed() && run.finishedAt() == null)
-                    : selectedState.equals(runState(run))))
+                    : selectedState.equals(RunLabels.state(run))))
             .filter(run -> query.isEmpty()
                 || run.id().toString().toLowerCase(Locale.ROOT).contains(query)
                 || run.operationClass().toLowerCase(Locale.ROOT).contains(query)
-                || ClassNames.display(run.operationClass()).toLowerCase(Locale.ROOT).contains(query)
+                || labels.title(run.operationClass()).toLowerCase(Locale.ROOT).contains(query)
                 || (run.callerId() != null && run.callerId().toLowerCase(Locale.ROOT).contains(query))
-                || (run.startedAt() != null && run.startedAt().toString().toLowerCase(Locale.ROOT).contains(query)))
+                || (run.startedAt() != null
+                    && (RunLabels.time(run.startedAt()).contains(query)
+                        || run.startedAt().toString().toLowerCase(Locale.ROOT).contains(query))))
             .toList();
 
         matchCount.setText(filtered.size() + " / " + allRuns.size() + " Runs");
@@ -229,16 +238,17 @@ public class RunComparison extends BorderPane {
     }
 
     public void refresh() {
-
-        var task = CoreRequest.create(
-            CoreClient::getRunSummaries
-        );
+        if (loadingRuns) return;
+        loadingRuns = true;
+        var task = CoreRequest.create(client -> new LoadedRuns(client.getRunSummaries(), client.getOperations()));
 
         setDisable(true);
         status.setText("Loading Runs...");
 
         task.setOnSucceeded(event -> {
-            var runs = task.getValue();
+            loadingRuns = false;
+            var runs = task.getValue().runs();
+            labels.update(task.getValue().operations());
             allRuns.clear();
             allRuns.addAll(runs);
 
@@ -290,6 +300,7 @@ public class RunComparison extends BorderPane {
         });
 
         task.setOnFailed(event -> {
+            loadingRuns = false;
             setDisable(false);
             status.setText(task.getException().toString());
         });
@@ -306,6 +317,7 @@ public class RunComparison extends BorderPane {
         var selected = selector.getValue();
 
         details.clear();
+        compared(details, null);
 
         if (selected == null) {
             return;
@@ -332,6 +344,7 @@ public class RunComparison extends BorderPane {
             }
 
             details.show(run);
+            compared(details, run);
 
         });
 
@@ -346,5 +359,22 @@ public class RunComparison extends BorderPane {
         var thread = new Thread(task, "Comparison inspection");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    private void compared(RunDetails details, RunDTO run) {
+        if (details == leftDetails) {
+            leftRun = run;
+        } else {
+            rightRun = run;
+        }
+        if (leftRun == null || rightRun == null) {
+            inputs.setText("");
+        } else if (leftRun.input() == null && rightRun.input() == null) {
+            inputs.setText("Neither Run has a recorded input.");
+        } else {
+            inputs.setText(Objects.equals(leftRun.input(), rightRun.input())
+                ? "The recorded inputs match."
+                : "The recorded inputs differ.");
+        }
     }
 }

@@ -96,6 +96,12 @@ public class CoreClient {
         );
     }
 
+    /** Reads Core's installed and currently available system resources on demand. */
+    public SystemResources getSystemResources() throws IOException {
+        var response = request(new Request("getSystemResources", null));
+        return mapper.treeToValue(response.result(), SystemResources.class);
+    }
+
     /** Returns lightweight summaries for all Runs retained in memory for the current session. */
     public List<RunSummary> getSessionRunSummaries() throws IOException {
         var response = request(new Request("getSessionRunSummaries", null));
@@ -129,6 +135,11 @@ public class CoreClient {
     /** Saves an editable Routine source without compiling it. */
     public void saveRoutine(RoutineSource source) throws IOException {
         request(new Request("saveRoutine", mapper.valueToTree(source)));
+    }
+
+    /** Deletes a saved Routine. A compiled copy already loaded by Core stays available until restart. */
+    public void deleteRoutine(String className) throws IOException {
+        request(new Request("deleteRoutine", mapper.valueToTree(className)));
     }
 
     /** Saves the Routine source and compiles it in the Core, returning compiler diagnostics. */
