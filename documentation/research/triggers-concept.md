@@ -1,7 +1,7 @@
 # Operation and Routine Triggers — Product Concept
 
 **Date:** 2026-12-22  
-**Status:** Cross-area product concept (Stage 2 scoping; no lane petition posted yet)
+**Status:** Early cross-area concept. The [accepted product expansion interview §2 and §11](../STAGE-2-PRODUCT-EXPANSION.md#2-triggers-and-established-functionality) clarifies the current direction; see #156, #171 and #177 for active work. Specific shared needs remain to be established against actual triggers.
 
 ---
 
@@ -29,7 +29,7 @@ The following are expressive examples of possible triggers we may eventually bui
 | **Dashboard** | Owns Home button bindings and the UI for editing trigger assignments (alongside editable configuration files under `ApplicationPaths.CONFIGURATION`). |
 | **Companion** | Owns its own trigger/action bindings independently of Dashboard. |
 | **Operations / Experiments** | Implements specific trigger mechanisms only when real use justifies them. |
-| **Core** | No protocol or database change is required today. Core only enters when a specific background trigger must fire while no frontend is open—ordinary Java calling `core.run(...)` is enough. |
+| **Core** | The existing background trigger #169 demonstrates ordinary Java calling `core.run(...)` without frontends. Do not assume a shared protocol or database change; investigate a concrete need if it arises. |
 
 ## Boundaries
 
