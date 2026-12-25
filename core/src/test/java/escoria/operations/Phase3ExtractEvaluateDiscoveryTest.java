@@ -318,6 +318,11 @@ class Phase3ExtractEvaluateDiscoveryTest {
             assertThrows(IllegalStateException.class, () -> core.run(OnnxQaExtract.class, input).await());
         } else {
             assertEquals(OnnxQaExtract.class, Extract.best());
+            assertEquals(
+                    OnnxQaExtract.isAdaptiveCandidate(core)
+                            ? OnnxQaExtract.class
+                            : LocateAndExtractRoutine.class,
+                    Extract.adaptive(core));
             Extract.Result res = core.run(OnnxQaExtract.class, input).await();
             if (res.found()) {
                 assertEquals(res.value(), input.sourceText().substring(res.start(), res.end()));
@@ -491,6 +496,11 @@ class Phase3ExtractEvaluateDiscoveryTest {
                     new EvidenceEvaluate.Input(report, blankFactKeyClaim)).await());
         } else {
             assertEquals(StructuredThenNliRoutine.class, EvidenceEvaluate.best());
+            assertEquals(
+                    OnnxNliJudge.isAdaptiveCandidate(core)
+                            ? StructuredThenNliRoutine.class
+                            : ExtractAndEvaluateRoutine.class,
+                    EvidenceEvaluate.adaptive(core));
             EvidenceEvaluate.Result nliRes = core.run(StructuredThenNliRoutine.class,
                     new EvidenceEvaluate.Input(report, unstructuredNullPred)).await();
             assertNotNull(nliRes.verdict());

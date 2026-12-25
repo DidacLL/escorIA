@@ -21,7 +21,9 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * Native session, tokenizer and tensor handling shared by the built-in ONNX Operations.
@@ -97,15 +99,50 @@ public final class OnnxSupport {
      * The model file size is a coarse pressure check. Missing measurements leave that check open.
      */
     public static boolean isAdaptiveCandidate(Core core, String prefix, int minimumCpuProcessors) {
-        var config = ModelConfig.load();
-        if (!config.hasFiles(prefix + ".model", prefix + ".tokenizer")) {
-            return false;
-        }
+        Objects.requireNonNull(core, "core");
+        Objects.requireNonNull(prefix, "prefix");
+        return isAdaptiveCandidate(core, ModelConfig.load(), prefix, minimumCpuProcessors);
+    }
+
+    static boolean isAdaptiveCandidate(Core core, ModelConfig config, String prefix, int minimumCpuProcessors) {
+        Objects.requireNonNull(core, "core");
+        Objects.requireNonNull(config, "config");
+        Objects.requireNonNull(prefix, "prefix");
+        return isAdaptiveCandidate(
+            config,
+            prefix,
+            minimumCpuProcessors,
+            OrtEnvironment::getAvailableProviders,
+            core::getSystemResources
+        );
+    }
+
+    static boolean isAdaptiveCandidate(
+        ModelConfig config,
+        String prefix,
+        int minimumCpuProcessors,
+        Supplier<Set<OrtProvider>> availableProviders,
+        Supplier<SystemResources> resources
+    ) {
+        Objects.requireNonNull(config, "config");
+        Objects.requireNonNull(prefix, "prefix");
+        Objects.requireNonNull(availableProviders, "availableProviders");
+        Objects.requireNonNull(resources, "resources");
         try {
+            if (!config.hasFiles(prefix + ".model", prefix + ".tokenizer")) {
+                return false;
+            }
             var provider = configuredProvider(config);
+            var providers = availableProviders.get();
+            if (providers == null || !providers.contains(provider)) {
+                return false;
+            }
             long modelBytes = Files.size(config.requirePath(prefix + ".model"));
-            return OrtEnvironment.getAvailableProviders().contains(provider)
-                && hasHeadroom(core.getSystemResources(), provider, modelBytes, minimumCpuProcessors);
+            var systemResources = resources.get();
+            if (systemResources == null) {
+                return false;
+            }
+            return hasHeadroom(systemResources, provider, modelBytes, minimumCpuProcessors);
         } catch (IOException | IllegalArgumentException | LinkageError unavailable) {
             return false;
         }

@@ -169,6 +169,11 @@ class Phase2RankMatchOptionTest {
             } else {
                 assertEquals(LexicalRank.class, Rank.adaptive());
             }
+            assertEquals(
+                    OnnxTextEncoder.isAdaptiveCandidate(core, 2)
+                            ? HybridRankRoutine.class
+                            : LexicalRank.class,
+                    Rank.adaptive(core));
         }
     }
 
