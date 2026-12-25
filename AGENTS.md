@@ -6,9 +6,9 @@ Start each chat response with `AVE SCVRIA:`; omit it from repository content and
 
 The engineer defines escorIA, authorizes work, decides changes to the product and architecture, and accepts delivery.
 
-Read [NORTHSTAR](NORTHSTAR.md), [PRODUCT](documentation/PRODUCT.md) and [STAGE-1](STAGE-1.md) to understand the project and its current development objectives.
+For product intent, use [NORTHSTAR](NORTHSTAR.md) and [PRODUCT](documentation/PRODUCT.md). Start active Stage 2 assignments from the current PR and [Stage 2 plan](.agents/stage2/PLAN.md); [STAGE-1](STAGE-1.md) records the delivery stages.
 
-Use the [product map](documentation/PRODUCT-MAP.md), [architecture](documentation/ARCHITECTURE.md) and [technical decisions](documentation/TECHNICAL-DECISIONS.md) when developing the application. The technical decisions record engineer-approved refinements of shared contracts without rewriting the architecture.
+Use the [product map](documentation/PRODUCT-MAP.md) for user-facing behavior, and [architecture](documentation/ARCHITECTURE.md) and [technical decisions](documentation/TECHNICAL-DECISIONS.md) for the applicable shared contracts. The technical decisions record engineer-approved refinements of shared contracts without rewriting the architecture.
 
 [RESEARCH](documentation/RESEARCH.md) contains computational and technical knowledge. [.agents/DRIFT.md](.agents/DRIFT.md) records mistakes observed during development. The [academic record](documentation/tex/README.md) locates the TFG documents. Deferred engineering and owner-experience refinements belong in [TECHDEBT](documentation/TECHDEBT.md) and [UXDEBT](documentation/UXDEBT.md), respectively.
 
@@ -22,7 +22,7 @@ Develop the authorized functionality using ordinary Java, existing libraries and
 
 For active Stage 2 work, use the [Stage 2 plan](.agents/stage2/PLAN.md) and the relevant sections of the [product expansion interview](documentation/STAGE-2-PRODUCT-EXPANSION.md). Examples and unresolved questions in the interview are not assigned requirements. Open issues are findings and work opportunities, not a mandatory release checklist or blanket authorization to implement their contents. Work on the authorized outcome.
 
-Read the relevant documentation and actual code. Make ordinary engineering decisions directly. Discuss changes to the product or accepted architecture with the engineer before implementing them.
+Read only the sources and sections relevant to the assignment, together with the actual code. The links above are a map, not a required reading sequence. Make ordinary engineering decisions directly. Discuss changes to the product or accepted architecture with the engineer before implementing them.
 
 Investigate alternatives where they offer useful possibilities or resolve actual engineering difficulties. Verify the resulting software in the appropriate environment.
 
