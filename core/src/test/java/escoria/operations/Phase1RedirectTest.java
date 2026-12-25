@@ -405,6 +405,7 @@ class Phase1RedirectTest {
         Assumptions.assumeFalse(OnnxTextEncoder.isConfigured());
         assertEquals(LexicalSimilarity.class, TextSimilarity.best());
         assertEquals(LexicalSimilarity.class, TextSimilarity.adaptive());
+        assertEquals(LexicalSimilarity.class, TextSimilarity.adaptive(core));
         assertThrows(IllegalStateException.class, () -> core.run(EmbeddingTextSimilarityRoutine.class,
                 new TextSimilarity.Input("alpha", "beta")).await());
         assertThrows(NullPointerException.class, () -> core.run(EmbeddingTextSimilarityRoutine.class, null).await());
@@ -415,6 +416,11 @@ class Phase1RedirectTest {
         Assumptions.assumeTrue(OnnxTextEncoder.isConfigured());
         assertEquals(EmbeddingTextSimilarityRoutine.class, TextSimilarity.best());
         assertEquals(EmbeddingTextSimilarityRoutine.class, TextSimilarity.adaptive());
+        assertEquals(
+                OnnxTextEncoder.isAdaptiveCandidate(core, 1)
+                        ? EmbeddingTextSimilarityRoutine.class
+                        : LexicalSimilarity.class,
+                TextSimilarity.adaptive(core));
         double related = core.run(EmbeddingTextSimilarityRoutine.class,
                 new TextSimilarity.Input("happy person", "joyful human"))
                 .<TextSimilarity.Result>await().score();

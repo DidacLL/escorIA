@@ -1,6 +1,7 @@
 package escoria.operations.support;
 
 import ai.onnxruntime.OrtException;
+import escoria.core.Core;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -40,6 +41,15 @@ public final class OnnxTextEncoder implements AutoCloseable {
     /** Indicates whether the owner supplied both the embedding model and tokenizer files. */
     public static boolean isConfigured() {
         return ModelConfig.load().hasFiles(SETTINGS + ".model", SETTINGS + ".tokenizer");
+    }
+
+    /**
+     * Checks whether the configured encoder is a candidate for an adaptive choice.
+     * The model file size is a coarse pressure check; actual runtime memory use depends on the
+     * model, provider and workload. Missing measurements leave that part of the choice open.
+     */
+    public static boolean isAdaptiveCandidate(Core core, int minimumCpuProcessors) {
+        return OnnxSupport.isAdaptiveCandidate(core, SETTINGS, minimumCpuProcessors);
     }
 
     public String modelId() { return modelId; }
