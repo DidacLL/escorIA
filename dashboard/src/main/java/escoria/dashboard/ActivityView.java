@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 
+import tools.jackson.databind.JsonNode;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.geometry.Insets;
@@ -123,6 +124,10 @@ public class ActivityView extends BorderPane {
         setCenter(activity);
         setBottom(status);
         timer.setCycleCount(Timeline.INDEFINITE);
+    }
+
+    public void setOnReuseValue(Consumer<JsonNode> reuseValue) {
+        details.setOnReuseValue(reuseValue);
     }
 
     public void setObserving(boolean observing) {
