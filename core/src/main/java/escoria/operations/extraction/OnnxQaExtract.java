@@ -44,6 +44,10 @@ public class OnnxQaExtract extends Operation<Extract.Input, Extract.Result>
         return ModelConfig.load().hasFiles(SETTINGS + ".model", SETTINGS + ".tokenizer");
     }
 
+    public static boolean isAdaptiveCandidate(Core core) {
+        return OnnxSupport.isAdaptiveCandidate(core, SETTINGS, 1);
+    }
+
     private void openModel() throws IOException, OrtException {
         var config = ModelConfig.load();
         startOutput = config.get(SETTINGS + ".startOutput", "start_logits");
