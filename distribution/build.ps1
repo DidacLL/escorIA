@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)][string]$Jdk,
     [string]$Mvn = 'mvn.cmd',
-    [switch]$SkipMsi
+    [switch]$SkipMsi,
+    [string]$AppVersion = '1.0.1'
 )
 $ErrorActionPreference = 'Stop'
 $Jdk = (Resolve-Path $Jdk).Path
@@ -31,6 +32,12 @@ try {
     Run $Mvn @('-pl','dashboard','dependency:copy-dependencies',
         '-DincludeScope=runtime','-DincludeGroupIds=org.openjfx',
         "-DoutputDirectory=$javafxDir")
+
+    # Dashboard editor dependencies belong on the application classpath.
+    # JavaFX stays on the separately assembled module path above.
+    Run $Mvn @('-pl','dashboard','dependency:copy-dependencies',
+        '-DincludeScope=runtime','-DexcludeGroupIds=org.openjfx',
+        "-DoutputDirectory=$inputDir")
 
     $pom = [xml](Get-Content 'pom.xml' -Raw)
     $version = $pom.project.version
@@ -68,8 +75,8 @@ win-console=false
 java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enable-native-access=javafx.graphics --module-path `$APPDIR/javafx --add-modules javafx.controls
 "@, $utf8NoBom)
 
-    Run "$bin\jpackage.exe" @('--type','app-image','--name','escorIA',
-        '--input',$inputDir,'--main-jar',$coreJar,'--main-class','escoria.core.Core',
+    Run "$bin\jpackage.exe" @('--type','app-image','--name','escorIA','--app-version',$AppVersion,
+        '--input',$inputDir,'--main-jar',$coreJar,'--main-class','escoria.application.Application',
         '--add-launcher',"escorIA-dashboard=$dashboardLauncher",
         '--add-launcher',"escorIA-companion=$companionLauncher",
         '--runtime-image',$runtime,'--win-console',
@@ -90,7 +97,10 @@ java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enabl
     Copy-Item "core\target\reports\apidocs" "$installedImage\documentation" -Recurse
 
     if (-not $SkipMsi) {
-        Run "$bin\jpackage.exe" @('--type','msi','--name','escorIA',
+        $resources = Join-Path $build 'wix-resources'
+        & (Join-Path $PSScriptRoot 'prepare-windows-upgrade.ps1') -Jdk $Jdk -Output $resources
+        Run "$bin\jpackage.exe" @('--type','msi','--name','escorIA','--app-version',$AppVersion,
+            '--resource-dir',$resources,
             '--app-image',$installedImage,'--win-per-user-install',
             '--install-dir','escorIA','--dest',$package)
     }

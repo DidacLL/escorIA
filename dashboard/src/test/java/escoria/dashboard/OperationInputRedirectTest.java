@@ -35,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OperationInputRedirectTest {
@@ -255,6 +256,29 @@ class OperationInputRedirectTest {
             @SuppressWarnings("unchecked")
             var mapVal = (Map<String, Object>) value;
             assertEquals("maxLoad: 55 kg", mapVal.get("sourceText"));
+            return null;
+        });
+    }
+
+    @Test
+    void recordedInputRoundTripsMultilineTextAndAnAbsentNumber() {
+        var type = recordType("Example", List.of(
+            new FieldDTO("text", "", scalar("java.lang.String")),
+            new FieldDTO("page", "", scalar("java.lang.Integer")),
+            new FieldDTO("items", "", listOf(scalar("java.lang.String")))
+        ));
+        var recorded = JSON.createObjectNode();
+        recorded.put("text", "one\r\n\r\ntwo");
+        recorded.putNull("page");
+        recorded.putArray("items").add("").add("three");
+
+        assertThrows(IllegalArgumentException.class, () ->
+            OperationInput.recordedDraft(type, JSON.readTree("{\"text\": \"incomplete\"}")));
+        onFxThread(() -> {
+            var input = new OperationInput();
+            input.show(type);
+            input.restoreDraft(OperationInput.recordedDraft(type, recorded));
+            assertEquals(recorded, JSON.valueToTree(input.getValue()));
             return null;
         });
     }

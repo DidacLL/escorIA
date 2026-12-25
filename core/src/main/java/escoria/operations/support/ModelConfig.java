@@ -19,11 +19,16 @@ import java.util.Properties;
  */
 public final class ModelConfig {
 
-    static final Path FILE = ApplicationPaths.CONFIGURATION.resolve("models.properties");
+    static final Path FILE = ApplicationPaths.ESCORIA_PROPERTIES;
 
     private static final String TEMPLATE = """
-        # escorIA local computational resources configuration
+        # escorIA settings
         # Point to any compatible local model files or binaries without recompiling.
+        #
+        # Desktop text defaults
+        # desktop.text.position=BOTTOM_RIGHT
+        # desktop.text.color=#FFFFFF
+        # desktop.text.size=24
         #
         # Dense text embedding with a compatible ONNX text encoder
         # embedding.onnx.model=
