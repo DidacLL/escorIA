@@ -1,7 +1,7 @@
 # System Resources, Adaptive Selection, and Installer — Design Note
 
 **Date:** 2026-12-22  
-**Status:** Engineer-accepted direction (pending Core `#125` review of the shared `SystemResources` snapshot and optional endpoint; Distribution & Installer area to be defined)
+**Status:** Engineer-accepted direction. Core `SystemResources` and endpoint are implemented (#165). Adaptive selection #166 remains to integrate against current Stage 2; Distribution #160 is an open finding, not an assigned implementation or release requirement.
 
 ---
 
@@ -26,9 +26,9 @@ One tiny, read-only Java snapshot separating:
 
 | Area | Role | What It Actually Needs | What It Does Not Need |
 |---|---|---|---|
-| **Core (`#125`)** | Owns the tiny `SystemResources` helper (briefly cached so repeated calls are cheap) and optionally exposes one read-only `getSystemResources` endpoint over `local-protocol`. | On-demand snapshot reusable inside Core and readable by frontends/installer. | No daemon, no telemetry DB, no continuous polling loop. |
+| **Core (merged #165)** | Owns the tiny `SystemResources` helper (briefly cached so repeated calls are cheap) and optionally exposes one read-only `getSystemResources` endpoint over `local-protocol`. | On-demand snapshot reusable inside Core and readable by frontends/installer. | No daemon, no telemetry DB, no continuous polling loop. |
 | **Families / Experiments (`#126`)** | `adaptive(Core)` selection methods (already anticipated in [ARCHITECTURE.md](../ARCHITECTURE.md)) read `core.getSystemResources()` in ordinary Java and pick an implementation. | Direct in-memory access to the snapshot. | No central scheduler, no capability DSL, no mandatory benchmarking. |
-| **Distribution & Installer** *(parallel area to define)* | Reads the same snapshot once during the installation wizard, shows a simple **recommended feature/model tier list** for that hardware range, installs or links `llama.cpp`, and invokes `llama.cpp`'s own CLI to download Hugging Face models—or lets the owner point to already-downloaded local `.gguf` files. | Reusable snapshot + simple editable recommendation catalog + `llama.cpp` CLI invocation. | No custom Hugging Face HTTP downloader; no hard locks blocking the owner from trying a larger model. |
+| **Distribution & Installer** *(#160; not assigned)* | Reads the same snapshot once during the installation wizard, shows a simple **recommended feature/model tier list** for that hardware range, installs or links `llama.cpp`, and invokes `llama.cpp`'s own CLI to download Hugging Face models—or lets the owner point to already-downloaded local `.gguf` files. | Reusable snapshot + simple editable recommendation catalog + `llama.cpp` CLI invocation. | No custom Hugging Face HTTP downloader; no hard locks blocking the owner from trying a larger model. |
 | **Dashboard** | Displays installed vs available resources, recommended tiers (and later the same wizard/model manager under `Configuration`), discovers/parses/edits configuration files directly in the UI (not just opening the folder), and shows hardware context during Playground/experiment comparisons. | Read-only snapshot + editable config UI under `Configuration`. | No UI gating or disabling Operations because hardware looks modest. |
 
 ---
@@ -61,5 +61,5 @@ One tiny, read-only Java snapshot separating:
 ## 6. Related References
 
 - Core `#125` design note: https://github.com/DidacLL/escorIA/pull/125#issuecomment-7932291833
-- Dashboard Stage 2 plan: [PLAN.md](../../.agents/stage2/dashboard/PLAN.md)
+- Dashboard Stage 2 plan: [current Stage 2 plan](../../.agents/stage2/PLAN.md)
 - Architecture (Family selection strategies): [ARCHITECTURE.md](../ARCHITECTURE.md)
