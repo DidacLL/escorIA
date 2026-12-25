@@ -11,16 +11,12 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
+import java.util.function.Function;
 import java.util.logging.FileHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -28,6 +24,7 @@ import java.util.logging.SimpleFormatter;
 
 import escoria.protocol.ApplicationPaths;
 import escoria.protocol.Notification;
+import escoria.protocol.SystemResources;
 
 import io.github.classgraph.ClassGraph;
 
@@ -60,21 +57,19 @@ public class Core {
         Class<?> outputType
     ) {}
 
-    private record PendingNotification(
-        Notification notification,
-        CompletableFuture<String> reply
-    ) {}
-
     private Map<String, OperationInfo> operations = Map.of();
     private Map<String, FamilyInfo> families = Map.of();
-    private final Map<UUID, PendingNotification> notifications = new ConcurrentHashMap<>();
+    private final OwnerNotifications ownerNotifications = new OwnerNotifications();
 
     private URLClassLoader routineClassLoader;
     private FileHandler logHandler;
     private RunExecutor executor;
     private RoutineCompiler routineCompiler;
+    private RoutineAuthoring routineAuthoring;
     private Database database;
     private CoreServer server;
+    private SystemResourceProbe resourceProbe;
+    private AutoCloseable backgroundListener;
 
     public static void main(String[] args) throws IOException {
         var core = new Core();
@@ -87,6 +82,14 @@ public class Core {
 
     /** Initializes storage, logging, discovery, crash recovery and the local TCP server. */
     public void start() throws IOException {
+        start(core -> null);
+    }
+
+    /**
+     * Starts one optional background listener after Core is ready to run Operations.
+     * The listener is closed before shutdown waits for active Runs.
+     */
+    public synchronized void start(Function<Core, AutoCloseable> startListener) throws IOException {
         try {
             // Bind the loopback port first so a duplicate Core fails before opening SQLite or resuming Runs.
             server = new CoreServer(this);
@@ -111,14 +114,18 @@ public class Core {
 
             database = new Database(directory.resolve("escoria.db"));
             database.open();
+            resourceProbe = new SystemResourceProbe(directory);
 
             executor = new RunExecutor(this);
             routineCompiler = new RoutineCompiler(this, classes);
+            routineAuthoring = new RoutineAuthoring(database, routineCompiler);
 
             discoverOperations();
 
+            ownerNotifications.open();
             resumeInterruptedRuns();
 
+            backgroundListener = startListener.apply(this);
             server.start();
         } catch (IOException | RuntimeException | Error failure) {
             stop();
@@ -127,17 +134,20 @@ public class Core {
     }
 
     /** Stops frontend requests, awaits active computation and drains pending database writes. */
-    public void stop() {
+    public synchronized void stop() {
+        ownerNotifications.close();
+        if (backgroundListener != null) {
+            try {
+                backgroundListener.close();
+            } catch (Exception failure) {
+                logger.log(Level.WARNING, "Cannot close background listener", failure);
+            } finally {
+                backgroundListener = null;
+            }
+        }
         if (server != null) {
             server.stop();
         }
-        // Unblock any Run waiting in askOwner(...) so shutdown never hangs once no UI can reply.
-        notifications.values().forEach(pending -> {
-            if (pending.reply() != null) {
-                pending.reply().cancel(true);
-            }
-        });
-        notifications.clear();
         if (executor != null) {
             executor.awaitCompletion();
         }
@@ -351,6 +361,11 @@ public class Core {
         return null;
     }
 
+    /** Reads the host's available resources without changing any settings. */
+    public SystemResources getSystemResources() {
+        return resourceProbe.read();
+    }
+
     /** Discovered Family interfaces keyed by fully qualified name. */
     public Map<String, FamilyInfo> getFamilies() {
         return families;
@@ -381,60 +396,36 @@ public class Core {
      * immediately. Automatically attributes the enclosing Run UUID when called inside a Run.
      */
     public void notifyOwner(String message) {
-        var id = UUID.randomUUID();
-        var runId = executor == null ? null : executor.currentRunId();
-        notifications.put(
-            id,
-            new PendingNotification(
-                new Notification(id, runId, message, false, Instant.now()),
-                null
-            )
-        );
+        ownerNotifications.post(currentRunId(), message);
     }
 
     /**
      * Queues a question for any connected UI and blocks only the calling thread until the owner
      * replies (other Runs continue concurrently). Survives frontend disconnect/reconnect.
+     * Shutdown cancels pending questions and prevents new ones from waiting.
      */
     public String askOwner(String message) {
-        var id = UUID.randomUUID();
-        var runId = executor == null ? null : executor.currentRunId();
-        var reply = new CompletableFuture<String>();
-        notifications.put(
-            id,
-            new PendingNotification(
-                new Notification(id, runId, message, true, Instant.now()),
-                reply
-            )
-        );
-        try {
-            return reply.get();
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException(interrupted);
-        } catch (ExecutionException failure) {
-            throw new RuntimeException(failure.getCause());
-        } finally {
-            notifications.remove(id);
-        }
+        return ownerNotifications.ask(currentRunId(), message);
     }
 
     List<Notification> getNotifications() {
-        return notifications.values().stream()
-            .map(PendingNotification::notification)
-            .sorted(Comparator.comparing(Notification::createdAt))
-            .toList();
+        return ownerNotifications.list();
     }
 
     void respondNotification(UUID id, String answer) {
-        var pending = notifications.remove(id);
-        if (pending != null && pending.reply() != null) {
-            pending.reply().complete(answer);
-        }
+        ownerNotifications.respond(id, answer);
+    }
+
+    private UUID currentRunId() {
+        return executor == null ? null : executor.currentRunId();
     }
 
     RunExecutor getRunExecutor() {
         return executor;
+    }
+
+    RoutineAuthoring getRoutineAuthoring() {
+        return routineAuthoring;
     }
 
     public RoutineCompiler getRoutineCompiler() {

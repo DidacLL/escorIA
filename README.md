@@ -26,6 +26,18 @@ The design selects Java 25 and JavaFX, with local TCP/JSON for live communicatio
 
 [Possible uses](documentation/ideas/POSSIBLE-USES.md) are speculative examples, not product requirements.
 
+### Windows upgrades
+
+Close Core and Dashboard before upgrading. The Windows build script produces
+MSI version `1.0.1` by default. It backs up owner files before removing a
+previous installation and restores them to the replacement. The recovery copy
+is kept under `%LOCALAPPDATA%` in an `escorIA-upgrade-*` folder.
+Pass a higher `-AppVersion` to the [build script](distribution/build.ps1) for
+a later upgrade package.
+
+Directly uninstalling a package still removes the installation directory.
+Before a standalone uninstall, back up owner files outside that directory.
+
 ## Working on an Operation
 
 Implementations are grouped into capability packages such as
@@ -54,7 +66,12 @@ Each built-in implementation owns its computational behaviour.
 ### Local model settings
 
 For built-in model-backed Operations, editable settings are in
-`configuration/models.properties` under the escorIA installation root.
+`configuration/escoria.properties` under the escorIA installation root. This
+UTF-8 file also holds shared desktop settings such as overlay text style.
+Dashboard shortcuts are stored separately in `configuration/dashboard.properties`.
+
+To reuse model settings from a Stage 1 installation, copy the keys you want
+from its `models.properties` into `escoria.properties`.
 The model and tokenizer paths select files. Options such as the encoder's
 output name and pooling or the QA export's no-answer token describe how
 that specific model is used. See
@@ -62,3 +79,12 @@ that specific model is used. See
 [`OnnxNliJudge`](core/src/main/java/escoria/operations/evidence/OnnxNliJudge.java) and
 [`OnnxQaExtract`](core/src/main/java/escoria/operations/extraction/OnnxQaExtract.java).
 New Operation instances read the settings when they open their resources.
+
+### Optional document inbox
+
+Set `document.inbox.directory` in `configuration/escoria.properties` to an
+existing folder. Relative paths resolve from the escorIA installation root.
+Start or restart the installed Core, then move completed PDF or DOCX files
+into the inbox from another folder on the same drive. Core runs the existing
+Document Text Extract Operation and records the results in Run history.
+Files already in the inbox are left alone.
