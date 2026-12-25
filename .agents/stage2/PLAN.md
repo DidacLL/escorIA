@@ -8,7 +8,7 @@
 |---|---|
 | [Product design #128](https://github.com/DidacLL/escorIA/pull/128) | Continue the existing product concept and visual identity work; settle concrete owner-facing experiences with the engineer as they become relevant. |
 | [Companion #123](https://github.com/DidacLL/escorIA/pull/123) | Continue assigned functionality, configuration and existing interaction facilities within the existing PR. The concrete Companion repertoire and experience remain design decisions with the engineer; interview examples are not assigned features. |
-| Dashboard ([#124, merged](https://github.com/DidacLL/escorIA/pull/124)) | Realize owner-facing assistance configuration and independent practical usability refinements through successive coherent contributions from current `stage2`. Use the applicable issues and existing implementation; no need to reopen #124 or wait for unrelated shared design questions. |
+| Dashboard ([#124, merged](https://github.com/DidacLL/escorIA/pull/124)) | [#177 — Established assistance configuration](https://github.com/DidacLL/escorIA/pull/177) and [#178 — Routine authoring and direct-use refinements](https://github.com/DidacLL/escorIA/pull/178). Separate contributions from current `stage2`; coordinate overlapping changes, do not reopen #124 or wait for unrelated shared design questions. |
 | Core ([#125, merged](https://github.com/DidacLL/escorIA/pull/125)) | Continue concrete shared adaptations from current `stage2`. #164, #165 and #167–#170 are merged. Investigate #175 and #176 without assuming changes to the established contracts; agree consequential changes with the engineer before implementation. |
 | [Experiments #126](https://github.com/DidacLL/escorIA/pull/126) | Continue Operations, Routines and Developer Toolkit development: computational techniques, learning, retained information, context and convenient interaction facilities. Integrate useful results; experiments may also stand alone. Use bounded independent contributions when simultaneous work benefits from isolation. |
 
@@ -22,9 +22,9 @@ Prioritize Routine authoring and configuration convenience, useful computation e
 
 | Work | Existing assignments and findings |
 |---|---|
-| Established assistance configuration | #171 and #156; Dashboard organization/configuration #130, #131, #139. Coordinate actual owner-facing design with #128 and Companion #123. |
-| Dashboard Routine authoring | #129, #133, #137, #159. Review the merged editor and the accepted tooling decision; do not repeat implemented work. |
-| Dashboard inputs and results | #145–#148, #150, #151, #155, #132, #134, #136, #140, #142. Check current behavior and improve actual gaps. |
+| Established assistance configuration | Dashboard #177, #171 and #156; Dashboard organization/configuration #130, #131, #139. Coordinate actual owner-facing design with #128 and Companion #123. |
+| Dashboard Routine authoring | Dashboard #178; #129, #133, #137, #159. Review the merged editor and the accepted tooling decision; do not repeat implemented work. |
+| Dashboard inputs and results | Dashboard #178; #145–#148, #150, #151, #155, #132, #134, #136, #140. Coordinate OS capability discovery #142 with #141 and actual Dashboard use. Check current behavior and improve actual gaps. |
 | Companion | #123, #154, #161; owner interaction #143. Concrete Companion features remain a design/experimentation opportunity, not a prescribed catalogue. |
 | Operations and Toolkit | #126, #141, #172–#174. Develop actual functionality, learning and convenient tools. Existing adaptive selection contribution #166 addresses #162; avoid duplicating it. |
 | Shared infrastructure | #175 (ongoing activity termination), #176 (notification control). Investigate concrete deficiencies; agree consequential contract changes with the engineer before implementation. This also applies if #156 or #159 needs a shared architecture change. |
