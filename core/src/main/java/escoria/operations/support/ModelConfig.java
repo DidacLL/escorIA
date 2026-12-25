@@ -9,6 +9,7 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.Path;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
 
@@ -79,23 +80,40 @@ public final class ModelConfig {
 
     /** Loads current properties, creating a documented template file if none exists yet. */
     public static ModelConfig load() {
+        return load(FILE);
+    }
+
+    static ModelConfig load(Path file) {
+        Objects.requireNonNull(file, "file");
         var props = new Properties();
         try {
-            if (!Files.exists(FILE)) {
-                Files.createDirectories(FILE.getParent());
+            if (!Files.exists(file)) {
+                Path parent = file.getParent();
+                if (parent != null) {
+                    Files.createDirectories(parent);
+                }
                 try {
-                    Files.writeString(FILE, TEMPLATE, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+                    Files.writeString(file, TEMPLATE, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
                 } catch (FileAlreadyExistsException ignored) {
                     // Another operation initialized the file first.
                 }
             }
-            try (var in = Files.newBufferedReader(FILE, StandardCharsets.UTF_8)) {
+            try (var in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
                 props.load(in);
             }
         } catch (IOException failure) {
-            throw new UncheckedIOException("Cannot read model configuration " + FILE, failure);
+            throw new UncheckedIOException("Cannot read model configuration " + file, failure);
         }
         return new ModelConfig(props);
+    }
+
+    static ModelConfig of(Properties values) {
+        Objects.requireNonNull(values, "values");
+        var copy = new Properties();
+        for (String key : values.stringPropertyNames()) {
+            copy.setProperty(key, values.getProperty(key));
+        }
+        return new ModelConfig(copy);
     }
 
     public Optional<String> get(String key) {
