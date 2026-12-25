@@ -16,7 +16,7 @@ import java.util.function.Consumer;
 
 /**
  * Extractive question answering using a compatible owner-configured ONNX QA model
- * ({@code qa.onnx.model} + {@code qa.onnx.tokenizer} in {@code models.properties}).
+ * ({@code qa.onnx.model} + {@code qa.onnx.tokenizer} in {@code escoria.properties}).
  *
  * <p>The loaded ONNX session and tokenizer are owned by this instance and released by {@link #close()}.
  * Long contexts are scanned in overlapping windows. Answer offsets refer to the original input.

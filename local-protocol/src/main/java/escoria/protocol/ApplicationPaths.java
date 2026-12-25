@@ -26,6 +26,9 @@ public final class ApplicationPaths {
     public static final Path CONFIGURATION =
         ROOT.resolve("configuration");
 
+    /** Owner-editable settings shared by Core functionality and the desktop toolkit. */
+    public static final Path ESCORIA_PROPERTIES = CONFIGURATION.resolve("escoria.properties");
+
     /** Owner-accessible retained information used and updated by Operations. */
     public static final Path INFORMATION =
         ROOT.resolve("information");

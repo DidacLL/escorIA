@@ -1,5 +1,7 @@
 # Core — Stage 2
 
+**Historical assignment:** PR #125 is merged. See [current Stage 2 work](../PLAN.md#current-work) and the specific subsequent Core contributions. Do not start new work from this historical assignment.
+
 **Outcome:** Adapt the resident Core, shared local protocol and application Database to concrete needs arising from the product and its contributors. Do not prescribe a speculative redesign.
 
 ## Work
