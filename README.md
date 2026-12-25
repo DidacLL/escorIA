@@ -6,11 +6,11 @@ The research asks how much useful assistance ordinary computers can provide by c
 
 ## Development status
 
-**Stage 1 development baseline, 17 December 2026.** The product, architecture and technical decisions have been reconciled and accepted in [PR #113](https://github.com/DidacLL/escorIA/pull/113). The previous application implementation is historical ([revision](https://github.com/DidacLL/escorIA/tree/336fd1a5842c11d38ce51c3071cf48518757f16e)); it is not the basis for new implementation. Academic work, research and engineering evidence remain available.
+**Stage 1 is merged into `main`.** [Stage 1 integration (#117)](https://github.com/DidacLL/escorIA/pull/117) brings together the [Windows application foundation (#118)](https://github.com/DidacLL/escorIA/pull/118) and the [computational functionality (#120)](https://github.com/DidacLL/escorIA/pull/120) built on it.
 
-Development continues within Stage 1 and the established academic plan. `main` is the accepted baseline; [`plan/stage1`](https://github.com/DidacLL/escorIA/tree/plan/stage1) integrates Stage 1 and [`plan/stage1-application`](https://github.com/DidacLL/escorIA/tree/plan/stage1-application) implements Part 1 (resident Core, `local-protocol`, JavaFX Dashboard, and Windows packaging). Find active Plans in the [open pull requests](https://github.com/DidacLL/escorIA/pulls). Previous closed assignments and other historical branches are evidence, not work to resume. Stage 1 Part 2 (useful Operations, families, Routines, and computational experiments) builds directly on this application base.
+**Stage 2 is active.** Work integrates on [`stage2` (#127)](https://github.com/DidacLL/escorIA/pull/127). The [current Stage 2 work plan](https://github.com/DidacLL/escorIA/blob/stage2/.agents/stage2/PLAN.md) is the authoritative entry point for active contributions and their scope. Ordinary development and collaborative computational experimentation proceed independently. [AGENTS.md](https://github.com/DidacLL/escorIA/blob/stage2/AGENTS.md) guides AI contributors. [Open findings](https://github.com/DidacLL/escorIA/issues?q=is%3Aissue%20is%3Aopen) are not a mandatory release checklist.
 
-[Stage 1 and Stage 2](STAGE-1.md) remain the academic commitments. Stage 1 first develops and verifies the Core and Dashboard independently of their eventual functionality, then develops useful Operations and experiments with the working application. Stage 2 develops the Companion, everyday assistance behaviour and the product UI.
+[Stage 1 and Stage 2](STAGE-1.md) describe the delivery stages. Historical designs, branches and research are evidence, not current assignments.
 
 | Start here | What it covers |
 |---|---|
@@ -25,6 +25,12 @@ Development continues within Stage 1 and the established academic plan. `main` i
 The design selects Java 25 and JavaFX, with local TCP/JSON for live communication with the resident Core. Routines compose Operations through ordinary Java. Operations can use libraries, files and existing tools directly. The application is independent of the particular Operations implemented within it.
 
 [Possible uses](documentation/ideas/POSSIBLE-USES.md) are speculative examples, not product requirements.
+
+### Code entry points
+
+- [Core](core/src/main/java/escoria/core/Core.java) owns the resident application. [Run](core/src/main/java/escoria/core/Run.java) holds one execution and its values.
+- [CoreClient](local-protocol/src/main/java/escoria/protocol/CoreClient.java) is the local client used by the independent frontends. Start at [Dashboard](dashboard/src/main/java/escoria/dashboard/Dashboard.java) for the advanced interface.
+- [Families](core/src/main/java/escoria/families) describe interchangeable functionality. [Operations](core/src/main/java/escoria/operations) perform computations or actions, and [Routines](core/src/main/java/escoria/routines) compose them. The [Developer Toolkit](core/src/main/java/escoria/toolkit) provides shared Java helpers.
 
 ## Working on an Operation
 
