@@ -20,7 +20,7 @@ The former Stage 1 SDD, implementation and associated Plans are historical. Thei
 
 Develop the authorized functionality using ordinary Java, existing libraries and the resources of the computer.
 
-For active Stage 2 work, use the [Stage 2 plan](.agents/stage2/PLAN.md) and the relevant sections of the [product expansion interview](documentation/STAGE-2-PRODUCT-EXPANSION.md). Examples and unresolved questions in the interview are not assigned requirements.
+For active Stage 2 work, use the [Stage 2 plan](.agents/stage2/PLAN.md) and the relevant sections of the [product expansion interview](documentation/STAGE-2-PRODUCT-EXPANSION.md). Examples and unresolved questions in the interview are not assigned requirements. Open issues are findings and work opportunities, not a mandatory release checklist or blanket authorization to implement their contents. Work on the authorized outcome.
 
 Read the relevant documentation and actual code. Make ordinary engineering decisions directly. Discuss changes to the product or accepted architecture with the engineer before implementing them.
 

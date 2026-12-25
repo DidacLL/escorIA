@@ -4,19 +4,21 @@
 
 ## Work
 
-| Area | Contribution |
+| Area | Contribution and development path |
 |---|---|
-| [Product design #128](https://github.com/DidacLL/escorIA/pull/128) | Develop the product concept and visual identity, with the engineer. |
-| [Companion #123](https://github.com/DidacLL/escorIA/pull/123) | Desktop pet whose functionality comes from specific assigned Routines. Its design and possible responses remain undecided; the character is temporary. |
-| Dashboard ([#124, merged](https://github.com/DidacLL/escorIA/pull/124)) | Refine the interface for use, authoring, observation and experimentation; outstanding findings remain in linked issues. New contributions start from `stage2`. |
-| Core ([#125, merged](https://github.com/DidacLL/escorIA/pull/125)) | Adapt the runtime and shared interfaces for actual needs that arise. Subsequent Core contributions #164, #165 and #167–#170 are merged into `stage2`. Start new contributions from the current integration branch. |
-| [Experiments #126](https://github.com/DidacLL/escorIA/pull/126) | Explore and develop Operations, Routines, computational techniques and retained information. Integrate useful results; experiments may also stand alone. |
+| [Product design #128](https://github.com/DidacLL/escorIA/pull/128) | Continue the existing product concept and visual identity work; settle concrete owner-facing experiences with the engineer as they become relevant. |
+| [Companion #123](https://github.com/DidacLL/escorIA/pull/123) | Continue assigned functionality, configuration and existing interaction facilities within the existing PR. The concrete Companion repertoire and experience remain design decisions with the engineer; interview examples are not assigned features. |
+| Dashboard ([#124, merged](https://github.com/DidacLL/escorIA/pull/124)) | Realize owner-facing assistance configuration and independent practical usability refinements through successive coherent contributions from current `stage2`. Use the applicable issues and existing implementation; no need to reopen #124 or wait for unrelated shared design questions. |
+| Core ([#125, merged](https://github.com/DidacLL/escorIA/pull/125)) | Continue concrete shared adaptations from current `stage2`. #164, #165 and #167–#170 are merged. Investigate #175 and #176 without assuming changes to the established contracts; agree consequential changes with the engineer before implementation. |
+| [Experiments #126](https://github.com/DidacLL/escorIA/pull/126) | Continue Operations, Routines and Developer Toolkit development: computational techniques, learning, retained information, context and convenient interaction facilities. Integrate useful results; experiments may also stand alone. Use bounded independent contributions when simultaneous work benefits from isolation. |
 
 The areas jointly produce assistance through actions, available context, information retained over time and interactions. They do not exhaust the possibilities of Stage 2. Integrate coherent increments on `stage2`; evaluate combined owner journeys on Windows, including discovery, authoring, execution, interaction, history and recovery. The engineer decides consequential product and architecture changes and accepts delivery.
 
 ## Current work
 
-Use the issues below to select coherent contributions. They locate the remaining work, not a mandatory Stage 2 feature catalogue. Start independent new contributions from the current `stage2`; update an existing open contribution before changing it. Keep concurrent changes to the same files coordinated.
+**Open issues are not a mandatory release checklist, a fixed feature catalogue or a blanket authorization to implement everything in Stage 2.** They include actionable gaps, investigations, and ideas of potential value. Select coherent contributions within the agreed objective and applicable contracts; satisfy the selected assignment's own outcome. Unselected or unresolved findings may remain open on delivery. The engineer accepts delivery based on the agreed outcome and the application’s actual behavior, not the number of closed issues.
+
+Prioritize Routine authoring and configuration convenience, useful computation exploiting retained information, and activation and interaction of established assistance. These are complementary development directions, not sequential milestones or new requirements. Continue independent work where possible. Start new contributions from current `stage2`; update existing open contributions before changing them. Coordinate overlapping writes.
 
 | Work | Existing assignments and findings |
 |---|---|
