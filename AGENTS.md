@@ -20,9 +20,9 @@ The former Stage 1 SDD, implementation and associated Plans are historical. Thei
 
 Develop the authorized functionality using ordinary Java, existing libraries and the resources of the computer.
 
-During the first part of Stage 1, build the Core and Dashboard independently of the Operations that will eventually provide useful assistance.
+For active Stage 2 work, use the [Stage 2 plan](.agents/stage2/PLAN.md) and the relevant sections of the [product expansion interview](documentation/STAGE-2-PRODUCT-EXPANSION.md). Examples and unresolved questions in the interview are not assigned requirements.
 
-Read the relevant documentation and actual code. Make ordinary engineering decisions directly. Discuss changes to the product or architecture with the engineer.
+Read the relevant documentation and actual code. Make ordinary engineering decisions directly. Discuss changes to the product or accepted architecture with the engineer before implementing them.
 
 Investigate alternatives where they offer useful possibilities or resolve actual engineering difficulties. Verify the resulting software in the appropriate environment.
 
@@ -40,7 +40,7 @@ The following guides describe responsibilities, not separate agents or mandatory
 | Assess defects and maintenance | [Maintenance](workflows/REPOSITORY-MAINTENANCE.md) |
 | Academic writing | [LaTeX](workflows/LATEX-EXPERT.md) |
 
-For Stage 2 findings, search existing issues and create or update one linked to the responsible area PR. Bring concrete shared runtime, protocol or database changes to Core #125; ordinary experiments need no Core permission.
+For Stage 2 findings, search existing issues and create or update one linked to the responsible active contribution. Bring concrete shared runtime, protocol or database needs to the relevant Core contribution through the [Stage 2 plan](.agents/stage2/PLAN.md); #125 is merged. Ordinary experiments need no Core permission.
 
 ## Shared work and publication
 

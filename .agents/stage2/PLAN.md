@@ -8,15 +8,17 @@
 |---|---|
 | [Product design #128](https://github.com/DidacLL/escorIA/pull/128) | Develop the product concept and visual identity, with the engineer. |
 | [Companion #123](https://github.com/DidacLL/escorIA/pull/123) | Desktop pet whose functionality comes from specific assigned Routines. Its design and possible responses remain undecided; the character is temporary. |
-| [Dashboard #124](https://github.com/DidacLL/escorIA/pull/124) | Refine the advanced interface for use, authoring, observation and experimentation. |
-| [Core #125](https://github.com/DidacLL/escorIA/pull/125) | Adapt the runtime and shared interfaces for actual needs that arise. |
+| Dashboard ([#124, merged](https://github.com/DidacLL/escorIA/pull/124)) | Refine the interface for use, authoring, observation and experimentation; outstanding findings remain in linked issues. New contributions start from `stage2`. |
+| Core ([#125, merged](https://github.com/DidacLL/escorIA/pull/125)) | Adapt the runtime and shared interfaces for actual needs that arise. Subsequent Core contributions #164, #165 and #167–#170 are merged into `stage2`. Start new contributions from the current integration branch. |
 | [Experiments #126](https://github.com/DidacLL/escorIA/pull/126) | Explore and develop Operations, Routines, computational techniques and retained information. Integrate useful results; experiments may also stand alone. |
 
 The areas jointly produce assistance through actions, available context, information retained over time and interactions. They do not exhaust the possibilities of Stage 2. Integrate coherent increments on `stage2`; evaluate combined owner journeys on Windows, including discovery, authoring, execution, interaction, history and recovery. The engineer decides consequential product and architecture changes and accepts delivery.
 
 ## Context and decisions
 
-The engineer accepted the [Routine editor tooling decision](https://github.com/DidacLL/escorIA/blob/stage2-dashboard/documentation/research/routine-editor-tooling.md) for Dashboard #124 and confirmed that the [Windows product review](https://github.com/DidacLL/escorIA/blob/c0cd6ca3e0b3983c1eb10763fd32819ea9c69837/.agents/stage2/design/PRODUCT-REVIEW.md) used the current version. The review's other stated coverage limits remain.
+The engineer accepted the [Stage 2 product expansion interview](../../documentation/STAGE-2-PRODUCT-EXPANSION.md). Consult the relevant sections for the agreed product clarifications, reasoning and implementation evidence; its examples and unresolved decisions are not assigned requirements. The established architecture remains applicable.
+
+The engineer accepted the [Routine editor tooling decision](../../documentation/research/routine-editor-tooling.md) for Dashboard #124 and confirmed that the [Windows product review](https://github.com/DidacLL/escorIA/blob/c0cd6ca3e0b3983c1eb10763fd32819ea9c69837/.agents/stage2/design/PRODUCT-REVIEW.md) used the current version. The review's other stated coverage limits remain.
 
 Start from the current branch, code and relevant PR. The code shows what exists, not automatically what is intended. Explicit engineer decisions establish intent; investigate discrepancies rather than treating an AI-written document or implementation as infallible. Use project documents, research, prior reports and historical code selectively for the question at hand; examples are not requirements. Preserve useful Stage 1 results and verify whether historical findings still apply.
 
