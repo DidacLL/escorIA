@@ -43,6 +43,10 @@ public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEval
         return ModelConfig.load().hasFiles(SETTINGS + ".model", SETTINGS + ".tokenizer");
     }
 
+    public static boolean isAdaptiveCandidate(Core core) {
+        return OnnxSupport.isAdaptiveCandidate(core, SETTINGS, 1);
+    }
+
     private void openModel() throws IOException, OrtException {
         var config = ModelConfig.load();
         labels = readLabels(config, config.requirePath(SETTINGS + ".model"));
