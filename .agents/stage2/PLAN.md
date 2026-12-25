@@ -14,6 +14,22 @@
 
 The areas jointly produce assistance through actions, available context, information retained over time and interactions. They do not exhaust the possibilities of Stage 2. Integrate coherent increments on `stage2`; evaluate combined owner journeys on Windows, including discovery, authoring, execution, interaction, history and recovery. The engineer decides consequential product and architecture changes and accepts delivery.
 
+## Current work
+
+Use the issues below to select coherent contributions. They locate the remaining work, not a mandatory Stage 2 feature catalogue. Start independent new contributions from the current `stage2`; update an existing open contribution before changing it. Keep concurrent changes to the same files coordinated.
+
+| Work | Existing assignments and findings |
+|---|---|
+| Established assistance configuration | #171 and #156; Dashboard organization/configuration #130, #131, #139. Coordinate actual owner-facing design with #128 and Companion #123. |
+| Dashboard Routine authoring | #129, #133, #137, #159. Review the merged editor and the accepted tooling decision; do not repeat implemented work. |
+| Dashboard inputs and results | #145–#148, #150, #151, #155, #132, #134, #136, #140, #142. Check current behavior and improve actual gaps. |
+| Companion | #123, #154, #161; owner interaction #143. Concrete Companion features remain a design/experimentation opportunity, not a prescribed catalogue. |
+| Operations and Toolkit | #126, #141, #172–#174. Develop actual functionality, learning and convenient tools. Existing adaptive selection contribution #166 addresses #162; avoid duplicating it. |
+| Shared infrastructure | #175 (ongoing activity termination), #176 (notification control). Investigate concrete deficiencies; agree consequential contract changes with the engineer before implementation. This also applies if #156 or #159 needs a shared architecture change. |
+| Installed behavior and distribution | #144, #160. Existing #163 updates README status separately. |
+
+Most implementation and experiments within agreed objectives can proceed independently using established contracts. The engineer is needed for consequential product or architecture decisions, not ordinary engineering choices. An unresolved shared design need does not block unrelated work. #157 and #158 are completed; #125 and #124 are merged.
+
 ## Context and decisions
 
 The engineer accepted the [Stage 2 product expansion interview](../../documentation/STAGE-2-PRODUCT-EXPANSION.md). Consult the relevant sections for the agreed product clarifications, reasoning and implementation evidence; its examples and unresolved decisions are not assigned requirements. The established architecture remains applicable.

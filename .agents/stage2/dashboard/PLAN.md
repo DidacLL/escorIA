@@ -1,5 +1,7 @@
 # Dashboard — Stage 2
 
+**Historical assignment:** PR #124 is merged. This note preserves its working context, including earlier next-step ideas; it is not an active assignment. See [current Stage 2 work](../PLAN.md#current-work) and the open Dashboard issues.
+
 **Outcome:** Improve the advanced interface through actual use: discovering and executing functionality, authoring Routines, inspecting activity, editing configuration and information, and comparing experiments.
 
 ## Work
