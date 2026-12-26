@@ -8,15 +8,16 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * File-backed binary storage for named computational artifacts, not an Operation.
@@ -31,7 +32,6 @@ public final class ComputationalStateStore {
 
     private record CacheEntry(Artifact<?> artifact, long diskMtime, long diskSize) {}
 
-    private static final ConcurrentHashMap<Path, ReentrantReadWriteLock> LOCKS = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Path, CacheEntry> CACHE = new ConcurrentHashMap<>();
 
     private final Path root;
@@ -58,6 +58,28 @@ public final class ComputationalStateStore {
                 throw new IllegalArgumentException("Vector metadata requires a model identity and positive dimensions.");
             }
         }
+
+        /**
+         * Creates metadata for a non-vector artifact identified solely by its format schema.
+         *
+         * @param format non-blank payload format identifier (including schema version)
+         * @return non-vector artifact metadata
+         */
+        public static Metadata format(String format) {
+            return new Metadata(format, null, null);
+        }
+
+        /**
+         * Creates metadata for a vector artifact bound to an embedding model and dimensionality.
+         *
+         * @param format non-blank payload format identifier
+         * @param modelId non-blank embedding model identifier
+         * @param dimensions positive vector dimensionality
+         * @return vector artifact metadata
+         */
+        public static Metadata vectors(String format, String modelId, int dimensions) {
+            return new Metadata(format, modelId, dimensions);
+        }
     }
 
     public record Artifact<T>(Metadata metadata, T payload) implements Serializable {
@@ -81,6 +103,7 @@ public final class ComputationalStateStore {
         // Serialize to a sibling temp file outside the write lock so readers are not blocked during encoding.
         Files.createDirectories(target.getParent());
         Path temporary = Files.createTempFile(target.getParent(), "state-", ".tmp");
+        Throwable primary = null;
         try {
             try (var out = new ObjectOutputStream(
                     new BufferedOutputStream(Files.newOutputStream(temporary), IO_BUFFER_BYTES))) {
@@ -88,10 +111,10 @@ public final class ComputationalStateStore {
             }
 
             // Atomically replace the target file and refresh the cache under the per-path write lock.
-            var writeLock = lockFor(target).writeLock();
+            var writeLock = ToolkitFiles.lockFor(target).writeLock();
             writeLock.lock();
             try {
-                moveReplacing(temporary, target);
+                ToolkitFiles.moveReplacing(temporary, target);
                 BasicFileAttributes attrs = Files.readAttributes(target, BasicFileAttributes.class);
                 CACHE.put(target, new CacheEntry(
                     artifact, attrs.lastModifiedTime().toMillis(), attrs.size()
@@ -99,8 +122,11 @@ public final class ComputationalStateStore {
             } finally {
                 writeLock.unlock();
             }
+        } catch (Throwable failure) {
+            primary = failure;
+            throw failure;
         } finally {
-            Files.deleteIfExists(temporary);
+            ToolkitFiles.cleanupTemporary(temporary, primary);
         }
     }
 
@@ -110,11 +136,17 @@ public final class ComputationalStateStore {
             return false;
         }
         Path target = normalizedPath(kind, name);
-        if (Files.isRegularFile(target)) {
-            return true;
+        var readLock = ToolkitFiles.lockFor(target).readLock();
+        readLock.lock();
+        try {
+            if (Files.isRegularFile(target)) {
+                return true;
+            }
+            CACHE.remove(target);
+            return false;
+        } finally {
+            readLock.unlock();
         }
-        CACHE.remove(target);
-        return false;
     }
 
     /**
@@ -138,47 +170,225 @@ public final class ComputationalStateStore {
 
         // Hold the per-path read lock across stat, cache check, and fallback deserialization so
         // a cold read can never overwrite a fresher concurrent save.
-        var readLock = lockFor(target).readLock();
+        var readLock = ToolkitFiles.lockFor(target).readLock();
         readLock.lock();
         try {
-            BasicFileAttributes attrs;
-            try {
-                attrs = Files.readAttributes(target, BasicFileAttributes.class);
-            } catch (NoSuchFileException missing) {
-                CACHE.remove(target);
-                throw missing;
-            }
-
-            long mtime = attrs.lastModifiedTime().toMillis();
-            long size = attrs.size();
-            CacheEntry cached = CACHE.get(target);
-            if (cached != null && cached.diskMtime() == mtime && cached.diskSize() == size) {
-                return castArtifact(cached.artifact(), kind, name, payloadType);
-            }
-
-            // Cache miss (cold start or external file edit): deserialize from .bin on disk.
-            Artifact<?> loaded;
-            try (var in = new ObjectInputStream(
-                    new BufferedInputStream(Files.newInputStream(target), IO_BUFFER_BYTES))) {
-                Object raw = in.readObject();
-                if (!(raw instanceof Artifact<?> artifact) || artifact.metadata() == null || artifact.payload() == null) {
-                    throw new IOException("Invalid computational state: " + kind + "/" + name);
-                }
-                loaded = artifact;
-            } catch (ClassNotFoundException | ClassCastException failure) {
-                throw new IOException("Cannot read computational state: " + kind + "/" + name, failure);
-            }
-
-            Artifact<T> typed = castArtifact(loaded, kind, name, payloadType);
-            CACHE.put(target, new CacheEntry(loaded, mtime, size));
-            return typed;
+            return readArtifactUnderLock(target, kind, name, payloadType)
+                    .orElseThrow(() -> new NoSuchFileException(target.toString()));
         } finally {
             readLock.unlock();
         }
     }
 
-    private static ReentrantReadWriteLock lockFor(Path target) {
-        return LOCKS.computeIfAbsent(target, ignored -> new ReentrantReadWriteLock());
+    /**
+     * Finds a typed artifact if present on disk, verifying expected metadata and payload type.
+     *
+     * @param <T> expected payload type
+     * @param kind artifact kind directory name
+     * @param name artifact name
+     * @param expected expected metadata schema
+     * @param payloadType expected payload class
+     * @return the persisted payload when present, or {@link Optional#empty()} when absent
+     * @throws IOException if the stored metadata or payload type is incompatible or unreadable
+     */
+    public <T> Optional<T> find(String kind, String name, Metadata expected, Class<T> payloadType)
+            throws IOException {
+        Objects.requireNonNull(expected);
+        Optional<Artifact<T>> artifact = findArtifact(kind, name, payloadType);
+        if (artifact.isEmpty()) {
+            return Optional.empty();
+        }
+        if (!expected.equals(artifact.get().metadata())) {
+            throw new IOException("Incompatible computational state: " + kind + "/" + name);
+        }
+        return Optional.of(artifact.get().payload());
+    }
+
+    /**
+     * Finds an artifact (metadata and payload) if present on disk, serving from the in-memory
+     * cache when the on-disk file is unchanged.
+     *
+     * @param <T> expected payload type
+     * @param kind artifact kind directory name
+     * @param name artifact name
+     * @param payloadType expected payload class
+     * @return the persisted artifact when present, or {@link Optional#empty()} when absent
+     * @throws IOException if the stored payload type is incompatible or unreadable
+     */
+    public <T> Optional<Artifact<T>> findArtifact(String kind, String name, Class<T> payloadType)
+            throws IOException {
+        Objects.requireNonNull(payloadType);
+        Path target = normalizedPath(kind, name);
+
+        var readLock = ToolkitFiles.lockFor(target).readLock();
+        readLock.lock();
+        try {
+            return readArtifactUnderLock(target, kind, name, payloadType);
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    /**
+     * Atomically reads, transforms, and persists an artifact under the target path's write lock.
+     *
+     * <p>When no artifact exists on disk, the {@code updater} receives {@link Optional#empty()}.
+     * Parent directories and temporary files are created only after {@code updater} returns a
+     * non-null {@link Serializable} payload.
+     *
+     * @param <T> payload type
+     * @param kind artifact kind directory name
+     * @param name artifact name
+     * @param metadata expected metadata for existing artifacts and metadata for the persisted value
+     * @param payloadType expected payload class
+     * @param updater function computing the replacement payload from the current optional payload
+     * @return the persisted payload returned by {@code updater}
+     * @throws IOException if existing state is incompatible, the updated payload is not
+     *     {@link Serializable}, or an I/O error occurs
+     */
+    public <T> T update(
+            String kind,
+            String name,
+            Metadata metadata,
+            Class<T> payloadType,
+            Function<Optional<T>, T> updater) throws IOException {
+        Path target = normalizedPath(kind, name);
+        Objects.requireNonNull(metadata);
+        Objects.requireNonNull(payloadType);
+        Objects.requireNonNull(updater);
+
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
+        writeLock.lock();
+        try {
+            Optional<Artifact<T>> existing = readArtifactUnderLock(target, kind, name, payloadType);
+            if (existing.isPresent() && !metadata.equals(existing.get().metadata())) {
+                throw new IOException("Incompatible computational state: " + kind + "/" + name);
+            }
+
+            boolean persisted = false;
+            try {
+                T updated = updater.apply(existing.map(Artifact::payload));
+                Objects.requireNonNull(updated, "Computational state payload must not be null.");
+                if (!(updated instanceof Serializable)) {
+                    throw new IOException("Computational state payload must be Serializable: " + updated.getClass().getName());
+                }
+
+                var artifact = new Artifact<>(metadata, updated);
+                Files.createDirectories(target.getParent());
+                Path temporary = Files.createTempFile(target.getParent(), "state-", ".tmp");
+                Throwable primary = null;
+                try {
+                    try (var out = new ObjectOutputStream(
+                            new BufferedOutputStream(Files.newOutputStream(temporary), IO_BUFFER_BYTES))) {
+                        out.writeObject(artifact);
+                    }
+                    ToolkitFiles.moveReplacing(temporary, target);
+                    BasicFileAttributes attrs = Files.readAttributes(target, BasicFileAttributes.class);
+                    CACHE.put(target, new CacheEntry(
+                            artifact, attrs.lastModifiedTime().toMillis(), attrs.size()
+                    ));
+                    persisted = true;
+                    return updated;
+                } catch (Throwable failure) {
+                    primary = failure;
+                    throw failure;
+                } finally {
+                    ToolkitFiles.cleanupTemporary(temporary, primary);
+                }
+            } finally {
+                if (!persisted) {
+                    CACHE.remove(target);
+                }
+            }
+        } finally {
+            writeLock.unlock();
+        }
+    }
+
+    /**
+     * Deletes a named artifact if present on disk and evicts any cached entry.
+     *
+     * @param kind artifact kind directory name
+     * @param name artifact name
+     * @return {@code true} if an artifact file existed and was deleted
+     * @throws IOException if deletion fails
+     */
+    public boolean delete(String kind, String name) throws IOException {
+        Path target = normalizedPath(kind, name);
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
+        writeLock.lock();
+        try {
+            boolean deleted = Files.deleteIfExists(target);
+            CACHE.remove(target);
+            return deleted;
+        } finally {
+            writeLock.unlock();
+        }
+    }
+
+    /**
+     * Lists all valid artifact names currently stored under the given kind directory.
+     *
+     * @param kind artifact kind directory name
+     * @return sorted immutable list of artifact names (without the {@code .bin} extension),
+     *     or an empty list if the kind directory does not exist
+     * @throws IOException if listing the directory fails
+     */
+    public List<String> list(String kind) throws IOException {
+        Path dir = root.resolve(ToolkitFiles.requireSegment(kind, "computational state name"))
+                .toAbsolutePath()
+                .normalize();
+        if (!Files.isDirectory(dir)) {
+            return List.of();
+        }
+        try (Stream<Path> entries = Files.list(dir)) {
+            return entries
+                    .filter(Files::isRegularFile)
+                    .map(path -> path.getFileName().toString())
+                    .filter(fileName -> fileName.endsWith(".bin"))
+                    .map(fileName -> fileName.substring(0, fileName.length() - 4))
+                    .filter(ToolkitFiles::isValidSegment)
+                    .sorted()
+                    .toList();
+        }
+    }
+
+    private <T> Optional<Artifact<T>> readArtifactUnderLock(
+            Path target,
+            String kind,
+            String name,
+            Class<T> payloadType) throws IOException {
+        BasicFileAttributes attrs;
+        try {
+            attrs = Files.readAttributes(target, BasicFileAttributes.class);
+        } catch (NoSuchFileException missing) {
+            CACHE.remove(target);
+            return Optional.empty();
+        }
+
+        long mtime = attrs.lastModifiedTime().toMillis();
+        long size = attrs.size();
+        CacheEntry cached = CACHE.get(target);
+        if (cached != null && cached.diskMtime() == mtime && cached.diskSize() == size) {
+            return Optional.of(castArtifact(cached.artifact(), kind, name, payloadType));
+        }
+
+        // Cache miss (cold start or external file edit): deserialize from .bin on disk.
+        Artifact<?> loaded;
+        try (var in = new ObjectInputStream(
+                new BufferedInputStream(Files.newInputStream(target), IO_BUFFER_BYTES))) {
+            Object raw = in.readObject();
+            if (!(raw instanceof Artifact<?> artifact) || artifact.metadata() == null || artifact.payload() == null) {
+                throw new IOException("Invalid computational state: " + kind + "/" + name);
+            }
+            loaded = artifact;
+        } catch (ClassNotFoundException | ClassCastException failure) {
+            throw new IOException("Cannot read computational state: " + kind + "/" + name, failure);
+        }
+
+        Artifact<T> typed = castArtifact(loaded, kind, name, payloadType);
+        CACHE.put(target, new CacheEntry(loaded, mtime, size));
+        return Optional.of(typed);
     }
 
     @SuppressWarnings("unchecked")
@@ -194,23 +404,10 @@ public final class ComputationalStateStore {
         return (Artifact<T>) raw;
     }
 
-    private static void moveReplacing(Path temporary, Path target) throws IOException {
-        try {
-            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (AtomicMoveNotSupportedException unsupported) {
-            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
-        }
-    }
-
     private Path normalizedPath(String kind, String name) {
-        return root.resolve(segment(kind)).resolve(segment(name) + ".bin").toAbsolutePath().normalize();
-    }
-
-    // Portable single path component; rejects traversal and path separators across platforms.
-    private static String segment(String value) {
-        if (value == null || !value.matches("[A-Za-z0-9][A-Za-z0-9_-]{0,119}")) {
-            throw new IllegalArgumentException("Invalid computational state name: " + value);
-        }
-        return value;
+        return root.resolve(ToolkitFiles.requireSegment(kind, "computational state name"))
+                .resolve(ToolkitFiles.requireSegment(name, "computational state name") + ".bin")
+                .toAbsolutePath()
+                .normalize();
     }
 }
