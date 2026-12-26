@@ -1,0 +1,69 @@
+{
+  "n_pairs": 40,
+  "n_warmup_pairs": 5,
+  "n_child_runs": 135,
+  "parent_run_id": "0b64759d-9fdd-4151-baab-0dc1bceb0855",
+  "parent_wall_ms": 71239.00719999983,
+  "direct": {
+    "median_ms": 1375.39365,
+    "q25_ms": 1222.268775,
+    "q75_ms": 1597.3144499999999,
+    "iqr_ms": 375.04567499999985,
+    "p95_ms": 2223.861,
+    "mean_ms": 1474.7667975
+  },
+  "routed": {
+    "median_ms": 62.188649999999996,
+    "q25_ms": 52.908,
+    "q75_ms": 90.89195,
+    "iqr_ms": 37.98394999999999,
+    "p95_ms": 141.80611499999983,
+    "mean_ms": 77.475975
+  },
+  "rank": {
+    "median_ms": 2.67565,
+    "q25_ms": 2.10785,
+    "q75_ms": 3.38165,
+    "iqr_ms": 1.2738,
+    "p95_ms": 4.779914999999995,
+    "mean_ms": 3.1867075
+  },
+  "routed_qa": {
+    "median_ms": 59.62525,
+    "q25_ms": 49.5158,
+    "q75_ms": 88.163175,
+    "iqr_ms": 38.647375,
+    "p95_ms": 139.64278999999982,
+    "mean_ms": 74.2769175
+  },
+  "paired_delta_routed_minus_direct": {
+    "median_ms": -1282.34445,
+    "q25_ms": -1517.8453,
+    "q75_ms": -1167.55355,
+    "iqr_ms": 350.29174999999987,
+    "p95_ms": -1033.2039650000002,
+    "mean_ms": -1397.2908225
+  },
+  "median_paired_speedup": 21.735171254205376,
+  "routed_faster_count": 40,
+  "same_route_count": 40,
+  "quality": {
+    "direct": {
+      "em": 0.7,
+      "token_f1": 0.7753472222222222,
+      "same_answer_span": 1,
+      "same_score": 1,
+      "same_full_output": 1
+    },
+    "routed": {
+      "em": 0.525,
+      "token_f1": 0.6227945665445666,
+      "same_answer_span": 1,
+      "same_score": 1,
+      "same_full_output": 1
+    }
+  },
+  "scope": "Inside one compiled Routine, warmed shared QA object. Core child calls and result joins timed; external MCP/DB verification excluded.",
+  "checkpoint": "Routine non-resumable; every SQLite Run checkpoint NULL.",
+  "original_comparison": "Identical paired cases/order/contexts; original durations are external cold-call wall durations, warm values are internal child-call durations."
+}

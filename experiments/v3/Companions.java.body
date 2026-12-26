@@ -1,0 +1,19 @@
+var dir = escoria.protocol.ApplicationPaths.INFORMATION.resolve("v3-inventory");
+var counts = new java.util.TreeMap<String,Integer>();
+var edges = new java.util.HashMap<String,Integer>();
+try {
+    for (var line : java.nio.file.Files.readAllLines(dir.resolve("totals.tsv"))) {
+        var c = line.split("\\t");
+        counts.put(c[0], Integer.valueOf(c[1]));
+    }
+    if (input[0].equals("relational")) {
+        for (var line : java.nio.file.Files.readAllLines(dir.resolve("pairs.tsv"))) {
+            var c = line.split("\\t");
+            if (c[0].equals(input[1])) edges.put(c[1], Integer.valueOf(c[2]));
+        }
+    }
+} catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+return counts.keySet().stream().filter(p -> !p.equals(input[1]))
+    .sorted(java.util.Comparator.<String>comparingInt(p -> edges.getOrDefault(p,0)).reversed()
+        .thenComparing(java.util.Comparator.<String>comparingInt(counts::get).reversed()).thenComparing(p -> p))
+    .limit(5).toArray(String[]::new);

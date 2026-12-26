@@ -1,0 +1,23 @@
+var counts = new java.util.TreeMap<String,Integer>();
+var pairs = new java.util.TreeMap<String,Integer>();
+for (String event : input) {
+    var paths = event.split("\\t");
+    for (String a : paths) {
+        counts.merge(a, 1, Integer::sum);
+        for (String b : paths) {
+            if (!a.equals(b)) pairs.merge(a + "\t" + b, 1, Integer::sum);
+        }
+    }
+}
+var dir = escoria.protocol.ApplicationPaths.INFORMATION.resolve("v3-inventory");
+try {
+    java.nio.file.Files.createDirectories(dir);
+    var totals = counts.entrySet().stream().map(e -> e.getKey() + "\t" + e.getValue()).toList();
+    var edges = pairs.entrySet().stream().map(e -> e.getKey() + "\t" + e.getValue()).toList();
+    java.nio.file.Files.write(dir.resolve("totals.tsv"), totals);
+    java.nio.file.Files.write(dir.resolve("pairs.tsv"), edges);
+} catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+var values = counts.values().stream().map(Integer::doubleValue).toList();
+var summary = (escoria.operations.numeric.DescriptiveStats.Result) core.run(escoria.operations.numeric.DescriptiveStats.class,
+    new escoria.operations.numeric.DescriptiveStats.Input(values)).await();
+return new String[]{Integer.toString(counts.size()),Integer.toString(pairs.size()),Double.toString(summary.median())};

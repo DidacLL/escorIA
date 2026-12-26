@@ -1,0 +1,18 @@
+{
+  "all_children_persisted": true,
+  "all_child_caller_ids_match_parent": true,
+  "all_child_inputs_reconciled": true,
+  "all_output_spans_valid": true,
+  "all_checkpoints_null": true,
+  "files_sha256": {
+    "compile_result.json": "aff355133772fb87a99c1d11d554bc2d8169b8079edc1778348647f58423485d",
+    "environment.json": "e654bae81760462a9191142f4e8dcaf12800a79854f6805e0700babb155c8daa",
+    "input.json": "148b7da9f2992412c1a6ab35b077afa3134a35fa1e837c93df0b9365da504220",
+    "measured_pairs.jsonl": "5bec0ad18eebd59f9765205390ac3b1fbac1a98a18a3c066ab39e2cb278b215b",
+    "parent_run.json": "4bd0f27fe517e3d2bc326bb19760cfbac081af685a47e05ee55abd792f0ba2ec",
+    "provenance.json": "0766bba4d07b37e55f3e6aec5afd6e5cc4f02e0ee0ed8472333c7d86a54a4e2e",
+    "sqlite_runs.jsonl": "f2f1289eb918bc23418ad479e339ebd29c668e5a34a539d6740a19e05bc8ecfe",
+    "summary.json": "21c1234785b857d6407222ac2b676a4a36f74e1bec874465808c962e72877bc9",
+    "warmup_pairs.json": "480524fb574a7b707fdcc32281d6706b6ff27087bc2e85d46ee86d1173076444"
+  }
+}

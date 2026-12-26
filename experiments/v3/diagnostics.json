@@ -1,0 +1,34 @@
+{
+  "assignment_DP_checked": 80,
+  "qa_em_direct_routed": {
+    "(1, 1)": 17,
+    "(1, 0)": 11,
+    "(0, 1)": 4,
+    "(0, 0)": 8
+  },
+  "qa_routing_hit_vs_routed_em": {
+    "(True, 1)": 21,
+    "(False, 0)": 11,
+    "(True, 0)": 8
+  },
+  "qa_wall_time": {
+    "direct": [
+      1291.160674999901,
+      1354.3950499997663,
+      1458.3712500000274,
+      1581.3117699997747
+    ],
+    "routed": [
+      240.85992500044995,
+      266.77904999905877,
+      293.7813749997531,
+      357.83531000015495
+    ]
+  },
+  "dre_recurrent_sets": 2,
+  "dre_delta_nonrecurrent_sets": 0.05386904761904762,
+  "dre_delta_seen_cue": 0.15083333333333332,
+  "dre_delta_unseen_cue": 0.0,
+  "v2_ag_distinct_test_articles": 162,
+  "v2_ag_test_instances": 200
+}

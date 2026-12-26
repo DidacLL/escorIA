@@ -1,0 +1,47 @@
+var contexts = java.util.List.copyOf(java.util.Arrays.asList(input).subList(1, 1 + Integer.parseInt(input[0])));
+var document = String.join("\n\n", contexts);
+var rows = new java.util.ArrayList<String>();
+try (var qa = new escoria.operations.extraction.OnnxQaExtract(core)) {
+    for (int position = 1 + contexts.size(); position < input.length; position += 4) {
+        String caseId = input[position];
+        String phase = input[position + 1];
+        String order = input[position + 2];
+        String question = input[position + 3];
+        var target = new escoria.families.Extract.ExtractionTarget("answer", question, null);
+        var directInput = new escoria.families.Extract.Input(document, target);
+        var rankInput = new escoria.families.Rank.Input(question, contexts, 1);
+        String directId = null, rankId = null, routedId = null;
+        long directNs = 0, rankNs = 0, routedNs = 0, routedQaNs = 0;
+        int selected = -1;
+        for (boolean direct : new boolean[]{order.equals("direct_first"), order.equals("routed_first")}) {
+            if (direct) {
+                long start = System.nanoTime();
+                var run = core.run(qa, directInput);
+                escoria.families.Extract.Result value = run.await();
+                directNs = System.nanoTime() - start;
+                directId = run.getId().toString();
+            } else {
+                long start = System.nanoTime();
+                var rankRun = core.run(escoria.operations.ranking.LexicalRank.class, rankInput);
+                escoria.families.Rank.Result ranking = rankRun.await();
+                rankNs = System.nanoTime() - start;
+                var match = ranking.matches().getFirst();
+                rankId = rankRun.getId().toString();
+                selected = match.index();
+                if (!contexts.get(selected).equals(match.text())) throw new IllegalStateException("Rank index/text mismatch");
+                var routedInput = new escoria.families.Extract.Input(contexts.get(selected), target);
+                long qaStart = System.nanoTime();
+                var qaRun = core.run(qa, routedInput);
+                escoria.families.Extract.Result value = qaRun.await();
+                long end = System.nanoTime();
+                routedQaNs = end - qaStart;
+                routedNs = end - start;
+                routedId = qaRun.getId().toString();
+            }
+        }
+        rows.add(String.join("\t", caseId, phase, order, directId, Long.toString(directNs),
+            rankId, Long.toString(rankNs), routedId, Long.toString(routedQaNs),
+            Long.toString(routedNs), Integer.toString(selected)));
+    }
+}
+return rows.toArray(String[]::new);

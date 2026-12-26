@@ -1,0 +1,70 @@
+{
+  "training_events": 245,
+  "eligible_later": 106,
+  "evaluated": 58,
+  "cutoff": 1797768481,
+  "unseen_cues": 38,
+  "unseen_gold": 115,
+  "arms": {
+    "marginal": {
+      "recall": 0.08177339901477833,
+      "hit": 0.20689655172413793,
+      "confusion": {
+        "TP": 13,
+        "TN": 7826,
+        "FP": 277,
+        "FN": 157
+      },
+      "latency_q25_med_q75_p95": [
+        28.609449999976277,
+        28.99539999998524,
+        29.46997500021098,
+        30.02327999956833
+      ]
+    },
+    "relational": {
+      "recall": 0.1337848932676519,
+      "hit": 0.27586206896551724,
+      "confusion": {
+        "TP": 23,
+        "TN": 7836,
+        "FP": 267,
+        "FN": 147
+      },
+      "latency_q25_med_q75_p95": [
+        28.54654999964623,
+        28.93785000014759,
+        29.572400000006382,
+        30.37699000046814
+      ]
+    }
+  },
+  "paired": {
+    "mean": 0.05201149425287356,
+    "block_bootstrap_95": [
+      0.008620689655172414,
+      0.10258620689655172
+    ],
+    "paired_block_sign_p": 0.0625,
+    "blocks": 12
+  },
+  "artifacts": {
+    "pairs.tsv": {
+      "bytes": 145620,
+      "sha256": "6083ec852e3eb6753c5b78a2a19531e89cd1e7535ea24aaf4bee0f2de9f08d9e"
+    },
+    "totals.tsv": {
+      "bytes": 7304,
+      "sha256": "40629db70bbb1b3ff6c54d54e7623bd1638fa5167b10e6f3dcd86b92d06ba2f2"
+    }
+  },
+  "inventory": {
+    "run_id": "ae64af9f-05d6-44ac-adf4-8e8e3ba59fda",
+    "output": [
+      "141",
+      "1554",
+      "2.0"
+    ],
+    "ms": 84.50769999944896
+  }
+}

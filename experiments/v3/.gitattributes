@@ -1,0 +1,7 @@
+observations/** -text whitespace=cr-at-eol
+warm_results/** -text whitespace=cr-at-eol
+squad_v2_80.json -text whitespace=cr-at-eol
+deferred_results/** -text whitespace=cr-at-eol
+retained/** -text whitespace=cr-at-eol
+WarmQA.java.body -text whitespace=cr-at-eol
+warm_qa.py -text whitespace=cr-at-eol

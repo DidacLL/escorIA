@@ -1,0 +1,287 @@
+{
+  "original_manifest_sha256": "c546ac08812c3eabf682f5e909f4c6dcb46b9a200147415dca77dd57a3f695f2",
+  "original_rows_sha256": "abac144200fd3b2c94b808fa9149d5c10a5933a6ed5fb14eb081473e8db9396f",
+  "original_summary_sha256": "5f08f1eef383bc387aea44a1cb806aee254b21c5e45fa4e7f0c2f79b6191f3c5",
+  "original_environment_sha256": "76dea9d65391cafd58d42d15c3d702888858aac5f3194d181bb09342b2870398",
+  "routine_body_sha256": "ed1097cb2b228e03fa215aac63756a7d2a9e5a1e925d8a9408b7ba21b9abb573",
+  "driver_sha256": "38b8e12efe5c6205a8e0cbfa39d2bb0bad283ecf7e27d9e0001e1e7a025c241f",
+  "input_sha256": "148b7da9f2992412c1a6ab35b077afa3134a35fa1e837c93df0b9365da504220",
+  "cases": [
+    {
+      "id": "5ad39d53604f3c001a3fe8d1",
+      "phase": "warmup",
+      "order": "direct_first",
+      "question": "Who gave their name to Normandy in the 1000's and 1100's"
+    },
+    {
+      "id": "5ad39d53604f3c001a3fe8d2",
+      "phase": "warmup",
+      "order": "routed_first",
+      "question": "What is France a region of?"
+    },
+    {
+      "id": "5ad39d53604f3c001a3fe8d3",
+      "phase": "warmup",
+      "order": "direct_first",
+      "question": "Who did King Charles III swear fealty to?"
+    },
+    {
+      "id": "5ad39d53604f3c001a3fe8d4",
+      "phase": "warmup",
+      "order": "routed_first",
+      "question": "When did the Frankish identity emerge?"
+    },
+    {
+      "id": "5ad3a266604f3c001a3fea27",
+      "phase": "warmup",
+      "order": "direct_first",
+      "question": "What type of major impact did the Norman dynasty have on modern Europe?"
+    },
+    {
+      "id": "56de148dcffd8e1900b4b5bc",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "What was the name of the count of Apulia "
+    },
+    {
+      "id": "56de15104396321400ee25b9",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "What river was Petrela located by?"
+    },
+    {
+      "id": "56dddf4066d3e219004dad5f",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "Who was the duke in the battle of Hastings?"
+    },
+    {
+      "id": "56ddde6b9a695914005b9628",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "In what country is Normandy located?"
+    },
+    {
+      "id": "56de1645cffd8e1900b4b5d0",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "Who was Edward the Confessor's half-brother?"
+    },
+    {
+      "id": "56dde0ba66d3e219004dad76",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "Who did Rollo sign the treaty of Saint-Clair-sur-Epte with?"
+    },
+    {
+      "id": "56de10b44396321400ee2594",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "Who was the leader when the Franks entered the Euphrates valley?"
+    },
+    {
+      "id": "56dde27d9a695914005b9652",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "What part of France were the Normans located?"
+    },
+    {
+      "id": "56de0ffd4396321400ee258d",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "When did Herve serve as a Byzantine general?"
+    },
+    {
+      "id": "56de15dbcffd8e1900b4b5c8",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "Who did Emma Marry?"
+    },
+    {
+      "id": "56ddde6b9a695914005b9629",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "When were the Normans in Normandy?"
+    },
+    {
+      "id": "56ddde6b9a695914005b962a",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "From which countries did the Norse originate?"
+    },
+    {
+      "id": "56de1563cffd8e1900b4b5c2",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "When did the Normans attack Dyrrachium?"
+    },
+    {
+      "id": "56de15dbcffd8e1900b4b5ca",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "To where did Ethelred flee?"
+    },
+    {
+      "id": "56de1563cffd8e1900b4b5c3",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "What was the naval base called?"
+    },
+    {
+      "id": "56dde0ba66d3e219004dad75",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "When was the Duchy of Normandy founded?"
+    },
+    {
+      "id": "56dde1d966d3e219004dad8d",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "Who upon arriving gave the original viking settlers a common identity?"
+    },
+    {
+      "id": "56dddf4066d3e219004dad60",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "Who ruled the duchy of Normandy"
+    },
+    {
+      "id": "56dde0379a695914005b9636",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "What is the original meaning of the word Norman?"
+    },
+    {
+      "id": "56de15104396321400ee25b8",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "Who was Robert's son?"
+    },
+    {
+      "id": "56de11154396321400ee25aa",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "What were the origins of the Raouliii family?"
+    },
+    {
+      "id": "56de1563cffd8e1900b4b5c4",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "Where was Dyrrachium located?"
+    },
+    {
+      "id": "56de0ffd4396321400ee258e",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "When did Robert Crispin go up against the Turks?"
+    },
+    {
+      "id": "56de148dcffd8e1900b4b5be",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "How many men were in Robert's army?"
+    },
+    {
+      "id": "56dde0ba66d3e219004dad77",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "What river originally bounded the Duchy"
+    },
+    {
+      "id": "56dde0379a695914005b9637",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "When was the Latin version of the word Norman first recorded?"
+    },
+    {
+      "id": "56de0ffd4396321400ee258f",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "Who ruined Roussel de Bailleul's plans for an independent state?"
+    },
+    {
+      "id": "56de15dbcffd8e1900b4b5c9",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "Who was Emma's brother?"
+    },
+    {
+      "id": "56de10b44396321400ee2593",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "What was the name of the Norman castle?"
+    },
+    {
+      "id": "56ddde6b9a695914005b962b",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "Who was the Norse leader?"
+    },
+    {
+      "id": "56de15104396321400ee25b7",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "Where did the Normans and Byzantines sign the peace treaty?"
+    },
+    {
+      "id": "56dde2fa66d3e219004dad9b",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "What was one of the Norman's major exports?"
+    },
+    {
+      "id": "56de148dcffd8e1900b4b5bd",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "When did Dyrrachium  fall to the Normans?"
+    },
+    {
+      "id": "56de0f6a4396321400ee257f",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "Who was the Normans' main enemy in Italy, the Byzantine Empire and Armenia?"
+    },
+    {
+      "id": "56dde27d9a695914005b9651",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "What was the Norman religion?"
+    },
+    {
+      "id": "56de1645cffd8e1900b4b5d1",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "When did Edward return?"
+    },
+    {
+      "id": "56de10b44396321400ee2595",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "Who did the Normans team up with in Anatolia?"
+    },
+    {
+      "id": "56de15dbcffd8e1900b4b5cb",
+      "phase": "measured",
+      "order": "routed_first",
+      "question": "Who kicked Ethelred out?"
+    },
+    {
+      "id": "56ddde6b9a695914005b962c",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "What century did the Normans first gain their separate identity?"
+    },
+    {
+      "id": "56dddf4066d3e219004dad61",
+      "phase": "measured",
+      "order": "direct_first",
+      "question": "What religion were the Normans"
+    }
+  ],
+  "clock": "System.nanoTime around child core.run(...).await(); rank, candidate selection and QA included in routed total.",
+  "scope": "Single compiled non-resumable Routine, one shared local QA instance explicitly closed after all 45 pairs.",
+  "warmup": "Five excluded full-document QA and rank+short-paragraph QA pairs, using disjoint questions from the local slice.",
+  "compiled_classes": {
+    "classes\\escoria\\routines\\custom\\V3WarmQA.class": "7822a7793e0709a24f9dcf1819bbb1b6e5e7d6b67c78859a33638c8479892e01"
+  }
+}

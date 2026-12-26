@@ -1,0 +1,37 @@
+{
+  "persisted": 585,
+  "warmup_blocks": 5,
+  "questions": 40,
+  "published_intermediates": 45,
+  "per_policy": {
+    "early": {
+      "follow_gold_paragraph": 26,
+      "answer_changed": 22
+    },
+    "bundled": {
+      "follow_gold_paragraph": 26,
+      "answer_changed": 22
+    },
+    "direct": {
+      "follow_gold_paragraph": 30,
+      "answer_changed": 0
+    }
+  },
+  "early_minus_direct_first_ms": {
+    "routed_minus_direct": -1320.640270000058,
+    "paragraph_cluster_bootstrap_95ci": [
+      -1428.4879108109462,
+      -1235.510730769303
+    ],
+    "paragraph_cluster_sign_flip_p": 3.0517578125e-05,
+    "paragraph_clusters": 16,
+    "assumption": "Paragraph clusters exchangeable; one article only, so inferential values exploratory."
+  },
+  "hashes": {
+    "environment.json": "12e6cc106ddc5dd289e80841d3b1d3203331f892a271923e67d06ede4a642b7c",
+    "intermediate_outputs.jsonl": "881dc5bf05529c61f2263f46fa4efa14bc5d4f718718ab01397652c48c7be821",
+    "runs.jsonl": "d959b51533319e1358eae1b52b18f0eaa3ab515dbec37729d6a57a6eb8b34773",
+    "summary.json": "89b05f7a0f74c944d85a16e552a1ccdb2562e8dffc994f82686e2efc233a3a20",
+    "trials.jsonl": "eae9b8bc30b2aa1828789d08e66d79fa764175dc778f2c7d5d986bb397b72f5e"
+  }
+}

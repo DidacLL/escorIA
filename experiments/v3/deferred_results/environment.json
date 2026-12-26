@@ -1,0 +1,78 @@
+{
+  "root": "C:\\Users\\SCVRI\\AppData\\Local\\Temp\\escoria-v3-rwff_ob8",
+  "worktree": "V:\\AI\\escoria-mcp-experiments",
+  "port": 8765,
+  "java": "C:\\Program Files\\Eclipse Adoptium\\jdk-25.0.5.10002-hotspot\\bin\\java.EXE",
+  "java_version": "openjdk version \"25.0.5.1\" 2026-11-17 LTS\nOpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)\nOpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)",
+  "source_revision": "e218df7d725339050ee5592b952287fc010c30e9",
+  "source_status": "",
+  "artifacts": {
+    "core": {
+      "classes_sha256": "bee6039982d35d2ec577ddfaee82a14437d0ea4163c7a04158d18533277cca44",
+      "source_sha256": "2c410226d0c8116b033b23920cbed52875207dc948a282b6b28c3c863923a6c1"
+    },
+    "local-protocol": {
+      "classes_sha256": "3afefa4b82a9ac306b9bfd4c7622c150c03b0503dab825d3a89809cdd44e6b8e",
+      "source_sha256": "b25b8c42d4914a8efbe84bef4fddb6a1e347ea465fc4797704a4d661b55a2ab1"
+    },
+    "mcp": {
+      "classes_sha256": "85f4d18ee9c9bc5def95bfe6f18cd421a676738760be7a9604e50144226cf993",
+      "source_sha256": "5bfa039148cf44239fcbe9f106810e6a305f97da1e683b53c22e5185b357137f"
+    }
+  },
+  "build_linkage": "Existing prebuilt classes and dependency classpaths; no rebuild or embedded revision attestation.",
+  "starts": [
+    {
+      "pid": 13192,
+      "mcp_pid": 14712,
+      "startup_ms": 2807.474500000353
+    },
+    {
+      "pid": 15228,
+      "mcp_pid": 11240,
+      "startup_ms": 2858.1912999998167
+    }
+  ],
+  "qa": {
+    "model_id": "Xenova/distilbert-base-cased-distilled-squad",
+    "assets": {
+      "model": {
+        "path": "V:\\AI\\escoria-exp-models\\qa\\model_quantized.onnx",
+        "bytes": 65811627,
+        "sha256": "fb134f63a53c22ce070ccaedd3a299b57ed546e71ab391579e418e8d0bd69ee6"
+      },
+      "tokenizer": {
+        "path": "V:\\AI\\escoria-exp-models\\qa\\tokenizer.json",
+        "bytes": 668923,
+        "sha256": "343989712a36cd8b253efeaf8baf6a08b9d2583f78e395e83832e8ee9f8d8ee1"
+      },
+      "libgcc_s_seh-1.dll": {
+        "path": "C:\\Users\\SCVRI\\.djl.ai\\tokenizers\\0.21.0-0.34.0-cpu-win-x86_64\\61\\libgcc_s_seh-1.dll",
+        "sha256": "32ce10abc802edc83c36d62e0e9f9389bab0c4bfeacf01cc98726da81094b80a",
+        "bytes": 511408
+      },
+      "libstdc++-6.dll": {
+        "path": "C:\\Users\\SCVRI\\.djl.ai\\tokenizers\\0.21.0-0.34.0-cpu-win-x86_64\\61\\libstdc++-6.dll",
+        "sha256": "a0b8f623f0da655a30873ef7d6b6be0e6942c34535abcaecce142fa0ab1cef4f",
+        "bytes": 2011975
+      },
+      "libwinpthread-1.dll": {
+        "path": "C:\\Users\\SCVRI\\.djl.ai\\tokenizers\\0.21.0-0.34.0-cpu-win-x86_64\\61\\libwinpthread-1.dll",
+        "sha256": "567ca7ae7ecdfb8799b28c41ac3d1a2cc46f4ee2e72c511f027c44250498e893",
+        "bytes": 56978
+      },
+      "tokenizers.dll": {
+        "path": "C:\\Users\\SCVRI\\.djl.ai\\tokenizers\\0.21.0-0.34.0-cpu-win-x86_64\\61\\tokenizers.dll",
+        "sha256": "0f76e14f656080970a7344c0b20e362800585dd183994193ef0a862bfbb861ce",
+        "bytes": 11667968
+      }
+    },
+    "settings": {
+      "onnx.provider": "CPU",
+      "onnx.threads": "4",
+      "qa.onnx.model": "V:/AI/escoria-exp-models/qa/model_quantized.onnx",
+      "qa.onnx.tokenizer": "V:/AI/escoria-exp-models/qa/tokenizer.json",
+      "djl.tokenizer.library": "C:/Users/SCVRI/.djl.ai/tokenizers/0.21.0-0.34.0-cpu-win-x86_64/61/tokenizers.dll"
+    }
+  }
+}

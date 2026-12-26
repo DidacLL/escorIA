@@ -1,0 +1,62 @@
+[
+  {
+    "operation": "escoria.operations.matching.WeightedMatch",
+    "run_id": "670b0e37-553e-488d-b3c3-64b19ad0169f",
+    "ms": 38.18589999991673,
+    "weight": 111
+  },
+  {
+    "operation": "escoria.operations.matching.GreedyWeightedMatch",
+    "run_id": "18912d5f-00e7-405d-9a28-e31ba899d704",
+    "ms": 30.475000000478758,
+    "weight": 111
+  },
+  {
+    "operation": "escoria.operations.matching.WeightedMatch",
+    "run_id": "8da41cda-4848-4e22-844b-423a0525f36c",
+    "ms": 29.946600000585022,
+    "weight": 111
+  },
+  {
+    "operation": "escoria.operations.matching.GreedyWeightedMatch",
+    "run_id": "ee90fd35-8b80-4ad0-b129-d955809e489f",
+    "ms": 29.602900000099908,
+    "weight": 111
+  },
+  {
+    "operation": "escoria.operations.matching.WeightedMatch",
+    "run_id": "4006bdb8-0711-4266-982c-6b5a723cadfa",
+    "ms": 29.157799999666167,
+    "weight": 111
+  },
+  {
+    "operation": "escoria.operations.matching.GreedyWeightedMatch",
+    "run_id": "57ca14e6-141d-4d63-986c-e21d7f7d6f87",
+    "ms": 29.501100000743463,
+    "weight": 111
+  },
+  {
+    "operation": "escoria.operations.matching.WeightedMatch",
+    "run_id": "a15126d2-b1a5-4b8d-bdc6-10ad3dd377c6",
+    "ms": 28.62230000027921,
+    "weight": 111
+  },
+  {
+    "operation": "escoria.operations.matching.GreedyWeightedMatch",
+    "run_id": "6428cdd2-ff16-4c89-8c8c-a37df2313a34",
+    "ms": 28.481499999543303,
+    "weight": 111
+  },
+  {
+    "operation": "escoria.operations.matching.WeightedMatch",
+    "run_id": "10d91c93-c54a-404b-90aa-eadb53a37a0a",
+    "ms": 28.45580000030168,
+    "weight": 111
+  },
+  {
+    "operation": "escoria.operations.matching.GreedyWeightedMatch",
+    "run_id": "298eb806-1049-47e5-9866-bb2321a7cd73",
+    "ms": 28.4708999997747,
+    "weight": 111
+  }
+]

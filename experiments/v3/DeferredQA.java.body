@@ -1,0 +1,21 @@
+String mode = input[0];
+String question = input[1];
+var contexts = java.util.Arrays.asList(input).subList(2, input.length);
+var target = new escoria.families.Extract.ExtractionTarget("answer", question, null);
+try (var qa = new escoria.operations.extraction.OnnxQaExtract(core)) {
+    String fastValue = "", rankId = "", fastId = "";
+    if (!mode.equals("direct")) {
+        var ranked = core.run(escoria.operations.ranking.LexicalRank.class,
+            new escoria.families.Rank.Input(question, contexts, 1));
+        escoria.families.Rank.Result ranking = ranked.await();
+        var fast = core.run(qa, new escoria.families.Extract.Input(ranking.matches().getFirst().text(), target));
+        escoria.families.Extract.Result value = fast.await();
+        fastValue = value.value();
+        fastId = fast.getId().toString();
+        rankId = ranked.getId().toString();
+    }
+    if (mode.equals("early")) output.accept(new String[]{fastValue, rankId, fastId});
+    var deep = core.run(qa, new escoria.families.Extract.Input(String.join("\n\n", contexts), target));
+    escoria.families.Extract.Result value = deep.await();
+    return new String[]{fastValue, rankId, fastId, value.value(), deep.getId().toString()};
+}

@@ -1,0 +1,71 @@
+{
+  "seed": 2026122701,
+  "n": 6,
+  "cases": 80,
+  "weights": "iid discrete Uniform{1,...,100}; complete square matrices; no injected traps",
+  "paired_order": "Within each case, arm order independently randomized by the preregistered PRNG stream; calls are adjacent/interleaved.",
+  "paired_optimality_exact_mcnemar": {
+    "weighted_only_correct": 62,
+    "greedy_only_correct": 0,
+    "two_sided_p": 4.336808689942018e-19
+  },
+  "paired_relative_gap_difference_greedy_minus_weighted": 0.05133001271918212,
+  "paired_relative_gap_difference_bootstrap_95ci": [
+    0.04225611543591355,
+    0.060728110628366846
+  ],
+  "methods": {
+    "escoria.operations.matching.WeightedMatch": {
+      "n": 80,
+      "optimal_count": 80,
+      "optimal_rate": 1.0,
+      "optimal_rate_wilson_95ci": [
+        0.9541818704644728,
+        0.9999999999999999
+      ],
+      "mean_relative_gap": 0.0,
+      "mean_relative_gap_bootstrap_95ci": [
+        0.0,
+        0.0
+      ],
+      "client_wall_latency": {
+        "median_ms": 27.812800000000003,
+        "iqr_ms": 0.6553000000000004,
+        "p95_ms": 29.05221,
+        "mean_ms": 27.91429375
+      },
+      "median_latency_bootstrap_95ci": [
+        27.6813,
+        27.9673
+      ]
+    },
+    "escoria.operations.matching.GreedyWeightedMatch": {
+      "n": 80,
+      "optimal_count": 18,
+      "optimal_rate": 0.225,
+      "optimal_rate_wilson_95ci": [
+        0.14733207340846635,
+        0.3278678978360735
+      ],
+      "mean_relative_gap": 0.05133001272,
+      "mean_relative_gap_bootstrap_95ci": [
+        0.0422109417675,
+        0.06046806245875
+      ],
+      "client_wall_latency": {
+        "median_ms": 27.98285,
+        "iqr_ms": 0.6716500000000032,
+        "p95_ms": 28.891144999999998,
+        "mean_ms": 28.0342225
+      },
+      "median_latency_bootstrap_95ci": [
+        27.84105,
+        28.1676
+      ]
+    }
+  },
+  "checks": {
+    "all_outputs_valid": true,
+    "oracle": "Independent exhaustive enumeration of all 720 permutations per case."
+  }
+}

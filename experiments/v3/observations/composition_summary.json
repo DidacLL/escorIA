@@ -1,0 +1,53 @@
+{
+  "experiment": "Lexical paragraph routing before extractive QA",
+  "n_paired": 40,
+  "paragraph_clusters": 16,
+  "direct": {
+    "em": 0.7,
+    "token_f1": 0.7753472222222222,
+    "abstentions": 0,
+    "valid_spans": 40,
+    "mean_input_utf16": 11941,
+    "median_ms": 1354.3950499997663,
+    "mean_ms": 1377.2578750000548,
+    "total_ms": 55090.31500000219
+  },
+  "routed": {
+    "em": 0.525,
+    "token_f1": 0.6227945665445666,
+    "abstentions": 0,
+    "valid_spans": 40,
+    "mean_input_utf16": 737.9,
+    "median_ms": 266.77904999905877,
+    "mean_ms": 270.35064750009496,
+    "total_ms": 10814.025900003799
+  },
+  "bm25_gold_paragraph_recall_at_1": 0.725,
+  "paired_em": {
+    "routed_minus_direct": -0.175,
+    "paragraph_cluster_bootstrap_95ci": [
+      -0.375,
+      0.046511627906976744
+    ],
+    "paragraph_cluster_sign_flip_p": 0.22265625,
+    "paragraph_clusters": 16,
+    "assumption": "Paragraph clusters exchangeable; one article only, so inferential values exploratory."
+  },
+  "paired_token_f1": {
+    "routed_minus_direct": -0.1525526556776557,
+    "paragraph_cluster_bootstrap_95ci": [
+      -0.3481153620042509,
+      0.05863545286622209
+    ],
+    "paragraph_cluster_sign_flip_p": 0.205322265625,
+    "paragraph_clusters": 16,
+    "assumption": "Paragraph clusters exchangeable; one article only, so inferential values exploratory."
+  },
+  "em_discordance": {
+    "direct_only": 11,
+    "routed_only": 4
+  },
+  "median_paired_latency_delta_ms": -1069.389400000091,
+  "mean_routed_qa_input_fraction": 0.061795494514697256,
+  "note": "Lexical routing is deterministic; it is measured as a routing diagnostic rather than a standalone QA method."
+}

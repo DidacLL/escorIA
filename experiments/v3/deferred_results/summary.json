@@ -1,0 +1,109 @@
+{
+  "early": {
+    "first_ms": [
+      218.53395000016462,
+      237.1123500001886,
+      306.5602249996573,
+      399.7308749992953
+    ],
+    "follow_ms": [
+      246.90925000004427,
+      266.17569999962143,
+      336.13577500022984,
+      428.59165499939985
+    ],
+    "final_ms": [
+      1384.963999999627,
+      1496.6999499997655,
+      1714.1273499998988,
+      2435.1098900001944
+    ],
+    "parent_core_ms": [
+      1372.92475,
+      1484.213,
+      1703.0512500000002,
+      2421.1067500000004
+    ],
+    "follow_inside_deep": 40
+  },
+  "bundled": {
+    "first_ms": [
+      1392.0292500001779,
+      1483.302999999978,
+      1742.53584999974,
+      2480.9052600005543
+    ],
+    "follow_ms": [
+      1419.996399999718,
+      1511.3353000001553,
+      1771.4827499996773,
+      2508.9564800005974
+    ],
+    "final_ms": [
+      1392.0292500001779,
+      1483.302999999978,
+      1742.53584999974,
+      2480.9052600005543
+    ],
+    "parent_core_ms": [
+      1381.18275,
+      1474.48,
+      1734.37225,
+      2474.0535
+    ],
+    "follow_inside_deep": 0
+  },
+  "direct": {
+    "first_ms": [
+      1322.5815499999953,
+      1410.481350000282,
+      1728.3167750001667,
+      2331.031614999847
+    ],
+    "follow_ms": [
+      1349.9075750000884,
+      1438.5748000004241,
+      1756.3920499999313,
+      2359.5398600001317
+    ],
+    "final_ms": [
+      1322.5815499999953,
+      1410.481350000282,
+      1728.3167750001667,
+      2331.031614999847
+    ],
+    "parent_core_ms": [
+      1312.5217499999999,
+      1404.9579999999999,
+      1720.7375,
+      2319.4127999999996
+    ],
+    "follow_inside_deep": 0
+  },
+  "early_minus_bundled_first_ms": {
+    "routed_minus_direct": -1402.2543250000808,
+    "paragraph_cluster_bootstrap_95ci": [
+      -1498.2967055557815,
+      -1321.1806894738688
+    ],
+    "paragraph_cluster_sign_flip_p": 3.0517578125e-05,
+    "paragraph_clusters": 16,
+    "assumption": "Paragraph clusters exchangeable; one article only, so inferential values exploratory."
+  },
+  "early_minus_bundled_follow_inside_deep": {
+    "routed_minus_direct": 1.0,
+    "paragraph_cluster_bootstrap_95ci": [
+      1.0,
+      1.0
+    ],
+    "paragraph_cluster_sign_flip_p": 3.0517578125e-05,
+    "paragraph_clusters": 16,
+    "assumption": "Paragraph clusters exchangeable; one article only, so inferential values exploratory."
+  },
+  "exact_match_first_to_final": {
+    "(1, 1)": 17,
+    "(0, 1)": 11,
+    "(1, 0)": 4,
+    "(0, 0)": 8
+  }
+}

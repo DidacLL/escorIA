@@ -1,0 +1,22 @@
+{
+  "calls": 433,
+  "persisted": 434,
+  "completed": 434,
+  "failed": 0,
+  "files_sha256": {
+    "assignment_summary.json": "fc2b1d3ff6ae09213b2eff195120c82bb645491e95dd5ef598ddbce1b3296393",
+    "calls.jsonl": "e0aaf6f9788f472ebeff695c4bdde4df5c74073bf40652ff66862d1937c3aec4",
+    "cases.json": "02a8705d7fcc6cf6692ecedcf40c6d7eeb4f1971981bbd66e0da97ee187a347d",
+    "composition_manifest.json": "c546ac08812c3eabf682f5e909f4c6dcb46b9a200147415dca77dd57a3f695f2",
+    "composition_rows.jsonl": "abac144200fd3b2c94b808fa9149d5c10a5933a6ed5fb14eb081473e8db9396f",
+    "composition_summary.json": "5f08f1eef383bc387aea44a1cb806aee254b21c5e45fa4e7f0c2f79b6191f3c5",
+    "dre.csv": "c1101e0b33bce6538f353e169ab1477782e2547fbe2b23dbec432fe14487d1f5",
+    "dre_summary.json": "228f9bf4783078fafb041cad71c3dd87ed2f3b5441f840797ff20218cfbd16ad",
+    "environment.json": "76dea9d65391cafd58d42d15c3d702888858aac5f3194d181bb09342b2870398",
+    "history.json": "0a81a3907a65e9b2b63073554291dffadf2b5af20c6b0984bd1f9404c8b89ddc",
+    "sqlite_runs.jsonl": "49549a019ef2c69fc79d55b75dc3d07352ce564ad1c762a8b864c28efe86776c",
+    "summary.json": "43d089a9c07abaf8963c4b900e3ed272caf86de9940619b8c8c6b166fd9ba856",
+    "units.csv": "b7c389c2d77c52f62d45118e4d2ef85d58895b59a7ffee1e118374add0b2e100",
+    "warmups.json": "b371d440d2061c6dee69600636e829da7a708e12d8f61d2d8fa139ddd092a47f"
+  }
+}
