@@ -918,12 +918,6 @@ public class RunComparison extends BorderPane {
                 + "); scores and outputs reflect each method's own scale and semantics, not universal probabilities."
                 + (hasUndiscovered ? " Some historical Operations are currently undiscovered." : "");
         }
-        for (var slot : slots) {
-            var summary = ResultSummary.summarize(slot.run(), slot.operation(), labels.title(slot.run().operationClass()));
-            if (summary.scoreNote() != null && !summary.scoreNote().isBlank()) {
-                return "Method note: " + summary.scoreNote();
-            }
-        }
         return "";
     }
 

@@ -439,7 +439,7 @@ public class PlaygroundView extends BorderPane {
         }
         inputHeader.setVisible(operation != null);
 
-        input.show(operation == null ? null : operation.inputType(), operation);
+        input.show(operation == null ? null : operation.inputType());
         if (operation != null && savedInputs.containsKey(operation.inputType())) {
             input.restoreDraft(savedInputs.get(operation.inputType()));
         }
@@ -608,7 +608,7 @@ public class PlaygroundView extends BorderPane {
         if ((recorded.input() == null || recorded.input().isNull()) && !isVoidType(operation.inputType())) {
             selectOperationInList(operation);
             savedInputs.remove(operation.inputType());
-            input.show(operation.inputType(), operation);
+            input.show(operation.inputType());
             status.setText("This Run recorded no input (null) for " + displayTitle(operation)
                 + ". Enter input values before running.");
             return;
@@ -870,7 +870,7 @@ public class PlaygroundView extends BorderPane {
     }
 
     private void applyDraft(OperationDTO operation, Object draft) {
-        input.show(operation.inputType(), operation);
+        input.show(operation.inputType());
         input.restoreDraft(draft);
         savedInputs.put(operation.inputType(), input.captureDraft());
     }

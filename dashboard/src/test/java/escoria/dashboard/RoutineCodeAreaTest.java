@@ -210,6 +210,35 @@ class RoutineCodeAreaTest {
     }
 
     @Test
+    void doesNotFlagCoreRunMissingDotClassInsideCommentsOrStringLiterals() throws Exception {
+        var status = onFxThread(Label::new);
+        var area = onFxThread(() -> new RoutineCodeArea(List::of, s -> {}, status, () -> false));
+        area.setKnownClassNames(() -> java.util.Set.of("Foo", "Outer.Bar"));
+
+        String code = """
+            // core.run(Foo, input)
+            /* core.run(Outer.Bar, input) */
+            var example = "core.run(Foo, input)";
+            return example;
+            """;
+        onFxThread(() -> {
+            area.replaceText(code);
+            return null;
+        });
+        awaitLintSettled(status);
+        assertEquals("Ready", onFxThread(status::getText));
+
+        onFxThread(() -> {
+            area.replaceText("core.run(Outer.Bar, input);");
+            return null;
+        });
+        awaitLintSettled(status);
+        String qualifiedMsg = onFxThread(status::getText);
+        assertTrue(qualifiedMsg.contains("Outer.Bar.class"),
+            () -> "Expected missing .class hint for qualified name, got: " + qualifiedMsg);
+    }
+
+    @Test
     void derivesValidJavaClassNameFromTitle() {
         assertEquals("SummarizeNotes", RoutineEditor.classNameFromTitle("summarize notes"));
         assertEquals("MyOperation", RoutineEditor.classNameFromTitle("myOperation"));

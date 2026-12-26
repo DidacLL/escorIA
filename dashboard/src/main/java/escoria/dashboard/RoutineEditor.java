@@ -64,239 +64,6 @@ public class RoutineEditor extends BorderPane {
         List<RoutineSource> routines
     ) {}
 
-    record ToolkitEntry(
-        String className,
-        String displayName,
-        String badge,
-        String summary,
-        String keyMethods,
-        String snippet,
-        List<String> imports
-    ) {}
-
-    private static final List<ToolkitEntry> TOOLKIT_ENTRIES = List.of(
-        new ToolkitEntry(
-            "escoria.toolkit.RetainedInformation",
-            "RetainedInformation",
-            "Stage 2",
-            "Human-readable, thread-safe file persistence (.txt, .json, .properties) under information/ for sharing state across Runs. Throws UncheckedIOException (no try/catch required).",
-            "findText, readText, writeText, updateText, readLines, writeLines, appendLine, readEntries, putEntry, findJson, readJson, writeJson, updateJson, readJsonList, appendJsonList, readJsonMap, exists, delete, list",
-            """
-            var store = new RetainedInformation();
-            String previous = store.readText("notes", "latest", "");
-            store.writeText("notes", "latest", String.valueOf(input));""",
-            List.of("escoria.toolkit.RetainedInformation")
-        ),
-        new ToolkitEntry(
-            "escoria.toolkit.DesktopForms",
-            "DesktopForms.builder()",
-            "Stage 2",
-            "Shows an independent desktop dialog to collect validated multi-value input from the owner via DesktopForms.builder().",
-            "DesktopForms.builder(), .text, .textArea, .secret, .integer, .optionalInteger, .decimal, .optionalDecimal, .flag, .choice, .multiChoice, .path, .optionalPath, .note, .validate, .prompt(title, timeout), values.get(field)",
-            """
-            var form = DesktopForms.builder();
-            var topic = form.text("Topic").required().trimmed();
-            var confirm = form.flag("Proceed", true);
-            try {
-                var values = form.prompt("Routine input", Duration.ofMinutes(2)).orElse(null);
-                if (values != null) {
-                    String chosenTopic = values.get(topic);
-                    boolean proceed = values.get(confirm);
-                }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new RuntimeException(e);
-            }""",
-            List.of("escoria.toolkit.DesktopForms", "java.time.Duration")
-        ),
-        new ToolkitEntry(
-            "escoria.toolkit.ComputationalStateStore",
-            "ComputationalStateStore",
-            "Stage 2",
-            "Durable, cached binary storage (.bin) for Serializable computational artifacts and embedding-model vectors with metadata validation.",
-            "Metadata.format, Metadata.vectors, save, load, find, read, findArtifact, update, exists, delete, list",
-            """
-            var stateStore = new ComputationalStateStore();
-            var metadata = ComputationalStateStore.Metadata.format("text-v1");
-            try {
-                String cached = stateStore.find("cache", "latest", metadata, String.class).orElse(null);
-                if (cached == null) {
-                    cached = String.valueOf(input);
-                    stateStore.save("cache", "latest", metadata, cached);
-                }
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }""",
-            List.of("escoria.toolkit.ComputationalStateStore", "java.io.IOException", "java.io.UncheckedIOException")
-        ),
-        new ToolkitEntry(
-            "escoria.toolkit.Documents",
-            "Documents",
-            "Toolkit",
-            "Reads text from local plain-text, PDF, and DOCX files and splits long text into paragraph-aware chunks.",
-            "Documents.read(path), Documents.readPdf(path), Documents.readDocx(path), Documents.chunk(text, maxChars)",
-            """
-            try {
-                String text = Documents.read(Path.of("document.txt"));
-                List<String> chunks = Documents.chunk(text, 1500);
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }""",
-            List.of("escoria.toolkit.Documents", "java.io.IOException", "java.io.UncheckedIOException", "java.nio.file.Path", "java.util.List")
-        ),
-        new ToolkitEntry(
-            "escoria.toolkit.DesktopText",
-            "DesktopText",
-            "Toolkit",
-            "Displays non-focusable translucent text overlays on the desktop (top/bottom/center or near pointer) and watches selection hover.",
-            "DesktopText.showText(text, duration), showText(text, style, duration), showSuggestion(text, duration), watchSelectionHover, Position, Style.defaults()",
-            """
-            try (var overlay = DesktopText.showText("Working on it...", Duration.ofSeconds(3))) {
-                // Overlay auto-dismisses after duration or when closed.
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new RuntimeException(e);
-            }""",
-            List.of("escoria.toolkit.DesktopText", "java.io.IOException", "java.io.UncheckedIOException", "java.time.Duration")
-        ),
-        new ToolkitEntry(
-            "escoria.toolkit.DesktopAccess",
-            "DesktopAccess",
-            "Toolkit",
-            "Captures desktop screen regions with device and origin coordinates and locates exact image matches.",
-            "DesktopAccess.capture(screen, region), DesktopAccess.captureAroundPointer(width, height), capture.findExact(template), capture.image()",
-            """
-            try {
-                var capture = DesktopAccess.captureAroundPointer(400, 300);
-                var image = capture.image();
-            } catch (AWTException e) {
-                throw new RuntimeException(e);
-            }""",
-            List.of("escoria.toolkit.DesktopAccess", "java.awt.AWTException")
-        ),
-        new ToolkitEntry(
-            "escoria.toolkit.DesktopSelection",
-            "DesktopSelection",
-            "Toolkit",
-            "Reads currently selected text under the mouse pointer via desktop accessibility without altering selection or clipboard.",
-            "DesktopSelection.system(), selection.underPointer()",
-            """
-            var selection = DesktopSelection.system();
-            if (selection.isPresent()) {
-                try {
-                    String selectedText = selection.get().underPointer().orElse("");
-                } catch (IOException e) {
-                    throw new UncheckedIOException(e);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new RuntimeException(e);
-                }
-            }""",
-            List.of("escoria.toolkit.DesktopSelection", "java.io.IOException", "java.io.UncheckedIOException")
-        ),
-        new ToolkitEntry(
-            "escoria.toolkit.DesktopApplications",
-            "DesktopApplications",
-            "Toolkit",
-            "Discovers launchable desktop applications, launches them, and hands off to matching responsive windows.",
-            "DesktopApplications.system(), discover(), launch(app), handoff(app, matcher, timeout)",
-            """
-            var desktopApps = DesktopApplications.system();
-            if (desktopApps.isPresent()) {
-                try {
-                    var apps = desktopApps.get().discover();
-                } catch (IOException e) {
-                    throw new UncheckedIOException(e);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new RuntimeException(e);
-                }
-            }""",
-            List.of("escoria.toolkit.DesktopApplications", "java.io.IOException", "java.io.UncheckedIOException")
-        ),
-        new ToolkitEntry(
-            "escoria.toolkit.ForegroundApplication",
-            "ForegroundApplication",
-            "Toolkit",
-            "Identifies the process ID owning the current foreground desktop window when exposed by the platform.",
-            "ForegroundApplication.system(), foreground.processId()",
-            """
-            var fg = ForegroundApplication.system();
-            if (fg.isPresent() && fg.get().processId().isPresent()) {
-                long pid = fg.get().processId().getAsLong();
-            }""",
-            List.of("escoria.toolkit.ForegroundApplication")
-        ),
-        new ToolkitEntry(
-            "escoria.toolkit.MouseButtons",
-            "MouseButtons",
-            "Toolkit",
-            "Samples physical mouse button state (LEFT, RIGHT, MIDDLE, X1, X2) on the current desktop.",
-            "MouseButtons.system(), buttons.isDown(MouseButtons.Button.LEFT), MouseButtons.Button",
-            """
-            boolean leftDown = MouseButtons.system()
-                .map(buttons -> buttons.isDown(MouseButtons.Button.LEFT))
-                .orElse(false);""",
-            List.of("escoria.toolkit.MouseButtons")
-        ),
-        new ToolkitEntry(
-            "escoria.toolkit.AudioCapture",
-            "AudioCapture",
-            "Toolkit",
-            "Captures microphone audio via Java Sound (16 kHz mono speech PCM by default) and records WAV files.",
-            "AudioCapture.openMicrophone(), openMicrophone(device, format), devices(format), SPEECH_PCM, stream(), recordWave(file, duration)",
-            """
-            try (var mic = AudioCapture.openMicrophone()) {
-                int bytes = mic.recordWave(Path.of("recording.wav"), Duration.ofSeconds(5));
-            } catch (LineUnavailableException e) {
-                throw new RuntimeException(e);
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }""",
-            List.of("escoria.toolkit.AudioCapture", "java.io.IOException", "java.io.UncheckedIOException", "java.nio.file.Path", "java.time.Duration", "javax.sound.sampled.LineUnavailableException")
-        ),
-        new ToolkitEntry(
-            "escoria.toolkit.AudioPlayback",
-            "AudioPlayback",
-            "Toolkit",
-            "Plays finite audio files or streams with play/pause/stop/seek, position, gain, and mute controls.",
-            "AudioPlayback.open(file), devices(format), play(), pause(), stop(), seek(pos), isPlaying(), position(), duration(), gain(), setGain(db), setMuted(muted)",
-            """
-            try (var player = AudioPlayback.open(Path.of("recording.wav"))) {
-                player.play();
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            } catch (UnsupportedAudioFileException | LineUnavailableException e) {
-                throw new RuntimeException(e);
-            }""",
-            List.of("escoria.toolkit.AudioPlayback", "java.io.IOException", "java.io.UncheckedIOException", "java.nio.file.Path", "javax.sound.sampled.LineUnavailableException", "javax.sound.sampled.UnsupportedAudioFileException")
-        ),
-        new ToolkitEntry(
-            "escoria.toolkit.TextProcessing",
-            "TextProcessing",
-            "Toolkit",
-            "Lightweight text normalization (diacritic stripping), tokenization, term frequencies, sentence splitting, Levenshtein distance, cosine similarity, and softmax.",
-            "normalize, tokenize, termFrequencies, sentences, levenshtein, cosine, softmax",
-            """
-            String normalized = TextProcessing.normalize(String.valueOf(input));
-            List<String> tokens = TextProcessing.tokenize(normalized);""",
-            List.of("escoria.toolkit.TextProcessing", "java.util.List")
-        ),
-        new ToolkitEntry(
-            "escoria.toolkit.NumericStatistics",
-            "NumericStatistics",
-            "Toolkit",
-            "Exact population summary statistics (count, min, max, mean, stdDev, median, q1, q3, mad) with overflow-safe scaling.",
-            "NumericStatistics.summarize(values), Summary (count, min, max, mean, stdDev, median, q1, q3, mad)",
-            """
-            var stats = NumericStatistics.summarize(List.of(1.0, 2.5, 4.0, 3.5));
-            double mean = stats.mean();""",
-            List.of("escoria.toolkit.NumericStatistics", "java.util.List")
-        )
-    );
-
     private static final RoutineSource EMPTY = new RoutineSource(
         "", "", "", null, "", "", false, List.of(), List.of(), ""
     );
@@ -344,10 +111,11 @@ public class RoutineEditor extends BorderPane {
     private final Tab diagnosticsTab;
     private final Tab contractTab;
     private final Tab toolkitTab;
+    private final ToolkitJavadocIndex toolkitIndex;
     private final TextField toolkitFilter = new TextField();
-    private final javafx.collections.ObservableList<ToolkitEntry> toolkitItems = FXCollections.observableArrayList(TOOLKIT_ENTRIES);
-    private final FilteredList<ToolkitEntry> filteredToolkit = new FilteredList<>(toolkitItems, entry -> true);
-    private final ListView<ToolkitEntry> toolkitList = new ListView<>(filteredToolkit);
+    private final javafx.collections.ObservableList<ToolkitJavadocIndex.ToolkitType> toolkitItems = FXCollections.observableArrayList();
+    private final FilteredList<ToolkitJavadocIndex.ToolkitType> filteredToolkit = new FilteredList<>(toolkitItems, entry -> true);
+    private final ListView<ToolkitJavadocIndex.ToolkitType> toolkitList = new ListView<>(filteredToolkit);
 
     private final Label editState = new Label();
     private final Button delete = new Button("Delete");
@@ -361,11 +129,17 @@ public class RoutineEditor extends BorderPane {
     private boolean loaded;
 
     public RoutineEditor() {
-        this(new KeyBindings());
+        this(new KeyBindings(), ToolkitJavadocIndex.load());
     }
 
     RoutineEditor(KeyBindings keyBindings) {
+        this(keyBindings, ToolkitJavadocIndex.load());
+    }
+
+    RoutineEditor(KeyBindings keyBindings, ToolkitJavadocIndex toolkitIndex) {
         this.keyBindings = keyBindings == null ? new KeyBindings() : keyBindings;
+        this.toolkitIndex = toolkitIndex == null ? ToolkitJavadocIndex.EMPTY : toolkitIndex;
+        this.toolkitItems.setAll(this.toolkitIndex.topLevelTypes());
         getStylesheets().add(RoutineEditor.class.getResource("routine-editor.css").toExternalForm());
         getStyleClass().add("routine-editor");
 
@@ -490,7 +264,7 @@ public class RoutineEditor extends BorderPane {
         sharedOperations.setPrefRowCount(2);
         sharedOperations.setMinHeight(48);
         sharedOperations.getStyleClass().add("routine-mono-area");
-        sharedOperations.setPromptText("e.g. OnnxTextEncode encoder");
+        sharedOperations.setPromptText("e.g. MyOperation sharedOp");
 
         var advGrid = new GridPane();
         advGrid.setHgap(10);
@@ -668,7 +442,6 @@ public class RoutineEditor extends BorderPane {
         body.textProperty().addListener((o, a, b) -> updateDirty());
 
         updateDirty();
-        updateAdvancedTitle();
         updateContract();
         updateAdvancedTitle();
         updateParameterHint();
@@ -698,7 +471,7 @@ public class RoutineEditor extends BorderPane {
     }
 
     private Tab buildToolkitTab() {
-        toolkitFilter.setPromptText("Filter Toolkit facilities (e.g. forms, json, audio, pdf)…");
+        toolkitFilter.setPromptText("Filter discovered Toolkit types and members…");
         HBox.setHgrow(toolkitFilter, Priority.ALWAYS);
 
         var openAllDocs = new Button("Open Toolkit Javadoc");
@@ -709,11 +482,18 @@ public class RoutineEditor extends BorderPane {
             String needle = value == null ? "" : value.strip().toLowerCase(Locale.ROOT);
             filteredToolkit.setPredicate(entry -> {
                 if (needle.isEmpty()) return true;
-                return entry.displayName().toLowerCase(Locale.ROOT).contains(needle)
-                    || entry.className().toLowerCase(Locale.ROOT).contains(needle)
-                    || entry.badge().toLowerCase(Locale.ROOT).contains(needle)
-                    || entry.summary().toLowerCase(Locale.ROOT).contains(needle)
-                    || entry.keyMethods().toLowerCase(Locale.ROOT).contains(needle);
+                if (entry.simpleName().toLowerCase(Locale.ROOT).contains(needle)
+                    || entry.qualifiedName().toLowerCase(Locale.ROOT).contains(needle)
+                    || entry.kind().toLowerCase(Locale.ROOT).contains(needle)) {
+                    return true;
+                }
+                for (String nested : entry.nestedSimpleNames()) {
+                    if (nested.toLowerCase(Locale.ROOT).contains(needle)) return true;
+                }
+                for (var member : entry.members()) {
+                    if (member.label().toLowerCase(Locale.ROOT).contains(needle)) return true;
+                }
+                return false;
             });
             if (!filteredToolkit.isEmpty() && toolkitList.getSelectionModel().getSelectedItem() == null) {
                 toolkitList.getSelectionModel().selectFirst();
@@ -722,7 +502,7 @@ public class RoutineEditor extends BorderPane {
 
         toolkitList.setCellFactory(view -> new ListCell<>() {
             @Override
-            protected void updateItem(ToolkitEntry entry, boolean empty) {
+            protected void updateItem(ToolkitJavadocIndex.ToolkitType entry, boolean empty) {
                 super.updateItem(entry, empty);
                 if (empty || entry == null) {
                     setText(null);
@@ -730,77 +510,72 @@ public class RoutineEditor extends BorderPane {
                     setTooltip(null);
                     return;
                 }
-                var nameLabel = new Label(entry.displayName());
+                var nameLabel = new Label(entry.simpleName());
                 nameLabel.setStyle("-fx-font-weight: 600; -fx-font-size: 12px;");
-                var badgeLabel = new Label(entry.badge());
-                badgeLabel.setStyle(
-                    "Stage 2".equals(entry.badge())
-                        ? "-fx-font-size: 10.5px; -fx-text-fill: #0969da; -fx-font-weight: 600;"
-                        : "-fx-font-size: 10.5px; -fx-text-fill: #656d76;"
-                );
+                var kindLabel = new Label(entry.kind());
+                kindLabel.setStyle("-fx-font-size: 10.5px; -fx-text-fill: #656d76;");
                 var spacer = new Region();
                 HBox.setHgrow(spacer, Priority.ALWAYS);
-                var row = new HBox(6, nameLabel, spacer, badgeLabel);
+                var row = new HBox(6, nameLabel, spacer, kindLabel);
                 row.setAlignment(Pos.CENTER_LEFT);
                 setText(null);
                 setGraphic(row);
-                setTooltip(new Tooltip(entry.className()));
+                setTooltip(new Tooltip(entry.qualifiedName()));
             }
         });
 
         var titleLbl = new Label();
         titleLbl.getStyleClass().add("routine-heading");
 
-        var summaryLbl = new Label();
-        summaryLbl.setWrapText(true);
-        summaryLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: #24292f;");
+        var membersArea = new TextArea();
+        membersArea.setEditable(false);
+        membersArea.setWrapText(true);
+        membersArea.setPrefRowCount(6);
+        membersArea.setMinHeight(72);
+        membersArea.getStyleClass().add("routine-mono-area");
+        VBox.setVgrow(membersArea, Priority.ALWAYS);
 
-        var methodsLbl = new Label();
-        methodsLbl.setWrapText(true);
-        methodsLbl.setStyle("-fx-font-family: \"Consolas\"; -fx-font-size: 11px; -fx-text-fill: #57606a;");
-
-        var snippetPreview = new TextArea();
-        snippetPreview.setEditable(false);
-        snippetPreview.setPrefRowCount(5);
-        snippetPreview.setMinHeight(72);
-        snippetPreview.getStyleClass().add("routine-mono-area");
-        VBox.setVgrow(snippetPreview, Priority.ALWAYS);
-
-        var insertBtn = new Button("Insert snippet");
-        insertBtn.setMinWidth(Region.USE_PREF_SIZE);
-        insertBtn.setTooltip(new Tooltip("Insert this starter snippet at the caret and add all required imports."));
-        insertBtn.setOnAction(e -> insertToolkitEntry(toolkitList.getSelectionModel().getSelectedItem()));
+        var importBtn = new Button("Insert & import");
+        importBtn.setMinWidth(Region.USE_PREF_SIZE);
+        importBtn.setTooltip(new Tooltip("Insert this Toolkit type name at the caret and add its import."));
+        importBtn.setOnAction(e -> insertToolkitType(toolkitList.getSelectionModel().getSelectedItem()));
 
         var openDocsBtn = new Button("Open Javadoc");
         openDocsBtn.setMinWidth(Region.USE_PREF_SIZE);
         openDocsBtn.setOnAction(e -> {
             var selected = toolkitList.getSelectionModel().getSelectedItem();
-            openToolkitDocumentation(selected == null ? null : selected.className());
+            openToolkitDocumentation(selected == null ? null : selected.qualifiedName());
         });
 
-        var actions = new HBox(8, insertBtn, openDocsBtn);
+        var actions = new HBox(8, importBtn, openDocsBtn);
         actions.setAlignment(Pos.CENTER_LEFT);
 
-        var detail = new VBox(6, titleLbl, summaryLbl, methodsLbl, snippetPreview, actions);
+        var detail = new VBox(6, titleLbl, membersArea, actions);
         detail.setPadding(new Insets(6, 8, 6, 8));
         detail.setMinWidth(0);
 
         toolkitList.getSelectionModel().selectedItemProperty().addListener((o, prev, selected) -> {
             boolean has = selected != null;
-            insertBtn.setDisable(!has);
+            importBtn.setDisable(!has);
             if (!has) {
-                titleLbl.setText("Select a Toolkit facility");
-                summaryLbl.setText("");
-                methodsLbl.setText("");
-                snippetPreview.clear();
+                titleLbl.setText(toolkitIndex.isEmpty()
+                    ? "Toolkit Javadoc index not found"
+                    : "Select a Toolkit type");
+                membersArea.setText(toolkitIndex.isEmpty()
+                    ? "Generate or install Javadoc to browse discovered escoria.toolkit types here, or click \"Open Toolkit Javadoc\"."
+                    : "");
                 return;
             }
-            titleLbl.setText(selected.displayName() + "  (" + selected.className() + ")");
-            summaryLbl.setText(selected.summary());
-            methodsLbl.setText("Key methods: " + selected.keyMethods());
-            snippetPreview.setText(selected.snippet());
+            titleLbl.setText(selected.simpleName() + "  (" + selected.qualifiedName() + ")");
+            membersArea.setText(formatToolkitTypeDetails(selected));
         });
-        toolkitList.getSelectionModel().selectFirst();
+        if (!toolkitItems.isEmpty()) {
+            toolkitList.getSelectionModel().selectFirst();
+        } else {
+            importBtn.setDisable(true);
+            titleLbl.setText("Toolkit Javadoc index not found");
+            membersArea.setText("Generate or install Javadoc to browse discovered escoria.toolkit types here, or click \"Open Toolkit Javadoc\".");
+        }
 
         var split = new SplitPane(toolkitList, detail);
         split.setDividerPositions(0.30);
@@ -816,13 +591,28 @@ public class RoutineEditor extends BorderPane {
         return new Tab("Toolkit", root);
     }
 
-    private void insertToolkitEntry(ToolkitEntry entry) {
-        if (entry == null) return;
-        for (String imp : entry.imports()) {
-            addEditorImport(imp);
+    private String formatToolkitTypeDetails(ToolkitJavadocIndex.ToolkitType type) {
+        var sb = new StringBuilder();
+        sb.append(type.kind()).append(" ").append(type.qualifiedName()).append("\n");
+        if (!type.nestedSimpleNames().isEmpty()) {
+            sb.append("\nNested types:\n");
+            for (String nested : type.nestedSimpleNames()) {
+                sb.append("  ").append(type.simpleName()).append(".").append(nested).append("\n");
+            }
         }
-        String snippet = entry.snippet().endsWith("\n") ? entry.snippet() : entry.snippet() + "\n";
-        body.replaceSelection(snippet);
+        if (!type.members().isEmpty()) {
+            sb.append("\nMembers:\n");
+            for (var member : type.members()) {
+                sb.append("  ").append(member.label()).append("\n");
+            }
+        }
+        return sb.toString().stripTrailing();
+    }
+
+    private void insertToolkitType(ToolkitJavadocIndex.ToolkitType type) {
+        if (type == null) return;
+        addEditorImport(type.topLevelImport());
+        body.replaceSelection(type.simpleName());
         body.requestFocus();
     }
 
@@ -1194,8 +984,7 @@ public class RoutineEditor extends BorderPane {
             lines.append("  checkpoint(values...)\n");
         }
         lines.append("\nToolkit helpers:\n")
-            .append("  See the Toolkit tab (RetainedInformation, DesktopForms.builder(),\n")
-            .append("  ComputationalStateStore, Documents, DesktopText, ...) or click Docs.\n");
+            .append("  See the Toolkit tab or click Docs to browse discovered escoria.toolkit facilities.\n");
 
         if (selectedFamily != null) {
             lines.append("\nFamily: ").append(ClassNames.display(selectedFamily.className()))
@@ -1472,19 +1261,21 @@ public class RoutineEditor extends BorderPane {
                     topLevelImportName(type.name())
                 ));
             }
-            result.add(new RoutineCodeArea.Suggestion("RetainedInformation()", "escoria.toolkit.RetainedInformation"));
-            result.add(new RoutineCodeArea.Suggestion("ComputationalStateStore()", "escoria.toolkit.ComputationalStateStore"));
-            result.add(new RoutineCodeArea.Suggestion("DesktopText.Style(", "escoria.toolkit.DesktopText"));
+            addToolkitConstructorSuggestions(result);
         } else if (context.endsWith(".")) {
-            String expr = extractTrailingExpression(context);
-            if (!expr.isEmpty()) {
-                addToolkitStaticMembers(result, expr);
-                addNestedTypes(result, expr);
-                addEnumSuggestions(result, expr);
-
-                String inferredType = inferExpressionType(expr, before, new HashSet<>());
-                if (inferredType != null && !inferredType.isBlank()) {
-                    addMembersForType(result, inferredType);
+            var receiverMatcher = Pattern.compile("(?s)(?:^|.*[^A-Za-z0-9_.$])([A-Za-z_][A-Za-z0-9_.]*)\\s*\\.$").matcher(context);
+            if (receiverMatcher.matches()) {
+                String receiver = receiverMatcher.group(1);
+                if ("input".equals(receiver)) {
+                    addMembersForType(result, getTypeText(inputType));
+                } else {
+                    addToolkitStaticMembers(result, receiver);
+                    addNestedTypes(result, receiver);
+                    addEnumSuggestions(result, receiver);
+                    String sharedType = sharedOperationType(receiver);
+                    if (sharedType != null) {
+                        addMembersForType(result, sharedType);
+                    }
                 }
             }
         } else {
@@ -1524,708 +1315,82 @@ public class RoutineEditor extends BorderPane {
         return result;
     }
 
-    private static void addTopLevelToolkitSuggestions(List<RoutineCodeArea.Suggestion> result) {
-        addToolkitSuggestion(result, "RetainedInformation", "escoria.toolkit.RetainedInformation");
-        addToolkitSuggestion(result, "RetainedInformation.Format", "escoria.toolkit.RetainedInformation");
-        addToolkitSuggestion(result, "DesktopForms", "escoria.toolkit.DesktopForms");
-        addToolkitSuggestion(result, "DesktopForms.builder()", "escoria.toolkit.DesktopForms");
-        addToolkitSuggestion(result, "DesktopForms.Values", "escoria.toolkit.DesktopForms");
-        addToolkitSuggestion(result, "ComputationalStateStore", "escoria.toolkit.ComputationalStateStore");
-        addToolkitSuggestion(result, "ComputationalStateStore.Metadata", "escoria.toolkit.ComputationalStateStore");
-        addToolkitSuggestion(result, "Documents", "escoria.toolkit.Documents");
-        addToolkitSuggestion(result, "Documents.read(", "escoria.toolkit.Documents");
-        addToolkitSuggestion(result, "DesktopText", "escoria.toolkit.DesktopText");
-        addToolkitSuggestion(result, "DesktopText.showText(", "escoria.toolkit.DesktopText");
-        addToolkitSuggestion(result, "DesktopText.Position", "escoria.toolkit.DesktopText");
-        addToolkitSuggestion(result, "DesktopAccess", "escoria.toolkit.DesktopAccess");
-        addToolkitSuggestion(result, "DesktopSelection", "escoria.toolkit.DesktopSelection");
-        addToolkitSuggestion(result, "DesktopSelection.system()", "escoria.toolkit.DesktopSelection");
-        addToolkitSuggestion(result, "DesktopApplications", "escoria.toolkit.DesktopApplications");
-        addToolkitSuggestion(result, "ForegroundApplication", "escoria.toolkit.ForegroundApplication");
-        addToolkitSuggestion(result, "MouseButtons", "escoria.toolkit.MouseButtons");
-        addToolkitSuggestion(result, "MouseButtons.Button", "escoria.toolkit.MouseButtons");
-        addToolkitSuggestion(result, "AudioCapture", "escoria.toolkit.AudioCapture");
-        addToolkitSuggestion(result, "AudioPlayback", "escoria.toolkit.AudioPlayback");
-        addToolkitSuggestion(result, "TextProcessing", "escoria.toolkit.TextProcessing");
-        addToolkitSuggestion(result, "TextProcessing.normalize(", "escoria.toolkit.TextProcessing");
-        addToolkitSuggestion(result, "TextProcessing.tokenize(", "escoria.toolkit.TextProcessing");
-        addToolkitSuggestion(result, "TextProcessing.sentences(", "escoria.toolkit.TextProcessing");
-        addToolkitSuggestion(result, "TextProcessing.cosine(", "escoria.toolkit.TextProcessing");
-        addToolkitSuggestion(result, "NumericStatistics", "escoria.toolkit.NumericStatistics");
-        addToolkitSuggestion(result, "NumericStatistics.summarize(", "escoria.toolkit.NumericStatistics");
+    private void addTopLevelToolkitSuggestions(List<RoutineCodeArea.Suggestion> result) {
+        for (var type : toolkitIndex.allTypes()) {
+            result.add(new RoutineCodeArea.Suggestion(type.simpleName(), type.topLevelImport()));
+        }
     }
 
-    private static void addToolkitSuggestion(
-        List<RoutineCodeArea.Suggestion> result,
-        String text,
-        String importName
-    ) {
-        result.add(new RoutineCodeArea.Suggestion(text, importName));
+    private void addToolkitConstructorSuggestions(List<RoutineCodeArea.Suggestion> result) {
+        for (var type : toolkitIndex.allTypes()) {
+            boolean hasCtor = false;
+            boolean hasNoArgCtor = false;
+            for (var member : type.members()) {
+                if (member.kind() == ToolkitJavadocIndex.MemberKind.CONSTRUCTOR) {
+                    hasCtor = true;
+                    if (member.label().endsWith("()")) {
+                        hasNoArgCtor = true;
+                    }
+                }
+            }
+            if (hasCtor) {
+                result.add(new RoutineCodeArea.Suggestion(
+                    type.simpleName() + (hasNoArgCtor ? "()" : "("),
+                    type.topLevelImport()
+                ));
+            }
+        }
     }
 
-    private static void addToolkitStaticMembers(List<RoutineCodeArea.Suggestion> result, String expr) {
-        String q = expr.strip();
-        switch (q) {
-            case "RetainedInformation", "escoria.toolkit.RetainedInformation" ->
-                addToolkitSuggestion(result, "Format", "escoria.toolkit.RetainedInformation");
-            case "RetainedInformation.Format", "escoria.toolkit.RetainedInformation.Format" -> {
-                for (String value : List.of("TEXT", "JSON", "PROPERTIES")) {
-                    addToolkitSuggestion(result, value, "escoria.toolkit.RetainedInformation");
+    private void addToolkitStaticMembers(List<RoutineCodeArea.Suggestion> result, String expr) {
+        var found = toolkitIndex.findType(expr);
+        if (found.isEmpty()) {
+            return;
+        }
+        var type = found.get();
+        var seen = new HashSet<String>();
+        for (String nested : type.nestedSimpleNames()) {
+            if (seen.add(nested)) {
+                result.add(new RoutineCodeArea.Suggestion(nested, type.topLevelImport()));
+            }
+        }
+        for (var member : type.members()) {
+            if (member.kind() == ToolkitJavadocIndex.MemberKind.STATIC_METHOD
+                || member.kind() == ToolkitJavadocIndex.MemberKind.FIELD_OR_CONSTANT) {
+                if (seen.add(member.completionText())) {
+                    result.add(new RoutineCodeArea.Suggestion(member.completionText(), type.topLevelImport()));
                 }
             }
-            case "DesktopForms", "escoria.toolkit.DesktopForms" -> {
-                for (String value : List.of(
-                    "builder()", "prompt(", "Builder", "Values", "Form", "Field",
-                    "TextField", "NumberField", "OptionalNumberField", "FlagField",
-                    "ChoiceField", "MultiChoiceField", "PathField", "OptionalPathField", "CustomField"
-                )) {
-                    addToolkitSuggestion(result, value, "escoria.toolkit.DesktopForms");
-                }
-            }
-            case "ComputationalStateStore", "escoria.toolkit.ComputationalStateStore" -> {
-                addToolkitSuggestion(result, "Metadata", "escoria.toolkit.ComputationalStateStore");
-                addToolkitSuggestion(result, "Artifact", "escoria.toolkit.ComputationalStateStore");
-            }
-            case "ComputationalStateStore.Metadata", "escoria.toolkit.ComputationalStateStore.Metadata" -> {
-                addToolkitSuggestion(result, "format(", "escoria.toolkit.ComputationalStateStore");
-                addToolkitSuggestion(result, "vectors(", "escoria.toolkit.ComputationalStateStore");
-            }
-            case "Documents", "escoria.toolkit.Documents" -> {
-                for (String value : List.of("read(", "readPdf(", "readDocx(", "chunk(")) {
-                    addToolkitSuggestion(result, value, "escoria.toolkit.Documents");
-                }
-            }
-            case "DesktopText", "escoria.toolkit.DesktopText" -> {
-                for (String value : List.of("showText(", "showSuggestion(", "watchSelectionHover(", "Position", "Style", "Overlay")) {
-                    addToolkitSuggestion(result, value, "escoria.toolkit.DesktopText");
-                }
-            }
-            case "DesktopText.Position", "escoria.toolkit.DesktopText.Position" -> {
-                for (String value : List.of("TOP_LEFT", "TOP_RIGHT", "BOTTOM_LEFT", "BOTTOM_RIGHT", "CENTER")) {
-                    addToolkitSuggestion(result, value, "escoria.toolkit.DesktopText");
-                }
-            }
-            case "DesktopText.Style", "escoria.toolkit.DesktopText.Style" ->
-                addToolkitSuggestion(result, "defaults()", "escoria.toolkit.DesktopText");
-            case "DesktopAccess", "escoria.toolkit.DesktopAccess" -> {
-                for (String value : List.of("capture(", "captureAroundPointer(", "Capture")) {
-                    addToolkitSuggestion(result, value, "escoria.toolkit.DesktopAccess");
-                }
-            }
-            case "DesktopSelection", "escoria.toolkit.DesktopSelection" ->
-                addToolkitSuggestion(result, "system()", "escoria.toolkit.DesktopSelection");
-            case "DesktopApplications", "escoria.toolkit.DesktopApplications" -> {
-                for (String value : List.of("system()", "Application", "Window", "HandoffStatus", "Handoff")) {
-                    addToolkitSuggestion(result, value, "escoria.toolkit.DesktopApplications");
-                }
-            }
-            case "DesktopApplications.HandoffStatus", "escoria.toolkit.DesktopApplications.HandoffStatus" -> {
-                for (String value : List.of("FOCUSED", "FOCUS_NOT_VERIFIED", "WINDOW_NOT_READY", "AMBIGUOUS")) {
-                    addToolkitSuggestion(result, value, "escoria.toolkit.DesktopApplications");
-                }
-            }
-            case "ForegroundApplication", "escoria.toolkit.ForegroundApplication" ->
-                addToolkitSuggestion(result, "system()", "escoria.toolkit.ForegroundApplication");
-            case "MouseButtons", "escoria.toolkit.MouseButtons" -> {
-                addToolkitSuggestion(result, "system()", "escoria.toolkit.MouseButtons");
-                addToolkitSuggestion(result, "Button", "escoria.toolkit.MouseButtons");
-            }
-            case "MouseButtons.Button", "escoria.toolkit.MouseButtons.Button" -> {
-                for (String value : List.of("LEFT", "RIGHT", "MIDDLE", "X1", "X2")) {
-                    addToolkitSuggestion(result, value, "escoria.toolkit.MouseButtons");
-                }
-            }
-            case "AudioCapture", "escoria.toolkit.AudioCapture" -> {
-                for (String value : List.of("openMicrophone()", "openMicrophone(", "devices(", "SPEECH_PCM")) {
-                    addToolkitSuggestion(result, value, "escoria.toolkit.AudioCapture");
-                }
-            }
-            case "AudioPlayback", "escoria.toolkit.AudioPlayback" -> {
-                for (String value : List.of("open(", "devices(", "Gain")) {
-                    addToolkitSuggestion(result, value, "escoria.toolkit.AudioPlayback");
-                }
-            }
-            case "TextProcessing", "escoria.toolkit.TextProcessing" -> {
-                for (String value : List.of("normalize(", "tokenize(", "termFrequencies(", "sentences(", "levenshtein(", "cosine(", "softmax(")) {
-                    addToolkitSuggestion(result, value, "escoria.toolkit.TextProcessing");
-                }
-            }
-            case "NumericStatistics", "escoria.toolkit.NumericStatistics" -> {
-                addToolkitSuggestion(result, "summarize(", "escoria.toolkit.NumericStatistics");
-                addToolkitSuggestion(result, "Summary", "escoria.toolkit.NumericStatistics");
-            }
-            default -> {}
         }
     }
 
     private void addMembersForType(List<RoutineCodeArea.Suggestion> result, String typeName) {
         if (typeName == null || typeName.isBlank()) return;
         String canonical = typeName.strip().replace('$', '.');
-        switch (canonical) {
-            case "escoria.core.Run", "Run" -> {
-                for (String value : List.of(
-                    "await()", "getId()", "getOutput()", "getIntermediateOutputs()",
-                    "getInput()", "getCallerId()", "getStartedAt()", "getFinishedAt()", "getException()"
-                )) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
+        var toolkitType = toolkitIndex.findType(canonical);
+        if (toolkitType.isPresent()) {
+            var seen = new HashSet<String>();
+            for (var member : toolkitType.get().members()) {
+                if (member.kind() == ToolkitJavadocIndex.MemberKind.INSTANCE_METHOD
+                    || member.kind() == ToolkitJavadocIndex.MemberKind.FIELD_OR_CONSTANT) {
+                    if (seen.add(member.completionText())) {
+                        result.add(new RoutineCodeArea.Suggestion(member.completionText(), null));
+                    }
                 }
-                return;
             }
-            case "escoria.toolkit.RetainedInformation", "RetainedInformation" -> {
-                for (String value : List.of(
-                    "findText(", "readText(", "writeText(", "updateText(",
-                    "readLines(", "writeLines(", "appendLine(", "updateLines(",
-                    "readEntries(", "getEntry(", "writeEntries(", "putEntry(", "updateEntries(",
-                    "findJson(", "readJson(", "writeJson(", "updateJson(",
-                    "readJsonList(", "writeJsonList(", "appendJsonList(", "updateJsonList(",
-                    "readJsonMap(", "writeJsonMap(", "updateJsonMap(",
-                    "exists(", "delete(", "list(", "pathOf("
-                )) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.ComputationalStateStore", "ComputationalStateStore" -> {
-                for (String value : List.of(
-                    "save(", "exists(", "load(", "read(", "find(", "findArtifact(", "update(", "delete(", "list("
-                )) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.ComputationalStateStore.Metadata", "ComputationalStateStore.Metadata", "Metadata" -> {
-                for (String value : List.of("format()", "modelId()", "dimensions()")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.ComputationalStateStore.Artifact", "ComputationalStateStore.Artifact", "Artifact" -> {
-                for (String value : List.of("metadata()", "payload()")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.DesktopForms.Builder", "DesktopForms.Builder", "Builder" -> {
-                for (String value : List.of(
-                    "text(", "textArea(", "secret(", "integer(", "optionalInteger(",
-                    "decimal(", "optionalDecimal(", "flag(", "choice(", "multiChoice(",
-                    "path(", "optionalPath(", "note(", "component(", "custom(",
-                    "validate(", "build()", "build(", "prompt("
-                )) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.DesktopForms.Values", "DesktopForms.Values", "Values" -> {
-                for (String value : List.of("get(", "contains(", "size()")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.DesktopForms.Form", "DesktopForms.Form", "Form" -> {
-                for (String value : List.of("content()", "answer()")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.DesktopForms.TextField", "DesktopForms.TextField", "TextField" -> {
-                for (String value : List.of("required()", "trimmed()", "hint(", "validate(")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.DesktopForms.NumberField", "DesktopForms.NumberField", "NumberField",
-                 "escoria.toolkit.DesktopForms.OptionalNumberField", "DesktopForms.OptionalNumberField", "OptionalNumberField" -> {
-                for (String value : List.of("min(", "max(", "range(", "hint(", "validate(")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.DesktopForms.FlagField", "DesktopForms.FlagField", "FlagField",
-                 "escoria.toolkit.DesktopForms.CustomField", "DesktopForms.CustomField", "CustomField" -> {
-                for (String value : List.of("hint(", "validate(")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.DesktopForms.ChoiceField", "DesktopForms.ChoiceField", "ChoiceField" -> {
-                for (String value : List.of("display(", "hint(", "validate(")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.DesktopForms.MultiChoiceField", "DesktopForms.MultiChoiceField", "MultiChoiceField" -> {
-                for (String value : List.of("required()", "minSelected(", "display(", "hint(", "validate(")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.DesktopForms.PathField", "DesktopForms.PathField", "PathField",
-                 "escoria.toolkit.DesktopForms.OptionalPathField", "DesktopForms.OptionalPathField", "OptionalPathField" -> {
-                for (String value : List.of("filesOnly()", "directoriesOnly()", "existing()", "hint(", "validate(")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.DesktopSelection", "DesktopSelection" -> {
-                result.add(new RoutineCodeArea.Suggestion("underPointer()", null));
-                return;
-            }
-            case "escoria.toolkit.DesktopApplications", "DesktopApplications" -> {
-                for (String value : List.of("discover()", "launch(", "handoff(")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.DesktopApplications.Application", "DesktopApplications.Application" -> {
-                result.add(new RoutineCodeArea.Suggestion("id()", null));
-                result.add(new RoutineCodeArea.Suggestion("title()", null));
-                return;
-            }
-            case "escoria.toolkit.DesktopApplications.Window", "DesktopApplications.Window" -> {
-                result.add(new RoutineCodeArea.Suggestion("title()", null));
-                result.add(new RoutineCodeArea.Suggestion("processId()", null));
-                return;
-            }
-            case "escoria.toolkit.DesktopApplications.Handoff", "DesktopApplications.Handoff" -> {
-                result.add(new RoutineCodeArea.Suggestion("status()", null));
-                result.add(new RoutineCodeArea.Suggestion("launchRequested()", null));
-                return;
-            }
-            case "escoria.toolkit.ForegroundApplication", "ForegroundApplication" -> {
-                result.add(new RoutineCodeArea.Suggestion("processId()", null));
-                return;
-            }
-            case "escoria.toolkit.MouseButtons", "MouseButtons" -> {
-                result.add(new RoutineCodeArea.Suggestion("isDown(", null));
-                return;
-            }
-            case "escoria.toolkit.AudioCapture", "AudioCapture" -> {
-                for (String value : List.of("stream()", "recordWave(", "close()")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.AudioPlayback", "AudioPlayback" -> {
-                for (String value : List.of(
-                    "play()", "pause()", "stop()", "seek(", "isPlaying()",
-                    "position()", "duration()", "supportsGain()", "gain()",
-                    "setGain(", "supportsMute()", "isMuted()", "setMuted(", "close()"
-                )) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.AudioPlayback.Gain", "AudioPlayback.Gain" -> {
-                for (String value : List.of("minimum()", "maximum()", "current()")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.DesktopText.Overlay", "DesktopText.Overlay", "Overlay" -> {
-                result.add(new RoutineCodeArea.Suggestion("close()", null));
-                return;
-            }
-            case "escoria.toolkit.DesktopText.Style", "DesktopText.Style" -> {
-                for (String value : List.of("position()", "color()", "fontSize()")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.DesktopAccess.Capture", "DesktopAccess.Capture", "Capture" -> {
-                for (String value : List.of("findExact(", "screen()", "x()", "y()", "image()")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "escoria.toolkit.NumericStatistics.Summary", "NumericStatistics.Summary", "Summary" -> {
-                for (String value : List.of("count()", "min()", "max()", "mean()", "stdDev()", "median()", "q1()", "q3()", "mad()")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "java.util.Optional", "Optional",
-                 "escoria.toolkit.DesktopForms.OptionalValues",
-                 "escoria.toolkit.DesktopSelection.Optional",
-                 "escoria.toolkit.DesktopApplications.Optional",
-                 "escoria.toolkit.ForegroundApplication.Optional",
-                 "escoria.toolkit.MouseButtons.Optional" -> {
-                for (String value : List.of("isPresent()", "isEmpty()", "orElseThrow()", "orElse(", "get()", "ifPresent(", "map(")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            default -> {}
+            return;
         }
         addFields(result, canonical);
     }
 
-    private static String extractTrailingExpression(String context) {
-        int i = context.length() - 1;
-        if (i < 0 || context.charAt(i) != '.') return "";
-        i--;
-        int start = i + 1;
-        while (i >= 0) {
-            while (i >= 0 && Character.isWhitespace(context.charAt(i))) i--;
-            if (i < 0) break;
-            char ch = context.charAt(i);
-            if (ch == ')') {
-                int open = findMatchingOpenParen(context, i);
-                if (open < 0) break;
-                i = open - 1;
-                while (i >= 0 && Character.isWhitespace(context.charAt(i))) i--;
-                while (i >= 0 && Character.isJavaIdentifierPart(context.charAt(i))) i--;
-                start = i + 1;
-            } else if (Character.isJavaIdentifierPart(ch)) {
-                while (i >= 0 && Character.isJavaIdentifierPart(context.charAt(i))) i--;
-                start = i + 1;
-            } else {
-                break;
-            }
-            int beforeSeg = i;
-            while (beforeSeg >= 0 && Character.isWhitespace(context.charAt(beforeSeg))) beforeSeg--;
-            if (beforeSeg >= 0 && context.charAt(beforeSeg) == '.') {
-                i = beforeSeg - 1;
-            } else {
-                break;
-            }
-        }
-        String expr = context.substring(start, context.length() - 1).strip();
-        if (start > 0 && Pattern.compile("(?s).*\\bnew\\s+$").matcher(context.substring(0, start)).matches()) {
-            expr = "new " + expr;
-        }
-        return expr;
-    }
-
-    private static int findMatchingOpenParen(String text, int closeIndex) {
-        int depth = 0;
-        boolean inString = false;
-        boolean inChar = false;
-        for (int i = closeIndex; i >= 0; i--) {
-            char c = text.charAt(i);
-            if (c == '"' && !inChar && !isEscapedBackwards(text, i)) {
-                inString = !inString;
-                continue;
-            }
-            if (c == '\'' && !inString && !isEscapedBackwards(text, i)) {
-                inChar = !inChar;
-                continue;
-            }
-            if (inString || inChar) continue;
-            if (c == ')') depth++;
-            else if (c == '(' && --depth == 0) return i;
-        }
-        return -1;
-    }
-
-    private static boolean isEscapedBackwards(String text, int index) {
-        int backslashes = 0;
-        for (int i = index - 1; i >= 0 && text.charAt(i) == '\\'; i--) {
-            backslashes++;
-        }
-        return (backslashes & 1) == 1;
-    }
-
-    private String inferExpressionType(String rawExpr, String scopeSource, Set<String> visitedVars) {
-        if (rawExpr == null) return null;
-        String expr = rawExpr.strip();
-        if (expr.isEmpty()) return null;
-
-        if (expr.startsWith("new ")) {
-            String rest = expr.substring(4).strip();
-            int paren = rest.indexOf('(');
-            String type = paren < 0 ? rest : rest.substring(0, paren).strip();
-            int generic = type.indexOf('<');
-            if (generic >= 0) type = type.substring(0, generic).strip();
-            return qualifyToolkitIfSimple(type);
-        }
-
-        if (expr.endsWith(")")) {
-            int openParen = findMatchingOpenParen(expr, expr.length() - 1);
-            if (openParen < 0) return null;
-            String head = expr.substring(0, openParen).strip();
-            String args = expr.substring(openParen + 1, expr.length() - 1).strip();
-
-            int dot = lastTopLevelDot(head);
-            if (dot < 0) return null;
-            String receiver = head.substring(0, dot).strip();
-            String method = head.substring(dot + 1).strip();
-
-            if ("core".equals(receiver) && "run".equals(method)) {
-                return "escoria.core.Run";
-            }
-            if ("await".equals(method)) {
-                OperationDTO op = resolveRunOperation(receiver, scopeSource, visitedVars);
-                if (op != null && op.outputType() != null) {
-                    return op.outputType().name();
-                }
-                return null;
-            }
-            if ("DesktopForms".equals(receiver) || "escoria.toolkit.DesktopForms".equals(receiver)) {
-                if ("builder".equals(method)) return "escoria.toolkit.DesktopForms.Builder";
-                if ("prompt".equals(method)) return "java.util.Optional";
-            }
-            if ("DesktopText".equals(receiver) || "escoria.toolkit.DesktopText".equals(receiver)) {
-                if ("showText".equals(method) || "showSuggestion".equals(method)) {
-                    return "escoria.toolkit.DesktopText.Overlay";
-                }
-            }
-            if ("DesktopAccess".equals(receiver) || "escoria.toolkit.DesktopAccess".equals(receiver)) {
-                if ("capture".equals(method) || "captureAroundPointer".equals(method)) {
-                    return "escoria.toolkit.DesktopAccess.Capture";
-                }
-            }
-            if ("DesktopSelection".equals(receiver) || "escoria.toolkit.DesktopSelection".equals(receiver)) {
-                if ("system".equals(method)) return "escoria.toolkit.DesktopSelection.Optional";
-            }
-            if ("DesktopApplications".equals(receiver) || "escoria.toolkit.DesktopApplications".equals(receiver)) {
-                if ("system".equals(method)) return "escoria.toolkit.DesktopApplications.Optional";
-            }
-            if ("ForegroundApplication".equals(receiver) || "escoria.toolkit.ForegroundApplication".equals(receiver)) {
-                if ("system".equals(method)) return "escoria.toolkit.ForegroundApplication.Optional";
-            }
-            if ("MouseButtons".equals(receiver) || "escoria.toolkit.MouseButtons".equals(receiver)) {
-                if ("system".equals(method)) return "escoria.toolkit.MouseButtons.Optional";
-            }
-            if ("AudioCapture".equals(receiver) || "escoria.toolkit.AudioCapture".equals(receiver)) {
-                if ("openMicrophone".equals(method)) return "escoria.toolkit.AudioCapture";
-            }
-            if ("AudioPlayback".equals(receiver) || "escoria.toolkit.AudioPlayback".equals(receiver)) {
-                if ("open".equals(method)) return "escoria.toolkit.AudioPlayback";
-            }
-            if ("NumericStatistics".equals(receiver) || "escoria.toolkit.NumericStatistics".equals(receiver)) {
-                if ("summarize".equals(method)) return "escoria.toolkit.NumericStatistics.Summary";
-            }
-            if ("ComputationalStateStore.Metadata".equals(receiver)
-                || "escoria.toolkit.ComputationalStateStore.Metadata".equals(receiver)) {
-                if ("format".equals(method) || "vectors".equals(method)) {
-                    return "escoria.toolkit.ComputationalStateStore.Metadata";
-                }
-            }
-
-            String receiverType = inferExpressionType(receiver, scopeSource, visitedVars);
-            if ("escoria.toolkit.DesktopForms.Builder".equals(receiverType)) {
-                return switch (method) {
-                    case "note", "component", "validate" -> "escoria.toolkit.DesktopForms.Builder";
-                    case "text", "textArea", "secret" -> "escoria.toolkit.DesktopForms.TextField";
-                    case "integer", "decimal" -> "escoria.toolkit.DesktopForms.NumberField";
-                    case "optionalInteger", "optionalDecimal" -> "escoria.toolkit.DesktopForms.OptionalNumberField";
-                    case "flag" -> "escoria.toolkit.DesktopForms.FlagField";
-                    case "choice" -> "escoria.toolkit.DesktopForms.ChoiceField";
-                    case "multiChoice" -> "escoria.toolkit.DesktopForms.MultiChoiceField";
-                    case "path" -> "escoria.toolkit.DesktopForms.PathField";
-                    case "optionalPath" -> "escoria.toolkit.DesktopForms.OptionalPathField";
-                    case "custom" -> "escoria.toolkit.DesktopForms.CustomField";
-                    case "build" -> args.isEmpty() ? "escoria.toolkit.DesktopForms.Form" : null;
-                    case "prompt" -> countTopLevelArgs(args) <= 2
-                        ? "escoria.toolkit.DesktopForms.OptionalValues"
-                        : "java.util.Optional";
-                    default -> null;
-                };
-            }
-            if (receiverType != null && receiverType.startsWith("escoria.toolkit.DesktopForms.")
-                && receiverType.endsWith("Field")) {
-                return receiverType;
-            }
-            if ("orElseThrow".equals(method) || "orElse".equals(method) || "get".equals(method)) {
-                if ("escoria.toolkit.DesktopForms.OptionalValues".equals(receiverType)) {
-                    return "escoria.toolkit.DesktopForms.Values";
-                }
-                if (receiverType != null && receiverType.endsWith(".Optional")) {
-                    return receiverType.substring(0, receiverType.length() - ".Optional".length());
-                }
-            }
-            if (receiverType != null && args.isEmpty()) {
-                for (TypeDTO type : knownTypes()) {
-                    if (sameType(type.name(), receiverType) && type.fields() != null) {
-                        for (FieldDTO field : type.fields()) {
-                            if (field.name().equals(method) && field.type() != null) {
-                                return field.type().name();
-                            }
-                        }
-                    }
-                }
-            }
-            return null;
-        }
-
-        if (expr.matches("[A-Za-z_][A-Za-z0-9_]*")) {
-            return inferIdentifierType(expr, scopeSource, visitedVars);
-        }
-        return null;
-    }
-
-    private String inferIdentifierType(String identifier, String scopeSource, Set<String> visitedVars) {
-        if ("input".equals(identifier)) {
-            return getTypeText(inputType);
-        }
-        if (!visitedVars.add(identifier)) return null;
-
-        // Check most recent `var <identifier> = <rhs>;`
-        String varRegex = "\\bvar\\s+" + Pattern.quote(identifier) + "\\s*=\\s*";
-        var varMatcher = Pattern.compile(varRegex).matcher(scopeSource);
-        int lastEqEnd = -1;
-        while (varMatcher.find()) {
-            lastEqEnd = varMatcher.end();
-        }
-        if (lastEqEnd >= 0) {
-            int stmtEnd = findStatementEnd(scopeSource, lastEqEnd);
-            String rhs = scopeSource.substring(lastEqEnd, stmtEnd).strip();
-            String inferred = inferExpressionType(rhs, scopeSource.substring(0, lastEqEnd), visitedVars);
-            if (inferred != null) return inferred;
-        }
-
-        // Check most recent explicit `<Type> <identifier>` declaration
-        var declMatcher = Pattern.compile(
-            "(?<![\\w.$])([A-Za-z_][A-Za-z0-9_.]*)(?:\\s*<[^;{}]*>)?\\s+" + Pattern.quote(identifier) + "(?=\\s*[=;,):])"
-        ).matcher(scopeSource);
-        String declaredType = null;
-        while (declMatcher.find()) {
-            String candidate = declMatcher.group(1);
-            if (!Set.of("return", "throw", "new", "else", "case", "var", "yield").contains(candidate)
-                && !SourceVersion.isKeyword(candidate)) {
-                declaredType = candidate;
-            }
-        }
-        return declaredType == null ? null : qualifyToolkitIfSimple(declaredType);
-    }
-
-    private OperationDTO resolveRunOperation(String runExpr, String scopeSource, Set<String> visitedVars) {
-        String expr = runExpr.strip();
-        if (expr.matches("[A-Za-z_][A-Za-z0-9_]*") && visitedVars.add("run:" + expr)) {
-            var varMatcher = Pattern.compile("\\bvar\\s+" + Pattern.quote(expr) + "\\s*=\\s*").matcher(scopeSource);
-            int lastEqEnd = -1;
-            while (varMatcher.find()) lastEqEnd = varMatcher.end();
-            if (lastEqEnd >= 0) {
-                int stmtEnd = findStatementEnd(scopeSource, lastEqEnd);
-                expr = scopeSource.substring(lastEqEnd, stmtEnd).strip();
-            }
-        }
-        if (!expr.endsWith(")")) return null;
-        int openParen = findMatchingOpenParen(expr, expr.length() - 1);
-        if (openParen < 0) return null;
-        String head = expr.substring(0, openParen).strip();
-        int dot = lastTopLevelDot(head);
-        if (dot < 0) return null;
-        if (!"core".equals(head.substring(0, dot).strip()) || !"run".equals(head.substring(dot + 1).strip())) {
-            return null;
-        }
-        String args = expr.substring(openParen + 1, expr.length() - 1);
-        String firstArg = firstTopLevelArg(args).strip();
-        if (firstArg.endsWith(".class")) {
-            String opClass = firstArg.substring(0, firstArg.length() - ".class".length()).strip();
-            for (var op : operationPicker.getItems()) {
-                if (sameType(op.className(), opClass)) return op;
-            }
-        } else if (firstArg.matches("[A-Za-z_][A-Za-z0-9_]*")) {
-            for (String declaration : readLines(sharedOperations)) {
-                var parts = declaration.strip().split("\\s+");
-                if (parts.length == 2 && parts[1].equals(firstArg)) {
-                    for (var op : operationPicker.getItems()) {
-                        if (sameType(op.className(), parts[0])) return op;
-                    }
-                }
+    private String sharedOperationType(String identifier) {
+        for (String declaration : readLines(sharedOperations)) {
+            var parts = declaration.strip().split("\\s+");
+            if (parts.length == 2 && parts[1].equals(identifier)) {
+                return parts[0];
             }
         }
         return null;
-    }
-
-    private static int findStatementEnd(String text, int from) {
-        int paren = 0;
-        boolean inString = false;
-        boolean inChar = false;
-        for (int i = from; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (c == '"' && !inChar && !isEscapedBackwards(text, i)) inString = !inString;
-            else if (c == '\'' && !inString && !isEscapedBackwards(text, i)) inChar = !inChar;
-            else if (inString || inChar) continue;
-            else if (c == '(') paren++;
-            else if (c == ')') paren = Math.max(0, paren - 1);
-            else if (c == ';' && paren == 0) return i;
-        }
-        return text.length();
-    }
-
-    private static int lastTopLevelDot(String text) {
-        int paren = 0;
-        for (int i = text.length() - 1; i >= 0; i--) {
-            char c = text.charAt(i);
-            if (c == ')') paren++;
-            else if (c == '(') paren--;
-            else if (c == '.' && paren == 0) return i;
-        }
-        return -1;
-    }
-
-    private static String firstTopLevelArg(String args) {
-        int paren = 0;
-        boolean inString = false;
-        boolean inChar = false;
-        for (int i = 0; i < args.length(); i++) {
-            char c = args.charAt(i);
-            if (c == '"' && !inChar && !isEscapedBackwards(args, i)) inString = !inString;
-            else if (c == '\'' && !inString && !isEscapedBackwards(args, i)) inChar = !inChar;
-            else if (inString || inChar) continue;
-            else if (c == '(') paren++;
-            else if (c == ')') paren = Math.max(0, paren - 1);
-            else if (c == ',' && paren == 0) return args.substring(0, i);
-        }
-        return args;
-    }
-
-    private static int countTopLevelArgs(String args) {
-        if (args.isBlank()) return 0;
-        int count = 1;
-        int paren = 0;
-        boolean inString = false;
-        boolean inChar = false;
-        for (int i = 0; i < args.length(); i++) {
-            char c = args.charAt(i);
-            if (c == '"' && !inChar && !isEscapedBackwards(args, i)) inString = !inString;
-            else if (c == '\'' && !inString && !isEscapedBackwards(args, i)) inChar = !inChar;
-            else if (inString || inChar) continue;
-            else if (c == '(') paren++;
-            else if (c == ')') paren = Math.max(0, paren - 1);
-            else if (c == ',' && paren == 0) count++;
-        }
-        return count;
-    }
-
-    private static String qualifyToolkitIfSimple(String type) {
-        if (type == null || type.isBlank()) return type;
-        return switch (type) {
-            case "RetainedInformation" -> "escoria.toolkit.RetainedInformation";
-            case "ComputationalStateStore" -> "escoria.toolkit.ComputationalStateStore";
-            case "ComputationalStateStore.Metadata" -> "escoria.toolkit.ComputationalStateStore.Metadata";
-            case "ComputationalStateStore.Artifact" -> "escoria.toolkit.ComputationalStateStore.Artifact";
-            case "DesktopForms.Builder" -> "escoria.toolkit.DesktopForms.Builder";
-            case "DesktopForms.Values", "Values" -> "escoria.toolkit.DesktopForms.Values";
-            case "DesktopForms.Form" -> "escoria.toolkit.DesktopForms.Form";
-            case "DesktopForms.TextField" -> "escoria.toolkit.DesktopForms.TextField";
-            case "DesktopForms.NumberField" -> "escoria.toolkit.DesktopForms.NumberField";
-            case "DesktopForms.OptionalNumberField" -> "escoria.toolkit.DesktopForms.OptionalNumberField";
-            case "DesktopForms.FlagField" -> "escoria.toolkit.DesktopForms.FlagField";
-            case "DesktopForms.ChoiceField" -> "escoria.toolkit.DesktopForms.ChoiceField";
-            case "DesktopForms.MultiChoiceField" -> "escoria.toolkit.DesktopForms.MultiChoiceField";
-            case "DesktopForms.PathField" -> "escoria.toolkit.DesktopForms.PathField";
-            case "DesktopForms.OptionalPathField" -> "escoria.toolkit.DesktopForms.OptionalPathField";
-            case "DesktopForms.CustomField" -> "escoria.toolkit.DesktopForms.CustomField";
-            case "DesktopSelection" -> "escoria.toolkit.DesktopSelection";
-            case "DesktopApplications" -> "escoria.toolkit.DesktopApplications";
-            case "DesktopApplications.Application" -> "escoria.toolkit.DesktopApplications.Application";
-            case "DesktopApplications.Window" -> "escoria.toolkit.DesktopApplications.Window";
-            case "DesktopApplications.Handoff" -> "escoria.toolkit.DesktopApplications.Handoff";
-            case "ForegroundApplication" -> "escoria.toolkit.ForegroundApplication";
-            case "MouseButtons" -> "escoria.toolkit.MouseButtons";
-            case "AudioCapture" -> "escoria.toolkit.AudioCapture";
-            case "AudioPlayback" -> "escoria.toolkit.AudioPlayback";
-            case "AudioPlayback.Gain" -> "escoria.toolkit.AudioPlayback.Gain";
-            case "DesktopText.Overlay" -> "escoria.toolkit.DesktopText.Overlay";
-            case "DesktopText.Style" -> "escoria.toolkit.DesktopText.Style";
-            case "DesktopAccess.Capture" -> "escoria.toolkit.DesktopAccess.Capture";
-            case "NumericStatistics.Summary" -> "escoria.toolkit.NumericStatistics.Summary";
-            default -> type;
-        };
     }
 
     private List<TypeDTO> knownTypes() {
@@ -2669,17 +1834,14 @@ public class RoutineEditor extends BorderPane {
         return editorSuggestions();
     }
 
-    List<ToolkitEntry> toolkitEntriesForTest() {
-        return List.copyOf(TOOLKIT_ENTRIES);
+    List<ToolkitJavadocIndex.ToolkitType> toolkitTypesForTest() {
+        return List.copyOf(toolkitItems);
     }
 
-    void insertToolkitSnippetForTest(String classNameOrDisplay) {
-        ToolkitEntry match = TOOLKIT_ENTRIES.stream()
-            .filter(entry -> entry.className().equals(classNameOrDisplay)
-                || entry.displayName().equals(classNameOrDisplay))
-            .findFirst()
-            .orElseThrow(() -> new IllegalArgumentException("Unknown toolkit entry: " + classNameOrDisplay));
-        insertToolkitEntry(match);
+    void insertToolkitTypeForTest(String qualifiedOrSimple) {
+        ToolkitJavadocIndex.ToolkitType match = toolkitIndex.findType(qualifiedOrSimple)
+            .orElseThrow(() -> new IllegalArgumentException("Unknown toolkit type: " + qualifiedOrSimple));
+        insertToolkitType(match);
     }
 
     void showSavedForTest(RoutineSource source) {
