@@ -42,6 +42,10 @@ public class Dashboard extends Application {
             navigation.getSelectionModel().select(playgroundTab);
             playground.reuseInput(run);
         });
+        activity.setOnReuseValue(value -> {
+            navigation.getSelectionModel().select(playgroundTab);
+            playground.reuseValue(value);
+        });
         var activityTab = new Tab("Activity", activity);
 
         var home = new HomeView(
@@ -96,7 +100,12 @@ public class Dashboard extends Application {
         notifications.setAvailableHeight(root.heightProperty());
 
         stage.setTitle("escorIA");
-        stage.setScene(new Scene(root));
+        var scene = new Scene(root);
+        var directUseCss = Dashboard.class.getResource("direct-use.css");
+        if (directUseCss != null) {
+            scene.getStylesheets().add(directUseCss.toExternalForm());
+        }
+        stage.setScene(scene);
 
         home.setObserving(true);
         notifications.setObserving(true);
