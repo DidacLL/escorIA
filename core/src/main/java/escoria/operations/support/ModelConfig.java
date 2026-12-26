@@ -7,6 +7,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.Path;
 import java.util.Objects;
@@ -154,7 +155,12 @@ public final class ModelConfig {
     /** Returns {@code true} when every given path key names a nonempty regular file. */
     public boolean hasFiles(String... keys) {
         for (String key : keys) {
-            var path = getPath(key);
+            final Optional<Path> path;
+            try {
+                path = getPath(key);
+            } catch (InvalidPathException invalid) {
+                return false;
+            }
             if (path.isEmpty() || !Files.isRegularFile(path.get())) {
                 return false;
             }
