@@ -1,0 +1,82 @@
+{
+  "root": "C:\\Users\\SCVRI\\AppData\\Local\\Temp\\escoria-v3-l5sgzjqm",
+  "worktree": "V:\\AI\\escoria-mcp-experiments",
+  "port": 8765,
+  "java": "C:\\Program Files\\Eclipse Adoptium\\jdk-25.0.5.10002-hotspot\\bin\\java.EXE",
+  "java_version": "openjdk version \"25.0.5.1\" 2026-11-17 LTS\nOpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)\nOpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)",
+  "source_revision": "471f0d1ddb33ccf43537d8b5033397e1b541d458",
+  "source_status": "",
+  "artifacts": {
+    "core": {
+      "classes_sha256": "bee6039982d35d2ec577ddfaee82a14437d0ea4163c7a04158d18533277cca44",
+      "source_sha256": "2c410226d0c8116b033b23920cbed52875207dc948a282b6b28c3c863923a6c1"
+    },
+    "local-protocol": {
+      "classes_sha256": "3afefa4b82a9ac306b9bfd4c7622c150c03b0503dab825d3a89809cdd44e6b8e",
+      "source_sha256": "b25b8c42d4914a8efbe84bef4fddb6a1e347ea465fc4797704a4d661b55a2ab1"
+    },
+    "mcp": {
+      "classes_sha256": "85f4d18ee9c9bc5def95bfe6f18cd421a676738760be7a9604e50144226cf993",
+      "source_sha256": "5bfa039148cf44239fcbe9f106810e6a305f97da1e683b53c22e5185b357137f"
+    }
+  },
+  "build_linkage": "Existing prebuilt classes and dependency classpaths; no rebuild or embedded revision attestation.",
+  "starts": [
+    {
+      "pid": 17020,
+      "mcp_pid": 3972,
+      "startup_ms": 4512.663599998632
+    },
+    {
+      "pid": 12024,
+      "mcp_pid": 4596,
+      "startup_ms": 4364.932600001339
+    }
+  ],
+  "resources_before": {
+    "installed": {
+      "logicalProcessors": 12,
+      "memoryBytes": 25605689344
+    },
+    "available": {
+      "cpuLoad": 0.0,
+      "freeMemoryBytes": 8054824960,
+      "disk": {
+        "path": "C:\\Users\\SCVRI\\AppData\\Local\\Temp\\escoria-v3-l5sgzjqm",
+        "usableBytes": 26378174464
+      }
+    },
+    "gpus": [
+      {
+        "id": "GPU-c2e1cb94-4f12-56bf-3362-1450378b52b7",
+        "name": "NVIDIA GeForce GTX 1050 Ti",
+        "totalMemoryBytes": 4294967296,
+        "freeMemoryBytes": 4182769664
+      }
+    ]
+  },
+  "resources_after": {
+    "installed": {
+      "logicalProcessors": 12,
+      "memoryBytes": 25605689344
+    },
+    "available": {
+      "cpuLoad": 0.6507902103932256,
+      "freeMemoryBytes": 7963115520,
+      "disk": {
+        "path": "C:\\Users\\SCVRI\\AppData\\Local\\Temp\\escoria-v3-l5sgzjqm",
+        "usableBytes": 26372075520
+      }
+    },
+    "gpus": [
+      {
+        "id": "GPU-c2e1cb94-4f12-56bf-3362-1450378b52b7",
+        "name": "NVIDIA GeForce GTX 1050 Ti",
+        "totalMemoryBytes": 4294967296,
+        "freeMemoryBytes": 4182769664
+      }
+    ]
+  },
+  "reconciled": 1680,
+  "warmups": 80
+}

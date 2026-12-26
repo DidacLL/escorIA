@@ -1,0 +1,105 @@
+// Each pair is either the outgoing list of a vertex or (reliability in tenths, vote).
+int n = (input.length-2)/3;
+boolean graph = input[0]==1;
+int minimum = n==8 ? 2 : 4;
+int tie = input[1];
+int[] first = new int[n], second = new int[n], order = new int[n];
+for (int i=0;i<n;i++) {
+    first[i]=input[2+2*i];
+    second[i]=input[3+2*i];
+    order[i]=input[2+2*n+i];
+}
+class Decision {
+    // Return 1 for a positive certificate, 0 for an exhausted frontier, -1 if unresolved.
+    int traverse(boolean[] known, int depthLimit) {
+        int[] queue=new int[n], depth=new int[n];
+        boolean[] found=new boolean[n];
+        found[0]=true;
+        int end=1;
+        boolean complete=true;
+        for (int k=0;k<end;k++) {
+            int v=queue[k];
+            if (depth[v]>=depthLimit || (known!=null && !known[v])) {
+                complete=false;
+                continue;
+            }
+            for (int j=0;j<2;j++) {
+                int w=j==0 ? first[v] : second[v];
+                if (w==1) return 1;
+                if (!found[w]) {
+                    depth[w]=depth[v]+1;
+                    found[w]=true;
+                    queue[end++]=w;
+                }
+            }
+        }
+        return complete ? 0 : -1;
+    }
+
+    int vote(boolean[] known, boolean weighted, int copyMode) {
+        int high=0, low=0;
+        boolean copied=false;
+        for (int i=0;i<n;i++) {
+            if (known!=null && !known[i]) continue;
+            int sign=2*second[i]-1;
+            if (first[i]==8) {
+                if (copyMode!=0 && copied) continue;
+                high+=sign*(copyMode==1 ? n/3 : 1);
+                copied=true;
+            } else low+=sign;
+        }
+        double score=weighted ? high*Math.log(4.0)+low*Math.log(1.5) : high+low;
+        return score==0 ? tie : (score>0 ? 1 : 0);
+    }
+
+    int full() {
+        return graph ? traverse(null,n) : vote(null,true,0);
+    }
+}
+var decision=new Decision();
+long start=System.nanoTime();
+int full=decision.full();
+long elapsed=System.nanoTime()-start;
+int baseline=graph ? Math.max(0,decision.traverse(null,minimum+1)) : decision.vote(null,false,0);
+int shallow=graph ? Math.max(0,decision.traverse(null,minimum-1)) : -1;
+int stress=graph ? -1 : decision.vote(null,true,1);
+int corrected=graph ? -1 : decision.vote(null,true,2);
+var answer=new java.util.ArrayList<String>();
+answer.add(full+","+baseline+","+shallow+","+stress+","+corrected+","+elapsed);
+for (boolean target:new boolean[]{true,false}) {
+    boolean[] known=new boolean[n];
+    int[] prediction=new int[n+1], resolved=new int[n+1], acquisition=new int[n];
+    int[] frontier=new int[n];
+    boolean[] queued=new boolean[n];
+    int head=0, tail=1;
+    queued[0]=true;
+    for (int k=0;k<=n;k++) {
+        int value=graph ? decision.traverse(known,n) : decision.vote(known,true,0);
+        resolved[k]=value>=0 ? 1 : 0;
+        prediction[k]=Math.max(0,value);
+        if (k==n) break;
+        int chosen=order[k];
+        if (target) {
+            if (graph && head<tail) {
+                chosen=frontier[head++];
+                for (int w:new int[]{first[chosen],second[chosen]}) {
+                    if (!queued[w]) {
+                        queued[w]=true;
+                        frontier[tail++]=w;
+                    }
+                }
+            } else {
+                chosen=-1;
+                for (int v=0;v<n;v++) {
+                    if (!known[v] && (chosen<0 || (!graph && first[v]>first[chosen]))) chosen=v;
+                }
+            }
+        }
+        acquisition[k]=chosen;
+        known[chosen]=true;
+    }
+    answer.add(java.util.Arrays.toString(prediction));
+    answer.add(java.util.Arrays.toString(resolved));
+    answer.add(java.util.Arrays.toString(acquisition));
+}
+return answer.toArray(String[]::new);

@@ -1,0 +1,890 @@
+{
+  "description": "Exact accuracy under the v5 fixed prior and sensor law; condition on truth=1 by symmetry. A fair independent coin resolves exact odds/vote ties. Budget thresholds are fixed counts whose population expected accuracy first crosses the target, not expected adaptive stopping times.",
+  "high_correctness": "4/5",
+  "low_correctness": "3/5",
+  "prior": "1/2",
+  "arithmetic": "Fraction rational arithmetic, binomial convolution, hypergeometric mixing",
+  "validation": "Probability mass=1 for every convolution and mixture; full-budget agreement; budget monotonicity and reliable-first dominance; corrected stress Bayes dominance.",
+  "sizes": [
+    {
+      "n": 9,
+      "high_reports": 3,
+      "low_reports": 6,
+      "full_weighted": {
+        "numerator": 352604,
+        "denominator": 390625,
+        "accuracy": 0.90266624
+      },
+      "full_majority": {
+        "numerator": 336069,
+        "denominator": 390625,
+        "accuracy": 0.86033664
+      },
+      "weighting_gain": {
+        "numerator": 3307,
+        "denominator": 78125,
+        "accuracy": 0.0423296
+      },
+      "budget_curves": [
+        {
+          "budget": 0,
+          "reliable_first": {
+            "numerator": 1,
+            "denominator": 2,
+            "accuracy": 0.5
+          },
+          "uniform_random": {
+            "numerator": 1,
+            "denominator": 2,
+            "accuracy": 0.5
+          },
+          "gain": {
+            "numerator": 0,
+            "denominator": 1,
+            "accuracy": 0.0
+          }
+        },
+        {
+          "budget": 1,
+          "reliable_first": {
+            "numerator": 4,
+            "denominator": 5,
+            "accuracy": 0.8
+          },
+          "uniform_random": {
+            "numerator": 2,
+            "denominator": 3,
+            "accuracy": 0.6666666666666666
+          },
+          "gain": {
+            "numerator": 2,
+            "denominator": 15,
+            "accuracy": 0.13333333333333333
+          }
+        },
+        {
+          "budget": 2,
+          "reliable_first": {
+            "numerator": 4,
+            "denominator": 5,
+            "accuracy": 0.8
+          },
+          "uniform_random": {
+            "numerator": 43,
+            "denominator": 60,
+            "accuracy": 0.7166666666666667
+          },
+          "gain": {
+            "numerator": 1,
+            "denominator": 12,
+            "accuracy": 0.08333333333333333
+          }
+        },
+        {
+          "budget": 3,
+          "reliable_first": {
+            "numerator": 112,
+            "denominator": 125,
+            "accuracy": 0.896
+          },
+          "uniform_random": {
+            "numerator": 2026,
+            "denominator": 2625,
+            "accuracy": 0.7718095238095238
+          },
+          "gain": {
+            "numerator": 326,
+            "denominator": 2625,
+            "accuracy": 0.12419047619047618
+          }
+        },
+        {
+          "budget": 4,
+          "reliable_first": {
+            "numerator": 112,
+            "denominator": 125,
+            "accuracy": 0.896
+          },
+          "uniform_random": {
+            "numerator": 4189,
+            "denominator": 5250,
+            "accuracy": 0.7979047619047619
+          },
+          "gain": {
+            "numerator": 103,
+            "denominator": 1050,
+            "accuracy": 0.0980952380952381
+          }
+        },
+        {
+          "budget": 5,
+          "reliable_first": {
+            "numerator": 112,
+            "denominator": 125,
+            "accuracy": 0.896
+          },
+          "uniform_random": {
+            "numerator": 36327,
+            "denominator": 43750,
+            "accuracy": 0.8303314285714286
+          },
+          "gain": {
+            "numerator": 2873,
+            "denominator": 43750,
+            "accuracy": 0.06566857142857142
+          }
+        },
+        {
+          "budget": 6,
+          "reliable_first": {
+            "numerator": 112,
+            "denominator": 125,
+            "accuracy": 0.896
+          },
+          "uniform_random": {
+            "numerator": 222707,
+            "denominator": 262500,
+            "accuracy": 0.8484076190476191
+          },
+          "gain": {
+            "numerator": 12493,
+            "denominator": 262500,
+            "accuracy": 0.047592380952380955
+          }
+        },
+        {
+          "budget": 7,
+          "reliable_first": {
+            "numerator": 70204,
+            "denominator": 78125,
+            "accuracy": 0.8986112
+          },
+          "uniform_random": {
+            "numerator": 816989,
+            "denominator": 937500,
+            "accuracy": 0.8714549333333333
+          },
+          "gain": {
+            "numerator": 25459,
+            "denominator": 937500,
+            "accuracy": 0.027156266666666668
+          }
+        },
+        {
+          "budget": 8,
+          "reliable_first": {
+            "numerator": 70276,
+            "denominator": 78125,
+            "accuracy": 0.8995328
+          },
+          "uniform_random": {
+            "numerator": 207616,
+            "denominator": 234375,
+            "accuracy": 0.8858282666666667
+          },
+          "gain": {
+            "numerator": 3212,
+            "denominator": 234375,
+            "accuracy": 0.013704533333333333
+          }
+        },
+        {
+          "budget": 9,
+          "reliable_first": {
+            "numerator": 352604,
+            "denominator": 390625,
+            "accuracy": 0.90266624
+          },
+          "uniform_random": {
+            "numerator": 352604,
+            "denominator": 390625,
+            "accuracy": 0.90266624
+          },
+          "gain": {
+            "numerator": 0,
+            "denominator": 1,
+            "accuracy": 0.0
+          }
+        }
+      ],
+      "normalized_area": {
+        "reliable_first": {
+          "numerator": 1333937,
+          "denominator": 1562500,
+          "accuracy": 0.85371968
+        },
+        "uniform_random": {
+          "numerator": 8309066,
+          "denominator": 10546875,
+          "accuracy": 0.7878225540740741
+        },
+        "gain": {
+          "numerator": 556007,
+          "denominator": 8437500,
+          "accuracy": 0.06589712592592592
+        }
+      },
+      "minimum_fixed_budget_for_expected_accuracy": {
+        "reliable_first": [
+          {
+            "target": 0.8,
+            "budget": 1,
+            "expected_accuracy": {
+              "numerator": 4,
+              "denominator": 5,
+              "accuracy": 0.8
+            }
+          },
+          {
+            "target": 0.9,
+            "budget": 9,
+            "expected_accuracy": {
+              "numerator": 352604,
+              "denominator": 390625,
+              "accuracy": 0.90266624
+            }
+          }
+        ],
+        "uniform_random": [
+          {
+            "target": 0.8,
+            "budget": 5,
+            "expected_accuracy": {
+              "numerator": 36327,
+              "denominator": 43750,
+              "accuracy": 0.8303314285714286
+            }
+          },
+          {
+            "target": 0.9,
+            "budget": 9,
+            "expected_accuracy": {
+              "numerator": 352604,
+              "denominator": 390625,
+              "accuracy": 0.90266624
+            }
+          }
+        ]
+      },
+      "copied_high_stress": {
+        "naive_independence": {
+          "numerator": 4,
+          "denominator": 5,
+          "accuracy": 0.8
+        },
+        "corrected": {
+          "numerator": 12717,
+          "denominator": 15625,
+          "accuracy": 0.813888
+        },
+        "majority": {
+          "numerator": 12717,
+          "denominator": 15625,
+          "accuracy": 0.813888
+        }
+      }
+    },
+    {
+      "n": 27,
+      "high_reports": 9,
+      "low_reports": 18,
+      "full_weighted": {
+        "numerator": 7346034207220873024,
+        "denominator": 7450580596923828125,
+        "accuracy": 0.9859680211034668
+      },
+      "full_majority": {
+        "numerator": 57647531766599073,
+        "denominator": 59604644775390625,
+        "accuracy": 0.9671650923150943
+      },
+      "weighting_gain": {
+        "numerator": 140092736395988899,
+        "denominator": 7450580596923828125,
+        "accuracy": 0.018802928788372537
+      },
+      "budget_curves": [
+        {
+          "budget": 0,
+          "reliable_first": {
+            "numerator": 1,
+            "denominator": 2,
+            "accuracy": 0.5
+          },
+          "uniform_random": {
+            "numerator": 1,
+            "denominator": 2,
+            "accuracy": 0.5
+          },
+          "gain": {
+            "numerator": 0,
+            "denominator": 1,
+            "accuracy": 0.0
+          }
+        },
+        {
+          "budget": 1,
+          "reliable_first": {
+            "numerator": 4,
+            "denominator": 5,
+            "accuracy": 0.8
+          },
+          "uniform_random": {
+            "numerator": 2,
+            "denominator": 3,
+            "accuracy": 0.6666666666666666
+          },
+          "gain": {
+            "numerator": 2,
+            "denominator": 15,
+            "accuracy": 0.13333333333333333
+          }
+        },
+        {
+          "budget": 2,
+          "reliable_first": {
+            "numerator": 4,
+            "denominator": 5,
+            "accuracy": 0.8
+          },
+          "uniform_random": {
+            "numerator": 139,
+            "denominator": 195,
+            "accuracy": 0.7128205128205128
+          },
+          "gain": {
+            "numerator": 17,
+            "denominator": 195,
+            "accuracy": 0.08717948717948718
+          }
+        },
+        {
+          "budget": 3,
+          "reliable_first": {
+            "numerator": 112,
+            "denominator": 125,
+            "accuracy": 0.896
+          },
+          "uniform_random": {
+            "numerator": 93532,
+            "denominator": 121875,
+            "accuracy": 0.7674420512820512
+          },
+          "gain": {
+            "numerator": 15668,
+            "denominator": 121875,
+            "accuracy": 0.1285579487179487
+          }
+        },
+        {
+          "budget": 4,
+          "reliable_first": {
+            "numerator": 112,
+            "denominator": 125,
+            "accuracy": 0.896
+          },
+          "uniform_random": {
+            "numerator": 96586,
+            "denominator": 121875,
+            "accuracy": 0.7925005128205128
+          },
+          "gain": {
+            "numerator": 12614,
+            "denominator": 121875,
+            "accuracy": 0.10349948717948718
+          }
+        },
+        {
+          "budget": 5,
+          "reliable_first": {
+            "numerator": 2944,
+            "denominator": 3125,
+            "accuracy": 0.94208
+          },
+          "uniform_random": {
+            "numerator": 2313302,
+            "denominator": 2803125,
+            "accuracy": 0.8252582385730212
+          },
+          "gain": {
+            "numerator": 327466,
+            "denominator": 2803125,
+            "accuracy": 0.11682176142697882
+          }
+        },
+        {
+          "budget": 6,
+          "reliable_first": {
+            "numerator": 2944,
+            "denominator": 3125,
+            "accuracy": 0.94208
+          },
+          "uniform_random": {
+            "numerator": 1039474,
+            "denominator": 1233375,
+            "accuracy": 0.8427882841795885
+          },
+          "gain": {
+            "numerator": 3061598,
+            "denominator": 30834375,
+            "accuracy": 0.09929171582041148
+          }
+        },
+        {
+          "budget": 7,
+          "reliable_first": {
+            "numerator": 15104,
+            "denominator": 15625,
+            "accuracy": 0.966656
+          },
+          "uniform_random": {
+            "numerator": 3335212586,
+            "denominator": 3854296875,
+            "accuracy": 0.8653232208533496
+          },
+          "gain": {
+            "numerator": 390566614,
+            "denominator": 3854296875,
+            "accuracy": 0.10133277914665045
+          }
+        },
+        {
+          "budget": 8,
+          "reliable_first": {
+            "numerator": 15104,
+            "denominator": 15625,
+            "accuracy": 0.966656
+          },
+          "uniform_random": {
+            "numerator": 1538829506,
+            "denominator": 1751953125,
+            "accuracy": 0.8783508440044593
+          },
+          "gain": {
+            "numerator": 154706494,
+            "denominator": 1751953125,
+            "accuracy": 0.08830515599554069
+          }
+        },
+        {
+          "budget": 9,
+          "reliable_first": {
+            "numerator": 382976,
+            "denominator": 390625,
+            "accuracy": 0.98041856
+          },
+          "uniform_random": {
+            "numerator": 8190153727474,
+            "denominator": 9153955078125,
+            "accuracy": 0.8947120296718328
+          },
+          "gain": {
+            "numerator": 784553728526,
+            "denominator": 9153955078125,
+            "accuracy": 0.08570653032816715
+          }
+        },
+        {
+          "budget": 10,
+          "reliable_first": {
+            "numerator": 382976,
+            "denominator": 390625,
+            "accuracy": 0.98041856
+          },
+          "uniform_random": {
+            "numerator": 1656320694122,
+            "denominator": 1830791015625,
+            "accuracy": 0.9047022188693454
+          },
+          "gain": {
+            "numerator": 138620797078,
+            "denominator": 1830791015625,
+            "accuracy": 0.07571634113065455
+          }
+        },
+        {
+          "budget": 11,
+          "reliable_first": {
+            "numerator": 382976,
+            "denominator": 390625,
+            "accuracy": 0.98041856
+          },
+          "uniform_random": {
+            "numerator": 3815291351158,
+            "denominator": 4160888671875,
+            "accuracy": 0.9169414641989772
+          },
+          "gain": {
+            "numerator": 264121128842,
+            "denominator": 4160888671875,
+            "accuracy": 0.06347709580102283
+          }
+        },
+        {
+          "budget": 12,
+          "reliable_first": {
+            "numerator": 382976,
+            "denominator": 390625,
+            "accuracy": 0.98041856
+          },
+          "uniform_random": {
+            "numerator": 769551560113,
+            "denominator": 832177734375,
+            "accuracy": 0.9247442323014868
+          },
+          "gain": {
+            "numerator": 46330935887,
+            "denominator": 832177734375,
+            "accuracy": 0.055674327698513174
+          }
+        },
+        {
+          "budget": 13,
+          "reliable_first": {
+            "numerator": 1197348352,
+            "denominator": 1220703125,
+            "accuracy": 0.9808677699584
+          },
+          "uniform_random": {
+            "numerator": 2491403507917,
+            "denominator": 2667236328125,
+            "accuracy": 0.9340767751421539
+          },
+          "gain": {
+            "numerator": 124802641203,
+            "denominator": 2667236328125,
+            "accuracy": 0.04679099481624604
+          }
+        },
+        {
+          "budget": 14,
+          "reliable_first": {
+            "numerator": 1197541888,
+            "denominator": 1220703125,
+            "accuracy": 0.9810263146496
+          },
+          "uniform_random": {
+            "numerator": 37617738009683,
+            "denominator": 40008544921875,
+            "accuracy": 0.9402425927546091
+          },
+          "gain": {
+            "numerator": 1631697369517,
+            "denominator": 40008544921875,
+            "accuracy": 0.04078372189499089
+          }
+        },
+        {
+          "budget": 15,
+          "reliable_first": {
+            "numerator": 5990999552,
+            "denominator": 6103515625,
+            "accuracy": 0.98156536659968
+          },
+          "uniform_random": {
+            "numerator": 63176984495461,
+            "denominator": 66680908203125,
+            "accuracy": 0.9474523697699158
+          },
+          "gain": {
+            "numerator": 2274685610139,
+            "denominator": 66680908203125,
+            "accuracy": 0.03411299682976419
+          }
+        },
+        {
+          "budget": 16,
+          "reliable_first": {
+            "numerator": 29961965056,
+            "denominator": 30517578125,
+            "accuracy": 0.981793670955008
+          },
+          "uniform_random": {
+            "numerator": 63504426619339,
+            "denominator": 66680908203125,
+            "accuracy": 0.9523629526144166
+          },
+          "gain": {
+            "numerator": 1962467028021,
+            "denominator": 66680908203125,
+            "accuracy": 0.029430718340591362
+          }
+        },
+        {
+          "budget": 17,
+          "reliable_first": {
+            "numerator": 749463680512,
+            "denominator": 762939453125,
+            "accuracy": 0.9823370353206886
+          },
+          "uniform_random": {
+            "numerator": 228368650308286077,
+            "denominator": 238384246826171875,
+            "accuracy": 0.9579854933736913
+          },
+          "gain": {
+            "numerator": 5805023986090883,
+            "denominator": 238384246826171875,
+            "accuracy": 0.0243515419469973
+          }
+        },
+        {
+          "budget": 18,
+          "reliable_first": {
+            "numerator": 29986350592,
+            "denominator": 30517578125,
+            "accuracy": 0.982592736198656
+          },
+          "uniform_random": {
+            "numerator": 3439588667722332923,
+            "denominator": 3575763702392578125,
+            "accuracy": 0.9619172165713498
+          },
+          "gain": {
+            "numerator": 73930772611427077,
+            "denominator": 3575763702392578125,
+            "accuracy": 0.02067551962730627
+          }
+        },
+        {
+          "budget": 19,
+          "reliable_first": {
+            "numerator": 18751418418688,
+            "denominator": 19073486328125,
+            "accuracy": 0.9831143659897094
+          },
+          "uniform_random": {
+            "numerator": 4546550952809915369,
+            "denominator": 4704952239990234375,
+            "accuracy": 0.9663330722395074
+          },
+          "gain": {
+            "numerator": 78955185619947031,
+            "denominator": 4704952239990234375,
+            "accuracy": 0.016781293750202004
+          }
+        },
+        {
+          "budget": 20,
+          "reliable_first": {
+            "numerator": 18756484411648,
+            "denominator": 19073486328125,
+            "accuracy": 0.9833799699214106
+          },
+          "uniform_random": {
+            "numerator": 912283783405073617,
+            "denominator": 940990447998046875,
+            "accuracy": 0.9694931392193762
+          },
+          "gain": {
+            "numerator": 13067375043580463,
+            "denominator": 940990447998046875,
+            "accuracy": 0.013886830702034485
+          }
+        },
+        {
+          "budget": 21,
+          "reliable_first": {
+            "numerator": 469146838719232,
+            "denominator": 476837158203125,
+            "accuracy": 0.9838722311137148
+          },
+          "uniform_random": {
+            "numerator": 22889115703076121868,
+            "denominator": 23524761199951171875,
+            "accuracy": 0.9729797258525893
+          },
+          "gain": {
+            "numerator": 256243585137188852,
+            "denominator": 23524761199951171875,
+            "accuracy": 0.010892505261125486
+          }
+        },
+        {
+          "budget": 22,
+          "reliable_first": {
+            "numerator": 469274562802432,
+            "denominator": 476837158203125,
+            "accuracy": 0.9841400879302459
+          },
+          "uniform_random": {
+            "numerator": 417254903994521119,
+            "denominator": 427722930908203125,
+            "accuracy": 0.9755261498572106
+          },
+          "gain": {
+            "numerator": 736875767852077,
+            "denominator": 85544586181640625,
+            "accuracy": 0.008613938073035224
+          }
+        },
+        {
+          "budget": 23,
+          "reliable_first": {
+            "numerator": 2347473628007168,
+            "denominator": 2384185791015625,
+            "accuracy": 0.9846018027844977
+          },
+          "uniform_random": {
+            "numerator": 11370578208225217739,
+            "denominator": 11622905731201171875,
+            "accuracy": 0.9782904956117305
+          },
+          "gain": {
+            "numerator": 73355728309726261,
+            "denominator": 11622905731201171875,
+            "accuracy": 0.00631130717276714
+          }
+        },
+        {
+          "budget": 24,
+          "reliable_first": {
+            "numerator": 11740543314295552,
+            "denominator": 11920928955078125,
+            "accuracy": 0.9848681557064618
+          },
+          "uniform_random": {
+            "numerator": 455778333030578464,
+            "denominator": 464916229248046875,
+            "accuracy": 0.9803450694069166
+          },
+          "gain": {
+            "numerator": 2102856226948064,
+            "denominator": 464916229248046875,
+            "accuracy": 0.004523086299545217
+          }
+        },
+        {
+          "budget": 25,
+          "reliable_first": {
+            "numerator": 58728484255272704,
+            "denominator": 59604644775390625,
+            "accuracy": 0.9853004657033093
+          },
+          "uniform_random": {
+            "numerator": 3806676362184541072,
+            "denominator": 3874301910400390625,
+            "accuracy": 0.9825451010840658
+          },
+          "gain": {
+            "numerator": 10675114408184688,
+            "denominator": 3874301910400390625,
+            "accuracy": 0.0027553646192434874
+          }
+        },
+        {
+          "budget": 26,
+          "reliable_first": {
+            "numerator": 293720722777262848,
+            "denominator": 298023223876953125,
+            "accuracy": 0.9855632019420517
+          },
+          "uniform_random": {
+            "numerator": 879963298568823488,
+            "denominator": 894069671630859375,
+            "accuracy": 0.9842222888107761
+          },
+          "gain": {
+            "numerator": 1198869762965056,
+            "denominator": 894069671630859375,
+            "accuracy": 0.0013409131312755696
+          }
+        },
+        {
+          "budget": 27,
+          "reliable_first": {
+            "numerator": 7346034207220873024,
+            "denominator": 7450580596923828125,
+            "accuracy": 0.9859680211034668
+          },
+          "uniform_random": {
+            "numerator": 7346034207220873024,
+            "denominator": 7450580596923828125,
+            "accuracy": 0.9859680211034668
+          },
+          "gain": {
+            "numerator": 0,
+            "denominator": 1,
+            "accuracy": 0.0
+          }
+        }
+      ],
+      "normalized_area": {
+        "reliable_first": {
+          "numerator": 84900701792124798997,
+          "denominator": 89406967163085937500,
+          "accuracy": 0.9495982750120432
+        },
+        "uniform_random": {
+          "numerator": 135426500693705993499321629,
+          "denominator": 150852531194686889648437500,
+          "accuracy": 0.8977409899667351
+        },
+        "gain": {
+          "numerator": 78228027099691184819596,
+          "denominator": 1508525311946868896484375,
+          "accuracy": 0.051857285045308156
+        }
+      },
+      "minimum_fixed_budget_for_expected_accuracy": {
+        "reliable_first": [
+          {
+            "target": 0.8,
+            "budget": 1,
+            "expected_accuracy": {
+              "numerator": 4,
+              "denominator": 5,
+              "accuracy": 0.8
+            }
+          },
+          {
+            "target": 0.9,
+            "budget": 5,
+            "expected_accuracy": {
+              "numerator": 2944,
+              "denominator": 3125,
+              "accuracy": 0.94208
+            }
+          }
+        ],
+        "uniform_random": [
+          {
+            "target": 0.8,
+            "budget": 5,
+            "expected_accuracy": {
+              "numerator": 2313302,
+              "denominator": 2803125,
+              "accuracy": 0.8252582385730212
+            }
+          },
+          {
+            "target": 0.9,
+            "budget": 10,
+            "expected_accuracy": {
+              "numerator": 1656320694122,
+              "denominator": 1830791015625,
+              "accuracy": 0.9047022188693454
+            }
+          }
+        ]
+      },
+      "copied_high_stress": {
+        "naive_independence": {
+          "numerator": 4,
+          "denominator": 5,
+          "accuracy": 0.8
+        },
+        "corrected": {
+          "numerator": 16528516739901,
+          "denominator": 19073486328125,
+          "accuracy": 0.8665702984529216
+        },
+        "majority": {
+          "numerator": 3119698417113,
+          "denominator": 3814697265625,
+          "accuracy": 0.8178102218556703
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,546 @@
+{
+  "meta": {
+    "model": {
+      "path": "V:\\AI\\models\\general\\qwen3-4b-q4\\Qwen3-4B-Q4_K_M.gguf",
+      "bytes": 2497280256,
+      "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+    },
+    "server": {
+      "path": "V:\\AI\\runtime\\llama.cpp\\llama-server.exe",
+      "bytes": 9216,
+      "sha256": "aa2e1f5c67be55f11be26ae58d643a545ca07c6de498f6f870330ac2f4dfec73"
+    },
+    "dependencies": {
+      "llama-server-impl.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\llama-server-impl.dll",
+        "bytes": 8904192,
+        "sha256": "16913f79cdf57f0f80e618aeff139aa0ae096f8f935b06a02510c556e976d9d4"
+      },
+      "llama.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\llama.dll",
+        "bytes": 3154944,
+        "sha256": "d5fed9f3fe95f03dce3714500903763356122faf1ae98a6179e6490f090c3798"
+      },
+      "llama-common.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\llama-common.dll",
+        "bytes": 7772672,
+        "sha256": "a9590b558f417f54d17fc688961959b3f4a95038195732adc41faab1999b69e3"
+      },
+      "ggml.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\ggml.dll",
+        "bytes": 79872,
+        "sha256": "9865b315ce521f45b79c50f1d5cfb56cf9f94f186aac3ed0fceebd67f46e48c7"
+      },
+      "ggml-base.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\ggml-base.dll",
+        "bytes": 796160,
+        "sha256": "645538131f61107314a1fb38ee43b392ce76a16d1a6811f065b693c9552d8e18"
+      },
+      "libomp.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\libomp.dll",
+        "bytes": 768000,
+        "sha256": "a12116ba72d1d6820407cf30be23da04ce79d6bb8a71a5ee71759c5a1faa6f1c"
+      },
+      "ggml-cpu-alderlake.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\ggml-cpu-alderlake.dll",
+        "bytes": 1230336,
+        "sha256": "79bd5a3a21e574963312518c43c99ce76d10aa80651f658ac00003aae1f3fe01"
+      },
+      "ggml-cpu-cannonlake.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\ggml-cpu-cannonlake.dll",
+        "bytes": 1448448,
+        "sha256": "9959698ba5b224a2541d72f711ec856133e010ee95854b70fd034f2c56a4ee05"
+      },
+      "ggml-cpu-cascadelake.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\ggml-cpu-cascadelake.dll",
+        "bytes": 1434112,
+        "sha256": "edf3ffb10c59cbce92880c82f9580aae8dbf9c41d7e798a5cd8b4ca0acb10167"
+      },
+      "ggml-cpu-cooperlake.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\ggml-cpu-cooperlake.dll",
+        "bytes": 1434624,
+        "sha256": "b726f7689ec7b5f5b67aa37bacb8c36348450f535aaf86f68a6756b9f90c98a0"
+      },
+      "ggml-cpu-haswell.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\ggml-cpu-haswell.dll",
+        "bytes": 1235968,
+        "sha256": "97302fa13b3fd496828e6f4936ac01433532880cf8277de6bc8b0117add0b816"
+      },
+      "ggml-cpu-icelake.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\ggml-cpu-icelake.dll",
+        "bytes": 1440768,
+        "sha256": "d29a2b47db63d0acb29ca6314cc4a9e0579592d0bbde42926bcab525296bd464"
+      },
+      "ggml-cpu-ivybridge.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\ggml-cpu-ivybridge.dll",
+        "bytes": 1127424,
+        "sha256": "b742628d4a73f24dad4a4c516d8600b7d50d2e7c07cf6011592bb0f0bda45349"
+      },
+      "ggml-cpu-piledriver.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\ggml-cpu-piledriver.dll",
+        "bytes": 1131520,
+        "sha256": "04540f47f6a6d1ccabbb9a92470a9d27ddff6c47cb015b38f9383ac83a93fc5f"
+      },
+      "ggml-cpu-sandybridge.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\ggml-cpu-sandybridge.dll",
+        "bytes": 1107968,
+        "sha256": "96d99740a206893d081e61a2e2c32ea2b999be0cc82410182e232d2d8041a392"
+      },
+      "ggml-cpu-sapphirerapids.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\ggml-cpu-sapphirerapids.dll",
+        "bytes": 1711616,
+        "sha256": "858ea2d8375a94d61d9a80e98ef8f8a88f1ef7c537e98eb69752129fab7cedd2"
+      },
+      "ggml-cpu-skylakex.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\ggml-cpu-skylakex.dll",
+        "bytes": 1441792,
+        "sha256": "2b6ac583bbea84b6649ebfbf771907df208c9bfac33d024adb430a853018b396"
+      },
+      "ggml-cpu-sse42.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\ggml-cpu-sse42.dll",
+        "bytes": 932352,
+        "sha256": "5c23106448a1edfb2683fcc955df017e8e4bdb3330114afa948c1870f8d7a91f"
+      },
+      "ggml-cpu-x64.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\ggml-cpu-x64.dll",
+        "bytes": 924160,
+        "sha256": "9241c4023de3b08eadcb56314bf51ac2bd338b12c4008fa4950c30068c11afb6"
+      },
+      "ggml-cpu-zen4.dll": {
+        "path": "V:\\AI\\runtime\\llama.cpp\\ggml-cpu-zen4.dll",
+        "bytes": 1441280,
+        "sha256": "b8f6bd5d70bc608cd2d752ae74bbf85925c2945267bb0eded15aab324ff9716a"
+      }
+    },
+    "version": "version: 0.4.1-dev (build 10964, commit b29c606e2)\nbuilt with Clang 20.1.8 for Windows x86_64",
+    "argv": [
+      "V:\\AI\\runtime\\llama.cpp\\llama-server.exe",
+      "--offline",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "58274",
+      "-m",
+      "V:\\AI\\models\\general\\qwen3-4b-q4\\Qwen3-4B-Q4_K_M.gguf",
+      "-t",
+      "6",
+      "-tb",
+      "6",
+      "-np",
+      "1",
+      "-ngl",
+      "0",
+      "-c",
+      "4096",
+      "--device",
+      "none",
+      "--no-op-offload",
+      "--jinja",
+      "--reasoning",
+      "off"
+    ],
+    "log_path": "C:\\Users\\SCVRI\\AppData\\Local\\Temp\\escoria-v5-llama-xnqmsalu\\llama-server.log",
+    "request_defaults": {
+      "temperature": 0.0,
+      "seed": 6301,
+      "max_tokens": 16,
+      "stop": [
+        "\n"
+      ],
+      "grammar": "root ::= \"Yes\" | \"No\""
+    },
+    "cache_policy": "llama.cpp default prompt-cache behavior; request reports observed cache statistics.",
+    "pid": 7024,
+    "startup_ms": 3161.323100000004,
+    "server_properties": {
+      "total_slots": 1,
+      "model_path": "V:\\AI\\models\\general\\qwen3-4b-q4\\Qwen3-4B-Q4_K_M.gguf",
+      "default_generation_settings": {
+        "params": {
+          "seed": 4294967295,
+          "temperature": 0.800000011920929,
+          "dynatemp_range": 0.0,
+          "dynatemp_exponent": 1.0,
+          "top_k": 40,
+          "top_p": 0.949999988079071,
+          "min_p": 0.05000000074505806,
+          "top_n_sigma": -1.0,
+          "xtc_probability": 0.0,
+          "xtc_threshold": 0.10000000149011612,
+          "typical_p": 1.0,
+          "repeat_last_n": 64,
+          "repeat_penalty": 1.0,
+          "presence_penalty": 0.0,
+          "frequency_penalty": 0.0,
+          "dry_multiplier": 0.0,
+          "dry_base": 1.75,
+          "dry_allowed_length": 2,
+          "dry_penalty_last_n": 64,
+          "mirostat": 0,
+          "mirostat_tau": 5.0,
+          "mirostat_eta": 0.10000000149011612,
+          "adaptive_target": -1.0,
+          "adaptive_decay": 0.8999999761581421,
+          "max_tokens": -1,
+          "n_predict": -1,
+          "n_keep": 0,
+          "n_discard": 0,
+          "ignore_eos": false,
+          "stream": false,
+          "n_probs": 0,
+          "min_keep": 0,
+          "chat_format": "Content-only",
+          "reasoning_format": "none",
+          "reasoning_in_content": false,
+          "generation_prompt": "",
+          "samplers": [
+            "penalties",
+            "dry",
+            "top_n_sigma",
+            "top_k",
+            "typ_p",
+            "top_p",
+            "min_p",
+            "xtc",
+            "temperature"
+          ],
+          "speculative.types": "none",
+          "timings_per_token": false,
+          "post_sampling_probs": false,
+          "backend_sampling": false,
+          "lora": []
+        },
+        "n_ctx": 4096
+      },
+      "chat_template_caps": {
+        "supports_object_arguments": true,
+        "supports_parallel_tool_calls": true,
+        "supports_preserve_reasoning": false,
+        "supports_reasoning_effort": false,
+        "supports_string_content": true,
+        "supports_system_role": true,
+        "supports_tool_calls": true,
+        "supports_tools": true,
+        "supports_typed_content": false
+      }
+    }
+  },
+  "checks": [
+    {
+      "mode": "ordinary",
+      "request": {
+        "temperature": 0.0,
+        "seed": 6301,
+        "max_tokens": 16,
+        "stop": [
+          "\n"
+        ]
+      },
+      "prompt": "Are 4 and 4 the same number? Answer Yes or No only.",
+      "gold": 1,
+      "pred": 1,
+      "text": "Yes",
+      "ms": 863.3949999999686,
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 28,
+        "total_tokens": 30,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 28,
+        "prompt_ms": 702.504,
+        "prompt_per_token_ms": 25.089428571428574,
+        "prompt_per_second": 39.857424299363416,
+        "predicted_n": 2,
+        "predicted_ms": 141.305,
+        "predicted_per_token_ms": 141.305,
+        "predicted_per_second": 7.076890414351934
+      },
+      "finish_reason": "stop",
+      "model": "V:\\AI\\models\\general\\qwen3-4b-q4\\Qwen3-4B-Q4_K_M.gguf",
+      "response_id": "chatcmpl-gBdSBpz1tQhSiWzc2I5wwEdfIoebfCuX",
+      "reasoning_returned": false
+    },
+    {
+      "mode": "ordinary",
+      "request": {
+        "temperature": 0.0,
+        "seed": 6301,
+        "max_tokens": 16,
+        "stop": [
+          "\n"
+        ]
+      },
+      "prompt": "Are 4 and 7 the same number? Answer Yes or No only.",
+      "gold": 0,
+      "pred": 0,
+      "text": "No.",
+      "ms": 813.7991999999485,
+      "usage": {
+        "completion_tokens": 3,
+        "prompt_tokens": 28,
+        "total_tokens": 31,
+        "prompt_tokens_details": {
+          "cached_tokens": 8
+        }
+      },
+      "timings": {
+        "cache_n": 8,
+        "prompt_n": 20,
+        "prompt_ms": 500.303,
+        "prompt_per_token_ms": 25.01515,
+        "prompt_per_second": 39.97577468054359,
+        "predicted_n": 3,
+        "predicted_ms": 275.914,
+        "predicted_per_token_ms": 137.957,
+        "predicted_per_second": 7.248635444377596
+      },
+      "finish_reason": "stop",
+      "model": "V:\\AI\\models\\general\\qwen3-4b-q4\\Qwen3-4B-Q4_K_M.gguf",
+      "response_id": "chatcmpl-cfKKZlQYvPL7zCxSy6kIfk4imvdyAaWl",
+      "reasoning_returned": false
+    },
+    {
+      "mode": "ordinary",
+      "request": {
+        "temperature": 0.0,
+        "seed": 6301,
+        "max_tokens": 16,
+        "stop": [
+          "\n"
+        ]
+      },
+      "prompt": "Are 7 and 4 the same number? Answer Yes or No only.",
+      "gold": 0,
+      "pred": 0,
+      "text": "No.",
+      "ms": 852.253399999995,
+      "usage": {
+        "completion_tokens": 3,
+        "prompt_tokens": 28,
+        "total_tokens": 31,
+        "prompt_tokens_details": {
+          "cached_tokens": 5
+        }
+      },
+      "timings": {
+        "cache_n": 5,
+        "prompt_n": 23,
+        "prompt_ms": 552.779,
+        "prompt_per_token_ms": 24.03386956521739,
+        "prompt_per_second": 41.60794820353161,
+        "predicted_n": 3,
+        "predicted_ms": 275.9,
+        "predicted_per_token_ms": 137.95,
+        "predicted_per_second": 7.249003262051469
+      },
+      "finish_reason": "stop",
+      "model": "V:\\AI\\models\\general\\qwen3-4b-q4\\Qwen3-4B-Q4_K_M.gguf",
+      "response_id": "chatcmpl-batbhv1kJKEb3NgXVu7ys8rUT009BWFB",
+      "reasoning_returned": false
+    },
+    {
+      "mode": "ordinary",
+      "request": {
+        "temperature": 0.0,
+        "seed": 6301,
+        "max_tokens": 16,
+        "stop": [
+          "\n"
+        ]
+      },
+      "prompt": "Are 7 and 7 the same number? Answer Yes or No only.",
+      "gold": 1,
+      "pred": 1,
+      "text": "Yes",
+      "ms": 668.2495999999674,
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 28,
+        "total_tokens": 30,
+        "prompt_tokens_details": {
+          "cached_tokens": 8
+        }
+      },
+      "timings": {
+        "cache_n": 8,
+        "prompt_n": 20,
+        "prompt_ms": 487.938,
+        "prompt_per_token_ms": 24.3969,
+        "prompt_per_second": 40.98881415261775,
+        "predicted_n": 2,
+        "predicted_ms": 145.222,
+        "predicted_per_token_ms": 145.222,
+        "predicted_per_second": 6.886009006899781
+      },
+      "finish_reason": "stop",
+      "model": "V:\\AI\\models\\general\\qwen3-4b-q4\\Qwen3-4B-Q4_K_M.gguf",
+      "response_id": "chatcmpl-19nlAMzoATIDXDKW343xlr8V5M20XB0G",
+      "reasoning_returned": false
+    },
+    {
+      "mode": "grammar",
+      "request": {
+        "temperature": 0.0,
+        "seed": 6301,
+        "max_tokens": 16,
+        "stop": [
+          "\n"
+        ],
+        "grammar": "root ::= \"Yes\" | \"No\""
+      },
+      "prompt": "Are 4 and 4 the same number? Answer Yes or No only.",
+      "gold": 1,
+      "pred": 1,
+      "text": "Yes",
+      "ms": 329.19749999996384,
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 28,
+        "total_tokens": 30,
+        "prompt_tokens_details": {
+          "cached_tokens": 27
+        }
+      },
+      "timings": {
+        "cache_n": 27,
+        "prompt_n": 1,
+        "prompt_ms": 139.627,
+        "prompt_per_token_ms": 139.627,
+        "prompt_per_second": 7.1619385935384985,
+        "predicted_n": 2,
+        "predicted_ms": 171.183,
+        "predicted_per_token_ms": 171.183,
+        "predicted_per_second": 5.8417015708335525
+      },
+      "finish_reason": "stop",
+      "model": "V:\\AI\\models\\general\\qwen3-4b-q4\\Qwen3-4B-Q4_K_M.gguf",
+      "response_id": "chatcmpl-usxMgc68fayxNXC7ren56k3tE7PkJhjb",
+      "reasoning_returned": false
+    },
+    {
+      "mode": "grammar",
+      "request": {
+        "temperature": 0.0,
+        "seed": 6301,
+        "max_tokens": 16,
+        "stop": [
+          "\n"
+        ],
+        "grammar": "root ::= \"Yes\" | \"No\""
+      },
+      "prompt": "Are 4 and 7 the same number? Answer Yes or No only.",
+      "gold": 0,
+      "pred": 0,
+      "text": "No",
+      "ms": 334.0666000000283,
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 28,
+        "total_tokens": 30,
+        "prompt_tokens_details": {
+          "cached_tokens": 27
+        }
+      },
+      "timings": {
+        "cache_n": 27,
+        "prompt_n": 1,
+        "prompt_ms": 141.613,
+        "prompt_per_token_ms": 141.613,
+        "prompt_per_second": 7.061498591231031,
+        "predicted_n": 2,
+        "predicted_ms": 171.87,
+        "predicted_per_token_ms": 171.87,
+        "predicted_per_second": 5.818351079304125
+      },
+      "finish_reason": "stop",
+      "model": "V:\\AI\\models\\general\\qwen3-4b-q4\\Qwen3-4B-Q4_K_M.gguf",
+      "response_id": "chatcmpl-4PGR17pOpiSdzTRSaMg5AAsnsrELO7da",
+      "reasoning_returned": false
+    },
+    {
+      "mode": "grammar",
+      "request": {
+        "temperature": 0.0,
+        "seed": 6301,
+        "max_tokens": 16,
+        "stop": [
+          "\n"
+        ],
+        "grammar": "root ::= \"Yes\" | \"No\""
+      },
+      "prompt": "Are 7 and 4 the same number? Answer Yes or No only.",
+      "gold": 0,
+      "pred": 0,
+      "text": "No",
+      "ms": 346.82889999999134,
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 28,
+        "total_tokens": 30,
+        "prompt_tokens_details": {
+          "cached_tokens": 27
+        }
+      },
+      "timings": {
+        "cache_n": 27,
+        "prompt_n": 1,
+        "prompt_ms": 146.38,
+        "prompt_per_token_ms": 146.38,
+        "prompt_per_second": 6.831534362617844,
+        "predicted_n": 2,
+        "predicted_ms": 173.76,
+        "predicted_per_token_ms": 173.76,
+        "predicted_per_second": 5.755064456721915
+      },
+      "finish_reason": "stop",
+      "model": "V:\\AI\\models\\general\\qwen3-4b-q4\\Qwen3-4B-Q4_K_M.gguf",
+      "response_id": "chatcmpl-ouvCnGqLjSnBU6Q3qgcaYfrrcncVyAcX",
+      "reasoning_returned": false
+    },
+    {
+      "mode": "grammar",
+      "request": {
+        "temperature": 0.0,
+        "seed": 6301,
+        "max_tokens": 16,
+        "stop": [
+          "\n"
+        ],
+        "grammar": "root ::= \"Yes\" | \"No\""
+      },
+      "prompt": "Are 7 and 7 the same number? Answer Yes or No only.",
+      "gold": 1,
+      "pred": 1,
+      "text": "Yes",
+      "ms": 332.1995999999672,
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 28,
+        "total_tokens": 30,
+        "prompt_tokens_details": {
+          "cached_tokens": 27
+        }
+      },
+      "timings": {
+        "cache_n": 27,
+        "prompt_n": 1,
+        "prompt_ms": 142.025,
+        "prompt_per_token_ms": 142.025,
+        "prompt_per_second": 7.041013906002464,
+        "predicted_n": 2,
+        "predicted_ms": 175.583,
+        "predicted_per_token_ms": 175.583,
+        "predicted_per_second": 5.695312188537614
+      },
+      "finish_reason": "stop",
+      "model": "V:\\AI\\models\\general\\qwen3-4b-q4\\Qwen3-4B-Q4_K_M.gguf",
+      "response_id": "chatcmpl-SGl0CVcBnX6JX9vlPQcoE3oTQ8rxmCiE",
+      "reasoning_returned": false
+    }
+  ]
+}

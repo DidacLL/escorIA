@@ -1,0 +1,15 @@
+{
+  "top_level_calls": 210,
+  "persisted_runs": 210,
+  "warmups": 10,
+  "cases": 200,
+  "structure_errors": 0,
+  "sqlite_reconciled": true,
+  "files_sha256": {
+    "cases.jsonl": "bff3146a421f7c0dfe1305a8ae13f6dc89a9722f2c08a632677a57bc6759dbdd",
+    "core.jsonl": "4f6c1256912196140314ac54c7fd15190f6c946df13ea31cd2cc3620a250e2af",
+    "environment.json": "ae5911a23e7eaf2d1ae4a19f4bce8526340b93eb4b3ee9e4f15a4ddcc3e1d0f0",
+    "sqlite_runs.jsonl": "18db2cbfedabab3efbe5b1a920f5d01ad7beab5f38cc4a286ef29d1d6200036b",
+    "summary.json": "b3a1c62cfcbc68edfcea7e6de206cac83f7a640a55e5681a06bf65562ed70446"
+  }
+}

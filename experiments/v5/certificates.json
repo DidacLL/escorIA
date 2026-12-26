@@ -1,0 +1,122 @@
+{
+  "8": {
+    "no_incoming_negatives": 151,
+    "simple_incoming_rule": {
+      "accuracy": 0.8775,
+      "accuracy_wilson_95ci": [
+        0.8417313729822828,
+        0.9060868447953232
+      ],
+      "correct": 351,
+      "n": 400,
+      "confusion": {
+        "TP": 200,
+        "TN": 151,
+        "FP": 49,
+        "FN": 0,
+        "invalid_positive": 0,
+        "invalid_negative": 0
+      },
+      "invalid": {
+        "count": 0,
+        "n": 400,
+        "proportion": 0.0,
+        "wilson_95ci": [
+          8.673617379884035e-19,
+          0.009512294334296508
+        ]
+      },
+      "sensitivity": {
+        "count": 200,
+        "n": 200,
+        "proportion": 1.0,
+        "wilson_95ci": [
+          0.9811546736227335,
+          1.0
+        ]
+      },
+      "specificity": {
+        "count": 151,
+        "n": 200,
+        "proportion": 0.755,
+        "wilson_95ci": [
+          0.6909575644379659,
+          0.8094313191096282
+        ]
+      },
+      "invalid_counted_incorrect": true
+    },
+    "mean_positive_minimum": 2.47,
+    "mean_negative_required_lists": 6.105,
+    "positive_observed": {
+      "targeted": 3.375,
+      "random": 5.8
+    },
+    "negative_observed": {
+      "targeted": 6.105,
+      "random": 7.7
+    },
+    "expected_random_negative": 7.708607142857143,
+    "trials_to_accept": 2159
+  },
+  "20": {
+    "no_incoming_negatives": 142,
+    "simple_incoming_rule": {
+      "accuracy": 0.855,
+      "accuracy_wilson_95ci": [
+        0.8171167606818923,
+        0.8861295103407572
+      ],
+      "correct": 342,
+      "n": 400,
+      "confusion": {
+        "TP": 200,
+        "TN": 142,
+        "FP": 58,
+        "FN": 0,
+        "invalid_positive": 0,
+        "invalid_negative": 0
+      },
+      "invalid": {
+        "count": 0,
+        "n": 400,
+        "proportion": 0.0,
+        "wilson_95ci": [
+          8.673617379884035e-19,
+          0.009512294334296508
+        ]
+      },
+      "sensitivity": {
+        "count": 200,
+        "n": 200,
+        "proportion": 1.0,
+        "wilson_95ci": [
+          0.9811546736227335,
+          1.0
+        ]
+      },
+      "specificity": {
+        "count": 142,
+        "n": 200,
+        "proportion": 0.71,
+        "wilson_95ci": [
+          0.6436252189922268,
+          0.7684597439293211
+        ]
+      },
+      "invalid_counted_incorrect": true
+    },
+    "mean_positive_minimum": 4.79,
+    "mean_negative_required_lists": 15.38,
+    "positive_observed": {
+      "targeted": 10.975,
+      "random": 15.635
+    },
+    "negative_observed": {
+      "targeted": 15.38,
+      "random": 19.645
+    },
+    "expected_random_negative": 19.696042029307122,
+    "trials_to_accept": 1632
+  }
+}

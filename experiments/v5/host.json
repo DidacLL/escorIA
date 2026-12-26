@@ -1,0 +1,15 @@
+{
+  "os": {
+    "Caption": "Microsoft Windows 10 Pro",
+    "Version": "10.0.19045",
+    "BuildNumber": "19045",
+    "OSArchitecture": "64-bit"
+  },
+  "cpu": {
+    "Name": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
+    "NumberOfCores": 6,
+    "NumberOfLogicalProcessors": 12
+  },
+  "python": "Python 3.13.3",
+  "base": "471f0d1ddb33ccf43537d8b5033397e1b541d458"
+}
