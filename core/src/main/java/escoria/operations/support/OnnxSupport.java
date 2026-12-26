@@ -11,14 +11,20 @@ import ai.onnxruntime.OrtProvider;
 import ai.onnxruntime.OrtSession;
 import ai.onnxruntime.TensorInfo;
 
+import escoria.core.Core;
+import escoria.protocol.SystemResources;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.IntBuffer;
 import java.nio.LongBuffer;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * Native session, tokenizer and tensor handling shared by the built-in ONNX Operations.
@@ -55,15 +61,9 @@ public final class OnnxSupport {
 
         Path normModel = config.requirePath(prefix + ".model").toAbsolutePath().normalize();
         Path normTok = config.requirePath(prefix + ".tokenizer").toAbsolutePath().normalize();
-        String configuredProvider = config.get("onnx.provider", "CPU").toUpperCase(Locale.ROOT);
-        OrtProvider provider = switch (configuredProvider) {
-            case "CPU" -> OrtProvider.CPU;
-            case "CUDA" -> OrtProvider.CUDA;
-            case "DIRECT_ML" -> OrtProvider.DIRECT_ML;
-            default -> throw new IllegalArgumentException("Unknown ONNX provider: " + configuredProvider);
-        };
+        OrtProvider provider = configuredProvider(config);
         if (!OrtEnvironment.getAvailableProviders().contains(provider)) {
-            throw new IllegalStateException("ONNX Runtime does not provide " + configuredProvider);
+            throw new IllegalStateException("ONNX Runtime does not provide " + provider);
         }
         int threads = Math.max(1, config.getInt("onnx.threads", 4));
         int limit = config.getInt(prefix + ".maxTokens", 512);
@@ -83,6 +83,112 @@ public final class OnnxSupport {
             tokenizer.close();
             throw failure;
         }
+    }
+
+    static OrtProvider configuredProvider(ModelConfig config) {
+        String configured = config.get("onnx.provider", "CPU").toUpperCase(Locale.ROOT);
+        return switch (configured) {
+            case "CPU" -> OrtProvider.CPU;
+            case "CUDA" -> OrtProvider.CUDA;
+            case "DIRECT_ML" -> OrtProvider.DIRECT_ML;
+            default -> throw new IllegalArgumentException("Unknown ONNX provider: " + configured);
+        };
+    }
+
+    private static final double MAX_CPU_LOAD = 0.90;
+    private static final String[] EXTERNAL_WEIGHT_SUFFIXES = {"_data", ".data"};
+
+    /**
+     * Checks a configured model against the current observations before selecting its implementation.
+     * The model file size (including sibling external ONNX weight files) is a coarse pressure check.
+     * Missing measurements leave that check open.
+     */
+    public static boolean isAdaptiveCandidate(Core core, String prefix, int minimumCpuProcessors) {
+        Objects.requireNonNull(core, "core");
+        Objects.requireNonNull(prefix, "prefix");
+        try {
+            return isAdaptiveCandidate(core, ModelConfig.load(), prefix, minimumCpuProcessors);
+        } catch (UncheckedIOException unavailable) {
+            return false;
+        }
+    }
+
+    public static boolean isAdaptiveCandidate(Core core, ModelConfig config, String prefix, int minimumCpuProcessors) {
+        Objects.requireNonNull(core, "core");
+        Objects.requireNonNull(config, "config");
+        Objects.requireNonNull(prefix, "prefix");
+        return isAdaptiveCandidate(
+            config,
+            prefix,
+            minimumCpuProcessors,
+            OrtEnvironment::getAvailableProviders,
+            core::getSystemResources
+        );
+    }
+
+    static boolean isAdaptiveCandidate(
+        ModelConfig config,
+        String prefix,
+        int minimumCpuProcessors,
+        Supplier<Set<OrtProvider>> availableProviders,
+        Supplier<SystemResources> resources
+    ) {
+        Objects.requireNonNull(config, "config");
+        Objects.requireNonNull(prefix, "prefix");
+        Objects.requireNonNull(availableProviders, "availableProviders");
+        Objects.requireNonNull(resources, "resources");
+        try {
+            if (!config.hasFiles(prefix + ".model", prefix + ".tokenizer")) {
+                return false;
+            }
+            var provider = configuredProvider(config);
+            var providers = availableProviders.get();
+            if (providers == null || !providers.contains(provider)) {
+                return false;
+            }
+            long modelBytes = modelBytes(config.requirePath(prefix + ".model"));
+            var systemResources = resources.get();
+            if (systemResources == null) {
+                return false;
+            }
+            return hasHeadroom(systemResources, provider, modelBytes, minimumCpuProcessors);
+        } catch (IOException | UncheckedIOException | IllegalArgumentException | LinkageError unavailable) {
+            return false;
+        }
+    }
+
+    static long modelBytes(Path modelPath) throws IOException {
+        long total = Files.size(modelPath);
+        Path fileName = modelPath.getFileName();
+        if (fileName != null) {
+            String baseName = fileName.toString();
+            for (String suffix : EXTERNAL_WEIGHT_SUFFIXES) {
+                Path externalData = modelPath.resolveSibling(baseName + suffix);
+                if (Files.isRegularFile(externalData)) {
+                    total += Files.size(externalData);
+                }
+            }
+        }
+        return total;
+    }
+
+    static boolean hasHeadroom(SystemResources resources, OrtProvider provider,
+                               long modelBytes, int minimumCpuProcessors) {
+        var available = resources.available();
+        if (available.freeMemoryBytes() != null && available.freeMemoryBytes() < modelBytes) {
+            return false;
+        }
+        if (provider == OrtProvider.CPU) {
+            return resources.installed().logicalProcessors() >= minimumCpuProcessors
+                && (available.cpuLoad() == null || available.cpuLoad() < MAX_CPU_LOAD);
+        }
+        // Driver IDs do not identify the default CUDA device when several GPUs are observed.
+        // DirectML uses a separate device mapping.
+        if (provider == OrtProvider.CUDA && resources.gpus().size() == 1) {
+            var freeVram = resources.gpus().getFirst().freeMemoryBytes();
+            return freeVram == null || freeVram >= modelBytes;
+        }
+        return true;
     }
 
     private static HuggingFaceTokenizer openTokenizer(Path tokenizerJson, int maxTokens, Path library)
