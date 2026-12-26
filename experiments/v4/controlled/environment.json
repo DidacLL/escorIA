@@ -1,0 +1,36 @@
+{
+  "root": "C:\\Users\\SCVRI\\AppData\\Local\\Temp\\escoria-v3-o5ohzm0_",
+  "worktree": "V:\\AI\\escoria-mcp-experiments",
+  "port": 8765,
+  "java": "C:\\Program Files\\Eclipse Adoptium\\jdk-25.0.5.10002-hotspot\\bin\\java.EXE",
+  "java_version": "openjdk version \"25.0.5.1\" 2026-11-17 LTS\nOpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)\nOpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)",
+  "source_revision": "eb333c675b1253f0ea6e3565a46de83ec847d8e3",
+  "source_status": "",
+  "artifacts": {
+    "core": {
+      "classes_sha256": "bee6039982d35d2ec577ddfaee82a14437d0ea4163c7a04158d18533277cca44",
+      "source_sha256": "2c410226d0c8116b033b23920cbed52875207dc948a282b6b28c3c863923a6c1"
+    },
+    "local-protocol": {
+      "classes_sha256": "3afefa4b82a9ac306b9bfd4c7622c150c03b0503dab825d3a89809cdd44e6b8e",
+      "source_sha256": "b25b8c42d4914a8efbe84bef4fddb6a1e347ea465fc4797704a4d661b55a2ab1"
+    },
+    "mcp": {
+      "classes_sha256": "85f4d18ee9c9bc5def95bfe6f18cd421a676738760be7a9604e50144226cf993",
+      "source_sha256": "5bfa039148cf44239fcbe9f106810e6a305f97da1e683b53c22e5185b357137f"
+    }
+  },
+  "build_linkage": "Existing prebuilt classes and dependency classpaths; no rebuild or embedded revision attestation.",
+  "starts": [
+    {
+      "pid": 18936,
+      "mcp_pid": 21332,
+      "startup_ms": 2402.4794999968435
+    },
+    {
+      "pid": 11724,
+      "mcp_pid": 4520,
+      "startup_ms": 2623.2592000014847
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+encoded/** -text whitespace=cr-at-eol
+natural/** -text whitespace=cr-at-eol
+controlled/** -text whitespace=cr-at-eol
+Encode.java.body -text whitespace=cr-at-eol
+frontier.py -text whitespace=cr-at-eol

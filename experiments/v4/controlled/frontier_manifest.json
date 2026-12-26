@@ -1,0 +1,31 @@
+{
+  "seed": 2026122604,
+  "worlds_per_cell": 60,
+  "sizes": [
+    4,
+    8,
+    16,
+    32
+  ],
+  "level_order": [
+    "blind",
+    "delta2",
+    "delta3_5",
+    "no_noise"
+  ],
+  "delta": {
+    "blind": 0.0,
+    "delta2": 2.0,
+    "delta3_5": 3.5,
+    "no_noise": null
+  },
+  "python_version": "3.13.3",
+  "routine_class": "escoria.routines.custom.V4Frontier",
+  "routine_body": "\nint n = Integer.parseInt(input[0]);\nvar left = java.util.stream.IntStream.range(0,n).mapToObj(i -> \"L\" + i).toList();\nvar right = java.util.stream.IntStream.range(0,n).mapToObj(i -> \"R\" + i).toList();\nvar rows = new java.util.ArrayList<String>();\nfor (int sample = 1; sample < input.length; sample++) {\n    var fields = input[sample].split(\"\\\\|\");\n    String id = fields[0];\n    String order = fields[1];\n    var tokens = fields[2].split(\",\");\n    if (tokens.length != n*n) throw new IllegalArgumentException(\"Expected square matrix\");\n    var matrix = new int[n][n];\n    var edges = new java.util.ArrayList<escoria.families.PairAssignment.PairWeight>(n*n);\n    for (int i=0; i<n; i++) {\n        for (int j=0; j<n; j++) {\n            matrix[i][j] = Integer.parseInt(tokens[i*n+j]);\n            if (matrix[i][j] <= 0) throw new IllegalArgumentException(\"Nonpositive score\");\n            edges.add(new escoria.families.PairAssignment.PairWeight(left.get(i), right.get(j), matrix[i][j]));\n        }\n    }\n    var graph = new escoria.families.PairAssignment.Input(left,right,edges);\n    for (String arm : order.split(\",\")) {\n        var choices = new int[n];\n        String childId = \"\";\n        long elapsed;\n        if (arm.equals(\"rowmax\")) {\n            long start = System.nanoTime();\n            for (int i=0; i<n; i++) {\n                int best = 0;\n                for (int j=1; j<n; j++) if (matrix[i][j] > matrix[i][best]) best = j;\n                choices[i] = best;\n            }\n            elapsed = System.nanoTime()-start;\n        } else {\n            long start = System.nanoTime();\n            var run = arm.equals(\"exact\")\n                ? core.run(escoria.operations.matching.WeightedMatch.class, graph)\n                : core.run(escoria.operations.matching.GreedyWeightedMatch.class, graph);\n            escoria.families.PairAssignment.Result result = run.await();\n            elapsed = System.nanoTime()-start;\n            childId = run.getId().toString();\n            java.util.Arrays.fill(choices,-1);\n            for (var pair : result.matches()) {\n                int i = Integer.parseInt(pair.left().substring(1));\n                int j = Integer.parseInt(pair.right().substring(1));\n                if (choices[i] != -1) throw new IllegalStateException(\"Duplicate row\");\n                choices[i] = j;\n            }\n        }\n        var encoded = new java.util.StringJoiner(\",\");\n        for (int choice : choices) encoded.add(Integer.toString(choice));\n        rows.add(String.join(\"\\t\",id,arm,childId,Long.toString(elapsed),encoded.toString()));\n    }\n}\nreturn rows.toArray(String[]::new);\n",
+  "routine_body_sha256": "3df37c2d1ac58c96a9d503053946f34ad5bcd69f0f26a4fde83a6503bade27a6",
+  "driver_sha256": "1702950aba4d3e88307df820ee99a1677296fb0515ee119a0061a6b339a924b3",
+  "bootstrap_iterations": 5000,
+  "class_sha256": {
+    "classes\\escoria\\routines\\custom\\V4Frontier.class": "d4be676c83b1927f8a974fce2772dcd3d66c9ce7634102e943974fa89c201d9c"
+  }
+}

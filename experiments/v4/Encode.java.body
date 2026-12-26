@@ -1,0 +1,28 @@
+int n = input.length / 3;
+if (n == 0 || input.length != 3 * n) throw new IllegalArgumentException("Expected three balanced text groups");
+var groups = java.util.Arrays.asList(input);
+float[][][] vectors = new float[3][n][];
+try (var encoder = new escoria.operations.encoding.OnnxTextEncode(core)) {
+    var warmup = new escoria.operations.encoding.OnnxTextEncode.Input(java.util.List.of("warm model test"), escoria.operations.ranking.OnnxVectorPrepare.Role.QUERY);
+    escoria.operations.encoding.OnnxTextEncode.Result warmResult = core.run(encoder, warmup).await();
+    if (warmResult.dimensions() != 384) throw new IllegalStateException("Expected 384 dimensions");
+    for (int group = 0; group < 3; group++) {
+        var role = group == 2 ? escoria.operations.ranking.OnnxVectorPrepare.Role.PASSAGE : escoria.operations.ranking.OnnxVectorPrepare.Role.QUERY;
+        for (int offset = 0; offset < n; offset += 32) {
+            int end = Math.min(offset + 32, n);
+            var texts = java.util.List.copyOf(groups.subList(group * n + offset, group * n + end));
+            escoria.operations.encoding.OnnxTextEncode.Result result = core.run(encoder, new escoria.operations.encoding.OnnxTextEncode.Input(texts, role)).await();
+            if (result.dimensions() != 384 || !result.modelId().equals(warmResult.modelId()) || result.vectors().length != end - offset)
+                throw new IllegalStateException("Inconsistent encoder result");
+            System.arraycopy(result.vectors(), 0, vectors[group], offset, end - offset);
+        }
+    }
+}
+var shortResult = (escoria.operations.similarity.VectorScoreMatrix.Result) core.run(escoria.operations.similarity.VectorScoreMatrix.class,
+        new escoria.operations.similarity.VectorScoreMatrix.Input(vectors[0], vectors[2])).await();
+var longResult = (escoria.operations.similarity.VectorScoreMatrix.Result) core.run(escoria.operations.similarity.VectorScoreMatrix.class,
+        new escoria.operations.similarity.VectorScoreMatrix.Input(vectors[1], vectors[2])).await();
+var result = new double[2 * n][];
+System.arraycopy(shortResult.scores(), 0, result, 0, n);
+System.arraycopy(longResult.scores(), 0, result, n, n);
+return result;

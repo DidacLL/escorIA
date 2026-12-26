@@ -1,0 +1,824 @@
+{
+  "dataset_sha256": "ef888f92bcb1552174b497b9daedfab569999501a838810f766fa52de3a04c95",
+  "input_count": 320,
+  "eligible_count": 303,
+  "excluded": [
+    {
+      "id": "ag_73",
+      "words": 20
+    },
+    {
+      "id": "ag_79",
+      "words": 21
+    },
+    {
+      "id": "ag_133",
+      "words": 17
+    },
+    {
+      "id": "ag_155",
+      "words": 22
+    },
+    {
+      "id": "ag_251",
+      "words": 20
+    },
+    {
+      "id": "ag_295",
+      "words": 22
+    },
+    {
+      "id": "ag_182",
+      "words": 21
+    },
+    {
+      "id": "ag_242",
+      "words": 21
+    },
+    {
+      "id": "ag_91",
+      "words": 21
+    },
+    {
+      "id": "ag_103",
+      "words": 15
+    },
+    {
+      "id": "ag_309",
+      "words": 18
+    },
+    {
+      "id": "ag_8",
+      "words": 17
+    },
+    {
+      "id": "ag_14",
+      "words": 18
+    },
+    {
+      "id": "ag_15",
+      "words": 21
+    },
+    {
+      "id": "ag_21",
+      "words": 18
+    },
+    {
+      "id": "ag_22",
+      "words": 17
+    },
+    {
+      "id": "ag_189",
+      "words": 21
+    }
+  ],
+  "source_order": [
+    "ag_32",
+    "ag_33",
+    "ag_34",
+    "ag_35",
+    "ag_36",
+    "ag_37",
+    "ag_38",
+    "ag_39",
+    "ag_42",
+    "ag_46",
+    "ag_48",
+    "ag_50",
+    "ag_52",
+    "ag_56",
+    "ag_57",
+    "ag_64",
+    "ag_66",
+    "ag_67",
+    "ag_69",
+    "ag_76",
+    "ag_78",
+    "ag_80",
+    "ag_84",
+    "ag_85",
+    "ag_87",
+    "ag_88",
+    "ag_90",
+    "ag_98",
+    "ag_104",
+    "ag_106",
+    "ag_108",
+    "ag_120",
+    "ag_123",
+    "ag_129",
+    "ag_130",
+    "ag_131",
+    "ag_136",
+    "ag_139",
+    "ag_141",
+    "ag_143",
+    "ag_144",
+    "ag_145",
+    "ag_151",
+    "ag_153",
+    "ag_154",
+    "ag_159",
+    "ag_163",
+    "ag_164",
+    "ag_169",
+    "ag_174",
+    "ag_175",
+    "ag_185",
+    "ag_187",
+    "ag_191",
+    "ag_192",
+    "ag_193",
+    "ag_196",
+    "ag_203",
+    "ag_211",
+    "ag_221",
+    "ag_226",
+    "ag_229",
+    "ag_238",
+    "ag_249",
+    "ag_261",
+    "ag_271",
+    "ag_285",
+    "ag_286",
+    "ag_296",
+    "ag_315",
+    "ag_316",
+    "ag_321",
+    "ag_326",
+    "ag_327",
+    "ag_26",
+    "ag_27",
+    "ag_28",
+    "ag_29",
+    "ag_30",
+    "ag_31",
+    "ag_40",
+    "ag_44",
+    "ag_45",
+    "ag_49",
+    "ag_51",
+    "ag_60",
+    "ag_61",
+    "ag_62",
+    "ag_68",
+    "ag_75",
+    "ag_77",
+    "ag_81",
+    "ag_94",
+    "ag_95",
+    "ag_96",
+    "ag_100",
+    "ag_105",
+    "ag_107",
+    "ag_115",
+    "ag_119",
+    "ag_121",
+    "ag_126",
+    "ag_127",
+    "ag_128",
+    "ag_132",
+    "ag_134",
+    "ag_135",
+    "ag_137",
+    "ag_138",
+    "ag_140",
+    "ag_142",
+    "ag_146",
+    "ag_148",
+    "ag_149",
+    "ag_150",
+    "ag_152",
+    "ag_157",
+    "ag_158",
+    "ag_160",
+    "ag_168",
+    "ag_177",
+    "ag_179",
+    "ag_181",
+    "ag_188",
+    "ag_197",
+    "ag_199",
+    "ag_204",
+    "ag_205",
+    "ag_206",
+    "ag_208",
+    "ag_210",
+    "ag_212",
+    "ag_213",
+    "ag_214",
+    "ag_219",
+    "ag_220",
+    "ag_223",
+    "ag_227",
+    "ag_230",
+    "ag_231",
+    "ag_235",
+    "ag_237",
+    "ag_241",
+    "ag_252",
+    "ag_260",
+    "ag_266",
+    "ag_268",
+    "ag_269",
+    "ag_270",
+    "ag_274",
+    "ag_277",
+    "ag_281",
+    "ag_0",
+    "ag_41",
+    "ag_54",
+    "ag_58",
+    "ag_59",
+    "ag_82",
+    "ag_83",
+    "ag_86",
+    "ag_93",
+    "ag_97",
+    "ag_99",
+    "ag_101",
+    "ag_110",
+    "ag_118",
+    "ag_125",
+    "ag_147",
+    "ag_156",
+    "ag_161",
+    "ag_165",
+    "ag_166",
+    "ag_167",
+    "ag_172",
+    "ag_180",
+    "ag_184",
+    "ag_194",
+    "ag_195",
+    "ag_198",
+    "ag_216",
+    "ag_217",
+    "ag_222",
+    "ag_224",
+    "ag_225",
+    "ag_228",
+    "ag_232",
+    "ag_234",
+    "ag_236",
+    "ag_239",
+    "ag_244",
+    "ag_245",
+    "ag_250",
+    "ag_253",
+    "ag_254",
+    "ag_256",
+    "ag_272",
+    "ag_278",
+    "ag_280",
+    "ag_287",
+    "ag_288",
+    "ag_299",
+    "ag_301",
+    "ag_302",
+    "ag_303",
+    "ag_304",
+    "ag_310",
+    "ag_313",
+    "ag_314",
+    "ag_317",
+    "ag_319",
+    "ag_320",
+    "ag_329",
+    "ag_336",
+    "ag_337",
+    "ag_349",
+    "ag_357",
+    "ag_362",
+    "ag_367",
+    "ag_378",
+    "ag_384",
+    "ag_399",
+    "ag_405",
+    "ag_406",
+    "ag_407",
+    "ag_408",
+    "ag_410",
+    "ag_417",
+    "ag_418",
+    "ag_422",
+    "ag_1",
+    "ag_2",
+    "ag_3",
+    "ag_4",
+    "ag_5",
+    "ag_6",
+    "ag_7",
+    "ag_9",
+    "ag_10",
+    "ag_11",
+    "ag_12",
+    "ag_13",
+    "ag_16",
+    "ag_17",
+    "ag_18",
+    "ag_19",
+    "ag_20",
+    "ag_23",
+    "ag_24",
+    "ag_25",
+    "ag_43",
+    "ag_47",
+    "ag_53",
+    "ag_55",
+    "ag_63",
+    "ag_65",
+    "ag_70",
+    "ag_71",
+    "ag_72",
+    "ag_74",
+    "ag_89",
+    "ag_92",
+    "ag_102",
+    "ag_109",
+    "ag_111",
+    "ag_112",
+    "ag_113",
+    "ag_114",
+    "ag_116",
+    "ag_117",
+    "ag_122",
+    "ag_124",
+    "ag_162",
+    "ag_170",
+    "ag_171",
+    "ag_173",
+    "ag_176",
+    "ag_178",
+    "ag_183",
+    "ag_186",
+    "ag_190",
+    "ag_200",
+    "ag_201",
+    "ag_202",
+    "ag_207",
+    "ag_209",
+    "ag_215",
+    "ag_218",
+    "ag_233",
+    "ag_240",
+    "ag_243",
+    "ag_246",
+    "ag_247",
+    "ag_248",
+    "ag_255",
+    "ag_257",
+    "ag_258",
+    "ag_259",
+    "ag_262",
+    "ag_263",
+    "ag_264",
+    "ag_265",
+    "ag_267",
+    "ag_273"
+  ],
+  "routine_body_sha256": "8c5489e9bbe3ece326f365e8b51594bc8e56b19cc22bb5ab7cd31011cd739a82",
+  "model_id": "Xenova/multilingual-e5-small",
+  "assets": {
+    "model_quantized.onnx": {
+      "sha256": "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193",
+      "bytes": 118308185,
+      "path": "V:\\AI\\escoria-exp-models\\e5\\model_quantized.onnx"
+    },
+    "tokenizer.json": {
+      "sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+      "bytes": 17082730,
+      "path": "V:\\AI\\escoria-exp-models\\e5\\tokenizer.json"
+    },
+    "libgcc_s_seh-1.dll": {
+      "sha256": "32ce10abc802edc83c36d62e0e9f9389bab0c4bfeacf01cc98726da81094b80a",
+      "path": "C:\\Users\\SCVRI\\.djl.ai\\tokenizers\\0.21.0-0.34.0-cpu-win-x86_64\\61\\libgcc_s_seh-1.dll",
+      "bytes": 511408
+    },
+    "libstdc++-6.dll": {
+      "sha256": "a0b8f623f0da655a30873ef7d6b6be0e6942c34535abcaecce142fa0ab1cef4f",
+      "path": "C:\\Users\\SCVRI\\.djl.ai\\tokenizers\\0.21.0-0.34.0-cpu-win-x86_64\\61\\libstdc++-6.dll",
+      "bytes": 2011975
+    },
+    "libwinpthread-1.dll": {
+      "sha256": "567ca7ae7ecdfb8799b28c41ac3d1a2cc46f4ee2e72c511f027c44250498e893",
+      "path": "C:\\Users\\SCVRI\\.djl.ai\\tokenizers\\0.21.0-0.34.0-cpu-win-x86_64\\61\\libwinpthread-1.dll",
+      "bytes": 56978
+    },
+    "tokenizers.dll": {
+      "sha256": "0f76e14f656080970a7344c0b20e362800585dd183994193ef0a862bfbb861ce",
+      "path": "C:\\Users\\SCVRI\\.djl.ai\\tokenizers\\0.21.0-0.34.0-cpu-win-x86_64\\61\\tokenizers.dll",
+      "bytes": 11667968
+    }
+  },
+  "settings": {
+    "embedding.onnx.model": "V:/AI/escoria-exp-models/e5/model_quantized.onnx",
+    "embedding.onnx.tokenizer": "V:/AI/escoria-exp-models/e5/tokenizer.json",
+    "embedding.onnx.queryPrefix": "query: ",
+    "embedding.onnx.passagePrefix": "passage: ",
+    "embedding.onnx.maxTokens": "512",
+    "embedding.onnx.output": "last_hidden_state",
+    "embedding.onnx.pooling": "mean",
+    "onnx.provider": "CPU",
+    "onnx.threads": "4",
+    "djl.tokenizer.library": "C:/Users/SCVRI/.djl.ai/tokenizers/0.21.0-0.34.0-cpu-win-x86_64/61/tokenizers.dll"
+  },
+  "environment": {
+    "root": "C:\\Users\\SCVRI\\AppData\\Local\\Temp\\escoria-v3-bia15wmw",
+    "worktree": "V:\\AI\\escoria-mcp-experiments",
+    "port": 8765,
+    "java": "C:\\Program Files\\Eclipse Adoptium\\jdk-25.0.5.10002-hotspot\\bin\\java.EXE",
+    "java_version": "openjdk version \"25.0.5.1\" 2026-11-17 LTS\nOpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)\nOpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)",
+    "source_revision": "eb333c675b1253f0ea6e3565a46de83ec847d8e3",
+    "source_status": "",
+    "artifacts": {
+      "core": {
+        "classes_sha256": "bee6039982d35d2ec577ddfaee82a14437d0ea4163c7a04158d18533277cca44",
+        "source_sha256": "2c410226d0c8116b033b23920cbed52875207dc948a282b6b28c3c863923a6c1"
+      },
+      "local-protocol": {
+        "classes_sha256": "3afefa4b82a9ac306b9bfd4c7622c150c03b0503dab825d3a89809cdd44e6b8e",
+        "source_sha256": "b25b8c42d4914a8efbe84bef4fddb6a1e347ea465fc4797704a4d661b55a2ab1"
+      },
+      "mcp": {
+        "classes_sha256": "85f4d18ee9c9bc5def95bfe6f18cd421a676738760be7a9604e50144226cf993",
+        "source_sha256": "5bfa039148cf44239fcbe9f106810e6a305f97da1e683b53c22e5185b357137f"
+      }
+    },
+    "build_linkage": "Existing prebuilt classes and dependency classpaths; no rebuild or embedded revision attestation.",
+    "starts": [
+      {
+        "pid": 15732,
+        "mcp_pid": 1288,
+        "startup_ms": 2389.999999999418
+      },
+      {
+        "pid": 12716,
+        "mcp_pid": 3600,
+        "startup_ms": 2344.0000000009604
+      }
+    ]
+  },
+  "warmup": {
+    "count": 1,
+    "role": "QUERY",
+    "text": "warm model test"
+  },
+  "class_hashes": {
+    "classes\\escoria\\routines\\v4\\Encode.class": "90d918ffa12d60d7f8222b317eca90c54cedb026b3c46b524ad1dcc0c1d36aca"
+  },
+  "resources_before": {
+    "installed": {
+      "logicalProcessors": 12,
+      "memoryBytes": 25605689344
+    },
+    "available": {
+      "cpuLoad": 0.0,
+      "freeMemoryBytes": 13476151296,
+      "disk": {
+        "path": "C:\\Users\\SCVRI\\AppData\\Local\\Temp\\escoria-v3-bia15wmw",
+        "usableBytes": 25378263040
+      }
+    },
+    "gpus": [
+      {
+        "id": "GPU-c2e1cb94-4f12-56bf-3362-1450378b52b7",
+        "name": "NVIDIA GeForce GTX 1050 Ti",
+        "totalMemoryBytes": 4294967296,
+        "freeMemoryBytes": 4182769664
+      }
+    ]
+  },
+  "parent_wall_ms": 9890.999999999622,
+  "resources_after": {
+    "installed": {
+      "logicalProcessors": 12,
+      "memoryBytes": 25605689344
+    },
+    "available": {
+      "cpuLoad": 0.2915267646944464,
+      "freeMemoryBytes": 12939972608,
+      "disk": {
+        "path": "C:\\Users\\SCVRI\\AppData\\Local\\Temp\\escoria-v3-bia15wmw",
+        "usableBytes": 25348390912
+      }
+    },
+    "gpus": [
+      {
+        "id": "GPU-c2e1cb94-4f12-56bf-3362-1450378b52b7",
+        "name": "NVIDIA GeForce GTX 1050 Ti",
+        "totalMemoryBytes": 4294967296,
+        "freeMemoryBytes": 4182769664
+      }
+    ]
+  },
+  "parent_run_id": "d973654e-0a72-474f-9251-15c74a957aee",
+  "encoder_model_identity": "fe932a7120cb860aee10e5aa442e7249b7c71513285e21bf126459f7de2bed98",
+  "encoded_sequences": {
+    "warmup": 1,
+    "short": 303,
+    "long": 303,
+    "body": 303
+  },
+  "batches": [
+    {
+      "run_id": "5b800607-b157-424f-8deb-ce9498eb5161",
+      "arm": "warmup",
+      "role": "QUERY",
+      "count": 1,
+      "core_ms": 3277.425,
+      "started_at": "2026-12-26T16:11:28.290885700Z",
+      "finished_at": "2026-12-26T16:11:31.568310700Z"
+    },
+    {
+      "run_id": "2c3d006f-b98d-4baf-8619-acb6915b75c4",
+      "arm": "short",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 130.998,
+      "started_at": "2026-12-26T16:11:31.570280800Z",
+      "finished_at": "2026-12-26T16:11:31.701278600Z"
+    },
+    {
+      "run_id": "7b04efa0-13aa-4231-9572-c621f8b0059f",
+      "arm": "short",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 127.59400000000001,
+      "started_at": "2026-12-26T16:11:31.702276Z",
+      "finished_at": "2026-12-26T16:11:31.829870Z"
+    },
+    {
+      "run_id": "a687e25a-aa08-40b2-991e-7227668cd289",
+      "arm": "short",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 120.624,
+      "started_at": "2026-12-26T16:11:31.830871600Z",
+      "finished_at": "2026-12-26T16:11:31.951495600Z"
+    },
+    {
+      "run_id": "ee38a13a-2900-48ab-baa2-1a223d4d5567",
+      "arm": "short",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 118.184,
+      "started_at": "2026-12-26T16:11:31.952458300Z",
+      "finished_at": "2026-12-26T16:11:32.070642900Z"
+    },
+    {
+      "run_id": "516a6eb1-3a2d-40be-b17b-1655e4f3b385",
+      "arm": "short",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 119.991,
+      "started_at": "2026-12-26T16:11:32.071617200Z",
+      "finished_at": "2026-12-26T16:11:32.191608100Z"
+    },
+    {
+      "run_id": "58ebc416-3499-48c7-937e-a0d23859e9ae",
+      "arm": "short",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 124.0,
+      "started_at": "2026-12-26T16:11:32.192609300Z",
+      "finished_at": "2026-12-26T16:11:32.316609800Z"
+    },
+    {
+      "run_id": "e5fae6a9-22d6-43ba-822c-74ae43099e64",
+      "arm": "short",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 192.715,
+      "started_at": "2026-12-26T16:11:32.317608500Z",
+      "finished_at": "2026-12-26T16:11:32.510323200Z"
+    },
+    {
+      "run_id": "115294bc-7da2-44ab-be35-8d6bf3b60eed",
+      "arm": "short",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 162.572,
+      "started_at": "2026-12-26T16:11:32.511323500Z",
+      "finished_at": "2026-12-26T16:11:32.673895700Z"
+    },
+    {
+      "run_id": "88541ba7-6bcd-4e66-a2cb-40652d955325",
+      "arm": "short",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 121.00099999999999,
+      "started_at": "2026-12-26T16:11:32.674895800Z",
+      "finished_at": "2026-12-26T16:11:32.795896100Z"
+    },
+    {
+      "run_id": "ca5e9ec1-faaf-4063-bb52-e299cb7e0260",
+      "arm": "short",
+      "role": "QUERY",
+      "count": 15,
+      "core_ms": 60.004000000000005,
+      "started_at": "2026-12-26T16:11:32.796895500Z",
+      "finished_at": "2026-12-26T16:11:32.856899Z"
+    },
+    {
+      "run_id": "84bcfc6b-ed84-4972-9d6e-c8f77388e6ef",
+      "arm": "long",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 186.581,
+      "started_at": "2026-12-26T16:11:32.856899Z",
+      "finished_at": "2026-12-26T16:11:33.043480200Z"
+    },
+    {
+      "run_id": "43e8e51a-4fe1-435d-8e27-b4b781f940b4",
+      "arm": "long",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 170.99900000000002,
+      "started_at": "2026-12-26T16:11:33.044479100Z",
+      "finished_at": "2026-12-26T16:11:33.215478900Z"
+    },
+    {
+      "run_id": "80b4962e-7357-421c-9521-8e83fef1d6fc",
+      "arm": "long",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 187.0,
+      "started_at": "2026-12-26T16:11:33.216479200Z",
+      "finished_at": "2026-12-26T16:11:33.403479500Z"
+    },
+    {
+      "run_id": "4793ece4-6a49-45e5-92c9-f32b9e6f588e",
+      "arm": "long",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 174.003,
+      "started_at": "2026-12-26T16:11:33.404479200Z",
+      "finished_at": "2026-12-26T16:11:33.578482900Z"
+    },
+    {
+      "run_id": "cf1df7e8-9637-478e-998d-910c020598a6",
+      "arm": "long",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 170.58200000000002,
+      "started_at": "2026-12-26T16:11:33.579482500Z",
+      "finished_at": "2026-12-26T16:11:33.750064500Z"
+    },
+    {
+      "run_id": "ab2be19f-4821-4926-81bf-59d713313b4e",
+      "arm": "long",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 165.786,
+      "started_at": "2026-12-26T16:11:33.751064100Z",
+      "finished_at": "2026-12-26T16:11:33.916850200Z"
+    },
+    {
+      "run_id": "fb479a71-1578-4b27-acf1-7fa04e34b331",
+      "arm": "long",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 168.99900000000002,
+      "started_at": "2026-12-26T16:11:33.917850Z",
+      "finished_at": "2026-12-26T16:11:34.086849800Z"
+    },
+    {
+      "run_id": "4165ee9b-ca52-4348-b847-6fb83141babe",
+      "arm": "long",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 171.706,
+      "started_at": "2026-12-26T16:11:34.086849800Z",
+      "finished_at": "2026-12-26T16:11:34.258555200Z"
+    },
+    {
+      "run_id": "86eef8fb-12fa-49a1-9128-c65bde22084a",
+      "arm": "long",
+      "role": "QUERY",
+      "count": 32,
+      "core_ms": 160.179,
+      "started_at": "2026-12-26T16:11:34.259556400Z",
+      "finished_at": "2026-12-26T16:11:34.419735Z"
+    },
+    {
+      "run_id": "b53c2ee1-4b4c-4121-8f30-6850f7b11c86",
+      "arm": "long",
+      "role": "QUERY",
+      "count": 15,
+      "core_ms": 85.58300000000001,
+      "started_at": "2026-12-26T16:11:34.419735Z",
+      "finished_at": "2026-12-26T16:11:34.505318400Z"
+    },
+    {
+      "run_id": "3e3d6637-9148-4170-a2f5-9a7c04165aab",
+      "arm": "body",
+      "role": "PASSAGE",
+      "count": 32,
+      "core_ms": 326.257,
+      "started_at": "2026-12-26T16:11:34.506282900Z",
+      "finished_at": "2026-12-26T16:11:34.832539700Z"
+    },
+    {
+      "run_id": "61bf7384-b6ea-4bc0-9f56-b608bed8955a",
+      "arm": "body",
+      "role": "PASSAGE",
+      "count": 32,
+      "core_ms": 289.18300000000005,
+      "started_at": "2026-12-26T16:11:34.833502100Z",
+      "finished_at": "2026-12-26T16:11:35.122685400Z"
+    },
+    {
+      "run_id": "57bcc90e-934b-4e53-ad1d-186f49ad3253",
+      "arm": "body",
+      "role": "PASSAGE",
+      "count": 32,
+      "core_ms": 312.608,
+      "started_at": "2026-12-26T16:11:35.123685800Z",
+      "finished_at": "2026-12-26T16:11:35.436293Z"
+    },
+    {
+      "run_id": "cf6332e0-b41b-4ca6-9c6e-119b2f140ec9",
+      "arm": "body",
+      "role": "PASSAGE",
+      "count": 32,
+      "core_ms": 239.034,
+      "started_at": "2026-12-26T16:11:35.437293800Z",
+      "finished_at": "2026-12-26T16:11:35.676327900Z"
+    },
+    {
+      "run_id": "b2ae9d78-10eb-4f68-aeba-83369bc1627e",
+      "arm": "body",
+      "role": "PASSAGE",
+      "count": 32,
+      "core_ms": 261.175,
+      "started_at": "2026-12-26T16:11:35.676327900Z",
+      "finished_at": "2026-12-26T16:11:35.937502100Z"
+    },
+    {
+      "run_id": "3583c1bc-021e-492d-b436-a9904f5d74fd",
+      "arm": "body",
+      "role": "PASSAGE",
+      "count": 32,
+      "core_ms": 314.99899999999997,
+      "started_at": "2026-12-26T16:11:35.938467300Z",
+      "finished_at": "2026-12-26T16:11:36.253466100Z"
+    },
+    {
+      "run_id": "f1b4c3a2-f5e8-496a-9144-3e536c8fc41e",
+      "arm": "body",
+      "role": "PASSAGE",
+      "count": 32,
+      "core_ms": 315.601,
+      "started_at": "2026-12-26T16:11:36.254468700Z",
+      "finished_at": "2026-12-26T16:11:36.570069900Z"
+    },
+    {
+      "run_id": "057cccf9-0e36-4b54-b018-5704c708d7d9",
+      "arm": "body",
+      "role": "PASSAGE",
+      "count": 32,
+      "core_ms": 359.601,
+      "started_at": "2026-12-26T16:11:36.571037900Z",
+      "finished_at": "2026-12-26T16:11:36.930638300Z"
+    },
+    {
+      "run_id": "af332cdf-81b6-4b48-9c2e-c0964beb7d66",
+      "arm": "body",
+      "role": "PASSAGE",
+      "count": 32,
+      "core_ms": 382.583,
+      "started_at": "2026-12-26T16:11:36.931639400Z",
+      "finished_at": "2026-12-26T16:11:37.314222200Z"
+    },
+    {
+      "run_id": "ab41d5ef-ad78-4e5c-b59c-eebd123f552a",
+      "arm": "body",
+      "role": "PASSAGE",
+      "count": 15,
+      "core_ms": 148.54999999999998,
+      "started_at": "2026-12-26T16:11:37.315222700Z",
+      "finished_at": "2026-12-26T16:11:37.463772900Z"
+    }
+  ],
+  "matrix_runs": [
+    {
+      "run_id": "fdf8bcf5-b486-4625-bea0-c089b5b46049",
+      "core_ms": 59.619,
+      "shape": [
+        303,
+        303
+      ]
+    },
+    {
+      "run_id": "0a173e5c-5a3f-4c75-9ed8-fde38e1d4b63",
+      "core_ms": 39.967999999999996,
+      "shape": [
+        303,
+        303
+      ]
+    }
+  ],
+  "sqlite_db_sha256_after_stop": "cb37a4c449b94dbd3f633f618f07da52591ef930826e6db0ca2a299d65132b60",
+  "sqlite_runs_count": 34
+}

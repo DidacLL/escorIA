@@ -1,0 +1,134 @@
+[
+ {
+  "n": 4,
+  "delta": 2.0,
+  "row_bayes": 0.8227929559932298,
+  "empirical_exact": 1.0,
+  "equivalent_row_delta": null,
+  "equivalent_row_delta_interval": [
+   null,
+   null
+  ],
+  "expected_accuracy": {
+   "rowmax": 0.8522547396919277,
+   "greedy": 0.8976186497880257,
+   "exact": 0.9509476540009729,
+   "best_bijection": 0.9509476540009729,
+   "best_unrestricted": 0.9514861954199505
+  },
+  "posterior_regret_ci": [
+   -1.6653345369377347e-17,
+   1.295260195396016e-17
+  ]
+ },
+ {
+  "n": 4,
+  "delta": 3.5,
+  "row_bayes": 0.9820304706362584,
+  "empirical_exact": 1.0,
+  "equivalent_row_delta": null,
+  "equivalent_row_delta_interval": [
+   null,
+   null
+  ],
+  "expected_accuracy": {
+   "rowmax": 0.9707880930889816,
+   "greedy": 0.9917236253243426,
+   "exact": 0.9996770742798143,
+   "best_bijection": 0.9996770742798143,
+   "best_unrestricted": 0.9996770742798143
+  },
+  "posterior_regret_ci": [
+   -1.6653345369377347e-17,
+   1.4802973661668754e-17
+  ]
+ },
+ {
+  "n": 8,
+  "delta": 2.0,
+  "row_bayes": 0.7109982822778089,
+  "empirical_exact": 0.8291666666666667,
+  "equivalent_row_delta": 2.471179139902233,
+  "equivalent_row_delta_interval": [
+   2.2207859492482385,
+   2.7737429941043956
+  ],
+  "expected_accuracy": {
+   "rowmax": 0.7142250880425828,
+   "greedy": 0.749251114754743,
+   "exact": 0.8262706979589556,
+   "best_bijection": 0.8277825605201099,
+   "best_unrestricted": 0.8298812209047477
+  },
+  "posterior_regret_ci": [
+   7.981009567045727e-05,
+   0.003588031724158236
+  ]
+ },
+ {
+  "n": 8,
+  "delta": 3.5,
+  "row_bayes": 0.9641158244306424,
+  "empirical_exact": 1.0,
+  "equivalent_row_delta": null,
+  "equivalent_row_delta_interval": [
+   null,
+   null
+  ],
+  "expected_accuracy": {
+   "rowmax": 0.9643128677752277,
+   "greedy": 0.9910563634265862,
+   "exact": 0.9993725644025353,
+   "best_bijection": 0.9993725644025353,
+   "best_unrestricted": 0.9993725644025353
+  },
+  "posterior_regret_ci": [
+   -1.1102230246251566e-17,
+   2.780183490832096e-17
+  ]
+ },
+ {
+  "n": 16,
+  "delta": 2.0,
+  "row_bayes": 0.5948562328198272,
+  "empirical_exact": 0.6510416666666666,
+  "equivalent_row_delta": 2.1694222560472554,
+  "equivalent_row_delta_interval": [
+   2.0399154818005627,
+   2.3086003198841354
+  ]
+ },
+ {
+  "n": 16,
+  "delta": 3.5,
+  "row_bayes": 0.9377343513022653,
+  "empirical_exact": 0.9979166666666667,
+  "equivalent_row_delta": 5.0885705435212,
+  "equivalent_row_delta_interval": [
+   4.643338513633353,
+   null
+  ]
+ },
+ {
+  "n": 32,
+  "delta": 2.0,
+  "row_bayes": 0.4828506324379096,
+  "empirical_exact": 0.5104166666666666,
+  "equivalent_row_delta": 2.0768888250313466,
+  "equivalent_row_delta_interval": [
+   1.9926279618084664,
+   2.1584903504844988
+  ]
+ },
+ {
+  "n": 32,
+  "delta": 3.5,
+  "row_bayes": 0.9016065201427717,
+  "empirical_exact": 0.9864583333333333,
+  "equivalent_row_delta": 4.55889983662928,
+  "equivalent_row_delta_interval": [
+   4.311009947195998,
+   4.931110676625394
+  ]
+ }
+]

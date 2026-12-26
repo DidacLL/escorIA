@@ -1,0 +1,96 @@
+var records = new java.util.ArrayList<String>();
+var names = java.util.List.of("0","1","2","3","4","5","6","7");
+class Solver {
+    int[] scale(double[] row) {
+        double mean = java.util.Arrays.stream(row).average().orElseThrow();
+        double sigma = Math.sqrt(java.util.Arrays.stream(row).map(x -> (x-mean)*(x-mean)).average().orElseThrow());
+        return java.util.Arrays.stream(row).mapToInt(x -> 40000 + (sigma < 1e-12 ? 0 : (int)Math.round(10000*(x-mean)/sigma))).toArray();
+    }
+    int[] solve(String arm, int[][] weights) {
+        var prediction = new int[8];
+        String id = "";
+        long start = System.nanoTime();
+        if (arm.endsWith("_local")) {
+            for (int i=0; i<8; i++) {
+                for (int j=1; j<8; j++) if (weights[i][j]>weights[i][prediction[i]]) prediction[i]=j;
+            }
+        } else {
+            var edges = new java.util.ArrayList<PairAssignment.PairWeight>();
+            for (int i=0; i<8; i++) for (int j=0; j<8; j++)
+                edges.add(new PairAssignment.PairWeight(names.get(i),names.get(j),weights[i][j]));
+            var graph = new PairAssignment.Input(names,names,edges);
+            var job = arm.endsWith("_greedy") ? core.run(GreedyWeightedMatch.class,graph) : core.run(WeightedMatch.class,graph);
+            PairAssignment.Result result = job.await();
+            id = job.getId().toString();
+            if (result.matches().size()!=8) throw new IllegalStateException("Incomplete assignment");
+            for (var edge:result.matches()) prediction[Integer.parseInt(edge.left())]=Integer.parseInt(edge.right());
+        }
+        long ns = System.nanoTime()-start;
+        records.add(arm+"|"+id+"|"+ns+"|"+java.util.Arrays.toString(prediction)+"|"+java.util.Arrays.deepToString(weights));
+        return prediction;
+    }
+}
+var solver = new Solver();
+var texts = java.util.Arrays.asList(input);
+try (var encoder = new OnnxTextEncode(core)) {
+    for (int pos=0;pos<input.length;pos+=25) {
+        var shortText = texts.subList(pos,pos+8);
+        var expanded = texts.subList(pos+8,pos+16);
+        var bodies = texts.subList(pos+16,pos+24);
+        var randomOrder = input[pos+24];
+        var lexicalRun = core.run(LexicalScoreMatrix.class,new TextScoreMatrix.Input(expanded,bodies));
+        TextScoreMatrix.Result lexical = lexicalRun.await();
+        var passageRun = core.run(encoder,new OnnxTextEncode.Input(bodies,OnnxVectorPrepare.Role.PASSAGE));
+        OnnxTextEncode.Result passages = passageRun.await();
+        records.add("block|"+lexicalRun.getId()+"|"+passageRun.getId());
+        int[][] base = java.util.Arrays.stream(lexical.scores()).map(solver::scale).toArray(int[][]::new);
+        int[][] full = null;
+        for (String policy:java.util.List.of("target","random")) {
+            int[][] matrix = base.clone();
+            boolean[] used = new boolean[8];
+            int[] predicted = solver.solve(policy+"0",matrix);
+            for (int step=0;step<8;step++) {
+                int row = -1;
+                int margin = Integer.MAX_VALUE;
+                for (int i=0;i<8;i++) if (!used[i]) {
+                    int alt = 0;
+                    for (int j=0;j<8;j++) if (j!=predicted[i]) alt=Math.max(alt,matrix[i][j]);
+                    int gap=matrix[i][predicted[i]]-alt;
+                    if (gap<margin) {row=i; margin=gap;}
+                }
+                if (policy.equals("random")) row = randomOrder.charAt(step)-'0';
+                used[row]=true;
+                long start=System.nanoTime();
+                var queryRun=core.run(encoder,new OnnxTextEncode.Input(java.util.List.of(expanded.get(row)),OnnxVectorPrepare.Role.QUERY));
+                OnnxTextEncode.Result query=queryRun.await();
+                var scoreRun=core.run(VectorScoreMatrix.class,new VectorScoreMatrix.Input(query.vectors(),passages.vectors()));
+                VectorScoreMatrix.Result scores=scoreRun.await();
+                matrix[row]=solver.scale(scores.scores()[0]);
+                records.add("acquire|"+row+"|"+queryRun.getId()+"|"+scoreRun.getId()+"|"+(System.nanoTime()-start));
+                predicted=solver.solve(policy+(step+1),matrix);
+                if (step==3) output.accept(new String[]{policy,Integer.toString(pos/25),java.util.Arrays.toString(predicted)});
+            }
+            if (full!=null && !java.util.Arrays.deepEquals(full,matrix)) throw new IllegalStateException("Score drift");
+            full=matrix;
+        }
+        var briefRun=core.run(encoder,new OnnxTextEncode.Input(shortText,OnnxVectorPrepare.Role.QUERY));
+        OnnxTextEncode.Result brief=briefRun.await();
+        var briefScores=core.run(VectorScoreMatrix.class,new VectorScoreMatrix.Input(brief.vectors(),passages.vectors()));
+        VectorScoreMatrix.Result scores=briefScores.await();
+        records.add("brief|"+briefRun.getId()+"|"+briefScores.getId());
+        int[][] small=java.util.Arrays.stream(scores.scores()).map(solver::scale).toArray(int[][]::new);
+        int[][] invalid=small.clone();
+        invalid[6]=small[0];
+        invalid[7]=small[1];
+        for (var arm:java.util.List.of("short","long","lexical","invalid")) {
+            int[][] matrix=switch(arm) {
+                case "short" -> small;
+                case "long" -> full;
+                case "lexical" -> base;
+                default -> invalid;
+            };
+            for (String method:java.util.List.of("local","greedy","exact")) solver.solve(arm+"_"+method,matrix);
+        }
+    }
+}
+return records.toArray(String[]::new);
