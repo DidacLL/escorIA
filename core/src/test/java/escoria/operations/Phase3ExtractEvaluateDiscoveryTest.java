@@ -314,9 +314,15 @@ class Phase3ExtractEvaluateDiscoveryTest {
                 new Extract.ExtractionTarget("pallets", "How many pallets are in sector B?", null));
         if (!OnnxQaExtract.isConfigured()) {
             assertEquals(LocateAndExtractRoutine.class, Extract.best());
+            assertEquals(LocateAndExtractRoutine.class, Extract.adaptive(core));
             assertThrows(IllegalStateException.class, () -> core.run(OnnxQaExtract.class, input).await());
         } else {
             assertEquals(OnnxQaExtract.class, Extract.best());
+            assertEquals(
+                    OnnxQaExtract.isAdaptiveCandidate(core)
+                            ? OnnxQaExtract.class
+                            : LocateAndExtractRoutine.class,
+                    Extract.adaptive(core));
             Extract.Result res = core.run(OnnxQaExtract.class, input).await();
             if (res.found()) {
                 assertEquals(res.value(), input.sourceText().substring(res.start(), res.end()));
@@ -481,6 +487,7 @@ class Phase3ExtractEvaluateDiscoveryTest {
         var unstructuredNullPred = new EvidenceEvaluate.Claim("Inspection occurred in bay 4.", null, null);
         if (!OnnxNliJudge.isConfigured()) {
             assertEquals(ExtractAndEvaluateRoutine.class, EvidenceEvaluate.best());
+            assertEquals(ExtractAndEvaluateRoutine.class, EvidenceEvaluate.adaptive(core));
             assertThrows(IllegalStateException.class, () -> core.run(OnnxNliJudge.class,
                     new EvidenceEvaluate.Input(report, unstructuredNullPred)).await());
             assertThrows(IllegalStateException.class, () -> core.run(StructuredThenNliRoutine.class,
@@ -489,6 +496,11 @@ class Phase3ExtractEvaluateDiscoveryTest {
                     new EvidenceEvaluate.Input(report, blankFactKeyClaim)).await());
         } else {
             assertEquals(StructuredThenNliRoutine.class, EvidenceEvaluate.best());
+            assertEquals(
+                    OnnxNliJudge.isAdaptiveCandidate(core)
+                            ? StructuredThenNliRoutine.class
+                            : ExtractAndEvaluateRoutine.class,
+                    EvidenceEvaluate.adaptive(core));
             EvidenceEvaluate.Result nliRes = core.run(StructuredThenNliRoutine.class,
                     new EvidenceEvaluate.Input(report, unstructuredNullPred)).await();
             assertNotNull(nliRes.verdict());
