@@ -4,6 +4,8 @@ import escoria.toolkit.ComputationalStateStore.Artifact;
 import escoria.toolkit.ComputationalStateStore.Metadata;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -299,5 +301,21 @@ class ComputationalStateStoreTest {
 
         assertEquals(Optional.of(List.of("one", "two")), store.find("mutable", "items", meta, ArrayList.class));
         assertEquals(List.of("one", "two"), new ComputationalStateStore(tempDir).load("mutable", "items", meta, ArrayList.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CON", "PRN", "AUX", "NUL", "COM1", "COM9", "LPT1", "LPT9", "nul"})
+    void windowsReservedNamesAreRejectedWithoutCreatingDirectories(String reserved) {
+        var store = new ComputationalStateStore(tempDir);
+        Metadata meta = Metadata.format("state-v1");
+
+        assertThrows(IllegalArgumentException.class, () -> store.save(reserved, "valid", meta, "x"));
+        assertThrows(IllegalArgumentException.class, () -> store.save("valid", reserved, meta, "x"));
+        assertThrows(IllegalArgumentException.class, () -> store.exists(reserved, "valid"));
+        assertThrows(IllegalArgumentException.class, () -> store.exists("valid", reserved));
+        assertThrows(IllegalArgumentException.class, () -> store.list(reserved));
+        assertThrows(IllegalArgumentException.class, () -> store.delete("valid", reserved));
+        assertFalse(Files.exists(tempDir.resolve(reserved)));
+        assertFalse(Files.exists(tempDir.resolve("valid")));
     }
 }
