@@ -10,11 +10,9 @@ import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -24,11 +22,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -45,17 +41,8 @@ import java.util.stream.Stream;
  */
 public final class RetainedInformation {
 
-    private static final Pattern PORTABLE_SEGMENT =
-            Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,119}");
-
-    private static final Pattern WINDOWS_RESERVED_DEVICE_NAME =
-            Pattern.compile("^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$", Pattern.CASE_INSENSITIVE);
-
     private static final Comparator<String> ENTRY_KEY_ORDER =
             String.CASE_INSENSITIVE_ORDER.thenComparing(Comparator.naturalOrder());
-
-    private static final ConcurrentHashMap<Path, ReentrantReadWriteLock> LOCKS =
-            new ConcurrentHashMap<>();
 
     private static final JsonMapper JSON = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
@@ -117,8 +104,8 @@ public final class RetainedInformation {
      */
     public Path pathOf(Format format, String namespace, String name) {
         Objects.requireNonNull(format, "Format must not be null.");
-        return root.resolve(segment(namespace, "namespace"))
-                .resolve(segment(name, "name") + format.extension())
+        return root.resolve(ToolkitFiles.requireSegment(namespace, "retained information namespace"))
+                .resolve(ToolkitFiles.requireSegment(name, "retained information name") + format.extension())
                 .toAbsolutePath()
                 .normalize();
     }
@@ -138,7 +125,7 @@ public final class RetainedInformation {
      */
     public Optional<String> findText(String namespace, String name) {
         Path target = pathOf(Format.TEXT, namespace, name);
-        var readLock = lockFor(target).readLock();
+        var readLock = ToolkitFiles.lockFor(target).readLock();
         readLock.lock();
         try {
             return readTextIfPresent(target);
@@ -174,7 +161,7 @@ public final class RetainedInformation {
         Path target = pathOf(Format.TEXT, namespace, name);
         Objects.requireNonNull(content, "Text content must not be null.");
 
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             writeUtf8Atomically(target, content);
@@ -199,7 +186,7 @@ public final class RetainedInformation {
         Path target = pathOf(Format.TEXT, namespace, name);
         Objects.requireNonNull(updater, "Text updater must not be null.");
 
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             String current = readTextIfPresent(target).orElse("");
@@ -223,7 +210,7 @@ public final class RetainedInformation {
      */
     public List<String> readLines(String namespace, String name) {
         Path target = pathOf(Format.TEXT, namespace, name);
-        var readLock = lockFor(target).readLock();
+        var readLock = ToolkitFiles.lockFor(target).readLock();
         readLock.lock();
         try {
             return Collections.unmodifiableList(readLinesIfPresent(target));
@@ -248,7 +235,7 @@ public final class RetainedInformation {
         Path target = pathOf(Format.TEXT, namespace, name);
         List<String> validated = validateLines(lines);
 
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             writeLinesAtomically(target, validated);
@@ -271,7 +258,7 @@ public final class RetainedInformation {
         Path target = pathOf(Format.TEXT, namespace, name);
         validateLine(line);
 
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             List<String> updated = readLinesIfPresent(target);
@@ -300,7 +287,7 @@ public final class RetainedInformation {
         Path target = pathOf(Format.TEXT, namespace, name);
         Objects.requireNonNull(updater, "Lines updater must not be null.");
 
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             List<String> current = readLinesIfPresent(target);
@@ -330,7 +317,7 @@ public final class RetainedInformation {
      */
     public Map<String, String> readEntries(String namespace, String name) {
         Path target = pathOf(Format.PROPERTIES, namespace, name);
-        var readLock = lockFor(target).readLock();
+        var readLock = ToolkitFiles.lockFor(target).readLock();
         readLock.lock();
         try {
             Map<String, String> entries = readEntriesIfPresent(target);
@@ -354,7 +341,7 @@ public final class RetainedInformation {
         Path target = pathOf(Format.PROPERTIES, namespace, name);
         validatePropertyKey(key);
 
-        var readLock = lockFor(target).readLock();
+        var readLock = ToolkitFiles.lockFor(target).readLock();
         readLock.lock();
         try {
             Map<String, String> entries = readEntriesIfPresent(target);
@@ -377,7 +364,7 @@ public final class RetainedInformation {
         Path target = pathOf(Format.PROPERTIES, namespace, name);
         Map<String, String> validated = validateAndOrderEntries(entries);
 
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             writeEntriesAtomically(target, validated);
@@ -400,7 +387,7 @@ public final class RetainedInformation {
         Path target = pathOf(Format.PROPERTIES, namespace, name);
         validatePropertyEntry(key, value);
 
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             Map<String, String> updated = readEntriesIfPresent(target);
@@ -432,7 +419,7 @@ public final class RetainedInformation {
         Path target = pathOf(Format.PROPERTIES, namespace, name);
         Objects.requireNonNull(updater, "Entries updater must not be null.");
 
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             Map<String, String> current = readEntriesIfPresent(target);
@@ -466,7 +453,7 @@ public final class RetainedInformation {
         Path target = pathOf(Format.JSON, namespace, name);
         Objects.requireNonNull(type, "Target type must not be null.");
 
-        var readLock = lockFor(target).readLock();
+        var readLock = ToolkitFiles.lockFor(target).readLock();
         readLock.lock();
         try {
             return readJsonIfPresent(target, type);
@@ -507,7 +494,7 @@ public final class RetainedInformation {
         Objects.requireNonNull(value, "JSON value must not be null.");
         String json = toPrettyJson(value, target);
 
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             writeUtf8Atomically(target, json);
@@ -537,7 +524,7 @@ public final class RetainedInformation {
         Objects.requireNonNull(type, "Target type must not be null.");
         Objects.requireNonNull(updater, "JSON updater must not be null.");
 
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             Optional<T> current = readJsonIfPresent(target, type);
@@ -568,7 +555,7 @@ public final class RetainedInformation {
         Path target = pathOf(Format.JSON, namespace, name);
         Objects.requireNonNull(elementType, "Element type must not be null.");
 
-        var readLock = lockFor(target).readLock();
+        var readLock = ToolkitFiles.lockFor(target).readLock();
         readLock.lock();
         try {
             List<T> items = readJsonListIfPresent(target, elementType);
@@ -593,7 +580,7 @@ public final class RetainedInformation {
         Objects.requireNonNull(items, "JSON list must not be null.");
         String json = toPrettyJson(items, target);
 
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             writeUtf8Atomically(target, json);
@@ -622,7 +609,7 @@ public final class RetainedInformation {
         Path target = pathOf(Format.JSON, namespace, name);
         Objects.requireNonNull(elementType, "Element type must not be null.");
 
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             List<T> updated = readJsonListIfPresent(target, elementType);
@@ -659,7 +646,7 @@ public final class RetainedInformation {
         Objects.requireNonNull(elementType, "Element type must not be null.");
         Objects.requireNonNull(updater, "JSON list updater must not be null.");
 
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             List<T> current = readJsonListIfPresent(target, elementType);
@@ -691,11 +678,11 @@ public final class RetainedInformation {
         Path target = pathOf(Format.JSON, namespace, name);
         Objects.requireNonNull(valueType, "Value type must not be null.");
 
-        var readLock = lockFor(target).readLock();
+        var readLock = ToolkitFiles.lockFor(target).readLock();
         readLock.lock();
         try {
             Map<String, T> entries = readJsonMapIfPresent(target, valueType);
-            return entries.isEmpty() ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(entries));
+            return entries.isEmpty() ? Map.of() : Collections.unmodifiableMap(entries);
         } finally {
             readLock.unlock();
         }
@@ -716,7 +703,7 @@ public final class RetainedInformation {
         Objects.requireNonNull(entries, "JSON map must not be null.");
         String json = toPrettyJson(validateJsonMap(entries), target);
 
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             writeUtf8Atomically(target, json);
@@ -749,7 +736,7 @@ public final class RetainedInformation {
         Objects.requireNonNull(valueType, "Value type must not be null.");
         Objects.requireNonNull(updater, "JSON map updater must not be null.");
 
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             Map<String, T> current = readJsonMapIfPresent(target, valueType);
@@ -789,7 +776,7 @@ public final class RetainedInformation {
             return false;
         }
         Path target = pathOf(format, namespace, name);
-        var readLock = lockFor(target).readLock();
+        var readLock = ToolkitFiles.lockFor(target).readLock();
         readLock.lock();
         try {
             return Files.isRegularFile(target);
@@ -810,7 +797,7 @@ public final class RetainedInformation {
      */
     public boolean delete(Format format, String namespace, String name) {
         Path target = pathOf(format, namespace, name);
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             return Files.deleteIfExists(target);
@@ -833,7 +820,9 @@ public final class RetainedInformation {
      */
     public List<String> list(Format format, String namespace) {
         Objects.requireNonNull(format, "Format must not be null.");
-        Path dir = root.resolve(segment(namespace, "namespace")).toAbsolutePath().normalize();
+        Path dir = root.resolve(ToolkitFiles.requireSegment(namespace, "retained information namespace"))
+                .toAbsolutePath()
+                .normalize();
         if (!Files.isDirectory(dir)) {
             return List.of();
         }
@@ -844,7 +833,7 @@ public final class RetainedInformation {
                     .map(path -> path.getFileName().toString())
                     .filter(fileName -> fileName.endsWith(ext))
                     .map(fileName -> fileName.substring(0, fileName.length() - ext.length()))
-                    .filter(RetainedInformation::isValidSegment)
+                    .filter(ToolkitFiles::isValidSegment)
                     .sorted()
                     .toList();
         } catch (IOException failure) {
@@ -942,71 +931,89 @@ public final class RetainedInformation {
         }
     }
 
-    private static void writeUtf8Atomically(Path target, String content) {
+    @FunctionalInterface
+    private interface TempFileWriter {
+        void write(Path temporary) throws IOException;
+    }
+
+    private static void writeAtomically(Path target, String errorPrefix, TempFileWriter writer) {
         try {
             Files.createDirectories(target.getParent());
             Path temporary = Files.createTempFile(target.getParent(), "info-", ".tmp");
+            Throwable primary = null;
             try {
-                Files.writeString(temporary, content, StandardCharsets.UTF_8);
-                moveReplacing(temporary, target);
+                writer.write(temporary);
+                ToolkitFiles.moveReplacing(temporary, target);
+            } catch (Throwable failure) {
+                primary = failure;
+                throw failure;
             } finally {
-                Files.deleteIfExists(temporary);
+                ToolkitFiles.cleanupTemporary(temporary, primary);
             }
         } catch (IOException failure) {
-            throw new UncheckedIOException("Failed to write retained information: " + target, failure);
+            throw new UncheckedIOException(errorPrefix + target, failure);
         }
+    }
+
+    private static void writeUtf8Atomically(Path target, String content) {
+        writeAtomically(target, "Failed to write retained information: ",
+                temporary -> Files.writeString(temporary, content, StandardCharsets.UTF_8));
     }
 
     private static void writeLinesAtomically(Path target, List<String> lines) {
-        try {
-            Files.createDirectories(target.getParent());
-            Path temporary = Files.createTempFile(target.getParent(), "info-", ".tmp");
-            try {
-                try (BufferedWriter writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
-                    for (String line : lines) {
-                        writer.write(line);
-                        writer.write('\n');
-                    }
+        writeAtomically(target, "Failed to write line information: ", temporary -> {
+            try (BufferedWriter writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
+                for (String line : lines) {
+                    writer.write(line);
+                    writer.write('\n');
                 }
-                moveReplacing(temporary, target);
-            } finally {
-                Files.deleteIfExists(temporary);
             }
-        } catch (IOException failure) {
-            throw new UncheckedIOException("Failed to write line information: " + target, failure);
-        }
+        });
     }
 
     private static void writeEntriesAtomically(Path target, Map<String, String> entries) {
-        var props = new Properties();
-        entries.forEach(props::setProperty);
-
-        try {
-            Files.createDirectories(target.getParent());
-            Path temporary = Files.createTempFile(target.getParent(), "info-", ".tmp");
-            try {
-                try (BufferedWriter writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
-                    props.store(writer, null);
+        writeAtomically(target, "Failed to write properties information: ", temporary -> {
+            try (BufferedWriter writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
+                for (var entry : entries.entrySet()) {
+                    writer.write(escapeProperty(entry.getKey(), true));
+                    writer.write('=');
+                    writer.write(escapeProperty(entry.getValue(), false));
+                    writer.write('\n');
                 }
-                moveReplacing(temporary, target);
-            } finally {
-                Files.deleteIfExists(temporary);
             }
-        } catch (IOException failure) {
-            throw new UncheckedIOException("Failed to write properties information: " + target, failure);
-        }
+        });
     }
 
-    private static void moveReplacing(Path temporary, Path target) throws IOException {
-        try {
-            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (AtomicMoveNotSupportedException unsupported) {
-            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+    private static String escapeProperty(String text, boolean escapeKey) {
+        var out = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            switch (c) {
+                case ' ' -> {
+                    if (escapeKey || i == 0) {
+                        out.append('\\');
+                    }
+                    out.append(' ');
+                }
+                case '\\' -> out.append("\\\\");
+                case '\t' -> out.append("\\t");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\f' -> out.append("\\f");
+                case '=', ':', '#', '!' -> {
+                    out.append('\\');
+                    out.append(c);
+                }
+                default -> {
+                    if (c < 0x20 || c == 0x7f) {
+                        out.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        out.append(c);
+                    }
+                }
+            }
         }
-    }
-
-    private static ReentrantReadWriteLock lockFor(Path target) {
-        return LOCKS.computeIfAbsent(target, ignored -> new ReentrantReadWriteLock());
+        return out.toString();
     }
 
     private static List<String> validateLines(List<String> lines) {
@@ -1064,18 +1071,5 @@ public final class RetainedInformation {
             copy.put(key, value);
         });
         return copy;
-    }
-
-    private static String segment(String value, String label) {
-        if (!isValidSegment(value)) {
-            throw new IllegalArgumentException("Invalid retained information " + label + ": " + value);
-        }
-        return value;
-    }
-
-    private static boolean isValidSegment(String value) {
-        return value != null
-                && PORTABLE_SEGMENT.matcher(value).matches()
-                && !WINDOWS_RESERVED_DEVICE_NAME.matcher(value).matches();
     }
 }
