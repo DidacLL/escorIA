@@ -128,8 +128,27 @@
 .keyword { -fx-fill: #8250df; -fx-font-weight: bold; }
 .string { -fx-fill: #0a3069; }
 .comment { -fx-fill: #6e7781; -fx-font-style: italic; }
-.syntax-error { -fx-underline: true; -fx-fill: #cf222e; }
+.annotation { -fx-fill: #953800; }
+.number { -fx-fill: #0550ae; }
+.syntax-error {
+    -rtfx-underline-color: #cf222e;
+    -rtfx-underline-width: 1.5;
+    -rtfx-underline-wave-radius: 1.5;
+}
 .matching-bracket { -rtfx-background-color: #fff8c5; }
+.unmatched-bracket { -rtfx-background-color: #ffebe9; -fx-fill: #cf222e; }
+
+.routine-diagnostic-tooltip {
+    -fx-background-color: #ffffff;
+    -fx-text-fill: #1f2328;
+    -fx-border-color: #cf222e;
+    -fx-border-width: 1;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-padding: 5 8 5 8;
+    -fx-font-size: 11.5px;
+    -fx-effect: dropshadow(gaussian, rgba(31, 35, 40, 0.16), 8, 0.1, 0, 2);
+}
 
 .routine-popup-list {
     -fx-font-family: "Consolas";
