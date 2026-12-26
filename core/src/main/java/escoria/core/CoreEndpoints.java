@@ -31,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Process-boundary request dispatcher for {@link CoreServer}.
  *
  * <p>Adapts incoming JSON {@link Request}s to {@link Core}, {@link RunExecutor}, {@link Database}
- * and {@link RoutineCompiler}, keeping transport and JSON concerns out of {@code Core}. All JSON
+ * and {@link RoutineAuthoring}, keeping transport and JSON concerns out of {@code Core}. All JSON
  * conversion here runs on socket worker threads, never on Operation execution threads.
  */
 public class CoreEndpoints {
@@ -68,24 +68,21 @@ public class CoreEndpoints {
 
                 case "getFamilies" -> getFamilies();
 
-                case "getRoutines" -> core.getDatabase().getRoutines();
+                case "getSystemResources" -> core.getSystemResources();
+
+                case "getRoutines" -> core.getRoutineAuthoring().list();
 
                 case "saveRoutine" -> {
-                    var source = mapper.treeToValue(
-                        request.arguments(), RoutineSource.class
-                    );
-                    // Wait for the async writer so subsequent reads see the saved source.
-                    core.getDatabase().saveRoutine(source).join();
+                    core.getRoutineAuthoring().save(mapper.treeToValue(request.arguments(), RoutineSource.class));
                     yield null;
                 }
 
-                case "compileRoutine" -> {
-                    var source = mapper.treeToValue(
-                        request.arguments(), RoutineSource.class
-                    );
-                    // Always save before compiling so failed edits stay preserved in SQLite.
-                    core.getDatabase().saveRoutine(source).join();
-                    yield core.getRoutineCompiler().compile(source);
+                case "compileRoutine" -> core.getRoutineAuthoring()
+                    .compile(mapper.treeToValue(request.arguments(), RoutineSource.class));
+
+                case "deleteRoutine" -> {
+                    core.getRoutineAuthoring().delete(mapper.treeToValue(request.arguments(), String.class));
+                    yield null;
                 }
 
                 case "getNotifications" -> core.getNotifications();

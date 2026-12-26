@@ -45,10 +45,12 @@ public class RoutineCompiler {
 
     private final Core core;
     private final Path classes;
+    private final RoutineClassFiles classFiles;
 
     public RoutineCompiler(Core core, Path classes) {
         this.core = core;
         this.classes = classes;
+        this.classFiles = new RoutineClassFiles(classes);
     }
 
     /** Generates the complete Java source for {@code source} (using family types when a family is set). */
@@ -753,6 +755,7 @@ public class RoutineCompiler {
         }
 
         Files.createDirectories(classes);
+        classFiles.retainLoadedNest(activeClass(source.className()));
 
         try (var manager = compiler.getStandardFileManager(
             diagnostics, null, StandardCharsets.UTF_8
@@ -773,5 +776,18 @@ public class RoutineCompiler {
                     .toList()
             );
         }
+    }
+
+    /**
+     * Removes the class and its javac-generated nest from the writable classes directory.
+     * Core keeps its startup discovery snapshot until restart.
+     */
+    synchronized void deleteCompiledRoutine(String className) throws IOException {
+        classFiles.delete(className, activeClass(className));
+    }
+
+    private Class<?> activeClass(String className) {
+        var operation = core.getOperations().get(className);
+        return operation == null ? null : operation.type();
     }
 }

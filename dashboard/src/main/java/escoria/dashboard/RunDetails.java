@@ -5,6 +5,8 @@ import escoria.protocol.RunDTO;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -38,6 +40,10 @@ public class RunDetails extends ScrollPane {
     private String operationClassName;
 
     private final Label message = new Label();
+    private final RunLabels labels;
+    private final Button reuseInput = new Button("Use recorded input");
+    private RunDTO displayed;
+    private Consumer<RunDTO> onReuseInput;
 
     private final ValueView input = new ValueView();
     private final ValueView output = new ValueView();
@@ -50,10 +56,18 @@ public class RunDetails extends ScrollPane {
 
     private final TextArea exception = new TextArea();
     private final TitledPane exceptionSection;
+    private final TitledPane outputSection;
+    private final TitledPane intermediateSection;
+    private UUID displayedRun;
 
     private final VBox content;
 
     public RunDetails() {
+        this(new RunLabels());
+    }
+
+    RunDetails(RunLabels labels) {
+        this.labels = labels;
         var labelColumn = new ColumnConstraints();
         labelColumn.setMinWidth(Region.USE_PREF_SIZE);
         var valueColumn = new ColumnConstraints();
@@ -99,15 +113,25 @@ public class RunDetails extends ScrollPane {
         exception.setWrapText(true);
         exception.setPrefRowCount(4);
 
-        exceptionSection = section("Exception", exception, false);
+        exceptionSection = section("Failure details", exception, false);
+        exceptionSection.managedProperty().bind(exceptionSection.visibleProperty());
+        outputSection = section("Output", output, true);
+        outputSection.managedProperty().bind(outputSection.visibleProperty());
+        intermediateSection = section("Intermediate outputs", intermediate, true);
+        intermediateSection.managedProperty().bind(intermediateSection.visibleProperty());
+        message.setWrapText(true);
+        message.setStyle("-fx-font-weight: bold;");
+        reuseInput.managedProperty().bind(reuseInput.visibleProperty());
+        reuseInput.setOnAction(event -> onReuseInput.accept(displayed));
 
         content = new VBox(
             8,
-            metadata,
-            section("Input", input, true),
-            section("Intermediate outputs", intermediate, true),
-            section("Output", output, true),
             exceptionSection,
+            outputSection,
+            intermediateSection,
+            reuseInput,
+            section("Run details", metadata, false),
+            section("Input", input, false),
             section("Checkpoint", checkpoint, false)
         );
 
@@ -135,10 +159,17 @@ public class RunDetails extends ScrollPane {
             clear();
             return;
         }
+        displayed = run;
+        reuseInput.setVisible(onReuseInput != null && run.input() != null);
 
-        message.setText("");
-        message.setVisible(false);
-        message.setManaged(false);
+        boolean failed = run.exception() != null;
+        if (failed) {
+            message.setText("Run failed");
+        } else if (run.finishedAt() != null) {
+            message.setText(run.output() == null ? "Completed without an output" : "Run completed");
+        } else {
+            message.setText(run.startedAt() == null ? "Run submitted" : "Run unfinished");
+        }
 
         content.setVisible(true);
         content.setManaged(true);
@@ -150,7 +181,7 @@ public class RunDetails extends ScrollPane {
             : run.callerId());
 
         operationClassName = run.operationClass();
-        operation.setText(ClassNames.display(run.operationClass()));
+        operation.setText(labels.title(run.operationClass()));
         operation.setTooltip(new Tooltip(run.operationClass()));
         copyOperation.setDisable(false);
         copyOperation.setTooltip(new Tooltip("Copy " + run.operationClass()));
@@ -172,20 +203,26 @@ public class RunDetails extends ScrollPane {
                 ).toNanos() / 1_000_000.0 + " ms"
         );
 
-        input.show(run.input());
-        output.show(run.output());
+        var operationInfo = labels.operation(operationClassName);
+        input.show(run.input(), operationInfo == null ? null : operationInfo.inputType());
+        output.show(run.output(), operationInfo == null ? null : operationInfo.outputType());
+        outputSection.setVisible(run.output() != null);
         checkpoint.show(run.checkpoint());
 
         showIntermediate(run.intermediateOutputs());
+        intermediateSection.setVisible(!run.intermediateOutputs().isEmpty());
 
         var failure = run.exception() == null
             ? ""
             : run.exception();
 
-        if (!failure.equals(exception.getText())) {
+        if (!run.id().equals(displayedRun) || !failure.equals(exception.getText())) {
             exception.setText(failure);
+            exceptionSection.setExpanded(failed);
+            setVvalue(0);
         }
-        exceptionSection.setExpanded(run.exception() != null);
+        exceptionSection.setVisible(failed);
+        displayedRun = run.id();
     }
 
     private void showIntermediate(List<JsonNode> values) {
@@ -239,11 +276,18 @@ public class RunDetails extends ScrollPane {
     }
 
     public void showMessage(String text) {
+        displayed = null;
+        displayedRun = null;
         content.setVisible(false);
         content.setManaged(false);
 
         message.setText(text);
         message.setVisible(true);
         message.setManaged(true);
+    }
+
+    public void setOnReuseInput(Consumer<RunDTO> action) {
+        onReuseInput = action;
+        reuseInput.setVisible(action != null && displayed != null && displayed.input() != null);
     }
 }
