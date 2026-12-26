@@ -1,0 +1,153 @@
+.companion-surface {
+    -companion-surface: #DDD8C4;
+    -companion-border: #A7B7A7;
+    -companion-accent: #CB795B;
+    -companion-ink: #303736;
+    -companion-field-bg: rgba(255, 255, 255, 0.56);
+    -companion-row-bg: rgba(48, 55, 54, 0.06);
+    -companion-rule: rgba(48, 55, 54, 0.22);
+    -fx-background-color: transparent;
+    -fx-font-size: 11px;
+    -fx-text-fill: -companion-ink;
+}
+
+.companion-title {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -companion-ink;
+}
+
+.companion-status {
+    -fx-font-size: 10.5px;
+    -fx-text-fill: -companion-ink;
+    -fx-opacity: 0.82;
+}
+
+.companion-section-label {
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -companion-ink;
+}
+
+.companion-empty-label {
+    -fx-font-size: 10.5px;
+    -fx-text-fill: -companion-ink;
+    -fx-opacity: 0.72;
+}
+
+.companion-rule {
+    -fx-background-color: -companion-rule;
+    -fx-min-height: 1px;
+    -fx-pref-height: 1px;
+    -fx-max-height: 1px;
+}
+
+.companion-scroll,
+.companion-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.companion-scroll .scroll-bar:vertical {
+    -fx-background-color: transparent;
+    -fx-pref-width: 8px;
+}
+
+.companion-scroll .scroll-bar:vertical .thumb {
+    -fx-background-color: -companion-border;
+    -fx-background-radius: 0;
+}
+
+.companion-notice-row {
+    -fx-background-color: -companion-row-bg;
+    -fx-border-color: -companion-border;
+    -fx-border-width: 0 0 0 2.5px;
+    -fx-padding: 5px 6px;
+}
+
+.companion-notice-message {
+    -fx-font-size: 11px;
+    -fx-text-fill: -companion-ink;
+}
+
+.companion-reply-field {
+    -fx-background-color: -companion-field-bg;
+    -fx-border-color: -companion-border;
+    -fx-border-width: 1px;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-text-fill: -companion-ink;
+    -fx-prompt-text-fill: rgba(48, 55, 54, 0.55);
+    -fx-padding: 3px 5px;
+    -fx-font-size: 11px;
+}
+
+.companion-button {
+    -fx-background-color: transparent;
+    -fx-border-color: -companion-ink;
+    -fx-border-width: 1px;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-text-fill: -companion-ink;
+    -fx-font-size: 10.5px;
+    -fx-padding: 2px 8px;
+    -fx-cursor: hand;
+}
+
+.companion-button:hover {
+    -fx-background-color: -companion-row-bg;
+}
+
+.companion-button-accent {
+    -fx-background-color: -companion-accent;
+    -fx-border-color: -companion-accent;
+    -fx-border-width: 1px;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-text-fill: #DDD8C4;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 2px 8px;
+    -fx-cursor: hand;
+}
+
+.companion-button-accent:hover {
+    -fx-opacity: 0.9;
+}
+
+.companion-setting-label {
+    -fx-font-size: 10px;
+    -fx-text-fill: -companion-ink;
+}
+
+.companion-checkbox {
+    -fx-font-size: 10.5px;
+    -fx-text-fill: -companion-ink;
+}
+
+.companion-checkbox .box {
+    -fx-background-color: -companion-field-bg;
+    -fx-border-color: -companion-ink;
+    -fx-border-width: 1px;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-padding: 1px;
+}
+
+.companion-checkbox:selected .mark {
+    -fx-background-color: -companion-accent;
+}
+
+.companion-slider .track {
+    -fx-background-color: -companion-border;
+    -fx-background-radius: 0;
+    -fx-pref-height: 3px;
+}
+
+.companion-slider .thumb {
+    -fx-background-color: -companion-ink;
+    -fx-background-radius: 0;
+    -fx-pref-width: 8px;
+    -fx-pref-height: 12px;
+}
