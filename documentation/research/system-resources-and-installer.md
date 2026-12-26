@@ -28,23 +28,26 @@ One tiny, read-only Java snapshot separating:
 |---|---|---|---|
 | **Core (merged #165)** | Owns the tiny `SystemResources` helper (briefly cached so repeated calls are cheap) and optionally exposes one read-only `getSystemResources` endpoint over `local-protocol`. | On-demand snapshot reusable inside Core and readable by frontends/installer. | No daemon, no telemetry DB, no continuous polling loop. |
 | **Families / Experiments (`#126`)** | `adaptive(Core)` selection methods (already anticipated in [ARCHITECTURE.md](../ARCHITECTURE.md)) read `core.getSystemResources()` in ordinary Java and pick an implementation. | Direct in-memory access to the snapshot. | No central scheduler, no capability DSL, no mandatory benchmarking. |
-| **Distribution & Installer** *(#160; not assigned)* | Reads the same snapshot once during the installation wizard, shows a simple **recommended feature/model tier list** for that hardware range, installs or links `llama.cpp`, and invokes `llama.cpp`'s own CLI to download Hugging Face models—or lets the owner point to already-downloaded local `.gguf` files. | Reusable snapshot + simple editable recommendation catalog + `llama.cpp` CLI invocation. | No custom Hugging Face HTTP downloader; no hard locks blocking the owner from trying a larger model. |
+| **Distribution & Installer** *(#160; not assigned)* | Reads the same snapshot once during the installation wizard, installs default non-LLM models and tools (ONNX embeddings/QA/NLI, Tesseract `tessdata`, Vosk, etc.) adapted to the computer's available resources—letting the owner modify them or reuse existing local models if any, otherwise using escorIA defaults—and shows a simple **recommended feature/model tier list** for that hardware range. For LLMs (`llama.cpp`), installs or links `llama.cpp` optionally during setup and invokes `llama.cpp`'s own CLI to download Hugging Face models or lets the owner point to already-downloaded local `.gguf` files. | Reusable snapshot + resource-adapted default non-LLM model/tool provisioning (with owner override/reuse) + simple editable recommendation catalog + optional `llama.cpp` CLI invocation. | No custom Hugging Face HTTP downloader; no hard locks blocking the owner from trying a larger model. |
 | **Dashboard** | Displays installed vs available resources, recommended tiers (and later the same wizard/model manager under `Configuration`), discovers/parses/edits configuration files directly in the UI (not just opening the folder), and shows hardware context during Playground/experiment comparisons. | Read-only snapshot + editable config UI under `Configuration`. | No UI gating or disabling Operations because hardware looks modest. |
 
 ---
 
 ## 4. Accepted Decisions
 
-1. **`llama.cpp` is not bundled in the base installer.**
+1. **escorIA installs default models and tools adapted to available computer resources (with owner override/reuse).**
+   - Non-technical owners should not have to know what ONNX, `tessdata`, or Vosk are or hunt down model files manually to use escorIA's capabilities.
+   - During installation (and re-accessible from Dashboard `Configuration`), escorIA provisions default non-LLM models and tools adapted to the detected hardware (CPU/RAM/GPU/disk) and wires them into `escoria.properties`, while allowing the owner to modify them or point to existing local models if they already have any (falling back to escorIA defaults otherwise).
+2. **`llama.cpp` and LLM `.gguf` models are the sole non-bundled exception.**
    - Offline out-of-the-box LLM support is **not** a hard requirement.
    - Because prebuilt `llama.cpp` binaries vary by backend (CPU, CUDA, Vulkan) and add significant size even for owners who do not use LLM Operations, the agreed flow is:
      1. **Detect** an existing `llama.cpp` installation on `PATH` or a configured path.
-     2. **Offer an optional wizard download** matching the detected CPU/GPU backend.
-     3. **Reuse existing local `.gguf` models** (and download new Hugging Face models through `llama.cpp`'s own CLI).
-2. **Feature/model tier recommendations live in an owner-editable file under `ApplicationPaths.CONFIGURATION`.**
+     2. **Offer an optional wizard download** matching the detected CPU/GPU backend during escorIA installation.
+     3. **Reuse existing local `.gguf` models** (and let the owner choose/download Hugging Face models adapted to their hardware through `llama.cpp`'s own CLI).
+3. **Feature/model tier recommendations live in an owner-editable file under `ApplicationPaths.CONFIGURATION`.**
    - Simple mapping (e.g., CPU-only / 4 GB VRAM / 8+ GB VRAM → suggested features & models).
    - Informative suggestions only—never enforced or hardcoded by Core.
-3. **Configuration files are discovered, parsed, and editable in Dashboard.**
+4. **Configuration files are discovered, parsed, and editable in Dashboard.**
    - Dashboard's `Configuration` tab should not merely open the folder—it should discover, parse, and allow editing configuration files directly in the UI.
 
 ---
