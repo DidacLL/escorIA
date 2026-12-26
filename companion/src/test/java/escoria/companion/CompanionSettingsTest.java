@@ -107,4 +107,28 @@ class CompanionSettingsTest {
         assertEquals(CompanionSettings.DEFAULT_SURFACE_MODE, nanLoaded.surfaceMode());
         assertFalse(nanLoaded.hasAnchor(), "Partial anchorX without anchorY must be ignored");
     }
+
+    @Test
+    void atomicSaveReplacesExistingFileWithoutLeavingTempFilesAndRecoversFromMalformedEscapes(@TempDir Path tempDir)
+        throws IOException {
+        Path settingsPath = tempDir.resolve("companion.properties");
+        CompanionSettings first = CompanionSettings.DEFAULT.withOpacity(0.8).withPalette(CompanionPalette.SAGE);
+        CompanionSettings.save(settingsPath, first);
+
+        CompanionSettings second = first.withOpacity(0.55).withSurfaceMode(SurfaceMode.STRIP);
+        CompanionSettings.save(settingsPath, second);
+
+        assertEquals(second, CompanionSettings.load(settingsPath));
+        try (var entries = Files.list(tempDir)) {
+            var files = entries.toList();
+            assertEquals(1, files.size(), "Atomic save must not leave sibling temp files behind");
+            assertEquals(settingsPath, files.getFirst());
+        }
+
+        // Malformed unicode escape sequence triggers IllegalArgumentException in Properties.load
+        Files.writeString(settingsPath, "opacity=\\uZZZZ\n", StandardCharsets.UTF_8);
+        CompanionSettings recovered = CompanionSettings.DEFAULT.withPalette(CompanionPalette.CLAY);
+        CompanionSettings.save(settingsPath, recovered);
+        assertEquals(recovered, CompanionSettings.load(settingsPath));
+    }
 }

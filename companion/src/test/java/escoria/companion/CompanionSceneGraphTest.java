@@ -21,6 +21,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.TextField;
 import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
@@ -110,7 +111,7 @@ class CompanionSceneGraphTest {
     }
 
     @Test
-    void allExpressionsPupilShapesPalettesAndSurfaceModesRenderWithoutExceptions() {
+    void allPupilShapesPalettesAndSurfaceModesRenderWithoutExceptions() {
         onFxThread(() -> {
             var view = new CompanionCreatureView();
             var content = new CompanionSurfaceContent();
@@ -124,20 +125,38 @@ class CompanionSceneGraphTest {
                     content.applyPalette(palette);
                     for (PupilShape pupil : PupilShape.values()) {
                         view.setMorphology(CompanionMorphology.DEFAULT.withPalette(palette).withPupilShape(pupil));
-                        for (CompanionExpression expr : CompanionExpression.values()) {
-                            view.setExpression(expr);
-                            for (double t : new double[] {0.0, 0.5, 1.0}) {
-                                view.setProgress(t);
-                                root.applyCss();
-                                root.layout();
-                                assertNotNull(view.getPupilNode());
-                                assertTrue(view.getPupilNode().isVisible());
-                                assertTrue(view.getScleraPath().getBoundsInLocal().getWidth() > 1.0);
-                            }
+                        for (double t : new double[] {0.0, 0.5, 1.0}) {
+                            view.setProgress(t);
+                            root.applyCss();
+                            root.layout();
+                            assertNotNull(view.getPupilNode());
+                            assertTrue(view.getPupilNode().isVisible());
+                            assertTrue(view.getScleraPath().getBoundsInLocal().getWidth() > 1.0);
                         }
                     }
                 }
             }
+            return null;
+        });
+    }
+
+    @Test
+    void unchangedAnchorAndProgressSettersDoNotRebuildGeometry() {
+        onFxThread(() -> {
+            var view = new CompanionCreatureView();
+            view.setAnchorScreen(400.0, 300.0);
+            int afterAnchor = view.geometryUpdateCount();
+
+            view.setAnchorScreen(400.0, 300.0);
+            view.setAnchorScreen(400.0 + 1e-7, 300.0 - 1e-7);
+            view.setProgress(0.0);
+            view.setStagePadding(UnfoldGeometry.DEFAULT_PADDING);
+            assertEquals(afterAnchor, view.geometryUpdateCount(),
+                "Redundant unchanged setters must not trigger geometry rebuilds");
+
+            view.setProgress(0.35);
+            assertEquals(afterAnchor + 1, view.geometryUpdateCount(),
+                "A single progress step must rebuild geometry exactly once");
             return null;
         });
     }
@@ -150,14 +169,12 @@ class CompanionSceneGraphTest {
 
         onFxThread(() -> {
             var view = new CompanionCreatureView();
-            var animator = new CompanionAnimator(Duration.millis(120), Duration.millis(60));
+            var animator = new CompanionAnimator(Duration.millis(120));
             view.bind(animator);
             animatorRef.set(animator);
 
             animator.setProgressImmediate(0.6);
             assertEquals(0.6, animator.getProgress(), 1e-6);
-            animator.setExpressionImmediate(CompanionExpression.SCEPTICAL);
-            assertEquals(CompanionExpression.SCEPTICAL, animator.targetExpression());
 
             animator.setProgressImmediate(0.0);
             assertTrue(animator.isRetracted());
@@ -274,6 +291,38 @@ class CompanionSceneGraphTest {
             // Subsequent poll removing responded items clears them
             content.updateNotifications(List.of(), (n, reply) -> {});
             assertEquals(0, content.messageCount());
+
+            // Everyday unfolded surface stays clean without appearance/expression dropdowns
+            assertTrue(findAll(content, ComboBox.class).isEmpty());
+            return null;
+        });
+    }
+
+    @Test
+    void creatureViewRebindingDetachesPreviousAnimatorListeners() {
+        onFxThread(() -> {
+            var view = new CompanionCreatureView();
+            var animator1 = new CompanionAnimator();
+            var animator2 = new CompanionAnimator();
+            try {
+                view.bind(animator1);
+                animator1.setProgressImmediate(0.75);
+                assertEquals(0.75, view.getProgress(), 1e-6);
+
+                view.bind(animator2);
+                assertEquals(0.0, view.getProgress(), 1e-6);
+
+                // Mutating detached animator1 must no longer affect view
+                animator1.setProgressImmediate(0.95);
+                assertEquals(0.0, view.getProgress(), 1e-6);
+
+                // Active animator2 still drives view
+                animator2.setProgressImmediate(0.45);
+                assertEquals(0.45, view.getProgress(), 1e-6);
+            } finally {
+                animator1.stop();
+                animator2.stop();
+            }
             return null;
         });
     }

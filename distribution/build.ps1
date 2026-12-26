@@ -39,6 +39,11 @@ try {
         '-DincludeScope=runtime','-DexcludeGroupIds=org.openjfx',
         "-DoutputDirectory=$inputDir")
 
+    # Companion runtime dependencies belong on the application classpath.
+    Run $Mvn @('-pl','companion','dependency:copy-dependencies',
+        '-DincludeScope=runtime','-DexcludeGroupIds=org.openjfx',
+        "-DoutputDirectory=$inputDir")
+
     $pom = [xml](Get-Content 'pom.xml' -Raw)
     $version = $pom.project.version
     $coreJar = "core-$version.jar"

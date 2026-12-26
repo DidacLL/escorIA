@@ -3,8 +3,10 @@ package escoria.companion;
 import escoria.protocol.ApplicationPaths;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Properties;
@@ -106,15 +108,39 @@ public record CompanionSettings(
         if (Files.isRegularFile(path)) {
             try (var reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
                 properties.load(reader);
+            } catch (IllegalArgumentException ignored) {
+                properties.clear();
             }
         }
         settings.writeTo(properties);
-        Path parent = path.getParent();
+        Path absolute = path.toAbsolutePath();
+        Path parent = absolute.getParent();
         if (parent != null) {
             Files.createDirectories(parent);
         }
-        try (var writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
-            properties.store(writer, "Companion settings");
+        String prefix = "." + absolute.getFileName() + ".tmp.";
+        Path tempFile = Files.createTempFile(parent, prefix, ".tmp");
+        try {
+            try (var writer = Files.newBufferedWriter(tempFile, StandardCharsets.UTF_8)) {
+                properties.store(writer, "Companion settings");
+            }
+            try {
+                Files.move(
+                    tempFile,
+                    absolute,
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING
+                );
+            } catch (AtomicMoveNotSupportedException fallback) {
+                Files.move(tempFile, absolute, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException | RuntimeException | Error failure) {
+            try {
+                Files.deleteIfExists(tempFile);
+            } catch (IOException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
         }
     }
 
