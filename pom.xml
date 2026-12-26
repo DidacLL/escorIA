@@ -20,6 +20,7 @@
         <module>core</module>
         <module>dashboard</module>
         <module>companion</module>
+        <module>mcp</module>
     </modules>
 
     <dependencies>
