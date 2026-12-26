@@ -1,5 +1,6 @@
 package escoria.families;
 
+import escoria.core.Core;
 import escoria.core.Describe;
 import escoria.core.Family;
 import escoria.core.Operation;
@@ -53,5 +54,10 @@ public interface Extract extends Family<Extract.Input, Extract.Result> {
 
     static Class<? extends Operation<Input, Result>> adaptive() {
         return LocateAndExtractRoutine.class;
+    }
+
+    /** Uses the configured QA method when resources permit, with windowed lexical extraction as fallback. */
+    static Class<? extends Operation<Input, Result>> adaptive(Core core) {
+        return OnnxQaExtract.isAdaptiveCandidate(core) ? OnnxQaExtract.class : LocateAndExtractRoutine.class;
     }
 }
