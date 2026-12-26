@@ -31,16 +31,14 @@ public class ResultSummary extends VBox {
         String badge,
         String headline,
         String details,
-        String methodContext,
-        String scoreNote
+        String methodContext
     ) {}
 
     private record ValueSummary(
         Tone tone,
         String badge,
         String headline,
-        String details,
-        String scoreNote
+        String details
     ) {}
 
     private static final int HEADLINE_FIELD_LIMIT = 3;
@@ -51,7 +49,6 @@ public class ResultSummary extends VBox {
     private final Label headline = new Label();
     private final Label details = new Label();
     private final Label methodContext = new Label();
-    private final Label scoreNote = new Label();
 
     public ResultSummary() {
         var css = ResultSummary.class.getResource("direct-use.css");
@@ -77,15 +74,12 @@ public class ResultSummary extends VBox {
         methodContext.getStyleClass().add("result-summary-method");
         methodContext.setWrapText(true);
 
-        scoreNote.getStyleClass().add("result-summary-note");
-        scoreNote.setWrapText(true);
-
-        for (var optional : List.of(details, methodContext, scoreNote)) {
+        for (var optional : List.of(details, methodContext)) {
             optional.managedProperty().bind(optional.visibleProperty());
             optional.setVisible(false);
         }
 
-        getChildren().addAll(header, details, methodContext, scoreNote);
+        getChildren().addAll(header, details, methodContext);
         clear();
     }
 
@@ -102,7 +96,6 @@ public class ResultSummary extends VBox {
         headline.setText(summary.headline());
         setOptionalText(details, summary.details());
         setOptionalText(methodContext, summary.methodContext());
-        setOptionalText(scoreNote, summary.scoreNote());
 
         setVisible(true);
         setManaged(true);
@@ -113,7 +106,6 @@ public class ResultSummary extends VBox {
         headline.setText("");
         setOptionalText(details, "");
         setOptionalText(methodContext, "");
-        setOptionalText(scoreNote, "");
         setVisible(false);
         setManaged(false);
     }
@@ -124,7 +116,7 @@ public class ResultSummary extends VBox {
 
     public static Summary summarize(RunDTO run, OperationDTO operation, String fallbackTitle) {
         if (run == null) {
-            return new Summary(Tone.NEUTRAL, "", "", "", "", "");
+            return new Summary(Tone.NEUTRAL, "", "", "", "");
         }
         String method = formatMethodContext(run, operation, fallbackTitle);
         TypeDTO outputType = operation == null ? null : operation.outputType();
@@ -135,7 +127,7 @@ public class ResultSummary extends VBox {
             String failureHeadline = firstLine.isEmpty() ? "Failed" : "Failed: " + preview(firstLine, 220);
             String extra = intermediates.isEmpty() ? ""
                 : "Published " + intermediates.size() + " intermediate output(s) before failure.";
-            return new Summary(Tone.DANGER, "Failed", failureHeadline, extra, method, "");
+            return new Summary(Tone.DANGER, "Failed", failureHeadline, extra, method);
         }
 
         if (run.finishedAt() == null) {
@@ -150,8 +142,7 @@ public class ResultSummary extends VBox {
                 stateBadge,
                 stateHeadline,
                 extra,
-                method,
-                ""
+                method
             );
         }
 
@@ -160,7 +151,7 @@ public class ResultSummary extends VBox {
                 ? "This Operation completed without producing a return value."
                 : "Intermediate outputs (" + intermediates.size() + "): latest — "
                     + summarizeValue(intermediates.getLast(), outputType).headline();
-            return new Summary(Tone.NEUTRAL, "No output", "Completed without an output", extra, method, "");
+            return new Summary(Tone.NEUTRAL, "No output", "Completed without an output", extra, method);
         }
 
         var valueSummary = summarizeValue(run.output(), outputType);
@@ -176,14 +167,13 @@ public class ResultSummary extends VBox {
             valueSummary.badge(),
             valueSummary.headline(),
             combinedDetails == null ? "" : combinedDetails,
-            method,
-            valueSummary.scoreNote() == null ? "" : valueSummary.scoreNote()
+            method
         );
     }
 
     private static ValueSummary summarizeValue(JsonNode output, TypeDTO outputType) {
         if (output == null || output.isNull()) {
-            return new ValueSummary(Tone.NEUTRAL, "No output", "Completed without an output", "", "");
+            return new ValueSummary(Tone.NEUTRAL, "No output", "Completed without an output", "");
         }
         if (output.isObject()) {
             return summarizeObject(output, outputType);
@@ -197,15 +187,13 @@ public class ResultSummary extends VBox {
                 Tone.SUCCESS,
                 scalarBadge(outputType),
                 raw.isBlank() ? "Empty text" : preview(raw, 160),
-                raw.length() > 160 ? raw.length() + " characters total." : "",
-                ""
+                raw.length() > 160 ? raw.length() + " characters total." : ""
             );
         }
         return new ValueSummary(
             Tone.SUCCESS,
             scalarBadge(outputType),
             formatScalar(output),
-            "",
             ""
         );
     }
@@ -213,7 +201,7 @@ public class ResultSummary extends VBox {
     private static ValueSummary summarizeObject(JsonNode output, TypeDTO outputType) {
         String badgeText = objectBadge(outputType);
         if (output.isEmpty()) {
-            return new ValueSummary(Tone.SUCCESS, badgeText, "Empty object", "", "");
+            return new ValueSummary(Tone.SUCCESS, badgeText, "Empty object", "");
         }
         var entries = new ArrayList<String>();
         for (var field : output.properties()) {
@@ -233,14 +221,14 @@ public class ResultSummary extends VBox {
             }
             detailsText = String.join("\n", detailLines);
         }
-        return new ValueSummary(Tone.SUCCESS, badgeText, headlineText, detailsText, "");
+        return new ValueSummary(Tone.SUCCESS, badgeText, headlineText, detailsText);
     }
 
     private static ValueSummary summarizeArray(JsonNode array) {
         int count = array.size();
         String countText = count + " item(s)";
         if (count == 0) {
-            return new ValueSummary(Tone.SUCCESS, "Completed", countText, "", "");
+            return new ValueSummary(Tone.SUCCESS, "Completed", countText, "");
         }
         var previews = new ArrayList<String>();
         int limit = Math.min(ARRAY_PREVIEW_LIMIT, count);
@@ -252,7 +240,6 @@ public class ResultSummary extends VBox {
             Tone.SUCCESS,
             "Completed",
             countText + " — " + preview(previewLine, 160),
-            "",
             ""
         );
     }

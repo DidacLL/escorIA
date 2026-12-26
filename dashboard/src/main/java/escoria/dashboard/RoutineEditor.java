@@ -1263,15 +1263,19 @@ public class RoutineEditor extends BorderPane {
             }
             addToolkitConstructorSuggestions(result);
         } else if (context.endsWith(".")) {
-            String expr = extractTrailingExpression(context);
-            if (!expr.isEmpty()) {
-                addToolkitStaticMembers(result, expr);
-                addNestedTypes(result, expr);
-                addEnumSuggestions(result, expr);
-
-                String inferredType = inferExpressionType(expr, before, new HashSet<>());
-                if (inferredType != null && !inferredType.isBlank()) {
-                    addMembersForType(result, inferredType);
+            var receiverMatcher = Pattern.compile("(?s)(?:^|.*[^A-Za-z0-9_.$])([A-Za-z_][A-Za-z0-9_.]*)\\s*\\.$").matcher(context);
+            if (receiverMatcher.matches()) {
+                String receiver = receiverMatcher.group(1);
+                if ("input".equals(receiver)) {
+                    addMembersForType(result, getTypeText(inputType));
+                } else {
+                    addToolkitStaticMembers(result, receiver);
+                    addNestedTypes(result, receiver);
+                    addEnumSuggestions(result, receiver);
+                    String sharedType = sharedOperationType(receiver);
+                    if (sharedType != null) {
+                        addMembersForType(result, sharedType);
+                    }
                 }
             }
         } else {
@@ -1363,24 +1367,6 @@ public class RoutineEditor extends BorderPane {
     private void addMembersForType(List<RoutineCodeArea.Suggestion> result, String typeName) {
         if (typeName == null || typeName.isBlank()) return;
         String canonical = typeName.strip().replace('$', '.');
-        switch (canonical) {
-            case "escoria.core.Run", "Run" -> {
-                for (String value : List.of(
-                    "await()", "getId()", "getOutput()", "getIntermediateOutputs()",
-                    "getInput()", "getCallerId()", "getStartedAt()", "getFinishedAt()", "getException()"
-                )) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            case "java.util.Optional", "Optional" -> {
-                for (String value : List.of("isPresent()", "isEmpty()", "orElseThrow()", "orElse(", "get()", "ifPresent(", "map(")) {
-                    result.add(new RoutineCodeArea.Suggestion(value, null));
-                }
-                return;
-            }
-            default -> {}
-        }
         var toolkitType = toolkitIndex.findType(canonical);
         if (toolkitType.isPresent()) {
             var seen = new HashSet<String>();
@@ -1397,250 +1383,14 @@ public class RoutineEditor extends BorderPane {
         addFields(result, canonical);
     }
 
-    private static String extractTrailingExpression(String context) {
-        int i = context.length() - 1;
-        if (i < 0 || context.charAt(i) != '.') return "";
-        i--;
-        int start = i + 1;
-        while (i >= 0) {
-            while (i >= 0 && Character.isWhitespace(context.charAt(i))) i--;
-            if (i < 0) break;
-            char ch = context.charAt(i);
-            if (ch == ')') {
-                int open = findMatchingOpenParen(context, i);
-                if (open < 0) break;
-                i = open - 1;
-                while (i >= 0 && Character.isWhitespace(context.charAt(i))) i--;
-                while (i >= 0 && Character.isJavaIdentifierPart(context.charAt(i))) i--;
-                start = i + 1;
-            } else if (Character.isJavaIdentifierPart(ch)) {
-                while (i >= 0 && Character.isJavaIdentifierPart(context.charAt(i))) i--;
-                start = i + 1;
-            } else {
-                break;
-            }
-            int beforeSeg = i;
-            while (beforeSeg >= 0 && Character.isWhitespace(context.charAt(beforeSeg))) beforeSeg--;
-            if (beforeSeg >= 0 && context.charAt(beforeSeg) == '.') {
-                i = beforeSeg - 1;
-            } else {
-                break;
-            }
-        }
-        String expr = context.substring(start, context.length() - 1).strip();
-        if (start > 0 && Pattern.compile("(?s).*\\bnew\\s+$").matcher(context.substring(0, start)).matches()) {
-            expr = "new " + expr;
-        }
-        return expr;
-    }
-
-    private static int findMatchingOpenParen(String text, int closeIndex) {
-        int depth = 0;
-        boolean inString = false;
-        boolean inChar = false;
-        for (int i = closeIndex; i >= 0; i--) {
-            char c = text.charAt(i);
-            if (c == '"' && !inChar && !isEscapedBackwards(text, i)) {
-                inString = !inString;
-                continue;
-            }
-            if (c == '\'' && !inString && !isEscapedBackwards(text, i)) {
-                inChar = !inChar;
-                continue;
-            }
-            if (inString || inChar) continue;
-            if (c == ')') depth++;
-            else if (c == '(' && --depth == 0) return i;
-        }
-        return -1;
-    }
-
-    private static boolean isEscapedBackwards(String text, int index) {
-        int backslashes = 0;
-        for (int i = index - 1; i >= 0 && text.charAt(i) == '\\'; i--) {
-            backslashes++;
-        }
-        return (backslashes & 1) == 1;
-    }
-
-    private String inferExpressionType(String rawExpr, String scopeSource, Set<String> visitedVars) {
-        if (rawExpr == null) return null;
-        String expr = rawExpr.strip();
-        if (expr.isEmpty()) return null;
-
-        if (expr.startsWith("new ")) {
-            String rest = expr.substring(4).strip();
-            int paren = rest.indexOf('(');
-            String type = paren < 0 ? rest : rest.substring(0, paren).strip();
-            int generic = type.indexOf('<');
-            if (generic >= 0) type = type.substring(0, generic).strip();
-            return qualifyToolkitIfSimple(type);
-        }
-
-        if (expr.endsWith(")")) {
-            int openParen = findMatchingOpenParen(expr, expr.length() - 1);
-            if (openParen < 0) return null;
-            String head = expr.substring(0, openParen).strip();
-            String args = expr.substring(openParen + 1, expr.length() - 1).strip();
-
-            int dot = lastTopLevelDot(head);
-            if (dot < 0) return null;
-            String receiver = head.substring(0, dot).strip();
-            String method = head.substring(dot + 1).strip();
-
-            if ("core".equals(receiver) && "run".equals(method)) {
-                return "escoria.core.Run";
-            }
-            if ("await".equals(method)) {
-                OperationDTO op = resolveRunOperation(receiver, scopeSource, visitedVars);
-                if (op != null && op.outputType() != null) {
-                    return op.outputType().name();
-                }
-                return null;
-            }
-
-            String receiverType = inferExpressionType(receiver, scopeSource, visitedVars);
-            if (receiverType != null && args.isEmpty()) {
-                for (TypeDTO type : knownTypes()) {
-                    if (sameType(type.name(), receiverType) && type.fields() != null) {
-                        for (FieldDTO field : type.fields()) {
-                            if (field.name().equals(method) && field.type() != null) {
-                                return field.type().name();
-                            }
-                        }
-                    }
-                }
-            }
-            return null;
-        }
-
-        if (expr.matches("[A-Za-z_][A-Za-z0-9_]*")) {
-            return inferIdentifierType(expr, scopeSource, visitedVars);
-        }
-        return null;
-    }
-
-    private String inferIdentifierType(String identifier, String scopeSource, Set<String> visitedVars) {
-        if ("input".equals(identifier)) {
-            return getTypeText(inputType);
-        }
-        if (!visitedVars.add(identifier)) return null;
-
-        // Check most recent `var <identifier> = <rhs>;`
-        String varRegex = "\\bvar\\s+" + Pattern.quote(identifier) + "\\s*=\\s*";
-        var varMatcher = Pattern.compile(varRegex).matcher(scopeSource);
-        int lastEqEnd = -1;
-        while (varMatcher.find()) {
-            lastEqEnd = varMatcher.end();
-        }
-        if (lastEqEnd >= 0) {
-            int stmtEnd = findStatementEnd(scopeSource, lastEqEnd);
-            String rhs = scopeSource.substring(lastEqEnd, stmtEnd).strip();
-            String inferred = inferExpressionType(rhs, scopeSource.substring(0, lastEqEnd), visitedVars);
-            if (inferred != null) return inferred;
-        }
-
-        // Check most recent explicit `<Type> <identifier>` declaration
-        var declMatcher = Pattern.compile(
-            "(?<![\\w.$])([A-Za-z_][A-Za-z0-9_.]*)(?:\\s*<[^;{}]*>)?\\s+" + Pattern.quote(identifier) + "(?=\\s*[=;,):])"
-        ).matcher(scopeSource);
-        String declaredType = null;
-        while (declMatcher.find()) {
-            String candidate = declMatcher.group(1);
-            if (!Set.of("return", "throw", "new", "else", "case", "var", "yield").contains(candidate)
-                && !SourceVersion.isKeyword(candidate)) {
-                declaredType = candidate;
-            }
-        }
-        return declaredType == null ? null : qualifyToolkitIfSimple(declaredType);
-    }
-
-    private OperationDTO resolveRunOperation(String runExpr, String scopeSource, Set<String> visitedVars) {
-        String expr = runExpr.strip();
-        if (expr.matches("[A-Za-z_][A-Za-z0-9_]*") && visitedVars.add("run:" + expr)) {
-            var varMatcher = Pattern.compile("\\bvar\\s+" + Pattern.quote(expr) + "\\s*=\\s*").matcher(scopeSource);
-            int lastEqEnd = -1;
-            while (varMatcher.find()) lastEqEnd = varMatcher.end();
-            if (lastEqEnd >= 0) {
-                int stmtEnd = findStatementEnd(scopeSource, lastEqEnd);
-                expr = scopeSource.substring(lastEqEnd, stmtEnd).strip();
-            }
-        }
-        if (!expr.endsWith(")")) return null;
-        int openParen = findMatchingOpenParen(expr, expr.length() - 1);
-        if (openParen < 0) return null;
-        String head = expr.substring(0, openParen).strip();
-        int dot = lastTopLevelDot(head);
-        if (dot < 0) return null;
-        if (!"core".equals(head.substring(0, dot).strip()) || !"run".equals(head.substring(dot + 1).strip())) {
-            return null;
-        }
-        String args = expr.substring(openParen + 1, expr.length() - 1);
-        String firstArg = firstTopLevelArg(args).strip();
-        if (firstArg.endsWith(".class")) {
-            String opClass = firstArg.substring(0, firstArg.length() - ".class".length()).strip();
-            for (var op : operationPicker.getItems()) {
-                if (sameType(op.className(), opClass)) return op;
-            }
-        } else if (firstArg.matches("[A-Za-z_][A-Za-z0-9_]*")) {
-            for (String declaration : readLines(sharedOperations)) {
-                var parts = declaration.strip().split("\\s+");
-                if (parts.length == 2 && parts[1].equals(firstArg)) {
-                    for (var op : operationPicker.getItems()) {
-                        if (sameType(op.className(), parts[0])) return op;
-                    }
-                }
+    private String sharedOperationType(String identifier) {
+        for (String declaration : readLines(sharedOperations)) {
+            var parts = declaration.strip().split("\\s+");
+            if (parts.length == 2 && parts[1].equals(identifier)) {
+                return parts[0];
             }
         }
         return null;
-    }
-
-    private static int findStatementEnd(String text, int from) {
-        int paren = 0;
-        boolean inString = false;
-        boolean inChar = false;
-        for (int i = from; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (c == '"' && !inChar && !isEscapedBackwards(text, i)) inString = !inString;
-            else if (c == '\'' && !inString && !isEscapedBackwards(text, i)) inChar = !inChar;
-            else if (inString || inChar) continue;
-            else if (c == '(') paren++;
-            else if (c == ')') paren = Math.max(0, paren - 1);
-            else if (c == ';' && paren == 0) return i;
-        }
-        return text.length();
-    }
-
-    private static int lastTopLevelDot(String text) {
-        int paren = 0;
-        for (int i = text.length() - 1; i >= 0; i--) {
-            char c = text.charAt(i);
-            if (c == ')') paren++;
-            else if (c == '(') paren--;
-            else if (c == '.' && paren == 0) return i;
-        }
-        return -1;
-    }
-
-    private static String firstTopLevelArg(String args) {
-        int paren = 0;
-        boolean inString = false;
-        boolean inChar = false;
-        for (int i = 0; i < args.length(); i++) {
-            char c = args.charAt(i);
-            if (c == '"' && !inChar && !isEscapedBackwards(args, i)) inString = !inString;
-            else if (c == '\'' && !inString && !isEscapedBackwards(args, i)) inChar = !inChar;
-            else if (inString || inChar) continue;
-            else if (c == '(') paren++;
-            else if (c == ')') paren = Math.max(0, paren - 1);
-            else if (c == ',' && paren == 0) return args.substring(0, i);
-        }
-        return args;
-    }
-
-    private String qualifyToolkitIfSimple(String type) {
-        if (type == null || type.isBlank()) return type;
-        return toolkitIndex.qualify(type).orElse(type);
     }
 
     private List<TypeDTO> knownTypes() {

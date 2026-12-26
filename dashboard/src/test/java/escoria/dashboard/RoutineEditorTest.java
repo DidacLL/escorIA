@@ -364,28 +364,22 @@ class RoutineEditorTest {
             assertTrue(runArgs.containsKey("Outer.SummarizeOp.class"));
             assertTrue(runArgs.containsKey("SummarizeFamily.class"));
 
-            // 3. Inferred var res = core.run(Op.class, ...).await(); res.<field>()
-            body.replaceText("var res = core.run(Outer.SummarizeOp.class, null).await();\nres.");
+            // 3. input.<field>() from DTO inputType
+            editor.inputTypeCombo().getEditor().setText("escoria.models.Summarize$Request");
+            body.replaceText("input.");
             body.moveTo(body.getLength());
-            var resMembers = suggestionsByText(editor);
-            assertTrue(resMembers.containsKey("summary()"), () -> "Expected summary() on res.: " + resMembers.keySet());
-            assertTrue(resMembers.containsKey("score()"), () -> "Expected score() on res.: " + resMembers.keySet());
+            var inputMembers = suggestionsByText(editor);
+            assertTrue(inputMembers.containsKey("items()"), () -> "Expected items() on input.: " + inputMembers.keySet());
+            assertTrue(inputMembers.containsKey("query()"), () -> "Expected query() on input.: " + inputMembers.keySet());
 
-            // 4. var run = core.run(...); run.
-            body.replaceText("var run = core.run(Outer.SummarizeOp.class, null);\nrun.");
-            body.moveTo(body.getLength());
-            var runMembers = suggestionsByText(editor);
-            assertTrue(runMembers.containsKey("await()"));
-            assertTrue(runMembers.containsKey("getId()"));
-
-            // 5. Dynamic Toolkit constructor suggestions after `new `
+            // 4. Dynamic Toolkit constructor suggestions after `new `
             body.replaceText("new ");
             body.moveTo(body.getLength());
             var newSuggestions = suggestionsByText(editor);
             assertEquals("escoria.toolkit.SampleTool", newSuggestions.get("SampleTool()"));
             assertEquals("escoria.toolkit.SampleTool", newSuggestions.get("SampleTool.Config("));
 
-            // 6. Dynamic Toolkit static methods, nested types, and enum constants
+            // 5. Dynamic Toolkit static methods, nested types, and enum constants
             body.replaceText("SampleTool.");
             body.moveTo(body.getLength());
             var staticMembers = suggestionsByText(editor);
@@ -399,21 +393,10 @@ class RoutineEditorTest {
             assertEquals("escoria.toolkit.SampleTool", modeEnums.get("FAST"));
             assertEquals("escoria.toolkit.SampleTool", modeEnums.get("EXACT"));
 
-            // 7. DTO enum qualifiers
+            // 6. DTO enum qualifiers
             body.replaceText("Summarize.Mode.");
             body.moveTo(body.getLength());
             assertTrue(suggestionsByText(editor).keySet().containsAll(List.of("BRIEF", "DETAILED")));
-
-            // 8. var inference for dynamically discovered Toolkit types
-            body.replaceText("var tool = new SampleTool();\ntool.");
-            body.moveTo(body.getLength());
-            var toolMembers = suggestionsByText(editor);
-            assertTrue(toolMembers.containsKey("readValue("), () -> "Expected readValue( on tool.: " + toolMembers.keySet());
-            assertTrue(toolMembers.containsKey("close()"), () -> "Expected close() on tool.: " + toolMembers.keySet());
-
-            body.replaceText("SampleTool.Config cfg;\ncfg.");
-            body.moveTo(body.getLength());
-            assertTrue(suggestionsByText(editor).containsKey("limit()"));
 
             return null;
         });

@@ -427,12 +427,12 @@ public final class DesktopForms {
         }
     }
 
-    private sealed interface FormItem permits AbstractField, NoteItem, ComponentItem {
-        ItemSnapshot snapshot();
+    abstract static sealed class FormItem permits AbstractField, NoteItem, ComponentItem {
+        abstract ItemSnapshot snapshot();
     }
 
     @FunctionalInterface
-    private interface ItemSnapshot {
+    interface ItemSnapshot {
         BuiltField build(JPanel panel, GridBagConstraints gbc, int row);
     }
 
@@ -466,7 +466,7 @@ public final class DesktopForms {
     }
 
     abstract static sealed class AbstractField<V, S extends AbstractField<V, S>>
-        implements Field<V>, FormItem
+        extends FormItem implements Field<V>
         permits TextField, NumberField, OptionalNumberField, FlagField,
                 ChoiceField, MultiChoiceField, PathField, OptionalPathField, CustomField {
 
@@ -620,7 +620,7 @@ public final class DesktopForms {
         }
 
         @Override
-        public ItemSnapshot snapshot() {
+        ItemSnapshot snapshot() {
             final TextField key = this;
             final String lbl = this.label;
             final String init = this.initialValue;
@@ -748,7 +748,7 @@ public final class DesktopForms {
 
         @Override
         @SuppressWarnings("unchecked")
-        public ItemSnapshot snapshot() {
+        ItemSnapshot snapshot() {
             final NumberField<N> key = this;
             final String lbl = this.label;
             final String init = this.initialText;
@@ -848,7 +848,7 @@ public final class DesktopForms {
 
         @Override
         @SuppressWarnings("unchecked")
-        public ItemSnapshot snapshot() {
+        ItemSnapshot snapshot() {
             final OptionalNumberField<N> key = this;
             final String lbl = this.label;
             final boolean isDecimal = this.decimal;
@@ -926,7 +926,7 @@ public final class DesktopForms {
         }
 
         @Override
-        public ItemSnapshot snapshot() {
+        ItemSnapshot snapshot() {
             final FlagField key = this;
             final String lbl = this.label;
             final boolean init = this.initialValue;
@@ -987,7 +987,7 @@ public final class DesktopForms {
 
         @Override
         @SuppressWarnings("unchecked")
-        public ItemSnapshot snapshot() {
+        ItemSnapshot snapshot() {
             final ChoiceField<T> key = this;
             final String lbl = this.label;
             final List<T> opts = this.options;
@@ -1084,7 +1084,7 @@ public final class DesktopForms {
         }
 
         @Override
-        public ItemSnapshot snapshot() {
+        ItemSnapshot snapshot() {
             final MultiChoiceField<T> key = this;
             final String lbl = this.label;
             final List<T> opts = this.options;
@@ -1185,7 +1185,7 @@ public final class DesktopForms {
         }
 
         @Override
-        public ItemSnapshot snapshot() {
+        ItemSnapshot snapshot() {
             final PathField key = this;
             final String lbl = this.label;
             final String init = this.initialText;
@@ -1254,7 +1254,7 @@ public final class DesktopForms {
         }
 
         @Override
-        public ItemSnapshot snapshot() {
+        ItemSnapshot snapshot() {
             final OptionalPathField key = this;
             final String lbl = this.label;
             final PathMode m = this.mode;
@@ -1376,7 +1376,7 @@ public final class DesktopForms {
         }
 
         @Override
-        public ItemSnapshot snapshot() {
+        ItemSnapshot snapshot() {
             final CustomField<V> key = this;
             final String lbl = this.label;
             final Supplier<? extends JComponent> compFactory = this.factory;
@@ -1409,9 +1409,15 @@ public final class DesktopForms {
         }
     }
 
-    private record NoteItem(String text) implements FormItem {
+    private static final class NoteItem extends FormItem {
+        private final String text;
+
+        private NoteItem(String text) {
+            this.text = text;
+        }
+
         @Override
-        public ItemSnapshot snapshot() {
+        ItemSnapshot snapshot() {
             final String noteText = this.text;
             return (panel, gbc, row) -> {
                 var area = new JTextArea(noteText);
@@ -1440,9 +1446,17 @@ public final class DesktopForms {
         }
     }
 
-    private record ComponentItem(String label, Supplier<? extends JComponent> factory) implements FormItem {
+    private static final class ComponentItem extends FormItem {
+        private final String label;
+        private final Supplier<? extends JComponent> factory;
+
+        private ComponentItem(String label, Supplier<? extends JComponent> factory) {
+            this.label = label;
+            this.factory = factory;
+        }
+
         @Override
-        public ItemSnapshot snapshot() {
+        ItemSnapshot snapshot() {
             final String lbl = this.label;
             final Supplier<? extends JComponent> compFactory = this.factory;
             return (panel, gbc, row) -> {

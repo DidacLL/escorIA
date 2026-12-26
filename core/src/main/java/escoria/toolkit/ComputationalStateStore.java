@@ -8,19 +8,15 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Function;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -34,15 +30,8 @@ public final class ComputationalStateStore {
 
     private static final int IO_BUFFER_BYTES = 65_536;
 
-    private static final Pattern PORTABLE_SEGMENT =
-            Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,119}");
-
-    private static final Pattern WINDOWS_RESERVED_DEVICE_NAME =
-            Pattern.compile("^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$", Pattern.CASE_INSENSITIVE);
-
     private record CacheEntry(Artifact<?> artifact, long diskMtime, long diskSize) {}
 
-    private static final ConcurrentHashMap<Path, ReentrantReadWriteLock> LOCKS = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Path, CacheEntry> CACHE = new ConcurrentHashMap<>();
 
     private final Path root;
@@ -122,10 +111,10 @@ public final class ComputationalStateStore {
             }
 
             // Atomically replace the target file and refresh the cache under the per-path write lock.
-            var writeLock = lockFor(target).writeLock();
+            var writeLock = ToolkitFiles.lockFor(target).writeLock();
             writeLock.lock();
             try {
-                moveReplacing(temporary, target);
+                ToolkitFiles.moveReplacing(temporary, target);
                 BasicFileAttributes attrs = Files.readAttributes(target, BasicFileAttributes.class);
                 CACHE.put(target, new CacheEntry(
                     artifact, attrs.lastModifiedTime().toMillis(), attrs.size()
@@ -137,7 +126,7 @@ public final class ComputationalStateStore {
             primary = failure;
             throw failure;
         } finally {
-            cleanupTemporary(temporary, primary);
+            ToolkitFiles.cleanupTemporary(temporary, primary);
         }
     }
 
@@ -147,7 +136,7 @@ public final class ComputationalStateStore {
             return false;
         }
         Path target = normalizedPath(kind, name);
-        var readLock = lockFor(target).readLock();
+        var readLock = ToolkitFiles.lockFor(target).readLock();
         readLock.lock();
         try {
             if (Files.isRegularFile(target)) {
@@ -181,7 +170,7 @@ public final class ComputationalStateStore {
 
         // Hold the per-path read lock across stat, cache check, and fallback deserialization so
         // a cold read can never overwrite a fresher concurrent save.
-        var readLock = lockFor(target).readLock();
+        var readLock = ToolkitFiles.lockFor(target).readLock();
         readLock.lock();
         try {
             return readArtifactUnderLock(target, kind, name, payloadType)
@@ -231,7 +220,7 @@ public final class ComputationalStateStore {
         Objects.requireNonNull(payloadType);
         Path target = normalizedPath(kind, name);
 
-        var readLock = lockFor(target).readLock();
+        var readLock = ToolkitFiles.lockFor(target).readLock();
         readLock.lock();
         try {
             return readArtifactUnderLock(target, kind, name, payloadType);
@@ -268,7 +257,7 @@ public final class ComputationalStateStore {
         Objects.requireNonNull(payloadType);
         Objects.requireNonNull(updater);
 
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             Optional<Artifact<T>> existing = readArtifactUnderLock(target, kind, name, payloadType);
@@ -293,7 +282,7 @@ public final class ComputationalStateStore {
                             new BufferedOutputStream(Files.newOutputStream(temporary), IO_BUFFER_BYTES))) {
                         out.writeObject(artifact);
                     }
-                    moveReplacing(temporary, target);
+                    ToolkitFiles.moveReplacing(temporary, target);
                     BasicFileAttributes attrs = Files.readAttributes(target, BasicFileAttributes.class);
                     CACHE.put(target, new CacheEntry(
                             artifact, attrs.lastModifiedTime().toMillis(), attrs.size()
@@ -304,7 +293,7 @@ public final class ComputationalStateStore {
                     primary = failure;
                     throw failure;
                 } finally {
-                    cleanupTemporary(temporary, primary);
+                    ToolkitFiles.cleanupTemporary(temporary, primary);
                 }
             } finally {
                 if (!persisted) {
@@ -326,7 +315,7 @@ public final class ComputationalStateStore {
      */
     public boolean delete(String kind, String name) throws IOException {
         Path target = normalizedPath(kind, name);
-        var writeLock = lockFor(target).writeLock();
+        var writeLock = ToolkitFiles.lockFor(target).writeLock();
         writeLock.lock();
         try {
             boolean deleted = Files.deleteIfExists(target);
@@ -346,7 +335,9 @@ public final class ComputationalStateStore {
      * @throws IOException if listing the directory fails
      */
     public List<String> list(String kind) throws IOException {
-        Path dir = root.resolve(segment(kind)).toAbsolutePath().normalize();
+        Path dir = root.resolve(ToolkitFiles.requireSegment(kind, "computational state name"))
+                .toAbsolutePath()
+                .normalize();
         if (!Files.isDirectory(dir)) {
             return List.of();
         }
@@ -356,7 +347,7 @@ public final class ComputationalStateStore {
                     .map(path -> path.getFileName().toString())
                     .filter(fileName -> fileName.endsWith(".bin"))
                     .map(fileName -> fileName.substring(0, fileName.length() - 4))
-                    .filter(ComputationalStateStore::isValidSegment)
+                    .filter(ToolkitFiles::isValidSegment)
                     .sorted()
                     .toList();
         }
@@ -400,10 +391,6 @@ public final class ComputationalStateStore {
         return Optional.of(typed);
     }
 
-    private static ReentrantReadWriteLock lockFor(Path target) {
-        return LOCKS.computeIfAbsent(target, ignored -> new ReentrantReadWriteLock());
-    }
-
     @SuppressWarnings("unchecked")
     private static <T> Artifact<T> castArtifact(
         Artifact<?> raw,
@@ -417,41 +404,10 @@ public final class ComputationalStateStore {
         return (Artifact<T>) raw;
     }
 
-    private static void cleanupTemporary(Path temporary, Throwable primary) throws IOException {
-        try {
-            Files.deleteIfExists(temporary);
-        } catch (IOException cleanupFailure) {
-            if (primary != null) {
-                primary.addSuppressed(cleanupFailure);
-            } else {
-                throw cleanupFailure;
-            }
-        }
-    }
-
-    private static void moveReplacing(Path temporary, Path target) throws IOException {
-        try {
-            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (AtomicMoveNotSupportedException unsupported) {
-            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
-        }
-    }
-
     private Path normalizedPath(String kind, String name) {
-        return root.resolve(segment(kind)).resolve(segment(name) + ".bin").toAbsolutePath().normalize();
-    }
-
-    // Portable single path component; rejects traversal and path separators across platforms.
-    private static String segment(String value) {
-        if (!isValidSegment(value)) {
-            throw new IllegalArgumentException("Invalid computational state name: " + value);
-        }
-        return value;
-    }
-
-    private static boolean isValidSegment(String value) {
-        return value != null
-                && PORTABLE_SEGMENT.matcher(value).matches()
-                && !WINDOWS_RESERVED_DEVICE_NAME.matcher(value).matches();
+        return root.resolve(ToolkitFiles.requireSegment(kind, "computational state name"))
+                .resolve(ToolkitFiles.requireSegment(name, "computational state name") + ".bin")
+                .toAbsolutePath()
+                .normalize();
     }
 }

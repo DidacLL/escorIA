@@ -1,6 +1,5 @@
 package escoria.companion;
 
-import escoria.companion.CompanionExpression.ExpressionFrame;
 import escoria.companion.CompanionMorphology.PupilShape;
 import escoria.companion.UnfoldGeometry.UnfoldFrame;
 import java.util.Objects;
@@ -16,6 +15,8 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Arc;
 import javafx.scene.shape.ArcType;
 import javafx.scene.shape.Circle;
+import javafx.scene.shape.ClosePath;
+import javafx.scene.shape.CubicCurveTo;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
@@ -36,24 +37,21 @@ public final class CompanionCreatureView extends Pane {
     private static final double AXIS_STROKE_WIDTH = 2.5;
     private static final double BORDER_STROKE_WIDTH = 1.5;
 
+    private static final double CIRCLE_BEZIER_K = (4.0 / 3.0) * (Math.sqrt(2.0) - 1.0);
+
     private CompanionMorphology morphology;
     private SurfaceMode surfaceMode;
     private UnfoldQuadrant quadrant;
-    private ExpressionFrame expressionFrame;
     private double progress;
     private double anchorScreenX;
     private double anchorScreenY;
     private double stagePadding = UnfoldGeometry.DEFAULT_PADDING;
     private UnfoldFrame currentFrame;
+    private int geometryUpdateCount;
     private Node contentNode;
     private CompanionAnimator boundAnimator;
     private final ChangeListener<Number> progressListener =
         (obs, oldVal, newVal) -> setProgress(newVal.doubleValue());
-    private final ChangeListener<ExpressionFrame> expressionListener = (obs, oldVal, newVal) -> {
-        if (newVal != null) {
-            setExpressionFrame(newVal);
-        }
-    };
 
     // Surface layer (FILLED polygon + far borders, or STRIP band)
     private final Group surfaceGroup = new Group();
@@ -103,11 +101,6 @@ public final class CompanionCreatureView extends Pane {
         this.morphology = Objects.requireNonNull(morphology, "morphology");
         this.surfaceMode = Objects.requireNonNull(surfaceMode, "surfaceMode");
         this.quadrant = Objects.requireNonNull(quadrant, "quadrant");
-        this.expressionFrame = CompanionExpression.interpolate(
-            CompanionExpression.NEUTRAL,
-            CompanionExpression.NEUTRAL,
-            1.0
-        );
         this.progress = 0.0;
 
         configureContainer();
@@ -206,7 +199,11 @@ public final class CompanionCreatureView extends Pane {
     }
 
     public void setMorphology(CompanionMorphology morphology) {
-        this.morphology = Objects.requireNonNull(morphology, "morphology");
+        Objects.requireNonNull(morphology, "morphology");
+        if (currentFrame != null && this.morphology.equals(morphology)) {
+            return;
+        }
+        this.morphology = morphology;
         updateGeometry();
     }
 
@@ -215,7 +212,11 @@ public final class CompanionCreatureView extends Pane {
     }
 
     public void setSurfaceMode(SurfaceMode surfaceMode) {
-        this.surfaceMode = Objects.requireNonNull(surfaceMode, "surfaceMode");
+        Objects.requireNonNull(surfaceMode, "surfaceMode");
+        if (currentFrame != null && this.surfaceMode == surfaceMode) {
+            return;
+        }
+        this.surfaceMode = surfaceMode;
         updateGeometry();
     }
 
@@ -224,7 +225,11 @@ public final class CompanionCreatureView extends Pane {
     }
 
     public void setQuadrant(UnfoldQuadrant quadrant) {
-        this.quadrant = Objects.requireNonNull(quadrant, "quadrant");
+        Objects.requireNonNull(quadrant, "quadrant");
+        if (currentFrame != null && this.quadrant == quadrant) {
+            return;
+        }
+        this.quadrant = quadrant;
         updateGeometry();
     }
 
@@ -233,22 +238,12 @@ public final class CompanionCreatureView extends Pane {
     }
 
     public void setProgress(double progress) {
-        this.progress = UnfoldGeometry.clamp01(progress);
+        double clamped = UnfoldGeometry.clamp01(progress);
+        if (currentFrame != null && Math.abs(this.progress - clamped) <= 1e-9) {
+            return;
+        }
+        this.progress = clamped;
         updateGeometry();
-    }
-
-    public ExpressionFrame getExpressionFrame() {
-        return expressionFrame;
-    }
-
-    public void setExpressionFrame(ExpressionFrame expressionFrame) {
-        this.expressionFrame = Objects.requireNonNull(expressionFrame, "expressionFrame");
-        updateGeometry();
-    }
-
-    public void setExpression(CompanionExpression expression) {
-        Objects.requireNonNull(expression, "expression");
-        setExpressionFrame(CompanionExpression.interpolate(expression, expression, 1.0));
     }
 
     public double getStagePadding() {
@@ -259,11 +254,19 @@ public final class CompanionCreatureView extends Pane {
         if (!Double.isFinite(stagePadding) || stagePadding < 0.0) {
             throw new IllegalArgumentException("stagePadding must be finite and >= 0, got " + stagePadding);
         }
+        if (currentFrame != null && Math.abs(this.stagePadding - stagePadding) <= 1e-6) {
+            return;
+        }
         this.stagePadding = stagePadding;
         updateGeometry();
     }
 
     public void setAnchorScreen(double anchorScreenX, double anchorScreenY) {
+        if (currentFrame != null
+            && Math.abs(this.anchorScreenX - anchorScreenX) <= 1e-6
+            && Math.abs(this.anchorScreenY - anchorScreenY) <= 1e-6) {
+            return;
+        }
         this.anchorScreenX = anchorScreenX;
         this.anchorScreenY = anchorScreenY;
         updateGeometry();
@@ -294,19 +297,19 @@ public final class CompanionCreatureView extends Pane {
         }
     }
 
-    /** Binds this view to {@link CompanionAnimator} progress and expression updates. */
+    /** Binds this view to {@link CompanionAnimator} progress updates. */
     public void bind(CompanionAnimator animator) {
         Objects.requireNonNull(animator, "animator");
         if (boundAnimator != null) {
             boundAnimator.progressProperty().removeListener(progressListener);
-            boundAnimator.expressionFrameProperty().removeListener(expressionListener);
         }
         boundAnimator = animator;
         animator.progressProperty().addListener(progressListener);
-        animator.expressionFrameProperty().addListener(expressionListener);
-        this.progress = UnfoldGeometry.clamp01(animator.getProgress());
-        this.expressionFrame = animator.getExpressionFrame();
-        updateGeometry();
+        setProgress(animator.getProgress());
+    }
+
+    int geometryUpdateCount() {
+        return geometryUpdateCount;
     }
 
     // Inspection & interaction getters
@@ -351,6 +354,7 @@ public final class CompanionCreatureView extends Pane {
     }
 
     private void updateGeometry() {
+        geometryUpdateCount++;
         UnfoldFrame frame = UnfoldGeometry.compute(
             progress,
             morphology,
@@ -423,16 +427,14 @@ public final class CompanionCreatureView extends Pane {
         double eyeCenterX = cx + morphology.scleraRestOffsetX() + frame.eyeShiftX();
         double eyeCenterY = cy + morphology.scleraRestOffsetY() + frame.eyeShiftY();
 
-        expressionFrame.aperture().applyToPath(scleraPath, eyeCenterX, eyeCenterY, scleraRadius);
+        applyCircularAperture(scleraPath, eyeCenterX, eyeCenterY, scleraRadius);
         scleraPath.setFill(palette.scleraColor());
 
-        expressionFrame.aperture().applyToPath(pupilClipPath, eyeCenterX, eyeCenterY, scleraRadius);
+        applyCircularAperture(pupilClipPath, eyeCenterX, eyeCenterY, scleraRadius);
 
-        double pupilCenterX = cx + morphology.irisRestOffsetX() + frame.irisShiftX()
-            + expressionFrame.pupilOffsetXRatio() * scleraRadius;
-        double pupilCenterY = cy + morphology.irisRestOffsetY() + frame.irisShiftY()
-            + expressionFrame.pupilOffsetYRatio() * scleraRadius;
-        double scaledIrisRadius = Math.max(1.0, morphology.irisRadius() * expressionFrame.pupilScale());
+        double pupilCenterX = cx + morphology.irisRestOffsetX() + frame.irisShiftX();
+        double pupilCenterY = cy + morphology.irisRestOffsetY() + frame.irisShiftY();
+        double irisRadius = Math.max(1.0, morphology.irisRadius());
 
         pupilCircle.setVisible(false);
         pupilCircle.setClip(null);
@@ -448,15 +450,15 @@ public final class CompanionCreatureView extends Pane {
             case CIRCLE -> {
                 pupilCircle.setCenterX(pupilCenterX);
                 pupilCircle.setCenterY(pupilCenterY);
-                pupilCircle.setRadius(scaledIrisRadius);
+                pupilCircle.setRadius(irisRadius);
                 pupilCircle.setFill(palette.irisColor());
                 pupilCircle.setClip(pupilClipPath);
                 pupilCircle.setVisible(true);
                 activePupilNode = pupilCircle;
             }
             case DIAMOND -> {
-                double rx = scaledIrisRadius * 1.05;
-                double ry = scaledIrisRadius * 1.2;
+                double rx = irisRadius * 1.05;
+                double ry = irisRadius * 1.2;
                 pupilDiamond.getPoints().setAll(
                     pupilCenterX, pupilCenterY - ry,
                     pupilCenterX + rx, pupilCenterY,
@@ -469,8 +471,8 @@ public final class CompanionCreatureView extends Pane {
                 activePupilNode = pupilDiamond;
             }
             case RING -> {
-                double strokeW = Math.max(2.0, scaledIrisRadius * 0.42);
-                double ringR = Math.max(1.5, scaledIrisRadius - strokeW * 0.5);
+                double strokeW = Math.max(2.0, irisRadius * 0.42);
+                double ringR = Math.max(1.5, irisRadius - strokeW * 0.5);
                 pupilRing.setCenterX(pupilCenterX);
                 pupilRing.setCenterY(pupilCenterY);
                 pupilRing.setRadius(ringR);
@@ -482,8 +484,8 @@ public final class CompanionCreatureView extends Pane {
                 activePupilNode = pupilRing;
             }
             case SLIT -> {
-                double w = Math.max(2.0, scaledIrisRadius * 0.72);
-                double h = Math.max(4.0, scaledIrisRadius * 2.1);
+                double w = Math.max(2.0, irisRadius * 0.72);
+                double h = Math.max(4.0, irisRadius * 2.1);
                 pupilSlit.setX(pupilCenterX - w * 0.5);
                 pupilSlit.setY(pupilCenterY - h * 0.5);
                 pupilSlit.setWidth(w);
@@ -496,6 +498,18 @@ public final class CompanionCreatureView extends Pane {
                 activePupilNode = pupilSlit;
             }
         }
+    }
+
+    private static void applyCircularAperture(Path path, double cx, double cy, double r) {
+        double k = CIRCLE_BEZIER_K * r;
+        path.getElements().setAll(
+            new MoveTo(cx - r, cy),
+            new CubicCurveTo(cx - r, cy - k, cx - k, cy - r, cx, cy - r),
+            new CubicCurveTo(cx + k, cy - r, cx + r, cy - k, cx + r, cy),
+            new CubicCurveTo(cx + r, cy + k, cx + k, cy + r, cx, cy + r),
+            new CubicCurveTo(cx - k, cy + r, cx - r, cy + k, cx - r, cy),
+            new ClosePath()
+        );
     }
 
     private void updateSurfaceAndAxes(UnfoldFrame frame) {

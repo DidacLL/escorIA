@@ -113,7 +113,7 @@ public final class OnnxSupport {
         }
     }
 
-    static boolean isAdaptiveCandidate(Core core, ModelConfig config, String prefix, int minimumCpuProcessors) {
+    public static boolean isAdaptiveCandidate(Core core, ModelConfig config, String prefix, int minimumCpuProcessors) {
         Objects.requireNonNull(core, "core");
         Objects.requireNonNull(config, "config");
         Objects.requireNonNull(prefix, "prefix");

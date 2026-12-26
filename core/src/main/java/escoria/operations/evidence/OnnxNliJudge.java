@@ -66,7 +66,12 @@ public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEval
 
     public static boolean isAdaptiveCandidate(Core core) {
         Objects.requireNonNull(core, "core");
-        return isConfigured() && OnnxSupport.isAdaptiveCandidate(core, SETTINGS, 1);
+        try {
+            ModelConfig config = ModelConfig.load();
+            return isConfigured(config) && OnnxSupport.isAdaptiveCandidate(core, config, SETTINGS, 1);
+        } catch (UncheckedIOException | InvalidPathException unavailable) {
+            return false;
+        }
     }
 
     private void openModel() throws IOException, OrtException {

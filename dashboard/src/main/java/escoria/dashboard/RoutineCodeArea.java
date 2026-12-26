@@ -3,6 +3,7 @@ package escoria.dashboard;
 import com.github.javaparser.JavaParser;
 import com.github.javaparser.ParserConfiguration;
 import com.github.javaparser.ast.Node;
+import com.github.javaparser.ast.expr.FieldAccessExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.NameExpr;
 import com.github.javaparser.ast.stmt.ExpressionStmt;
@@ -48,6 +49,20 @@ final class RoutineCodeArea extends CodeArea {
     static final KeyCombination DEFAULT_SUGGESTIONS_SHORTCUT =
         new KeyCodeCombination(KeyCode.SPACE, KeyCombination.CONTROL_DOWN);
     private record Problem(int start, int end, String message) {}
+    private static final int STYLE_COMMENT = 1 << 0;
+    private static final int STYLE_STRING = 1 << 1;
+    private static final int STYLE_ANNOTATION = 1 << 2;
+    private static final int STYLE_NUMBER = 1 << 3;
+    private static final int STYLE_KEYWORD = 1 << 4;
+    private static final int STYLE_SYNTAX_ERROR = 1 << 5;
+    private static final int STYLE_MATCHING_BRACKET = 1 << 6;
+    private static final int STYLE_UNMATCHED_BRACKET = 1 << 7;
+    private static final String[] STYLE_NAMES = {
+        "comment", "string", "annotation", "number",
+        "keyword", "syntax-error", "matching-bracket", "unmatched-bracket"
+    };
+    @SuppressWarnings("unchecked")
+    private static final List<String>[] STYLE_CACHE = new List[1 << STYLE_NAMES.length];
     private static final Pattern TOKENS = Pattern.compile(
         "(?<COMMENT>//[^\\n]*|/\\*[\\s\\S]*?(?:\\*/|$))|" +
         "(?<STRING>\"\"\"[\\s\\S]*?(?:\"\"\"|$)|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*')|" +
@@ -459,35 +474,38 @@ final class RoutineCodeArea extends CodeArea {
                 }
                 result.getResult().ifPresent(block -> {
                     for (var call : block.findAll(MethodCallExpr.class)) {
-                        if (!call.getNameAsString().equals("checkpoint") || call.getScope().isPresent()) continue;
-                        if (!checkCheckpoints) {
-                            found.add(nodeProblem(text, call, "Enable 'Resumable' under Advanced to use checkpoint(...)"));
-                            continue;
-                        }
-                        var statement = call.getParentNode().orElse(null);
-                        if (!(statement instanceof ExpressionStmt) || statement.getParentNode().orElse(null) != block) {
-                            found.add(nodeProblem(text, call, "checkpoint must be a top-level body statement"));
-                        }
-                        var seenVars = new HashSet<String>();
-                        for (var arg : call.getArguments()) {
-                            if (!(arg instanceof NameExpr nameExpr)) {
-                                found.add(nodeProblem(text, arg, "Checkpoint requires a variable: " + arg));
-                            } else if (!seenVars.add(nameExpr.getNameAsString())) {
-                                found.add(nodeProblem(text, arg, "Duplicate checkpoint variable: " + nameExpr.getNameAsString()));
+                        if (call.getNameAsString().equals("checkpoint") && call.getScope().isEmpty()) {
+                            if (!checkCheckpoints) {
+                                found.add(nodeProblem(text, call, "Enable 'Resumable' under Advanced to use checkpoint(...)"));
+                                continue;
+                            }
+                            var statement = call.getParentNode().orElse(null);
+                            if (!(statement instanceof ExpressionStmt) || statement.getParentNode().orElse(null) != block) {
+                                found.add(nodeProblem(text, call, "checkpoint must be a top-level body statement"));
+                            }
+                            var seenVars = new HashSet<String>();
+                            for (var arg : call.getArguments()) {
+                                if (!(arg instanceof NameExpr nameExpr)) {
+                                    found.add(nodeProblem(text, arg, "Checkpoint requires a variable: " + arg));
+                                } else if (!seenVars.add(nameExpr.getNameAsString())) {
+                                    found.add(nodeProblem(text, arg, "Duplicate checkpoint variable: " + nameExpr.getNameAsString()));
+                                }
+                            }
+                        } else if (!classes.isEmpty()
+                            && call.getNameAsString().equals("run")
+                            && call.getScope().filter(s -> s instanceof NameExpr ne && ne.getNameAsString().equals("core")).isPresent()
+                            && !call.getArguments().isEmpty()) {
+                            var firstArg = call.getArgument(0);
+                            if (firstArg instanceof NameExpr || firstArg instanceof FieldAccessExpr) {
+                                String argName = firstArg.toString();
+                                if (classes.contains(argName)) {
+                                    found.add(nodeProblem(text, firstArg,
+                                        "core.run expects " + argName + ".class (or an instance), not the bare class name"));
+                                }
                             }
                         }
                     }
                 });
-                if (!classes.isEmpty()) {
-                    var runCall = Pattern.compile("\\bcore\\s*\\.\\s*run\\s*\\(\\s*([A-Za-z_][A-Za-z0-9_.]*)\\s*(?=[,)])").matcher(text);
-                    while (runCall.find()) {
-                        String arg = runCall.group(1);
-                        if (!arg.endsWith(".class") && classes.contains(arg)) {
-                            found.add(new Problem(runCall.start(1), runCall.end(1),
-                                "core.run expects " + arg + ".class (or an instance), not the bare class name"));
-                        }
-                    }
-                }
                 Platform.runLater(() -> {
                     if (revision != current) return;
                     lintPending = false;
@@ -580,46 +598,69 @@ final class RoutineCodeArea extends CodeArea {
         }
         return pos + Math.max(0, column - (line == 1 ? 2 : 1));
     }
+    private static List<String> stylesForMask(int mask) {
+        List<String> cached = STYLE_CACHE[mask];
+        if (cached != null) return cached;
+        if (mask == 0) {
+            STYLE_CACHE[0] = List.of();
+            return List.of();
+        }
+        var list = new ArrayList<String>(Integer.bitCount(mask));
+        for (int bit = 0; bit < STYLE_NAMES.length; bit++) {
+            if ((mask & (1 << bit)) != 0) {
+                list.add(STYLE_NAMES[bit]);
+            }
+        }
+        List<String> immutable = List.copyOf(list);
+        STYLE_CACHE[mask] = immutable;
+        return immutable;
+    }
+
     private void applyStyles() {
         String text = getText();
-        if (text.isEmpty()) return;
-        var styles = new ArrayList<Set<String>>(text.length());
-        for (int i = 0; i < text.length(); i++) styles.add(new HashSet<>());
+        int len = text.length();
+        if (len == 0) return;
+        int[] masks = new int[len];
         var matcher = TOKENS.matcher(text);
         while (matcher.find()) {
-            String style = matcher.group("COMMENT") != null ? "comment"
-                : matcher.group("STRING") != null ? "string"
-                : matcher.group("ANNOTATION") != null ? "annotation"
-                : matcher.group("NUMBER") != null ? "number"
-                : "keyword";
-            for (int i = matcher.start(); i < matcher.end(); i++) styles.get(i).add(style);
+            int bit = matcher.group("COMMENT") != null ? STYLE_COMMENT
+                : matcher.group("STRING") != null ? STYLE_STRING
+                : matcher.group("ANNOTATION") != null ? STYLE_ANNOTATION
+                : matcher.group("NUMBER") != null ? STYLE_NUMBER
+                : STYLE_KEYWORD;
+            int end = matcher.end();
+            for (int i = matcher.start(); i < end; i++) masks[i] |= bit;
         }
-        for (Problem p : problems) for (int i = p.start(); i < p.end() && i < text.length(); i++) styles.get(i).add("syntax-error");
+        for (Problem p : problems) {
+            int end = Math.min(p.end(), len);
+            for (int i = p.start(); i < end; i++) masks[i] |= STYLE_SYNTAX_ERROR;
+        }
         int caret = getCaretPosition();
         int index = caret > 0 && "()[]{}".indexOf(text.charAt(caret - 1)) >= 0 ? caret - 1 : caret;
-        if (index < text.length() && "()[]{}".indexOf(text.charAt(index)) >= 0
-            && !styles.get(index).contains("comment") && !styles.get(index).contains("string")) {
-            int match = matchingBracket(text, index, styles);
+        if (index < len && "()[]{}".indexOf(text.charAt(index)) >= 0
+            && (masks[index] & (STYLE_COMMENT | STYLE_STRING)) == 0) {
+            int match = matchingBracket(text, index, masks);
             if (match >= 0) {
-                styles.get(index).add("matching-bracket");
-                styles.get(match).add("matching-bracket");
+                masks[index] |= STYLE_MATCHING_BRACKET;
+                masks[match] |= STYLE_MATCHING_BRACKET;
             } else {
-                styles.get(index).add("unmatched-bracket");
+                masks[index] |= STYLE_UNMATCHED_BRACKET;
             }
         }
         var spans = new StyleSpansBuilder<Collection<String>>();
         int runStart = 0;
-        for (int i = 1; i < styles.size(); i++) {
-            if (!styles.get(i).equals(styles.get(runStart))) {
-                spans.add(styles.get(runStart), i - runStart);
+        for (int i = 1; i < len; i++) {
+            if (masks[i] != masks[runStart]) {
+                spans.add(stylesForMask(masks[runStart]), i - runStart);
                 runStart = i;
             }
         }
-        spans.add(styles.get(runStart), styles.size() - runStart);
+        spans.add(stylesForMask(masks[runStart]), len - runStart);
         setStyleSpans(0, spans.create());
     }
-    private static int matchingBracket(String text, int index, List<Set<String>> styles) {
-        if (styles.get(index).contains("comment") || styles.get(index).contains("string")) return -1;
+
+    private static int matchingBracket(String text, int index, int[] masks) {
+        if ((masks[index] & (STYLE_COMMENT | STYLE_STRING)) != 0) return -1;
         String opens = "([{", closes = ")]}";
         char c = text.charAt(index);
         int type = opens.indexOf(c), direction = 1;
@@ -627,7 +668,7 @@ final class RoutineCodeArea extends CodeArea {
         if (type < 0) return -1;
         int depth = 0;
         for (int i = index; i >= 0 && i < text.length(); i += direction) {
-            if (styles.get(i).contains("comment") || styles.get(i).contains("string")) continue;
+            if ((masks[i] & (STYLE_COMMENT | STYLE_STRING)) != 0) continue;
             char ch = text.charAt(i);
             if (ch == c) depth++;
             else if (ch == (direction == 1 ? closes.charAt(type) : opens.charAt(type)) && --depth == 0) return i;

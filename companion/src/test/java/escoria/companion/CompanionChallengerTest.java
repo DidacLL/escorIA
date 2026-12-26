@@ -1,7 +1,6 @@
 package escoria.companion;
 
 import escoria.companion.CompanionMorphology.PupilShape;
-import escoria.companion.CompanionExpression.ExpressionFrame;
 import escoria.companion.UnfoldGeometry.StageBounds;
 import escoria.companion.UnfoldGeometry.UnfoldFrame;
 import escoria.protocol.LocalProtocol;
@@ -280,12 +279,16 @@ class CompanionChallengerTest {
 
                 // Double-click creature while retracted -> opens FILLED while keeping FRAMING preference
                 Node hit = companion.view().getCreatureHitNode();
+                fireMouse(hit, MouseEvent.MOUSE_PRESSED, companion.anchorScreenX(), companion.anchorScreenY(), 1);
+                fireMouse(hit, MouseEvent.MOUSE_RELEASED, companion.anchorScreenX(), companion.anchorScreenY(), 1);
                 fireMouse(hit, MouseEvent.MOUSE_CLICKED, companion.anchorScreenX(), companion.anchorScreenY(), 2);
                 assertTrue(companion.animator().isTargetUnfolded());
                 assertEquals(SurfaceMode.FILLED, companion.view().getSurfaceMode());
                 assertEquals(SurfaceMode.FRAMING, companion.settings().surfaceMode());
 
                 // Double-click again -> retracts back
+                fireMouse(hit, MouseEvent.MOUSE_PRESSED, companion.anchorScreenX(), companion.anchorScreenY(), 1);
+                fireMouse(hit, MouseEvent.MOUSE_RELEASED, companion.anchorScreenX(), companion.anchorScreenY(), 1);
                 fireMouse(hit, MouseEvent.MOUSE_CLICKED, companion.anchorScreenX(), companion.anchorScreenY(), 2);
                 assertFalse(companion.animator().isTargetUnfolded());
                 return null;
@@ -436,56 +439,40 @@ class CompanionChallengerTest {
     }
 
     @Test
-    void animatorRapidMidFlightTogglesAndRapidExpressionSwitchesSettleCleanly() throws Exception {
+    void animatorRapidMidFlightTogglesSettleCleanly() throws Exception {
         var viewRef = new AtomicReference<CompanionCreatureView>();
         var animatorRef = new AtomicReference<CompanionAnimator>();
-        var invalidFrames = new CopyOnWriteArrayList<String>();
 
         onFxThread(() -> {
             var view = new CompanionCreatureView();
-            var animator = new CompanionAnimator(Duration.millis(80), Duration.millis(60));
+            var animator = new CompanionAnimator(Duration.millis(80));
             view.bind(animator);
             viewRef.set(view);
             animatorRef.set(animator);
-
-            animator.expressionFrameProperty().addListener((obs, oldVal, frame) -> {
-                if (frame == null || !Double.isFinite(frame.pupilScale()) || frame.pupilScale() <= 0.1) {
-                    invalidFrames.add("Invalid expression frame: " + frame);
-                }
-            });
             return null;
         });
 
         try {
-            // Rapidly toggle & switch expressions every 12ms
-            CompanionExpression[] exprs = CompanionExpression.values();
+            // Rapidly toggle every 12ms
             for (int i = 0; i < 18; i++) {
-                final int idx = i;
                 onFxThread(() -> {
                     animatorRef.get().toggle();
-                    animatorRef.get().setExpression(exprs[idx % exprs.length]);
                     return null;
                 });
                 Thread.sleep(12);
             }
 
-            // Force final unfold + SCEPTICAL, then wait to settle
+            // Force final unfold, then wait to settle
             onFxThread(() -> {
                 animatorRef.get().unfold();
-                animatorRef.get().setExpression(CompanionExpression.SCEPTICAL);
                 return null;
             });
             waitUntilFx(() -> animatorRef.get().isUnfolded(), 2000);
-            Thread.sleep(150);
 
             onFxThread(() -> {
                 CompanionAnimator anim = animatorRef.get();
                 assertTrue(anim.isUnfolded());
-                assertEquals(CompanionExpression.SCEPTICAL, anim.targetExpression());
-                ExpressionFrame expected = CompanionExpression.interpolate(
-                    CompanionExpression.SCEPTICAL, CompanionExpression.SCEPTICAL, 1.0);
-                assertEquals(expected.pupilOffsetYRatio(), anim.getExpressionFrame().pupilOffsetYRatio(), 1e-4);
-                assertTrue(invalidFrames.isEmpty(), "Unexpected invalid frames: " + invalidFrames);
+                assertTrue(viewRef.get().getBodyArc().isVisible());
                 return null;
             });
 
@@ -499,15 +486,12 @@ class CompanionChallengerTest {
             }
             onFxThread(() -> {
                 animatorRef.get().retract();
-                animatorRef.get().setExpression(CompanionExpression.NEUTRAL);
                 return null;
             });
             waitUntilFx(() -> animatorRef.get().isRetracted(), 2000);
-            Thread.sleep(120);
 
             onFxThread(() -> {
                 assertTrue(animatorRef.get().isRetracted());
-                assertEquals(CompanionExpression.NEUTRAL, animatorRef.get().targetExpression());
                 assertTrue(viewRef.get().getBodyCircle().isVisible());
                 return null;
             });
@@ -729,6 +713,108 @@ class CompanionChallengerTest {
             CoreNoticeGateway gw = gatewayRef.get();
             if (gw != null) {
                 gw.shutdown();
+            }
+        }
+    }
+
+    @Test
+    void messageBadgeStaysVisibleInFramingAndStripModesAndClearsCreatureWhenRetracted(@TempDir Path tempDir)
+        throws Exception {
+        var stageRef = new AtomicReference<Stage>();
+        var companionRef = new AtomicReference<Companion>();
+        var pendingNotice = new Notification(UUID.randomUUID(), UUID.randomUUID(), "Need approval?", true, Instant.now());
+
+        try {
+            Path settingsPath = tempDir.resolve("badge.properties");
+            CompanionSettings.save(settingsPath, CompanionSettings.DEFAULT.withSurfaceMode(SurfaceMode.FRAMING));
+
+            onFxThread(() -> {
+                var gateway = new CoreNoticeGateway(() -> new escoria.protocol.CoreClient() {
+                    @Override
+                    public void connect() {
+                    }
+
+                    @Override
+                    public void disconnect() {
+                    }
+
+                    @Override
+                    public List<Notification> getNotifications() {
+                        return List.of(pendingNotice);
+                    }
+                });
+                var companion = new Companion(gateway, settingsPath);
+                var stage = new Stage();
+                companionRef.set(companion);
+                stageRef.set(stage);
+                companion.start(stage);
+                return null;
+            });
+
+            waitUntilFx(() -> companionRef.get().messageBadge().isVisible(), 3000);
+
+            onFxThread(() -> {
+                Companion companion = companionRef.get();
+                Button badge = companion.messageBadge();
+                UnfoldFrame retractedFrame = companion.view().getCurrentFrame();
+                double r = retractedFrame.radius();
+                double bx = badge.getLayoutX();
+                double by = badge.getLayoutY();
+                double bw = Math.max(badge.getWidth(), badge.prefWidth(-1));
+                double bh = Math.max(badge.getHeight(), badge.prefHeight(-1));
+
+                // Retracted badge sits inside the Stage and completely clear of the creature body/eye circle
+                assertTrue(bx >= 0.0 && bx + bw <= companion.stage().getWidth() + 0.5);
+                assertTrue(by >= 0.0 && by + bh <= companion.stage().getHeight() + 0.5);
+                boolean strictlyBelow = by >= retractedFrame.centerY() + r;
+                boolean strictlyAbove = (by + bh) <= retractedFrame.centerY() - r;
+                assertTrue(strictlyBelow || strictlyAbove,
+                    "Retracted messageBadge must not overlap creature body/eye (badgeY=" + by
+                        + ", badgeBottom=" + (by + bh) + ", centerY=" + retractedFrame.centerY() + ", r=" + r + ")");
+
+                // Unfold in FRAMING mode: surfaceContent is hidden, so messageBadge must remain visible
+                companion.selectSurfaceMode(SurfaceMode.FRAMING);
+                companion.animator().setProgressImmediate(1.0);
+                assertFalse(companion.surfaceContent().isVisible());
+                assertTrue(badge.isVisible(), "messageBadge must remain visible when unfolded in FRAMING mode");
+
+                // Unfold in STRIP mode: messageBadge must also remain visible
+                companion.selectSurfaceMode(SurfaceMode.STRIP);
+                assertFalse(companion.surfaceContent().isVisible());
+                assertTrue(badge.isVisible(), "messageBadge must remain visible when unfolded in STRIP mode");
+
+                // Clicking messageBadge in STRIP mode opens FILLED surface without overwriting STRIP preference
+                badge.fire();
+                assertEquals(SurfaceMode.FILLED, companion.view().getSurfaceMode());
+                assertEquals(SurfaceMode.STRIP, companion.settings().surfaceMode());
+                assertTrue(companion.surfaceContent().isVisible());
+                assertFalse(badge.isVisible(), "messageBadge must hide once FILLED surface is open");
+
+                // Animation frames with unchanged anchor rebuild CompanionCreatureView geometry exactly once
+                companion.animator().setProgressImmediate(0.4);
+                int beforeVisibleFrame = companion.view().geometryUpdateCount();
+                companion.animator().setProgressImmediate(0.6);
+                assertEquals(beforeVisibleFrame + 1, companion.view().geometryUpdateCount(),
+                    "Single animation progress update must rebuild view geometry only once");
+
+                companion.animator().setProgressImmediate(0.85);
+                int beforeHiddenFrame = companion.view().geometryUpdateCount();
+                companion.animator().setProgressImmediate(0.95);
+                assertEquals(beforeHiddenFrame + 1, companion.view().geometryUpdateCount(),
+                    "Single animation progress update must rebuild view geometry only once when badge is hidden");
+
+                stageRef.get().close();
+                return null;
+            });
+        } finally {
+            Stage s = stageRef.get();
+            if (s != null) {
+                onFxThread(() -> {
+                    if (s.isShowing()) {
+                        s.close();
+                    }
+                    return null;
+                });
             }
         }
     }

@@ -41,6 +41,9 @@ import javafx.util.Duration;
 public final class Companion extends Application {
     private static final double DEFAULT_EDGE_INSET = 28.0;
     private static final double BADGE_MARGIN = 2.0;
+    private static final double BADGE_GAP = 4.0;
+    private static final double MIN_BADGE_HEIGHT = 18.0;
+    private static final double FILLED_SURFACE_HANDOFF_PROGRESS = 0.8;
 
     private final CoreNoticeGateway gateway;
     private final Path settingsPath;
@@ -135,14 +138,7 @@ public final class Companion extends Application {
         root.setPickOnBounds(false);
         root.setBackground(Background.EMPTY);
 
-        StageBounds initialBounds = UnfoldGeometry.stageBounds(
-            animator.getProgress(),
-            morphology,
-            quadrant,
-            anchorScreenX,
-            anchorScreenY,
-            view.getStagePadding()
-        );
+        StageBounds initialBounds = view.getCurrentFrame().stageBounds();
         var scene = new Scene(root, initialBounds.stageWidth(), initialBounds.stageHeight(), Color.TRANSPARENT);
         stage.setScene(scene);
         updateStageBounds();
@@ -386,6 +382,7 @@ public final class Companion extends Application {
     void openForInteraction() {
         view.setSurfaceMode(SurfaceMode.FILLED);
         animator.unfold();
+        updateStageBounds();
         syncContextMenuState.run();
     }
 
@@ -394,6 +391,7 @@ public final class Companion extends Application {
         if (animator.getProgress() <= 1e-6) {
             view.setSurfaceMode(settings.surfaceMode());
         }
+        updateStageBounds();
         syncContextMenuState.run();
     }
 
@@ -408,6 +406,7 @@ public final class Companion extends Application {
         if (!animator.isTargetUnfolded() && animator.getProgress() <= 0.01) {
             animator.unfold();
         }
+        updateStageBounds();
         syncContextMenuState.run();
     }
 
@@ -451,43 +450,77 @@ public final class Companion extends Application {
             }
         }
 
-        StageBounds sb = UnfoldGeometry.stageBounds(
-            progress,
-            morphology,
-            quadrant,
-            anchorScreenX,
-            anchorScreenY,
-            view.getStagePadding()
-        );
+        boolean badgeVisible = shouldShowMessageBadge(progress);
+        double badgeW = 0.0;
+        double badgeH = 0.0;
+        if (badgeVisible) {
+            int count = latestPending.size();
+            String text = count == 1 ? "1 message" : count + " messages";
+            if (!text.equals(messageBadge.getText())) {
+                messageBadge.setText(text);
+            }
+            messageBadge.applyCss();
+            messageBadge.autosize();
+            badgeW = Math.max(messageBadge.getWidth(), messageBadge.prefWidth(-1));
+            badgeH = Math.max(messageBadge.getHeight(), messageBadge.prefHeight(-1));
+            double effectiveH = Math.max(MIN_BADGE_HEIGHT, badgeH);
+            double requiredPadding = Math.max(
+                UnfoldGeometry.DEFAULT_PADDING,
+                BADGE_GAP + effectiveH + BADGE_MARGIN
+            );
+            view.setStagePadding(requiredPadding);
+        } else {
+            view.setStagePadding(UnfoldGeometry.DEFAULT_PADDING);
+        }
+
         view.setAnchorScreen(anchorScreenX, anchorScreenY);
+        StageBounds sb = view.getCurrentFrame().stageBounds();
         if (stage != null) {
             stage.setX(sb.stageX());
             stage.setY(sb.stageY());
             stage.setWidth(sb.stageWidth());
             stage.setHeight(sb.stageHeight());
         }
-        updateBadge(sb, progress);
+        positionMessageBadge(sb, badgeVisible, badgeW, badgeH, progress);
     }
 
-    private void updateBadge(StageBounds sb, double progress) {
-        boolean visible = !latestPending.isEmpty() && progress <= 0.01;
+    private boolean shouldShowMessageBadge(double progress) {
+        return !latestPending.isEmpty()
+            && !(view.getSurfaceMode().isFilled() && progress > FILLED_SURFACE_HANDOFF_PROGRESS);
+    }
+
+    private void positionMessageBadge(
+        StageBounds sb,
+        boolean visible,
+        double badgeW,
+        double badgeH,
+        double progress
+    ) {
         messageBadge.setVisible(visible);
         if (!visible) {
             return;
         }
-        int count = latestPending.size();
-        messageBadge.setText(count == 1 ? "1 message" : count + " messages");
-        messageBadge.applyCss();
-        messageBadge.autosize();
 
-        double badgeW = Math.max(messageBadge.getWidth(), messageBadge.prefWidth(-1));
-        double badgeH = Math.max(messageBadge.getHeight(), messageBadge.prefHeight(-1));
+        double r = morphology.radius();
         double maxX = Math.max(BADGE_MARGIN, sb.stageWidth() - badgeW - BADGE_MARGIN);
-        double maxY = Math.max(BADGE_MARGIN, sb.stageHeight() - badgeH - BADGE_MARGIN);
-
-        double desiredX = quadrant.dirX() < 0 ? BADGE_MARGIN : maxX;
-        double desiredY = quadrant.dirY() < 0 ? BADGE_MARGIN : maxY;
+        double desiredX = sb.centerX() - badgeW * 0.5;
         double clampedX = Math.max(BADGE_MARGIN, Math.min(maxX, desiredX));
+
+        boolean placeBelow;
+        if (progress > 0.01) {
+            // When unfolded in FRAMING/STRIP, keep the badge on the side opposite the open frame/strip.
+            placeBelow = quadrant.dirY() < 0;
+        } else {
+            // When retracted, anchor below the creature (clear of the upper-left eye), flipping above
+            // only if placing below would extend past the bottom of the screen's visual bounds.
+            Rectangle2D vb = resolveScreenBounds(anchorScreenX, anchorScreenY);
+            placeBelow = (anchorScreenY + r + BADGE_GAP + badgeH + BADGE_MARGIN) <= vb.getMaxY();
+        }
+
+        double maxY = Math.max(BADGE_MARGIN, sb.stageHeight() - badgeH - BADGE_MARGIN);
+        double desiredY = placeBelow
+            ? sb.centerY() + r + BADGE_GAP
+            : sb.centerY() - r - BADGE_GAP - badgeH;
         double clampedY = Math.max(BADGE_MARGIN, Math.min(maxY, desiredY));
 
         messageBadge.relocate(clampedX, clampedY);
@@ -502,7 +535,7 @@ public final class Companion extends Application {
                 latestPending = pending;
                 surfaceContent.setStatusText("Core connected");
                 surfaceContent.updateNotifications(pending, this::handleNotificationResponse);
-                updateCurrentBadge();
+                updateStageBounds();
             }),
             error -> Platform.runLater(() -> {
                 if (gateway.isShutdown()) {
@@ -531,18 +564,6 @@ public final class Companion extends Application {
                 surfaceContent.setStatusText("Could not send reply");
             })
         );
-    }
-
-    private void updateCurrentBadge() {
-        StageBounds sb = UnfoldGeometry.stageBounds(
-            animator.getProgress(),
-            morphology,
-            quadrant,
-            anchorScreenX,
-            anchorScreenY,
-            view.getStagePadding()
-        );
-        updateBadge(sb, animator.getProgress());
     }
 
     private void persistSettings() {

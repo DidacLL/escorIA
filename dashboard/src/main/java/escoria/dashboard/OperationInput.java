@@ -1,24 +1,19 @@
 package escoria.dashboard;
 
 import escoria.protocol.FieldDTO;
-import escoria.protocol.OperationDTO;
 import escoria.protocol.TypeDTO;
 
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 
 import javafx.beans.value.ChangeListener;
@@ -34,7 +29,6 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.Tooltip;
-import javafx.scene.image.ImageView;
 import javafx.scene.input.Clipboard;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
@@ -61,11 +55,7 @@ public class OperationInput extends VBox {
     enum FieldAffordance {
         PLAIN_TEXT,
         LONG_TEXT,
-        FILE_PATH,
-        IMAGE_FILE_PATH,
-        AUDIO_FILE_PATH,
-        DOCUMENT_FILE_PATH,
-        DIRECTORY_PATH
+        FILE_PATH
     }
 
     private record RecordField(FieldDTO field, OperationInput input, CheckBox omitToggle) {}
@@ -100,8 +90,6 @@ public class OperationInput extends VBox {
     private Window observedWindow;
 
     private TypeDTO type;
-    private OperationDTO context;
-    private FieldDTO field;
     private boolean collectionElement;
 
     private TextInputControl text;
@@ -167,17 +155,13 @@ public class OperationInput extends VBox {
     }
 
     public void show(TypeDTO type) {
-        show(type, null);
-    }
-
-    public void show(TypeDTO type, OperationDTO context) {
         if (root) {
             media.cancelRecording();
             if (type == null) {
                 media.dispose();
             }
         }
-        showInternal(type, context, null, false);
+        showInternal(type, false);
     }
 
     /** Clears unsubmitted temporary media files and resets the current input form. */
@@ -186,13 +170,11 @@ public class OperationInput extends VBox {
             media.cancelRecording();
             media.clearUnsubmittedTempFiles();
         }
-        showInternal(type, context, field, collectionElement);
+        showInternal(type, collectionElement);
     }
 
-    private void showInternal(TypeDTO type, OperationDTO context, FieldDTO field, boolean collectionElement) {
+    private void showInternal(TypeDTO type, boolean collectionElement) {
         this.type = type;
-        this.context = context;
-        this.field = field;
         this.collectionElement = collectionElement;
 
         getChildren().clear();
@@ -227,7 +209,7 @@ public class OperationInput extends VBox {
     private void showRecord() {
         for (var componentField : type.fields()) {
             var input = new OperationInput(false, media);
-            input.showInternal(componentField.type(), context, componentField, false);
+            input.showInternal(componentField.type(), false);
 
             children.add(input);
 
@@ -490,7 +472,7 @@ public class OperationInput extends VBox {
 
     private OperationInput addCollectionElementAt(int index) {
         var input = new OperationInput(false, media);
-        input.showInternal(type.elementType(), context, null, true);
+        input.showInternal(type.elementType(), true);
 
         var indexLabel = new Label();
         indexLabel.setStyle("-fx-font-weight: bold; -fx-opacity: 0.8;");
@@ -649,7 +631,7 @@ public class OperationInput extends VBox {
     }
 
     private void showSupportedTextScalar() {
-        FieldAffordance affordance = classifyField(type, context, field, collectionElement);
+        FieldAffordance affordance = classifyField(type, collectionElement);
         boolean preserveControlChars = "java.lang.String".equals(type.name());
         Object fieldKey = new Object();
 
@@ -699,11 +681,24 @@ public class OperationInput extends VBox {
                 metaRow.setAlignment(Pos.CENTER_LEFT);
                 getChildren().addAll(text, metaRow, statusLabel);
             }
-            case DIRECTORY_PATH -> {
-                var choose = new Button("Choose folder…");
+            case FILE_PATH -> {
+                var choose = new Button("Choose file…");
                 choose.setMinWidth(Region.USE_PREF_SIZE);
+                var chooseFolder = new Button("Choose folder…");
+                chooseFolder.setMinWidth(Region.USE_PREF_SIZE);
                 var statusLabel = createStatusLabel();
                 choose.setOnAction(event -> {
+                    Path chosen = InputMediaSupport.chooseOpenFile(
+                        this,
+                        "Choose File",
+                        new FileChooser.ExtensionFilter("All files", "*.*")
+                    );
+                    if (chosen != null) {
+                        text.setText(chosen.toAbsolutePath().toString());
+                        hideInlineMessage(statusLabel);
+                    }
+                });
+                chooseFolder.setOnAction(event -> {
                     Path chosen = InputMediaSupport.chooseDirectory(this, "Choose folder");
                     if (chosen != null) {
                         text.setText(chosen.toAbsolutePath().toString());
@@ -711,165 +706,7 @@ public class OperationInput extends VBox {
                     }
                 });
                 HBox.setHgrow(text, Priority.ALWAYS);
-                var row = new HBox(6, text, choose);
-                row.setAlignment(Pos.CENTER_LEFT);
-                media.attachDropTarget(row, fieldKey, false, true, path -> {
-                    text.setText(path.toAbsolutePath().toString());
-                    hideInlineMessage(statusLabel);
-                }, msg -> showInlineMessage(statusLabel, msg));
-                getChildren().addAll(row, statusLabel);
-            }
-            case IMAGE_FILE_PATH -> {
-                var choose = new Button("Choose file…");
-                choose.setMinWidth(Region.USE_PREF_SIZE);
-                var pasteImage = new Button("Paste image");
-                pasteImage.setMinWidth(Region.USE_PREF_SIZE);
-                var statusLabel = createStatusLabel();
-
-                var preview = new ImageView();
-                preview.setFitWidth(220);
-                preview.setFitHeight(140);
-                preview.setPreserveRatio(true);
-                preview.setVisible(false);
-                preview.setManaged(false);
-
-                var previewInfo = new Label();
-                previewInfo.setStyle("-fx-opacity: 0.75; -fx-font-size: 0.85em;");
-                previewInfo.setVisible(false);
-                previewInfo.setManaged(false);
-
-                choose.setOnAction(event -> {
-                    Path chosen = InputMediaSupport.chooseOpenFile(
-                        this,
-                        "Choose Image or PDF",
-                        new FileChooser.ExtensionFilter("Images & PDF", "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif", "*.tif", "*.tiff", "*.pdf"),
-                        new FileChooser.ExtensionFilter("Images", "*.png", "*.jpg", "*.jpeg", "*.bmp", "*.gif", "*.tif", "*.tiff"),
-                        new FileChooser.ExtensionFilter("PDF files", "*.pdf"),
-                        new FileChooser.ExtensionFilter("All files", "*.*")
-                    );
-                    if (chosen != null) {
-                        text.setText(chosen.toAbsolutePath().toString());
-                        hideInlineMessage(statusLabel);
-                    }
-                });
-
-                pasteImage.setOnAction(event -> {
-                    try {
-                        Path pasted = media.pasteImageOrFileFromClipboard(fieldKey);
-                        if (pasted != null) {
-                            text.setText(pasted.toAbsolutePath().toString());
-                            hideInlineMessage(statusLabel);
-                        } else {
-                            showInlineMessage(statusLabel, "Clipboard has no image or file.");
-                        }
-                    } catch (IOException | IllegalArgumentException failure) {
-                        showInlineMessage(statusLabel, "Could not paste image: " + failure.getMessage());
-                    }
-                });
-
-                text.textProperty().addListener((obs, prev, cur) ->
-                    updateImagePreview(cur, preview, previewInfo));
-
-                HBox.setHgrow(text, Priority.ALWAYS);
-                var row = new HBox(6, text, choose, pasteImage);
-                row.setAlignment(Pos.CENTER_LEFT);
-                media.attachDropTarget(row, fieldKey, true, false, path -> {
-                    text.setText(path.toAbsolutePath().toString());
-                    hideInlineMessage(statusLabel);
-                }, msg -> showInlineMessage(statusLabel, msg));
-
-                getChildren().addAll(row, statusLabel, preview, previewInfo);
-            }
-            case AUDIO_FILE_PATH -> {
-                var choose = new Button("Choose file…");
-                choose.setMinWidth(Region.USE_PREF_SIZE);
-                var record = new Button("Record WAV");
-                record.setMinWidth(Region.USE_PREF_SIZE);
-                var statusLabel = createStatusLabel();
-
-                choose.setOnAction(event -> {
-                    Path chosen = InputMediaSupport.chooseOpenFile(
-                        this,
-                        "Choose Audio File",
-                        new FileChooser.ExtensionFilter("WAV audio", "*.wav"),
-                        new FileChooser.ExtensionFilter("All files", "*.*")
-                    );
-                    if (chosen != null) {
-                        text.setText(chosen.toAbsolutePath().toString());
-                        hideInlineMessage(statusLabel);
-                    }
-                });
-
-                record.setOnAction(event -> {
-                    if (media.isRecordingFor(fieldKey)) {
-                        record.setDisable(true);
-                        showInlineMessage(statusLabel, "Finalizing WAV…");
-                        media.stopRecording();
-                        return;
-                    }
-                    record.setText("Stop recording");
-                    showInlineMessage(statusLabel, "Recording 0:00…");
-                    media.startRecording(
-                        fieldKey,
-                        elapsed -> showInlineMessage(statusLabel, "Recording " + formatDuration(elapsed) + "…"),
-                        wavPath -> {
-                            text.setText(wavPath.toAbsolutePath().toString());
-                            showInlineMessage(statusLabel, "Recorded WAV: " + wavPath.getFileName());
-                        },
-                        error -> showInlineMessage(statusLabel, error),
-                        () -> {
-                            record.setText("Record WAV");
-                            record.setDisable(false);
-                        }
-                    );
-                });
-
-                HBox.setHgrow(text, Priority.ALWAYS);
-                var row = new HBox(6, text, choose, record);
-                row.setAlignment(Pos.CENTER_LEFT);
-                media.attachDropTarget(row, fieldKey, false, false, path -> {
-                    text.setText(path.toAbsolutePath().toString());
-                    hideInlineMessage(statusLabel);
-                }, msg -> showInlineMessage(statusLabel, msg));
-
-                getChildren().addAll(row, statusLabel);
-            }
-            case DOCUMENT_FILE_PATH, FILE_PATH -> {
-                var choose = new Button("Choose file…");
-                choose.setMinWidth(Region.USE_PREF_SIZE);
-                var statusLabel = createStatusLabel();
-                choose.setOnAction(event -> {
-                    Path chosen = affordance == FieldAffordance.DOCUMENT_FILE_PATH
-                        ? InputMediaSupport.chooseOpenFile(
-                            this,
-                            "Choose Document",
-                            new FileChooser.ExtensionFilter("Documents (PDF, DOCX)", "*.pdf", "*.docx"),
-                            new FileChooser.ExtensionFilter("All files", "*.*")
-                        )
-                        : InputMediaSupport.chooseOpenFile(
-                            this,
-                            "Choose File",
-                            new FileChooser.ExtensionFilter("All files", "*.*")
-                        );
-                    if (chosen != null) {
-                        text.setText(chosen.toAbsolutePath().toString());
-                        hideInlineMessage(statusLabel);
-                    }
-                });
-                HBox.setHgrow(text, Priority.ALWAYS);
-                var row = new HBox(6, text, choose);
-                if (affordance == FieldAffordance.FILE_PATH && "java.nio.file.Path".equals(type.name())) {
-                    var chooseFolder = new Button("Choose folder…");
-                    chooseFolder.setMinWidth(Region.USE_PREF_SIZE);
-                    chooseFolder.setOnAction(event -> {
-                        Path chosen = InputMediaSupport.chooseDirectory(this, "Choose folder");
-                        if (chosen != null) {
-                            text.setText(chosen.toAbsolutePath().toString());
-                            hideInlineMessage(statusLabel);
-                        }
-                    });
-                    row.getChildren().add(chooseFolder);
-                }
+                var row = new HBox(6, text, choose, chooseFolder);
                 row.setAlignment(Pos.CENTER_LEFT);
                 media.attachDropTarget(row, fieldKey, false, false, path -> {
                     text.setText(path.toAbsolutePath().toString());
@@ -880,58 +717,6 @@ public class OperationInput extends VBox {
             }
             default -> getChildren().add(text);
         }
-    }
-
-    private static void updateImagePreview(String pathText, ImageView preview, Label previewInfo) {
-        if (pathText == null || pathText.isBlank()) {
-            hidePreview(preview, previewInfo);
-            return;
-        }
-        Path candidate;
-        try {
-            candidate = Path.of(pathText.strip());
-        } catch (InvalidPathException invalid) {
-            hidePreview(preview, previewInfo);
-            return;
-        }
-        if (!Files.isRegularFile(candidate) || !InputMediaSupport.isLikelyImageFile(candidate)) {
-            hidePreview(preview, previewInfo);
-            return;
-        }
-        InputMediaSupport.loadBoundedPreview(
-            candidate,
-            220,
-            140,
-            image -> {
-                if (image == null) {
-                    preview.setImage(null);
-                    preview.setVisible(false);
-                    preview.setManaged(false);
-                } else {
-                    preview.setImage(image);
-                    preview.setVisible(true);
-                    preview.setManaged(true);
-                }
-            },
-            info -> {
-                if (info == null || info.isBlank()) {
-                    previewInfo.setVisible(false);
-                    previewInfo.setManaged(false);
-                } else {
-                    previewInfo.setText(info);
-                    previewInfo.setVisible(true);
-                    previewInfo.setManaged(true);
-                }
-            }
-        );
-    }
-
-    private static void hidePreview(ImageView preview, Label previewInfo) {
-        preview.setImage(null);
-        preview.setVisible(false);
-        preview.setManaged(false);
-        previewInfo.setVisible(false);
-        previewInfo.setManaged(false);
     }
 
     private static Label createStatusLabel() {
@@ -965,79 +750,31 @@ public class OperationInput extends VBox {
             + lines + (lines == 1 ? " line" : " lines");
     }
 
-    private static String formatDuration(Duration duration) {
-        long seconds = Math.max(0, duration.toSeconds());
-        return String.format("%d:%02d", seconds / 60, seconds % 60);
-    }
-
     private static String promptFor(String typeName, FieldAffordance affordance) {
         if (isBoxedNumber(typeName) || "java.lang.Character".equals(typeName)) {
             return "Leave blank for no value";
         }
         return switch (affordance) {
-            case DIRECTORY_PATH -> "Folder path (or choose/drop folder)";
-            case IMAGE_FILE_PATH -> "Image or PDF path (choose, drop, or paste image)";
-            case AUDIO_FILE_PATH -> "Audio file path (choose, drop, or record WAV)";
-            case DOCUMENT_FILE_PATH -> "PDF or DOCX file path (choose or drop)";
-            case FILE_PATH -> "File path (choose or drop)";
+            case FILE_PATH -> "File or folder path (choose or drop)";
             default -> typeName;
         };
     }
 
-    static FieldAffordance classifyField(TypeDTO type, OperationDTO context, FieldDTO field) {
-        return classifyField(type, context, field, false);
+    static FieldAffordance classifyField(TypeDTO type) {
+        return classifyField(type, false);
     }
 
-    private static FieldAffordance classifyField(
-        TypeDTO type,
-        OperationDTO context,
-        FieldDTO field,
-        boolean collectionElement
-    ) {
+    private static FieldAffordance classifyField(TypeDTO type, boolean collectionElement) {
         if (type == null) {
             return FieldAffordance.PLAIN_TEXT;
         }
-        boolean isPathType = "java.nio.file.Path".equals(type.name());
-        boolean isStringType = "java.lang.String".equals(type.name());
-        if (!isPathType && !isStringType) {
-            return FieldAffordance.PLAIN_TEXT;
-        }
-
-        String fieldDesc = field == null || field.description() == null ? "" : field.description().toLowerCase(Locale.ROOT);
-        boolean describesDirectory = fieldDesc.contains("directory") || fieldDesc.contains("folder");
-        boolean describesAudio = fieldDesc.contains("audio") || fieldDesc.contains("wav");
-        boolean describesImage = fieldDesc.contains("image") || fieldDesc.contains("png")
-            || fieldDesc.contains("jpg") || fieldDesc.contains("scanned pdf");
-        boolean describesDocument = fieldDesc.contains("pdf") || fieldDesc.contains("docx");
-
-        boolean describesPath = isPathType
-            || fieldDesc.contains("path to")
-            || fieldDesc.contains("file path")
-            || fieldDesc.contains("directory path")
-            || fieldDesc.contains("folder path")
-            || (fieldDesc.contains("file") && (describesAudio || describesImage || describesDocument))
-            || (fieldDesc.contains("path") && describesDirectory);
-
-        if (describesPath) {
-            if (describesDirectory && !fieldDesc.contains("file")) {
-                return FieldAffordance.DIRECTORY_PATH;
-            }
-            if (describesAudio) {
-                return FieldAffordance.AUDIO_FILE_PATH;
-            }
-            if (describesImage) {
-                return FieldAffordance.IMAGE_FILE_PATH;
-            }
-            if (describesDocument) {
-                return FieldAffordance.DOCUMENT_FILE_PATH;
-            }
+        if ("java.nio.file.Path".equals(type.name())) {
             return FieldAffordance.FILE_PATH;
         }
-
-        if (collectionElement) {
-            return FieldAffordance.PLAIN_TEXT;
+        if ("java.lang.String".equals(type.name())) {
+            return collectionElement ? FieldAffordance.PLAIN_TEXT : FieldAffordance.LONG_TEXT;
         }
-        return FieldAffordance.LONG_TEXT;
+        return FieldAffordance.PLAIN_TEXT;
     }
 
     /** Captures the current raw form state so compatible Operations can reuse it. */
@@ -1425,7 +1162,17 @@ public class OperationInput extends VBox {
                 }
             }
 
-            case "java.nio.file.Path" -> Path.of(value).toString();
+            case "java.nio.file.Path" -> {
+                String trimmed = value.strip();
+                if (trimmed.isEmpty()) {
+                    throw new IllegalArgumentException("Enter a file or folder path.");
+                }
+                try {
+                    yield Path.of(trimmed).toString();
+                } catch (InvalidPathException failure) {
+                    throw new IllegalArgumentException("Invalid file path: " + failure.getMessage(), failure);
+                }
+            }
 
             case "java.time.Instant" -> {
                 try {
