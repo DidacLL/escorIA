@@ -1,7 +1,6 @@
 package escoria.companion;
 
 import escoria.companion.CompanionMorphology.PupilShape;
-import escoria.companion.CompanionExpression.ExpressionFrame;
 import escoria.companion.UnfoldGeometry.StageBounds;
 import escoria.companion.UnfoldGeometry.UnfoldFrame;
 import escoria.protocol.LocalProtocol;
@@ -37,6 +36,9 @@ import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -277,12 +279,16 @@ class CompanionChallengerTest {
 
                 // Double-click creature while retracted -> opens FILLED while keeping FRAMING preference
                 Node hit = companion.view().getCreatureHitNode();
+                fireMouse(hit, MouseEvent.MOUSE_PRESSED, companion.anchorScreenX(), companion.anchorScreenY(), 1);
+                fireMouse(hit, MouseEvent.MOUSE_RELEASED, companion.anchorScreenX(), companion.anchorScreenY(), 1);
                 fireMouse(hit, MouseEvent.MOUSE_CLICKED, companion.anchorScreenX(), companion.anchorScreenY(), 2);
                 assertTrue(companion.animator().isTargetUnfolded());
                 assertEquals(SurfaceMode.FILLED, companion.view().getSurfaceMode());
                 assertEquals(SurfaceMode.FRAMING, companion.settings().surfaceMode());
 
                 // Double-click again -> retracts back
+                fireMouse(hit, MouseEvent.MOUSE_PRESSED, companion.anchorScreenX(), companion.anchorScreenY(), 1);
+                fireMouse(hit, MouseEvent.MOUSE_RELEASED, companion.anchorScreenX(), companion.anchorScreenY(), 1);
                 fireMouse(hit, MouseEvent.MOUSE_CLICKED, companion.anchorScreenX(), companion.anchorScreenY(), 2);
                 assertFalse(companion.animator().isTargetUnfolded());
                 return null;
@@ -308,10 +314,17 @@ class CompanionChallengerTest {
                 assertEquals(targetY, companion.anchorScreenY(), 1.0);
                 assertEquals(UnfoldQuadrant.DOWN_RIGHT, companion.quadrant());
 
-                // Persist alwaysOnTop, opacity, SurfaceMode.STRIP via surface controls
+                // Persist alwaysOnTop, opacity via surface controls and SurfaceMode.STRIP via right-click menu
+                assertTrue(findAll(companion.surfaceContent(), ComboBox.class).isEmpty(),
+                    "Unfolded everyday surface must not expose appearance/expression dropdowns");
+                assertNull(findSubMenu(companion.contextMenu(), "Expression"),
+                    "Right-click menu must not expose unbacked Expression submenu");
+                assertNotNull(findSubMenu(companion.contextMenu(), "Palette"));
+                assertNotNull(findSubMenu(companion.contextMenu(), "Pupil"));
+
                 companion.surfaceContent().alwaysOnTopCheckBox().setSelected(true);
                 companion.surfaceContent().opacitySlider().setValue(0.62);
-                companion.surfaceContent().surfaceModeBox().setValue(SurfaceMode.STRIP);
+                findMenuItem(findSubMenu(companion.contextMenu(), "Surface Mode"), "Strip").fire();
                 return null;
             });
 
@@ -426,56 +439,40 @@ class CompanionChallengerTest {
     }
 
     @Test
-    void animatorRapidMidFlightTogglesAndRapidExpressionSwitchesSettleCleanly() throws Exception {
+    void animatorRapidMidFlightTogglesSettleCleanly() throws Exception {
         var viewRef = new AtomicReference<CompanionCreatureView>();
         var animatorRef = new AtomicReference<CompanionAnimator>();
-        var invalidFrames = new CopyOnWriteArrayList<String>();
 
         onFxThread(() -> {
             var view = new CompanionCreatureView();
-            var animator = new CompanionAnimator(Duration.millis(80), Duration.millis(60));
+            var animator = new CompanionAnimator(Duration.millis(80));
             view.bind(animator);
             viewRef.set(view);
             animatorRef.set(animator);
-
-            animator.expressionFrameProperty().addListener((obs, oldVal, frame) -> {
-                if (frame == null || !Double.isFinite(frame.pupilScale()) || frame.pupilScale() <= 0.1) {
-                    invalidFrames.add("Invalid expression frame: " + frame);
-                }
-            });
             return null;
         });
 
         try {
-            // Rapidly toggle & switch expressions every 12ms
-            CompanionExpression[] exprs = CompanionExpression.values();
+            // Rapidly toggle every 12ms
             for (int i = 0; i < 18; i++) {
-                final int idx = i;
                 onFxThread(() -> {
                     animatorRef.get().toggle();
-                    animatorRef.get().setExpression(exprs[idx % exprs.length]);
                     return null;
                 });
                 Thread.sleep(12);
             }
 
-            // Force final unfold + SCEPTICAL, then wait to settle
+            // Force final unfold, then wait to settle
             onFxThread(() -> {
                 animatorRef.get().unfold();
-                animatorRef.get().setExpression(CompanionExpression.SCEPTICAL);
                 return null;
             });
             waitUntilFx(() -> animatorRef.get().isUnfolded(), 2000);
-            Thread.sleep(150);
 
             onFxThread(() -> {
                 CompanionAnimator anim = animatorRef.get();
                 assertTrue(anim.isUnfolded());
-                assertEquals(CompanionExpression.SCEPTICAL, anim.targetExpression());
-                ExpressionFrame expected = CompanionExpression.interpolate(
-                    CompanionExpression.SCEPTICAL, CompanionExpression.SCEPTICAL, 1.0);
-                assertEquals(expected.pupilOffsetYRatio(), anim.getExpressionFrame().pupilOffsetYRatio(), 1e-4);
-                assertTrue(invalidFrames.isEmpty(), "Unexpected invalid frames: " + invalidFrames);
+                assertTrue(viewRef.get().getBodyArc().isVisible());
                 return null;
             });
 
@@ -489,15 +486,12 @@ class CompanionChallengerTest {
             }
             onFxThread(() -> {
                 animatorRef.get().retract();
-                animatorRef.get().setExpression(CompanionExpression.NEUTRAL);
                 return null;
             });
             waitUntilFx(() -> animatorRef.get().isRetracted(), 2000);
-            Thread.sleep(120);
 
             onFxThread(() -> {
                 assertTrue(animatorRef.get().isRetracted());
-                assertEquals(CompanionExpression.NEUTRAL, animatorRef.get().targetExpression());
                 assertTrue(viewRef.get().getBodyCircle().isVisible());
                 return null;
             });
@@ -586,6 +580,262 @@ class CompanionChallengerTest {
             assertTrue(gateway.isShutdown());
             assertFalse(gateway.isPolling(), "polling flag leaked after shutdown storm on round " + round);
         }
+    }
+
+    @Test
+    void framingAndStripUnfoldedModesRetractOnCreatureClickAndContextMenu(@TempDir Path tempDir) throws Exception {
+        var stageRef = new AtomicReference<Stage>();
+        var companionRef = new AtomicReference<Companion>();
+        try {
+            Path settingsPath = tempDir.resolve("retract.properties");
+            onFxThread(() -> {
+                var gateway = new CoreNoticeGateway(() -> new escoria.protocol.CoreClient() {
+                    @Override
+                    public void connect() throws IOException {
+                        throw new IOException("offline");
+                    }
+                });
+                var companion = new Companion(gateway, settingsPath);
+                var stage = new Stage();
+                companionRef.set(companion);
+                stageRef.set(stage);
+                companion.start(stage);
+
+                MenuItem toggleItem = companion.contextMenu().getItems().getFirst();
+                assertEquals("Unfold", toggleItem.getText());
+
+                // Select FRAMING via context menu -> unfolds without surfaceContent
+                findMenuItem(findSubMenu(companion.contextMenu(), "Surface Mode"), "Framing").fire();
+                assertTrue(companion.animator().isTargetUnfolded());
+                assertEquals(SurfaceMode.FRAMING, companion.view().getSurfaceMode());
+                assertEquals("Retract", toggleItem.getText());
+                return null;
+            });
+
+            waitUntilFx(() -> companionRef.get().animator().isUnfolded(), 3000);
+
+            onFxThread(() -> {
+                Companion companion = companionRef.get();
+                assertFalse(companion.surfaceContent().isVisible());
+
+                // Single-click creature body retracts FRAMING cleanly
+                Node hit = companion.view().getCreatureHitNode();
+                fireMouse(hit, MouseEvent.MOUSE_PRESSED, companion.anchorScreenX(), companion.anchorScreenY(), 1);
+                fireMouse(hit, MouseEvent.MOUSE_RELEASED, companion.anchorScreenX(), companion.anchorScreenY(), 1);
+                fireMouse(hit, MouseEvent.MOUSE_CLICKED, companion.anchorScreenX(), companion.anchorScreenY(), 1);
+                assertFalse(companion.animator().isTargetUnfolded());
+                assertEquals("Unfold", companion.contextMenu().getItems().getFirst().getText());
+                return null;
+            });
+
+            waitUntilFx(() -> companionRef.get().animator().isRetracted(), 3000);
+
+            // Select STRIP via context menu -> unfolds in STRIP, then retract via context menu
+            onFxThread(() -> {
+                Companion companion = companionRef.get();
+                findMenuItem(findSubMenu(companion.contextMenu(), "Surface Mode"), "Strip").fire();
+                assertTrue(companion.animator().isTargetUnfolded());
+                assertEquals(SurfaceMode.STRIP, companion.view().getSurfaceMode());
+                assertEquals("Retract", companion.contextMenu().getItems().getFirst().getText());
+                return null;
+            });
+
+            waitUntilFx(() -> companionRef.get().animator().isUnfolded(), 3000);
+
+            onFxThread(() -> {
+                Companion companion = companionRef.get();
+                assertFalse(companion.surfaceContent().isVisible());
+                companion.contextMenu().getItems().getFirst().fire();
+                assertFalse(companion.animator().isTargetUnfolded());
+                assertEquals("Unfold", companion.contextMenu().getItems().getFirst().getText());
+                stageRef.get().close();
+                return null;
+            });
+        } finally {
+            Stage s = stageRef.get();
+            if (s != null) {
+                onFxThread(() -> {
+                    if (s.isShowing()) {
+                        s.close();
+                    }
+                    return null;
+                });
+            }
+        }
+    }
+
+    @Test
+    void malformedPropertiesEscapeSequenceFallsBackToDefaultsAndStopShutsDownGateway(@TempDir Path tempDir)
+        throws Exception {
+        var stageRef = new AtomicReference<Stage>();
+        var gatewayRef = new AtomicReference<CoreNoticeGateway>();
+        try {
+            Path settingsPath = tempDir.resolve("malformed.properties");
+            Files.writeString(settingsPath, "alwaysOnTop=\\uZZZZ\n", StandardCharsets.UTF_8);
+
+            onFxThread(() -> {
+                var gateway = new CoreNoticeGateway(() -> new escoria.protocol.CoreClient() {
+                    @Override
+                    public void connect() throws IOException {
+                        throw new IOException("offline");
+                    }
+                });
+                gatewayRef.set(gateway);
+                var companion = new Companion(gateway, settingsPath);
+                var stage = new Stage();
+                stageRef.set(stage);
+                companion.start(stage);
+
+                assertEquals(CompanionSettings.DEFAULT, companion.settings());
+                assertEquals("Could not read Companion settings", companion.surfaceContent().statusLabel().getText());
+
+                // Updating a preference saves cleanly and repairs the malformed file
+                findMenuItem(findSubMenu(companion.contextMenu(), "Palette"), "Mist").fire();
+                assertEquals(CompanionPalette.MIST, companion.settings().palette());
+
+                companion.stop();
+                assertTrue(gateway.isShutdown());
+                stage.close();
+                return null;
+            });
+
+            assertEquals(CompanionPalette.MIST, CompanionSettings.load(settingsPath).palette());
+        } finally {
+            Stage s = stageRef.get();
+            if (s != null) {
+                onFxThread(() -> {
+                    if (s.isShowing()) {
+                        s.close();
+                    }
+                    return null;
+                });
+            }
+            CoreNoticeGateway gw = gatewayRef.get();
+            if (gw != null) {
+                gw.shutdown();
+            }
+        }
+    }
+
+    @Test
+    void messageBadgeStaysVisibleInFramingAndStripModesAndClearsCreatureWhenRetracted(@TempDir Path tempDir)
+        throws Exception {
+        var stageRef = new AtomicReference<Stage>();
+        var companionRef = new AtomicReference<Companion>();
+        var pendingNotice = new Notification(UUID.randomUUID(), UUID.randomUUID(), "Need approval?", true, Instant.now());
+
+        try {
+            Path settingsPath = tempDir.resolve("badge.properties");
+            CompanionSettings.save(settingsPath, CompanionSettings.DEFAULT.withSurfaceMode(SurfaceMode.FRAMING));
+
+            onFxThread(() -> {
+                var gateway = new CoreNoticeGateway(() -> new escoria.protocol.CoreClient() {
+                    @Override
+                    public void connect() {
+                    }
+
+                    @Override
+                    public void disconnect() {
+                    }
+
+                    @Override
+                    public List<Notification> getNotifications() {
+                        return List.of(pendingNotice);
+                    }
+                });
+                var companion = new Companion(gateway, settingsPath);
+                var stage = new Stage();
+                companionRef.set(companion);
+                stageRef.set(stage);
+                companion.start(stage);
+                return null;
+            });
+
+            waitUntilFx(() -> companionRef.get().messageBadge().isVisible(), 3000);
+
+            onFxThread(() -> {
+                Companion companion = companionRef.get();
+                Button badge = companion.messageBadge();
+                UnfoldFrame retractedFrame = companion.view().getCurrentFrame();
+                double r = retractedFrame.radius();
+                double bx = badge.getLayoutX();
+                double by = badge.getLayoutY();
+                double bw = Math.max(badge.getWidth(), badge.prefWidth(-1));
+                double bh = Math.max(badge.getHeight(), badge.prefHeight(-1));
+
+                // Retracted badge sits inside the Stage and completely clear of the creature body/eye circle
+                assertTrue(bx >= 0.0 && bx + bw <= companion.stage().getWidth() + 0.5);
+                assertTrue(by >= 0.0 && by + bh <= companion.stage().getHeight() + 0.5);
+                boolean strictlyBelow = by >= retractedFrame.centerY() + r;
+                boolean strictlyAbove = (by + bh) <= retractedFrame.centerY() - r;
+                assertTrue(strictlyBelow || strictlyAbove,
+                    "Retracted messageBadge must not overlap creature body/eye (badgeY=" + by
+                        + ", badgeBottom=" + (by + bh) + ", centerY=" + retractedFrame.centerY() + ", r=" + r + ")");
+
+                // Unfold in FRAMING mode: surfaceContent is hidden, so messageBadge must remain visible
+                companion.selectSurfaceMode(SurfaceMode.FRAMING);
+                companion.animator().setProgressImmediate(1.0);
+                assertFalse(companion.surfaceContent().isVisible());
+                assertTrue(badge.isVisible(), "messageBadge must remain visible when unfolded in FRAMING mode");
+
+                // Unfold in STRIP mode: messageBadge must also remain visible
+                companion.selectSurfaceMode(SurfaceMode.STRIP);
+                assertFalse(companion.surfaceContent().isVisible());
+                assertTrue(badge.isVisible(), "messageBadge must remain visible when unfolded in STRIP mode");
+
+                // Clicking messageBadge in STRIP mode opens FILLED surface without overwriting STRIP preference
+                badge.fire();
+                assertEquals(SurfaceMode.FILLED, companion.view().getSurfaceMode());
+                assertEquals(SurfaceMode.STRIP, companion.settings().surfaceMode());
+                assertTrue(companion.surfaceContent().isVisible());
+                assertFalse(badge.isVisible(), "messageBadge must hide once FILLED surface is open");
+
+                // Animation frames with unchanged anchor rebuild CompanionCreatureView geometry exactly once
+                companion.animator().setProgressImmediate(0.4);
+                int beforeVisibleFrame = companion.view().geometryUpdateCount();
+                companion.animator().setProgressImmediate(0.6);
+                assertEquals(beforeVisibleFrame + 1, companion.view().geometryUpdateCount(),
+                    "Single animation progress update must rebuild view geometry only once");
+
+                companion.animator().setProgressImmediate(0.85);
+                int beforeHiddenFrame = companion.view().geometryUpdateCount();
+                companion.animator().setProgressImmediate(0.95);
+                assertEquals(beforeHiddenFrame + 1, companion.view().geometryUpdateCount(),
+                    "Single animation progress update must rebuild view geometry only once when badge is hidden");
+
+                stageRef.get().close();
+                return null;
+            });
+        } finally {
+            Stage s = stageRef.get();
+            if (s != null) {
+                onFxThread(() -> {
+                    if (s.isShowing()) {
+                        s.close();
+                    }
+                    return null;
+                });
+            }
+        }
+    }
+
+    private static Menu findSubMenu(javafx.scene.control.ContextMenu menu, String text) {
+        for (MenuItem item : menu.getItems()) {
+            if (item instanceof Menu subMenu && text.equals(subMenu.getText())) {
+                return subMenu;
+            }
+        }
+        return null;
+    }
+
+    private static MenuItem findMenuItem(Menu menu, String text) {
+        assertNotNull(menu, "Expected submenu to exist");
+        for (MenuItem item : menu.getItems()) {
+            if (text.equals(item.getText())) {
+                return item;
+            }
+        }
+        throw new AssertionError("MenuItem not found: " + text);
     }
 
     private static void waitUntilFx(Supplier<Boolean> condition, long timeoutMs) throws InterruptedException {
