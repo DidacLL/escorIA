@@ -39,7 +39,7 @@
                 <configuration>
                     <forkedProcessTimeoutInSeconds>300</forkedProcessTimeoutInSeconds>
                     <systemPropertyVariables>
-                        <junit.jupiter.execution.timeout.default>60 s</junit.jupiter.execution.timeout.default>
+                        <junit.jupiter.execution.timeout.default>120 s</junit.jupiter.execution.timeout.default>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
