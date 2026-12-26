@@ -2,15 +2,23 @@ package escoria.dashboard;
 
 import com.github.javaparser.JavaParser;
 import com.github.javaparser.ParserConfiguration;
+import com.github.javaparser.ast.Node;
+import com.github.javaparser.ast.expr.FieldAccessExpr;
+import com.github.javaparser.ast.expr.MethodCallExpr;
+import com.github.javaparser.ast.expr.NameExpr;
+import com.github.javaparser.ast.stmt.ExpressionStmt;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import javafx.application.Platform;
@@ -25,6 +33,7 @@ import javafx.scene.input.KeyEvent;
 import javafx.stage.Popup;
 import org.fxmisc.richtext.CodeArea;
 import org.fxmisc.richtext.LineNumberFactory;
+import org.fxmisc.richtext.event.MouseOverTextEvent;
 import org.fxmisc.richtext.model.StyleSpansBuilder;
 
 /** Java body editor; compilation and type checking remain in the Core. */
@@ -40,9 +49,25 @@ final class RoutineCodeArea extends CodeArea {
     static final KeyCombination DEFAULT_SUGGESTIONS_SHORTCUT =
         new KeyCodeCombination(KeyCode.SPACE, KeyCombination.CONTROL_DOWN);
     private record Problem(int start, int end, String message) {}
+    private static final int STYLE_COMMENT = 1 << 0;
+    private static final int STYLE_STRING = 1 << 1;
+    private static final int STYLE_ANNOTATION = 1 << 2;
+    private static final int STYLE_NUMBER = 1 << 3;
+    private static final int STYLE_KEYWORD = 1 << 4;
+    private static final int STYLE_SYNTAX_ERROR = 1 << 5;
+    private static final int STYLE_MATCHING_BRACKET = 1 << 6;
+    private static final int STYLE_UNMATCHED_BRACKET = 1 << 7;
+    private static final String[] STYLE_NAMES = {
+        "comment", "string", "annotation", "number",
+        "keyword", "syntax-error", "matching-bracket", "unmatched-bracket"
+    };
+    @SuppressWarnings("unchecked")
+    private static final List<String>[] STYLE_CACHE = new List[1 << STYLE_NAMES.length];
     private static final Pattern TOKENS = Pattern.compile(
         "(?<COMMENT>//[^\\n]*|/\\*[\\s\\S]*?(?:\\*/|$))|" +
         "(?<STRING>\"\"\"[\\s\\S]*?(?:\"\"\"|$)|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*')|" +
+        "(?<ANNOTATION>@[A-Za-z_][A-Za-z0-9_.]*)|" +
+        "(?<![A-Za-z0-9_$])(?<NUMBER>0[xX][0-9a-fA-F][0-9a-fA-F_]*(?:\\.[0-9a-fA-F_]*)?(?:[pP][+-]?[0-9][0-9_]*)?[fFdDlL]?|0[bB][01][01_]*[lL]?|(?:[0-9][0-9_]*(?:\\.[0-9_]*)?|\\.[0-9][0-9_]*)(?:[eE][+-]?[0-9][0-9_]*)?[fFdDlL]?)(?![A-Za-z0-9_$])|" +
         "(?<KEYWORD>\\b(?:abstract|assert|boolean|break|byte|case|catch|char|class|const|continue|default|do|double|else|enum|extends|final|finally|float|for|if|implements|import|instanceof|int|interface|long|native|new|package|private|protected|public|record|return|sealed|short|static|strictfp|super|switch|synchronized|this|throw|throws|transient|try|var|void|volatile|while|yield|true|false|null)\\b)");
     private static final ScheduledExecutorService LINT = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "Routine syntax check"); t.setDaemon(true); return t;
@@ -57,12 +82,17 @@ final class RoutineCodeArea extends CodeArea {
     private Runnable caretHintUpdater = () -> {};
     private Runnable onSave = () -> {};
     private Supplier<String> headerValidation = () -> "";
-    private Supplier<java.util.Set<String>> knownClassNames = java.util.Set::of;
+    private Supplier<Set<String>> knownClassNames = Set::of;
     private final Popup popup = new Popup();
     private final ListView<Suggestion> choices = new ListView<>();
     private final Popup titlePopup = new Popup();
     private final ListView<TitleEntry> titleChoices = new ListView<>();
+    private final Popup diagnosticPopup = new Popup();
+    private final Label diagnosticLabel = new Label();
     private boolean applyingTitle;
+    private boolean acceptingSuggestion;
+    private boolean lintPending;
+    private String lastHeaderIssue = "";
     private int titleReplaceStart = -1;
     private ScheduledFuture<?> pending;
     private long revision;
@@ -89,6 +119,7 @@ final class RoutineCodeArea extends CodeArea {
         setParagraphGraphicFactory(LineNumberFactory.get(this));
         getStylesheets().add(RoutineCodeArea.class.getResource("routine-editor.css").toExternalForm());
         getStyleClass().add("routine-code-area");
+        setMouseOverTextDelay(Duration.ofMillis(250));
         choices.setPrefSize(440, 210);
         choices.getStyleClass().add("routine-popup-list");
         popup.getContent().add(choices);
@@ -106,6 +137,25 @@ final class RoutineCodeArea extends CodeArea {
         titleChoices.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (e.getCode() == KeyCode.ENTER || e.getCode() == KeyCode.TAB) { acceptTitleChoice(); e.consume(); }
             else if (e.getCode() == KeyCode.ESCAPE) { titlePopup.hide(); requestFocus(); e.consume(); }
+        });
+        diagnosticLabel.getStyleClass().add("routine-diagnostic-tooltip");
+        diagnosticLabel.setWrapText(true);
+        diagnosticLabel.setMaxWidth(420);
+        diagnosticPopup.getContent().add(diagnosticLabel);
+        diagnosticPopup.setAutoHide(false);
+        addEventHandler(MouseOverTextEvent.MOUSE_OVER_TEXT_BEGIN, e -> {
+            Problem hovered = problemAt(e.getCharacterIndex(), false);
+            if (hovered == null || getScene() == null || getScene().getWindow() == null) {
+                diagnosticPopup.hide();
+                return;
+            }
+            diagnosticLabel.setText(friendlyMessage(hovered.message()));
+            var pos = e.getScreenPosition();
+            diagnosticPopup.show(getScene().getWindow(), pos.getX() + 12, pos.getY() + 16);
+        });
+        addEventHandler(MouseOverTextEvent.MOUSE_OVER_TEXT_END, e -> diagnosticPopup.hide());
+        focusedProperty().addListener((o, wasFocused, isFocused) -> {
+            if (!isFocused) diagnosticPopup.hide();
         });
         addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (popup.isShowing()) {
@@ -163,31 +213,40 @@ final class RoutineCodeArea extends CodeArea {
                 titlePopup.hide();
                 showSuggestions();
                 e.consume();
-            } else if (e.isControlDown() && e.getCode() == KeyCode.S) {
+            } else if (e.isControlDown() && !e.isAltDown() && e.getCode() == KeyCode.S) {
                 onSave.run();
                 e.consume();
-            } else if (e.getCode() == KeyCode.TAB && !e.isControlDown() && !e.isAltDown() && !e.isShiftDown() && !popup.isShowing()) {
-                replaceSelection("    ");
+            } else if (e.getCode() == KeyCode.TAB && !e.isControlDown() && !e.isAltDown() && e.isShiftDown()) {
+                unindentSelection();
+                e.consume();
+            } else if (e.getCode() == KeyCode.TAB && !e.isControlDown() && !e.isAltDown() && !e.isShiftDown()) {
+                indentSelectionOrInsertSpaces();
                 e.consume();
             } else if (e.getCode() == KeyCode.ENTER && !e.isControlDown() && !e.isAltDown()) {
-                int caret = getCaretPosition();
-                String before = getText().substring(0, caret);
-                String line = before.substring(before.lastIndexOf('\n') + 1);
-                String indent = line.replaceFirst("^(\\s*).*", "$1");
-                if (line.stripTrailing().endsWith("{")) indent += "    ";
-                replaceSelection("\n" + indent);
+                handleEnter();
+                e.consume();
+            }
+        });
+        addEventFilter(KeyEvent.KEY_TYPED, e -> {
+            if ("}".equals(e.getCharacter()) && dedentClosingBrace()) {
                 e.consume();
             }
         });
         textProperty().addListener((o, a, b) -> {
-            if (!applyingTitle) {
-                if (popup.isShowing()) showSuggestions();
+            diagnosticPopup.hide();
+            if (!applyingTitle && !acceptingSuggestion) {
+                if (popup.isShowing()) {
+                    showSuggestions();
+                } else if (b.length() > a.length()) {
+                    scheduleDotSuggestions(b);
+                }
                 updateTitleSuggestions(false);
             }
             scheduleLint(b);
         });
         caretPositionProperty().addListener((o, a, b) -> {
             applyStyles();
+            if (!lintPending) updateLintStatusForCaret();
             caretHintUpdater.run();
         });
         scheduleLint("");
@@ -210,16 +269,193 @@ final class RoutineCodeArea extends CodeArea {
         this.headerValidation = headerValidation == null ? () -> "" : headerValidation;
     }
 
-    void setKnownClassNames(Supplier<java.util.Set<String>> knownClassNames) {
-        this.knownClassNames = knownClassNames == null ? java.util.Set::of : knownClassNames;
+    void setKnownClassNames(Supplier<Set<String>> knownClassNames) {
+        this.knownClassNames = knownClassNames == null ? Set::of : knownClassNames;
     }
 
     void recheck() { scheduleLint(getText()); }
 
+    private void indentSelectionOrInsertSpaces() {
+        var sel = getSelection();
+        int selStart = sel.getStart();
+        int selEnd = sel.getEnd();
+        String text = getText();
+        if (selEnd <= selStart || !text.substring(selStart, selEnd).contains("\n")) {
+            replaceSelection("    ");
+            return;
+        }
+        int lineStart = selStart == 0 ? 0 : text.lastIndexOf('\n', selStart - 1) + 1;
+        int effectiveEnd = text.charAt(selEnd - 1) == '\n' ? selEnd - 1 : selEnd;
+        int nextNl = text.indexOf('\n', effectiveEnd);
+        int blockEnd = nextNl < 0 ? text.length() : nextNl;
+        String block = text.substring(lineStart, blockEnd);
+        String[] lines = block.split("\n", -1);
+        int[] lineStarts = new int[lines.length];
+        var indented = new StringBuilder(block.length() + 4 * lines.length);
+        int cursor = lineStart;
+        for (int i = 0; i < lines.length; i++) {
+            lineStarts[i] = cursor;
+            if (i > 0) indented.append('\n');
+            indented.append("    ").append(lines[i]);
+            cursor += lines[i].length() + 1;
+        }
+        boolean caretAtStart = getCaretPosition() == selStart;
+        replaceText(lineStart, blockEnd, indented.toString());
+        int newStart = adjustOffsetAfterIndent(selStart, lineStarts);
+        int newEnd = adjustOffsetAfterIndent(selEnd, lineStarts);
+        if (caretAtStart) selectRange(newEnd, newStart);
+        else selectRange(newStart, newEnd);
+    }
+
+    private void unindentSelection() {
+        var sel = getSelection();
+        int selStart = sel.getStart();
+        int selEnd = sel.getEnd();
+        String text = getText();
+        int lineStart = selStart == 0 ? 0 : text.lastIndexOf('\n', selStart - 1) + 1;
+        int effectiveEnd = (selEnd > selStart && text.charAt(selEnd - 1) == '\n') ? selEnd - 1 : selEnd;
+        int nextNl = text.indexOf('\n', effectiveEnd);
+        int blockEnd = nextNl < 0 ? text.length() : nextNl;
+        String block = text.substring(lineStart, blockEnd);
+        String[] lines = block.split("\n", -1);
+        int[] lineStarts = new int[lines.length];
+        int[] removedPerLine = new int[lines.length];
+        var unindented = new StringBuilder(block.length());
+        int cursor = lineStart;
+        int totalRemoved = 0;
+        for (int i = 0; i < lines.length; i++) {
+            lineStarts[i] = cursor;
+            String line = lines[i];
+            int removed = 0;
+            if (line.startsWith("\t")) {
+                removed = 1;
+            } else {
+                while (removed < 4 && removed < line.length() && line.charAt(removed) == ' ') removed++;
+            }
+            removedPerLine[i] = removed;
+            totalRemoved += removed;
+            if (i > 0) unindented.append('\n');
+            unindented.append(line, removed, line.length());
+            cursor += line.length() + 1;
+        }
+        if (totalRemoved == 0) return;
+        boolean hasSelection = selEnd > selStart;
+        boolean caretAtStart = hasSelection && getCaretPosition() == selStart;
+        replaceText(lineStart, blockEnd, unindented.toString());
+        int newStart = adjustOffsetAfterUnindent(selStart, lineStarts, removedPerLine);
+        if (!hasSelection) {
+            moveTo(newStart);
+        } else {
+            int newEnd = adjustOffsetAfterUnindent(selEnd, lineStarts, removedPerLine);
+            if (caretAtStart) selectRange(newEnd, newStart);
+            else selectRange(newStart, newEnd);
+        }
+    }
+
+    private static int adjustOffsetAfterIndent(int pos, int[] lineStarts) {
+        int shift = 0;
+        for (int start : lineStarts) {
+            if (pos > start) shift += 4;
+            else break;
+        }
+        return pos + shift;
+    }
+
+    private static int adjustOffsetAfterUnindent(int pos, int[] lineStarts, int[] removedPerLine) {
+        int shift = 0;
+        for (int i = 0; i < lineStarts.length; i++) {
+            if (pos <= lineStarts[i]) break;
+            shift += Math.min(removedPerLine[i], pos - lineStarts[i]);
+        }
+        return pos - shift;
+    }
+
+    private void handleEnter() {
+        var sel = getSelection();
+        int selStart = sel.getStart();
+        int selEnd = sel.getEnd();
+        String text = getText();
+        String before = text.substring(0, selStart);
+        String line = before.substring(before.lastIndexOf('\n') + 1);
+        String baseIndent = line.replaceFirst("^(\\s*).*", "$1");
+        String after = text.substring(selEnd);
+        if (line.stripTrailing().endsWith("{")) {
+            int wsBeforeBrace = 0;
+            while (wsBeforeBrace < after.length()
+                && (after.charAt(wsBeforeBrace) == ' ' || after.charAt(wsBeforeBrace) == '\t')) {
+                wsBeforeBrace++;
+            }
+            if (wsBeforeBrace < after.length() && after.charAt(wsBeforeBrace) == '}') {
+                String innerIndent = baseIndent + "    ";
+                replaceText(selStart, selEnd + wsBeforeBrace, "\n" + innerIndent + "\n" + baseIndent);
+                moveTo(selStart + 1 + innerIndent.length());
+                return;
+            }
+            replaceSelection("\n" + baseIndent + "    ");
+            return;
+        }
+        replaceSelection("\n" + baseIndent);
+    }
+
+    private boolean dedentClosingBrace() {
+        var sel = getSelection();
+        int selStart = sel.getStart();
+        int selEnd = sel.getEnd();
+        String text = getText();
+        if (selEnd > selStart && text.substring(selStart, selEnd).contains("\n")) return false;
+        int lineStart = selStart == 0 ? 0 : text.lastIndexOf('\n', selStart - 1) + 1;
+        String beforeOnLine = text.substring(lineStart, selStart);
+        if (beforeOnLine.isEmpty()) return false;
+        for (int i = 0; i < beforeOnLine.length(); i++) {
+            char c = beforeOnLine.charAt(i);
+            if (c != ' ' && c != '\t') return false;
+        }
+        int nextNl = text.indexOf('\n', selEnd);
+        int lineEnd = nextNl < 0 ? text.length() : nextNl;
+        for (int i = selEnd; i < lineEnd; i++) {
+            char c = text.charAt(i);
+            if (c != ' ' && c != '\t') return false;
+        }
+        int newLen = beforeOnLine.length();
+        if (beforeOnLine.endsWith("\t")) {
+            newLen--;
+        } else {
+            int spaces = 0;
+            while (newLen > 0 && spaces < 4 && beforeOnLine.charAt(newLen - 1) == ' ') {
+                newLen--;
+                spaces++;
+            }
+        }
+        if (newLen == beforeOnLine.length()) return false;
+        replaceText(lineStart, selEnd, beforeOnLine.substring(0, newLen) + "}");
+        return true;
+    }
+
+    private void scheduleDotSuggestions(String expectedText) {
+        Platform.runLater(() -> {
+            if (applyingTitle || acceptingSuggestion || !getText().equals(expectedText)) return;
+            int caret = getCaretPosition();
+            if (caret < 2 || caret > expectedText.length() || expectedText.charAt(caret - 1) != '.') return;
+            char beforeDot = expectedText.charAt(caret - 2);
+            if (beforeDot != ')' && !Character.isJavaIdentifierPart(beforeDot)) return;
+            var dotStyles = getStyleAtPosition(caret - 1);
+            var prevStyles = getStyleAtPosition(caret - 2);
+            if (dotStyles.contains("comment") || dotStyles.contains("string")
+                || prevStyles.contains("comment") || prevStyles.contains("string")
+                || prevStyles.contains("number")) {
+                return;
+            }
+            showSuggestions();
+        });
+    }
+
     private void scheduleLint(String text) {
         long current = ++revision;
         boolean checkCheckpoints = resumable.getAsBoolean();
+        var rawClasses = knownClassNames.get();
+        Set<String> classes = rawClasses == null || rawClasses.isEmpty() ? Set.of() : Set.copyOf(rawClasses);
         if (pending != null) pending.cancel(false);
+        lintPending = true;
         problems = List.of();
         applyStyles();
         lintStatus.setText("Checking syntax…");
@@ -236,59 +472,104 @@ final class RoutineCodeArea extends CodeArea {
                     int end = Math.min(text.length(), Math.max(start + 1, rawEnd));
                     found.add(new Problem(start, end, problem.getMessage()));
                 }
-                if (checkCheckpoints) result.getResult().ifPresent(block -> {
-                    for (var call : block.findAll(com.github.javaparser.ast.expr.MethodCallExpr.class)) {
-                        if (!call.getNameAsString().equals("checkpoint") || call.getScope().isPresent()) continue;
-                        var statement = call.getParentNode().orElse(null);
-                        if (!(statement instanceof com.github.javaparser.ast.stmt.ExpressionStmt) ||
-                            statement.getParentNode().orElse(null) != block) {
-                            var rangeOpt = call.getRange();
-                            int rawStart = rangeOpt.map(range -> offset(text, range.begin.line, range.begin.column)).orElse(0);
-                            int start = Math.max(0, Math.min(rawStart, Math.max(0, text.length() - 1)));
-                            int rawEnd = rangeOpt.map(range -> offset(text, range.end.line, range.end.column) + 1).orElse(start + 1);
-                            int end = Math.min(text.length(), Math.max(start + 1, rawEnd));
-                            found.add(new Problem(start, end, "checkpoint must be a top-level body statement"));
+                result.getResult().ifPresent(block -> {
+                    for (var call : block.findAll(MethodCallExpr.class)) {
+                        if (call.getNameAsString().equals("checkpoint") && call.getScope().isEmpty()) {
+                            if (!checkCheckpoints) {
+                                found.add(nodeProblem(text, call, "Enable 'Resumable' under Advanced to use checkpoint(...)"));
+                                continue;
+                            }
+                            var statement = call.getParentNode().orElse(null);
+                            if (!(statement instanceof ExpressionStmt) || statement.getParentNode().orElse(null) != block) {
+                                found.add(nodeProblem(text, call, "checkpoint must be a top-level body statement"));
+                            }
+                            var seenVars = new HashSet<String>();
+                            for (var arg : call.getArguments()) {
+                                if (!(arg instanceof NameExpr nameExpr)) {
+                                    found.add(nodeProblem(text, arg, "Checkpoint requires a variable: " + arg));
+                                } else if (!seenVars.add(nameExpr.getNameAsString())) {
+                                    found.add(nodeProblem(text, arg, "Duplicate checkpoint variable: " + nameExpr.getNameAsString()));
+                                }
+                            }
+                        } else if (!classes.isEmpty()
+                            && call.getNameAsString().equals("run")
+                            && call.getScope().filter(s -> s instanceof NameExpr ne && ne.getNameAsString().equals("core")).isPresent()
+                            && !call.getArguments().isEmpty()) {
+                            var firstArg = call.getArgument(0);
+                            if (firstArg instanceof NameExpr || firstArg instanceof FieldAccessExpr) {
+                                String argName = firstArg.toString();
+                                if (classes.contains(argName)) {
+                                    found.add(nodeProblem(text, firstArg,
+                                        "core.run expects " + argName + ".class (or an instance), not the bare class name"));
+                                }
+                            }
                         }
                     }
                 });
-                var classes = knownClassNames.get();
-                if (!classes.isEmpty()) {
-                    var runCall = Pattern.compile("\\bcore\\s*\\.\\s*run\\s*\\(\\s*([A-Za-z_][A-Za-z0-9_.]*)\\s*(?=[,)])").matcher(text);
-                    while (runCall.find()) {
-                        String arg = runCall.group(1);
-                        if (!arg.endsWith(".class") && classes.contains(arg)) {
-                            found.add(new Problem(runCall.start(1), runCall.end(1),
-                                "core.run expects " + arg + ".class (or an instance), not the bare class name"));
-                        }
-                    }
-                }
-                String headerIssue = headerValidation.get();
                 Platform.runLater(() -> {
                     if (revision != current) return;
+                    lintPending = false;
                     problems = List.copyOf(found);
-                    if (!found.isEmpty()) {
-                        lintStatus.setText(friendlyMessage(found.getFirst().message()));
-                        setStatusStyle("routine-status-error");
-                    } else if (headerIssue != null && !headerIssue.isBlank()) {
-                        lintStatus.setText("Fill in: " + headerIssue);
-                        setStatusStyle("routine-status-warn");
-                    } else {
-                        lintStatus.setText("Ready");
-                        setStatusStyle("routine-status-ok");
-                    }
+                    lastHeaderIssue = headerValidation.get();
+                    updateLintStatusForCaret();
                     applyStyles();
                     caretHintUpdater.run();
                 });
             } catch (Throwable failure) {
                 Platform.runLater(() -> {
                     if (revision != current) return;
+                    lintPending = false;
                     problems = List.of();
                     lintStatus.setText("Syntax check failed: " + failure.getMessage());
+                    setStatusStyle("routine-status-error");
                     applyStyles();
                 });
             }
         }, 300, TimeUnit.MILLISECONDS);
     }
+
+    private static Problem nodeProblem(String text, Node node, String message) {
+        var rangeOpt = node.getRange();
+        int rawStart = rangeOpt.map(range -> offset(text, range.begin.line, range.begin.column)).orElse(0);
+        int start = Math.max(0, Math.min(rawStart, Math.max(0, text.length() - 1)));
+        int rawEnd = rangeOpt.map(range -> offset(text, range.end.line, range.end.column) + 1).orElse(start + 1);
+        int end = Math.min(text.length(), Math.max(start + 1, rawEnd));
+        return new Problem(start, end, message);
+    }
+
+    private Problem problemAt(int position, boolean inclusiveEnd) {
+        Problem best = null;
+        for (Problem p : problems) {
+            if (position >= p.start() && position < p.end()) {
+                if (best == null || (p.end() - p.start()) < (best.end() - best.start())) best = p;
+            }
+        }
+        if (best != null || !inclusiveEnd) return best;
+        for (Problem p : problems) {
+            if (position >= p.start() && position <= p.end()) {
+                if (best == null || (p.end() - p.start()) < (best.end() - best.start())) best = p;
+            }
+        }
+        return best;
+    }
+
+    private void updateLintStatusForCaret() {
+        Problem atCaret = problemAt(getCaretPosition(), true);
+        if (atCaret != null) {
+            lintStatus.setText(friendlyMessage(atCaret.message()));
+            setStatusStyle("routine-status-error");
+        } else if (!problems.isEmpty()) {
+            lintStatus.setText(friendlyMessage(problems.getFirst().message()));
+            setStatusStyle("routine-status-error");
+        } else if (lastHeaderIssue != null && !lastHeaderIssue.isBlank()) {
+            lintStatus.setText("Fill in: " + lastHeaderIssue);
+            setStatusStyle("routine-status-warn");
+        } else {
+            lintStatus.setText("Ready");
+            setStatusStyle("routine-status-ok");
+        }
+    }
+
     private void setStatusStyle(String styleClass) {
         lintStatus.getStyleClass().removeAll("routine-status-ok", "routine-status-warn", "routine-status-error");
         lintStatus.getStyleClass().add(styleClass);
@@ -317,36 +598,69 @@ final class RoutineCodeArea extends CodeArea {
         }
         return pos + Math.max(0, column - (line == 1 ? 2 : 1));
     }
+    private static List<String> stylesForMask(int mask) {
+        List<String> cached = STYLE_CACHE[mask];
+        if (cached != null) return cached;
+        if (mask == 0) {
+            STYLE_CACHE[0] = List.of();
+            return List.of();
+        }
+        var list = new ArrayList<String>(Integer.bitCount(mask));
+        for (int bit = 0; bit < STYLE_NAMES.length; bit++) {
+            if ((mask & (1 << bit)) != 0) {
+                list.add(STYLE_NAMES[bit]);
+            }
+        }
+        List<String> immutable = List.copyOf(list);
+        STYLE_CACHE[mask] = immutable;
+        return immutable;
+    }
+
     private void applyStyles() {
         String text = getText();
-        if (text.isEmpty()) return;
-        var styles = new ArrayList<java.util.Set<String>>(text.length());
-        for (int i = 0; i < text.length(); i++) styles.add(new java.util.HashSet<>());
+        int len = text.length();
+        if (len == 0) return;
+        int[] masks = new int[len];
         var matcher = TOKENS.matcher(text);
         while (matcher.find()) {
-            String style = matcher.group("COMMENT") != null ? "comment" : matcher.group("STRING") != null ? "string" : "keyword";
-            for (int i = matcher.start(); i < matcher.end(); i++) styles.get(i).add(style);
+            int bit = matcher.group("COMMENT") != null ? STYLE_COMMENT
+                : matcher.group("STRING") != null ? STYLE_STRING
+                : matcher.group("ANNOTATION") != null ? STYLE_ANNOTATION
+                : matcher.group("NUMBER") != null ? STYLE_NUMBER
+                : STYLE_KEYWORD;
+            int end = matcher.end();
+            for (int i = matcher.start(); i < end; i++) masks[i] |= bit;
         }
-        for (Problem p : problems) for (int i = p.start(); i < p.end() && i < text.length(); i++) styles.get(i).add("syntax-error");
+        for (Problem p : problems) {
+            int end = Math.min(p.end(), len);
+            for (int i = p.start(); i < end; i++) masks[i] |= STYLE_SYNTAX_ERROR;
+        }
         int caret = getCaretPosition();
         int index = caret > 0 && "()[]{}".indexOf(text.charAt(caret - 1)) >= 0 ? caret - 1 : caret;
-        if (index < text.length() && "()[]{}".indexOf(text.charAt(index)) >= 0) {
-            int match = matchingBracket(text, index, styles);
-            if (match >= 0) { styles.get(index).add("matching-bracket"); styles.get(match).add("matching-bracket"); }
+        if (index < len && "()[]{}".indexOf(text.charAt(index)) >= 0
+            && (masks[index] & (STYLE_COMMENT | STYLE_STRING)) == 0) {
+            int match = matchingBracket(text, index, masks);
+            if (match >= 0) {
+                masks[index] |= STYLE_MATCHING_BRACKET;
+                masks[match] |= STYLE_MATCHING_BRACKET;
+            } else {
+                masks[index] |= STYLE_UNMATCHED_BRACKET;
+            }
         }
         var spans = new StyleSpansBuilder<Collection<String>>();
         int runStart = 0;
-        for (int i = 1; i < styles.size(); i++) {
-            if (!styles.get(i).equals(styles.get(runStart))) {
-                spans.add(styles.get(runStart), i - runStart);
+        for (int i = 1; i < len; i++) {
+            if (masks[i] != masks[runStart]) {
+                spans.add(stylesForMask(masks[runStart]), i - runStart);
                 runStart = i;
             }
         }
-        spans.add(styles.get(runStart), styles.size() - runStart);
+        spans.add(stylesForMask(masks[runStart]), len - runStart);
         setStyleSpans(0, spans.create());
     }
-    private static int matchingBracket(String text, int index, List<java.util.Set<String>> styles) {
-        if (styles.get(index).contains("comment") || styles.get(index).contains("string")) return -1;
+
+    private static int matchingBracket(String text, int index, int[] masks) {
+        if ((masks[index] & (STYLE_COMMENT | STYLE_STRING)) != 0) return -1;
         String opens = "([{", closes = ")]}";
         char c = text.charAt(index);
         int type = opens.indexOf(c), direction = 1;
@@ -354,7 +668,7 @@ final class RoutineCodeArea extends CodeArea {
         if (type < 0) return -1;
         int depth = 0;
         for (int i = index; i >= 0 && i < text.length(); i += direction) {
-            if (styles.get(i).contains("comment") || styles.get(i).contains("string")) continue;
+            if ((masks[i] & (STYLE_COMMENT | STYLE_STRING)) != 0) continue;
             char ch = text.charAt(i);
             if (ch == c) depth++;
             else if (ch == (direction == 1 ? closes.charAt(type) : opens.charAt(type)) && --depth == 0) return i;
@@ -380,19 +694,25 @@ final class RoutineCodeArea extends CodeArea {
         choices.setItems(FXCollections.observableArrayList(items));
         choices.getSelectionModel().selectFirst();
         Bounds bounds = getCaretBounds().orElse(null);
-        if (bounds == null || getScene() == null) return;
+        if (bounds == null || getScene() == null || getScene().getWindow() == null) { popup.hide(); return; }
         popup.show(getScene().getWindow(), bounds.getMinX(), bounds.getMaxY());
     }
     private void acceptSuggestion() {
         var selected = choices.getSelectionModel().getSelectedItem();
+        popup.hide();
         if (selected == null) return;
-        replaceText(prefixStart(), getCaretPosition(), selected.text());
-        if (selected.importName() != null) addImport.accept(selected.importName());
-        popup.hide(); requestFocus();
+        acceptingSuggestion = true;
+        try {
+            replaceText(prefixStart(), getCaretPosition(), selected.text());
+            if (selected.importName() != null) addImport.accept(selected.importName());
+        } finally {
+            acceptingSuggestion = false;
+        }
+        requestFocus();
     }
 
     private int atTitleStart(String text, int caret) {
-        int lineStart = text.lastIndexOf('\n', Math.max(0, caret - 1)) + 1;
+        int lineStart = caret == 0 ? 0 : text.lastIndexOf('\n', caret - 1) + 1;
         for (int i = caret - 1; i >= lineStart; i--) {
             char ch = text.charAt(i);
             if (ch == '@') {
@@ -454,7 +774,7 @@ final class RoutineCodeArea extends CodeArea {
         titleChoices.setItems(FXCollections.observableArrayList(matches));
         titleChoices.getSelectionModel().selectFirst();
         Bounds bounds = getCaretBounds().orElse(null);
-        if (bounds == null || getScene() == null) return;
+        if (bounds == null || getScene() == null || getScene().getWindow() == null) { titlePopup.hide(); return; }
         titlePopup.show(getScene().getWindow(), bounds.getMinX(), bounds.getMaxY());
     }
 
