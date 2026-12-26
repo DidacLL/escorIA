@@ -1,0 +1,636 @@
+package escoria.companion;
+
+import escoria.companion.CompanionMorphology.PupilShape;
+import escoria.companion.CompanionExpression.ExpressionFrame;
+import escoria.companion.UnfoldGeometry.StageBounds;
+import escoria.companion.UnfoldGeometry.UnfoldFrame;
+import escoria.protocol.LocalProtocol;
+import escoria.protocol.Notification;
+import escoria.protocol.NotificationResponse;
+import escoria.protocol.Request;
+import escoria.protocol.Response;
+import java.io.EOFException;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Properties;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
+import javafx.application.Platform;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.Button;
+import javafx.scene.control.TextField;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.PickResult;
+import javafx.stage.Screen;
+import javafx.stage.Stage;
+import javafx.util.Duration;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class CompanionChallengerTest {
+
+    @BeforeAll
+    static void initJavaFx() {
+        try {
+            Platform.startup(() -> {});
+        } catch (IllegalStateException alreadyStarted) {
+            // Already running.
+        } catch (UnsupportedOperationException noDisplay) {
+            Assumptions.abort("JavaFX display unavailable: " + noDisplay.getMessage());
+        }
+        Platform.setImplicitExit(false);
+    }
+
+    private static <T> T onFxThread(Supplier<T> action) {
+        if (Platform.isFxApplicationThread()) {
+            return action.get();
+        }
+        var future = new CompletableFuture<T>();
+        Platform.runLater(() -> {
+            try {
+                future.complete(action.get());
+            } catch (Throwable t) {
+                future.completeExceptionally(t);
+            }
+        });
+        try {
+            return future.get(15, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException(e);
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw new RuntimeException(e.getCause());
+        } catch (java.util.concurrent.TimeoutException e) {
+            throw new RuntimeException("Timed out waiting for FX thread", e);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Probe 2: Companion.java App Lifecycle & Loopback CoreServer E2E
+    // -------------------------------------------------------------------------
+
+    @Test
+    void companionLifecyclePollingDragPreferencePreservationPersistenceAndShutdown(
+        @TempDir Path tempDir
+    ) throws Exception {
+        ServerSocket serverSocket;
+        try {
+            serverSocket = new ServerSocket(LocalProtocol.PORT, 16, InetAddress.getLoopbackAddress());
+        } catch (IOException portBusy) {
+            Assumptions.abort("Loopback port " + LocalProtocol.PORT + " is already in use: " + portBusy.getMessage());
+            return;
+        }
+
+        var mapper = JsonMapper.builder().build();
+        var pending = new CopyOnWriteArrayList<Notification>();
+        var noticeId = UUID.randomUUID();
+        var questionId = UUID.randomUUID();
+        pending.add(new Notification(noticeId, UUID.randomUUID(), "Run finished", false, Instant.now()));
+        pending.add(new Notification(questionId, UUID.randomUUID(), "Confirm step?", true, Instant.now()));
+
+        var pollCount = new AtomicInteger();
+        var responsesReceived = new CopyOnWriteArrayList<NotificationResponse>();
+        var serverRunning = new AtomicBoolean(true);
+
+        Thread serverThread = new Thread(() -> {
+            while (serverRunning.get()) {
+                try (Socket client = serverSocket.accept()) {
+                    while (serverRunning.get()) {
+                        Request req;
+                        try {
+                            req = LocalProtocol.read(client.getInputStream(), Request.class);
+                        } catch (EOFException eof) {
+                            break;
+                        }
+                        if ("getNotifications".equals(req.method())) {
+                            pollCount.incrementAndGet();
+                            LocalProtocol.write(client.getOutputStream(),
+                                new Response(mapper.valueToTree(List.copyOf(pending)), null));
+                        } else if ("respondNotification".equals(req.method())) {
+                            NotificationResponse nr = mapper.treeToValue(req.arguments(), NotificationResponse.class);
+                            responsesReceived.add(nr);
+                            pending.removeIf(n -> n.id().equals(nr.id()));
+                            LocalProtocol.write(client.getOutputStream(), new Response(null, null));
+                        } else {
+                            LocalProtocol.write(client.getOutputStream(), new Response(null, "Unknown method"));
+                        }
+                    }
+                } catch (IOException ignored) {
+                    if (!serverRunning.get()) {
+                        break;
+                    }
+                }
+            }
+        }, "mock-core-server");
+        serverThread.setDaemon(true);
+        serverThread.start();
+
+        Path settingsPath = tempDir.resolve("companion.properties");
+        var initialProps = new Properties();
+        initialProps.setProperty("custom.preserved", "still-here");
+        initialProps.setProperty(CompanionSettings.KEY_ALWAYS_ON_TOP, "false");
+        initialProps.setProperty(CompanionSettings.KEY_OPACITY, "0.75");
+        initialProps.setProperty(CompanionSettings.KEY_SURFACE_MODE, "FRAMING");
+        try (var writer = Files.newBufferedWriter(settingsPath, StandardCharsets.UTF_8)) {
+            initialProps.store(writer, "Seed");
+        }
+
+        var companionRef = new AtomicReference<Companion>();
+        var stageRef = new AtomicReference<Stage>();
+
+        try {
+            onFxThread(() -> {
+                var companion = new Companion(new CoreNoticeGateway(), settingsPath);
+                var stage = new Stage();
+                companionRef.set(companion);
+                stageRef.set(stage);
+                companion.start(stage);
+
+                assertFalse(stage.isAlwaysOnTop());
+                assertEquals(0.75, stage.getOpacity(), 1e-3);
+                assertEquals(SurfaceMode.FRAMING, companion.view().getSurfaceMode());
+                assertEquals(SurfaceMode.FRAMING, companion.settings().surfaceMode());
+                return null;
+            });
+
+            // Wait for initial poll AND at least one 1s Timeline poll tick
+            long deadline = System.currentTimeMillis() + 6000;
+            while (System.currentTimeMillis() < deadline && pollCount.get() < 2) {
+                Thread.sleep(50);
+            }
+            assertTrue(pollCount.get() >= 2, "Expected >=2 polls via 1s Timeline, got " + pollCount.get());
+
+            onFxThread(() -> {
+                Companion companion = companionRef.get();
+                assertEquals("Core connected", companion.surfaceContent().statusLabel().getText());
+                assertEquals(2, companion.surfaceContent().messageCount());
+                assertTrue(companion.messageBadge().isVisible());
+                assertEquals("2 messages", companion.messageBadge().getText());
+
+                // Badge sits within Stage bounds
+                double bx = companion.messageBadge().getLayoutX();
+                double by = companion.messageBadge().getLayoutY();
+                assertTrue(bx >= 0 && bx <= companion.stage().getWidth());
+                assertTrue(by >= 0 && by <= companion.stage().getHeight());
+
+                // Click messageBadge -> opens FILLED without overwriting FRAMING preference
+                companion.messageBadge().fire();
+                assertTrue(companion.animator().isTargetUnfolded());
+                assertEquals(SurfaceMode.FILLED, companion.view().getSurfaceMode());
+                assertEquals(SurfaceMode.FRAMING, companion.settings().surfaceMode());
+                return null;
+            });
+
+            // Wait for unfold animation to finish
+            waitUntilFx(() -> companionRef.get().animator().isUnfolded(), 3000);
+
+            onFxThread(() -> {
+                Companion companion = companionRef.get();
+                assertFalse(companion.messageBadge().isVisible(), "Badge must hide when unfolded");
+                assertTrue(companion.surfaceContent().isVisible());
+                assertFalse(companion.surfaceContent().isMouseTransparent());
+
+                // Drag while unfolded: anchor shifts cleanly, quadrant stays locked, stage follows anchor
+                double startAnchorX = companion.anchorScreenX();
+                double startAnchorY = companion.anchorScreenY();
+                UnfoldQuadrant lockedQuadrant = companion.quadrant();
+                Rectangle2D vb = Companion.resolveScreenBounds(startAnchorX, startAnchorY);
+                double r = companion.view().getMorphology().radius();
+                double dx = (startAnchorX - 60.0 >= vb.getMinX() + r) ? -40.0 : 40.0;
+                double dy = (startAnchorY - 60.0 >= vb.getMinY() + r) ? -30.0 : 30.0;
+
+                Node hit = companion.view().getCreatureHitNode();
+                fireMouse(hit, MouseEvent.MOUSE_PRESSED, startAnchorX, startAnchorY, 1);
+                fireMouse(hit, MouseEvent.MOUSE_DRAGGED, startAnchorX + dx, startAnchorY + dy, 1);
+                fireMouse(hit, MouseEvent.MOUSE_RELEASED, startAnchorX + dx, startAnchorY + dy, 1);
+
+                assertEquals(startAnchorX + dx, companion.anchorScreenX(), 1e-4);
+                assertEquals(startAnchorY + dy, companion.anchorScreenY(), 1e-4);
+                assertEquals(lockedQuadrant, companion.quadrant(), "Quadrant must remain locked while unfolded");
+                UnfoldFrame frame = companion.view().getCurrentFrame();
+                assertEquals(companion.anchorScreenX(), companion.stage().getX() + frame.centerX(), 1.5);
+                assertEquals(companion.anchorScreenY(), companion.stage().getY() + frame.centerY(), 1.5);
+
+                // Reply to question and dismiss notice over real loopback TCP
+                List<TextField> fields = findAll(companion.surfaceContent().noticesBox(), TextField.class);
+                assertEquals(1, fields.size());
+                fields.getFirst().setText("approved-e2e");
+
+                List<Button> buttons = findAll(companion.surfaceContent().noticesBox(), Button.class);
+                buttons.stream().filter(b -> "Send".equals(b.getText())).findFirst().orElseThrow().fire();
+                buttons.stream().filter(b -> "Dismiss".equals(b.getText())).findFirst().orElseThrow().fire();
+                return null;
+            });
+
+            // Wait for responses & poll clear
+            deadline = System.currentTimeMillis() + 5000;
+            while (System.currentTimeMillis() < deadline
+                && (responsesReceived.size() < 2 || !pending.isEmpty())) {
+                Thread.sleep(50);
+            }
+            assertEquals(2, responsesReceived.size());
+            assertTrue(pending.isEmpty());
+            waitUntilFx(() -> companionRef.get().surfaceContent().messageCount() == 0, 3000);
+
+            // Retract -> must restore FRAMING view mode without touching settings
+            onFxThread(() -> {
+                companionRef.get().surfaceContent().retractButton().fire();
+                return null;
+            });
+            waitUntilFx(() -> companionRef.get().animator().isRetracted(), 3000);
+
+            onFxThread(() -> {
+                Companion companion = companionRef.get();
+                assertEquals(SurfaceMode.FRAMING, companion.view().getSurfaceMode());
+                assertEquals(SurfaceMode.FRAMING, companion.settings().surfaceMode());
+                assertFalse(companion.messageBadge().isVisible(), "No pending messages -> badge stays hidden");
+
+                // Double-click creature while retracted -> opens FILLED while keeping FRAMING preference
+                Node hit = companion.view().getCreatureHitNode();
+                fireMouse(hit, MouseEvent.MOUSE_CLICKED, companion.anchorScreenX(), companion.anchorScreenY(), 2);
+                assertTrue(companion.animator().isTargetUnfolded());
+                assertEquals(SurfaceMode.FILLED, companion.view().getSurfaceMode());
+                assertEquals(SurfaceMode.FRAMING, companion.settings().surfaceMode());
+
+                // Double-click again -> retracts back
+                fireMouse(hit, MouseEvent.MOUSE_CLICKED, companion.anchorScreenX(), companion.anchorScreenY(), 2);
+                assertFalse(companion.animator().isTargetUnfolded());
+                return null;
+            });
+            waitUntilFx(() -> companionRef.get().animator().isRetracted(), 3000);
+
+            // Drag while retracted to opposite corner -> updates anchor & flips quadrant
+            onFxThread(() -> {
+                Companion companion = companionRef.get();
+                Rectangle2D vb = Screen.getPrimary().getVisualBounds();
+                double r = companion.view().getMorphology().radius();
+                double startX = companion.anchorScreenX();
+                double startY = companion.anchorScreenY();
+                double targetX = vb.getMinX() + r + 12.0;
+                double targetY = vb.getMinY() + r + 12.0;
+
+                Node hit = companion.view().getCreatureHitNode();
+                fireMouse(hit, MouseEvent.MOUSE_PRESSED, startX, startY, 1);
+                fireMouse(hit, MouseEvent.MOUSE_DRAGGED, targetX, targetY, 1);
+                fireMouse(hit, MouseEvent.MOUSE_RELEASED, targetX, targetY, 1);
+
+                assertEquals(targetX, companion.anchorScreenX(), 1.0);
+                assertEquals(targetY, companion.anchorScreenY(), 1.0);
+                assertEquals(UnfoldQuadrant.DOWN_RIGHT, companion.quadrant());
+
+                // Persist alwaysOnTop, opacity, SurfaceMode.STRIP via surface controls
+                companion.surfaceContent().alwaysOnTopCheckBox().setSelected(true);
+                companion.surfaceContent().opacitySlider().setValue(0.62);
+                companion.surfaceContent().surfaceModeBox().setValue(SurfaceMode.STRIP);
+                return null;
+            });
+
+            waitUntilFx(() -> companionRef.get().animator().isUnfolded(), 3000);
+            onFxThread(() -> {
+                Companion companion = companionRef.get();
+                assertTrue(companion.stage().isAlwaysOnTop());
+                assertEquals(0.62, companion.stage().getOpacity(), 1e-3);
+                assertEquals(SurfaceMode.STRIP, companion.view().getSurfaceMode());
+                return null;
+            });
+
+            // Verify companion.properties persisted all changes + custom.preserved key
+            var savedProps = new Properties();
+            try (var reader = Files.newBufferedReader(settingsPath, StandardCharsets.UTF_8)) {
+                savedProps.load(reader);
+            }
+            assertEquals("still-here", savedProps.getProperty("custom.preserved"));
+            assertEquals("true", savedProps.getProperty(CompanionSettings.KEY_ALWAYS_ON_TOP));
+            assertEquals(0.62, Double.parseDouble(savedProps.getProperty(CompanionSettings.KEY_OPACITY)), 1e-3);
+            assertEquals("STRIP", savedProps.getProperty(CompanionSettings.KEY_SURFACE_MODE));
+
+            // Close stage -> clean shutdown stops polling & executor
+            onFxThread(() -> {
+                stageRef.get().close();
+                return null;
+            });
+
+            int pollsAtClose = pollCount.get();
+            Thread.sleep(1300);
+            assertEquals(pollsAtClose, pollCount.get(), "Polling must stop after stage.close()");
+        } finally {
+            serverRunning.set(false);
+            try {
+                serverSocket.close();
+            } catch (IOException ignored) {
+            }
+            Stage s = stageRef.get();
+            if (s != null) {
+                onFxThread(() -> {
+                    if (s.isShowing()) {
+                        s.close();
+                    }
+                    return null;
+                });
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Probe 3: Boundary & Stress Probes
+    // -------------------------------------------------------------------------
+
+    @Test
+    void screenEdgeAndExtremeAnchorClampingAlwaysStaysWithinBounds(@TempDir Path tempDir) throws Exception {
+        var stageRef = new AtomicReference<Stage>();
+        try {
+            Path settingsPath = tempDir.resolve("edge.properties");
+            // Seed off-screen negative anchor coordinates
+            CompanionSettings.save(settingsPath, CompanionSettings.DEFAULT.withAnchor(-5000.0, -5000.0));
+
+            onFxThread(() -> {
+                var gateway = new CoreNoticeGateway(() -> new escoria.protocol.CoreClient() {
+                    @Override
+                    public void connect() throws IOException {
+                        throw new IOException("offline");
+                    }
+                });
+                var companion = new Companion(gateway, settingsPath);
+                var stage = new Stage();
+                stageRef.set(stage);
+                companion.start(stage);
+
+                Rectangle2D vb = Companion.resolveScreenBounds(companion.anchorScreenX(), companion.anchorScreenY());
+                double r = companion.view().getMorphology().radius();
+                assertEquals(vb.getMinX() + r, companion.anchorScreenX(), 1e-6);
+                assertEquals(vb.getMinY() + r, companion.anchorScreenY(), 1e-6);
+                assertEquals(UnfoldQuadrant.DOWN_RIGHT, companion.quadrant());
+
+                // Drag way past maxX/maxY -> clamped cleanly to maxX - r, maxY - r and flips to UP_LEFT
+                Node hit = companion.view().getCreatureHitNode();
+                double startX = companion.anchorScreenX();
+                double startY = companion.anchorScreenY();
+                fireMouse(hit, MouseEvent.MOUSE_PRESSED, startX, startY, 1);
+                fireMouse(hit, MouseEvent.MOUSE_DRAGGED, vb.getMaxX() + 9999.0, vb.getMaxY() + 9999.0, 1);
+                fireMouse(hit, MouseEvent.MOUSE_RELEASED, vb.getMaxX() + 9999.0, vb.getMaxY() + 9999.0, 1);
+
+                assertEquals(vb.getMaxX() - r, companion.anchorScreenX(), 1e-6);
+                assertEquals(vb.getMaxY() - r, companion.anchorScreenY(), 1e-6);
+                assertEquals(UnfoldQuadrant.UP_LEFT, companion.quadrant());
+
+                // Corner quadrant selection checks
+                assertEquals(UnfoldQuadrant.UP_RIGHT,
+                    UnfoldQuadrant.forScreenPoint(vb.getMinX(), vb.getMaxY(), vb));
+                assertEquals(UnfoldQuadrant.DOWN_LEFT,
+                    UnfoldQuadrant.forScreenPoint(vb.getMaxX(), vb.getMinY(), vb));
+
+                stage.close();
+                return null;
+            });
+        } finally {
+            Stage s = stageRef.get();
+            if (s != null) {
+                onFxThread(() -> {
+                    if (s.isShowing()) {
+                        s.close();
+                    }
+                    return null;
+                });
+            }
+        }
+    }
+
+    @Test
+    void animatorRapidMidFlightTogglesAndRapidExpressionSwitchesSettleCleanly() throws Exception {
+        var viewRef = new AtomicReference<CompanionCreatureView>();
+        var animatorRef = new AtomicReference<CompanionAnimator>();
+        var invalidFrames = new CopyOnWriteArrayList<String>();
+
+        onFxThread(() -> {
+            var view = new CompanionCreatureView();
+            var animator = new CompanionAnimator(Duration.millis(80), Duration.millis(60));
+            view.bind(animator);
+            viewRef.set(view);
+            animatorRef.set(animator);
+
+            animator.expressionFrameProperty().addListener((obs, oldVal, frame) -> {
+                if (frame == null || !Double.isFinite(frame.pupilScale()) || frame.pupilScale() <= 0.1) {
+                    invalidFrames.add("Invalid expression frame: " + frame);
+                }
+            });
+            return null;
+        });
+
+        try {
+            // Rapidly toggle & switch expressions every 12ms
+            CompanionExpression[] exprs = CompanionExpression.values();
+            for (int i = 0; i < 18; i++) {
+                final int idx = i;
+                onFxThread(() -> {
+                    animatorRef.get().toggle();
+                    animatorRef.get().setExpression(exprs[idx % exprs.length]);
+                    return null;
+                });
+                Thread.sleep(12);
+            }
+
+            // Force final unfold + SCEPTICAL, then wait to settle
+            onFxThread(() -> {
+                animatorRef.get().unfold();
+                animatorRef.get().setExpression(CompanionExpression.SCEPTICAL);
+                return null;
+            });
+            waitUntilFx(() -> animatorRef.get().isUnfolded(), 2000);
+            Thread.sleep(150);
+
+            onFxThread(() -> {
+                CompanionAnimator anim = animatorRef.get();
+                assertTrue(anim.isUnfolded());
+                assertEquals(CompanionExpression.SCEPTICAL, anim.targetExpression());
+                ExpressionFrame expected = CompanionExpression.interpolate(
+                    CompanionExpression.SCEPTICAL, CompanionExpression.SCEPTICAL, 1.0);
+                assertEquals(expected.pupilOffsetYRatio(), anim.getExpressionFrame().pupilOffsetYRatio(), 1e-4);
+                assertTrue(invalidFrames.isEmpty(), "Unexpected invalid frames: " + invalidFrames);
+                return null;
+            });
+
+            // Now rapidly toggle again and settle retracted
+            for (int i = 0; i < 7; i++) {
+                onFxThread(() -> {
+                    animatorRef.get().toggle();
+                    return null;
+                });
+                Thread.sleep(10);
+            }
+            onFxThread(() -> {
+                animatorRef.get().retract();
+                animatorRef.get().setExpression(CompanionExpression.NEUTRAL);
+                return null;
+            });
+            waitUntilFx(() -> animatorRef.get().isRetracted(), 2000);
+            Thread.sleep(120);
+
+            onFxThread(() -> {
+                assertTrue(animatorRef.get().isRetracted());
+                assertEquals(CompanionExpression.NEUTRAL, animatorRef.get().targetExpression());
+                assertTrue(viewRef.get().getBodyCircle().isVisible());
+                return null;
+            });
+        } finally {
+            onFxThread(() -> {
+                if (animatorRef.get() != null) {
+                    animatorRef.get().stop();
+                }
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void coreNoticeGatewaySurvivesConcurrentPollRespondAndShutdownStorm() throws Exception {
+        for (int round = 0; round < 10; round++) {
+            var counter = new AtomicInteger();
+            var errors = new CopyOnWriteArrayList<Throwable>();
+            var gateway = new CoreNoticeGateway(() -> new escoria.protocol.CoreClient() {
+                @Override
+                public void connect() throws IOException {
+                    if (counter.incrementAndGet() % 7 == 0) {
+                        throw new IOException("simulated transient failure");
+                    }
+                }
+
+                @Override
+                public void disconnect() {
+                }
+
+                @Override
+                public List<Notification> getNotifications() {
+                    try {
+                        Thread.sleep(1);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    return List.of();
+                }
+
+                @Override
+                public void respondNotification(UUID id, String answer) {
+                }
+            });
+
+            int threads = 8;
+            ExecutorService storm = Executors.newFixedThreadPool(threads);
+            var startGate = new CountDownLatch(1);
+            var doneGate = new CountDownLatch(threads);
+
+            for (int t = 0; t < threads; t++) {
+                final int worker = t;
+                storm.submit(() -> {
+                    try {
+                        startGate.await();
+                        for (int i = 0; i < 60; i++) {
+                            if (worker == 0 && i == 25) {
+                                gateway.shutdown();
+                            }
+                            if ((i + worker) % 2 == 0) {
+                                gateway.submitPoll(list -> {}, err -> {});
+                            } else {
+                                gateway.submitResponse(UUID.randomUUID(), "r" + i, () -> {}, err -> {});
+                            }
+                        }
+                    } catch (Throwable failure) {
+                        errors.add(failure);
+                    } finally {
+                        doneGate.countDown();
+                    }
+                });
+            }
+
+            startGate.countDown();
+            assertTrue(doneGate.await(10, TimeUnit.SECONDS));
+            storm.shutdownNow();
+            gateway.shutdown();
+
+            // Wait briefly for any in-flight worker task to exit its finally block
+            long deadline = System.currentTimeMillis() + 2000;
+            while (gateway.isPolling() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(10);
+            }
+
+            assertTrue(errors.isEmpty(), "Storm threw unexpected errors: " + errors);
+            assertTrue(gateway.isShutdown());
+            assertFalse(gateway.isPolling(), "polling flag leaked after shutdown storm on round " + round);
+        }
+    }
+
+    private static void waitUntilFx(Supplier<Boolean> condition, long timeoutMs) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (System.currentTimeMillis() < deadline) {
+            if (Boolean.TRUE.equals(onFxThread(condition))) {
+                return;
+            }
+            Thread.sleep(20);
+        }
+        assertTrue(Boolean.TRUE.equals(onFxThread(condition)), "Timed out waiting for FX condition");
+    }
+
+    private static void fireMouse(
+        Node target,
+        javafx.event.EventType<MouseEvent> type,
+        double screenX,
+        double screenY,
+        int clickCount
+    ) {
+        var event = new MouseEvent(
+            type,
+            0.0, 0.0,
+            screenX, screenY,
+            MouseButton.PRIMARY,
+            clickCount,
+            false, false, false, false,
+            type != MouseEvent.MOUSE_RELEASED && type != MouseEvent.MOUSE_CLICKED,
+            false, false,
+            true, false, false,
+            new PickResult(target, 0.0, 0.0)
+        );
+        target.fireEvent(event);
+    }
+
+    private static <T extends Node> List<T> findAll(Parent root, Class<T> type) {
+        var found = new ArrayList<T>();
+        for (Node child : root.getChildrenUnmodifiable()) {
+            if (type.isInstance(child)) {
+                found.add(type.cast(child));
+            }
+            if (child instanceof Parent nested) {
+                found.addAll(findAll(nested, type));
+            }
+        }
+        return found;
+    }
+}
