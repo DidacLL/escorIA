@@ -13,7 +13,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
-import javafx.scene.image.ImageView;
 import javafx.scene.image.PixelWriter;
 import javafx.scene.image.WritableImage;
 import javafx.scene.paint.Color;
@@ -406,109 +405,63 @@ class OperationInputDirectUseTest {
     // -------------------------------------------------------------------------
 
     @Test
-    void affordanceDetectionCoversOcrDocumentsSpeechExtractAndPath() {
+    void affordanceDetectionIsDrivenByJavaTypeContractNotEnglishProse() {
         TypeDTO stringType = scalar("java.lang.String");
+        TypeDTO pathType = scalar("java.nio.file.Path");
         TypeDTO intType = scalar("java.lang.Integer");
 
-        OperationDTO ocrOp = new OperationDTO(
-            "escoria.operations.ocr.OcrRecognize",
-            "OCR Recognize",
-            "Recognize text from an image or scanned PDF.",
-            recordType("OcrRecognize.Input", List.of(
-                new FieldDTO("filePath", "Image or scanned PDF file", stringType),
-                new FieldDTO("language", "OCR language code", stringType),
-                new FieldDTO("page", "1-based page number", intType)
-            )),
-            stringType,
-            List.of()
-        );
-        OperationDTO docExtractOp = new OperationDTO(
-            "escoria.operations.document.DocumentTextExtract",
-            "Document Text Extract",
-            "Extract text from PDF or DOCX.",
-            recordType("DocumentTextExtract.Input", List.of(
-                new FieldDTO("filePath", "Path to PDF or DOCX file", stringType)
-            )),
-            stringType,
-            List.of()
-        );
-        OperationDTO docRoutineOp = new OperationDTO(
-            "escoria.routines.document.DocumentRecognizeRoutine",
-            "Document Recognize",
-            "Extract text and OCR scanned pages from PDF or DOCX.",
-            recordType("DocumentRecognizeRoutine.Input", List.of(
-                new FieldDTO("filePath", "Path to PDF or DOCX document", stringType),
-                new FieldDTO("language", "OCR language", stringType)
-            )),
-            stringType,
-            List.of()
-        );
-        OperationDTO speechOp = new OperationDTO(
-            "escoria.operations.audio.SpeechRecognize",
-            "Speech Recognize",
-            "Transcribe a WAV audio file.",
-            recordType("SpeechRecognize.Input", List.of(
-                new FieldDTO("filePath", "Path to audio WAV file", stringType),
-                new FieldDTO("modelPath", "Path to Vosk model directory", stringType)
-            )),
-            stringType,
-            List.of()
-        );
-        OperationDTO extractOp = new OperationDTO(
-            "escoria.routines.extraction.LocateAndExtractRoutine",
-            "Locate and Extract",
-            "Locate and extract a target span.",
-            recordType("Extract.Input", List.of(
-                new FieldDTO("sourceText", "Source text", stringType),
-                new FieldDTO("target", "", recordType("ExtractionTarget", List.of(
-                    new FieldDTO("fieldName", "Field name", stringType)
-                )))
-            )),
-            stringType,
-            List.of("escoria.families.Extract")
-        );
+        assertEquals(OperationInput.FieldAffordance.FILE_PATH, OperationInput.classifyField(pathType));
+        assertEquals(OperationInput.FieldAffordance.LONG_TEXT, OperationInput.classifyField(stringType));
+        assertEquals(OperationInput.FieldAffordance.PLAIN_TEXT, OperationInput.classifyField(intType));
+        assertEquals(OperationInput.FieldAffordance.PLAIN_TEXT, OperationInput.classifyField(null));
 
-        assertEquals(OperationInput.FieldAffordance.IMAGE_FILE_PATH,
-            OperationInput.classifyField(stringType, ocrOp, ocrOp.inputType().fields().get(0)));
-        assertEquals(OperationInput.FieldAffordance.SHORT_IDENTIFIER,
-            OperationInput.classifyField(stringType, ocrOp, ocrOp.inputType().fields().get(1)));
-        assertEquals(OperationInput.FieldAffordance.DOCUMENT_FILE_PATH,
-            OperationInput.classifyField(stringType, docExtractOp, docExtractOp.inputType().fields().get(0)));
-        assertEquals(OperationInput.FieldAffordance.DOCUMENT_FILE_PATH,
-            OperationInput.classifyField(stringType, docRoutineOp, docRoutineOp.inputType().fields().get(0)));
-        assertEquals(OperationInput.FieldAffordance.AUDIO_FILE_PATH,
-            OperationInput.classifyField(stringType, speechOp, speechOp.inputType().fields().get(0)));
-        assertEquals(OperationInput.FieldAffordance.DIRECTORY_PATH,
-            OperationInput.classifyField(stringType, speechOp, speechOp.inputType().fields().get(1)));
-        assertEquals(OperationInput.FieldAffordance.LONG_TEXT,
-            OperationInput.classifyField(stringType, extractOp, extractOp.inputType().fields().get(0)));
-        assertEquals(OperationInput.FieldAffordance.FILE_PATH,
-            OperationInput.classifyField(scalar("java.nio.file.Path"), null, new FieldDTO("inputFile", "", scalar("java.nio.file.Path"))));
+        TypeDTO proseRecord = recordType("ProseRecord", List.of(
+            new FieldDTO("audioSummary", "Summary of an audio file", stringType),
+            new FieldDTO("imageNotes", "Image or scanned PDF file", stringType),
+            new FieldDTO("folderDesc", "Path to Vosk model directory", stringType),
+            new FieldDTO("actualPath", "Any local path", pathType)
+        ));
 
         onFxThread(() -> {
             var input = new OperationInput();
 
-            input.show(ocrOp.inputType(), ocrOp);
-            assertTrue(hasButton(input, "Choose file…"));
-            assertTrue(hasButton(input, "Paste image"));
-            assertFalse(findAll(input, ImageView.class).isEmpty());
-            assertFalse(findAll(input, TextField.class).isEmpty());
+            // String fields stay clean text inputs regardless of English words in @Describe.
+            input.show(recordType("TextOnly", List.of(
+                new FieldDTO("audioSummary", "Summary of an audio file", stringType),
+                new FieldDTO("docNotes", "Path to PDF or DOCX file", stringType)
+            )));
+            assertTrue(hasButton(input, "Load text…"));
+            assertFalse(hasButton(input, "Choose file…"));
+            assertFalse(hasButton(input, "Choose folder…"));
+            assertFalse(hasButton(input, "Record WAV"));
+            assertFalse(hasButton(input, "Paste image"));
+            assertEquals(2, findAll(input, TextArea.class).size());
+            assertTrue(findAll(input, TextField.class).isEmpty());
 
-            input.show(docExtractOp.inputType(), docExtractOp);
+            // Mixed record: String fields get TextArea, java.nio.file.Path gets TextField + file/folder choosers.
+            input.show(proseRecord);
+            assertEquals(3, findAll(input, TextArea.class).size());
+            assertEquals(1, findAll(input, TextField.class).size());
             assertTrue(hasButton(input, "Choose file…"));
-
-            input.show(docRoutineOp.inputType(), docRoutineOp);
-            assertTrue(hasButton(input, "Choose file…"));
-
-            input.show(speechOp.inputType(), speechOp);
-            assertTrue(hasButton(input, "Choose file…"));
-            assertTrue(hasButton(input, "Record WAV"));
             assertTrue(hasButton(input, "Choose folder…"));
 
-            input.show(extractOp.inputType(), extractOp);
-            assertTrue(hasButton(input, "Load text…"));
-            assertFalse(findAll(input, TextArea.class).isEmpty());
-            assertFalse(findAll(input, TextField.class).isEmpty());
+            // Standalone java.nio.file.Path supports file + folder browsing and validates blank/invalid paths cleanly.
+            input.show(pathType);
+            assertTrue(hasButton(input, "Choose file…"));
+            assertTrue(hasButton(input, "Choose folder…"));
+            TextField pathField = findAll(input, TextField.class).getFirst();
+
+            pathField.setText("   ");
+            var blankErr = assertThrows(IllegalArgumentException.class, input::getValue);
+            assertTrue(blankErr.getMessage().contains("path"), blankErr.getMessage());
+
+            // NUL byte is rejected by Path.of on all platforms (TextField strips control chars, so test via recordedDraft).
+            var invalidErr = assertThrows(IllegalArgumentException.class,
+                () -> OperationInput.recordedDraft(pathType, JSON.valueToTree("bad\0path")));
+            assertTrue(invalidErr.getMessage().startsWith("Invalid file path:"), invalidErr.getMessage());
+
+            pathField.setText("sample/file.txt");
+            assertEquals(Path.of("sample/file.txt").toString(), input.getValue());
             return null;
         });
     }
@@ -759,7 +712,7 @@ class OperationInputDirectUseTest {
         try {
             var state = onFxThread(() -> {
                 var input = new OperationInput();
-                input.show(speechOp.inputType(), speechOp);
+                input.show(speechOp.inputType());
                 TextInputControl oldField = findAll(input, TextInputControl.class).getFirst();
 
                 InputMediaSupport media = input.mediaSupport();
@@ -774,7 +727,7 @@ class OperationInputDirectUseTest {
 
                 switch (invalidationAction) {
                     case "clear" -> input.clear();
-                    case "show" -> input.show(speechOp.inputType(), speechOp);
+                    case "show" -> input.show(speechOp.inputType());
                     case "dispose" -> media.dispose();
                     default -> throw new IllegalArgumentException(invalidationAction);
                 }

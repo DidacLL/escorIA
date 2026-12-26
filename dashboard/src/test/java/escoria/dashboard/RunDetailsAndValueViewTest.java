@@ -128,196 +128,98 @@ class RunDetailsAndValueViewTest {
     }
 
     // -------------------------------------------------------------------------
-    // #150 & #134: ResultSummary across shipped Operation & Family contracts
+    // Generic TypeDTO & JsonNode ResultSummary across shapes and Run states
     // -------------------------------------------------------------------------
 
     @Test
-    void resultSummaryFormatsShippedOperationContractsAndStates() {
+    void resultSummaryFormatsGenericOutputsAndRunStates() {
+        var outputType = recordType("escoria.test.CustomOp$Result", List.of(
+            new FieldDTO("status", "", scalar("java.lang.String")),
+            new FieldDTO("score", "", scalar("double")),
+            new FieldDTO("items", "", scalar("java.util.List<java.lang.String>")),
+            new FieldDTO("metadata", "", scalar("java.lang.Object"))
+        ));
         var op = new OperationDTO(
-            "escoria.operations.ranking.LexicalRank",
-            "Lexical Rank",
-            "BM25 lexical ranking.",
+            "escoria.test.CustomOp",
+            "Custom Op",
+            "Generic operation summary test.",
             scalar("void"),
-            scalar("void"),
-            List.of("escoria.families.Rank")
+            outputType,
+            List.of("escoria.families.SampleFamily")
         );
 
-        // Rank (non-empty and 0 matches)
-        var rankOutput = JSON.createObjectNode();
-        var matches = rankOutput.putArray("matches");
-        matches.addObject().put("index", 2).put("text", "Invoice #104 overdue").put("score", 0.9125);
-        matches.addObject().put("index", 0).put("text", "Payment receipt").put("score", 0.42);
-        var rankSum = ResultSummary.summarize(completedRun(op.className(), rankOutput), op);
-        assertEquals(ResultSummary.Tone.SUCCESS, rankSum.tone());
-        assertEquals("2 matches", rankSum.badge());
-        assertTrue(rankSum.headline().contains("Invoice #104 overdue"));
-        assertTrue(rankSum.details().contains("idx 2"));
-        assertFalse(rankSum.scoreNote().isBlank());
+        // Object with TypeDTO (>3 fields overflows cleanly into details)
+        var objOutput = JSON.createObjectNode();
+        objOutput.put("status", "OK");
+        objOutput.put("score", 0.9125);
+        objOutput.putArray("items").add("alpha").add("beta");
+        objOutput.putObject("metadata").put("source", "local");
+        var objSum = ResultSummary.summarize(completedRun(op.className(), objOutput), op);
+        assertEquals(ResultSummary.Tone.SUCCESS, objSum.tone());
+        assertEquals("CustomOp.Result", objSum.badge());
+        assertTrue(objSum.headline().contains("status: OK"), objSum.headline());
+        assertTrue(objSum.headline().contains("score: 0.9125"), objSum.headline());
+        assertTrue(objSum.headline().contains("items: 2 item(s)"), objSum.headline());
+        assertTrue(objSum.headline().contains("+1 more"), objSum.headline());
+        assertTrue(objSum.details().contains("metadata: {1 field(s)}"), objSum.details());
+        assertTrue(objSum.methodContext().contains("Method: Custom Op [SampleFamily]"), objSum.methodContext());
 
-        var emptyRank = JSON.createObjectNode();
-        emptyRank.putArray("matches");
-        var emptyRankSum = ResultSummary.summarize(completedRun(op.className(), emptyRank), op);
-        assertEquals(ResultSummary.Tone.WARNING, emptyRankSum.tone());
-        assertEquals("0 matches", emptyRankSum.badge());
-        assertEquals("No matches returned", emptyRankSum.headline());
+        // Object without OperationDTO/TypeDTO falls back to generic "Output" badge
+        var unknownObj = JSON.createObjectNode().put("value", "55 kg").put("count", 3);
+        var unknownObjSum = ResultSummary.summarize(completedRun("escoria.test.UnknownOp", unknownObj), null);
+        assertEquals(ResultSummary.Tone.SUCCESS, unknownObjSum.tone());
+        assertEquals("Output", unknownObjSum.badge());
+        assertEquals("value: 55 kg · count: 3", unknownObjSum.headline());
+        assertEquals("", unknownObjSum.details());
 
-        // TextSimilarity
-        var simSum = ResultSummary.summarize(
-            completedRun("escoria.operations.similarity.LevenshteinSimilarity",
-                JSON.createObjectNode().put("score", 0.875)),
-            null);
-        assertEquals("Similarity", simSum.badge());
-        assertTrue(simSum.headline().contains("0.875"));
-        assertFalse(simSum.scoreNote().isBlank());
+        // Empty object
+        var emptyObjSum = ResultSummary.summarize(completedRun("escoria.test.EmptyOp", JSON.createObjectNode()), null);
+        assertEquals("Output", emptyObjSum.badge());
+        assertEquals("Empty object", emptyObjSum.headline());
 
-        // Extract (found & not found)
-        var extractFound = JSON.createObjectNode()
-            .put("found", true).put("value", "55 kg").put("start", 9).put("end", 14).put("score", 0.92);
-        var extractFoundSum = ResultSummary.summarize(completedRun("escoria.families.Extract", extractFound), null);
-        assertEquals("Extracted", extractFoundSum.badge());
-        assertTrue(extractFoundSum.headline().contains("55 kg"));
-        assertTrue(extractFoundSum.details().contains("[9..14)"));
+        // Array output
+        var arrOut = JSON.createArrayNode().add("first").add("second").add("third").add("fourth");
+        var arrSum = ResultSummary.summarize(completedRun("escoria.test.ListOp", arrOut), null);
+        assertEquals(ResultSummary.Tone.SUCCESS, arrSum.tone());
+        assertEquals("Completed", arrSum.badge());
+        assertTrue(arrSum.headline().startsWith("4 item(s) — first, second, third"), arrSum.headline());
 
-        var extractMissing = JSON.createObjectNode()
-            .put("found", false).put("value", "").put("start", -1).put("end", -1).put("score", 0.1);
-        var extractMissingSum = ResultSummary.summarize(completedRun("escoria.families.Extract", extractMissing), null);
-        assertEquals(ResultSummary.Tone.WARNING, extractMissingSum.tone());
-        assertEquals("Not found", extractMissingSum.badge());
-        assertEquals("Not found", extractMissingSum.headline());
+        // Scalar outputs (string, number, boolean)
+        var strSum = ResultSummary.summarize(completedRun("escoria.test.StrOp", JSON.valueToTree("hello world")), null);
+        assertEquals("Completed", strSum.badge());
+        assertEquals("hello world", strSum.headline());
 
-        // EvidenceEvaluate (with & without score)
-        var evWithScore = JSON.createObjectNode()
-            .put("verdict", "SUPPORTED").put("score", 0.88).put("explanation", "Matches invoice.");
-        var evWithSum = ResultSummary.summarize(completedRun("escoria.families.EvidenceEvaluate", evWithScore), null);
-        assertEquals(ResultSummary.Tone.SUCCESS, evWithSum.tone());
-        assertEquals("SUPPORTED", evWithSum.badge());
-        assertTrue(evWithSum.headline().contains("score 0.88"));
-        assertEquals("Matches invoice.", evWithSum.details());
+        var numSum = ResultSummary.summarize(completedRun("escoria.test.NumOp", JSON.valueToTree(42.5)), null);
+        assertEquals("Completed", numSum.badge());
+        assertEquals("42.5", numSum.headline());
 
-        var evNoScore = JSON.createObjectNode()
-            .put("verdict", "CONTRADICTED").putNull("score").put("explanation", "Dates conflict.");
-        var evNoScoreSum = ResultSummary.summarize(completedRun("escoria.families.EvidenceEvaluate", evNoScore), null);
-        assertEquals(ResultSummary.Tone.DANGER, evNoScoreSum.tone());
-        assertEquals("CONTRADICTED", evNoScoreSum.badge());
-        assertTrue(evNoScoreSum.headline().contains("score absent (null)"));
-        assertEquals("Dates conflict.", evNoScoreSum.details());
-
-        // StructuredPredicateEvaluate (verdict + explanation, no score field)
-        var predOut = JSON.createObjectNode()
-            .put("verdict", "SUPPORTED").put("explanation", "10 >= 5");
-        var predSum = ResultSummary.summarize(
-            completedRun("escoria.operations.evidence.StructuredPredicateEvaluate", predOut), null);
-        assertEquals("SUPPORTED", predSum.badge());
-        assertEquals("SUPPORTED", predSum.headline());
-        assertEquals("10 >= 5", predSum.details());
-        assertTrue(predSum.scoreNote().contains("no numeric score"));
-
-        // Classify (label & abstained)
-        var clsOk = JSON.createObjectNode().put("label", "urgent").put("score", 0.91).put("abstained", false);
-        var clsOkSum = ResultSummary.summarize(completedRun("escoria.families.Classify", clsOk), null);
-        assertEquals("Classified", clsOkSum.badge());
-        assertTrue(clsOkSum.headline().contains("urgent"));
-        assertTrue(clsOkSum.headline().contains("0.91"));
-
-        var clsAbstained = JSON.createObjectNode().put("label", "").put("score", 0.51).put("abstained", true);
-        var clsAbstSum = ResultSummary.summarize(completedRun("escoria.families.Classify", clsAbstained), null);
-        assertEquals(ResultSummary.Tone.WARNING, clsAbstSum.tone());
-        assertEquals("Abstained", clsAbstSum.badge());
-
-        // OptionResolve (SELECTED / AMBIGUOUS / UNRESOLVED)
-        var optSel = JSON.createObjectNode().put("status", "SELECTED").put("optionId", "opt-1");
-        assertEquals("Selected", ResultSummary.summarize(completedRun("OptionResolve", optSel), null).badge());
-        assertTrue(ResultSummary.summarize(completedRun("OptionResolve", optSel), null).headline().contains("opt-1"));
-
-        var optAmb = JSON.createObjectNode().put("status", "AMBIGUOUS");
-        optAmb.putArray("ambiguousIds").add("a").add("b");
-        var optAmbSum = ResultSummary.summarize(completedRun("OptionResolve", optAmb), null);
-        assertEquals("Ambiguous", optAmbSum.badge());
-        assertTrue(optAmbSum.headline().contains("2 competing options"));
-        assertTrue(optAmbSum.details().contains("a, b"));
-
-        var optUnres = JSON.createObjectNode().put("status", "UNRESOLVED");
-        optUnres.putNull("optionId");
-        assertEquals("Unresolved", ResultSummary.summarize(completedRun("OptionResolve", optUnres), null).badge());
-
-        // OcrRecognize
-        var ocrOut = JSON.createObjectNode().put("text", "Hello OCR").put("language", "eng");
-        ocrOut.putArray("boxes").addObject().put("text", "Hello").put("confidence", 95.0);
-        var ocrSum = ResultSummary.summarize(completedRun("OcrRecognize", ocrOut), null);
-        assertEquals("OCR", ocrSum.badge());
-        assertTrue(ocrSum.headline().contains("1 word box(es) (eng)"));
-        assertEquals("Hello OCR", ocrSum.details());
-
-        // SpeechRecognize
-        var speechOut = JSON.createObjectNode().put("transcript", "pay invoice");
-        var speechWords = speechOut.putArray("words");
-        speechWords.addObject().put("word", "pay");
-        speechWords.addObject().put("word", "invoice");
-        var speechSum = ResultSummary.summarize(completedRun("SpeechRecognize", speechOut), null);
-        assertEquals("2 words", speechSum.badge());
-        assertEquals("Transcript (2 word(s))", speechSum.headline());
-        assertEquals("pay invoice", speechSum.details());
-
-        // DocumentRecognizeRoutine
-        var docOut = JSON.createObjectNode();
-        var pages = docOut.putArray("pages");
-        pages.addObject().put("page", 1).put("hasNativeText", true).put("text", "Page one text").putArray("boxes");
-        pages.addObject().put("page", 2).put("hasNativeText", false).put("text", "Scan text")
-            .putArray("boxes").addObject().put("text", "Scan");
-        var docSum = ResultSummary.summarize(completedRun("DocumentRecognizeRoutine", docOut), null);
-        assertEquals("2 pages", docSum.badge());
-        assertTrue(docSum.headline().contains("1 native, 1 scanned/blank, 1 word box(es)"));
-        assertTrue(docSum.details().contains("Page 1: Page one text"));
-
-        // Cluster
-        var clusterOut = JSON.createObjectNode();
-        var groups = clusterOut.putArray("groups");
-        groups.addObject().put("groupId", 0).putArray("itemIndices").add(0).add(2);
-        groups.addObject().put("groupId", 1).putArray("itemIndices").add(1);
-        var clusterSum = ResultSummary.summarize(completedRun("Cluster", clusterOut), null);
-        assertEquals("2 groups", clusterSum.badge());
-        assertTrue(clusterSum.headline().contains("2 cluster group(s) covering 3 item(s)"));
-
-        // PairAssignment
-        var pairOut = JSON.createObjectNode().put("totalWeight", 0.75);
-        pairOut.putArray("matches").addObject().put("left", "A").put("right", "B").put("weight", 0.75);
-        pairOut.putArray("unmatchedLeft").add("C");
-        pairOut.putArray("unmatchedRight");
-        var pairSum = ResultSummary.summarize(completedRun("PairAssignment", pairOut), null);
-        assertEquals("1 pair", pairSum.badge());
-        assertTrue(pairSum.headline().contains("1 matched pair(s)"));
-        assertTrue(pairSum.details().contains("A ↔ B"));
-        assertTrue(pairSum.details().contains("Unmatched: 1 left, 0 right."));
-
-        // LineDiff
-        var diffOut = JSON.createObjectNode().put("unchanged", 3).put("inserted", 2).put("deleted", 1);
-        var diffEdits = diffOut.putArray("edits");
-        diffEdits.addObject().put("type", "INSERT");
-        diffEdits.addObject().put("type", "DELETE");
-        var diffSum = ResultSummary.summarize(completedRun("LineDiff", diffOut), null);
-        assertEquals("Diff", diffSum.badge());
-        assertEquals("3 unchanged, +2 inserted, -1 deleted", diffSum.headline());
-        assertEquals("2 line edit record(s).", diffSum.details());
-
-        // DescriptiveStats
-        var statsOut = JSON.createObjectNode()
-            .put("count", 5).put("mean", 10.0).put("median", 9.0)
-            .put("min", 2.0).put("max", 20.0).put("stdDev", 6.5)
-            .put("q1", 5.0).put("q3", 15.0).put("mad", 4.0);
-        var statsSum = ResultSummary.summarize(completedRun("DescriptiveStats", statsOut), null);
-        assertEquals("n=5", statsSum.badge());
-        assertTrue(statsSum.headline().contains("mean 10"));
-        assertTrue(statsSum.headline().contains("median 9"));
-        assertTrue(statsSum.details().contains("Q1 5"));
+        var boolSum = ResultSummary.summarize(completedRun("escoria.test.BoolOp", JSON.valueToTree(true)), null);
+        assertEquals("Completed", boolSum.badge());
+        assertEquals("true", boolSum.headline());
 
         // Empty / void output
         var voidSum = ResultSummary.summarize(completedRun("VoidOp", null), null);
+        assertEquals(ResultSummary.Tone.NEUTRAL, voidSum.tone());
         assertEquals("No output", voidSum.badge());
         assertEquals("Completed without an output", voidSum.headline());
 
-        // Failed Run
+        // Queued & Running states with intermediate output
         Instant t0 = Instant.parse("2026-12-25T10:00:00Z");
         Instant t1 = Instant.parse("2026-12-25T10:00:00.100Z");
+        var queuedRun = new RunDTO(UUID.randomUUID(), "dashboard", "QueuedOp", null, List.of(), null,
+            null, null, null, null);
+        var queuedSum = ResultSummary.summarize(queuedRun, null);
+        assertEquals(ResultSummary.Tone.NEUTRAL, queuedSum.tone());
+        assertEquals("Queued", queuedSum.badge());
+
+        var runningRun = new RunDTO(UUID.randomUUID(), "dashboard", "RunningOp", null,
+            List.of(JSON.valueToTree("step 1")), null, t0, null, null, null);
+        var runningSum = ResultSummary.summarize(runningRun, null);
+        assertEquals(ResultSummary.Tone.WARNING, runningSum.tone());
+        assertEquals("Running", runningSum.badge());
+        assertTrue(runningSum.details().contains("step 1"), runningSum.details());
+
+        // Failed Run
         var failedRun = new RunDTO(UUID.randomUUID(), "dashboard", "FailingOp", null, List.of(), null,
             t0, t1, "java.lang.IllegalStateException: Missing model\n\tat Foo.bar(Foo.java:10)", null);
         var failedSum = ResultSummary.summarize(failedRun, null);

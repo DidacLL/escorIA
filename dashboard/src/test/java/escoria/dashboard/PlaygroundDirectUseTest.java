@@ -513,8 +513,10 @@ class PlaygroundDirectUseTest {
                 .filter(Label::isVisible)
                 .map(Label::getText)
                 .toList();
-            assertTrue(summaryLabels.stream().anyMatch(t -> t.contains("OCR recognized 2 word box(es)")),
-                "Expected OCR summary headline, got: " + summaryLabels);
+            assertTrue(summaryLabels.contains("OcrRecognize.Result"),
+                "Expected TypeDTO badge in ResultSummary, got: " + summaryLabels);
+            assertTrue(summaryLabels.stream().anyMatch(t -> t.contains("text: Invoice #1042 Total $99.00")),
+                "Expected generic ResultSummary headline, got: " + summaryLabels);
             return null;
         });
 

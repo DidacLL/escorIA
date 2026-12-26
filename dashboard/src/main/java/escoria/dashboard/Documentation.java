@@ -6,10 +6,32 @@ import java.awt.Desktop;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 
 public final class Documentation {
 
+    private static final Path[] DEV_ROOTS = {
+        Path.of("core", "target", "reports", "apidocs"),
+        Path.of("..", "core", "target", "reports", "apidocs")
+    };
+
     private Documentation() {}
+
+    static Optional<Path> resolveDocumentationRoot() {
+        if (hasJavadocIndex(ApplicationPaths.DOCUMENTATION)) {
+            return Optional.of(ApplicationPaths.DOCUMENTATION);
+        }
+        for (Path devRoot : DEV_ROOTS) {
+            if (hasJavadocIndex(devRoot)) {
+                return Optional.of(devRoot);
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static boolean hasJavadocIndex(Path root) {
+        return root != null && Files.isRegularFile(root.resolve("type-search-index.js"));
+    }
 
     public static void open() throws IOException {
         openPage("index.html");
@@ -31,10 +53,7 @@ public final class Documentation {
         }
 
         // Local development fallback when running from the repository without a packaged installation.
-        for (Path devRoot : new Path[] {
-            Path.of("core", "target", "reports", "apidocs"),
-            Path.of("..", "core", "target", "reports", "apidocs")
-        }) {
+        for (Path devRoot : DEV_ROOTS) {
             Path devPage = devRoot.resolve(relativePath);
             if (Files.isRegularFile(devPage)) {
                 Desktop.getDesktop().browse(devPage.toUri());
