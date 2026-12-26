@@ -139,29 +139,6 @@
     -fx-background-color: -companion-accent;
 }
 
-.companion-combo {
-    -fx-background-color: -companion-field-bg;
-    -fx-border-color: -companion-border;
-    -fx-border-width: 1px;
-    -fx-background-radius: 0;
-    -fx-border-radius: 0;
-    -fx-font-size: 10.5px;
-    -fx-padding: 0;
-}
-
-.companion-combo .list-cell {
-    -fx-text-fill: -companion-ink;
-    -fx-background-color: transparent;
-    -fx-padding: 1px 4px;
-    -fx-font-size: 10.5px;
-}
-
-.companion-combo-popup .list-view {
-    -fx-background-color: -companion-surface;
-    -fx-border-color: -companion-ink;
-    -fx-border-width: 1px;
-}
-
 .companion-slider .track {
     -fx-background-color: -companion-border;
     -fx-background-radius: 0;

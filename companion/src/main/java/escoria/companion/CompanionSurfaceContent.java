@@ -1,6 +1,5 @@
 package escoria.companion;
 
-import escoria.companion.CompanionMorphology.PupilShape;
 import escoria.protocol.Notification;
 import java.net.URL;
 import java.util.HashMap;
@@ -17,24 +16,20 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
-import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextField;
-import javafx.scene.layout.ColumnConstraints;
-import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.util.StringConverter;
 
 /**
  * Compact constructivist JavaFX surface hosted inside {@link CompanionCreatureView} when unfolded.
  * <p>
  * Presents Core connection status, pending {@link Notification} rows with incremental UUID diffing
- * (preserving active reply drafts across polls), and persisted Companion visual/window preferences.
+ * (preserving active reply drafts across polls), and minimal window controls.
  */
 public final class CompanionSurfaceContent extends VBox {
     private final Label titleLabel = new Label("escorIA");
@@ -54,15 +49,6 @@ public final class CompanionSurfaceContent extends VBox {
         CompanionSettings.DEFAULT_OPACITY
     );
 
-    private final Label surfaceSettingLabel = new Label("Surface");
-    private final ComboBox<SurfaceMode> surfaceModeBox = new ComboBox<>();
-    private final Label paletteSettingLabel = new Label("Palette");
-    private final ComboBox<CompanionPalette> paletteBox = new ComboBox<>();
-    private final Label pupilSettingLabel = new Label("Pupil");
-    private final ComboBox<PupilShape> pupilShapeBox = new ComboBox<>();
-    private final Label expressionSettingLabel = new Label("Expression");
-    private final ComboBox<CompanionExpression> expressionBox = new ComboBox<>();
-
     private final Map<UUID, VBox> noticeRows = new HashMap<>();
     private final Map<UUID, Button> noticeButtons = new HashMap<>();
     private final Map<UUID, Label> noticeMessageLabels = new HashMap<>();
@@ -74,10 +60,6 @@ public final class CompanionSurfaceContent extends VBox {
     private Consumer<Boolean> onAlwaysOnTopChanged = selected -> {};
     private DoubleConsumer onOpacityPreview = value -> {};
     private DoubleConsumer onOpacityCommit = value -> {};
-    private Consumer<SurfaceMode> onSurfaceModeSelected = mode -> {};
-    private Consumer<CompanionPalette> onPaletteSelected = palette -> {};
-    private Consumer<PupilShape> onPupilShapeSelected = shape -> {};
-    private Consumer<CompanionExpression> onExpressionSelected = expr -> {};
 
     public CompanionSurfaceContent() {
         getStyleClass().add("companion-surface");
@@ -143,7 +125,7 @@ public final class CompanionSurfaceContent extends VBox {
         return box;
     }
 
-    private VBox buildSettingsArea() {
+    private HBox buildSettingsArea() {
         alwaysOnTopCheckBox.getStyleClass().add("companion-checkbox");
         alwaysOnTopCheckBox.setSelected(CompanionSettings.DEFAULT_ALWAYS_ON_TOP);
         alwaysOnTopCheckBox.setMinWidth(Region.USE_PREF_SIZE);
@@ -177,103 +159,7 @@ public final class CompanionSurfaceContent extends VBox {
 
         var windowRow = new HBox(8, alwaysOnTopCheckBox, opacityLabel, opacitySlider);
         windowRow.setAlignment(Pos.CENTER_LEFT);
-
-        configureComboBox(
-            surfaceModeBox,
-            SurfaceMode.values(),
-            CompanionSettings.DEFAULT_SURFACE_MODE,
-            SurfaceMode::displayName,
-            selected -> {
-                if (!syncing && selected != null) {
-                    onSurfaceModeSelected.accept(selected);
-                }
-            }
-        );
-        configureComboBox(
-            paletteBox,
-            CompanionPalette.values(),
-            CompanionPalette.MINERAL,
-            CompanionSurfaceContent::formatEnumName,
-            selected -> {
-                if (!syncing && selected != null) {
-                    onPaletteSelected.accept(selected);
-                }
-            }
-        );
-        configureComboBox(
-            pupilShapeBox,
-            PupilShape.values(),
-            PupilShape.CIRCLE,
-            PupilShape::displayName,
-            selected -> {
-                if (!syncing && selected != null) {
-                    onPupilShapeSelected.accept(selected);
-                }
-            }
-        );
-        configureComboBox(
-            expressionBox,
-            CompanionExpression.values(),
-            CompanionExpression.NEUTRAL,
-            CompanionSurfaceContent::formatEnumName,
-            selected -> {
-                if (!syncing && selected != null) {
-                    onExpressionSelected.accept(selected);
-                }
-            }
-        );
-
-        var grid = new GridPane();
-        grid.setHgap(8);
-        grid.setVgap(4);
-        var col1 = new ColumnConstraints();
-        col1.setPercentWidth(50);
-        var col2 = new ColumnConstraints();
-        col2.setPercentWidth(50);
-        grid.getColumnConstraints().addAll(col1, col2);
-
-        grid.add(labeledCombo(surfaceSettingLabel, surfaceModeBox), 0, 0);
-        grid.add(labeledCombo(paletteSettingLabel, paletteBox), 1, 0);
-        grid.add(labeledCombo(pupilSettingLabel, pupilShapeBox), 0, 1);
-        grid.add(labeledCombo(expressionSettingLabel, expressionBox), 1, 1);
-
-        var container = new VBox(5, windowRow, grid);
-        container.setFillWidth(true);
-        return container;
-    }
-
-    private HBox labeledCombo(Label label, ComboBox<?> combo) {
-        label.getStyleClass().add("companion-setting-label");
-        label.setMinWidth(Region.USE_PREF_SIZE);
-        combo.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(combo, Priority.ALWAYS);
-        var row = new HBox(4, label, combo);
-        row.setAlignment(Pos.CENTER_LEFT);
-        return row;
-    }
-
-    private static <T extends Enum<T>> void configureComboBox(
-        ComboBox<T> combo,
-        T[] values,
-        T initialValue,
-        java.util.function.Function<T, String> formatter,
-        Consumer<T> onSelected
-    ) {
-        combo.getStyleClass().add("companion-combo");
-        combo.getItems().setAll(values);
-        combo.setValue(initialValue);
-        combo.setConverter(new StringConverter<>() {
-            @Override
-            public String toString(T object) {
-                return object == null ? "" : formatter.apply(object);
-            }
-
-            @Override
-            public T fromString(String string) {
-                return null;
-            }
-        });
-        combo.valueProperty().addListener((obs, oldVal, newVal) -> onSelected.accept(newVal));
+        return windowRow;
     }
 
     private static Region buildRule() {
@@ -390,27 +276,18 @@ public final class CompanionSurfaceContent extends VBox {
         emptyMessagesLabel.setTextFill(ink);
         alwaysOnTopCheckBox.setTextFill(ink);
         opacityLabel.setTextFill(ink);
-        surfaceSettingLabel.setTextFill(ink);
-        paletteSettingLabel.setTextFill(ink);
-        pupilSettingLabel.setTextFill(ink);
-        expressionSettingLabel.setTextFill(ink);
         for (Label messageLabel : noticeMessageLabels.values()) {
             messageLabel.setTextFill(ink);
         }
     }
 
-    /** Synchronizes control values from persisted settings and active expression without firing callbacks. */
-    public void syncFrom(CompanionSettings settings, CompanionExpression expression) {
+    /** Synchronizes window control values from persisted settings without firing callbacks. */
+    public void syncFrom(CompanionSettings settings) {
         Objects.requireNonNull(settings, "settings");
-        Objects.requireNonNull(expression, "expression");
         syncing = true;
         try {
             alwaysOnTopCheckBox.setSelected(settings.alwaysOnTop());
             opacitySlider.setValue(settings.opacity());
-            surfaceModeBox.setValue(settings.surfaceMode());
-            paletteBox.setValue(settings.palette());
-            pupilShapeBox.setValue(settings.pupilShape());
-            expressionBox.setValue(expression);
         } finally {
             syncing = false;
         }
@@ -444,22 +321,6 @@ public final class CompanionSurfaceContent extends VBox {
         return opacitySlider;
     }
 
-    public ComboBox<SurfaceMode> surfaceModeBox() {
-        return surfaceModeBox;
-    }
-
-    public ComboBox<CompanionPalette> paletteBox() {
-        return paletteBox;
-    }
-
-    public ComboBox<PupilShape> pupilShapeBox() {
-        return pupilShapeBox;
-    }
-
-    public ComboBox<CompanionExpression> expressionBox() {
-        return expressionBox;
-    }
-
     public void setOnRetract(Runnable onRetract) {
         this.onRetract = Objects.requireNonNull(onRetract, "onRetract");
     }
@@ -476,30 +337,9 @@ public final class CompanionSurfaceContent extends VBox {
         this.onOpacityCommit = Objects.requireNonNull(onOpacityCommit, "onOpacityCommit");
     }
 
-    public void setOnSurfaceModeSelected(Consumer<SurfaceMode> onSurfaceModeSelected) {
-        this.onSurfaceModeSelected = Objects.requireNonNull(onSurfaceModeSelected, "onSurfaceModeSelected");
-    }
-
-    public void setOnPaletteSelected(Consumer<CompanionPalette> onPaletteSelected) {
-        this.onPaletteSelected = Objects.requireNonNull(onPaletteSelected, "onPaletteSelected");
-    }
-
-    public void setOnPupilShapeSelected(Consumer<PupilShape> onPupilShapeSelected) {
-        this.onPupilShapeSelected = Objects.requireNonNull(onPupilShapeSelected, "onPupilShapeSelected");
-    }
-
-    public void setOnExpressionSelected(Consumer<CompanionExpression> onExpressionSelected) {
-        this.onExpressionSelected = Objects.requireNonNull(onExpressionSelected, "onExpressionSelected");
-    }
-
     private void updateEmptyState() {
         boolean empty = noticeRows.isEmpty();
         emptyMessagesLabel.setVisible(empty);
         emptyMessagesLabel.setManaged(empty);
-    }
-
-    private static String formatEnumName(Enum<?> value) {
-        String lower = value.name().toLowerCase(Locale.ROOT);
-        return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
     }
 }

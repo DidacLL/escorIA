@@ -47,8 +47,8 @@ import javax.sound.sampled.TargetDataLine;
  * for {@link OperationInput}.
  *
  * <p>Manages temp-file retention so PNG/WAV files created for an input stay on disk across
- * asynchronous Core submissions (marked {@code deleteOnExit()}), while superseded unsubmitted
- * temp files are cleaned up on re-paste, re-record, clear, or {@link #dispose()}.
+ * asynchronous Core submissions (cleaned by a single JVM shutdown hook), while superseded
+ * unsubmitted temp files are cleaned up on re-paste, re-record, clear, or {@link #dispose()}.
  */
 final class InputMediaSupport {
 
@@ -57,6 +57,27 @@ final class InputMediaSupport {
     private static final Set<String> IMAGE_EXTENSIONS = Set.of(
         ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tif", ".tiff"
     );
+
+    private static final Set<Path> SHUTDOWN_TEMP_FILES = ConcurrentHashMap.newKeySet();
+
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            for (Path path : SHUTDOWN_TEMP_FILES) {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException ignored) {
+                    // Best-effort cleanup on JVM exit.
+                }
+            }
+            SHUTDOWN_TEMP_FILES.clear();
+        }, "escoria-temp-cleanup"));
+    }
+
+    private static Path trackForShutdown(Path path) {
+        Path normalized = path.toAbsolutePath().normalize();
+        SHUTDOWN_TEMP_FILES.add(normalized);
+        return normalized;
+    }
 
     private final Set<Path> unsubmittedTempFiles = ConcurrentHashMap.newKeySet();
     private final Map<Object, Path> fieldTempFiles = new ConcurrentHashMap<>();
@@ -83,8 +104,7 @@ final class InputMediaSupport {
 
     /** Registers a temp file for a field, deleting any previous unsubmitted temp file for that field. */
     Path registerTempFile(Object fieldKey, Path tempFile) {
-        Path normalized = tempFile.toAbsolutePath().normalize();
-        normalized.toFile().deleteOnExit();
+        Path normalized = trackForShutdown(tempFile);
         synchronized (tempFileLock) {
             if (fieldKey != null) {
                 Path previous = fieldTempFiles.put(fieldKey, normalized);
@@ -190,14 +210,13 @@ final class InputMediaSupport {
         if (width <= 0 || height <= 0) {
             throw new IllegalArgumentException("Image dimensions must be positive.");
         }
-        int[] argb = new int[width * height];
+        int[] argb = new int[Math.multiplyExact(width, height)];
         reader.getPixels(0, 0, width, height, PixelFormat.getIntArgbInstance(), argb, 0, width);
 
         BufferedImage buffered = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         buffered.setRGB(0, 0, width, height, argb, 0, width);
 
-        Path temp = Files.createTempFile("escoria-image-", ".png");
-        temp.toFile().deleteOnExit();
+        Path temp = trackForShutdown(Files.createTempFile("escoria-image-", ".png"));
         if (!ImageIO.write(buffered, "png", temp.toFile())) {
             deleteQuietly(temp);
             throw new IOException("No PNG writer is available.");
@@ -393,12 +412,18 @@ final class InputMediaSupport {
             long totalBytes = 0;
             boolean writePhase = false;
             try {
+                if (!isSessionValid(session)) {
+                    return;
+                }
                 line = AudioSystem.getTargetDataLine(SPEECH_PCM);
                 session.line = line;
+                if (!isSessionValid(session)) {
+                    return;
+                }
                 line.open(SPEECH_PCM);
                 line.start();
 
-                rawPcm = Files.createTempFile("escoria-recording-", ".pcm");
+                rawPcm = trackForShutdown(Files.createTempFile("escoria-recording-", ".pcm"));
                 byte[] buffer = new byte[4096];
                 int frameSize = SPEECH_PCM.getFrameSize();
                 long startNanos = System.nanoTime();
@@ -619,10 +644,12 @@ final class InputMediaSupport {
 
     private static void deleteQuietly(Path path) {
         if (path != null) {
+            Path normalized = path.toAbsolutePath().normalize();
             try {
-                Files.deleteIfExists(path);
+                Files.deleteIfExists(normalized);
+                SHUTDOWN_TEMP_FILES.remove(normalized);
             } catch (IOException ignored) {
-                // Ignore temp cleanup failures; deleteOnExit() remains armed.
+                // Keep tracked in SHUTDOWN_TEMP_FILES for JVM exit cleanup.
             }
         }
     }

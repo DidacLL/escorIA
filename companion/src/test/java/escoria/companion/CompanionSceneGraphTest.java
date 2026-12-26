@@ -21,6 +21,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.TextField;
 import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
@@ -274,6 +275,39 @@ class CompanionSceneGraphTest {
             // Subsequent poll removing responded items clears them
             content.updateNotifications(List.of(), (n, reply) -> {});
             assertEquals(0, content.messageCount());
+
+            // Everyday unfolded surface stays clean without appearance/expression dropdowns
+            assertTrue(findAll(content, ComboBox.class).isEmpty());
+            return null;
+        });
+    }
+
+    @Test
+    void creatureViewRebindingDetachesPreviousAnimatorListeners() {
+        onFxThread(() -> {
+            var view = new CompanionCreatureView();
+            var animator1 = new CompanionAnimator();
+            var animator2 = new CompanionAnimator();
+            try {
+                view.bind(animator1);
+                animator1.setProgressImmediate(0.75);
+                assertEquals(0.75, view.getProgress(), 1e-6);
+
+                view.bind(animator2);
+                assertEquals(0.0, view.getProgress(), 1e-6);
+
+                // Mutating detached animator1 must no longer affect view
+                animator1.setProgressImmediate(0.95);
+                animator1.setExpressionImmediate(CompanionExpression.SCEPTICAL);
+                assertEquals(0.0, view.getProgress(), 1e-6);
+
+                // Active animator2 still drives view
+                animator2.setProgressImmediate(0.45);
+                assertEquals(0.45, view.getProgress(), 1e-6);
+            } finally {
+                animator1.stop();
+                animator2.stop();
+            }
             return null;
         });
     }

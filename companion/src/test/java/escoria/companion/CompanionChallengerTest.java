@@ -37,6 +37,9 @@ import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -308,10 +311,17 @@ class CompanionChallengerTest {
                 assertEquals(targetY, companion.anchorScreenY(), 1.0);
                 assertEquals(UnfoldQuadrant.DOWN_RIGHT, companion.quadrant());
 
-                // Persist alwaysOnTop, opacity, SurfaceMode.STRIP via surface controls
+                // Persist alwaysOnTop, opacity via surface controls and SurfaceMode.STRIP via right-click menu
+                assertTrue(findAll(companion.surfaceContent(), ComboBox.class).isEmpty(),
+                    "Unfolded everyday surface must not expose appearance/expression dropdowns");
+                assertNull(findSubMenu(companion.contextMenu(), "Expression"),
+                    "Right-click menu must not expose unbacked Expression submenu");
+                assertNotNull(findSubMenu(companion.contextMenu(), "Palette"));
+                assertNotNull(findSubMenu(companion.contextMenu(), "Pupil"));
+
                 companion.surfaceContent().alwaysOnTopCheckBox().setSelected(true);
                 companion.surfaceContent().opacitySlider().setValue(0.62);
-                companion.surfaceContent().surfaceModeBox().setValue(SurfaceMode.STRIP);
+                findMenuItem(findSubMenu(companion.contextMenu(), "Surface Mode"), "Strip").fire();
                 return null;
             });
 
@@ -586,6 +596,160 @@ class CompanionChallengerTest {
             assertTrue(gateway.isShutdown());
             assertFalse(gateway.isPolling(), "polling flag leaked after shutdown storm on round " + round);
         }
+    }
+
+    @Test
+    void framingAndStripUnfoldedModesRetractOnCreatureClickAndContextMenu(@TempDir Path tempDir) throws Exception {
+        var stageRef = new AtomicReference<Stage>();
+        var companionRef = new AtomicReference<Companion>();
+        try {
+            Path settingsPath = tempDir.resolve("retract.properties");
+            onFxThread(() -> {
+                var gateway = new CoreNoticeGateway(() -> new escoria.protocol.CoreClient() {
+                    @Override
+                    public void connect() throws IOException {
+                        throw new IOException("offline");
+                    }
+                });
+                var companion = new Companion(gateway, settingsPath);
+                var stage = new Stage();
+                companionRef.set(companion);
+                stageRef.set(stage);
+                companion.start(stage);
+
+                MenuItem toggleItem = companion.contextMenu().getItems().getFirst();
+                assertEquals("Unfold", toggleItem.getText());
+
+                // Select FRAMING via context menu -> unfolds without surfaceContent
+                findMenuItem(findSubMenu(companion.contextMenu(), "Surface Mode"), "Framing").fire();
+                assertTrue(companion.animator().isTargetUnfolded());
+                assertEquals(SurfaceMode.FRAMING, companion.view().getSurfaceMode());
+                assertEquals("Retract", toggleItem.getText());
+                return null;
+            });
+
+            waitUntilFx(() -> companionRef.get().animator().isUnfolded(), 3000);
+
+            onFxThread(() -> {
+                Companion companion = companionRef.get();
+                assertFalse(companion.surfaceContent().isVisible());
+
+                // Single-click creature body retracts FRAMING cleanly
+                Node hit = companion.view().getCreatureHitNode();
+                fireMouse(hit, MouseEvent.MOUSE_PRESSED, companion.anchorScreenX(), companion.anchorScreenY(), 1);
+                fireMouse(hit, MouseEvent.MOUSE_RELEASED, companion.anchorScreenX(), companion.anchorScreenY(), 1);
+                fireMouse(hit, MouseEvent.MOUSE_CLICKED, companion.anchorScreenX(), companion.anchorScreenY(), 1);
+                assertFalse(companion.animator().isTargetUnfolded());
+                assertEquals("Unfold", companion.contextMenu().getItems().getFirst().getText());
+                return null;
+            });
+
+            waitUntilFx(() -> companionRef.get().animator().isRetracted(), 3000);
+
+            // Select STRIP via context menu -> unfolds in STRIP, then retract via context menu
+            onFxThread(() -> {
+                Companion companion = companionRef.get();
+                findMenuItem(findSubMenu(companion.contextMenu(), "Surface Mode"), "Strip").fire();
+                assertTrue(companion.animator().isTargetUnfolded());
+                assertEquals(SurfaceMode.STRIP, companion.view().getSurfaceMode());
+                assertEquals("Retract", companion.contextMenu().getItems().getFirst().getText());
+                return null;
+            });
+
+            waitUntilFx(() -> companionRef.get().animator().isUnfolded(), 3000);
+
+            onFxThread(() -> {
+                Companion companion = companionRef.get();
+                assertFalse(companion.surfaceContent().isVisible());
+                companion.contextMenu().getItems().getFirst().fire();
+                assertFalse(companion.animator().isTargetUnfolded());
+                assertEquals("Unfold", companion.contextMenu().getItems().getFirst().getText());
+                stageRef.get().close();
+                return null;
+            });
+        } finally {
+            Stage s = stageRef.get();
+            if (s != null) {
+                onFxThread(() -> {
+                    if (s.isShowing()) {
+                        s.close();
+                    }
+                    return null;
+                });
+            }
+        }
+    }
+
+    @Test
+    void malformedPropertiesEscapeSequenceFallsBackToDefaultsAndStopShutsDownGateway(@TempDir Path tempDir)
+        throws Exception {
+        var stageRef = new AtomicReference<Stage>();
+        var gatewayRef = new AtomicReference<CoreNoticeGateway>();
+        try {
+            Path settingsPath = tempDir.resolve("malformed.properties");
+            Files.writeString(settingsPath, "alwaysOnTop=\\uZZZZ\n", StandardCharsets.UTF_8);
+
+            onFxThread(() -> {
+                var gateway = new CoreNoticeGateway(() -> new escoria.protocol.CoreClient() {
+                    @Override
+                    public void connect() throws IOException {
+                        throw new IOException("offline");
+                    }
+                });
+                gatewayRef.set(gateway);
+                var companion = new Companion(gateway, settingsPath);
+                var stage = new Stage();
+                stageRef.set(stage);
+                companion.start(stage);
+
+                assertEquals(CompanionSettings.DEFAULT, companion.settings());
+                assertEquals("Could not read Companion settings", companion.surfaceContent().statusLabel().getText());
+
+                // Updating a preference saves cleanly and repairs the malformed file
+                findMenuItem(findSubMenu(companion.contextMenu(), "Palette"), "Mist").fire();
+                assertEquals(CompanionPalette.MIST, companion.settings().palette());
+
+                companion.stop();
+                assertTrue(gateway.isShutdown());
+                stage.close();
+                return null;
+            });
+
+            assertEquals(CompanionPalette.MIST, CompanionSettings.load(settingsPath).palette());
+        } finally {
+            Stage s = stageRef.get();
+            if (s != null) {
+                onFxThread(() -> {
+                    if (s.isShowing()) {
+                        s.close();
+                    }
+                    return null;
+                });
+            }
+            CoreNoticeGateway gw = gatewayRef.get();
+            if (gw != null) {
+                gw.shutdown();
+            }
+        }
+    }
+
+    private static Menu findSubMenu(javafx.scene.control.ContextMenu menu, String text) {
+        for (MenuItem item : menu.getItems()) {
+            if (item instanceof Menu subMenu && text.equals(subMenu.getText())) {
+                return subMenu;
+            }
+        }
+        return null;
+    }
+
+    private static MenuItem findMenuItem(Menu menu, String text) {
+        assertNotNull(menu, "Expected submenu to exist");
+        for (MenuItem item : menu.getItems()) {
+            if (text.equals(item.getText())) {
+                return item;
+            }
+        }
+        throw new AssertionError("MenuItem not found: " + text);
     }
 
     private static void waitUntilFx(Supplier<Boolean> condition, long timeoutMs) throws InterruptedException {

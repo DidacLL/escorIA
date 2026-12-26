@@ -4,6 +4,7 @@ import escoria.companion.CompanionExpression.ExpressionFrame;
 import escoria.companion.CompanionMorphology.PupilShape;
 import escoria.companion.UnfoldGeometry.UnfoldFrame;
 import java.util.Objects;
+import javafx.beans.value.ChangeListener;
 import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Group;
@@ -45,6 +46,14 @@ public final class CompanionCreatureView extends Pane {
     private double stagePadding = UnfoldGeometry.DEFAULT_PADDING;
     private UnfoldFrame currentFrame;
     private Node contentNode;
+    private CompanionAnimator boundAnimator;
+    private final ChangeListener<Number> progressListener =
+        (obs, oldVal, newVal) -> setProgress(newVal.doubleValue());
+    private final ChangeListener<ExpressionFrame> expressionListener = (obs, oldVal, newVal) -> {
+        if (newVal != null) {
+            setExpressionFrame(newVal);
+        }
+    };
 
     // Surface layer (FILLED polygon + far borders, or STRIP band)
     private final Group surfaceGroup = new Group();
@@ -288,12 +297,13 @@ public final class CompanionCreatureView extends Pane {
     /** Binds this view to {@link CompanionAnimator} progress and expression updates. */
     public void bind(CompanionAnimator animator) {
         Objects.requireNonNull(animator, "animator");
-        animator.progressProperty().addListener((obs, oldVal, newVal) -> setProgress(newVal.doubleValue()));
-        animator.expressionFrameProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal != null) {
-                setExpressionFrame(newVal);
-            }
-        });
+        if (boundAnimator != null) {
+            boundAnimator.progressProperty().removeListener(progressListener);
+            boundAnimator.expressionFrameProperty().removeListener(expressionListener);
+        }
+        boundAnimator = animator;
+        animator.progressProperty().addListener(progressListener);
+        animator.expressionFrameProperty().addListener(expressionListener);
         this.progress = UnfoldGeometry.clamp01(animator.getProgress());
         this.expressionFrame = animator.getExpressionFrame();
         updateGeometry();

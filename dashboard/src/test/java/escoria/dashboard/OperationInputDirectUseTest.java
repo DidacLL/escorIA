@@ -470,7 +470,7 @@ class OperationInputDirectUseTest {
 
         assertEquals(OperationInput.FieldAffordance.IMAGE_FILE_PATH,
             OperationInput.classifyField(stringType, ocrOp, ocrOp.inputType().fields().get(0)));
-        assertEquals(OperationInput.FieldAffordance.SHORT_IDENTIFIER,
+        assertEquals(OperationInput.FieldAffordance.LONG_TEXT,
             OperationInput.classifyField(stringType, ocrOp, ocrOp.inputType().fields().get(1)));
         assertEquals(OperationInput.FieldAffordance.DOCUMENT_FILE_PATH,
             OperationInput.classifyField(stringType, docExtractOp, docExtractOp.inputType().fields().get(0)));
@@ -484,6 +484,12 @@ class OperationInputDirectUseTest {
             OperationInput.classifyField(stringType, extractOp, extractOp.inputType().fields().get(0)));
         assertEquals(OperationInput.FieldAffordance.FILE_PATH,
             OperationInput.classifyField(scalar("java.nio.file.Path"), null, new FieldDTO("inputFile", "", scalar("java.nio.file.Path"))));
+
+        // Field name or Operation class name alone must NOT force directory/audio affordances without Path or @Describe.
+        assertEquals(OperationInput.FieldAffordance.LONG_TEXT,
+            OperationInput.classifyField(stringType, speechOp, new FieldDTO("modelPath", "Model identifier", stringType)));
+        assertEquals(OperationInput.FieldAffordance.LONG_TEXT,
+            OperationInput.classifyField(stringType, speechOp, new FieldDTO("filePath", "Notes", stringType)));
 
         onFxThread(() -> {
             var input = new OperationInput();
@@ -508,7 +514,11 @@ class OperationInputDirectUseTest {
             input.show(extractOp.inputType(), extractOp);
             assertTrue(hasButton(input, "Load text…"));
             assertFalse(findAll(input, TextArea.class).isEmpty());
-            assertFalse(findAll(input, TextField.class).isEmpty());
+
+            // Generic java.nio.file.Path supports both file and folder browsing.
+            input.show(scalar("java.nio.file.Path"));
+            assertTrue(hasButton(input, "Choose file…"));
+            assertTrue(hasButton(input, "Choose folder…"));
             return null;
         });
     }

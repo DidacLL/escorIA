@@ -1,6 +1,7 @@
 package escoria.operations.support;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -31,6 +32,9 @@ class OnnxAdaptiveHeadroomTest {
     @Test
     void cpuChoiceUsesObservedMemoryAndCpuHeadroom() {
         assertTrue(OnnxSupport.hasHeadroom(snapshot(4, 0.5, 200L), OrtProvider.CPU, MODEL_BYTES, 2));
+        assertTrue(OnnxSupport.hasHeadroom(snapshot(4, 0.89, 200L), OrtProvider.CPU, MODEL_BYTES, 2));
+        assertFalse(OnnxSupport.hasHeadroom(snapshot(4, 0.90, 200L), OrtProvider.CPU, MODEL_BYTES, 2));
+        assertFalse(OnnxSupport.hasHeadroom(snapshot(4, 0.95, 200L), OrtProvider.CPU, MODEL_BYTES, 2));
         assertFalse(OnnxSupport.hasHeadroom(snapshot(4, 0.5, 99L), OrtProvider.CPU, MODEL_BYTES, 2));
         assertFalse(OnnxSupport.hasHeadroom(snapshot(4, 1.0, 200L), OrtProvider.CPU, MODEL_BYTES, 2));
         assertFalse(OnnxSupport.hasHeadroom(snapshot(1, 0.5, 200L), OrtProvider.CPU, MODEL_BYTES, 2));
@@ -182,6 +186,45 @@ class OnnxAdaptiveHeadroomTest {
     @Test
     void isAdaptiveCandidateRejectsNullCoreEvenWhenUnconfigured() {
         assertThrows(NullPointerException.class, () -> OnnxSupport.isAdaptiveCandidate((Core) null, "embedding", 1));
+    }
+
+    @Test
+    void modelBytesIncludesSiblingExternalWeightFiles(@TempDir Path dir) throws IOException {
+        Path model = writeFile(dir.resolve("model.onnx"), (int) MODEL_BYTES);
+        Path tokenizer = writeFile(dir.resolve("tokenizer.json"), 16);
+        writeFile(dir.resolve("model.onnx_data"), 250);
+        writeFile(dir.resolve("model.onnx.data"), 50);
+
+        long expectedTotal = MODEL_BYTES + 250 + 50;
+        assertEquals(expectedTotal, OnnxSupport.modelBytes(model));
+
+        ModelConfig config = configOf(model.toString(), tokenizer.toString(), "CPU");
+        assertFalse(OnnxSupport.isAdaptiveCandidate(
+            config, PREFIX, 1, () -> Set.of(OrtProvider.CPU), () -> snapshot(4, 0.2, expectedTotal - 1)));
+        assertTrue(OnnxSupport.isAdaptiveCandidate(
+            config, PREFIX, 1, () -> Set.of(OrtProvider.CPU), () -> snapshot(4, 0.2, expectedTotal)));
+    }
+
+    @Test
+    void isAdaptiveCandidateCatchesUncheckedIOException(@TempDir Path dir) throws IOException {
+        Path model = writeFile(dir.resolve("model.onnx"), (int) MODEL_BYTES);
+        Path tokenizer = writeFile(dir.resolve("tokenizer.json"), 16);
+        ModelConfig config = configOf(model.toString(), tokenizer.toString(), "CPU");
+
+        assertFalse(OnnxSupport.isAdaptiveCandidate(
+            config,
+            PREFIX,
+            1,
+            () -> Set.of(OrtProvider.CPU),
+            () -> { throw new UncheckedIOException(new IOException("probe failed")); }));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"bad\0path", "?invalid*"})
+    void modelConfigHasFilesReturnsFalseOnMalformedPaths(String badPath) {
+        var props = new Properties();
+        props.setProperty(PREFIX + ".model", badPath);
+        assertFalse(ModelConfig.of(props).hasFiles(PREFIX + ".model"));
     }
 
     private static ModelConfig configOf(String modelPath, String tokenizerPath, String provider) {

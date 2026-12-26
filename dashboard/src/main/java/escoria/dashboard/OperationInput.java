@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+import javafx.beans.value.ChangeListener;
 import javafx.event.EventHandler;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -59,7 +60,6 @@ public class OperationInput extends VBox {
 
     enum FieldAffordance {
         PLAIN_TEXT,
-        SHORT_IDENTIFIER,
         LONG_TEXT,
         FILE_PATH,
         IMAGE_FILE_PATH,
@@ -95,6 +95,8 @@ public class OperationInput extends VBox {
     private final boolean root;
     private final InputMediaSupport media;
     private final EventHandler<WindowEvent> windowHiddenHandler = event -> disposeMedia();
+    private final ChangeListener<Window> sceneWindowListener = (obs, oldWin, newWin) -> attachWindowListener(newWin);
+    private Scene observedScene;
     private Window observedWindow;
 
     private TypeDTO type;
@@ -127,12 +129,17 @@ public class OperationInput extends VBox {
     }
 
     private void attachSceneListener(Scene scene) {
+        if (observedScene != null) {
+            observedScene.windowProperty().removeListener(sceneWindowListener);
+            observedScene = null;
+        }
         detachWindowListener();
         if (scene == null) {
             media.cancelRecording();
             return;
         }
-        scene.windowProperty().addListener((obs, oldWin, newWin) -> attachWindowListener(newWin));
+        observedScene = scene;
+        scene.windowProperty().addListener(sceneWindowListener);
         attachWindowListener(scene.getWindow());
     }
 
@@ -851,6 +858,18 @@ public class OperationInput extends VBox {
                 });
                 HBox.setHgrow(text, Priority.ALWAYS);
                 var row = new HBox(6, text, choose);
+                if (affordance == FieldAffordance.FILE_PATH && "java.nio.file.Path".equals(type.name())) {
+                    var chooseFolder = new Button("Choose folder…");
+                    chooseFolder.setMinWidth(Region.USE_PREF_SIZE);
+                    chooseFolder.setOnAction(event -> {
+                        Path chosen = InputMediaSupport.chooseDirectory(this, "Choose folder");
+                        if (chosen != null) {
+                            text.setText(chosen.toAbsolutePath().toString());
+                            hideInlineMessage(statusLabel);
+                        }
+                    });
+                    row.getChildren().add(chooseFolder);
+                }
                 row.setAlignment(Pos.CENTER_LEFT);
                 media.attachDropTarget(row, fieldKey, false, false, path -> {
                     text.setText(path.toAbsolutePath().toString());
@@ -984,43 +1003,32 @@ public class OperationInput extends VBox {
             return FieldAffordance.PLAIN_TEXT;
         }
 
-        String fieldName = field == null || field.name() == null ? "" : field.name().toLowerCase(Locale.ROOT);
         String fieldDesc = field == null || field.description() == null ? "" : field.description().toLowerCase(Locale.ROOT);
-        String opClass = context == null || context.className() == null ? "" : context.className().toLowerCase(Locale.ROOT);
-        String opDesc = context == null || context.description() == null ? "" : context.description().toLowerCase(Locale.ROOT);
+        boolean describesDirectory = fieldDesc.contains("directory") || fieldDesc.contains("folder");
+        boolean describesAudio = fieldDesc.contains("audio") || fieldDesc.contains("wav");
+        boolean describesImage = fieldDesc.contains("image") || fieldDesc.contains("png")
+            || fieldDesc.contains("jpg") || fieldDesc.contains("scanned pdf");
+        boolean describesDocument = fieldDesc.contains("pdf") || fieldDesc.contains("docx");
 
-        boolean fileLikeName = isPathType
-            || fieldName.equals("filepath")
-            || fieldName.equals("path")
-            || fieldName.endsWith("filepath")
-            || fieldName.endsWith("file")
-            || fieldName.equals("imagepath")
-            || fieldName.equals("audiopath")
-            || fieldName.equals("documentpath")
-            || fieldName.equals("modelpath");
+        boolean describesPath = isPathType
+            || fieldDesc.contains("path to")
+            || fieldDesc.contains("file path")
+            || fieldDesc.contains("directory path")
+            || fieldDesc.contains("folder path")
+            || (fieldDesc.contains("file") && (describesAudio || describesImage || describesDocument))
+            || (fieldDesc.contains("path") && describesDirectory);
 
-        if (fieldName.equals("modelpath")
-            || fieldName.endsWith("dir")
-            || fieldName.endsWith("directory")
-            || fieldName.endsWith("folder")
-            || ((fileLikeName || fieldDesc.contains("path"))
-                && (fieldDesc.contains("directory") || fieldDesc.contains("folder")))) {
-            return FieldAffordance.DIRECTORY_PATH;
-        }
-
-        if (fileLikeName || fieldDesc.contains("path to")) {
-            if (fieldName.contains("audio") || fieldName.contains("wav")
-                || fieldDesc.contains("audio") || fieldDesc.contains("wav")
-                || opClass.contains("speech") || opDesc.contains("audio") || opDesc.contains("wav")) {
+        if (describesPath) {
+            if (describesDirectory && !fieldDesc.contains("file")) {
+                return FieldAffordance.DIRECTORY_PATH;
+            }
+            if (describesAudio) {
                 return FieldAffordance.AUDIO_FILE_PATH;
             }
-            if (fieldName.contains("image") || fieldDesc.contains("image") || fieldDesc.contains("png")
-                || fieldDesc.contains("jpg") || opClass.contains("ocr")
-                || opDesc.contains("image") || opDesc.contains("scanned pdf")) {
+            if (describesImage) {
                 return FieldAffordance.IMAGE_FILE_PATH;
             }
-            if (fieldName.contains("doc") || fieldDesc.contains("pdf") || fieldDesc.contains("docx")
-                || opClass.contains("document") || opDesc.contains("pdf") || opDesc.contains("docx")) {
+            if (describesDocument) {
                 return FieldAffordance.DOCUMENT_FILE_PATH;
             }
             return FieldAffordance.FILE_PATH;
@@ -1029,38 +1037,7 @@ public class OperationInput extends VBox {
         if (collectionElement) {
             return FieldAffordance.PLAIN_TEXT;
         }
-
-        if (isLongTextFieldName(fieldName)) {
-            return FieldAffordance.LONG_TEXT;
-        }
-        if (isShortIdentifierFieldName(fieldName)) {
-            return FieldAffordance.SHORT_IDENTIFIER;
-        }
         return FieldAffordance.LONG_TEXT;
-    }
-
-    private static boolean isLongTextFieldName(String lowerName) {
-        return switch (lowerName) {
-            case "sourcetext", "text", "original", "revised", "statement",
-                 "query", "left", "right", "reference", "description", "textvalue" -> true;
-            default -> false;
-        };
-    }
-
-    private static boolean isShortIdentifierFieldName(String lowerName) {
-        if (lowerName.isEmpty()) {
-            return false;
-        }
-        return switch (lowerName) {
-            case "collectionname", "modelname", "baselinename", "rulesetname",
-                 "language", "fieldname", "key", "factkey", "unit", "label",
-                 "id", "name", "vectorcollectionname", "temporalvalue", "patternhint" -> true;
-            default -> lowerName.endsWith("name")
-                || lowerName.endsWith("id")
-                || lowerName.endsWith("key")
-                || lowerName.endsWith("lang")
-                || lowerName.endsWith("language");
-        };
     }
 
     /** Captures the current raw form state so compatible Operations can reuse it. */

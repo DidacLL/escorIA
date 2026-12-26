@@ -43,16 +43,36 @@ class AdaptiveSelectionIntegrationTest {
     void configuredCpuPathSelectsExpectedImplementationsAcrossAllFourFamilies(@TempDir Path root) throws Exception {
         Path model = Files.write(root.resolve("model.onnx"), new byte[(int) MODEL_BYTES]);
         Path tokenizer = Files.write(root.resolve("tokenizer.json"), new byte[16]);
-        writeProperties(root, "CPU", model.toString(), tokenizer.toString());
+        writeProperties(root, "CPU", model.toString(), tokenizer.toString(), "contradiction,neutral,entailment");
 
         runProbe(root, "configured-cpu", Long.toString(MODEL_BYTES));
+    }
+
+    @Test
+    void nliWithoutLabelsOrConfigJsonFallsBackEvenWhenModelAndTokenizerExist(@TempDir Path root) throws Exception {
+        Path noLabelsRoot = Files.createDirectories(root.resolve("nli-no-labels"));
+        Path model = Files.write(noLabelsRoot.resolve("model.onnx"), new byte[(int) MODEL_BYTES]);
+        Path tokenizer = Files.write(noLabelsRoot.resolve("tokenizer.json"), new byte[16]);
+        writeProperties(noLabelsRoot, "CPU", model.toString(), tokenizer.toString(), null);
+
+        runProbe(noLabelsRoot, "nli-missing-labels");
+
+        Path siblingConfigRoot = Files.createDirectories(root.resolve("nli-sibling-config"));
+        Path model2 = Files.write(siblingConfigRoot.resolve("model.onnx"), new byte[(int) MODEL_BYTES]);
+        Path tokenizer2 = Files.write(siblingConfigRoot.resolve("tokenizer.json"), new byte[16]);
+        Files.writeString(siblingConfigRoot.resolve("config.json"),
+            "{\"id2label\":{\"0\":\"CONTRADICTION\",\"1\":\"NEUTRAL\",\"2\":\"ENTAILMENT\"}}",
+            StandardCharsets.UTF_8);
+        writeProperties(siblingConfigRoot, "CPU", model2.toString(), tokenizer2.toString(), null);
+
+        runProbe(siblingConfigRoot, "configured-cpu", Long.toString(MODEL_BYTES));
     }
 
     @Test
     void unavailableProviderPathFallsBackAcrossAllFourFamilies(@TempDir Path root) throws Exception {
         Path model = Files.write(root.resolve("model.onnx"), new byte[(int) MODEL_BYTES]);
         Path tokenizer = Files.write(root.resolve("tokenizer.json"), new byte[16]);
-        writeProperties(root, "CUDA", model.toString(), tokenizer.toString());
+        writeProperties(root, "CUDA", model.toString(), tokenizer.toString(), "contradiction,neutral,entailment");
 
         runProbe(root, "unavailable-provider");
     }
@@ -80,13 +100,17 @@ class AdaptiveSelectionIntegrationTest {
         runProbe(brokenRoot, "fallback-only");
     }
 
-    private static void writeProperties(Path root, String provider, String modelPath, String tokenizerPath)
-        throws IOException {
+    private static void writeProperties(
+        Path root, String provider, String modelPath, String tokenizerPath, String nliLabels
+    ) throws IOException {
         var props = new Properties();
         props.setProperty("onnx.provider", provider);
         for (String prefix : ONNX_PREFIXES) {
             props.setProperty(prefix + ".model", modelPath);
             props.setProperty(prefix + ".tokenizer", tokenizerPath);
+        }
+        if (nliLabels != null) {
+            props.setProperty("nli.onnx.labels", nliLabels);
         }
         storeProperties(root, props);
     }
@@ -150,6 +174,7 @@ class AdaptiveSelectionIntegrationTest {
                 String scenario = args[0];
                 switch (scenario) {
                     case "configured-cpu" -> verifyConfiguredCpu(core, Long.parseLong(args[1]));
+                    case "nli-missing-labels" -> verifyNliMissingLabels(core);
                     case "unavailable-provider" -> verifyUnavailableProvider(core);
                     case "unconfigured" -> verifyUnconfigured(core);
                     case "fallback-only" -> assertAllFallbacks(core);
@@ -197,6 +222,17 @@ class AdaptiveSelectionIntegrationTest {
             );
         }
 
+        private static void verifyNliMissingLabels(Core core) {
+            require(OnnxTextEncoder.isConfigured(), "Expected OnnxTextEncoder.isConfigured() == true");
+            require(OnnxQaExtract.isConfigured(), "Expected OnnxQaExtract.isConfigured() == true");
+            require(!OnnxNliJudge.isConfigured(),
+                "Expected OnnxNliJudge.isConfigured() == false without nli.onnx.labels or sibling config.json");
+            require(!OnnxNliJudge.isAdaptiveCandidate(core),
+                "Expected OnnxNliJudge.isAdaptiveCandidate(core) == false without label source");
+            requireEqual(ExtractAndEvaluateRoutine.class, EvidenceEvaluate.adaptive(core),
+                "EvidenceEvaluate.adaptive(core)");
+        }
+
         private static void verifyUnavailableProvider(Core core) {
             require(OnnxTextEncoder.isConfigured(), "Expected OnnxTextEncoder.isConfigured() == true");
             require(OnnxQaExtract.isConfigured(), "Expected OnnxQaExtract.isConfigured() == true");
@@ -226,7 +262,7 @@ class AdaptiveSelectionIntegrationTest {
                 return false;
             }
             return resources.installed().logicalProcessors() >= minProcessors
-                && (available.cpuLoad() == null || available.cpuLoad() < 1.0);
+                && (available.cpuLoad() == null || available.cpuLoad() < 0.90);
         }
 
         private static void require(boolean condition, String message) {

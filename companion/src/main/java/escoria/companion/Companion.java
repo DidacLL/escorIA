@@ -14,6 +14,7 @@ import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.event.EventHandler;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
@@ -26,6 +27,7 @@ import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.Pane;
@@ -50,6 +52,8 @@ public final class Companion extends Application {
     private CompanionCreatureView view;
     private CompanionAnimator animator;
     private CompanionSurfaceContent surfaceContent;
+    private ContextMenu contextMenu;
+    private Runnable syncContextMenuState = () -> {};
     private final Button messageBadge = new Button();
 
     private Timeline pollTimeline;
@@ -58,6 +62,8 @@ public final class Companion extends Application {
     private double anchorScreenX;
     private double anchorScreenY;
     private boolean dragging;
+    private boolean draggedDuringPress;
+    private boolean retractedOnFirstClick;
     private double dragOffsetX;
     private double dragOffsetY;
     private double dragStartAnchorX;
@@ -83,7 +89,7 @@ public final class Companion extends Application {
         boolean settingsLoadFailed = false;
         try {
             settings = CompanionSettings.load(settingsPath);
-        } catch (IOException ignored) {
+        } catch (IOException | IllegalArgumentException ignored) {
             settings = CompanionSettings.DEFAULT;
             settingsLoadFailed = true;
         }
@@ -107,7 +113,7 @@ public final class Companion extends Application {
 
         surfaceContent = new CompanionSurfaceContent();
         surfaceContent.applyPalette(morphology.palette());
-        surfaceContent.syncFrom(settings, animator.targetExpression());
+        surfaceContent.syncFrom(settings);
         if (settingsLoadFailed) {
             surfaceContent.setStatusText("Could not read Companion settings");
         }
@@ -150,6 +156,11 @@ public final class Companion extends Application {
         pollCore();
     }
 
+    @Override
+    public void stop() {
+        shutdown();
+    }
+
     private void initializeAnchor() {
         double r = morphology.radius();
         if (settings.hasAnchor()) {
@@ -180,10 +191,6 @@ public final class Companion extends Application {
             settings = settings.withOpacity(clamped);
             persistSettings();
         });
-        surfaceContent.setOnSurfaceModeSelected(this::selectSurfaceMode);
-        surfaceContent.setOnPaletteSelected(this::selectPalette);
-        surfaceContent.setOnPupilShapeSelected(this::selectPupilShape);
-        surfaceContent.setOnExpressionSelected(this::selectExpression);
     }
 
     private void configureMessageBadge() {
@@ -211,7 +218,10 @@ public final class Companion extends Application {
     private void wireCreatureInteractions() {
         Node hitNode = view.getCreatureHitNode();
         hitNode.setCursor(Cursor.HAND);
-        Tooltip.install(hitNode, new Tooltip("Drag to move · Double-click to open · Right-click for options"));
+        Tooltip.install(
+            hitNode,
+            new Tooltip("Drag to move · Click to retract framing/strip · Double-click to open · Right-click for options")
+        );
 
         hitNode.setOnMousePressed(event -> {
             if (event.getButton() != MouseButton.PRIMARY) {
@@ -222,6 +232,10 @@ public final class Companion extends Application {
             dragStartAnchorX = anchorScreenX;
             dragStartAnchorY = anchorScreenY;
             dragging = true;
+            draggedDuringPress = false;
+            if (event.getClickCount() <= 1) {
+                retractedOnFirstClick = false;
+            }
             event.consume();
         });
 
@@ -235,6 +249,9 @@ public final class Companion extends Application {
             double r = morphology.radius();
             anchorScreenX = clampXToBounds(nextX, vb, r);
             anchorScreenY = clampYToBounds(nextY, vb, r);
+            if (Math.hypot(anchorScreenX - dragStartAnchorX, anchorScreenY - dragStartAnchorY) > 0.5) {
+                draggedDuringPress = true;
+            }
             updateStageBounds();
             event.consume();
         });
@@ -245,7 +262,7 @@ public final class Companion extends Application {
             }
             dragging = false;
             updateStageBounds();
-            if (Math.hypot(anchorScreenX - dragStartAnchorX, anchorScreenY - dragStartAnchorY) > 0.5) {
+            if (draggedDuringPress) {
                 settings = settings.withAnchor(anchorScreenX, anchorScreenY);
                 persistSettings();
             }
@@ -253,7 +270,21 @@ public final class Companion extends Application {
         });
 
         hitNode.setOnMouseClicked(event -> {
-            if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) {
+            if (event.getButton() != MouseButton.PRIMARY || draggedDuringPress) {
+                return;
+            }
+            if (event.getClickCount() == 1) {
+                if (animator.isTargetUnfolded() && !view.getSurfaceMode().isFilled()) {
+                    retractedOnFirstClick = true;
+                    retractSurface();
+                    event.consume();
+                }
+            } else if (event.getClickCount() == 2) {
+                if (retractedOnFirstClick) {
+                    retractedOnFirstClick = false;
+                    event.consume();
+                    return;
+                }
                 if (animator.isTargetUnfolded()) {
                     retractSurface();
                 } else {
@@ -263,15 +294,19 @@ public final class Companion extends Application {
             }
         });
 
-        var contextMenu = buildContextMenu();
-        hitNode.setOnContextMenuRequested(event -> {
-            contextMenu.show(hitNode, event.getScreenX(), event.getScreenY());
+        contextMenu = buildContextMenu();
+        EventHandler<ContextMenuEvent> showMenu = event -> {
+            syncContextMenuState.run();
+            contextMenu.show(view, event.getScreenX(), event.getScreenY());
             event.consume();
-        });
+        };
+        hitNode.setOnContextMenuRequested(showMenu);
+        view.getAxesGroup().setOnContextMenuRequested(showMenu);
+        view.getStripPolygon().setOnContextMenuRequested(showMenu);
     }
 
     private ContextMenu buildContextMenu() {
-        var toggleItem = new MenuItem("Open escorIA");
+        var toggleItem = new MenuItem("Unfold");
         toggleItem.setOnAction(event -> {
             if (animator.isTargetUnfolded()) {
                 retractSurface();
@@ -291,15 +326,26 @@ public final class Companion extends Application {
             modeMenu.getItems().add(item);
         }
 
-        var expressionGroup = new ToggleGroup();
-        Map<CompanionExpression, RadioMenuItem> expressionItems = new EnumMap<>(CompanionExpression.class);
-        var expressionMenu = new Menu("Expression");
-        for (CompanionExpression expr : CompanionExpression.values()) {
-            var item = new RadioMenuItem(formatEnumName(expr));
-            item.setToggleGroup(expressionGroup);
-            item.setOnAction(event -> selectExpression(expr));
-            expressionItems.put(expr, item);
-            expressionMenu.getItems().add(item);
+        var paletteGroup = new ToggleGroup();
+        Map<CompanionPalette, RadioMenuItem> paletteItems = new EnumMap<>(CompanionPalette.class);
+        var paletteMenu = new Menu("Palette");
+        for (CompanionPalette palette : CompanionPalette.values()) {
+            var item = new RadioMenuItem(formatEnumName(palette));
+            item.setToggleGroup(paletteGroup);
+            item.setOnAction(event -> selectPalette(palette));
+            paletteItems.put(palette, item);
+            paletteMenu.getItems().add(item);
+        }
+
+        var pupilGroup = new ToggleGroup();
+        Map<PupilShape, RadioMenuItem> pupilItems = new EnumMap<>(PupilShape.class);
+        var pupilMenu = new Menu("Pupil");
+        for (PupilShape shape : PupilShape.values()) {
+            var item = new RadioMenuItem(shape.displayName());
+            item.setToggleGroup(pupilGroup);
+            item.setOnAction(event -> selectPupilShape(shape));
+            pupilItems.put(shape, item);
+            pupilMenu.getItems().add(item);
         }
 
         var closeItem = new MenuItem("Close Companion");
@@ -308,21 +354,28 @@ public final class Companion extends Application {
         var menu = new ContextMenu(
             toggleItem,
             modeMenu,
-            expressionMenu,
+            paletteMenu,
+            pupilMenu,
             new SeparatorMenuItem(),
             closeItem
         );
-        menu.setOnShowing(event -> {
-            toggleItem.setText(animator.isTargetUnfolded() ? "Retract" : "Open escorIA");
+        syncContextMenuState = () -> {
+            toggleItem.setText(animator.isTargetUnfolded() ? "Retract" : "Unfold");
             RadioMenuItem activeMode = modeItems.get(settings.surfaceMode());
             if (activeMode != null) {
                 activeMode.setSelected(true);
             }
-            RadioMenuItem activeExpr = expressionItems.get(animator.targetExpression());
-            if (activeExpr != null) {
-                activeExpr.setSelected(true);
+            RadioMenuItem activePalette = paletteItems.get(settings.palette());
+            if (activePalette != null) {
+                activePalette.setSelected(true);
             }
-        });
+            RadioMenuItem activePupil = pupilItems.get(settings.pupilShape());
+            if (activePupil != null) {
+                activePupil.setSelected(true);
+            }
+        };
+        menu.setOnShowing(event -> syncContextMenuState.run());
+        syncContextMenuState.run();
         return menu;
     }
 
@@ -333,6 +386,7 @@ public final class Companion extends Application {
     void openForInteraction() {
         view.setSurfaceMode(SurfaceMode.FILLED);
         animator.unfold();
+        syncContextMenuState.run();
     }
 
     void retractSurface() {
@@ -340,22 +394,24 @@ public final class Companion extends Application {
         if (animator.getProgress() <= 1e-6) {
             view.setSurfaceMode(settings.surfaceMode());
         }
+        syncContextMenuState.run();
     }
 
-    private void selectSurfaceMode(SurfaceMode mode) {
+    void selectSurfaceMode(SurfaceMode mode) {
         if (mode == null) {
             return;
         }
         settings = settings.withSurfaceMode(mode);
         persistSettings();
-        surfaceContent.syncFrom(settings, animator.targetExpression());
+        surfaceContent.syncFrom(settings);
         view.setSurfaceMode(mode);
         if (!animator.isTargetUnfolded() && animator.getProgress() <= 0.01) {
             animator.unfold();
         }
+        syncContextMenuState.run();
     }
 
-    private void selectPalette(CompanionPalette palette) {
+    void selectPalette(CompanionPalette palette) {
         if (palette == null) {
             return;
         }
@@ -364,27 +420,21 @@ public final class Companion extends Application {
         view.setMorphology(morphology);
         surfaceContent.applyPalette(palette);
         updateBadgeStyle();
-        surfaceContent.syncFrom(settings, animator.targetExpression());
+        surfaceContent.syncFrom(settings);
         persistSettings();
+        syncContextMenuState.run();
     }
 
-    private void selectPupilShape(PupilShape shape) {
+    void selectPupilShape(PupilShape shape) {
         if (shape == null) {
             return;
         }
         settings = settings.withPupilShape(shape);
         morphology = settings.applyTo(morphology);
         view.setMorphology(morphology);
-        surfaceContent.syncFrom(settings, animator.targetExpression());
+        surfaceContent.syncFrom(settings);
         persistSettings();
-    }
-
-    private void selectExpression(CompanionExpression expression) {
-        if (expression == null) {
-            return;
-        }
-        animator.setExpression(expression);
-        surfaceContent.syncFrom(settings, expression);
+        syncContextMenuState.run();
     }
 
     private void updateStageBounds() {
@@ -446,12 +496,20 @@ public final class Companion extends Application {
     private void pollCore() {
         gateway.submitPoll(
             pending -> Platform.runLater(() -> {
+                if (gateway.isShutdown()) {
+                    return;
+                }
                 latestPending = pending;
                 surfaceContent.setStatusText("Core connected");
                 surfaceContent.updateNotifications(pending, this::handleNotificationResponse);
                 updateCurrentBadge();
             }),
-            error -> Platform.runLater(() -> surfaceContent.setStatusText("Core unavailable"))
+            error -> Platform.runLater(() -> {
+                if (gateway.isShutdown()) {
+                    return;
+                }
+                surfaceContent.setStatusText("Core unavailable");
+            })
         );
     }
 
@@ -459,8 +517,16 @@ public final class Companion extends Application {
         gateway.submitResponse(
             notification.id(),
             reply,
-            () -> Platform.runLater(this::pollCore),
+            () -> Platform.runLater(() -> {
+                if (gateway.isShutdown()) {
+                    return;
+                }
+                pollCore();
+            }),
             error -> Platform.runLater(() -> {
+                if (gateway.isShutdown()) {
+                    return;
+                }
                 surfaceContent.markResponseFailed(notification.id());
                 surfaceContent.setStatusText("Could not send reply");
             })
@@ -527,7 +593,7 @@ public final class Companion extends Application {
         return Math.max(min, Math.min(max, y));
     }
 
-    private static String formatEnumName(Enum<?> value) {
+    static String formatEnumName(Enum<?> value) {
         String lower = value.name().toLowerCase(Locale.ROOT);
         return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
     }
@@ -535,6 +601,10 @@ public final class Companion extends Application {
     // Package-private inspection accessors for tests
     Stage stage() {
         return stage;
+    }
+
+    ContextMenu contextMenu() {
+        return contextMenu;
     }
 
     CompanionCreatureView view() {

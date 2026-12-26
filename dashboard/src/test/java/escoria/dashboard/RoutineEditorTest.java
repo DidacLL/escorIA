@@ -1,11 +1,5 @@
 package escoria.dashboard;
 
-import com.github.javaparser.JavaParser;
-import com.github.javaparser.ParserConfiguration;
-import com.github.javaparser.ast.expr.NameExpr;
-import com.github.javaparser.ast.stmt.BlockStmt;
-import com.github.javaparser.ast.stmt.TryStmt;
-import com.github.javaparser.ast.type.ClassOrInterfaceType;
 import escoria.protocol.FamilyDTO;
 import escoria.protocol.FieldDTO;
 import escoria.protocol.OperationDTO;
@@ -16,19 +10,19 @@ import javafx.scene.control.Tab;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
-import java.util.ArrayList;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -125,7 +119,11 @@ class RoutineEditorTest {
     }
 
     private static RoutineEditor newPopulatedEditor() {
-        var editor = new RoutineEditor();
+        return newPopulatedEditor(ToolkitJavadocIndex.EMPTY);
+    }
+
+    private static RoutineEditor newPopulatedEditor(ToolkitJavadocIndex toolkitIndex) {
+        var editor = new RoutineEditor(new KeyBindings(), toolkitIndex);
         editor.populateForTest(
             List.of(sampleFamily()),
             List.of(sampleSummarizeOp()),
@@ -157,6 +155,32 @@ class RoutineEditorTest {
             )
         );
         return editor;
+    }
+
+    private static ToolkitJavadocIndex syntheticToolkitIndex(Path dir) throws Exception {
+        Files.writeString(dir.resolve("type-search-index.js"), """
+            typeSearchIndex = [
+              {"l":"All Classes and Interfaces","u":"allclasses-index.html","k":"18"},
+              {"p":"escoria.toolkit","l":"SampleTool"},
+              {"p":"escoria.toolkit","l":"SampleTool.Mode","k":"9"},
+              {"p":"escoria.toolkit","l":"SampleTool.Config","k":"11"},
+              {"p":"escoria.core","l":"Core"}
+            ];updateSearchResults();
+            """, StandardCharsets.UTF_8);
+        Files.writeString(dir.resolve("member-search-index.js"), """
+            memberSearchIndex = [
+              {"p":"escoria.toolkit","c":"SampleTool","l":"SampleTool()","u":"%3Cinit%3E()","k":"3"},
+              {"p":"escoria.toolkit","c":"SampleTool","l":"open(String)","u":"open(java.lang.String)","k":"6"},
+              {"p":"escoria.toolkit","c":"SampleTool","l":"readValue(String)","u":"readValue(java.lang.String)"},
+              {"p":"escoria.toolkit","c":"SampleTool","l":"close()"},
+              {"p":"escoria.toolkit","c":"SampleTool.Mode","l":"FAST","k":"0"},
+              {"p":"escoria.toolkit","c":"SampleTool.Mode","l":"EXACT","k":"0"},
+              {"p":"escoria.toolkit","c":"SampleTool.Config","l":"Config(int)","u":"%3Cinit%3E(int)","k":"3"},
+              {"p":"escoria.toolkit","c":"SampleTool.Config","l":"limit()"},
+              {"p":"escoria.core","c":"Core","l":"run(Class, Object)"}
+            ];updateSearchResults();
+            """, StandardCharsets.UTF_8);
+        return ToolkitJavadocIndex.load(dir);
     }
 
     @Test
@@ -309,29 +333,28 @@ class RoutineEditorTest {
     }
 
     @Test
-    void suggestionsCoverHelpersSharedOpsRunOutputsToolkitMembersEnumsAndVarInference() {
+    void suggestionsCoverHelpersSharedOpsRunOutputsEnumsAndDynamicallyDiscoveredToolkit(@TempDir Path tempDocs) throws Exception {
+        ToolkitJavadocIndex index = syntheticToolkitIndex(tempDocs);
+        assertFalse(index.isEmpty());
+        assertEquals(1, index.topLevelTypes().size());
+        assertEquals("escoria.toolkit.SampleTool", index.topLevelTypes().getFirst().qualifiedName());
+
         onFxThread(() -> {
-            var editor = newPopulatedEditor();
+            var editor = newPopulatedEditor(index);
             var body = editor.bodyArea();
             editor.sharedOperationsArea().setText("escoria.operations.Outer$SummarizeOp sharedOp");
 
-            // 1. Top-level helpers and Stage 1 & 2 Toolkit classes with auto-imports.
+            // 1. Top-level helpers and dynamically discovered Toolkit types with auto-imports.
             body.replaceText("");
             body.moveTo(0);
             var topLevel = suggestionsByText(editor);
             for (String expected : List.of("core.run(", "core.askOwner(", "core.notifyOwner(", "output.accept(")) {
                 assertTrue(topLevel.containsKey(expected), () -> "Missing top-level helper: " + expected);
             }
-            for (String toolkitClass : List.of(
-                "RetainedInformation", "DesktopForms", "DesktopForms.builder()",
-                "ComputationalStateStore", "Documents", "DesktopText", "DesktopAccess",
-                "DesktopSelection", "DesktopApplications", "ForegroundApplication",
-                "MouseButtons", "AudioCapture", "AudioPlayback", "TextProcessing", "NumericStatistics"
-            )) {
-                String simple = toolkitClass.contains(".") ? toolkitClass.substring(0, toolkitClass.indexOf('.')) : toolkitClass;
-                assertEquals("escoria.toolkit." + simple, topLevel.get(toolkitClass),
-                    () -> "Missing/wrong import for " + toolkitClass);
-            }
+            assertEquals("escoria.toolkit.SampleTool", topLevel.get("SampleTool"));
+            assertEquals("escoria.toolkit.SampleTool", topLevel.get("SampleTool.Mode"));
+            assertEquals("escoria.toolkit.SampleTool", topLevel.get("SampleTool.Config"));
+            assertFalse(topLevel.containsKey("Core"), "Non-toolkit Javadoc types must not be indexed as Toolkit");
 
             // 2. sharedOperations inside core.run(
             body.replaceText("core.run(");
@@ -355,163 +378,79 @@ class RoutineEditorTest {
             assertTrue(runMembers.containsKey("await()"));
             assertTrue(runMembers.containsKey("getId()"));
 
-            // 5. Static Toolkit calls with escoria.toolkit.* auto-imports.
-            body.replaceText("DesktopForms.");
+            // 5. Dynamic Toolkit constructor suggestions after `new `
+            body.replaceText("new ");
             body.moveTo(body.getLength());
-            assertEquals("escoria.toolkit.DesktopForms", suggestionsByText(editor).get("builder()"));
+            var newSuggestions = suggestionsByText(editor);
+            assertEquals("escoria.toolkit.SampleTool", newSuggestions.get("SampleTool()"));
+            assertEquals("escoria.toolkit.SampleTool", newSuggestions.get("SampleTool.Config("));
 
-            body.replaceText("Documents.");
+            // 6. Dynamic Toolkit static methods, nested types, and enum constants
+            body.replaceText("SampleTool.");
             body.moveTo(body.getLength());
-            assertEquals("escoria.toolkit.Documents", suggestionsByText(editor).get("read("));
+            var staticMembers = suggestionsByText(editor);
+            assertEquals("escoria.toolkit.SampleTool", staticMembers.get("open("));
+            assertEquals("escoria.toolkit.SampleTool", staticMembers.get("Mode"));
+            assertEquals("escoria.toolkit.SampleTool", staticMembers.get("Config"));
 
-            body.replaceText("ComputationalStateStore.Metadata.");
+            body.replaceText("SampleTool.Mode.");
             body.moveTo(body.getLength());
-            var metaStatic = suggestionsByText(editor);
-            assertEquals("escoria.toolkit.ComputationalStateStore", metaStatic.get("format("));
-            assertEquals("escoria.toolkit.ComputationalStateStore", metaStatic.get("vectors("));
+            var modeEnums = suggestionsByText(editor);
+            assertEquals("escoria.toolkit.SampleTool", modeEnums.get("FAST"));
+            assertEquals("escoria.toolkit.SampleTool", modeEnums.get("EXACT"));
 
-            // 6. Nested enum qualifiers.
-            body.replaceText("RetainedInformation.Format.");
-            body.moveTo(body.getLength());
-            var formatEnums = suggestionsByText(editor);
-            assertTrue(formatEnums.keySet().containsAll(List.of("TEXT", "JSON", "PROPERTIES")));
-            assertEquals("escoria.toolkit.RetainedInformation", formatEnums.get("JSON"));
-
-            body.replaceText("DesktopText.Position.");
-            body.moveTo(body.getLength());
-            assertTrue(suggestionsByText(editor).keySet().containsAll(List.of("TOP_LEFT", "CENTER", "BOTTOM_RIGHT")));
-
-            body.replaceText("MouseButtons.Button.");
-            body.moveTo(body.getLength());
-            assertTrue(suggestionsByText(editor).keySet().containsAll(List.of("LEFT", "RIGHT", "MIDDLE")));
-
+            // 7. DTO enum qualifiers
             body.replaceText("Summarize.Mode.");
             body.moveTo(body.getLength());
             assertTrue(suggestionsByText(editor).keySet().containsAll(List.of("BRIEF", "DETAILED")));
 
-            // 7. Chained DesktopForms.builder(). and prompt(...).orElseThrow().
-            body.replaceText("DesktopForms.builder().");
+            // 8. var inference for dynamically discovered Toolkit types
+            body.replaceText("var tool = new SampleTool();\ntool.");
             body.moveTo(body.getLength());
-            var builderChain = suggestionsByText(editor);
-            assertTrue(builderChain.keySet().containsAll(List.of("text(", "flag(", "prompt(")));
+            var toolMembers = suggestionsByText(editor);
+            assertTrue(toolMembers.containsKey("readValue("), () -> "Expected readValue( on tool.: " + toolMembers.keySet());
+            assertTrue(toolMembers.containsKey("close()"), () -> "Expected close() on tool.: " + toolMembers.keySet());
 
-            body.replaceText("DesktopForms.builder().prompt(\"Title\", Duration.ofMinutes(1)).orElseThrow().");
+            body.replaceText("SampleTool.Config cfg;\ncfg.");
             body.moveTo(body.getLength());
-            assertTrue(suggestionsByText(editor).keySet().containsAll(List.of("get(", "contains(", "size()")));
-
-            // 8. var inference for RetainedInformation, ComputationalStateStore, DesktopForms.Builder, DesktopForms.Values.
-            body.replaceText("var store = new RetainedInformation();\nstore.");
-            body.moveTo(body.getLength());
-            assertTrue(suggestionsByText(editor).keySet().containsAll(List.of("readText(", "writeText(", "readJson(")));
-
-            body.replaceText("var cache = new ComputationalStateStore();\ncache.");
-            body.moveTo(body.getLength());
-            assertTrue(suggestionsByText(editor).keySet().containsAll(List.of("save(", "load(", "find(")));
-
-            body.replaceText("var form = DesktopForms.builder();\nform.");
-            body.moveTo(body.getLength());
-            assertTrue(suggestionsByText(editor).keySet().containsAll(List.of("text(", "choice(", "prompt(")));
-
-            body.replaceText("var form = DesktopForms.builder();\nvar values = form.prompt(\"T\", Duration.ofSeconds(30)).orElseThrow();\nvalues.");
-            body.moveTo(body.getLength());
-            assertTrue(suggestionsByText(editor).keySet().containsAll(List.of("get(", "contains(", "size()")));
+            assertTrue(suggestionsByText(editor).containsKey("limit()"));
 
             return null;
         });
     }
 
     @Test
-    void toolkitTabIncludesStage2FacilitiesAndEverySnippetParsesWithImportsAndCheckedExceptionHandling() {
-        var parser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_25));
+    void toolkitTabUsesDiscoveredJavadocIndexAndHandlesMissingJavadocGracefully(@TempDir Path tempDocs) throws Exception {
+        // Missing Javadoc directory gracefully returns empty index.
+        ToolkitJavadocIndex missing = ToolkitJavadocIndex.load(tempDocs.resolve("does-not-exist"));
+        assertTrue(missing.isEmpty());
 
-        Map<String, Set<String>> requiredCheckedCatches = Map.of(
-            "escoria.toolkit.DesktopForms", Set.of("InterruptedException"),
-            "escoria.toolkit.ComputationalStateStore", Set.of("IOException"),
-            "escoria.toolkit.Documents", Set.of("IOException"),
-            "escoria.toolkit.DesktopText", Set.of("IOException", "InterruptedException"),
-            "escoria.toolkit.DesktopAccess", Set.of("AWTException"),
-            "escoria.toolkit.DesktopSelection", Set.of("IOException", "InterruptedException"),
-            "escoria.toolkit.DesktopApplications", Set.of("IOException", "InterruptedException"),
-            "escoria.toolkit.AudioCapture", Set.of("LineUnavailableException", "IOException"),
-            "escoria.toolkit.AudioPlayback", Set.of("IOException", "UnsupportedAudioFileException", "LineUnavailableException")
-        );
-
-        Set<String> javaLangTypes = Set.of("String", "Thread", "RuntimeException", "Exception", "InterruptedException");
-
+        ToolkitJavadocIndex index = syntheticToolkitIndex(tempDocs);
         onFxThread(() -> {
-            var editor = newPopulatedEditor();
-            List<String> tabTitles = editor.bottomTabs().getTabs().stream().map(Tab::getText).toList();
+            var emptyEditor = newPopulatedEditor(missing);
+            List<String> tabTitles = emptyEditor.bottomTabs().getTabs().stream().map(Tab::getText).toList();
             assertTrue(tabTitles.contains("Toolkit"), () -> "Expected Toolkit tab in: " + tabTitles);
+            assertTrue(emptyEditor.toolkitTypesForTest().isEmpty());
 
-            var entries = editor.toolkitEntriesForTest();
-            Set<String> classes = entries.stream().map(RoutineEditor.ToolkitEntry::className).collect(Collectors.toSet());
-            assertTrue(classes.containsAll(List.of(
-                "escoria.toolkit.RetainedInformation",
-                "escoria.toolkit.DesktopForms",
-                "escoria.toolkit.ComputationalStateStore"
-            )));
+            var editor = newPopulatedEditor(index);
+            assertEquals(1, editor.toolkitTypesForTest().size());
+            assertEquals("SampleTool", editor.toolkitTypesForTest().getFirst().simpleName());
 
-            for (var entry : entries) {
-                editor.showSavedForTest(new RoutineSource(
-                    "ToolkitCheck", "Toolkit Check", "", null, "String", "String", false, List.of(), List.of(), ""
-                ));
-                editor.insertToolkitSnippetForTest(entry.className());
-                String bodyText = editor.bodyArea().getText();
-                assertFalse(bodyText.isBlank(), () -> "Blank snippet for " + entry.className());
-
-                // 1. Parse cleanly as a Java 25 method body block.
-                var parsed = parser.parseBlock("{" + bodyText + "}");
-                assertTrue(parsed.isSuccessful() && parsed.getProblems().isEmpty(),
-                    () -> "Snippet failed to parse for " + entry.className() + ": " + parsed.getProblems());
-
-                // 2. All declared imports (and all non-java.lang referenced types) are present in importsText().
-                Set<String> importedFqns = editor.importsText().lines()
-                    .map(RoutineEditor::normalizeImportEntry)
-                    .filter(s -> !s.isBlank())
-                    .collect(Collectors.toSet());
-                for (String expectedImp : entry.imports()) {
-                    assertTrue(importedFqns.contains(expectedImp),
-                        () -> "Missing import " + expectedImp + " for " + entry.className() + "; actual=" + importedFqns);
-                }
-
-                Set<String> importedSimpleNames = importedFqns.stream()
-                    .map(ClassNames::display)
-                    .collect(Collectors.toSet());
-                BlockStmt block = parsed.getResult().orElseThrow();
-                Set<String> referencedTypes = new HashSet<>();
-                for (var t : block.findAll(ClassOrInterfaceType.class)) {
-                    referencedTypes.add(t.getNameAsString());
-                }
-                for (var name : block.findAll(NameExpr.class)) {
-                    String id = name.getNameAsString();
-                    if (!id.isEmpty() && Character.isUpperCase(id.charAt(0))) {
-                        referencedTypes.add(id);
-                    }
-                }
-                for (String typeName : referencedTypes) {
-                    if (javaLangTypes.contains(typeName)) continue;
-                    assertTrue(importedSimpleNames.contains(typeName),
-                        () -> "Type '" + typeName + "' referenced in " + entry.className()
-                            + " snippet is not imported: " + importedFqns);
-                }
-
-                // 3. Checked exceptions thrown by the Toolkit facility are caught inside the snippet.
-                Set<String> expectedCatches = requiredCheckedCatches.getOrDefault(entry.className(), Set.of());
-                if (!expectedCatches.isEmpty()) {
-                    Set<String> caughtTypes = new HashSet<>();
-                    for (var tryStmt : block.findAll(TryStmt.class)) {
-                        for (var catchClause : tryStmt.getCatchClauses()) {
-                            catchClause.getParameter().getType().findAll(ClassOrInterfaceType.class)
-                                .forEach(t -> caughtTypes.add(t.getNameAsString()));
-                        }
-                    }
-                    assertTrue(caughtTypes.containsAll(expectedCatches),
-                        () -> "Snippet for " + entry.className() + " missing checked-exception catch for "
-                            + expectedCatches + "; caught=" + caughtTypes);
-                }
-            }
+            editor.showSavedForTest(new RoutineSource(
+                "ToolkitCheck", "Toolkit Check", "", null, "String", "String", false, List.of(), List.of(), ""
+            ));
+            editor.insertToolkitTypeForTest("escoria.toolkit.SampleTool");
+            assertEquals("SampleTool", editor.bodyArea().getText());
+            assertTrue(editor.importsText().lines().toList().contains("escoria.toolkit.SampleTool"));
             return null;
         });
+
+        // When build Javadoc is present in the workspace, dynamic discovery finds escoria.toolkit types.
+        if (Documentation.resolveDocumentationRoot().isPresent()) {
+            ToolkitJavadocIndex live = ToolkitJavadocIndex.load();
+            assertFalse(live.isEmpty(), "Expected live Javadoc index to discover escoria.toolkit types");
+            assertFalse(live.topLevelTypes().isEmpty());
+        }
     }
 
     private static Map<String, String> suggestionsByText(RoutineEditor editor) {

@@ -695,7 +695,7 @@ public final class RetainedInformation {
         readLock.lock();
         try {
             Map<String, T> entries = readJsonMapIfPresent(target, valueType);
-            return entries.isEmpty() ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(entries));
+            return entries.isEmpty() ? Map.of() : Collections.unmodifiableMap(entries);
         } finally {
             readLock.unlock();
         }
@@ -942,59 +942,97 @@ public final class RetainedInformation {
         }
     }
 
-    private static void writeUtf8Atomically(Path target, String content) {
+    @FunctionalInterface
+    private interface TempFileWriter {
+        void write(Path temporary) throws IOException;
+    }
+
+    private static void writeAtomically(Path target, String errorPrefix, TempFileWriter writer) {
         try {
             Files.createDirectories(target.getParent());
             Path temporary = Files.createTempFile(target.getParent(), "info-", ".tmp");
+            Throwable primary = null;
             try {
-                Files.writeString(temporary, content, StandardCharsets.UTF_8);
+                writer.write(temporary);
                 moveReplacing(temporary, target);
+            } catch (Throwable failure) {
+                primary = failure;
+                throw failure;
             } finally {
-                Files.deleteIfExists(temporary);
+                try {
+                    Files.deleteIfExists(temporary);
+                } catch (IOException cleanupFailure) {
+                    if (primary != null) {
+                        primary.addSuppressed(cleanupFailure);
+                    } else {
+                        throw cleanupFailure;
+                    }
+                }
             }
         } catch (IOException failure) {
-            throw new UncheckedIOException("Failed to write retained information: " + target, failure);
+            throw new UncheckedIOException(errorPrefix + target, failure);
         }
+    }
+
+    private static void writeUtf8Atomically(Path target, String content) {
+        writeAtomically(target, "Failed to write retained information: ",
+                temporary -> Files.writeString(temporary, content, StandardCharsets.UTF_8));
     }
 
     private static void writeLinesAtomically(Path target, List<String> lines) {
-        try {
-            Files.createDirectories(target.getParent());
-            Path temporary = Files.createTempFile(target.getParent(), "info-", ".tmp");
-            try {
-                try (BufferedWriter writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
-                    for (String line : lines) {
-                        writer.write(line);
-                        writer.write('\n');
-                    }
+        writeAtomically(target, "Failed to write line information: ", temporary -> {
+            try (BufferedWriter writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
+                for (String line : lines) {
+                    writer.write(line);
+                    writer.write('\n');
                 }
-                moveReplacing(temporary, target);
-            } finally {
-                Files.deleteIfExists(temporary);
             }
-        } catch (IOException failure) {
-            throw new UncheckedIOException("Failed to write line information: " + target, failure);
-        }
+        });
     }
 
     private static void writeEntriesAtomically(Path target, Map<String, String> entries) {
-        var props = new Properties();
-        entries.forEach(props::setProperty);
-
-        try {
-            Files.createDirectories(target.getParent());
-            Path temporary = Files.createTempFile(target.getParent(), "info-", ".tmp");
-            try {
-                try (BufferedWriter writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
-                    props.store(writer, null);
+        writeAtomically(target, "Failed to write properties information: ", temporary -> {
+            try (BufferedWriter writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
+                for (var entry : entries.entrySet()) {
+                    writer.write(escapeProperty(entry.getKey(), true));
+                    writer.write('=');
+                    writer.write(escapeProperty(entry.getValue(), false));
+                    writer.write('\n');
                 }
-                moveReplacing(temporary, target);
-            } finally {
-                Files.deleteIfExists(temporary);
             }
-        } catch (IOException failure) {
-            throw new UncheckedIOException("Failed to write properties information: " + target, failure);
+        });
+    }
+
+    private static String escapeProperty(String text, boolean escapeKey) {
+        var out = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            switch (c) {
+                case ' ' -> {
+                    if (escapeKey || i == 0) {
+                        out.append('\\');
+                    }
+                    out.append(' ');
+                }
+                case '\\' -> out.append("\\\\");
+                case '\t' -> out.append("\\t");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\f' -> out.append("\\f");
+                case '=', ':', '#', '!' -> {
+                    out.append('\\');
+                    out.append(c);
+                }
+                default -> {
+                    if (c < 0x20 || c == 0x7f) {
+                        out.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        out.append(c);
+                    }
+                }
+            }
         }
+        return out.toString();
     }
 
     private static void moveReplacing(Path temporary, Path target) throws IOException {

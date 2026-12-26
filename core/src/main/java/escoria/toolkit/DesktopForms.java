@@ -427,13 +427,9 @@ public final class DesktopForms {
         }
     }
 
-    private sealed interface FormItem permits FieldConfig, NoteItem, ComponentItem {
+    private sealed interface FormItem permits AbstractField, NoteItem, ComponentItem {
         ItemSnapshot snapshot();
     }
-
-    private sealed interface FieldConfig extends FormItem
-        permits TextField, NumberField, OptionalNumberField, FlagField,
-                ChoiceField, MultiChoiceField, PathField, OptionalPathField, CustomField {}
 
     @FunctionalInterface
     private interface ItemSnapshot {
@@ -442,40 +438,91 @@ public final class DesktopForms {
 
     private record BuiltField(Field<?> field, Supplier<Object> reader) {}
 
-    private record ValidatorRule<V>(Predicate<V> predicate, String message) {
-        void check(V value, JComponent focusTarget) {
-            if (!predicate.test(value)) {
-                throw new FieldValidationException(message, focusTarget);
-            }
-        }
-    }
-
-    private record ValidatorConsumer<V>(Consumer<V> consumer) {
-        void check(V value, JComponent focusTarget) {
-            try {
-                consumer.accept(value);
-            } catch (IllegalArgumentException invalid) {
-                if (invalid instanceof FieldValidationException fve) throw fve;
-                throw new FieldValidationException(invalid.getMessage(), focusTarget, invalid);
-            }
-        }
-    }
-
-    private sealed interface ValueRule<V> permits PredicateValueRule, ConsumerValueRule {
+    @FunctionalInterface
+    private interface ValueRule<V> {
         void check(V value, JComponent focusTarget);
-    }
 
-    private record PredicateValueRule<V>(ValidatorRule<V> rule) implements ValueRule<V> {
-        @Override
-        public void check(V value, JComponent focusTarget) {
-            rule.check(value, focusTarget);
+        static <V> ValueRule<V> of(Predicate<V> rule, String message) {
+            Objects.requireNonNull(rule, "Validation rule must not be null.");
+            Objects.requireNonNull(message, "Validation message must not be null.");
+            return (value, focusTarget) -> {
+                if (!rule.test(value)) {
+                    throw new FieldValidationException(message, focusTarget);
+                }
+            };
+        }
+
+        static <V> ValueRule<V> of(Consumer<V> validator) {
+            Objects.requireNonNull(validator, "Validator must not be null.");
+            return (value, focusTarget) -> {
+                try {
+                    validator.accept(value);
+                } catch (IllegalArgumentException invalid) {
+                    if (invalid instanceof FieldValidationException fve) throw fve;
+                    throw new FieldValidationException(invalid.getMessage(), focusTarget, invalid);
+                }
+            };
         }
     }
 
-    private record ConsumerValueRule<V>(ValidatorConsumer<V> consumer) implements ValueRule<V> {
-        @Override
-        public void check(V value, JComponent focusTarget) {
-            consumer.check(value, focusTarget);
+    abstract static sealed class AbstractField<V, S extends AbstractField<V, S>>
+        implements Field<V>, FormItem
+        permits TextField, NumberField, OptionalNumberField, FlagField,
+                ChoiceField, MultiChoiceField, PathField, OptionalPathField, CustomField {
+
+        final String label;
+        String hint;
+        final List<ValueRule<V>> rules = new ArrayList<>();
+
+        AbstractField(String label) {
+            this.label = label;
+        }
+
+        @SuppressWarnings("unchecked")
+        private S self() {
+            return (S) this;
+        }
+
+        /**
+         * Sets optional helper text displayed beneath this field.
+         *
+         * @param hint helper hint text (null clears the hint)
+         * @return {@code this} for chaining
+         */
+        public S hint(String hint) {
+            this.hint = hint;
+            return self();
+        }
+
+        /**
+         * Adds a predicate validation rule checked on submission.
+         *
+         * @param rule predicate that must return {@code true} for valid values
+         * @param message error message presented if the predicate returns {@code false}
+         * @return {@code this} for chaining
+         * @throws NullPointerException if {@code rule} or {@code message} is null
+         */
+        public S validate(Predicate<V> rule, String message) {
+            this.rules.add(ValueRule.of(rule, message));
+            return self();
+        }
+
+        /**
+         * Adds a custom consumer validator checked on submission.
+         *
+         * @param validator consumer that throws {@link IllegalArgumentException} when invalid
+         * @return {@code this} for chaining
+         * @throws NullPointerException if {@code validator} is null
+         */
+        public S validate(Consumer<V> validator) {
+            this.rules.add(ValueRule.of(validator));
+            return self();
+        }
+
+        static <V> void runRules(List<ValueRule<V>> rules, V value, JComponent focusTarget) {
+            for (var rule : rules) {
+                rule.check(value, focusTarget);
+            }
         }
     }
 
@@ -502,7 +549,7 @@ public final class DesktopForms {
         cc.weighty = stretchVertically ? 1.0 : 0.0;
         cc.fill = stretchVertically ? GridBagConstraints.BOTH : GridBagConstraints.HORIZONTAL;
         cc.anchor = GridBagConstraints.NORTHWEST;
-        cc.insets = new Insets(row == 0 ? 0 : 8, 0, (hint != null && !hint.isBlank()) ? 2 : 2, 0);
+        cc.insets = new Insets(row == 0 ? 0 : 8, 0, 2, 0);
         panel.add(control, cc);
 
         if (hint != null && !hint.isBlank()) {
@@ -538,18 +585,15 @@ public final class DesktopForms {
     /**
      * Configuration for a single-line, multi-line, or secret text field.
      */
-    public static final class TextField implements Field<String>, FieldConfig {
-        private final String label;
+    public static final class TextField extends AbstractField<String, TextField> {
         private final String initialValue;
         private final TextMode mode;
         private final int rows;
         private boolean required;
         private boolean trimmed;
-        private String hint;
-        private final List<ValueRule<String>> rules = new ArrayList<>();
 
         private TextField(String label, String initialValue, TextMode mode, int rows) {
-            this.label = label;
+            super(label);
             this.initialValue = initialValue;
             this.mode = mode;
             this.rows = rows;
@@ -572,45 +616,6 @@ public final class DesktopForms {
          */
         public TextField trimmed() {
             this.trimmed = true;
-            return this;
-        }
-
-        /**
-         * Sets optional helper text displayed beneath this field.
-         *
-         * @param hint helper hint text (null clears the hint)
-         * @return {@code this} for chaining
-         */
-        public TextField hint(String hint) {
-            this.hint = hint;
-            return this;
-        }
-
-        /**
-         * Adds a predicate validation rule checked on submission.
-         *
-         * @param rule predicate that must return {@code true} for valid values
-         * @param message error message presented if the predicate returns {@code false}
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code rule} or {@code message} is null
-         */
-        public TextField validate(Predicate<String> rule, String message) {
-            Objects.requireNonNull(rule, "Validation rule must not be null.");
-            Objects.requireNonNull(message, "Validation message must not be null.");
-            this.rules.add(new PredicateValueRule<>(new ValidatorRule<>(rule, message)));
-            return this;
-        }
-
-        /**
-         * Adds a custom consumer validator checked on submission.
-         *
-         * @param validator consumer that throws {@link IllegalArgumentException} when invalid
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code validator} is null
-         */
-        public TextField validate(Consumer<String> validator) {
-            Objects.requireNonNull(validator, "Validator must not be null.");
-            this.rules.add(new ConsumerValueRule<>(new ValidatorConsumer<>(validator)));
             return this;
         }
 
@@ -662,9 +667,7 @@ public final class DesktopForms {
                     if (req && val.isBlank()) {
                         throw new FieldValidationException(errLabel + " is required.", focusControl);
                     }
-                    for (var rule : snapshotRules) {
-                        rule.check(val, focusControl);
-                    }
+                    runRules(snapshotRules, val, focusControl);
                     return val;
                 });
             };
@@ -676,17 +679,15 @@ public final class DesktopForms {
      *
      * @param <N> numeric type ({@link Integer} or {@link Double})
      */
-    public static final class NumberField<N extends Number & Comparable<N>> implements Field<N>, FieldConfig {
-        private final String label;
+    public static final class NumberField<N extends Number & Comparable<N>>
+        extends AbstractField<N, NumberField<N>> {
         private final String initialText;
         private final boolean decimal;
         private N min;
         private N max;
-        private String hint;
-        private final List<ValueRule<N>> rules = new ArrayList<>();
 
         private NumberField(String label, String initialText, boolean decimal) {
-            this.label = label;
+            super(label);
             this.initialText = initialText;
             this.decimal = decimal;
         }
@@ -745,45 +746,6 @@ public final class DesktopForms {
             return this;
         }
 
-        /**
-         * Sets optional helper text displayed beneath this field.
-         *
-         * @param hint helper hint text (null clears the hint)
-         * @return {@code this} for chaining
-         */
-        public NumberField<N> hint(String hint) {
-            this.hint = hint;
-            return this;
-        }
-
-        /**
-         * Adds a predicate validation rule checked on submission.
-         *
-         * @param rule predicate that must return {@code true} for valid values
-         * @param message error message presented if the predicate returns {@code false}
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code rule} or {@code message} is null
-         */
-        public NumberField<N> validate(Predicate<N> rule, String message) {
-            Objects.requireNonNull(rule, "Validation rule must not be null.");
-            Objects.requireNonNull(message, "Validation message must not be null.");
-            this.rules.add(new PredicateValueRule<>(new ValidatorRule<>(rule, message)));
-            return this;
-        }
-
-        /**
-         * Adds a custom consumer validator checked on submission.
-         *
-         * @param validator consumer that throws {@link IllegalArgumentException} when invalid
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code validator} is null
-         */
-        public NumberField<N> validate(Consumer<N> validator) {
-            Objects.requireNonNull(validator, "Validator must not be null.");
-            this.rules.add(new ConsumerValueRule<>(new ValidatorConsumer<>(validator)));
-            return this;
-        }
-
         @Override
         @SuppressWarnings("unchecked")
         public ItemSnapshot snapshot() {
@@ -807,9 +769,7 @@ public final class DesktopForms {
                     }
                     N value = (N) parseNumber(raw, isDecimal, errLabel, field);
                     checkNumberBounds(value, minBound, maxBound, errLabel, field);
-                    for (var rule : snapshotRules) {
-                        rule.check(value, field);
-                    }
+                    runRules(snapshotRules, value, field);
                     return value;
                 });
             };
@@ -822,16 +782,13 @@ public final class DesktopForms {
      * @param <N> numeric type ({@link Integer} or {@link Double})
      */
     public static final class OptionalNumberField<N extends Number & Comparable<N>>
-        implements Field<Optional<N>>, FieldConfig {
-        private final String label;
+        extends AbstractField<Optional<N>, OptionalNumberField<N>> {
         private final boolean decimal;
         private N min;
         private N max;
-        private String hint;
-        private final List<ValueRule<Optional<N>>> rules = new ArrayList<>();
 
         private OptionalNumberField(String label, boolean decimal) {
-            this.label = label;
+            super(label);
             this.decimal = decimal;
         }
 
@@ -889,45 +846,6 @@ public final class DesktopForms {
             return this;
         }
 
-        /**
-         * Sets optional helper text displayed beneath this field.
-         *
-         * @param hint helper hint text (null clears the hint)
-         * @return {@code this} for chaining
-         */
-        public OptionalNumberField<N> hint(String hint) {
-            this.hint = hint;
-            return this;
-        }
-
-        /**
-         * Adds a predicate validation rule checked on submission.
-         *
-         * @param rule predicate that must return {@code true} for valid values
-         * @param message error message presented if the predicate returns {@code false}
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code rule} or {@code message} is null
-         */
-        public OptionalNumberField<N> validate(Predicate<Optional<N>> rule, String message) {
-            Objects.requireNonNull(rule, "Validation rule must not be null.");
-            Objects.requireNonNull(message, "Validation message must not be null.");
-            this.rules.add(new PredicateValueRule<>(new ValidatorRule<>(rule, message)));
-            return this;
-        }
-
-        /**
-         * Adds a custom consumer validator checked on submission.
-         *
-         * @param validator consumer that throws {@link IllegalArgumentException} when invalid
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code validator} is null
-         */
-        public OptionalNumberField<N> validate(Consumer<Optional<N>> validator) {
-            Objects.requireNonNull(validator, "Validator must not be null.");
-            this.rules.add(new ConsumerValueRule<>(new ValidatorConsumer<>(validator)));
-            return this;
-        }
-
         @Override
         @SuppressWarnings("unchecked")
         public ItemSnapshot snapshot() {
@@ -953,9 +871,7 @@ public final class DesktopForms {
                         checkNumberBounds(parsed, minBound, maxBound, errLabel, field);
                         value = Optional.of(parsed);
                     }
-                    for (var rule : snapshotRules) {
-                        rule.check(value, field);
-                    }
+                    runRules(snapshotRules, value, field);
                     return value;
                 });
             };
@@ -1001,54 +917,12 @@ public final class DesktopForms {
     /**
      * Configuration for a boolean checkbox field.
      */
-    public static final class FlagField implements Field<Boolean>, FieldConfig {
-        private final String label;
+    public static final class FlagField extends AbstractField<Boolean, FlagField> {
         private final boolean initialValue;
-        private String hint;
-        private final List<ValueRule<Boolean>> rules = new ArrayList<>();
 
         private FlagField(String label, boolean initialValue) {
-            this.label = label;
+            super(label);
             this.initialValue = initialValue;
-        }
-
-        /**
-         * Sets optional helper text displayed beneath this field.
-         *
-         * @param hint helper hint text (null clears the hint)
-         * @return {@code this} for chaining
-         */
-        public FlagField hint(String hint) {
-            this.hint = hint;
-            return this;
-        }
-
-        /**
-         * Adds a predicate validation rule checked on submission.
-         *
-         * @param rule predicate that must return {@code true} for valid values
-         * @param message error message presented if the predicate returns {@code false}
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code rule} or {@code message} is null
-         */
-        public FlagField validate(Predicate<Boolean> rule, String message) {
-            Objects.requireNonNull(rule, "Validation rule must not be null.");
-            Objects.requireNonNull(message, "Validation message must not be null.");
-            this.rules.add(new PredicateValueRule<>(new ValidatorRule<>(rule, message)));
-            return this;
-        }
-
-        /**
-         * Adds a custom consumer validator checked on submission.
-         *
-         * @param validator consumer that throws {@link IllegalArgumentException} when invalid
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code validator} is null
-         */
-        public FlagField validate(Consumer<Boolean> validator) {
-            Objects.requireNonNull(validator, "Validator must not be null.");
-            this.rules.add(new ConsumerValueRule<>(new ValidatorConsumer<>(validator)));
-            return this;
         }
 
         @Override
@@ -1076,9 +950,7 @@ public final class DesktopForms {
                 }
                 return new BuiltField(key, () -> {
                     Boolean value = checkBox.isSelected();
-                    for (var rule : snapshotRules) {
-                        rule.check(value, checkBox);
-                    }
+                    runRules(snapshotRules, value, checkBox);
                     return value;
                 });
             };
@@ -1090,16 +962,13 @@ public final class DesktopForms {
      *
      * @param <T> option type
      */
-    public static final class ChoiceField<T> implements Field<T>, FieldConfig {
-        private final String label;
+    public static final class ChoiceField<T> extends AbstractField<T, ChoiceField<T>> {
         private final List<T> options;
         private final T initialValue;
         private Function<T, String> formatter = Objects::toString;
-        private String hint;
-        private final List<ValueRule<T>> rules = new ArrayList<>();
 
         private ChoiceField(String label, List<T> options, T initialValue) {
-            this.label = label;
+            super(label);
             this.options = options;
             this.initialValue = initialValue;
         }
@@ -1113,45 +982,6 @@ public final class DesktopForms {
          */
         public ChoiceField<T> display(Function<T, String> formatter) {
             this.formatter = Objects.requireNonNull(formatter, "Display formatter must not be null.");
-            return this;
-        }
-
-        /**
-         * Sets optional helper text displayed beneath this field.
-         *
-         * @param hint helper hint text (null clears the hint)
-         * @return {@code this} for chaining
-         */
-        public ChoiceField<T> hint(String hint) {
-            this.hint = hint;
-            return this;
-        }
-
-        /**
-         * Adds a predicate validation rule checked on submission.
-         *
-         * @param rule predicate that must return {@code true} for valid values
-         * @param message error message presented if the predicate returns {@code false}
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code rule} or {@code message} is null
-         */
-        public ChoiceField<T> validate(Predicate<T> rule, String message) {
-            Objects.requireNonNull(rule, "Validation rule must not be null.");
-            Objects.requireNonNull(message, "Validation message must not be null.");
-            this.rules.add(new PredicateValueRule<>(new ValidatorRule<>(rule, message)));
-            return this;
-        }
-
-        /**
-         * Adds a custom consumer validator checked on submission.
-         *
-         * @param validator consumer that throws {@link IllegalArgumentException} when invalid
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code validator} is null
-         */
-        public ChoiceField<T> validate(Consumer<T> validator) {
-            Objects.requireNonNull(validator, "Validator must not be null.");
-            this.rules.add(new ConsumerValueRule<>(new ValidatorConsumer<>(validator)));
             return this;
         }
 
@@ -1192,9 +1022,7 @@ public final class DesktopForms {
                         throw new FieldValidationException(errLabel + " is required.", combo);
                     }
                     T selected = opts.get(idx);
-                    for (var rule : snapshotRules) {
-                        rule.check(selected, combo);
-                    }
+                    runRules(snapshotRules, selected, combo);
                     return selected;
                 });
             };
@@ -1206,17 +1034,14 @@ public final class DesktopForms {
      *
      * @param <T> option type
      */
-    public static final class MultiChoiceField<T> implements Field<List<T>>, FieldConfig {
-        private final String label;
+    public static final class MultiChoiceField<T> extends AbstractField<List<T>, MultiChoiceField<T>> {
         private final List<T> options;
         private final List<T> initialSelection;
         private int minSelected;
         private Function<T, String> formatter = Objects::toString;
-        private String hint;
-        private final List<ValueRule<List<T>>> rules = new ArrayList<>();
 
         private MultiChoiceField(String label, List<T> options, List<T> initialSelection) {
-            this.label = label;
+            super(label);
             this.options = options;
             this.initialSelection = initialSelection;
         }
@@ -1255,45 +1080,6 @@ public final class DesktopForms {
          */
         public MultiChoiceField<T> display(Function<T, String> formatter) {
             this.formatter = Objects.requireNonNull(formatter, "Display formatter must not be null.");
-            return this;
-        }
-
-        /**
-         * Sets optional helper text displayed beneath this field.
-         *
-         * @param hint helper hint text (null clears the hint)
-         * @return {@code this} for chaining
-         */
-        public MultiChoiceField<T> hint(String hint) {
-            this.hint = hint;
-            return this;
-        }
-
-        /**
-         * Adds a predicate validation rule checked on submission.
-         *
-         * @param rule predicate that must return {@code true} for valid selections
-         * @param message error message presented if the predicate returns {@code false}
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code rule} or {@code message} is null
-         */
-        public MultiChoiceField<T> validate(Predicate<List<T>> rule, String message) {
-            Objects.requireNonNull(rule, "Validation rule must not be null.");
-            Objects.requireNonNull(message, "Validation message must not be null.");
-            this.rules.add(new PredicateValueRule<>(new ValidatorRule<>(rule, message)));
-            return this;
-        }
-
-        /**
-         * Adds a custom consumer validator checked on submission.
-         *
-         * @param validator consumer that throws {@link IllegalArgumentException} when invalid
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code validator} is null
-         */
-        public MultiChoiceField<T> validate(Consumer<List<T>> validator) {
-            Objects.requireNonNull(validator, "Validator must not be null.");
-            this.rules.add(new ConsumerValueRule<>(new ValidatorConsumer<>(validator)));
             return this;
         }
 
@@ -1346,9 +1132,7 @@ public final class DesktopForms {
                             : errLabel + " requires at least " + minSel + " selections.";
                         throw new FieldValidationException(msg, boxPanel);
                     }
-                    for (var rule : snapshotRules) {
-                        rule.check(selected, boxPanel);
-                    }
+                    runRules(snapshotRules, selected, boxPanel);
                     return selected;
                 });
             };
@@ -1360,16 +1144,13 @@ public final class DesktopForms {
     /**
      * Configuration for a required local filesystem {@link Path} field with a lazy browse button.
      */
-    public static final class PathField implements Field<Path>, FieldConfig {
-        private final String label;
+    public static final class PathField extends AbstractField<Path, PathField> {
         private final String initialText;
         private PathMode mode = PathMode.ANY;
         private boolean existing;
-        private String hint;
-        private final List<ValueRule<Path>> rules = new ArrayList<>();
 
         private PathField(String label, String initialText) {
-            this.label = label;
+            super(label);
             this.initialText = initialText;
         }
 
@@ -1403,45 +1184,6 @@ public final class DesktopForms {
             return this;
         }
 
-        /**
-         * Sets optional helper text displayed beneath this field.
-         *
-         * @param hint helper hint text (null clears the hint)
-         * @return {@code this} for chaining
-         */
-        public PathField hint(String hint) {
-            this.hint = hint;
-            return this;
-        }
-
-        /**
-         * Adds a predicate validation rule checked on submission.
-         *
-         * @param rule predicate that must return {@code true} for valid paths
-         * @param message error message presented if the predicate returns {@code false}
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code rule} or {@code message} is null
-         */
-        public PathField validate(Predicate<Path> rule, String message) {
-            Objects.requireNonNull(rule, "Validation rule must not be null.");
-            Objects.requireNonNull(message, "Validation message must not be null.");
-            this.rules.add(new PredicateValueRule<>(new ValidatorRule<>(rule, message)));
-            return this;
-        }
-
-        /**
-         * Adds a custom consumer validator checked on submission.
-         *
-         * @param validator consumer that throws {@link IllegalArgumentException} when invalid
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code validator} is null
-         */
-        public PathField validate(Consumer<Path> validator) {
-            Objects.requireNonNull(validator, "Validator must not be null.");
-            this.rules.add(new ConsumerValueRule<>(new ValidatorConsumer<>(validator)));
-            return this;
-        }
-
         @Override
         public ItemSnapshot snapshot() {
             final PathField key = this;
@@ -1462,9 +1204,7 @@ public final class DesktopForms {
                         throw new FieldValidationException(errLabel + " is required.", textField);
                     }
                     Path path = parseAndValidatePath(raw, m, reqExisting, errLabel, textField);
-                    for (var rule : snapshotRules) {
-                        rule.check(path, textField);
-                    }
+                    runRules(snapshotRules, path, textField);
                     return path;
                 });
             };
@@ -1475,15 +1215,12 @@ public final class DesktopForms {
      * Configuration for an optional local filesystem {@link Path} field yielding {@link Optional#empty()}
      * when blank.
      */
-    public static final class OptionalPathField implements Field<Optional<Path>>, FieldConfig {
-        private final String label;
+    public static final class OptionalPathField extends AbstractField<Optional<Path>, OptionalPathField> {
         private PathMode mode = PathMode.ANY;
         private boolean existing;
-        private String hint;
-        private final List<ValueRule<Optional<Path>>> rules = new ArrayList<>();
 
         private OptionalPathField(String label) {
-            this.label = label;
+            super(label);
         }
 
         /**
@@ -1516,45 +1253,6 @@ public final class DesktopForms {
             return this;
         }
 
-        /**
-         * Sets optional helper text displayed beneath this field.
-         *
-         * @param hint helper hint text (null clears the hint)
-         * @return {@code this} for chaining
-         */
-        public OptionalPathField hint(String hint) {
-            this.hint = hint;
-            return this;
-        }
-
-        /**
-         * Adds a predicate validation rule checked on submission.
-         *
-         * @param rule predicate that must return {@code true} for valid values
-         * @param message error message presented if the predicate returns {@code false}
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code rule} or {@code message} is null
-         */
-        public OptionalPathField validate(Predicate<Optional<Path>> rule, String message) {
-            Objects.requireNonNull(rule, "Validation rule must not be null.");
-            Objects.requireNonNull(message, "Validation message must not be null.");
-            this.rules.add(new PredicateValueRule<>(new ValidatorRule<>(rule, message)));
-            return this;
-        }
-
-        /**
-         * Adds a custom consumer validator checked on submission.
-         *
-         * @param validator consumer that throws {@link IllegalArgumentException} when invalid
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code validator} is null
-         */
-        public OptionalPathField validate(Consumer<Optional<Path>> validator) {
-            Objects.requireNonNull(validator, "Validator must not be null.");
-            this.rules.add(new ConsumerValueRule<>(new ValidatorConsumer<>(validator)));
-            return this;
-        }
-
         @Override
         public ItemSnapshot snapshot() {
             final OptionalPathField key = this;
@@ -1576,9 +1274,7 @@ public final class DesktopForms {
                     } else {
                         value = Optional.of(parseAndValidatePath(raw, m, reqExisting, errLabel, textField));
                     }
-                    for (var rule : snapshotRules) {
-                        rule.check(value, textField);
-                    }
+                    runRules(snapshotRules, value, textField);
                     return value;
                 });
             };
@@ -1622,7 +1318,7 @@ public final class DesktopForms {
                     textField.setText(chooser.getSelectedFile().toPath().toString());
                 }
             } finally {
-                if (owner != null && wasAlwaysOnTop) {
+                if (owner != null && wasAlwaysOnTop && owner.isDisplayable()) {
                     owner.setAlwaysOnTop(true);
                 }
             }
@@ -1668,57 +1364,15 @@ public final class DesktopForms {
      *
      * @param <V> value type read from the custom component
      */
-    public static final class CustomField<V> implements Field<V>, FieldConfig {
-        private final String label;
+    public static final class CustomField<V> extends AbstractField<V, CustomField<V>> {
         private final Supplier<? extends JComponent> factory;
         private final Function<JComponent, V> reader;
-        private String hint;
-        private final List<ValueRule<V>> rules = new ArrayList<>();
 
         @SuppressWarnings("unchecked")
         private <C extends JComponent> CustomField(String label, Supplier<C> factory, Function<C, V> reader) {
-            this.label = label;
+            super(label);
             this.factory = factory;
             this.reader = component -> reader.apply((C) component);
-        }
-
-        /**
-         * Sets optional helper text displayed beneath this field.
-         *
-         * @param hint helper hint text (null clears the hint)
-         * @return {@code this} for chaining
-         */
-        public CustomField<V> hint(String hint) {
-            this.hint = hint;
-            return this;
-        }
-
-        /**
-         * Adds a predicate validation rule checked on submission.
-         *
-         * @param rule predicate that must return {@code true} for valid values
-         * @param message error message presented if the predicate returns {@code false}
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code rule} or {@code message} is null
-         */
-        public CustomField<V> validate(Predicate<V> rule, String message) {
-            Objects.requireNonNull(rule, "Validation rule must not be null.");
-            Objects.requireNonNull(message, "Validation message must not be null.");
-            this.rules.add(new PredicateValueRule<>(new ValidatorRule<>(rule, message)));
-            return this;
-        }
-
-        /**
-         * Adds a custom consumer validator checked on submission.
-         *
-         * @param validator consumer that throws {@link IllegalArgumentException} when invalid
-         * @return {@code this} for chaining
-         * @throws NullPointerException if {@code validator} is null
-         */
-        public CustomField<V> validate(Consumer<V> validator) {
-            Objects.requireNonNull(validator, "Validator must not be null.");
-            this.rules.add(new ConsumerValueRule<>(new ValidatorConsumer<>(validator)));
-            return this;
         }
 
         @Override
@@ -1748,9 +1402,7 @@ public final class DesktopForms {
                     if (value == null) {
                         throw new FieldValidationException(errLabel + " is required.", control);
                     }
-                    for (var rule : snapshotRules) {
-                        rule.check(value, control);
-                    }
+                    runRules(snapshotRules, value, control);
                     return value;
                 });
             };

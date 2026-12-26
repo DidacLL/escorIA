@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -32,6 +33,12 @@ import java.util.stream.Stream;
 public final class ComputationalStateStore {
 
     private static final int IO_BUFFER_BYTES = 65_536;
+
+    private static final Pattern PORTABLE_SEGMENT =
+            Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,119}");
+
+    private static final Pattern WINDOWS_RESERVED_DEVICE_NAME =
+            Pattern.compile("^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$", Pattern.CASE_INSENSITIVE);
 
     private record CacheEntry(Artifact<?> artifact, long diskMtime, long diskSize) {}
 
@@ -107,6 +114,7 @@ public final class ComputationalStateStore {
         // Serialize to a sibling temp file outside the write lock so readers are not blocked during encoding.
         Files.createDirectories(target.getParent());
         Path temporary = Files.createTempFile(target.getParent(), "state-", ".tmp");
+        Throwable primary = null;
         try {
             try (var out = new ObjectOutputStream(
                     new BufferedOutputStream(Files.newOutputStream(temporary), IO_BUFFER_BYTES))) {
@@ -125,8 +133,11 @@ public final class ComputationalStateStore {
             } finally {
                 writeLock.unlock();
             }
+        } catch (Throwable failure) {
+            primary = failure;
+            throw failure;
         } finally {
-            Files.deleteIfExists(temporary);
+            cleanupTemporary(temporary, primary);
         }
     }
 
@@ -136,11 +147,17 @@ public final class ComputationalStateStore {
             return false;
         }
         Path target = normalizedPath(kind, name);
-        if (Files.isRegularFile(target)) {
-            return true;
+        var readLock = lockFor(target).readLock();
+        readLock.lock();
+        try {
+            if (Files.isRegularFile(target)) {
+                return true;
+            }
+            CACHE.remove(target);
+            return false;
+        } finally {
+            readLock.unlock();
         }
-        CACHE.remove(target);
-        return false;
     }
 
     /**
@@ -270,6 +287,7 @@ public final class ComputationalStateStore {
                 var artifact = new Artifact<>(metadata, updated);
                 Files.createDirectories(target.getParent());
                 Path temporary = Files.createTempFile(target.getParent(), "state-", ".tmp");
+                Throwable primary = null;
                 try {
                     try (var out = new ObjectOutputStream(
                             new BufferedOutputStream(Files.newOutputStream(temporary), IO_BUFFER_BYTES))) {
@@ -282,8 +300,11 @@ public final class ComputationalStateStore {
                     ));
                     persisted = true;
                     return updated;
+                } catch (Throwable failure) {
+                    primary = failure;
+                    throw failure;
                 } finally {
-                    Files.deleteIfExists(temporary);
+                    cleanupTemporary(temporary, primary);
                 }
             } finally {
                 if (!persisted) {
@@ -396,6 +417,18 @@ public final class ComputationalStateStore {
         return (Artifact<T>) raw;
     }
 
+    private static void cleanupTemporary(Path temporary, Throwable primary) throws IOException {
+        try {
+            Files.deleteIfExists(temporary);
+        } catch (IOException cleanupFailure) {
+            if (primary != null) {
+                primary.addSuppressed(cleanupFailure);
+            } else {
+                throw cleanupFailure;
+            }
+        }
+    }
+
     private static void moveReplacing(Path temporary, Path target) throws IOException {
         try {
             Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -417,6 +450,8 @@ public final class ComputationalStateStore {
     }
 
     private static boolean isValidSegment(String value) {
-        return value != null && value.matches("[A-Za-z0-9][A-Za-z0-9_-]{0,119}");
+        return value != null
+                && PORTABLE_SEGMENT.matcher(value).matches()
+                && !WINDOWS_RESERVED_DEVICE_NAME.matcher(value).matches();
     }
 }
