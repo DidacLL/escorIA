@@ -125,6 +125,39 @@ class RetainedInformationTest {
     }
 
     @Test
+    void propertiesFileIsDeterministicWithoutTimestampAndEscapesSpecialCharacters() throws IOException {
+        var info = new RetainedInformation(tempDir);
+        var entries = new LinkedHashMap<String, String>();
+        entries.put("z=key:1", "  leading and trailing  ");
+        entries.put("a key#2!\\x", "line1\nline2\tTabbed\r\f\\end=:#!");
+        entries.put("B", "upper");
+        entries.put("b", "lower");
+
+        info.writeEntries("prefs", "deterministic", entries);
+        Path file = info.pathOf(Format.PROPERTIES, "prefs", "deterministic");
+        String firstRaw = Files.readString(file, StandardCharsets.UTF_8);
+
+        // No volatile timestamp comment lines, and deterministic ENTRY_KEY_ORDER on disk.
+        List<String> rawLines = firstRaw.lines().toList();
+        assertEquals(4, rawLines.size());
+        assertTrue(rawLines.stream().noneMatch(line -> line.startsWith("#")));
+        assertTrue(rawLines.get(0).startsWith("a\\ key\\#2\\!\\\\x="));
+        assertTrue(rawLines.get(1).startsWith("B="));
+        assertTrue(rawLines.get(2).startsWith("b="));
+        assertTrue(rawLines.get(3).startsWith("z\\=key\\:1="));
+
+        // Round-trips cleanly through Properties.load.
+        Map<String, String> reloaded = new RetainedInformation(tempDir).readEntries("prefs", "deterministic");
+        assertEquals(List.of("a key#2!\\x", "B", "b", "z=key:1"), new ArrayList<>(reloaded.keySet()));
+        assertEquals("  leading and trailing  ", reloaded.get("z=key:1"));
+        assertEquals("line1\nline2\tTabbed\r\f\\end=:#!", reloaded.get("a key#2!\\x"));
+
+        // Rewriting produces identical bytes.
+        info.writeEntries("prefs", "deterministic", entries);
+        assertEquals(firstRaw, Files.readString(file, StandardCharsets.UTF_8));
+    }
+
+    @Test
     void jsonRecordsListsMapsAndLiteralNullHandleAcrossInstances() throws IOException {
         var sessionOne = new RetainedInformation(tempDir);
         var fallback = new SampleNote("default", 0, List.of());
