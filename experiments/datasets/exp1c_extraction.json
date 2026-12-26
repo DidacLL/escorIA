@@ -1,0 +1,332 @@
+[
+  {
+    "case_id": "ex_s01",
+    "stratum": "structured",
+    "sourceText": "Order Confirmation\nOrderID: ORD-88412\nCustomer: Elena Vidal\nTotal: 245.50 EUR",
+    "target": {
+      "fieldName": "OrderID",
+      "description": "What is the order ID?",
+      "patternHint": "ORD-\\d+"
+    },
+    "expected": "ORD-88412"
+  },
+  {
+    "case_id": "ex_s02",
+    "stratum": "structured",
+    "sourceText": "Server Report\nHostname: workstation-01\nPort: 47111\nStatus: RUNNING",
+    "target": {
+      "fieldName": "Port",
+      "description": "What port is the server using?",
+      "patternHint": "\\d+"
+    },
+    "expected": "47111"
+  },
+  {
+    "case_id": "ex_s03",
+    "stratum": "structured",
+    "sourceText": "Build Metadata\nCommit: 62b674f\nBranch: stage2-mcp-experiments\nJava: 25.0.5.1",
+    "target": {
+      "fieldName": "Commit",
+      "description": "What is the git commit hash?",
+      "patternHint": "[0-9a-f]{7,40}"
+    },
+    "expected": "62b674f"
+  },
+  {
+    "case_id": "ex_s04",
+    "stratum": "structured",
+    "sourceText": "Invoice #91\nVendor: Acme Hardware\nAmount: 1299 EUR\nDue: 2027-01-15",
+    "target": {
+      "fieldName": "Due",
+      "description": "What is the due date?",
+      "patternHint": "\\d{4}-\\d{2}-\\d{2}"
+    },
+    "expected": "2027-01-15"
+  },
+  {
+    "case_id": "ex_s05",
+    "stratum": "structured",
+    "sourceText": "Hardware Inventory\nGPU: GTX 1050 Ti\nVRAM: 4096 MB\nRAM: 24 GB",
+    "target": {
+      "fieldName": "VRAM",
+      "description": "How much VRAM does the GPU have?",
+      "patternHint": "\\d+\\s*MB"
+    },
+    "expected": "4096 MB"
+  },
+  {
+    "case_id": "ex_s06",
+    "stratum": "structured",
+    "sourceText": "Release Notes\nVersion: 1.0.1\nPlatform: Windows-x64\nInstaller: MSI",
+    "target": {
+      "fieldName": "Version",
+      "description": "What is the release version?",
+      "patternHint": "\\d+\\.\\d+\\.\\d+"
+    },
+    "expected": "1.0.1"
+  },
+  {
+    "case_id": "ex_s07",
+    "stratum": "structured",
+    "sourceText": "Calibration Log\nSensor: TMP-42\nReading: 23.4 C\nDrift: 0.02 C",
+    "target": {
+      "fieldName": "Reading",
+      "description": "What is the sensor reading?",
+      "patternHint": "\\d+(?:\\.\\d+)?\\s*C"
+    },
+    "expected": "23.4 C"
+  },
+  {
+    "case_id": "ex_s08",
+    "stratum": "structured",
+    "sourceText": "User Profile\nEmail: researcher@example.org\nRole: Owner\nLocale: en_US",
+    "target": {
+      "fieldName": "Email",
+      "description": "What is the user's email address?",
+      "patternHint": "[\\w.+-]+@[\\w.-]+"
+    },
+    "expected": "researcher@example.org"
+  },
+  {
+    "case_id": "ex_s09",
+    "stratum": "structured",
+    "sourceText": "Network Config\nBindAddress: 127.0.0.1\nTimeout: 1000 ms\nProtocol: JSON",
+    "target": {
+      "fieldName": "BindAddress",
+      "description": "What is the bind address?",
+      "patternHint": "\\d+\\.\\d+\\.\\d+\\.\\d+"
+    },
+    "expected": "127.0.0.1"
+  },
+  {
+    "case_id": "ex_s10",
+    "stratum": "structured",
+    "sourceText": "Dataset Card\nSamples: 250\nClasses: 5\nLicense: MIT",
+    "target": {
+      "fieldName": "License",
+      "description": "What license covers the dataset?",
+      "patternHint": "[A-Z0-9-]+"
+    },
+    "expected": "MIT"
+  },
+  {
+    "case_id": "ex_s11",
+    "stratum": "structured",
+    "sourceText": "Benchmark Run\nThreads: 4\nProvider: CPU\nMeanLatency: 6.00 ms",
+    "target": {
+      "fieldName": "MeanLatency",
+      "description": "What is the mean latency?",
+      "patternHint": "\\d+(?:\\.\\d+)?\\s*ms"
+    },
+    "expected": "6.00 ms"
+  },
+  {
+    "case_id": "ex_s12",
+    "stratum": "structured",
+    "sourceText": "Backup Manifest\nArchive: backup-2026-12-26.zip\nFiles: 418\nVerified: true",
+    "target": {
+      "fieldName": "Files",
+      "description": "How many files are in the archive?",
+      "patternHint": "\\d+"
+    },
+    "expected": "418"
+  },
+  {
+    "case_id": "ex_s13",
+    "stratum": "structured",
+    "sourceText": "Model Card\nDimensions: 384\nMaxTokens: 512\nPooling: mean",
+    "target": {
+      "fieldName": "Dimensions",
+      "description": "What is the embedding dimensionality?",
+      "patternHint": "\\d+"
+    },
+    "expected": "384"
+  },
+  {
+    "case_id": "ex_s14",
+    "stratum": "structured",
+    "sourceText": "Task Ticket\nIssue: #160\nPriority: High\nOwner: Core",
+    "target": {
+      "fieldName": "Issue",
+      "description": "What is the issue number?",
+      "patternHint": "#\\d+"
+    },
+    "expected": "#160"
+  },
+  {
+    "case_id": "ex_s15",
+    "stratum": "structured",
+    "sourceText": "Storage Audit\nDatabase: escoria.db\nFormat: SQLite3\nJournalMode: WAL",
+    "target": {
+      "fieldName": "JournalMode",
+      "description": "What journal mode is configured?",
+      "patternHint": "[A-Z]+"
+    },
+    "expected": "WAL"
+  },
+  {
+    "case_id": "ex_p01",
+    "stratum": "prose",
+    "sourceText": "The Open University of Catalonia is headquartered in Barcelona and offers an online Computer Engineering degree.",
+    "target": {
+      "fieldName": "City",
+      "description": "Where is the Open University of Catalonia headquartered?",
+      "patternHint": null
+    },
+    "expected": "Barcelona"
+  },
+  {
+    "case_id": "ex_p02",
+    "stratum": "prose",
+    "sourceText": "In 2017, Vaswani and colleagues introduced the Transformer architecture in a landmark neural machine translation paper.",
+    "target": {
+      "fieldName": "Year",
+      "description": "In what year was the Transformer architecture introduced?",
+      "patternHint": null
+    },
+    "expected": "2017"
+  },
+  {
+    "case_id": "ex_p03",
+    "stratum": "prose",
+    "sourceText": "The resident escorIA Core process communicates with JavaFX frontends over a local loopback TCP socket on port 47111.",
+    "target": {
+      "fieldName": "Port",
+      "description": "Which TCP port does the escorIA Core listen on?",
+      "patternHint": null
+    },
+    "expected": "47111"
+  },
+  {
+    "case_id": "ex_p04",
+    "stratum": "prose",
+    "sourceText": "JGraphT implements the Kuhn-Munkres Hungarian algorithm to solve maximum-weight bipartite matching problems exactly.",
+    "target": {
+      "fieldName": "Algorithm",
+      "description": "Which algorithm does JGraphT use to solve maximum-weight bipartite matching?",
+      "patternHint": null
+    },
+    "expected": "Hungarian"
+  },
+  {
+    "case_id": "ex_p05",
+    "stratum": "prose",
+    "sourceText": "All computational state artifacts are persisted as atomic binary files to avoid slow Jackson JSON parsing on hot paths.",
+    "target": {
+      "fieldName": "Format",
+      "description": "In what format are computational state artifacts persisted?",
+      "patternHint": null
+    },
+    "expected": "atomic binary files"
+  },
+  {
+    "case_id": "ex_p06",
+    "stratum": "prose",
+    "sourceText": "The test machine used throughout the thesis is an MSI P65 Creator laptop equipped with 24 GiB of RAM.",
+    "target": {
+      "fieldName": "Laptop",
+      "description": "Which laptop model is used throughout the thesis?",
+      "patternHint": null
+    },
+    "expected": "MSI P65 Creator"
+  },
+  {
+    "case_id": "ex_p07",
+    "stratum": "prose",
+    "sourceText": "Vosk offline speech recognition requires 16 kHz mono PCM audio input to produce word-level timestamps.",
+    "target": {
+      "fieldName": "SampleRate",
+      "description": "What audio sample rate does Vosk require?",
+      "patternHint": null
+    },
+    "expected": "16 kHz"
+  },
+  {
+    "case_id": "ex_p08",
+    "stratum": "prose",
+    "sourceText": "Before saving a prepared vector index, the encoder computes a SHA-256 digest of the model file to guarantee compatibility.",
+    "target": {
+      "fieldName": "Hash",
+      "description": "Which hash algorithm guarantees vector index compatibility?",
+      "patternHint": null
+    },
+    "expected": "SHA-256"
+  },
+  {
+    "case_id": "ex_p09",
+    "stratum": "prose",
+    "sourceText": "During startup, ClassGraph scans bytecode metadata on the classpath to discover Operation subclasses without instantiating them.",
+    "target": {
+      "fieldName": "Library",
+      "description": "Which library scans bytecode metadata during startup?",
+      "patternHint": null
+    },
+    "expected": "ClassGraph"
+  },
+  {
+    "case_id": "ex_p10",
+    "stratum": "prose",
+    "sourceText": "The PAC4 final thesis memory submission deadline is scheduled for January 10, 2027.",
+    "target": {
+      "fieldName": "Deadline",
+      "description": "When is the PAC4 final thesis submission deadline?",
+      "patternHint": null
+    },
+    "expected": "January 10, 2027"
+  },
+  {
+    "case_id": "ex_u01",
+    "stratum": "unanswerable",
+    "sourceText": "The resident Core listens on loopback TCP and records run metadata asynchronously in SQLite.",
+    "target": {
+      "fieldName": "Budget",
+      "description": "What is the annual cloud hosting budget in euros?",
+      "patternHint": null
+    },
+    "expected": ""
+  },
+  {
+    "case_id": "ex_u02",
+    "stratum": "unanswerable",
+    "sourceText": "Tesseract OCR extracts text and bounding boxes from rendered PNG pages.",
+    "target": {
+      "fieldName": "Author",
+      "description": "Who painted the ceiling of the Sistine Chapel?",
+      "patternHint": null
+    },
+    "expected": ""
+  },
+  {
+    "case_id": "ex_u03",
+    "stratum": "unanswerable",
+    "sourceText": "BM25 ranks candidate passages using term frequency saturation and inverse document frequency.",
+    "target": {
+      "fieldName": "Phone",
+      "description": "What is the customer support telephone number?",
+      "patternHint": null
+    },
+    "expected": ""
+  },
+  {
+    "case_id": "ex_u04",
+    "stratum": "unanswerable",
+    "sourceText": "The Dashboard offers four destinations: Home, Activity, Configuration, and Playground.",
+    "target": {
+      "fieldName": "LicenseFee",
+      "description": "How much does the enterprise monthly subscription cost?",
+      "patternHint": null
+    },
+    "expected": ""
+  },
+  {
+    "case_id": "ex_u05",
+    "stratum": "unanswerable",
+    "sourceText": "Java 25 ScopedValue propagates immutable caller identifiers down the call stack.",
+    "target": {
+      "fieldName": "FlightNumber",
+      "description": "Which flight number departs from terminal two?",
+      "patternHint": null
+    },
+    "expected": ""
+  }
+]

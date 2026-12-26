@@ -1,0 +1,1252 @@
+[
+  {
+    "id": "database_0_0",
+    "label": "database",
+    "text": "SQLite write-ahead log checkpoint flushed alpha-1 pending frames to disk"
+  },
+  {
+    "id": "database_0_1",
+    "label": "database",
+    "text": "B-tree index scan reduced query latency on alpha-2 million table rows"
+  },
+  {
+    "id": "database_0_2",
+    "label": "database",
+    "text": "Foreign key constraint blocked orphaned row deletion in table alpha-3"
+  },
+  {
+    "id": "database_0_3",
+    "label": "database",
+    "text": "Vacuum operation reclaimed alpha-4 megabytes of unused database pages"
+  },
+  {
+    "id": "database_0_4",
+    "label": "database",
+    "text": "Prepared SQL statement bound parameters safely for query batch alpha-5"
+  },
+  {
+    "id": "database_0_5",
+    "label": "database",
+    "text": "Composite index leftmost prefix matched multi-column filter alpha-6"
+  },
+  {
+    "id": "database_0_6",
+    "label": "database",
+    "text": "Transaction commit guaranteed durability across power loss event alpha-7"
+  },
+  {
+    "id": "database_0_7",
+    "label": "database",
+    "text": "Query planner selected hash join using histogram stats for view alpha-8"
+  },
+  {
+    "id": "database_0_8",
+    "label": "database",
+    "text": "Optimistic concurrency version counter caught conflicting update alpha-9"
+  },
+  {
+    "id": "database_0_9",
+    "label": "database",
+    "text": "Relational schema migration added non-null column to ledger alpha-10"
+  },
+  {
+    "id": "database_1_0",
+    "label": "database",
+    "text": "SQLite write-ahead log checkpoint flushed beta-1 pending frames to disk"
+  },
+  {
+    "id": "database_1_1",
+    "label": "database",
+    "text": "B-tree index scan reduced query latency on beta-2 million table rows"
+  },
+  {
+    "id": "database_1_2",
+    "label": "database",
+    "text": "Foreign key constraint blocked orphaned row deletion in table beta-3"
+  },
+  {
+    "id": "database_1_3",
+    "label": "database",
+    "text": "Vacuum operation reclaimed beta-4 megabytes of unused database pages"
+  },
+  {
+    "id": "database_1_4",
+    "label": "database",
+    "text": "Prepared SQL statement bound parameters safely for query batch beta-5"
+  },
+  {
+    "id": "database_1_5",
+    "label": "database",
+    "text": "Composite index leftmost prefix matched multi-column filter beta-6"
+  },
+  {
+    "id": "database_1_6",
+    "label": "database",
+    "text": "Transaction commit guaranteed durability across power loss event beta-7"
+  },
+  {
+    "id": "database_1_7",
+    "label": "database",
+    "text": "Query planner selected hash join using histogram stats for view beta-8"
+  },
+  {
+    "id": "database_1_8",
+    "label": "database",
+    "text": "Optimistic concurrency version counter caught conflicting update beta-9"
+  },
+  {
+    "id": "database_1_9",
+    "label": "database",
+    "text": "Relational schema migration added non-null column to ledger beta-10"
+  },
+  {
+    "id": "database_2_0",
+    "label": "database",
+    "text": "SQLite write-ahead log checkpoint flushed gamma-1 pending frames to disk"
+  },
+  {
+    "id": "database_2_1",
+    "label": "database",
+    "text": "B-tree index scan reduced query latency on gamma-2 million table rows"
+  },
+  {
+    "id": "database_2_2",
+    "label": "database",
+    "text": "Foreign key constraint blocked orphaned row deletion in table gamma-3"
+  },
+  {
+    "id": "database_2_3",
+    "label": "database",
+    "text": "Vacuum operation reclaimed gamma-4 megabytes of unused database pages"
+  },
+  {
+    "id": "database_2_4",
+    "label": "database",
+    "text": "Prepared SQL statement bound parameters safely for query batch gamma-5"
+  },
+  {
+    "id": "database_2_5",
+    "label": "database",
+    "text": "Composite index leftmost prefix matched multi-column filter gamma-6"
+  },
+  {
+    "id": "database_2_6",
+    "label": "database",
+    "text": "Transaction commit guaranteed durability across power loss event gamma-7"
+  },
+  {
+    "id": "database_2_7",
+    "label": "database",
+    "text": "Query planner selected hash join using histogram stats for view gamma-8"
+  },
+  {
+    "id": "database_2_8",
+    "label": "database",
+    "text": "Optimistic concurrency version counter caught conflicting update gamma-9"
+  },
+  {
+    "id": "database_2_9",
+    "label": "database",
+    "text": "Relational schema migration added non-null column to ledger gamma-10"
+  },
+  {
+    "id": "database_3_0",
+    "label": "database",
+    "text": "SQLite write-ahead log checkpoint flushed delta-1 pending frames to disk"
+  },
+  {
+    "id": "database_3_1",
+    "label": "database",
+    "text": "B-tree index scan reduced query latency on delta-2 million table rows"
+  },
+  {
+    "id": "database_3_2",
+    "label": "database",
+    "text": "Foreign key constraint blocked orphaned row deletion in table delta-3"
+  },
+  {
+    "id": "database_3_3",
+    "label": "database",
+    "text": "Vacuum operation reclaimed delta-4 megabytes of unused database pages"
+  },
+  {
+    "id": "database_3_4",
+    "label": "database",
+    "text": "Prepared SQL statement bound parameters safely for query batch delta-5"
+  },
+  {
+    "id": "database_3_5",
+    "label": "database",
+    "text": "Composite index leftmost prefix matched multi-column filter delta-6"
+  },
+  {
+    "id": "database_3_6",
+    "label": "database",
+    "text": "Transaction commit guaranteed durability across power loss event delta-7"
+  },
+  {
+    "id": "database_3_7",
+    "label": "database",
+    "text": "Query planner selected hash join using histogram stats for view delta-8"
+  },
+  {
+    "id": "database_3_8",
+    "label": "database",
+    "text": "Optimistic concurrency version counter caught conflicting update delta-9"
+  },
+  {
+    "id": "database_3_9",
+    "label": "database",
+    "text": "Relational schema migration added non-null column to ledger delta-10"
+  },
+  {
+    "id": "database_4_0",
+    "label": "database",
+    "text": "SQLite write-ahead log checkpoint flushed epsilon-1 pending frames to disk"
+  },
+  {
+    "id": "database_4_1",
+    "label": "database",
+    "text": "B-tree index scan reduced query latency on epsilon-2 million table rows"
+  },
+  {
+    "id": "database_4_2",
+    "label": "database",
+    "text": "Foreign key constraint blocked orphaned row deletion in table epsilon-3"
+  },
+  {
+    "id": "database_4_3",
+    "label": "database",
+    "text": "Vacuum operation reclaimed epsilon-4 megabytes of unused database pages"
+  },
+  {
+    "id": "database_4_4",
+    "label": "database",
+    "text": "Prepared SQL statement bound parameters safely for query batch epsilon-5"
+  },
+  {
+    "id": "database_4_5",
+    "label": "database",
+    "text": "Composite index leftmost prefix matched multi-column filter epsilon-6"
+  },
+  {
+    "id": "database_4_6",
+    "label": "database",
+    "text": "Transaction commit guaranteed durability across power loss event epsilon-7"
+  },
+  {
+    "id": "database_4_7",
+    "label": "database",
+    "text": "Query planner selected hash join using histogram stats for view epsilon-8"
+  },
+  {
+    "id": "database_4_8",
+    "label": "database",
+    "text": "Optimistic concurrency version counter caught conflicting update epsilon-9"
+  },
+  {
+    "id": "database_4_9",
+    "label": "database",
+    "text": "Relational schema migration added non-null column to ledger epsilon-10"
+  },
+  {
+    "id": "network_0_0",
+    "label": "network",
+    "text": "Loopback TCP socket on 127.0.0.1 delivered framed JSON packet alpha-1"
+  },
+  {
+    "id": "network_0_1",
+    "label": "network",
+    "text": "TLS handshake negotiated symmetric session keys for endpoint alpha-2"
+  },
+  {
+    "id": "network_0_2",
+    "label": "network",
+    "text": "DNS resolver cached AAAA record until time-to-live expired for alpha-3"
+  },
+  {
+    "id": "network_0_3",
+    "label": "network",
+    "text": "HTTP keep-alive reused persistent connection across alpha-4 requests"
+  },
+  {
+    "id": "network_0_4",
+    "label": "network",
+    "text": "Exponential backoff with jitter spaced retry attempts to host alpha-5"
+  },
+  {
+    "id": "network_0_5",
+    "label": "network",
+    "text": "Length-prefixed stream framing decoded payload boundary number alpha-6"
+  },
+  {
+    "id": "network_0_6",
+    "label": "network",
+    "text": "MTU path discovery avoided IP packet fragmentation across hop alpha-7"
+  },
+  {
+    "id": "network_0_7",
+    "label": "network",
+    "text": "Reverse proxy forwarded external HTTPS traffic to worker pool alpha-8"
+  },
+  {
+    "id": "network_0_8",
+    "label": "network",
+    "text": "UDP datagram stream carried low-latency telemetry frame alpha-9"
+  },
+  {
+    "id": "network_0_9",
+    "label": "network",
+    "text": "CIDR subnet mask routed internal traffic inside block alpha-10"
+  },
+  {
+    "id": "network_1_0",
+    "label": "network",
+    "text": "Loopback TCP socket on 127.0.0.1 delivered framed JSON packet beta-1"
+  },
+  {
+    "id": "network_1_1",
+    "label": "network",
+    "text": "TLS handshake negotiated symmetric session keys for endpoint beta-2"
+  },
+  {
+    "id": "network_1_2",
+    "label": "network",
+    "text": "DNS resolver cached AAAA record until time-to-live expired for beta-3"
+  },
+  {
+    "id": "network_1_3",
+    "label": "network",
+    "text": "HTTP keep-alive reused persistent connection across beta-4 requests"
+  },
+  {
+    "id": "network_1_4",
+    "label": "network",
+    "text": "Exponential backoff with jitter spaced retry attempts to host beta-5"
+  },
+  {
+    "id": "network_1_5",
+    "label": "network",
+    "text": "Length-prefixed stream framing decoded payload boundary number beta-6"
+  },
+  {
+    "id": "network_1_6",
+    "label": "network",
+    "text": "MTU path discovery avoided IP packet fragmentation across hop beta-7"
+  },
+  {
+    "id": "network_1_7",
+    "label": "network",
+    "text": "Reverse proxy forwarded external HTTPS traffic to worker pool beta-8"
+  },
+  {
+    "id": "network_1_8",
+    "label": "network",
+    "text": "UDP datagram stream carried low-latency telemetry frame beta-9"
+  },
+  {
+    "id": "network_1_9",
+    "label": "network",
+    "text": "CIDR subnet mask routed internal traffic inside block beta-10"
+  },
+  {
+    "id": "network_2_0",
+    "label": "network",
+    "text": "Loopback TCP socket on 127.0.0.1 delivered framed JSON packet gamma-1"
+  },
+  {
+    "id": "network_2_1",
+    "label": "network",
+    "text": "TLS handshake negotiated symmetric session keys for endpoint gamma-2"
+  },
+  {
+    "id": "network_2_2",
+    "label": "network",
+    "text": "DNS resolver cached AAAA record until time-to-live expired for gamma-3"
+  },
+  {
+    "id": "network_2_3",
+    "label": "network",
+    "text": "HTTP keep-alive reused persistent connection across gamma-4 requests"
+  },
+  {
+    "id": "network_2_4",
+    "label": "network",
+    "text": "Exponential backoff with jitter spaced retry attempts to host gamma-5"
+  },
+  {
+    "id": "network_2_5",
+    "label": "network",
+    "text": "Length-prefixed stream framing decoded payload boundary number gamma-6"
+  },
+  {
+    "id": "network_2_6",
+    "label": "network",
+    "text": "MTU path discovery avoided IP packet fragmentation across hop gamma-7"
+  },
+  {
+    "id": "network_2_7",
+    "label": "network",
+    "text": "Reverse proxy forwarded external HTTPS traffic to worker pool gamma-8"
+  },
+  {
+    "id": "network_2_8",
+    "label": "network",
+    "text": "UDP datagram stream carried low-latency telemetry frame gamma-9"
+  },
+  {
+    "id": "network_2_9",
+    "label": "network",
+    "text": "CIDR subnet mask routed internal traffic inside block gamma-10"
+  },
+  {
+    "id": "network_3_0",
+    "label": "network",
+    "text": "Loopback TCP socket on 127.0.0.1 delivered framed JSON packet delta-1"
+  },
+  {
+    "id": "network_3_1",
+    "label": "network",
+    "text": "TLS handshake negotiated symmetric session keys for endpoint delta-2"
+  },
+  {
+    "id": "network_3_2",
+    "label": "network",
+    "text": "DNS resolver cached AAAA record until time-to-live expired for delta-3"
+  },
+  {
+    "id": "network_3_3",
+    "label": "network",
+    "text": "HTTP keep-alive reused persistent connection across delta-4 requests"
+  },
+  {
+    "id": "network_3_4",
+    "label": "network",
+    "text": "Exponential backoff with jitter spaced retry attempts to host delta-5"
+  },
+  {
+    "id": "network_3_5",
+    "label": "network",
+    "text": "Length-prefixed stream framing decoded payload boundary number delta-6"
+  },
+  {
+    "id": "network_3_6",
+    "label": "network",
+    "text": "MTU path discovery avoided IP packet fragmentation across hop delta-7"
+  },
+  {
+    "id": "network_3_7",
+    "label": "network",
+    "text": "Reverse proxy forwarded external HTTPS traffic to worker pool delta-8"
+  },
+  {
+    "id": "network_3_8",
+    "label": "network",
+    "text": "UDP datagram stream carried low-latency telemetry frame delta-9"
+  },
+  {
+    "id": "network_3_9",
+    "label": "network",
+    "text": "CIDR subnet mask routed internal traffic inside block delta-10"
+  },
+  {
+    "id": "network_4_0",
+    "label": "network",
+    "text": "Loopback TCP socket on 127.0.0.1 delivered framed JSON packet epsilon-1"
+  },
+  {
+    "id": "network_4_1",
+    "label": "network",
+    "text": "TLS handshake negotiated symmetric session keys for endpoint epsilon-2"
+  },
+  {
+    "id": "network_4_2",
+    "label": "network",
+    "text": "DNS resolver cached AAAA record until time-to-live expired for epsilon-3"
+  },
+  {
+    "id": "network_4_3",
+    "label": "network",
+    "text": "HTTP keep-alive reused persistent connection across epsilon-4 requests"
+  },
+  {
+    "id": "network_4_4",
+    "label": "network",
+    "text": "Exponential backoff with jitter spaced retry attempts to host epsilon-5"
+  },
+  {
+    "id": "network_4_5",
+    "label": "network",
+    "text": "Length-prefixed stream framing decoded payload boundary number epsilon-6"
+  },
+  {
+    "id": "network_4_6",
+    "label": "network",
+    "text": "MTU path discovery avoided IP packet fragmentation across hop epsilon-7"
+  },
+  {
+    "id": "network_4_7",
+    "label": "network",
+    "text": "Reverse proxy forwarded external HTTPS traffic to worker pool epsilon-8"
+  },
+  {
+    "id": "network_4_8",
+    "label": "network",
+    "text": "UDP datagram stream carried low-latency telemetry frame epsilon-9"
+  },
+  {
+    "id": "network_4_9",
+    "label": "network",
+    "text": "CIDR subnet mask routed internal traffic inside block epsilon-10"
+  },
+  {
+    "id": "graphics_0_0",
+    "label": "graphics",
+    "text": "JavaFX scene graph rendered translucent companion window frame alpha-1"
+  },
+  {
+    "id": "graphics_0_1",
+    "label": "graphics",
+    "text": "Canvas radial geometry unfolded procedural petals at angle alpha-2"
+  },
+  {
+    "id": "graphics_0_2",
+    "label": "graphics",
+    "text": "Per-monitor DPI scaling adjusted logical pixel coordinates for alpha-3"
+  },
+  {
+    "id": "graphics_0_3",
+    "label": "graphics",
+    "text": "Anti-aliased vector stroke drew smooth circular border radius alpha-4"
+  },
+  {
+    "id": "graphics_0_4",
+    "label": "graphics",
+    "text": "Opacity animation interpolated alpha channel smoothly over alpha-5 ms"
+  },
+  {
+    "id": "graphics_0_5",
+    "label": "graphics",
+    "text": "Hardware prism pipeline composited layered transparent stage alpha-6"
+  },
+  {
+    "id": "graphics_0_6",
+    "label": "graphics",
+    "text": "Screen capture saved lossless PNG region from display monitor alpha-7"
+  },
+  {
+    "id": "graphics_0_7",
+    "label": "graphics",
+    "text": "Font metrics measured baseline alignment for dashboard label alpha-8"
+  },
+  {
+    "id": "graphics_0_8",
+    "label": "graphics",
+    "text": "CSS stylesheet applied dark surface tokens to navigation bar alpha-9"
+  },
+  {
+    "id": "graphics_0_9",
+    "label": "graphics",
+    "text": "Offscreen buffered image rasterized vector glyph sequence alpha-10"
+  },
+  {
+    "id": "graphics_1_0",
+    "label": "graphics",
+    "text": "JavaFX scene graph rendered translucent companion window frame beta-1"
+  },
+  {
+    "id": "graphics_1_1",
+    "label": "graphics",
+    "text": "Canvas radial geometry unfolded procedural petals at angle beta-2"
+  },
+  {
+    "id": "graphics_1_2",
+    "label": "graphics",
+    "text": "Per-monitor DPI scaling adjusted logical pixel coordinates for beta-3"
+  },
+  {
+    "id": "graphics_1_3",
+    "label": "graphics",
+    "text": "Anti-aliased vector stroke drew smooth circular border radius beta-4"
+  },
+  {
+    "id": "graphics_1_4",
+    "label": "graphics",
+    "text": "Opacity animation interpolated alpha channel smoothly over beta-5 ms"
+  },
+  {
+    "id": "graphics_1_5",
+    "label": "graphics",
+    "text": "Hardware prism pipeline composited layered transparent stage beta-6"
+  },
+  {
+    "id": "graphics_1_6",
+    "label": "graphics",
+    "text": "Screen capture saved lossless PNG region from display monitor beta-7"
+  },
+  {
+    "id": "graphics_1_7",
+    "label": "graphics",
+    "text": "Font metrics measured baseline alignment for dashboard label beta-8"
+  },
+  {
+    "id": "graphics_1_8",
+    "label": "graphics",
+    "text": "CSS stylesheet applied dark surface tokens to navigation bar beta-9"
+  },
+  {
+    "id": "graphics_1_9",
+    "label": "graphics",
+    "text": "Offscreen buffered image rasterized vector glyph sequence beta-10"
+  },
+  {
+    "id": "graphics_2_0",
+    "label": "graphics",
+    "text": "JavaFX scene graph rendered translucent companion window frame gamma-1"
+  },
+  {
+    "id": "graphics_2_1",
+    "label": "graphics",
+    "text": "Canvas radial geometry unfolded procedural petals at angle gamma-2"
+  },
+  {
+    "id": "graphics_2_2",
+    "label": "graphics",
+    "text": "Per-monitor DPI scaling adjusted logical pixel coordinates for gamma-3"
+  },
+  {
+    "id": "graphics_2_3",
+    "label": "graphics",
+    "text": "Anti-aliased vector stroke drew smooth circular border radius gamma-4"
+  },
+  {
+    "id": "graphics_2_4",
+    "label": "graphics",
+    "text": "Opacity animation interpolated alpha channel smoothly over gamma-5 ms"
+  },
+  {
+    "id": "graphics_2_5",
+    "label": "graphics",
+    "text": "Hardware prism pipeline composited layered transparent stage gamma-6"
+  },
+  {
+    "id": "graphics_2_6",
+    "label": "graphics",
+    "text": "Screen capture saved lossless PNG region from display monitor gamma-7"
+  },
+  {
+    "id": "graphics_2_7",
+    "label": "graphics",
+    "text": "Font metrics measured baseline alignment for dashboard label gamma-8"
+  },
+  {
+    "id": "graphics_2_8",
+    "label": "graphics",
+    "text": "CSS stylesheet applied dark surface tokens to navigation bar gamma-9"
+  },
+  {
+    "id": "graphics_2_9",
+    "label": "graphics",
+    "text": "Offscreen buffered image rasterized vector glyph sequence gamma-10"
+  },
+  {
+    "id": "graphics_3_0",
+    "label": "graphics",
+    "text": "JavaFX scene graph rendered translucent companion window frame delta-1"
+  },
+  {
+    "id": "graphics_3_1",
+    "label": "graphics",
+    "text": "Canvas radial geometry unfolded procedural petals at angle delta-2"
+  },
+  {
+    "id": "graphics_3_2",
+    "label": "graphics",
+    "text": "Per-monitor DPI scaling adjusted logical pixel coordinates for delta-3"
+  },
+  {
+    "id": "graphics_3_3",
+    "label": "graphics",
+    "text": "Anti-aliased vector stroke drew smooth circular border radius delta-4"
+  },
+  {
+    "id": "graphics_3_4",
+    "label": "graphics",
+    "text": "Opacity animation interpolated alpha channel smoothly over delta-5 ms"
+  },
+  {
+    "id": "graphics_3_5",
+    "label": "graphics",
+    "text": "Hardware prism pipeline composited layered transparent stage delta-6"
+  },
+  {
+    "id": "graphics_3_6",
+    "label": "graphics",
+    "text": "Screen capture saved lossless PNG region from display monitor delta-7"
+  },
+  {
+    "id": "graphics_3_7",
+    "label": "graphics",
+    "text": "Font metrics measured baseline alignment for dashboard label delta-8"
+  },
+  {
+    "id": "graphics_3_8",
+    "label": "graphics",
+    "text": "CSS stylesheet applied dark surface tokens to navigation bar delta-9"
+  },
+  {
+    "id": "graphics_3_9",
+    "label": "graphics",
+    "text": "Offscreen buffered image rasterized vector glyph sequence delta-10"
+  },
+  {
+    "id": "graphics_4_0",
+    "label": "graphics",
+    "text": "JavaFX scene graph rendered translucent companion window frame epsilon-1"
+  },
+  {
+    "id": "graphics_4_1",
+    "label": "graphics",
+    "text": "Canvas radial geometry unfolded procedural petals at angle epsilon-2"
+  },
+  {
+    "id": "graphics_4_2",
+    "label": "graphics",
+    "text": "Per-monitor DPI scaling adjusted logical pixel coordinates for epsilon-3"
+  },
+  {
+    "id": "graphics_4_3",
+    "label": "graphics",
+    "text": "Anti-aliased vector stroke drew smooth circular border radius epsilon-4"
+  },
+  {
+    "id": "graphics_4_4",
+    "label": "graphics",
+    "text": "Opacity animation interpolated alpha channel smoothly over epsilon-5 ms"
+  },
+  {
+    "id": "graphics_4_5",
+    "label": "graphics",
+    "text": "Hardware prism pipeline composited layered transparent stage epsilon-6"
+  },
+  {
+    "id": "graphics_4_6",
+    "label": "graphics",
+    "text": "Screen capture saved lossless PNG region from display monitor epsilon-7"
+  },
+  {
+    "id": "graphics_4_7",
+    "label": "graphics",
+    "text": "Font metrics measured baseline alignment for dashboard label epsilon-8"
+  },
+  {
+    "id": "graphics_4_8",
+    "label": "graphics",
+    "text": "CSS stylesheet applied dark surface tokens to navigation bar epsilon-9"
+  },
+  {
+    "id": "graphics_4_9",
+    "label": "graphics",
+    "text": "Offscreen buffered image rasterized vector glyph sequence epsilon-10"
+  },
+  {
+    "id": "finance_0_0",
+    "label": "finance",
+    "text": "Quarterly budget variance compared forecast against invoice alpha-1"
+  },
+  {
+    "id": "finance_0_1",
+    "label": "finance",
+    "text": "Double-entry ledger balanced debit and credit posting batch alpha-2"
+  },
+  {
+    "id": "finance_0_2",
+    "label": "finance",
+    "text": "Loan amortization split monthly installment alpha-3 into principal"
+  },
+  {
+    "id": "finance_0_3",
+    "label": "finance",
+    "text": "Supplier invoice listed net subtotal and VAT rate for order alpha-4"
+  },
+  {
+    "id": "finance_0_4",
+    "label": "finance",
+    "text": "Three-way purchase order match verified delivery receipt alpha-5"
+  },
+  {
+    "id": "finance_0_5",
+    "label": "finance",
+    "text": "Capital hardware depreciation schedule recorded period alpha-6"
+  },
+  {
+    "id": "finance_0_6",
+    "label": "finance",
+    "text": "Rolling thirty-day cash flow forecast updated receivables alpha-7"
+  },
+  {
+    "id": "finance_0_7",
+    "label": "finance",
+    "text": "Foreign currency conversion applied settlement rate on bill alpha-8"
+  },
+  {
+    "id": "finance_0_8",
+    "label": "finance",
+    "text": "Immutable financial audit trail logged reimbursement claim alpha-9"
+  },
+  {
+    "id": "finance_0_9",
+    "label": "finance",
+    "text": "Expense policy check flagged per-diem travel receipt alpha-10"
+  },
+  {
+    "id": "finance_1_0",
+    "label": "finance",
+    "text": "Quarterly budget variance compared forecast against invoice beta-1"
+  },
+  {
+    "id": "finance_1_1",
+    "label": "finance",
+    "text": "Double-entry ledger balanced debit and credit posting batch beta-2"
+  },
+  {
+    "id": "finance_1_2",
+    "label": "finance",
+    "text": "Loan amortization split monthly installment beta-3 into principal"
+  },
+  {
+    "id": "finance_1_3",
+    "label": "finance",
+    "text": "Supplier invoice listed net subtotal and VAT rate for order beta-4"
+  },
+  {
+    "id": "finance_1_4",
+    "label": "finance",
+    "text": "Three-way purchase order match verified delivery receipt beta-5"
+  },
+  {
+    "id": "finance_1_5",
+    "label": "finance",
+    "text": "Capital hardware depreciation schedule recorded period beta-6"
+  },
+  {
+    "id": "finance_1_6",
+    "label": "finance",
+    "text": "Rolling thirty-day cash flow forecast updated receivables beta-7"
+  },
+  {
+    "id": "finance_1_7",
+    "label": "finance",
+    "text": "Foreign currency conversion applied settlement rate on bill beta-8"
+  },
+  {
+    "id": "finance_1_8",
+    "label": "finance",
+    "text": "Immutable financial audit trail logged reimbursement claim beta-9"
+  },
+  {
+    "id": "finance_1_9",
+    "label": "finance",
+    "text": "Expense policy check flagged per-diem travel receipt beta-10"
+  },
+  {
+    "id": "finance_2_0",
+    "label": "finance",
+    "text": "Quarterly budget variance compared forecast against invoice gamma-1"
+  },
+  {
+    "id": "finance_2_1",
+    "label": "finance",
+    "text": "Double-entry ledger balanced debit and credit posting batch gamma-2"
+  },
+  {
+    "id": "finance_2_2",
+    "label": "finance",
+    "text": "Loan amortization split monthly installment gamma-3 into principal"
+  },
+  {
+    "id": "finance_2_3",
+    "label": "finance",
+    "text": "Supplier invoice listed net subtotal and VAT rate for order gamma-4"
+  },
+  {
+    "id": "finance_2_4",
+    "label": "finance",
+    "text": "Three-way purchase order match verified delivery receipt gamma-5"
+  },
+  {
+    "id": "finance_2_5",
+    "label": "finance",
+    "text": "Capital hardware depreciation schedule recorded period gamma-6"
+  },
+  {
+    "id": "finance_2_6",
+    "label": "finance",
+    "text": "Rolling thirty-day cash flow forecast updated receivables gamma-7"
+  },
+  {
+    "id": "finance_2_7",
+    "label": "finance",
+    "text": "Foreign currency conversion applied settlement rate on bill gamma-8"
+  },
+  {
+    "id": "finance_2_8",
+    "label": "finance",
+    "text": "Immutable financial audit trail logged reimbursement claim gamma-9"
+  },
+  {
+    "id": "finance_2_9",
+    "label": "finance",
+    "text": "Expense policy check flagged per-diem travel receipt gamma-10"
+  },
+  {
+    "id": "finance_3_0",
+    "label": "finance",
+    "text": "Quarterly budget variance compared forecast against invoice delta-1"
+  },
+  {
+    "id": "finance_3_1",
+    "label": "finance",
+    "text": "Double-entry ledger balanced debit and credit posting batch delta-2"
+  },
+  {
+    "id": "finance_3_2",
+    "label": "finance",
+    "text": "Loan amortization split monthly installment delta-3 into principal"
+  },
+  {
+    "id": "finance_3_3",
+    "label": "finance",
+    "text": "Supplier invoice listed net subtotal and VAT rate for order delta-4"
+  },
+  {
+    "id": "finance_3_4",
+    "label": "finance",
+    "text": "Three-way purchase order match verified delivery receipt delta-5"
+  },
+  {
+    "id": "finance_3_5",
+    "label": "finance",
+    "text": "Capital hardware depreciation schedule recorded period delta-6"
+  },
+  {
+    "id": "finance_3_6",
+    "label": "finance",
+    "text": "Rolling thirty-day cash flow forecast updated receivables delta-7"
+  },
+  {
+    "id": "finance_3_7",
+    "label": "finance",
+    "text": "Foreign currency conversion applied settlement rate on bill delta-8"
+  },
+  {
+    "id": "finance_3_8",
+    "label": "finance",
+    "text": "Immutable financial audit trail logged reimbursement claim delta-9"
+  },
+  {
+    "id": "finance_3_9",
+    "label": "finance",
+    "text": "Expense policy check flagged per-diem travel receipt delta-10"
+  },
+  {
+    "id": "finance_4_0",
+    "label": "finance",
+    "text": "Quarterly budget variance compared forecast against invoice epsilon-1"
+  },
+  {
+    "id": "finance_4_1",
+    "label": "finance",
+    "text": "Double-entry ledger balanced debit and credit posting batch epsilon-2"
+  },
+  {
+    "id": "finance_4_2",
+    "label": "finance",
+    "text": "Loan amortization split monthly installment epsilon-3 into principal"
+  },
+  {
+    "id": "finance_4_3",
+    "label": "finance",
+    "text": "Supplier invoice listed net subtotal and VAT rate for order epsilon-4"
+  },
+  {
+    "id": "finance_4_4",
+    "label": "finance",
+    "text": "Three-way purchase order match verified delivery receipt epsilon-5"
+  },
+  {
+    "id": "finance_4_5",
+    "label": "finance",
+    "text": "Capital hardware depreciation schedule recorded period epsilon-6"
+  },
+  {
+    "id": "finance_4_6",
+    "label": "finance",
+    "text": "Rolling thirty-day cash flow forecast updated receivables epsilon-7"
+  },
+  {
+    "id": "finance_4_7",
+    "label": "finance",
+    "text": "Foreign currency conversion applied settlement rate on bill epsilon-8"
+  },
+  {
+    "id": "finance_4_8",
+    "label": "finance",
+    "text": "Immutable financial audit trail logged reimbursement claim epsilon-9"
+  },
+  {
+    "id": "finance_4_9",
+    "label": "finance",
+    "text": "Expense policy check flagged per-diem travel receipt epsilon-10"
+  },
+  {
+    "id": "biology_0_0",
+    "label": "biology",
+    "text": "Mitochondrial oxidative phosphorylation synthesized ATP cycle alpha-1"
+  },
+  {
+    "id": "biology_0_1",
+    "label": "biology",
+    "text": "CRISPR Cas9 guide RNA targeted genomic exon locus alpha-2"
+  },
+  {
+    "id": "biology_0_2",
+    "label": "biology",
+    "text": "Photosynthetic chloroplasts converted sunlight inside leaf alpha-3"
+  },
+  {
+    "id": "biology_0_3",
+    "label": "biology",
+    "text": "Ribosomal translation assembled polypeptide amino chain alpha-4"
+  },
+  {
+    "id": "biology_0_4",
+    "label": "biology",
+    "text": "Ecological food web tracked alpine predator population alpha-5"
+  },
+  {
+    "id": "biology_0_5",
+    "label": "biology",
+    "text": "Botanical taxonomy classified Mediterranean conifer specimen alpha-6"
+  },
+  {
+    "id": "biology_0_6",
+    "label": "biology",
+    "text": "Marine coral reef symbiosis responded to ocean temperature alpha-7"
+  },
+  {
+    "id": "biology_0_7",
+    "label": "biology",
+    "text": "Cell membrane ion channels regulated potassium gradient alpha-8"
+  },
+  {
+    "id": "biology_0_8",
+    "label": "biology",
+    "text": "Enzyme kinetics measured substrate affinity constant alpha-9"
+  },
+  {
+    "id": "biology_0_9",
+    "label": "biology",
+    "text": "Phylogenetic tree aligned conserved ribosomal RNA sequence alpha-10"
+  },
+  {
+    "id": "biology_1_0",
+    "label": "biology",
+    "text": "Mitochondrial oxidative phosphorylation synthesized ATP cycle beta-1"
+  },
+  {
+    "id": "biology_1_1",
+    "label": "biology",
+    "text": "CRISPR Cas9 guide RNA targeted genomic exon locus beta-2"
+  },
+  {
+    "id": "biology_1_2",
+    "label": "biology",
+    "text": "Photosynthetic chloroplasts converted sunlight inside leaf beta-3"
+  },
+  {
+    "id": "biology_1_3",
+    "label": "biology",
+    "text": "Ribosomal translation assembled polypeptide amino chain beta-4"
+  },
+  {
+    "id": "biology_1_4",
+    "label": "biology",
+    "text": "Ecological food web tracked alpine predator population beta-5"
+  },
+  {
+    "id": "biology_1_5",
+    "label": "biology",
+    "text": "Botanical taxonomy classified Mediterranean conifer specimen beta-6"
+  },
+  {
+    "id": "biology_1_6",
+    "label": "biology",
+    "text": "Marine coral reef symbiosis responded to ocean temperature beta-7"
+  },
+  {
+    "id": "biology_1_7",
+    "label": "biology",
+    "text": "Cell membrane ion channels regulated potassium gradient beta-8"
+  },
+  {
+    "id": "biology_1_8",
+    "label": "biology",
+    "text": "Enzyme kinetics measured substrate affinity constant beta-9"
+  },
+  {
+    "id": "biology_1_9",
+    "label": "biology",
+    "text": "Phylogenetic tree aligned conserved ribosomal RNA sequence beta-10"
+  },
+  {
+    "id": "biology_2_0",
+    "label": "biology",
+    "text": "Mitochondrial oxidative phosphorylation synthesized ATP cycle gamma-1"
+  },
+  {
+    "id": "biology_2_1",
+    "label": "biology",
+    "text": "CRISPR Cas9 guide RNA targeted genomic exon locus gamma-2"
+  },
+  {
+    "id": "biology_2_2",
+    "label": "biology",
+    "text": "Photosynthetic chloroplasts converted sunlight inside leaf gamma-3"
+  },
+  {
+    "id": "biology_2_3",
+    "label": "biology",
+    "text": "Ribosomal translation assembled polypeptide amino chain gamma-4"
+  },
+  {
+    "id": "biology_2_4",
+    "label": "biology",
+    "text": "Ecological food web tracked alpine predator population gamma-5"
+  },
+  {
+    "id": "biology_2_5",
+    "label": "biology",
+    "text": "Botanical taxonomy classified Mediterranean conifer specimen gamma-6"
+  },
+  {
+    "id": "biology_2_6",
+    "label": "biology",
+    "text": "Marine coral reef symbiosis responded to ocean temperature gamma-7"
+  },
+  {
+    "id": "biology_2_7",
+    "label": "biology",
+    "text": "Cell membrane ion channels regulated potassium gradient gamma-8"
+  },
+  {
+    "id": "biology_2_8",
+    "label": "biology",
+    "text": "Enzyme kinetics measured substrate affinity constant gamma-9"
+  },
+  {
+    "id": "biology_2_9",
+    "label": "biology",
+    "text": "Phylogenetic tree aligned conserved ribosomal RNA sequence gamma-10"
+  },
+  {
+    "id": "biology_3_0",
+    "label": "biology",
+    "text": "Mitochondrial oxidative phosphorylation synthesized ATP cycle delta-1"
+  },
+  {
+    "id": "biology_3_1",
+    "label": "biology",
+    "text": "CRISPR Cas9 guide RNA targeted genomic exon locus delta-2"
+  },
+  {
+    "id": "biology_3_2",
+    "label": "biology",
+    "text": "Photosynthetic chloroplasts converted sunlight inside leaf delta-3"
+  },
+  {
+    "id": "biology_3_3",
+    "label": "biology",
+    "text": "Ribosomal translation assembled polypeptide amino chain delta-4"
+  },
+  {
+    "id": "biology_3_4",
+    "label": "biology",
+    "text": "Ecological food web tracked alpine predator population delta-5"
+  },
+  {
+    "id": "biology_3_5",
+    "label": "biology",
+    "text": "Botanical taxonomy classified Mediterranean conifer specimen delta-6"
+  },
+  {
+    "id": "biology_3_6",
+    "label": "biology",
+    "text": "Marine coral reef symbiosis responded to ocean temperature delta-7"
+  },
+  {
+    "id": "biology_3_7",
+    "label": "biology",
+    "text": "Cell membrane ion channels regulated potassium gradient delta-8"
+  },
+  {
+    "id": "biology_3_8",
+    "label": "biology",
+    "text": "Enzyme kinetics measured substrate affinity constant delta-9"
+  },
+  {
+    "id": "biology_3_9",
+    "label": "biology",
+    "text": "Phylogenetic tree aligned conserved ribosomal RNA sequence delta-10"
+  },
+  {
+    "id": "biology_4_0",
+    "label": "biology",
+    "text": "Mitochondrial oxidative phosphorylation synthesized ATP cycle epsilon-1"
+  },
+  {
+    "id": "biology_4_1",
+    "label": "biology",
+    "text": "CRISPR Cas9 guide RNA targeted genomic exon locus epsilon-2"
+  },
+  {
+    "id": "biology_4_2",
+    "label": "biology",
+    "text": "Photosynthetic chloroplasts converted sunlight inside leaf epsilon-3"
+  },
+  {
+    "id": "biology_4_3",
+    "label": "biology",
+    "text": "Ribosomal translation assembled polypeptide amino chain epsilon-4"
+  },
+  {
+    "id": "biology_4_4",
+    "label": "biology",
+    "text": "Ecological food web tracked alpine predator population epsilon-5"
+  },
+  {
+    "id": "biology_4_5",
+    "label": "biology",
+    "text": "Botanical taxonomy classified Mediterranean conifer specimen epsilon-6"
+  },
+  {
+    "id": "biology_4_6",
+    "label": "biology",
+    "text": "Marine coral reef symbiosis responded to ocean temperature epsilon-7"
+  },
+  {
+    "id": "biology_4_7",
+    "label": "biology",
+    "text": "Cell membrane ion channels regulated potassium gradient epsilon-8"
+  },
+  {
+    "id": "biology_4_8",
+    "label": "biology",
+    "text": "Enzyme kinetics measured substrate affinity constant epsilon-9"
+  },
+  {
+    "id": "biology_4_9",
+    "label": "biology",
+    "text": "Phylogenetic tree aligned conserved ribosomal RNA sequence epsilon-10"
+  }
+]

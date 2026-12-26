@@ -1,0 +1,98 @@
+method,case_id,stratum,expected,predicted,found,span_valid,correct,false_extract,run_id,duration_ms
+pattern,ex_s01,structured,ORD-88412,ORD-88412,1,1,1,0,5bb48c36-9f10-414b-bbf6-86e5711733ab,0.0
+pattern,ex_s02,structured,47111,01,1,1,0,0,a2b28ae5-11d6-4226-8268-df3ad876da87,0.0
+pattern,ex_s03,structured,62b674f,62b674f,1,1,1,0,ada2b050-a0d2-4280-ada1-5362a4700a95,0.0
+pattern,ex_s04,structured,2027-01-15,2027-01-15,1,1,1,0,863e86a8-e3b1-4ce0-98b3-486b3e905f21,0.53
+pattern,ex_s05,structured,4096 MB,4096 MB,1,1,1,0,601827f9-d02b-4c52-a57a-fe3d52a642d9,0.0
+pattern,ex_s06,structured,1.0.1,1.0.1,1,1,1,0,bd5e1652-554e-4229-a503-9be3036644ce,0.0
+pattern,ex_s07,structured,23.4 C,23.4 C,1,1,1,0,7e87cd4a-12c0-4e66-b27e-5e6a3cea7998,0.0
+pattern,ex_s08,structured,researcher@example.org,researcher@example.org,1,1,1,0,9a4fa09b-8b33-41e8-a6bb-6caeb74a273c,0.97
+pattern,ex_s09,structured,127.0.0.1,127.0.0.1,1,1,1,0,90bca50c-5ced-4699-aa62-337cf831bc9b,0.0
+pattern,ex_s10,structured,MIT,D,1,1,0,0,93628035-e8d5-4824-84ff-26231675f786,0.0
+pattern,ex_s11,structured,6.00 ms,6.00 ms,1,1,1,0,09c890eb-eb9f-4103-9769-65cdbed81db4,0.0
+pattern,ex_s12,structured,418,2026,1,1,0,0,51a6ff24-971f-4377-bcf6-fd2fc21b64ea,0.0
+pattern,ex_s13,structured,384,384,1,1,1,0,9e25a941-c8ae-4643-b01f-d78fc0462196,0.0
+pattern,ex_s14,structured,#160,#160,1,1,1,0,1e8207b8-479e-4765-bd09-b20fcff013e7,0.0
+pattern,ex_s15,structured,WAL,S,1,1,0,0,eb54cc64-88e7-4b72-a5ac-3b00a06b93d7,0.0
+pattern,ex_p01,prose,Barcelona,,0,1,0,0,d6e8db1a-a2be-44f4-ac40-f3e147c1ac3e,1.01
+pattern,ex_p02,prose,2017,2017,1,1,1,0,f50843b5-f1e7-4eb7-896e-8eae4c4b233f,2.02
+pattern,ex_p03,prose,47111,47111,1,1,1,0,c5e9e9f7-b2bb-4014-b030-3a55e1b71fa3,1.01
+pattern,ex_p04,prose,Hungarian,,0,1,0,0,7d1061bf-2bf7-48f7-8181-11f05dad23b1,0.0
+pattern,ex_p05,prose,atomic binary files,,0,1,0,0,618b0d5a-45f8-4d9f-86bf-8f8495d4e7c4,1.0
+pattern,ex_p06,prose,MSI P65 Creator,24,1,1,0,0,dc405b96-b709-4b31-992a-838baee05a9b,1.0
+pattern,ex_p07,prose,16 kHz,16,1,1,1,0,a2833c2c-4c68-45a8-aa22-26a1d05c5608,1.0
+pattern,ex_p08,prose,SHA-256,,0,1,0,0,6a366aa7-22bd-4e0e-bb2b-354d2782861b,0.99
+pattern,ex_p09,prose,ClassGraph,,0,1,0,0,5cd3f435-a5c1-4f07-bf43-a90746622c33,0.0
+pattern,ex_p10,prose,"January 10, 2027",10,1,1,1,0,0c223a83-18c6-4ebe-a110-8f59961a9b20,0.0
+pattern,ex_u01,unanswerable,,,0,1,1,0,c120f890-b908-459c-bc99-015a770659a1,0.97
+pattern,ex_u02,unanswerable,,,0,1,1,0,b3cecd4b-fe3e-4a67-a582-10d54ac179eb,0.96
+pattern,ex_u03,unanswerable,,,0,1,1,0,532fdcf3-4d95-4881-af57-b7be9d7f1e86,0.0
+pattern,ex_u04,unanswerable,,,0,1,1,0,39dfc26b-6076-4598-aace-1fdbc02c7bfc,1.01
+pattern,ex_u05,unanswerable,,25,1,1,0,1,947c9095-76ce-411b-b7d1-4d0449f8f26f,1.0
+locate_extract,ex_s01,structured,ORD-88412,ORD-88412,1,1,1,0,55734b65-89f6-44f9-be51-707d462497d2,1.0
+locate_extract,ex_s02,structured,47111,01,1,1,0,0,4b88297d-6312-471f-b2fb-7d657562bfb0,1.0
+locate_extract,ex_s03,structured,62b674f,62b674f,1,1,1,0,ab5a5534-39c2-4926-a6fb-ebc4b7e461a3,1.03
+locate_extract,ex_s04,structured,2027-01-15,2027-01-15,1,1,1,0,5db47bda-2e27-44a4-9012-59c355a65350,1.0
+locate_extract,ex_s05,structured,4096 MB,4096 MB,1,1,1,0,cb4d774d-7195-48ae-b601-0448fc1db370,0.99
+locate_extract,ex_s06,structured,1.0.1,1.0.1,1,1,1,0,8b1e2d9a-375d-41f2-8512-711f190f465a,1.0
+locate_extract,ex_s07,structured,23.4 C,23.4 C,1,1,1,0,de8a7690-bfb8-4539-ab8e-af9f509383e0,2.0
+locate_extract,ex_s08,structured,researcher@example.org,researcher@example.org,1,1,1,0,283eba9a-c291-47e4-b83c-263dfdecf5d0,1.0
+locate_extract,ex_s09,structured,127.0.0.1,127.0.0.1,1,1,1,0,58453219-9817-418f-b36a-10c43c8c5943,1.0
+locate_extract,ex_s10,structured,MIT,D,1,1,0,0,7960b369-88b7-4152-b56d-09a24694101d,1.0
+locate_extract,ex_s11,structured,6.00 ms,6.00 ms,1,1,1,0,4dde169d-ca1e-431d-996c-7361a7d3f887,0.51
+locate_extract,ex_s12,structured,418,2026,1,1,0,0,aca815bc-d083-439c-b540-ffa4693faaf5,1.04
+locate_extract,ex_s13,structured,384,384,1,1,1,0,6234b7cf-c2d7-41f7-8b5d-f0f3e495ad2f,0.64
+locate_extract,ex_s14,structured,#160,#160,1,1,1,0,92e2a3cc-81ef-41ad-b3ca-8e4bb4cd8e23,1.0
+locate_extract,ex_s15,structured,WAL,S,1,1,0,0,59b6a7f6-c245-4255-afdf-d670e863282b,1.0
+locate_extract,ex_p01,prose,Barcelona,,0,1,0,0,8c501233-42d4-4df5-a98a-b8f6a3384262,2.0
+locate_extract,ex_p02,prose,2017,2017,1,1,1,0,ddbbdbf0-f4ad-4a3e-a88e-f7def22e62bd,1.0
+locate_extract,ex_p03,prose,47111,47111,1,1,1,0,d1413e0e-5191-4afa-ba83-5d30660c09a2,1.97
+locate_extract,ex_p04,prose,Hungarian,,0,1,0,0,a05a7bcb-144f-401f-8877-a36948f7bf34,1.0
+locate_extract,ex_p05,prose,atomic binary files,,0,1,0,0,7bf44f8b-b056-41d4-994d-4e24ce5c2d31,1.0
+locate_extract,ex_p06,prose,MSI P65 Creator,24,1,1,0,0,e0ce4334-2f05-47d8-8a7a-bbcd78da36bb,1.0
+locate_extract,ex_p07,prose,16 kHz,16,1,1,1,0,2c0830d6-12db-49ca-ad76-1b6a43f85d1f,2.05
+locate_extract,ex_p08,prose,SHA-256,,0,1,0,0,50ffd439-fbb9-4787-ad4f-9f69f165cb38,1.0
+locate_extract,ex_p09,prose,ClassGraph,,0,1,0,0,59ea649e-17c9-4b39-bbd3-2e52a7e26ef0,1.1
+locate_extract,ex_p10,prose,"January 10, 2027",10,1,1,1,0,70aee69c-32b9-4388-b557-7ba047b95309,1.0
+locate_extract,ex_u01,unanswerable,,,0,1,1,0,e6e81159-f786-4bdb-8f83-8f0e250f4793,1.71
+locate_extract,ex_u02,unanswerable,,,0,1,1,0,335044ee-5681-4db6-91ff-8b47941cd744,1.0
+locate_extract,ex_u03,unanswerable,,,0,1,1,0,aca1af0c-7dde-4aa2-aad1-f3d9e3527f0a,1.52
+locate_extract,ex_u04,unanswerable,,,0,1,1,0,5e1a03b5-e6f0-4c03-952a-b5c67a131373,1.11
+locate_extract,ex_u05,unanswerable,,25,1,1,0,1,aebeb41a-330f-496c-9165-c1fb5fd3218b,1.62
+onnx_qa,ex_s01,structured,ORD-88412,ORD-88412,1,1,1,0,2c340f7a-058f-4978-aad9-8e2bb7bb4691,223.85
+onnx_qa,ex_s02,structured,47111,"Server Report
+Hostname: workstation-01",1,1,0,0,efe15eda-97ac-4ffc-9919-001ea741e107,178.04
+onnx_qa,ex_s03,structured,62b674f,62b674f,1,1,1,0,1cd83126-b942-4632-9ac8-5b547d0a1af4,167.99
+onnx_qa,ex_s04,structured,2027-01-15,2027-01-15,1,1,1,0,cb866eae-7d5f-4b5f-ac08-f3c99adc4efb,163.78
+onnx_qa,ex_s05,structured,4096 MB,"4096 MB
+RAM: 24 GB",1,1,1,0,990e7959-f7c3-4a2e-9139-99791469cff3,164.24
+onnx_qa,ex_s06,structured,1.0.1,1.0.1,1,1,1,0,d11e90cd-63b0-428d-9a9c-cd687978ac08,163.15
+onnx_qa,ex_s07,structured,23.4 C,"23.4 C
+Drift: 0.02 C",1,1,1,0,0b0dbfff-2cd3-46a8-b9ae-d0a4c1a66249,225.13
+onnx_qa,ex_s08,structured,researcher@example.org,"User Profile
+Email: researcher@example.org",1,1,1,0,f703dc5c-5ea3-4833-aa5e-cde44ae9d676,210.45
+onnx_qa,ex_s09,structured,127.0.0.1,127.0.0.1,1,1,1,0,dfac7f56-af42-488b-936a-22b976ce5a70,264.25
+onnx_qa,ex_s10,structured,MIT,Card,1,1,0,0,62f9b4be-861b-4afe-96a3-952b99666a60,249.92
+onnx_qa,ex_s11,structured,6.00 ms,6.00 ms,1,1,1,0,93da3391-2bc6-48d2-98c6-5b60f6b2642f,189.0
+onnx_qa,ex_s12,structured,418,418,1,1,1,0,ded63856-8179-42ce-b3b1-8ecd8d088504,164.03
+onnx_qa,ex_s13,structured,384,"Model Card
+Dimensions: 384
+MaxTokens: 512
+Pooling",1,1,1,0,99350577-2542-4182-8252-0ea3c5dffc56,162.03
+onnx_qa,ex_s14,structured,#160,160,1,1,1,0,27d25e3f-c4f3-4eef-9147-eadea9c49f11,160.57
+onnx_qa,ex_s15,structured,WAL,WAL,1,1,1,0,9d53a243-cc01-4d5a-b71f-efb65deb4075,164.19
+onnx_qa,ex_p01,prose,Barcelona,Barcelona,1,1,1,0,dee17574-3583-4294-8c67-3c7dd45ca87a,165.16
+onnx_qa,ex_p02,prose,2017,2017,1,1,1,0,f85e22be-9abf-411f-8bab-1909b94b4d5b,164.3
+onnx_qa,ex_p03,prose,47111,47111,1,1,1,0,39912b41-ad87-4859-a234-58cdbca1cd39,164.95
+onnx_qa,ex_p04,prose,Hungarian,Kuhn-Munkres Hungarian algorithm,1,1,1,0,7e3b36a2-159c-4133-a2fc-6a01b79115fd,165.99
+onnx_qa,ex_p05,prose,atomic binary files,atomic binary files,1,1,1,0,eb53dd5d-9439-494e-91e2-a0dc8d292778,165.75
+onnx_qa,ex_p06,prose,MSI P65 Creator,MSI P65 Creator,1,1,1,0,01bb5dd3-b1a3-4551-854f-cfc58bc1d30b,174.33
+onnx_qa,ex_p07,prose,16 kHz,16 kHz,1,1,1,0,952e516e-cd5c-495c-9244-26e068f7084a,224.37
+onnx_qa,ex_p08,prose,SHA-256,encoder,1,1,0,0,e4aaaef2-0d63-44b6-bd1d-24f1088eb1db,200.51
+onnx_qa,ex_p09,prose,ClassGraph,ClassGraph,1,1,1,0,bea610e8-281d-4cb5-b808-e763bd59d1b8,234.67
+onnx_qa,ex_p10,prose,"January 10, 2027","January 10, 2027",1,1,1,0,7904f053-f16e-4771-8972-e16d489c709c,204.2
+onnx_qa,ex_u01,unanswerable,,loopback TCP and records run metadata asynchronously in SQLite,1,1,0,1,59021394-e072-412c-b35f-b34d06f649e5,210.29
+onnx_qa,ex_u02,unanswerable,,Tesseract OCR,1,1,0,1,6bea4dbe-a804-4198-a7fe-4d455afaf795,198.65
+onnx_qa,ex_u03,unanswerable,,BM25,1,1,0,1,0fa80583-40ce-4f57-9896-98b9b52d4258,217.56
+onnx_qa,ex_u04,unanswerable,,The Dashboard,1,1,0,1,e12e258f-df5a-469c-8a0f-da37f9bc87e8,205.0
+onnx_qa,ex_u05,unanswerable,,Java 25,1,1,0,1,5355d7b3-7304-4773-a818-045766ff493b,221.78

@@ -1,0 +1,466 @@
+{
+  "passages": [
+    "SQLite WAL mode allows concurrent readers while a single writer appends pages to the write-ahead log file.",
+    "B-tree indexes accelerate range predicates and ordered scans on primary keys in relational storage engines.",
+    "Foreign key constraints enforce referential integrity between parent and child tables during deletes.",
+    "Vacuuming a SQLite file rebuilds the database to reclaim unused pages after bulk row deletions.",
+    "Prepared statements separate SQL parsing from parameter binding to prevent injection and reduce overhead.",
+    "Checkpoint operations flush committed frames from the write-ahead log back into the main database file.",
+    "Composite indexes follow the leftmost prefix rule when matching multi-column filter clauses.",
+    "ACID durability guarantees that committed transactions survive sudden power loss or process crashes.",
+    "Query planners estimate table cardinality using histogram statistics to pick hash or nested-loop joins.",
+    "Optimistic concurrency control detects conflicting updates at commit time using version counters.",
+    "TCP loopback sockets on 127.0.0.1 transfer framed byte streams between local processes without external routing.",
+    "TLS handshakes negotiate symmetric session keys using asymmetric certificates before encrypting payload bytes.",
+    "DNS resolvers cache A and AAAA records according to each zone entry's time-to-live duration.",
+    "HTTP keep-alive reuses an existing TCP connection across sequential requests to avoid repeated handshakes.",
+    "Exponential backoff with jitter spaces out client retry attempts to prevent synchronized server overload.",
+    "Length-prefixed framing writes a four-byte integer header before each JSON message on a raw stream.",
+    "MTU path discovery determines the largest packet size that traverses routers without IP fragmentation.",
+    "Reverse proxies terminate incoming client connections and forward requests to internal backend workers.",
+    "UDP datagrams provide low-overhead unordered delivery suited to real-time telemetry and voice packets.",
+    "CIDR notation expresses IP subnet masks as a trailing bit-prefix count such as 192.168.1.0/24.",
+    "Java 25 ScopedValue binds immutable context across callees without the memory leaks of ThreadLocal.",
+    "jlink assembles a minimal custom Java runtime image containing only the required JDK modules.",
+    "jpackage wraps a JVM application image and native launchers into a per-user Windows MSI installer.",
+    "Garbage collection pause times shrink when short-lived objects are reclaimed in the young generation.",
+    "ReentrantReadWriteLock permits concurrent reader threads while serializing atomic file writes.",
+    "ClassGraph scans bytecode metadata on the classpath to discover implementations without loading every class.",
+    "The JDK ToolProvider compiler API compiles generated Java source code in memory into class files.",
+    "Platform threads map directly to operating system threads and avoid carrier pinning on blocking sockets.",
+    "Atomic file replacement writes to a temporary sibling path before moving it over the target file.",
+    "Memory-mapped byte buffers expose file regions directly in virtual address space for fast sequential reads.",
+    "INT8 dynamic quantization reduces ONNX transformer weight size roughly fourfold for CPU execution.",
+    "Mean pooling averages non-padding token hidden states before L2 normalization into a unit vector.",
+    "Cosine similarity between L2-normalized embeddings reduces to a single floating-point dot product.",
+    "Cross-encoder rerankers jointly attend to query and passage tokens at higher latency than bi-encoders.",
+    "Extractive question answering predicts start and end token logits to locate a verbatim answer span.",
+    "Natural language inference classifies a premise-hypothesis pair as entailment, contradiction, or neutral.",
+    "Multinomial Naive Bayes with Laplace smoothing estimates class posteriors from word frequency counts.",
+    "K-means clustering partitions dense vectors into k groups by alternating assignment and centroid updates.",
+    "BM25 scores lexical relevance using term frequency saturation, inverse document frequency, and length normalization.",
+    "SHA-256 content digests detect when a persisted vector index no longer matches the active encoder weights.",
+    "The Hungarian algorithm solves maximum-weight bipartite matching in cubic time for balanced graphs.",
+    "Myers diff algorithm computes a shortest edit script between two line sequences using diagonal frontier search.",
+    "Levenshtein edit distance counts the minimum character insertions, deletions, and substitutions between strings.",
+    "Connected components in a thresholded similarity graph group transitive neighbors without specifying k upfront.",
+    "Ordinary least squares linear regression fits slope and intercept by minimizing squared residual errors.",
+    "Median absolute deviation provides a robust dispersion estimate less sensitive to outliers than standard deviation.",
+    "Priority queues backed by binary heaps maintain the top-k highest scoring items in O(n log k) time.",
+    "Trie prefix trees enable fast dictionary lookup and autocomplete proportional to query string length.",
+    "Topological sorting orders vertices of a directed acyclic graph so every dependency precedes its dependents.",
+    "Reservoir sampling selects a uniform random subset of fixed size from a stream of unknown total length.",
+    "Windows AppUserModelID identifies packaged Store applications independently of raw executable file paths.",
+    "NTFS directory junctions can redirect filesystem traversal into sibling folders unless reparse points are checked.",
+    "Desktop screen capture scales logical coordinates by per-monitor DPI factors on mixed-resolution displays.",
+    "Clipboard ownership on Windows uses format identifiers for plain Unicode text, HTML fragments, and bitmap images.",
+    "Subprocess stdout and stderr pipes must be drained concurrently to avoid deadlocking child commands.",
+    "Scheduled background timers wake dormant tasks on wall-clock intervals without polling in a busy loop.",
+    "Windows FileHandler logging appends timestamped UTF-8 records into rotating text files readable by frontends.",
+    "Per-user installations under LocalAppData avoid administrator elevation prompts during application upgrades.",
+    "PowerShell cmdlets pass structured .NET objects through pipelines rather than raw unformatted text streams.",
+    "Process working set measures physical RAM pages currently resident, distinct from total committed private bytes.",
+    "Tesseract OCR segments rasterized page images into word bounding boxes with confidence scores.",
+    "PDFBox extracts native embedded character streams directly from digital PDFs without rasterization.",
+    "Fallback OCR triggers only on scanned PDF pages whose native extracted text is empty or negligible.",
+    "Vosk offline speech recognition decodes 16 kHz mono PCM audio streams into time-aligned word tokens.",
+    "Stereo 44.1 kHz WAV recordings must be downmixed and resampled to 16 kHz mono before ASR decoding.",
+    "Apache POI parses OOXML Word documents into paragraphs, tables, and hyperlink targets on the JVM.",
+    "JBIG2 and JPEG 2000 ImageIO plugins enable decoding compressed monochrome and archival scanned PDF pages.",
+    "UTF-16 code-unit offsets in Java strings map extracted answer spans back to exact source character positions.",
+    "Overlapping sliding text windows prevent long documents from truncating answers past a 512-token model limit.",
+    "Deterministic regex and key-value parsers extract structured invoice fields with zero neural inference cost.",
+    "Separating the resident Core process from JavaFX frontends allows computations to survive UI restarts.",
+    "Concrete Java records for Operation inputs and outputs eliminate generic reflection hacks across the wire.",
+    "Making Operation.execute protected enforces at compile time that all invocations pass through Core.run.",
+    "Explicit top-level checkpoint statements let ResumableRoutines continue after restarts without parent-run replay.",
+    "Shared Operation constructors allow Routines to reuse warm loaded models across repeated invocations.",
+    "Owner sovereignty means local files, configuration, and execution remain strictly on the user's own hardware.",
+    "An incorrect computational prediction is a normal data outcome, distinct from a runtime execution failure.",
+    "Family interfaces group truly interchangeable implementations rather than unrelated operations sharing a signature.",
+    "Asynchronous SQLite recording keeps JSON serialization and disk writes off computational execution threads.",
+    "Static Javadoc generated at build time documents Operations, Families, and Toolkit helpers offline.",
+    "Quarterly budget variance compares planned departmental expenditure against actual invoiced disbursements.",
+    "Double-entry bookkeeping requires every debit ledger entry to balance against a corresponding credit entry.",
+    "Amortization schedules split fixed-rate loan installments into declining interest and rising principal portions.",
+    "Value-added tax invoices list net subtotal, applicable percentage rate, tax amount, and gross payable total.",
+    "Purchase order three-way matching verifies agreement among the order, delivery receipt, and supplier bill.",
+    "Depreciation spreads the acquisition cost of capital hardware evenly across its expected useful service life.",
+    "Cash flow forecasting tracks expected receivables and scheduled payables over rolling thirty-day windows.",
+    "Currency conversion applies the settlement-date exchange rate rather than the original quotation date.",
+    "Audit trails preserve immutable timestamps and operator identities for every financial state transition.",
+    "Threshold approval rules flag expense reimbursements exceeding predefined per-diem travel limits.",
+    "Fourier transforms decompose time-domain waveforms into constituent sinusoidal frequency amplitudes.",
+    "Bayesian posterior updates combine prior belief distributions with observed likelihood evidence.",
+    "Eigenvalue decomposition diagonalizes symmetric matrices into orthogonal principal axes of variance.",
+    "Monte Carlo integration approximates high-dimensional integrals by averaging randomly sampled evaluations.",
+    "Shannon entropy quantifies the expected minimum bits required to encode symbols from a probability distribution.",
+    "Kullback-Leibler divergence measures the asymmetric information loss when approximating one distribution with another.",
+    "Convex optimization guarantees that any local minimum of a convex objective over a convex set is globally optimal.",
+    "Stratified cross-validation preserves class proportions across folds when estimating classifier generalization.",
+    "Precision-recall curves remain informative under severe class imbalance where accuracy becomes misleading.",
+    "Area under the ROC curve equals the probability that a random positive instance outranks a random negative."
+  ],
+  "queries": [
+    {
+      "query_id": "lex_databases_0",
+      "stratum": "lexical",
+      "query": "SQLite WAL concurrent readers write-ahead log",
+      "target_idx": 0
+    },
+    {
+      "query_id": "para_databases_0",
+      "stratum": "paraphrase",
+      "query": "How can multiple read queries execute simultaneously during a write transaction in an embedded database?",
+      "target_idx": 0
+    },
+    {
+      "query_id": "lex_databases_1",
+      "stratum": "lexical",
+      "query": "B-tree index range predicates ordered scans",
+      "target_idx": 1
+    },
+    {
+      "query_id": "para_databases_1",
+      "stratum": "paraphrase",
+      "query": "Which data structure speeds up interval lookups and sorted traversal over table identifiers?",
+      "target_idx": 1
+    },
+    {
+      "query_id": "lex_databases_2",
+      "stratum": "lexical",
+      "query": "Foreign key referential integrity parent child deletes",
+      "target_idx": 2
+    },
+    {
+      "query_id": "para_databases_2",
+      "stratum": "paraphrase",
+      "query": "What database rule stops orphaned rows when removing a record referenced elsewhere?",
+      "target_idx": 2
+    },
+    {
+      "query_id": "lex_databases_3",
+      "stratum": "lexical",
+      "query": "SQLite vacuum rebuild reclaim unused pages deletions",
+      "target_idx": 3
+    },
+    {
+      "query_id": "para_databases_3",
+      "stratum": "paraphrase",
+      "query": "How do you shrink disk space occupied by freed storage blocks after erasing many records?",
+      "target_idx": 3
+    },
+    {
+      "query_id": "lex_networking_0",
+      "stratum": "lexical",
+      "query": "TCP loopback socket 127.0.0.1 framed byte streams",
+      "target_idx": 10
+    },
+    {
+      "query_id": "para_networking_0",
+      "stratum": "paraphrase",
+      "query": "How do two programs on the same computer exchange ordered messages over a local network interface?",
+      "target_idx": 10
+    },
+    {
+      "query_id": "lex_networking_1",
+      "stratum": "lexical",
+      "query": "TLS handshake symmetric session keys asymmetric certificates",
+      "target_idx": 11
+    },
+    {
+      "query_id": "para_networking_1",
+      "stratum": "paraphrase",
+      "query": "How do a client and server establish an encrypted channel and verify identity at connection start?",
+      "target_idx": 11
+    },
+    {
+      "query_id": "lex_networking_2",
+      "stratum": "lexical",
+      "query": "DNS resolver cache AAAA records time-to-live",
+      "target_idx": 12
+    },
+    {
+      "query_id": "para_networking_2",
+      "stratum": "paraphrase",
+      "query": "Why does name-to-address translation stay valid locally for a bounded number of seconds?",
+      "target_idx": 12
+    },
+    {
+      "query_id": "lex_networking_3",
+      "stratum": "lexical",
+      "query": "HTTP keep-alive reuse TCP connection sequential requests",
+      "target_idx": 13
+    },
+    {
+      "query_id": "para_networking_3",
+      "stratum": "paraphrase",
+      "query": "How do web clients avoid opening a fresh transport channel for every asset fetched from the same host?",
+      "target_idx": 13
+    },
+    {
+      "query_id": "lex_jvm_systems_0",
+      "stratum": "lexical",
+      "query": "Java 25 ScopedValue immutable context ThreadLocal",
+      "target_idx": 20
+    },
+    {
+      "query_id": "para_jvm_systems_0",
+      "stratum": "paraphrase",
+      "query": "How can a runtime pass caller identity down a call stack safely without manual cleanup?",
+      "target_idx": 20
+    },
+    {
+      "query_id": "lex_jvm_systems_1",
+      "stratum": "lexical",
+      "query": "jlink minimal custom Java runtime image JDK modules",
+      "target_idx": 21
+    },
+    {
+      "query_id": "para_jvm_systems_1",
+      "stratum": "paraphrase",
+      "query": "Which tool strips unused standard library packages to shrink a bundled desktop distribution?",
+      "target_idx": 21
+    },
+    {
+      "query_id": "lex_jvm_systems_2",
+      "stratum": "lexical",
+      "query": "jpackage native launchers per-user Windows MSI installer",
+      "target_idx": 22
+    },
+    {
+      "query_id": "para_jvm_systems_2",
+      "stratum": "paraphrase",
+      "query": "How do you turn a compiled Java program into an installable desktop package with executable entry points?",
+      "target_idx": 22
+    },
+    {
+      "query_id": "lex_jvm_systems_3",
+      "stratum": "lexical",
+      "query": "Garbage collection pause times short-lived young generation",
+      "target_idx": 23
+    },
+    {
+      "query_id": "para_jvm_systems_3",
+      "stratum": "paraphrase",
+      "query": "Why does separating newly allocated temporary data from long-lived structures reduce runtime stalls?",
+      "target_idx": 23
+    },
+    {
+      "query_id": "lex_ml_inference_0",
+      "stratum": "lexical",
+      "query": "INT8 dynamic quantization ONNX transformer weight size CPU",
+      "target_idx": 30
+    },
+    {
+      "query_id": "para_ml_inference_0",
+      "stratum": "paraphrase",
+      "query": "How can neural network files shrink to a quarter of their float32 footprint for laptop processors?",
+      "target_idx": 30
+    },
+    {
+      "query_id": "lex_ml_inference_1",
+      "stratum": "lexical",
+      "query": "Mean pooling non-padding token hidden states L2 normalization",
+      "target_idx": 31
+    },
+    {
+      "query_id": "para_ml_inference_1",
+      "stratum": "paraphrase",
+      "query": "How are variable-length word representations collapsed into a single fixed-length direction vector?",
+      "target_idx": 31
+    },
+    {
+      "query_id": "lex_ml_inference_2",
+      "stratum": "lexical",
+      "query": "Cosine similarity L2-normalized embeddings dot product",
+      "target_idx": 32
+    },
+    {
+      "query_id": "para_ml_inference_2",
+      "stratum": "paraphrase",
+      "query": "Why does comparing unit-length dense vectors only require multiplying and summing corresponding coordinates?",
+      "target_idx": 32
+    },
+    {
+      "query_id": "lex_ml_inference_3",
+      "stratum": "lexical",
+      "query": "Cross-encoder reranker jointly attend query passage bi-encoder",
+      "target_idx": 33
+    },
+    {
+      "query_id": "para_ml_inference_3",
+      "stratum": "paraphrase",
+      "query": "Why is scoring a pair together more accurate but slower than precomputing document vectors separately?",
+      "target_idx": 33
+    },
+    {
+      "query_id": "lex_algorithms_0",
+      "stratum": "lexical",
+      "query": "Hungarian algorithm maximum-weight bipartite matching cubic time",
+      "target_idx": 40
+    },
+    {
+      "query_id": "para_algorithms_0",
+      "stratum": "paraphrase",
+      "query": "Which combinatorial method finds the globally optimal one-to-one pairing between two sets of items?",
+      "target_idx": 40
+    },
+    {
+      "query_id": "lex_algorithms_1",
+      "stratum": "lexical",
+      "query": "Myers diff shortest edit script line sequences diagonal",
+      "target_idx": 41
+    },
+    {
+      "query_id": "para_algorithms_1",
+      "stratum": "paraphrase",
+      "query": "How do version control tools find the minimal insertions and deletions transforming one text into another?",
+      "target_idx": 41
+    },
+    {
+      "query_id": "lex_algorithms_2",
+      "stratum": "lexical",
+      "query": "Levenshtein edit distance character insertions deletions substitutions",
+      "target_idx": 42
+    },
+    {
+      "query_id": "para_algorithms_2",
+      "stratum": "paraphrase",
+      "query": "What string metric measures how many single-letter typos separate two words?",
+      "target_idx": 42
+    },
+    {
+      "query_id": "lex_algorithms_3",
+      "stratum": "lexical",
+      "query": "Connected components thresholded similarity graph transitive neighbors",
+      "target_idx": 43
+    },
+    {
+      "query_id": "para_algorithms_3",
+      "stratum": "paraphrase",
+      "query": "How can you cluster items by linking close pairs and taking each linked island as a group?",
+      "target_idx": 43
+    },
+    {
+      "query_id": "neg_00",
+      "stratum": "negative",
+      "query": "How long should sourdough bread proof at room temperature before scoring the crust?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_01",
+      "stratum": "negative",
+      "query": "Which Mediterranean olive cultivars tolerate prolonged summer drought in rocky limestone soil?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_02",
+      "stratum": "negative",
+      "query": "What orbital resonance keeps Jupiter's Galilean moons Io, Europa, and Ganymede synchronized?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_03",
+      "stratum": "negative",
+      "query": "How does a cello luthiery soundpost position alter projection on the lower C string?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_04",
+      "stratum": "negative",
+      "query": "When should backyard apple trees be winter-pruned to maximize fruiting spurs?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_05",
+      "stratum": "negative",
+      "query": "What causes the distinct floral aroma of freshly roasted Ethiopian Yirgacheffe coffee beans?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_06",
+      "stratum": "negative",
+      "query": "How do migratory Arctic terns navigate between polar breeding grounds and Antarctic waters?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_07",
+      "stratum": "negative",
+      "query": "Which chess opening variations arise after the Sicilian Najdorf pawn structure?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_08",
+      "stratum": "negative",
+      "query": "How does fermentation temperature affect ester formation in Belgian abbey ales?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_09",
+      "stratum": "negative",
+      "query": "What geological forces formed the limestone karst towers of Guilin in southern China?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_10",
+      "stratum": "negative",
+      "query": "How do reef-building corals expel symbiotic zooxanthellae during marine heatwaves?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_11",
+      "stratum": "negative",
+      "query": "Which Baroque harpsichord temperaments allow modulation across distant musical keys?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_12",
+      "stratum": "negative",
+      "query": "How should cast-iron skillets be seasoned with polymerized flaxseed oil without flaking?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_13",
+      "stratum": "negative",
+      "query": "What aerodynamic design allows peregrine falcons to stabilize during high-speed stoops?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_14",
+      "stratum": "negative",
+      "query": "How do alpine glaciers carve U-shaped valleys and terminal moraines over millennia?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_15",
+      "stratum": "negative",
+      "query": "Which watercolor pigments exhibit natural granulation on cold-pressed cotton rag paper?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_16",
+      "stratum": "negative",
+      "query": "How does tidal locking synchronize the Moon's rotation period with its Earth orbit?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_17",
+      "stratum": "negative",
+      "query": "What soil pH range turns bigleaf hydrangea blossoms blue instead of pink?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_18",
+      "stratum": "negative",
+      "query": "How do marathon runners pace carbohydrate intake to avoid glycogen depletion at mile twenty?",
+      "target_idx": -1
+    },
+    {
+      "query_id": "neg_19",
+      "stratum": "negative",
+      "query": "Which Renaissance fresco pigments required application onto wet lime plaster before drying?",
+      "target_idx": -1
+    }
+  ]
+}

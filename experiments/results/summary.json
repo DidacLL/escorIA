@@ -1,0 +1,404 @@
+{
+  "timestamp_utc": "2026-12-26T10:20:38.140382+00:00",
+  "discovered_operations": 52,
+  "discovered_families": 11,
+  "system_resources_before": {
+    "installed": {
+      "logicalProcessors": 12,
+      "memoryBytes": 25605689344
+    },
+    "available": {
+      "cpuLoad": 1.0,
+      "freeMemoryBytes": 16834260992,
+      "disk": {
+        "path": "V:\\AI\\escoria-exp-root",
+        "usableBytes": 710398156800
+      }
+    },
+    "gpus": [
+      {
+        "id": "GPU-c2e1cb94-4f12-56bf-3362-1450378b52b7",
+        "name": "NVIDIA GeForce GTX 1050 Ti",
+        "totalMemoryBytes": 4294967296,
+        "freeMemoryBytes": 4182769664
+      }
+    ]
+  },
+  "exp2b_learning": {
+    "total_runs": 3270,
+    "summary": [
+      {
+        "method": "fitted_naive_bayes",
+        "k_per_class": 1,
+        "seeds": 3,
+        "test_n_per_seed": 100,
+        "mean_acc": 0.1533,
+        "std_acc": 0.0306,
+        "mean_f1": 0.1696,
+        "mean_abstention": 0.3067,
+        "mean_fit_ms": 12.18,
+        "mean_infer_ms": 0.24
+      },
+      {
+        "method": "fitted_naive_bayes",
+        "k_per_class": 2,
+        "seeds": 3,
+        "test_n_per_seed": 100,
+        "mean_acc": 0.2767,
+        "std_acc": 0.0153,
+        "mean_f1": 0.2879,
+        "mean_abstention": 0.1133,
+        "mean_fit_ms": 3.34,
+        "mean_infer_ms": 0.13
+      },
+      {
+        "method": "fitted_naive_bayes",
+        "k_per_class": 5,
+        "seeds": 3,
+        "test_n_per_seed": 100,
+        "mean_acc": 0.3867,
+        "std_acc": 0.0306,
+        "mean_f1": 0.3874,
+        "mean_abstention": 0.0233,
+        "mean_fit_ms": 2.53,
+        "mean_infer_ms": 0.09
+      },
+      {
+        "method": "fitted_naive_bayes",
+        "k_per_class": 10,
+        "seeds": 3,
+        "test_n_per_seed": 100,
+        "mean_acc": 0.6233,
+        "std_acc": 0.0306,
+        "mean_f1": 0.6208,
+        "mean_abstention": 0.0,
+        "mean_fit_ms": 3.32,
+        "mean_infer_ms": 0.05
+      },
+      {
+        "method": "fitted_naive_bayes",
+        "k_per_class": 20,
+        "seeds": 3,
+        "test_n_per_seed": 100,
+        "mean_acc": 0.91,
+        "std_acc": 0.02,
+        "mean_f1": 0.908,
+        "mean_abstention": 0.0,
+        "mean_fit_ms": 4.65,
+        "mean_infer_ms": 0.05
+      },
+      {
+        "method": "nearest_example",
+        "k_per_class": 1,
+        "seeds": 3,
+        "test_n_per_seed": 100,
+        "mean_acc": 0.1533,
+        "std_acc": 0.0306,
+        "mean_f1": 0.1698,
+        "mean_abstention": 0.31,
+        "mean_fit_ms": 0.0,
+        "mean_infer_ms": 0.38
+      },
+      {
+        "method": "nearest_example",
+        "k_per_class": 2,
+        "seeds": 3,
+        "test_n_per_seed": 100,
+        "mean_acc": 0.25,
+        "std_acc": 0.0265,
+        "mean_f1": 0.2672,
+        "mean_abstention": 0.1533,
+        "mean_fit_ms": 0.0,
+        "mean_infer_ms": 0.43
+      },
+      {
+        "method": "nearest_example",
+        "k_per_class": 5,
+        "seeds": 3,
+        "test_n_per_seed": 100,
+        "mean_acc": 0.3933,
+        "std_acc": 0.0208,
+        "mean_f1": 0.4064,
+        "mean_abstention": 0.1233,
+        "mean_fit_ms": 0.0,
+        "mean_infer_ms": 0.44
+      },
+      {
+        "method": "nearest_example",
+        "k_per_class": 10,
+        "seeds": 3,
+        "test_n_per_seed": 100,
+        "mean_acc": 0.6233,
+        "std_acc": 0.0404,
+        "mean_f1": 0.6462,
+        "mean_abstention": 0.0733,
+        "mean_fit_ms": 0.0,
+        "mean_infer_ms": 0.93
+      },
+      {
+        "method": "nearest_example",
+        "k_per_class": 20,
+        "seeds": 3,
+        "test_n_per_seed": 100,
+        "mean_acc": 0.9167,
+        "std_acc": 0.0208,
+        "mean_f1": 0.9183,
+        "mean_abstention": 0.0067,
+        "mean_fit_ms": 0.0,
+        "mean_infer_ms": 0.93
+      },
+      {
+        "method": "centroid_e5",
+        "k_per_class": 1,
+        "seeds": 3,
+        "test_n_per_seed": 15,
+        "mean_acc": 0.5334,
+        "std_acc": 0.1155,
+        "mean_f1": 0.4679,
+        "mean_abstention": 0.0,
+        "mean_fit_ms": 1916.68,
+        "mean_infer_ms": 984.28
+      },
+      {
+        "method": "centroid_e5",
+        "k_per_class": 2,
+        "seeds": 3,
+        "test_n_per_seed": 15,
+        "mean_acc": 0.5555,
+        "std_acc": 0.2037,
+        "mean_f1": 0.5554,
+        "mean_abstention": 0.0,
+        "mean_fit_ms": 1282.19,
+        "mean_infer_ms": 928.19
+      },
+      {
+        "method": "centroid_e5",
+        "k_per_class": 5,
+        "seeds": 3,
+        "test_n_per_seed": 15,
+        "mean_acc": 0.8,
+        "std_acc": 0.1155,
+        "mean_f1": 0.7524,
+        "mean_abstention": 0.0,
+        "mean_fit_ms": 1206.11,
+        "mean_infer_ms": 970.11
+      },
+      {
+        "method": "centroid_e5",
+        "k_per_class": 10,
+        "seeds": 3,
+        "test_n_per_seed": 15,
+        "mean_acc": 0.9778,
+        "std_acc": 0.0385,
+        "mean_f1": 0.9771,
+        "mean_abstention": 0.0,
+        "mean_fit_ms": 1459.73,
+        "mean_infer_ms": 911.38
+      },
+      {
+        "method": "centroid_e5",
+        "k_per_class": 20,
+        "seeds": 3,
+        "test_n_per_seed": 15,
+        "mean_acc": 1.0,
+        "std_acc": 0.0,
+        "mean_f1": 1.0,
+        "mean_abstention": 0.0,
+        "mean_fit_ms": 1697.9,
+        "mean_infer_ms": 906.4
+      }
+    ]
+  },
+  "exp3a_concurrency": {
+    "total_runs": 13,
+    "summary": [
+      {
+        "concurrency": 1,
+        "failures": 0,
+        "batch_wall_ms": 517.25,
+        "mean_core_ms": 9.001,
+        "max_core_ms": 9.001
+      },
+      {
+        "concurrency": 4,
+        "failures": 0,
+        "batch_wall_ms": 835.36,
+        "mean_core_ms": 2.496,
+        "max_core_ms": 3.007
+      },
+      {
+        "concurrency": 8,
+        "failures": 0,
+        "batch_wall_ms": 1578.76,
+        "mean_core_ms": 2.885,
+        "max_core_ms": 5.994
+      }
+    ]
+  },
+  "system_resources_after": {
+    "installed": {
+      "logicalProcessors": 12,
+      "memoryBytes": 25605689344
+    },
+    "available": {
+      "cpuLoad": 0.21900422743487002,
+      "freeMemoryBytes": 16251617280,
+      "disk": {
+        "path": "V:\\AI\\escoria-exp-root",
+        "usableBytes": 710397378560
+      }
+    },
+    "gpus": [
+      {
+        "id": "GPU-c2e1cb94-4f12-56bf-3362-1450378b52b7",
+        "name": "NVIDIA GeForce GTX 1050 Ti",
+        "totalMemoryBytes": 4294967296,
+        "freeMemoryBytes": 4182769664
+      }
+    ]
+  },
+  "last_run_elapsed_seconds": 89.56,
+  "exp1c_ablation": {
+    "evidence_runs": 120,
+    "extraction_runs": 90,
+    "evidence_summary": [
+      {
+        "method": "deterministic",
+        "stratum": "structured",
+        "n": 20,
+        "accuracy": 1,
+        "false_support_rate": 0,
+        "unresolved_rate": 0.2,
+        "mean_ms": 3.38
+      },
+      {
+        "method": "deterministic",
+        "stratum": "prose_nli",
+        "n": 20,
+        "accuracy": 0,
+        "false_support_rate": 0,
+        "unresolved_rate": 1,
+        "mean_ms": 0.0
+      },
+      {
+        "method": "nli_only",
+        "stratum": "structured",
+        "n": 20,
+        "accuracy": 0.6,
+        "false_support_rate": 0.05,
+        "unresolved_rate": 0,
+        "mean_ms": 1304.86
+      },
+      {
+        "method": "nli_only",
+        "stratum": "prose_nli",
+        "n": 20,
+        "accuracy": 0.7,
+        "false_support_rate": 0,
+        "unresolved_rate": 0,
+        "mean_ms": 1216.35
+      },
+      {
+        "method": "composed",
+        "stratum": "structured",
+        "n": 20,
+        "accuracy": 1,
+        "false_support_rate": 0,
+        "unresolved_rate": 0.2,
+        "mean_ms": 4.13
+      },
+      {
+        "method": "composed",
+        "stratum": "prose_nli",
+        "n": 20,
+        "accuracy": 0.7,
+        "false_support_rate": 0,
+        "unresolved_rate": 0,
+        "mean_ms": 1258.08
+      }
+    ],
+    "extraction_summary": [
+      {
+        "method": "pattern",
+        "stratum": "structured",
+        "n": 15,
+        "accuracy": 0.7333,
+        "span_valid_rate": 1,
+        "false_extract_rate": null,
+        "mean_ms": 0.1
+      },
+      {
+        "method": "pattern",
+        "stratum": "prose",
+        "n": 10,
+        "accuracy": 0.4,
+        "span_valid_rate": 1,
+        "false_extract_rate": null,
+        "mean_ms": 0.8
+      },
+      {
+        "method": "pattern",
+        "stratum": "unanswerable",
+        "n": 5,
+        "accuracy": 0.8,
+        "span_valid_rate": 1,
+        "false_extract_rate": 0.2,
+        "mean_ms": 0.79
+      },
+      {
+        "method": "locate_extract",
+        "stratum": "structured",
+        "n": 15,
+        "accuracy": 0.7333,
+        "span_valid_rate": 1,
+        "false_extract_rate": null,
+        "mean_ms": 1.01
+      },
+      {
+        "method": "locate_extract",
+        "stratum": "prose",
+        "n": 10,
+        "accuracy": 0.4,
+        "span_valid_rate": 1,
+        "false_extract_rate": null,
+        "mean_ms": 1.31
+      },
+      {
+        "method": "locate_extract",
+        "stratum": "unanswerable",
+        "n": 5,
+        "accuracy": 0.8,
+        "span_valid_rate": 1,
+        "false_extract_rate": 0.2,
+        "mean_ms": 1.39
+      },
+      {
+        "method": "onnx_qa",
+        "stratum": "structured",
+        "n": 15,
+        "accuracy": 0.8667,
+        "span_valid_rate": 1,
+        "false_extract_rate": null,
+        "mean_ms": 190.04
+      },
+      {
+        "method": "onnx_qa",
+        "stratum": "prose",
+        "n": 10,
+        "accuracy": 0.9,
+        "span_valid_rate": 1,
+        "false_extract_rate": null,
+        "mean_ms": 186.42
+      },
+      {
+        "method": "onnx_qa",
+        "stratum": "unanswerable",
+        "n": 5,
+        "accuracy": 0,
+        "span_valid_rate": 1,
+        "false_extract_rate": 1,
+        "mean_ms": 210.66
+      }
+    ]
+  }
+}

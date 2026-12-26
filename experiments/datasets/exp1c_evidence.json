@@ -1,0 +1,962 @@
+[
+  {
+    "case_id": "s01",
+    "stratum": "structured",
+    "sourceText": "Invoice summary: Total: 450 EUR. Approved by finance.",
+    "claim": {
+      "statement": "The total amount is at least 400 EUR.",
+      "structuredPredicate": {
+        "factKey": "Total",
+        "operator": "GE",
+        "target": {
+          "kind": "NUMBER",
+          "numberValue": 400,
+          "unit": "EUR",
+          "textValue": null,
+          "booleanValue": null,
+          "temporalValue": null
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "Total",
+        "description": "Total amount",
+        "patternHint": "\\d+(?:\\.\\d+)?\\s*EUR"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "The total amount is at least 400 EUR.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "SUPPORTED"
+  },
+  {
+    "case_id": "s02",
+    "stratum": "structured",
+    "sourceText": "Invoice summary: Total: 320 EUR. Approved by finance.",
+    "claim": {
+      "statement": "The total amount is at least 400 EUR.",
+      "structuredPredicate": {
+        "factKey": "Total",
+        "operator": "GE",
+        "target": {
+          "kind": "NUMBER",
+          "numberValue": 400,
+          "unit": "EUR",
+          "textValue": null,
+          "booleanValue": null,
+          "temporalValue": null
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "Total",
+        "description": "Total amount",
+        "patternHint": "\\d+(?:\\.\\d+)?\\s*EUR"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "The total amount is at least 400 EUR.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "CONTRADICTED"
+  },
+  {
+    "case_id": "s03",
+    "stratum": "structured",
+    "sourceText": "Server metrics: Latency: 18 ms. Status healthy.",
+    "claim": {
+      "statement": "The server latency is at most 25 ms.",
+      "structuredPredicate": {
+        "factKey": "Latency",
+        "operator": "LE",
+        "target": {
+          "kind": "NUMBER",
+          "numberValue": 25,
+          "unit": "ms",
+          "textValue": null,
+          "booleanValue": null,
+          "temporalValue": null
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "Latency",
+        "description": "Latency",
+        "patternHint": "\\d+(?:\\.\\d+)?\\s*ms"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "The server latency is at most 25 ms.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "SUPPORTED"
+  },
+  {
+    "case_id": "s04",
+    "stratum": "structured",
+    "sourceText": "Server metrics: Latency: 85 ms. Status degraded.",
+    "claim": {
+      "statement": "The server latency is at most 25 ms.",
+      "structuredPredicate": {
+        "factKey": "Latency",
+        "operator": "LE",
+        "target": {
+          "kind": "NUMBER",
+          "numberValue": 25,
+          "unit": "ms",
+          "textValue": null,
+          "booleanValue": null,
+          "temporalValue": null
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "Latency",
+        "description": "Latency",
+        "patternHint": "\\d+(?:\\.\\d+)?\\s*ms"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "The server latency is at most 25 ms.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "CONTRADICTED"
+  },
+  {
+    "case_id": "s05",
+    "stratum": "structured",
+    "sourceText": "Hardware spec: RAM: 24 GB. CPU: i7-8750H.",
+    "claim": {
+      "statement": "The machine has at least 16 GB of RAM.",
+      "structuredPredicate": {
+        "factKey": "RAM",
+        "operator": "GE",
+        "target": {
+          "kind": "NUMBER",
+          "numberValue": 16,
+          "unit": "GB",
+          "textValue": null,
+          "booleanValue": null,
+          "temporalValue": null
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "RAM",
+        "description": "RAM size",
+        "patternHint": "\\d+\\s*GB"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "The machine has at least 16 GB of RAM.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "SUPPORTED"
+  },
+  {
+    "case_id": "s06",
+    "stratum": "structured",
+    "sourceText": "Hardware spec: RAM: 8 GB. CPU: i5-8250U.",
+    "claim": {
+      "statement": "The machine has at least 16 GB of RAM.",
+      "structuredPredicate": {
+        "factKey": "RAM",
+        "operator": "GE",
+        "target": {
+          "kind": "NUMBER",
+          "numberValue": 16,
+          "unit": "GB",
+          "textValue": null,
+          "booleanValue": null,
+          "temporalValue": null
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "RAM",
+        "description": "RAM size",
+        "patternHint": "\\d+\\s*GB"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "The machine has at least 16 GB of RAM.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "CONTRADICTED"
+  },
+  {
+    "case_id": "s07",
+    "stratum": "structured",
+    "sourceText": "Temperature log: CoreTemp: 92 C. Fan at maximum.",
+    "claim": {
+      "statement": "The core temperature is below 80 C.",
+      "structuredPredicate": {
+        "factKey": "CoreTemp",
+        "operator": "LT",
+        "target": {
+          "kind": "NUMBER",
+          "numberValue": 80,
+          "unit": "C",
+          "textValue": null,
+          "booleanValue": null,
+          "temporalValue": null
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "CoreTemp",
+        "description": "Core temperature",
+        "patternHint": "\\d+\\s*C"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "The core temperature is below 80 C.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "CONTRADICTED"
+  },
+  {
+    "case_id": "s08",
+    "stratum": "structured",
+    "sourceText": "Temperature log: CoreTemp: 64 C. Fan normal.",
+    "claim": {
+      "statement": "The core temperature is below 80 C.",
+      "structuredPredicate": {
+        "factKey": "CoreTemp",
+        "operator": "LT",
+        "target": {
+          "kind": "NUMBER",
+          "numberValue": 80,
+          "unit": "C",
+          "textValue": null,
+          "booleanValue": null,
+          "temporalValue": null
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "CoreTemp",
+        "description": "Core temperature",
+        "patternHint": "\\d+\\s*C"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "The core temperature is below 80 C.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "SUPPORTED"
+  },
+  {
+    "case_id": "s09",
+    "stratum": "structured",
+    "sourceText": "Budget sheet: Total: 500 USD. Regional office.",
+    "claim": {
+      "statement": "The total is at least 400 EUR.",
+      "structuredPredicate": {
+        "factKey": "Total",
+        "operator": "GE",
+        "target": {
+          "kind": "NUMBER",
+          "numberValue": 400,
+          "unit": "EUR",
+          "textValue": null,
+          "booleanValue": null,
+          "temporalValue": null
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "Total",
+        "description": "Total",
+        "patternHint": "\\d+\\s*USD"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "The total is at least 400 EUR.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "UNRESOLVED"
+  },
+  {
+    "case_id": "s10",
+    "stratum": "structured",
+    "sourceText": "Storage check: FreeDisk: 512 MB. Warning issued.",
+    "claim": {
+      "statement": "Available disk space is at least 10 GB.",
+      "structuredPredicate": {
+        "factKey": "FreeDisk",
+        "operator": "GE",
+        "target": {
+          "kind": "NUMBER",
+          "numberValue": 10,
+          "unit": "GB",
+          "textValue": null,
+          "booleanValue": null,
+          "temporalValue": null
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "FreeDisk",
+        "description": "Free disk",
+        "patternHint": "\\d+\\s*MB"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "Available disk space is at least 10 GB.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "UNRESOLVED"
+  },
+  {
+    "case_id": "s11",
+    "stratum": "structured",
+    "sourceText": "Submission record: Deadline: 2027-01-10. Draft ready.",
+    "claim": {
+      "statement": "The deadline is after 2027-01-01.",
+      "structuredPredicate": {
+        "factKey": "Deadline",
+        "operator": "GT",
+        "target": {
+          "kind": "TEMPORAL",
+          "numberValue": null,
+          "unit": null,
+          "textValue": null,
+          "booleanValue": null,
+          "temporalValue": "2027-01-01"
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "Deadline",
+        "description": "Deadline date",
+        "patternHint": "\\d{4}-\\d{2}-\\d{2}"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "The deadline is after 2027-01-01.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "SUPPORTED"
+  },
+  {
+    "case_id": "s12",
+    "stratum": "structured",
+    "sourceText": "Submission record: Deadline: 2026-12-20. PAC3 delivered.",
+    "claim": {
+      "statement": "The deadline is after 2027-01-01.",
+      "structuredPredicate": {
+        "factKey": "Deadline",
+        "operator": "GT",
+        "target": {
+          "kind": "TEMPORAL",
+          "numberValue": null,
+          "unit": null,
+          "textValue": null,
+          "booleanValue": null,
+          "temporalValue": "2027-01-01"
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "Deadline",
+        "description": "Deadline date",
+        "patternHint": "\\d{4}-\\d{2}-\\d{2}"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "The deadline is after 2027-01-01.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "CONTRADICTED"
+  },
+  {
+    "case_id": "s13",
+    "stratum": "structured",
+    "sourceText": "Certificate info: Expires: 2026-06-15. Renewal pending.",
+    "claim": {
+      "statement": "The certificate expires before 2026-12-31.",
+      "structuredPredicate": {
+        "factKey": "Expires",
+        "operator": "LT",
+        "target": {
+          "kind": "TEMPORAL",
+          "numberValue": null,
+          "unit": null,
+          "textValue": null,
+          "booleanValue": null,
+          "temporalValue": "2026-12-31"
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "Expires",
+        "description": "Expiry date",
+        "patternHint": "\\d{4}-\\d{2}-\\d{2}"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "The certificate expires before 2026-12-31.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "SUPPORTED"
+  },
+  {
+    "case_id": "s14",
+    "stratum": "structured",
+    "sourceText": "Certificate info: Expires: 2028-03-01. Valid.",
+    "claim": {
+      "statement": "The certificate expires before 2026-12-31.",
+      "structuredPredicate": {
+        "factKey": "Expires",
+        "operator": "LT",
+        "target": {
+          "kind": "TEMPORAL",
+          "numberValue": null,
+          "unit": null,
+          "textValue": null,
+          "booleanValue": null,
+          "temporalValue": "2026-12-31"
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "Expires",
+        "description": "Expiry date",
+        "patternHint": "\\d{4}-\\d{2}-\\d{2}"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "The certificate expires before 2026-12-31.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "CONTRADICTED"
+  },
+  {
+    "case_id": "s15",
+    "stratum": "structured",
+    "sourceText": "Config audit: OfflineMode: true. Telemetry disabled.",
+    "claim": {
+      "statement": "Offline mode is enabled.",
+      "structuredPredicate": {
+        "factKey": "OfflineMode",
+        "operator": "EQ",
+        "target": {
+          "kind": "BOOLEAN",
+          "numberValue": null,
+          "unit": null,
+          "textValue": null,
+          "booleanValue": true,
+          "temporalValue": null
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "OfflineMode",
+        "description": "Offline mode",
+        "patternHint": "true|false"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "Offline mode is enabled.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "SUPPORTED"
+  },
+  {
+    "case_id": "s16",
+    "stratum": "structured",
+    "sourceText": "Config audit: OfflineMode: false. Cloud sync active.",
+    "claim": {
+      "statement": "Offline mode is enabled.",
+      "structuredPredicate": {
+        "factKey": "OfflineMode",
+        "operator": "EQ",
+        "target": {
+          "kind": "BOOLEAN",
+          "numberValue": null,
+          "unit": null,
+          "textValue": null,
+          "booleanValue": true,
+          "temporalValue": null
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "OfflineMode",
+        "description": "Offline mode",
+        "patternHint": "true|false"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "Offline mode is enabled.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "CONTRADICTED"
+  },
+  {
+    "case_id": "s17",
+    "stratum": "structured",
+    "sourceText": "Build manifest: Provider: CPU. Threads: 4.",
+    "claim": {
+      "statement": "The ONNX provider is CPU.",
+      "structuredPredicate": {
+        "factKey": "Provider",
+        "operator": "EQ",
+        "target": {
+          "kind": "TEXT",
+          "numberValue": null,
+          "unit": null,
+          "textValue": "CPU",
+          "booleanValue": null,
+          "temporalValue": null
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "Provider",
+        "description": "ONNX provider",
+        "patternHint": "CPU|CUDA|DIRECT_ML"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "The ONNX provider is CPU.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "SUPPORTED"
+  },
+  {
+    "case_id": "s18",
+    "stratum": "structured",
+    "sourceText": "Build manifest: Provider: CUDA. Threads: 4.",
+    "claim": {
+      "statement": "The ONNX provider is CPU.",
+      "structuredPredicate": {
+        "factKey": "Provider",
+        "operator": "EQ",
+        "target": {
+          "kind": "TEXT",
+          "numberValue": null,
+          "unit": null,
+          "textValue": "CPU",
+          "booleanValue": null,
+          "temporalValue": null
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "Provider",
+        "description": "ONNX provider",
+        "patternHint": "CPU|CUDA|DIRECT_ML"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "The ONNX provider is CPU.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "CONTRADICTED"
+  },
+  {
+    "case_id": "s19",
+    "stratum": "structured",
+    "sourceText": "Project notes: Meeting moved to Friday afternoon.",
+    "claim": {
+      "statement": "The total amount is at least 400 EUR.",
+      "structuredPredicate": {
+        "factKey": "Total",
+        "operator": "GE",
+        "target": {
+          "kind": "NUMBER",
+          "numberValue": 400,
+          "unit": "EUR",
+          "textValue": null,
+          "booleanValue": null,
+          "temporalValue": null
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "Total",
+        "description": "Total",
+        "patternHint": "\\d+\\s*EUR"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "The total amount is at least 400 EUR.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "UNRESOLVED"
+  },
+  {
+    "case_id": "s20",
+    "stratum": "structured",
+    "sourceText": "System log: Core startup completed cleanly in 420 ms.",
+    "claim": {
+      "statement": "The certificate expires before 2026-12-31.",
+      "structuredPredicate": {
+        "factKey": "Expires",
+        "operator": "LT",
+        "target": {
+          "kind": "TEMPORAL",
+          "numberValue": null,
+          "unit": null,
+          "textValue": null,
+          "booleanValue": null,
+          "temporalValue": "2026-12-31"
+        },
+        "values": null
+      },
+      "extractionTarget": {
+        "fieldName": "Expires",
+        "description": "Expiry date",
+        "patternHint": "\\d{4}-\\d{2}-\\d{2}"
+      }
+    },
+    "nli_only_claim": {
+      "statement": "The certificate expires before 2026-12-31.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "UNRESOLVED"
+  },
+  {
+    "case_id": "p01",
+    "stratum": "prose_nli",
+    "sourceText": "The resident Core process continues executing background runs even after the JavaFX Dashboard window is closed.",
+    "claim": {
+      "statement": "Closing the Dashboard does not stop running operations in the Core.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "Closing the Dashboard does not stop running operations in the Core.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "SUPPORTED"
+  },
+  {
+    "case_id": "p02",
+    "stratum": "prose_nli",
+    "sourceText": "All SQLite records and compiled routine classes remain stored on the owner's local disk.",
+    "claim": {
+      "statement": "User data is kept locally on the owner's computer.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "User data is kept locally on the owner's computer.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "SUPPORTED"
+  },
+  {
+    "case_id": "p03",
+    "stratum": "prose_nli",
+    "sourceText": "The installer bundles a trimmed Java 25 runtime built with jlink so no system JDK is required.",
+    "claim": {
+      "statement": "Users do not need to install a separate JDK beforehand.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "Users do not need to install a separate JDK beforehand.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "SUPPORTED"
+  },
+  {
+    "case_id": "p04",
+    "stratum": "prose_nli",
+    "sourceText": "Each operation receives its own platform thread managed by the Core executor.",
+    "claim": {
+      "statement": "Operations run on platform threads managed by Core.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "Operations run on platform threads managed by Core.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "SUPPORTED"
+  },
+  {
+    "case_id": "p05",
+    "stratum": "prose_nli",
+    "sourceText": "When a routine fails to compile, the original source code remains saved in SQLite for editing.",
+    "claim": {
+      "statement": "A compilation error does not erase the saved routine source.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "A compilation error does not erase the saved routine source.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "SUPPORTED"
+  },
+  {
+    "case_id": "p06",
+    "stratum": "prose_nli",
+    "sourceText": "The quantized E5 encoder runs locally on the CPU without contacting any external web service.",
+    "claim": {
+      "statement": "Embedding computation works offline on the local processor.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "Embedding computation works offline on the local processor.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "SUPPORTED"
+  },
+  {
+    "case_id": "p07",
+    "stratum": "prose_nli",
+    "sourceText": "After a Core restart, interrupted resumable routines wake from their latest recorded checkpoint.",
+    "claim": {
+      "statement": "Resumable routines can continue from a checkpoint after restarting.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "Resumable routines can continue from a checkpoint after restarting.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "SUPPORTED"
+  },
+  {
+    "case_id": "p08",
+    "stratum": "prose_nli",
+    "sourceText": "The application runs strictly on the user's local machine and never uploads personal files to a cloud API.",
+    "claim": {
+      "statement": "Personal files are automatically uploaded to a remote cloud server.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "Personal files are automatically uploaded to a remote cloud server.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "CONTRADICTED"
+  },
+  {
+    "case_id": "p09",
+    "stratum": "prose_nli",
+    "sourceText": "Closing the Dashboard disconnects the TCP socket while leaving active Core runs untouched.",
+    "claim": {
+      "statement": "Closing the Dashboard immediately terminates every active run in Core.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "Closing the Dashboard immediately terminates every active run in Core.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "CONTRADICTED"
+  },
+  {
+    "case_id": "p10",
+    "stratum": "prose_nli",
+    "sourceText": "The default configuration executes ONNX Runtime models on the CPU with four threads.",
+    "claim": {
+      "statement": "ONNX Runtime refuses to run without an NVIDIA CUDA GPU.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "ONNX Runtime refuses to run without an NVIDIA CUDA GPU.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "CONTRADICTED"
+  },
+  {
+    "case_id": "p11",
+    "stratum": "prose_nli",
+    "sourceText": "The compiled routine classes are loaded at startup from the writable classes directory.",
+    "claim": {
+      "statement": "Compiled routines cannot be loaded from the local filesystem.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "Compiled routines cannot be loaded from the local filesystem.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "CONTRADICTED"
+  },
+  {
+    "case_id": "p12",
+    "stratum": "prose_nli",
+    "sourceText": "An incorrect computational prediction is returned as a normal output rather than an execution crash.",
+    "claim": {
+      "statement": "Every wrong prediction throws a fatal exception and crashes Core.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "Every wrong prediction throws a fatal exception and crashes Core.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "CONTRADICTED"
+  },
+  {
+    "case_id": "p13",
+    "stratum": "prose_nli",
+    "sourceText": "The Dashboard and Companion are independent processes that communicate with Core over loopback TCP.",
+    "claim": {
+      "statement": "The Companion cannot start unless the Dashboard process is running.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "The Companion cannot start unless the Dashboard process is running.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "CONTRADICTED"
+  },
+  {
+    "case_id": "p14",
+    "stratum": "prose_nli",
+    "sourceText": "Historical run records remain accessible in SQLite across restarts without a deletion policy.",
+    "claim": {
+      "statement": "All run history is wiped automatically every time Core shuts down.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "All run history is wiped automatically every time Core shuts down.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "CONTRADICTED"
+  },
+  {
+    "case_id": "p15",
+    "stratum": "prose_nli",
+    "sourceText": "The Core listens on loopback TCP port 47111 for JSON requests from local frontends.",
+    "claim": {
+      "statement": "The user prefers dark mode in the Dashboard editor.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "The user prefers dark mode in the Dashboard editor.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "NEUTRAL"
+  },
+  {
+    "case_id": "p16",
+    "stratum": "prose_nli",
+    "sourceText": "The test laptop has an Intel Core i7-8750H processor and 24 gigabytes of system memory.",
+    "claim": {
+      "statement": "The laptop battery lasts six hours during video playback.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "The laptop battery lasts six hours during video playback.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "NEUTRAL"
+  },
+  {
+    "case_id": "p17",
+    "stratum": "prose_nli",
+    "sourceText": "Tesseract OCR extracts word bounding boxes from rasterized PNG images.",
+    "claim": {
+      "statement": "The PDF document contains twelve chapters written in Catalan.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "The PDF document contains twelve chapters written in Catalan.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "NEUTRAL"
+  },
+  {
+    "case_id": "p18",
+    "stratum": "prose_nli",
+    "sourceText": "BM25 scores documents using term frequency saturation and inverse document frequency.",
+    "claim": {
+      "statement": "The search index was rebuilt on Tuesday morning before breakfast.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "The search index was rebuilt on Tuesday morning before breakfast.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "NEUTRAL"
+  },
+  {
+    "case_id": "p19",
+    "stratum": "prose_nli",
+    "sourceText": "JGraphT computes maximum-weight bipartite matchings over positive edge weights.",
+    "claim": {
+      "statement": "The developer installed Maven using Chocolatey last month.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "The developer installed Maven using Chocolatey last month.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "NEUTRAL"
+  },
+  {
+    "case_id": "p20",
+    "stratum": "prose_nli",
+    "sourceText": "Routine sources are stored in SQLite tables managed by a single background writer thread.",
+    "claim": {
+      "statement": "The Companion window uses a translucent circular geometry.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "nli_only_claim": {
+      "statement": "The Companion window uses a translucent circular geometry.",
+      "structuredPredicate": null,
+      "extractionTarget": null
+    },
+    "expected": "NEUTRAL"
+  }
+]
