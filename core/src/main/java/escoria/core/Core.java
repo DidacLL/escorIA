@@ -163,7 +163,6 @@ public class Core {
             routineAuthoring = new RoutineAuthoring(database, routineCompiler);
 
             discoverOperations(classes);
-            discoverTriggers();
 
             ownerNotifications.open();
             triggerRegistry = new TriggerRegistry(this);
@@ -190,12 +189,12 @@ public class Core {
                 backgroundListener = null;
             }
         }
+        if (server != null) {
+            server.stop();
+        }
         if (triggerRegistry != null) {
             triggerRegistry.close();
             triggerRegistry = null;
-        }
-        if (server != null) {
-            server.stop();
         }
         if (executor != null) {
             executor.awaitCompletion();
@@ -237,6 +236,7 @@ public class Core {
     private void discoverOperations(Path classes) {
         var discoveredOperations = new HashMap<String, OperationInfo>();
         var discoveredFamilies = new HashMap<String, FamilyInfo>();
+        var discoveredTriggers = new HashMap<String, TriggerInfo>();
 
         var graph = new ClassGraph().enableClassInfo();
 
@@ -298,24 +298,6 @@ public class Core {
                         "Skipping unloadable or invalid Family: " + candidate.getName(), failure);
                 }
             }
-        }
-
-        operations = Map.copyOf(discoveredOperations);
-        families = Map.copyOf(discoveredFamilies);
-    }
-
-    /**
-     * Scans the application classpath once at startup for concrete {@link Trigger} subclasses
-     * following the 6- or 7-parameter constructor convention. Invalid candidates are logged and skipped.
-     */
-    private void discoverTriggers() {
-        var discoveredTriggers = new HashMap<String, TriggerInfo>();
-        var graph = new ClassGraph().enableClassInfo();
-        if (routineClassLoader != null) {
-            graph.addClassLoader(routineClassLoader);
-        }
-
-        try (var scan = graph.scan()) {
             for (var candidate : scan.getSubclasses(Trigger.class.getName())) {
                 if (candidate.isAbstract()
                     || !candidate.isPublic()
@@ -341,6 +323,8 @@ public class Core {
             }
         }
 
+        operations = Map.copyOf(discoveredOperations);
+        families = Map.copyOf(discoveredFamilies);
         triggerTypes = Map.copyOf(discoveredTriggers);
     }
 
@@ -586,9 +570,7 @@ public class Core {
         if (database == null) {
             throw new IllegalStateException("Core is not started");
         }
-        return database.getDeclaredEvents().stream()
-            .map(dto -> new DeclaredEvent(dto.name(), dto.description()))
-            .toList();
+        return database.getDeclaredEvents();
     }
 
     /**

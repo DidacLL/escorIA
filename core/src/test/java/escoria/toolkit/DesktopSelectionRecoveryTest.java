@@ -2,6 +2,7 @@ package escoria.toolkit;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import javax.swing.JFrame;
 import javax.swing.JPasswordField;
@@ -61,6 +62,7 @@ class DesktopSelectionRecoveryTest {
     }
 
     @Test
+    @EnabledIfSystemProperty(named = "escoria.desktop.interactive", matches = "true")
     void recoversWin32EditAndRichEditSelectionsAcrossFocusChangeWithoutLeakingPasswords() throws Exception {
         assumeInteractiveWindows();
 

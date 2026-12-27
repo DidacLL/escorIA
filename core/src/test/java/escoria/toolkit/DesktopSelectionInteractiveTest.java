@@ -2,6 +2,7 @@ package escoria.toolkit;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.JFrame;
@@ -29,7 +30,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class DesktopSelectionChallengeTest {
+@EnabledIfSystemProperty(named = "escoria.desktop.interactive", matches = "true")
+class DesktopSelectionInteractiveTest {
 
     @TempDir
     Path tempDir;

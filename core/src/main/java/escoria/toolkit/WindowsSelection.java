@@ -50,7 +50,6 @@ enum WindowsSelection implements DesktopSelection {
     private final Object workerLock = new Object();
     private Worker worker;
     private ScheduledFuture<?> idleShutdownTask;
-    private volatile Origin lastObservedOrigin;
 
     @Override
     public Optional<String> underPointer() throws IOException, InterruptedException {
@@ -106,7 +105,6 @@ enum WindowsSelection implements DesktopSelection {
             return Optional.empty();
         }
         var refreshedOrigin = originOf(candidate);
-        lastObservedOrigin = refreshedOrigin;
         return Optional.of(new Selection(text.get(), refreshedOrigin));
     }
 
@@ -138,29 +136,7 @@ enum WindowsSelection implements DesktopSelection {
                 && WindowsAppWindows.responsiveForSelection(fg, RESPONSIVE_TIMEOUT_MS)) {
                 var text = extractFromWindow(fg, true);
                 if (text.isPresent()) {
-                    var origin = originOf(fg);
-                    lastObservedOrigin = origin;
-                    return Optional.of(new Selection(text.get(), origin));
-                }
-            }
-        }
-
-        var recent = lastObservedOrigin;
-        if (recent != null && recent.windowHandle() != 0
-            && checkedHandles.add(recent.windowHandle())
-            && !excluded.contains(recent.processId())) {
-            var recentOpt = WindowsAppWindows.windowForHandle(recent.windowHandle());
-            if (recentOpt.isPresent()) {
-                var recentCandidate = recentOpt.get();
-                if ((recent.processId() <= 0 || recentCandidate.window().processId() == recent.processId())
-                    && !WindowsAppWindows.minimized(recentCandidate)
-                    && WindowsAppWindows.responsiveForSelection(recentCandidate, RESPONSIVE_TIMEOUT_MS)) {
-                    var text = extractFromWindow(recentCandidate, false);
-                    if (text.isPresent()) {
-                        var origin = originOf(recentCandidate);
-                        lastObservedOrigin = origin;
-                        return Optional.of(new Selection(text.get(), origin));
-                    }
+                    return Optional.of(new Selection(text.get(), originOf(fg)));
                 }
             }
         }
@@ -186,9 +162,7 @@ enum WindowsSelection implements DesktopSelection {
             inspected++;
             var text = extractFromWindow(candidate, false);
             if (text.isPresent()) {
-                var origin = originOf(candidate);
-                lastObservedOrigin = origin;
-                return Optional.of(new Selection(text.get(), origin));
+                return Optional.of(new Selection(text.get(), originOf(candidate)));
             }
             if (inspected >= MAX_Z_ORDER_WINDOWS) {
                 break;

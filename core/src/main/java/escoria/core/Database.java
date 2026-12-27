@@ -22,7 +22,6 @@ import org.jdbi.v3.core.mapper.reflect.ConstructorMapper;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
 
-import escoria.protocol.DeclaredEventDTO;
 import escoria.protocol.RoutineSource;
 import escoria.protocol.RunDTO;
 import escoria.protocol.RunSummary;
@@ -106,7 +105,7 @@ public class Database {
             ConstructorMapper.factory(RoutineSource.class)
         );
         jdbi.registerRowMapper(
-            ConstructorMapper.factory(DeclaredEventDTO.class)
+            ConstructorMapper.factory(DeclaredEvent.class)
         );
 
         // SQLite stores UUIDs, Instants and JSON payloads as TEXT columns.
@@ -608,10 +607,10 @@ public class Database {
             .execute())).join();
     }
 
-    List<DeclaredEventDTO> getDeclaredEvents() {
+    List<DeclaredEvent> getDeclaredEvents() {
         return jdbi.withHandle(handle -> handle
             .createQuery("SELECT name, description FROM declared_events ORDER BY name")
-            .mapTo(DeclaredEventDTO.class)
+            .mapTo(DeclaredEvent.class)
             .list());
     }
 }
