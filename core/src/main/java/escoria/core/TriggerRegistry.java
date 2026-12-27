@@ -94,7 +94,7 @@ final class TriggerRegistry implements AutoCloseable {
     /** Returns all active/loaded triggers ordered by name. */
     synchronized List<Trigger<?>> getTriggers() {
         return triggers.values().stream()
-            .sorted(Comparator.comparing(Trigger::getName).thenComparing(Trigger::getId))
+            .sorted(Comparator.<Trigger<?>, String>comparing(Trigger::getName).thenComparing(Trigger::getId))
             .toList();
     }
 
