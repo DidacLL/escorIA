@@ -27,25 +27,25 @@
 
 Discover active PR numbers with `gh pr list --state open`.
 
-## Shared Core contracts (`stage2-core` — lands first)
+## Shared Core contracts (`stage2-core` — merged in #193)
 
-Read first: `Core.java`, `Run.java`, `RunExecutor.java`, `OwnerNotifications.java`, `Database.java`, `CoreEndpoints.java`, `schema.sql`, `WindowsAppWindows.java`, `DesktopAccess.java`.
+Read first: `Core.java`, `Run.java`, `RunExecutor.java`, `OwnerNotifications.java`, `Database.java`, `CoreEndpoints.java`, `Trigger.java`, `TriggerRegistry.java`, `schema.sql`, `DesktopWindows.java`, `DesktopInput.java`, `DesktopAccess.java`.
 
-1. **Triggers (`#156`):**
-   - `public abstract class Trigger implements AutoCloseable` in `escoria.core`: holds `UUID id`, `String name`, `Class<? extends Operation<?, ?>> operationClass`, optional `Object input`, `volatile boolean enabled`, and `protected final void fire(Object eventData)` calling `core.run(operationClass, resolvedInput)` with `callerId = "trigger:" + id`.
-   - One SQLite table `triggers(id, name, trigger_class, config_json, operation_class, input_json, enabled)` plus `declared_events(name, description)` in `escoria.db`.
-   - Subclasses: `EventTrigger` (matches named events pushed via `core.emit(eventName, payload)` / `CoreClient.emit(...)`), `DirectoryTrigger` (shared `WatchService`, replaces hardcoded `DocumentInbox`), `HotkeyTrigger` (shared Win32 hotkey loop), `ScheduleTrigger` (shared `ScheduledExecutorService`). Shared OS listeners run only while enabled triggers of that kind exist.
+1. **Triggers (`#156`, merged in #193):**
+   - `public abstract class Trigger implements AutoCloseable` in `escoria.core`: holds `UUID id`, `String name`, `Class<? extends Operation<?, ?>> operationClass`, optional `Object input`, `volatile boolean enabled`, and `protected final Run fire(Object eventData)` calling `core.getRunExecutor().runRaw(...)` with `callerId = "trigger:" + id`.
+   - One SQLite table `triggers(id, name, trigger_class, config_json, operation_class, input_json, enabled)` plus `declared_events(name, description)` in `escoria.db`. JSON stays strictly in `CoreEndpoints` and `Database`.
+   - Subclasses own their own lazy shared listeners: `EventTrigger` (named events pushed via `core.emit` / `CoreClient.emit`), `DirectoryTrigger` (shared `WatchService`), `HotkeyTrigger` (shared Win32 FFM `WindowsHotkeys`), `ScheduleTrigger` (shared `ScheduledExecutorService`). `TriggerRegistry` instantiates `Trigger` subclasses dynamically without a hardcoded switch.
    - `CoreEndpoints` / `CoreClient`: `getTriggers`, `saveTrigger`, `setTriggerEnabled`, `deleteTrigger`, `declareEvent`, `getEvents`, `emit`.
-2. **Ongoing-Run termination (`#175`):**
-   - `Run.stop()` interrupts the Run thread; `Core.stop()` closes triggers, closes `OwnerNotifications`, stops `CoreServer`, interrupts unfinished Runs, and waits with a bounded grace period. Expose `stopRun(UUID)`.
-3. **Notification control (`#176`):**
-   - `Core.notifyOwner(String)` returns the `UUID` already generated in `OwnerNotifications.register(...)`. Add `updateNotification(UUID, String)` and `withdrawNotification(UUID)`.
+2. **Ongoing-Run termination (`#175`, merged in #193):**
+   - `Run.stop()` interrupts the Run thread; `Core.stop()` stops frontends, interrupts unfinished Runs, emits `core.shutdown`, closes triggers, and waits with a bounded grace period. Exposed as `stopRun(UUID)`.
+3. **Notification control (`#176`, merged in #193):**
+   - `Core.notifyOwner(String)` returns `UUID`; added `updateNotification(UUID, String)` and `withdrawNotification(UUID)`.
 4. **RoutineSource compound inputs (`#159`):**
    - Optional compound input record support in `RoutineSource` / `RoutineCompiler` if justified by Routine authoring needs.
-5. **Toolkit OS & local model helpers (`escoria.toolkit`, plain Java helpers — not Operations):**
-   - `WindowsAppWindows`: add `GetWindowRect` and `WindowFromPoint` (FFM on existing `user32.dll` lookup).
-   - `DesktopAccess.captureWindow(handle)` + `DesktopInput` (thin `java.awt.Robot` mouse/keyboard helper).
-   - Plain HTTP client helper for local `llama-server` (configured in `escoria.properties`), on the same footing as `OnnxSupport`, Tesseract, and Vosk.
+5. **Toolkit OS helpers (`escoria.toolkit`, merged in #193):**
+   - `DesktopWindows` (`WindowBounds` + `DesktopWindow`, no AWT coupling) backed by Win32 FFM (`GetWindowRect`, `WindowFromPoint`, `GetAncestor`, `IsWindow`).
+   - `DesktopAccess.captureWindow(handle)` + `DesktopInput` (`Robot` mouse/shortcuts + Win32 `SendInput(KEYEVENTF_UNICODE)` via `WindowsKeyboard`).
+   - **Direct `llama.cpp` execution (`stage2-functionality`, `escoria.operations.support.LlamaRuntime`):** direct `ProcessBuilder` invoking owner-configured `llama-completion` / `llama-cli` (`llama.bin`, `llama.model`, `-ngl`, `-c`, `-t`, `--grammar-file`) — **never** an HTTP/JSON `llama-server` wrapper.
 
 ## Domain briefs
 
