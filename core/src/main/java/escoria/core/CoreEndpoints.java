@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import escoria.protocol.DeclaredEvent;
+import escoria.protocol.EventEmission;
 import escoria.protocol.FamilyDTO;
 import escoria.protocol.FieldDTO;
 import escoria.protocol.NotificationResponse;
@@ -21,6 +23,9 @@ import escoria.protocol.RoutineSource;
 import escoria.protocol.RunDTO;
 import escoria.protocol.RunRequest;
 import escoria.protocol.RunSummary;
+import escoria.protocol.TriggerDTO;
+import escoria.protocol.TriggerEnabledUpdate;
+import escoria.protocol.TriggerTypeDTO;
 import escoria.protocol.TypeDTO;
 
 import tools.jackson.databind.JsonNode;
@@ -98,6 +103,47 @@ public class CoreEndpoints {
                 case "stop" -> {
                     // CoreServer initiates shutdown after writing this process identity.
                     yield ProcessHandle.current().pid();
+                }
+
+                case "stopRun" -> core.stopRun(
+                    mapper.treeToValue(request.arguments(), UUID.class)
+                );
+
+                case "getTriggerTypes" -> getTriggerTypes();
+
+                case "getTriggers" -> getTriggers();
+
+                case "saveTrigger" -> saveTrigger(
+                    mapper.treeToValue(request.arguments(), TriggerDTO.class)
+                );
+
+                case "setTriggerEnabled" -> {
+                    var update = mapper.treeToValue(request.arguments(), TriggerEnabledUpdate.class);
+                    core.setTriggerEnabled(update.id(), update.enabled());
+                    yield null;
+                }
+
+                case "deleteTrigger" -> {
+                    core.deleteTrigger(mapper.treeToValue(request.arguments(), UUID.class));
+                    yield null;
+                }
+
+                case "declareEvent" -> {
+                    var declared = mapper.treeToValue(request.arguments(), DeclaredEvent.class);
+                    core.declareEvent(declared.name(), declared.description());
+                    yield null;
+                }
+
+                case "getEvents" -> core.getEvents();
+
+                case "emit" -> {
+                    var emission = mapper.treeToValue(request.arguments(), EventEmission.class);
+                    JsonNode rawPayload = emission.payload();
+                    Object payload = (rawPayload == null || rawPayload.isNull())
+                        ? null
+                        : (EventPayload) targetType -> mapper.treeToValue(rawPayload, targetType);
+                    core.emit(emission.name(), payload);
+                    yield null;
                 }
 
                 default -> throw new IllegalArgumentException(
@@ -298,5 +344,96 @@ public class CoreEndpoints {
             input,
             request.callerId()
         ).getId();
+    }
+
+    private List<TriggerTypeDTO> getTriggerTypes() {
+        return core.getTriggerTypes().values().stream()
+            .map(info -> new TriggerTypeDTO(
+                info.type().getName(),
+                Operation.titleOf(info.type()),
+                Operation.descriptionOf(info.type()),
+                describeType(info.configType(), new HashSet<>())
+            ))
+            .sorted(Comparator.comparing(TriggerTypeDTO::className))
+            .toList();
+    }
+
+    /** Returns live triggers plus any orphaned SQLite trigger rows (disabled) so owners can delete them. */
+    private List<TriggerDTO> getTriggers() {
+        var byId = new LinkedHashMap<UUID, TriggerDTO>();
+        for (var stored : core.getDatabase().getStoredTriggers()) {
+            byId.put(stored.id(), new TriggerDTO(
+                stored.id(),
+                stored.name(),
+                stored.triggerClass(),
+                readTreeOrNull(stored.configJson()),
+                stored.operationClass(),
+                readTreeOrNull(stored.inputJson()),
+                false
+            ));
+        }
+        for (var live : core.getTriggers()) {
+            byId.put(live.getId(), toDTO(live));
+        }
+        return byId.values().stream()
+            .sorted(Comparator.comparing(TriggerDTO::name).thenComparing(TriggerDTO::id))
+            .toList();
+    }
+
+    private JsonNode readTreeOrNull(String json) {
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            return mapper.readTree(json);
+        } catch (RuntimeException malformed) {
+            return null;
+        }
+    }
+
+    private TriggerDTO saveTrigger(TriggerDTO dto) {
+        if (dto == null) {
+            throw new IllegalArgumentException("trigger is required.");
+        }
+        if (dto.name() == null || dto.name().isBlank()) {
+            throw new IllegalArgumentException("Trigger name must not be blank.");
+        }
+        if (dto.triggerClass() == null || dto.triggerClass().isBlank()) {
+            throw new IllegalArgumentException("triggerClass must not be blank.");
+        }
+        if (dto.operationClass() == null || dto.operationClass().isBlank()) {
+            throw new IllegalArgumentException("operationClass must not be blank.");
+        }
+        var triggerInfo = core.getTriggerTypes().get(dto.triggerClass().strip());
+        if (triggerInfo == null) {
+            throw new IllegalArgumentException("Unknown Trigger class: " + dto.triggerClass());
+        }
+        var opInfo = core.getOperations().get(dto.operationClass().strip());
+        if (opInfo == null) {
+            throw new IllegalArgumentException("Unknown Operation: " + dto.operationClass());
+        }
+        Object config = (triggerInfo.configType() == Void.class || dto.config() == null || dto.config().isNull())
+            ? null
+            : mapper.treeToValue(dto.config(), triggerInfo.configType());
+        Object input = (dto.input() == null || dto.input().isNull() || opInfo.inputType() == Void.class)
+            ? null
+            : mapper.treeToValue(dto.input(), opInfo.inputType());
+
+        UUID id = dto.id() == null ? UUID.randomUUID() : dto.id();
+        var binding = new Trigger.Binding(id, dto.name().strip(), opInfo.type(), input, dto.enabled());
+        Trigger<?> constructed = core.getTriggerRegistry().construct(triggerInfo, binding, config);
+        return toDTO(core.saveTrigger(constructed));
+    }
+
+    private TriggerDTO toDTO(Trigger<?> trigger) {
+        return new TriggerDTO(
+            trigger.getId(),
+            trigger.getName(),
+            trigger.getClass().getName(),
+            trigger.getConfig() == null ? null : mapper.valueToTree(trigger.getConfig()),
+            trigger.getOperationClass().getName(),
+            trigger.getInput() == null ? null : mapper.valueToTree(trigger.getInput()),
+            trigger.isEnabled()
+        );
     }
 }

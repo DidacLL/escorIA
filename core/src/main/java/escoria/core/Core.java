@@ -16,13 +16,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.logging.FileHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.logging.SimpleFormatter;
 
 import escoria.protocol.ApplicationPaths;
+import escoria.protocol.DeclaredEvent;
 import escoria.protocol.Notification;
 import escoria.protocol.SystemResources;
 
@@ -57,19 +57,37 @@ public class Core {
         Class<?> outputType
     ) {}
 
-    private Map<String, OperationInfo> operations = Map.of();
-    private Map<String, FamilyInfo> families = Map.of();
+    /** Discovered Trigger subclass and its concrete configuration class (or {@code Void.class}). */
+    public record TriggerInfo(
+        Class<? extends Trigger<?>> type,
+        Class<?> configType
+    ) {}
+
+    private final Path rootDirectory;
+    private volatile Map<String, OperationInfo> operations = Map.of();
+    private volatile Map<String, FamilyInfo> families = Map.of();
+    private volatile Map<String, TriggerInfo> triggerTypes = Map.of();
     private final OwnerNotifications ownerNotifications = new OwnerNotifications();
 
     private URLClassLoader routineClassLoader;
     private FileHandler logHandler;
-    private RunExecutor executor;
+    private volatile RunExecutor executor;
     private RoutineCompiler routineCompiler;
     private RoutineAuthoring routineAuthoring;
-    private Database database;
-    private CoreServer server;
+    private volatile Database database;
+    private volatile CoreServer server;
     private SystemResourceProbe resourceProbe;
-    private AutoCloseable backgroundListener;
+    private volatile TriggerRegistry triggerRegistry;
+    private volatile boolean started;
+
+    public Core() {
+        this(ApplicationPaths.ROOT);
+    }
+
+    /** Package-private constructor for isolated tests using an explicit root directory. */
+    Core(Path rootDirectory) {
+        this.rootDirectory = java.util.Objects.requireNonNull(rootDirectory, "rootDirectory").toAbsolutePath().normalize();
+    }
 
     public static void main(String[] args) throws IOException {
         var core = new Core();
@@ -80,27 +98,19 @@ public class Core {
         );
     }
 
-    /** Initializes storage, logging, discovery, crash recovery and the local TCP server. */
-    public void start() throws IOException {
-        start(core -> null);
-    }
-
-    /**
-     * Starts one optional background listener after Core is ready to run Operations.
-     * The listener is closed before shutdown waits for active Runs.
-     */
-    public synchronized void start(Function<Core, AutoCloseable> startListener) throws IOException {
+    /** Initializes storage, logging, discovery, triggers, crash recovery and the local TCP server. */
+    public synchronized void start() throws IOException {
         try {
             // Bind the loopback port first so a duplicate Core fails before opening SQLite or resuming Runs.
             server = new CoreServer(this);
             server.bind();
 
-            Path directory = ApplicationPaths.ROOT;
-            Path classes = ApplicationPaths.CLASSES;
-            Path logs = ApplicationPaths.LOGS;
+            Path directory = rootDirectory;
+            Path classes = directory.resolve("classes");
+            Path logs = directory.resolve("logs");
 
-            Files.createDirectories(ApplicationPaths.CONFIGURATION);
-            Files.createDirectories(ApplicationPaths.INFORMATION);
+            Files.createDirectories(directory.resolve("configuration"));
+            Files.createDirectories(directory.resolve("information"));
             Files.createDirectories(classes);
             Files.createDirectories(logs);
 
@@ -120,40 +130,71 @@ public class Core {
             routineCompiler = new RoutineCompiler(this, classes);
             routineAuthoring = new RoutineAuthoring(database, routineCompiler);
 
-            discoverOperations();
+            discoverOperations(classes);
 
             ownerNotifications.open();
+
+            triggerRegistry = new TriggerRegistry(this);
+            triggerRegistry.start();
+
             resumeInterruptedRuns();
 
-            backgroundListener = startListener.apply(this);
             server.start();
+            started = true;
+            triggerRegistry.emit(TriggerRegistry.EVENT_CORE_STARTUP, null);
         } catch (IOException | RuntimeException | Error failure) {
             stop();
             throw failure;
         }
     }
 
-    /** Stops frontend requests, awaits active computation and drains pending database writes. */
+    /** Stops frontend requests, interrupts ongoing Runs, emits core.shutdown, awaits exit and drains database writes. */
     public synchronized void stop() {
+        boolean wasStarted = started;
+        started = false;
+
+        // 1. Stop external TCP callers first so no new requests arrive during teardown.
+        CoreServer currentServer = server;
+        server = null;
+        if (currentServer != null) {
+            currentServer.stop();
+        }
+
         ownerNotifications.close();
-        if (backgroundListener != null) {
+
+        // 2. Interrupt already-running non-checkpointed Runs BEFORE emitting core.shutdown so
+        //    shutdown hooks themselves are not interrupted and can still invoke core.run(...).
+        RunExecutor currentExecutor = executor;
+        if (currentExecutor != null) {
+            currentExecutor.interruptActiveRuns();
+        }
+
+        // 3. Emit core.shutdown (if Core actually started) and close all trigger listeners.
+        TriggerRegistry registry = triggerRegistry;
+        triggerRegistry = null;
+        if (registry != null) {
+            if (wasStarted && registry.hasEventListeners(TriggerRegistry.EVENT_CORE_SHUTDOWN)) {
+                registry.emit(TriggerRegistry.EVENT_CORE_SHUTDOWN, null);
+            }
             try {
-                backgroundListener.close();
+                registry.close();
             } catch (Exception failure) {
-                logger.log(Level.WARNING, "Cannot close background listener", failure);
-            } finally {
-                backgroundListener = null;
+                logger.log(Level.WARNING, "Cannot close trigger registry", failure);
             }
         }
-        if (server != null) {
-            server.stop();
+
+        // 4. Keep executor and database non-null until all active + shutdown Runs finish.
+        if (currentExecutor != null) {
+            currentExecutor.awaitCompletion();
+            executor = null;
         }
-        if (executor != null) {
-            executor.awaitCompletion();
+
+        Database currentDatabase = database;
+        database = null;
+        if (currentDatabase != null) {
+            currentDatabase.close();
         }
-        if (database != null) {
-            database.close();
-        }
+
         if (logHandler != null) {
             Logger.getLogger("").removeHandler(logHandler);
             logHandler.close();
@@ -185,23 +226,24 @@ public class Core {
      * at startup, without instantiating Operations. Invalid candidates are logged and skipped so
      * a broken class never blocks Core startup.
      */
-    private void discoverOperations() {
+    private void discoverOperations(Path classesDir) {
         var discoveredOperations = new HashMap<String, OperationInfo>();
         var discoveredFamilies = new HashMap<String, FamilyInfo>();
+        var discoveredTriggers = new HashMap<String, TriggerInfo>();
 
         var graph = new ClassGraph().enableClassInfo();
 
-        // Include ApplicationPaths.CLASSES automatically when not already on java.class.path (e.g. IntelliJ / CLI runs).
-        Path classesDir = ApplicationPaths.CLASSES.toAbsolutePath().normalize();
-        if (Files.isDirectory(classesDir) && !isOnClasspath(classesDir)) {
+        // Include classes/ automatically when not already on java.class.path (e.g. IntelliJ / CLI runs).
+        Path normalizedClasses = classesDir.toAbsolutePath().normalize();
+        if (Files.isDirectory(normalizedClasses) && !isOnClasspath(normalizedClasses)) {
             try {
                 routineClassLoader = new URLClassLoader(
-                    new URL[] { classesDir.toUri().toURL() },
+                    new URL[] { normalizedClasses.toUri().toURL() },
                     Core.class.getClassLoader()
                 );
                 graph.addClassLoader(routineClassLoader);
             } catch (MalformedURLException failure) {
-                logger.log(Level.WARNING, "Cannot load compiled Routines from " + classesDir, failure);
+                logger.log(Level.WARNING, "Cannot load compiled Routines from " + normalizedClasses, failure);
             }
         }
 
@@ -249,10 +291,37 @@ public class Core {
                         "Skipping unloadable or invalid Family: " + candidate.getName(), failure);
                 }
             }
+
+            for (var candidate : scan.getSubclasses(Trigger.class.getName())) {
+                if (candidate.isAbstract()
+                    || !candidate.isPublic()
+                    || candidate.isAnonymousInnerClass()
+                    || (candidate.isInnerClass() && !candidate.isStatic())) {
+                    continue;
+                }
+
+                try {
+                    @SuppressWarnings("unchecked")
+                    var type = (Class<? extends Trigger<?>>) candidate.loadClass();
+                    if (Modifier.isAbstract(type.getModifiers()) || type.isLocalClass()) {
+                        continue;
+                    }
+                    var info = resolveTrigger(type);
+                    type.getConstructor(Core.class, Trigger.Binding.class, info.configType());
+                    discoveredTriggers.put(type.getName(), info);
+                } catch (NoSuchMethodException missing) {
+                    logger.log(Level.WARNING,
+                        "Skipping Trigger without public (Core, Binding, C) constructor: " + candidate.getName());
+                } catch (RuntimeException | LinkageError failure) {
+                    logger.log(Level.WARNING,
+                        "Skipping unloadable or invalid Trigger: " + candidate.getName(), failure);
+                }
+            }
         }
 
         operations = Map.copyOf(discoveredOperations);
         families = Map.copyOf(discoveredFamilies);
+        triggerTypes = Map.copyOf(discoveredTriggers);
     }
 
     private static boolean isOnClasspath(Path directory) {
@@ -307,6 +376,16 @@ public class Core {
         }
         throw new IllegalStateException(
             "Family input and output types must be concrete classes: " + family.getName()
+        );
+    }
+
+    private static TriggerInfo resolveTrigger(Class<? extends Trigger<?>> type) {
+        Type[] args = resolveTypeArguments(type, Trigger.class, Map.of());
+        if (args != null && args[0] instanceof Class<?> configType) {
+            return new TriggerInfo(type, configType);
+        }
+        throw new IllegalStateException(
+            "Trigger config type must be a concrete class: " + type.getName()
         );
     }
 
@@ -371,6 +450,10 @@ public class Core {
         return families;
     }
 
+    public Map<String, TriggerInfo> getTriggerTypes() {
+        return triggerTypes;
+    }
+
     /** Discovered concrete Operation classes keyed by fully qualified name. */
     public Map<String, OperationInfo> getOperations() {
         return operations;
@@ -392,11 +475,91 @@ public class Core {
     }
 
     /**
-     * Queues a one-way notification for any connected UI (Dashboard, Companion) and returns
-     * immediately. Automatically attributes the enclosing Run UUID when called inside a Run.
+     * Queues a one-way notification for any connected UI (Dashboard, Companion) and returns its
+     * generated UUID immediately so the publisher can update or withdraw it later, or {@code null}
+     * if Core is not currently accepting notifications (before startup or during shutdown).
+     * Automatically attributes the enclosing Run UUID when called inside a Run.
      */
-    public void notifyOwner(String message) {
-        ownerNotifications.post(currentRunId(), message);
+    public UUID notifyOwner(String message) {
+        return ownerNotifications.post(currentRunId(), message);
+    }
+
+    /** Updates the text of an existing pending notification; returns {@code true} if still pending. */
+    public boolean updateNotification(UUID id, String message) {
+        return ownerNotifications.update(id, message);
+    }
+
+    /** Withdraws a pending notification or cancels a pending question; returns {@code true} if removed. */
+    public boolean withdrawNotification(UUID id) {
+        return ownerNotifications.withdraw(id);
+    }
+
+    /** Interrupts an active Run by UUID; returns {@code true} if the Run was active. */
+    public boolean stopRun(UUID id) {
+        RunExecutor current = executor;
+        return current != null && current.stop(id);
+    }
+
+    /** Declares a named event so frontends can list it when configuring {@link EventTrigger}s. */
+    public void declareEvent(String name, String description) {
+        getTriggerRegistry().declareEvent(name, description);
+    }
+
+    /** Returns all declared events known to Core. */
+    public List<DeclaredEvent> getEvents() {
+        return getTriggerRegistry().getEvents();
+    }
+
+    /** Emits a named event, firing every enabled {@link EventTrigger} bound to {@code eventName}. */
+    public void emit(String eventName, Object payload) {
+        TriggerRegistry registry = triggerRegistry;
+        if (registry != null) {
+            registry.emit(eventName, payload);
+        }
+    }
+
+    /** Returns all loaded triggers in Core. */
+    public List<Trigger<?>> getTriggers() {
+        return getTriggerRegistry().getTriggers();
+    }
+
+    /** Persists a trigger in Core and updates its live activation immediately. */
+    public Trigger<?> saveTrigger(Trigger<?> trigger) {
+        return getTriggerRegistry().save(trigger);
+    }
+
+    /** Enables or disables a trigger live without restarting Core. */
+    public void setTriggerEnabled(UUID id, boolean enabled) {
+        getTriggerRegistry().setEnabled(id, enabled);
+    }
+
+    /** Deletes a persisted trigger and stops it if active. */
+    public void deleteTrigger(UUID id) {
+        getTriggerRegistry().delete(id);
+    }
+
+    TriggerRegistry getTriggerRegistry() {
+        TriggerRegistry registry = triggerRegistry;
+        if (registry == null) {
+            throw new IllegalStateException("Core is not started.");
+        }
+        return registry;
+    }
+
+    void onRunFinished(Run run) {
+        if (!started) {
+            return;
+        }
+        TriggerRegistry registry = triggerRegistry;
+        if (registry != null && registry.hasEventListeners(TriggerRegistry.EVENT_RUN_FINISHED)) {
+            var event = new RunFinishedEvent(
+                run.getId(),
+                run.getCallerId(),
+                run.getOperation().getClass().getName(),
+                run.getException() != null
+            );
+            registry.emit(TriggerRegistry.EVENT_RUN_FINISHED, event);
+        }
     }
 
     /**
@@ -417,7 +580,8 @@ public class Core {
     }
 
     private UUID currentRunId() {
-        return executor == null ? null : executor.currentRunId();
+        RunExecutor current = executor;
+        return current == null ? null : current.currentRunId();
     }
 
     RunExecutor getRunExecutor() {

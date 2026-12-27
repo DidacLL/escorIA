@@ -86,11 +86,10 @@ that specific model is used. See
 [`OnnxQaExtract`](core/src/main/java/escoria/operations/extraction/OnnxQaExtract.java).
 New Operation instances read the settings when they open their resources.
 
-### Optional document inbox
+### Background triggers
 
-Set `document.inbox.directory` in `configuration/escoria.properties` to an
-existing folder. Relative paths resolve from the escorIA installation root.
-Start or restart the installed Core, then move completed PDF or DOCX files
-into the inbox from another folder on the same drive. Core runs the existing
-Document Text Extract Operation and records the results in Run history.
-Files already in the inbox are left alone.
+Core persists triggers in `escoria.db` (`EventTrigger`, `DirectoryTrigger`,
+`ScheduleTrigger`, and `HotkeyTrigger`) to invoke any Operation or Routine on
+named events, arriving files, intervals, or global shortcuts without restarting
+Core. Directory watching for arriving documents (PDF, DOCX, etc.) is configured
+through a `DirectoryTrigger`.
