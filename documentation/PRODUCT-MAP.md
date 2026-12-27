@@ -34,7 +34,7 @@ Every Run is recorded, including its input, intermediate and final outputs and e
 
 ## Dashboard
 
-The Dashboard gives the owner direct access to escorIA's functionality, configuration, activity and experimentation.
+The Dashboard is the control panel for the owner's assistant: direct access to functionality, configuration, activity and experimentation, including authoring and configuration of the behaviour they will experience through the Companion.
 
 ### Home
 
@@ -49,6 +49,8 @@ Activity is a log console extended with Run information. The owner can observe r
 ### Configuration
 
 The owner can consult and modify application configuration, Operation parameters, defaults, prompts and retained information. Configuration belongs to the functionality that uses it, including implementation preferences where that functionality provides them.
+
+The owner can assign Operations, including Routines, to the available triggers (for example OS events, escorIA startup and Companion interactions), configure their inputs, and activate or deactivate assignments independently of individual Runs. Multiple assignments can invoke the same functionality. MCP can offer alternative access to configuration; a CLI is a possible future access method, not a new requirement.
 
 The owner can create, open, modify and save Routine code. A simple form supplies the class information and a text editor accepts the raw Java body of `execute`, without restrictions on the code. The editor provides access to available Operations, family contracts and Developer Toolkit documentation.
 
@@ -70,15 +72,35 @@ The Dashboard communicates with the Core to execute Operations, access applicati
 
 ## Companion
 
-The Companion is the everyday interface of escorIA.
+The Companion is the owner's visible escorIA: a small geometric desktop creature, not an interface containing a miniature Dashboard. Its functionality exploits escorIA's computations, retained information and ordinary computer facilities. It has its own behaviour, can initiate activities, and interacts while the owner works elsewhere.
 
-It provides a desktop window with configurable transparency and always-on-top behaviour.
+### Interactions and activation
 
-The owner can access selected functionality without needing to understand its implementation.
+The owner can configure Operations (including Routines) against the Companion's available events, just like triggers from other sources. The agreed interaction direction is:
 
-The Companion can supply available context and owner input to Operations, present their results, offer choices and controls, deliver notifications and receive answers.
+| Interaction | Behaviour |
+|---|---|
+| Companion startup / stop | Events for assigned functionality, distinct from Core lifecycle. |
+| Click / double-click | Independently assignable interactions. Modified clicks (Ctrl, Alt, etc.) are possible extensions, not required now. |
+| Right-click | Compact interaction menu: open Dashboard for configuration, open search/prompt box and offer context-related actions. |
+| Drag onto a window | Establish or change the window association used by relevant functionality; the change can also emit an event. |
+| Press and hold | Assignable interaction, e.g. for a push-to-talk Routine. The speech technique is not prescribed. |
 
-The Companion and Dashboard are independent interfaces to the same application. Neither depends on the other.
+The window association is a contextual reference available to functionality using it, not a universal input every Operation must receive. Dragging for ordinary positioning and window association should coexist. Context-related actions in the menu can exploit relevant computations rather than being a static Operation catalogue.
+
+### Search/prompt box
+
+Open a small free-text box from the contextual menu and/or a hotkey. It serves both as a searcher and as an open-ended prompt. An owner can associate useful Routines with it; e.g. typing `anon...` should suggest an assigned anonymization Routine. First seek matching assigned functionality and menu options. When no suitable match is found, broaden the search to other available options, using suitable computational techniques. If the input remains unresolved, it may be an emotional interaction, a question or another unknown option: an appropriate emotional-reaction Operation can be used, or local LLM inference when useful and available. Other useful computational responses are not excluded.
+
+This is progressive search and interpretation, not a compulsory LLM call or a chat panel. The techniques, matching criteria, precise interactions and fallback behaviour remain design/experimental questions.
+
+### Expression and ongoing behaviour
+
+The geometric single-eyed creature is parameterized so morphology can be customized independently of temporary expressions. Its movement and animation are part of its behaviour, including the neutral/resting, attentive, sceptical, activity and presentation states explored in the HTML studies. It opens its own geometry to form brief information or readable text surfaces, including unobtrusive framing, then retracts. Configurable transparency, position and always-on-top behaviour coexist with legible information.
+
+The Companion can react deterministically, react to relevant observable OS/computer circumstances, or exploit its own known Routines, including ongoing computational activities. An emotional enum returned by a computation can be expressed as an emoji, a geometric expression or an animation; the rendering need not define the computational meaning. Notifications and questions remain useful, but are not the creature's definition. Not every movement or ordinary interaction requires an Operation, and not every computational interaction requires language generation.
+
+The Companion and Dashboard are independent applications. Core does not understand Companion-specific meanings; closing the Companion leaves unrelated Runs and Core itself running. The agreed interaction direction does not prescribe a new protocol, universal expression vocabulary, fixed set of Routines or release checklist.
 
 ## Developer Toolkit
 
@@ -92,6 +114,6 @@ The Routine editor provides access to its documentation.
 
 Developers can add Operations, families and implementations through ordinary Java development without modifying unrelated application components.
 
-The owner can also develop Routines through the Dashboard.
+The owner can also develop Routines through the Dashboard, with external AI assistance for writing, inspecting and refining them if desired. Shipped Operations do not integrate third-party AI services. The author's choice of assistance does not introduce a runtime dependency. A modified application with newly implemented Operations is a separate owner development activity.
 
 The particular functionality available in an installation depends on its Operations, Routines and computational resources. None determines the architecture of escorIA.

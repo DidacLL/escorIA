@@ -612,7 +612,9 @@ The existing facilities are useful foundations, but should not be mistaken for t
 
 ## 12. Companion functionality
 
-The Companion provides the minimally invasive everyday interaction experience.
+**27 December clarification:** The Companion is escorIA's visible embodiment from the owner's perspective; Dashboard is its control panel and Core its engine. The subsequently agreed [Companion interaction and behaviour direction](PRODUCT-MAP.md#companion) supersedes the earlier open discussion where it establishes concrete interactions (lifecycle and mouse events, window association, contextual menu, search/prompt box and animated expression). Owner configuration and AI-assisted Routine development shape each installation's experience; shipped Operations do not integrate third-party AI services. The earlier interview below remains the basis for computational composition and for the possibilities that are still exploratory, such as a particular listening or inference technique.
+
+The original discussion identified the Companion as providing minimally invasive everyday interaction.
 
 Its responsibilities are not restricted to launching Routines and displaying notifications.
 
@@ -657,7 +659,7 @@ The discussion identifies the following contributions to Stage 2.
 | Developer Toolkit | Make information acquisition, retention, modification and owner interaction convenient for functionality authors. |
 | Core | Resolve genuine shared execution, infrastructure, persistence and communication deficiencies revealed by development. |
 | Dashboard | Provide configuration and understanding of established assistance while preserving advanced functionality. |
-| Companion | Provide minimally invasive everyday interaction and explore functionality enabled by assigned Routines. |
+| Companion | Develop the computational creature's configurable interactions, contextual and ongoing behaviour, and expressive geometry using existing functionality. See the [27 December interaction direction](PRODUCT-MAP.md#companion). |
 
 These responsibilities complement one another. They do not establish additional mandatory architectural layers or development branches.
 
@@ -675,7 +677,7 @@ These responsibilities complement one another. They do not establish additional 
 | Forms | Convenient construction and use from Routines and Operations. |
 | Notifications | Exact control required by publishing functionality. |
 | Dashboard | Organization and presentation of active assignments and available Routines. |
-| Companion | Actual interactions, contextual capabilities and initial functional repertoire. |
+| Companion | Concrete realization of the [agreed interaction direction](PRODUCT-MAP.md#companion), expression vocabulary and initial functional repertoire. |
 
 ## 15. Conclusions against architectural drift
 
