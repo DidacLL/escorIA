@@ -13,6 +13,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.Locale;
@@ -40,7 +41,37 @@ public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEval
     }
 
     public static boolean isConfigured() {
-        return ModelConfig.load().hasFiles(SETTINGS + ".model", SETTINGS + ".tokenizer");
+        try {
+            return isConfigured(ModelConfig.load());
+        } catch (UncheckedIOException unreadable) {
+            return false;
+        }
+    }
+
+    static boolean isConfigured(ModelConfig config) {
+        if (!config.hasFiles(SETTINGS + ".model", SETTINGS + ".tokenizer")) {
+            return false;
+        }
+        if (config.get(SETTINGS + ".labels").isPresent()) {
+            return true;
+        }
+        try {
+            return config.getPath(SETTINGS + ".model")
+                .map(modelPath -> Files.isRegularFile(modelPath.resolveSibling("config.json")))
+                .orElse(false);
+        } catch (InvalidPathException invalid) {
+            return false;
+        }
+    }
+
+    public static boolean isAdaptiveCandidate(Core core) {
+        Objects.requireNonNull(core, "core");
+        try {
+            ModelConfig config = ModelConfig.load();
+            return isConfigured(config) && OnnxSupport.isAdaptiveCandidate(core, config, SETTINGS, 1);
+        } catch (UncheckedIOException | InvalidPathException unavailable) {
+            return false;
+        }
     }
 
     private void openModel() throws IOException, OrtException {

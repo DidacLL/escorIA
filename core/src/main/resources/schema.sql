@@ -36,3 +36,20 @@ CREATE TABLE IF NOT EXISTS routines (
     shared_operations TEXT NOT NULL DEFAULT '[]',
     body TEXT NOT NULL
 );
+
+-- Persisted configurable Triggers bound to Operations.
+CREATE TABLE IF NOT EXISTS triggers (
+    id TEXT PRIMARY KEY,
+    trigger_class TEXT NOT NULL,
+    name TEXT NOT NULL,
+    operation_class TEXT NOT NULL,
+    input TEXT,
+    config TEXT,
+    enabled INTEGER NOT NULL
+);
+
+-- Named events declared for discovery and Trigger binding.
+CREATE TABLE IF NOT EXISTS declared_events (
+    name TEXT PRIMARY KEY,
+    description TEXT NOT NULL DEFAULT ''
+);

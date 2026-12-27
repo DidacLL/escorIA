@@ -41,7 +41,15 @@ public class OnnxQaExtract extends Operation<Extract.Input, Extract.Result>
     }
 
     public static boolean isConfigured() {
-        return ModelConfig.load().hasFiles(SETTINGS + ".model", SETTINGS + ".tokenizer");
+        try {
+            return ModelConfig.load().hasFiles(SETTINGS + ".model", SETTINGS + ".tokenizer");
+        } catch (UncheckedIOException unreadable) {
+            return false;
+        }
+    }
+
+    public static boolean isAdaptiveCandidate(Core core) {
+        return OnnxSupport.isAdaptiveCandidate(core, SETTINGS, 1);
     }
 
     private void openModel() throws IOException, OrtException {

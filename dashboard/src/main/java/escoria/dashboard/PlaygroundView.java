@@ -1,12 +1,16 @@
 package escoria.dashboard;
 
 import escoria.protocol.CoreClient;
+import escoria.protocol.FieldDTO;
 import escoria.protocol.OperationDTO;
 import escoria.protocol.RunDTO;
 import escoria.protocol.TypeDTO;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -18,6 +22,7 @@ import javafx.collections.transformation.FilteredList;
 import javafx.util.Duration;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
+import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -28,10 +33,13 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.Clipboard;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -46,6 +54,21 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public class PlaygroundView extends BorderPane {
 
+    private record ReuseTarget(FieldDTO field, boolean appendElement, Object draftValue) {
+        String label() {
+            String typeLabel = ClassNames.display(field.type().name());
+            return appendElement
+                ? field.name() + " — append item ("
+                    + ClassNames.display(field.type().elementType().name()) + " → " + typeLabel + ")"
+                : field.name() + " — set (" + typeLabel + ")";
+        }
+
+        @Override
+        public String toString() {
+            return label();
+        }
+    }
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private final ListView<OperationDTO> operations =
         new ListView<>();
@@ -56,12 +79,14 @@ public class PlaygroundView extends BorderPane {
     private final ComboBox<String> familyFilter = new ComboBox<>();
     private final TextField search = new TextField();
 
-    private final Label title = new Label();
+    private final Label title = new Label("Select an Operation");
     private final Label description = new Label();
     private final Label className = new Label();
     private final Label inputType = new Label();
     private final Label outputType = new Label();
     private final Label families = new Label();
+    private final TitledPane contractDetails;
+    private final Label inputHeader = new Label("Input");
     private final Label status = new Label();
     private final OperationInput input = new OperationInput();
     private final Button run = new Button("Run");
@@ -71,6 +96,12 @@ public class PlaygroundView extends BorderPane {
     private final RunDetails result = new RunDetails(labels);
     private final Button refreshResult = new Button("Refresh result");
     private final Button compareResult = new Button("Compare");
+
+    private final VBox reuseBar = new VBox(6);
+    private final Label reuseMessage = new Label();
+    private final ComboBox<ReuseTarget> reuseTargetBox = new ComboBox<>();
+    private final Button applyReuse = new Button("Apply");
+    private final Button dismissReuse = new Button("Dismiss");
 
     private final Button operationDocumentation =
         new Button("Operation documentation");
@@ -86,6 +117,8 @@ public class PlaygroundView extends BorderPane {
     private boolean loaded;
     private boolean loadingOperations;
     private RunDTO pendingInput;
+    private JsonNode pendingReuseValue;
+    private JsonNode choosingValue;
     private boolean observing;
     private boolean loadingResult;
     private boolean finished;
@@ -99,6 +132,10 @@ public class PlaygroundView extends BorderPane {
     );
 
     public PlaygroundView() {
+        var css = PlaygroundView.class.getResource("direct-use.css");
+        if (css != null) {
+            getStylesheets().add(css.toExternalForm());
+        }
 
         operations.setItems(available);
 
@@ -186,7 +223,7 @@ public class PlaygroundView extends BorderPane {
         clearInput.setOnAction(event -> {
             if (activeOperation != null) {
                 savedInputs.remove(activeOperation.inputType());
-                input.show(activeOperation.inputType());
+                input.clear();
             }
         });
         pasteInput.setMinWidth(Region.USE_PREF_SIZE);
@@ -194,6 +231,8 @@ public class PlaygroundView extends BorderPane {
         pasteInput.setDisable(true);
         pasteInput.setOnAction(event -> pasteInput());
         result.setOnReuseInput(this::reuseInput);
+        result.setOnReuseValue(this::reuseValue);
+        comparison.setOnReuseValue(this::reuseValue);
 
         result.setMinHeight(0);
 
@@ -210,34 +249,86 @@ public class PlaygroundView extends BorderPane {
         });
 
         title.setWrapText(true);
-        title.setStyle("-fx-font-weight: bold;");
+        title.setMinWidth(0);
+        title.setStyle("-fx-font-weight: bold; -fx-font-size: 13.5px;");
+        HBox.setHgrow(title, Priority.ALWAYS);
+
         description.setWrapText(true);
+        description.setStyle("-fx-opacity: 0.85;");
+        description.managedProperty().bind(description.visibleProperty());
+        description.setVisible(false);
+
         className.setWrapText(true);
         inputType.setWrapText(true);
         outputType.setWrapText(true);
         families.setWrapText(true);
 
-        var details = new VBox(8,
-            new Label("Operation"), title, description, className,
-            new Label("Input type"), inputType,
-            new Label("Output type"), outputType,
-            new Label("Families"), families,
-            operationDocumentation,
-            new Label("Input"), input
-        );
+        var labelCol = new ColumnConstraints();
+        labelCol.setMinWidth(Region.USE_PREF_SIZE);
+        var valueCol = new ColumnConstraints();
+        valueCol.setHgrow(Priority.ALWAYS);
+        valueCol.setMinWidth(0);
 
-        details.setPadding(new Insets(8));
+        var contractGrid = new GridPane();
+        contractGrid.getColumnConstraints().addAll(labelCol, valueCol);
+        contractGrid.setHgap(12);
+        contractGrid.setVgap(6);
+        contractGrid.addRow(0, new Label("Class"), className);
+        contractGrid.addRow(1, new Label("Input type"), inputType);
+        contractGrid.addRow(2, new Label("Output type"), outputType);
+        contractGrid.addRow(3, new Label("Families"), families);
+
+        var contractBox = new VBox(8, contractGrid, operationDocumentation);
+        contractDetails = new TitledPane("Contract details", contractBox);
+        contractDetails.getStyleClass().add("direct-use-section");
+        contractDetails.setExpanded(false);
+        contractDetails.managedProperty().bind(contractDetails.visibleProperty());
+        contractDetails.setVisible(false);
+
+        reuseMessage.setWrapText(true);
+        reuseTargetBox.setMaxWidth(Double.MAX_VALUE);
+        reuseTargetBox.managedProperty().bind(reuseTargetBox.visibleProperty());
+        reuseTargetBox.setVisible(false);
+        applyReuse.setMinWidth(Region.USE_PREF_SIZE);
+        applyReuse.setOnAction(event -> applyReuseAction());
+        dismissReuse.setMinWidth(Region.USE_PREF_SIZE);
+        dismissReuse.setOnAction(event -> {
+            clearReuseBanner();
+            status.setText("Reused value dismissed.");
+        });
+        var reuseActions = new HBox(6, reuseTargetBox, applyReuse, dismissReuse);
+        reuseActions.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(reuseTargetBox, Priority.ALWAYS);
+        reuseBar.getStyleClass().add("result-summary-card");
+        reuseBar.getChildren().addAll(reuseMessage, reuseActions);
+        reuseBar.managedProperty().bind(reuseBar.visibleProperty());
+        reuseBar.setVisible(false);
+
+        var inputActions = new HBox(6, run, pasteInput, clearInput);
+        inputActions.setAlignment(Pos.CENTER_RIGHT);
+        inputActions.setMinWidth(Region.USE_PREF_SIZE);
+
+        var titleBar = new HBox(8, title, inputActions);
+        titleBar.setAlignment(Pos.CENTER_LEFT);
+
+        var headerBox = new VBox(6, titleBar, description, reuseBar);
+        headerBox.setPadding(new Insets(8, 8, 6, 8));
+
+        inputHeader.setStyle("-fx-font-weight: bold;");
+        inputHeader.managedProperty().bind(inputHeader.visibleProperty());
+        inputHeader.setVisible(false);
+
+        var details = new VBox(8, contractDetails, inputHeader, input);
+        details.setPadding(new Insets(4, 8, 8, 8));
 
         var scroll = new ScrollPane(details);
         scroll.setFitToWidth(true);
         scroll.setMinWidth(0);
         scroll.setMinHeight(0);
 
-        var inputActions = new FlowPane(8, 6, run, pasteInput, clearInput);
-        inputActions.setPadding(new Insets(6, 8, 6, 8));
         var form = new BorderPane(scroll);
         form.setMinHeight(0);
-        form.setBottom(inputActions);
+        form.setTop(headerBox);
 
         var resultActions = new FlowPane(8, 6, refreshResult, compareResult);
         resultActions.setPadding(new Insets(6, 8, 6, 8));
@@ -247,7 +338,7 @@ public class PlaygroundView extends BorderPane {
 
         var execution = new SplitPane(form, results);
         execution.setOrientation(Orientation.VERTICAL);
-        execution.setDividerPositions(0.52);
+        execution.setDividerPositions(0.46);
         execution.setMinWidth(0);
         var split = new SplitPane(discovery, execution);
         split.setDividerPositions(0.35);
@@ -315,13 +406,13 @@ public class PlaygroundView extends BorderPane {
             savedInputs.put(activeOperation.inputType(), input.captureDraft());
         }
         activeOperation = operation;
+        choosingValue = null;
+        reuseTargetBox.getItems().clear();
 
-        title.setText(operation == null ? ""
-            : (operation.title() != null && !operation.title().isBlank()
-                ? operation.title()
-                : ClassNames.display(operation.className())));
-        description.setText(operation == null || operation.description() == null
-            ? "" : operation.description());
+        title.setText(operation == null ? "Select an Operation" : displayTitle(operation));
+        String desc = operation == null || operation.description() == null ? "" : operation.description();
+        description.setText(desc);
+        description.setVisible(!desc.isBlank());
 
         className.setText(operation == null
             ? "" : ClassNames.display(operation.className()));
@@ -342,8 +433,13 @@ public class PlaygroundView extends BorderPane {
         families.setTooltip(operation == null ? null
             : new Tooltip(String.join(", ", operation.families())));
 
-        input.show(operation == null
-            ? null : operation.inputType());
+        contractDetails.setVisible(operation != null);
+        if (operation == null) {
+            contractDetails.setExpanded(false);
+        }
+        inputHeader.setVisible(operation != null);
+
+        input.show(operation == null ? null : operation.inputType());
         if (operation != null && savedInputs.containsKey(operation.inputType())) {
             input.restoreDraft(savedInputs.get(operation.inputType()));
         }
@@ -351,13 +447,24 @@ public class PlaygroundView extends BorderPane {
         operationDocumentation.setDisable(operation == null);
         run.setDisable(!input.isSupported());
         clearInput.setDisable(operation == null || !input.isSupported());
-        pasteInput.setDisable(!input.isSupported() || "void".equals(operation.inputType().name())
-            || "java.lang.Void".equals(operation.inputType().name()));
+        pasteInput.setDisable(!input.isSupported() || operation == null || isVoidType(operation.inputType()));
         runId = null;
         finished = false;
         refreshResult.setDisable(true);
         compareResult.setDisable(true);
         result.clear();
+
+        if (pendingReuseValue != null) {
+            if (operation != null) {
+                JsonNode queued = pendingReuseValue;
+                pendingReuseValue = null;
+                applyReusedValue(queued);
+            } else {
+                showPendingReuseBanner();
+            }
+        } else {
+            reuseBar.setVisible(false);
+        }
     }
 
     private void openDocumentation(String className) {
@@ -426,6 +533,16 @@ public class PlaygroundView extends BorderPane {
             setDisable(false);
             status.setText("");
             applyRecordedInput();
+            if (pendingReuseValue != null) {
+                if (activeOperation != null) {
+                    JsonNode queued = pendingReuseValue;
+                    pendingReuseValue = null;
+                    applyReusedValue(queued);
+                } else {
+                    showPendingReuseBanner();
+                    status.setText("Operations loaded. Select an Operation to apply the reused value.");
+                }
+            }
         });
 
         task.setOnFailed(event -> {
@@ -448,6 +565,32 @@ public class PlaygroundView extends BorderPane {
         }
     }
 
+    /**
+     * Reuses an output or sub-value in the Playground, queuing across cold-start discovery
+     * or matching against the active Operation's input type or compatible fields.
+     */
+    public void reuseValue(JsonNode value) {
+        workspace.getSelectionModel().selectFirst();
+        if (value == null) {
+            status.setText("No value selected to reuse.");
+            return;
+        }
+        if (activeOperation == null) {
+            choosingValue = null;
+            pendingReuseValue = value;
+            showPendingReuseBanner();
+            status.setText(loaded
+                ? "Select an Operation to apply the reused value."
+                : "Loading Operations — select an Operation to apply the reused value.");
+            if (!loadingOperations && !loaded) {
+                refresh();
+            }
+            return;
+        }
+        clearReuseBanner();
+        applyReusedValue(value);
+    }
+
     private void applyRecordedInput() {
         var recorded = pendingInput;
         pendingInput = null;
@@ -461,17 +604,245 @@ public class PlaygroundView extends BorderPane {
             return;
         }
 
+        clearReuseBanner();
+        if ((recorded.input() == null || recorded.input().isNull()) && !isVoidType(operation.inputType())) {
+            selectOperationInList(operation);
+            savedInputs.remove(operation.inputType());
+            input.show(operation.inputType());
+            status.setText("This Run recorded no input (null) for " + displayTitle(operation)
+                + ". Enter input values before running.");
+            return;
+        }
+
         try {
             var draft = OperationInput.recordedDraft(operation.inputType(), recorded.input());
-            search.clear();
-            familyFilter.setValue(null);
-            operations.getSelectionModel().select(operation);
-            operations.scrollTo(operation);
-            applyDraft(operation.inputType(), draft);
+            selectOperationInList(operation);
+            applyDraft(operation, draft);
             status.setText("Recorded input loaded. Edit it or run the Operation.");
         } catch (IllegalArgumentException failure) {
             status.setText("Could not reuse this input: " + failure.getMessage());
         }
+    }
+
+    private void selectOperationInList(OperationDTO operation) {
+        search.clear();
+        familyFilter.setValue(null);
+        operations.getSelectionModel().select(operation);
+        operations.scrollTo(operation);
+    }
+
+    private void applyReusedValue(JsonNode value) {
+        if (activeOperation == null || value == null) {
+            return;
+        }
+        TypeDTO targetType = activeOperation.inputType();
+        if (isVoidType(targetType)) {
+            keepPending(value);
+            status.setText(displayTitle(activeOperation) + " takes no input (Void). Select another Operation to reuse this value.");
+            return;
+        }
+        if (!input.isSupported()) {
+            keepPending(value);
+            status.setText(displayTitle(activeOperation) + " input cannot be edited in Playground.");
+            return;
+        }
+
+        if (!value.isNull()) {
+            try {
+                Object wholeDraft = OperationInput.recordedDraft(targetType, value);
+                applyDraft(activeOperation, wholeDraft);
+                clearReuseBanner();
+                status.setText("Reused value applied to " + displayTitle(activeOperation) + ".");
+                return;
+            } catch (IllegalArgumentException ignored) {
+                // Fall through to check element append (for top-level lists) or compatible fields.
+            }
+
+            if (targetType.elementType() != null) {
+                try {
+                    Object elementDraft = OperationInput.recordedDraft(targetType.elementType(), value);
+                    Object current = input.captureDraft();
+                    var list = current instanceof List<?> existing
+                        ? new ArrayList<Object>(existing)
+                        : new ArrayList<Object>();
+                    list.add(elementDraft);
+                    input.restoreDraft(list);
+                    savedInputs.put(targetType, input.captureDraft());
+                    clearReuseBanner();
+                    status.setText("Appended reused value to " + displayTitle(activeOperation) + " list.");
+                    return;
+                } catch (IllegalArgumentException ignored) {
+                    // Incompatible element type.
+                }
+            }
+        }
+
+        List<ReuseTarget> matches = findCompatibleFields(targetType, value);
+        if (matches.isEmpty()) {
+            keepPending(value);
+            status.setText("Cannot reuse " + describeJsonKind(value) + " into "
+                + displayTitle(activeOperation) + " (" + ClassNames.display(targetType.name())
+                + "): no compatible input or field.");
+            return;
+        }
+
+        if (matches.size() == 1) {
+            applyFieldTarget(matches.getFirst());
+            clearReuseBanner();
+            return;
+        }
+
+        choosingValue = value;
+        pendingReuseValue = null;
+        reuseTargetBox.getItems().setAll(matches);
+        reuseTargetBox.getSelectionModel().selectFirst();
+        reuseTargetBox.setVisible(true);
+        reuseMessage.setText("Multiple fields in " + displayTitle(activeOperation)
+            + " accept this " + describeJsonKind(value) + ". Choose where to apply it:");
+        applyReuse.setText("Apply");
+        applyReuse.setDisable(false);
+        reuseBar.setVisible(true);
+        status.setText("Choose a target field for the reused value.");
+    }
+
+    private List<ReuseTarget> findCompatibleFields(TypeDTO recordType, JsonNode value) {
+        if (recordType == null || recordType.fields() == null) {
+            return List.of();
+        }
+        var matches = new ArrayList<ReuseTarget>();
+        for (var field : recordType.fields()) {
+            TypeDTO fieldType = field.type();
+            if (isVoidType(fieldType)) {
+                continue;
+            }
+            try {
+                Object fieldDraft = OperationInput.recordedDraft(fieldType, value);
+                matches.add(new ReuseTarget(field, false, fieldDraft));
+            } catch (IllegalArgumentException ignored) {
+                // Direct assignment not compatible; check element append if collection.
+            }
+            if (fieldType.elementType() != null && !value.isNull()) {
+                try {
+                    Object elementDraft = OperationInput.recordedDraft(fieldType.elementType(), value);
+                    matches.add(new ReuseTarget(field, true, elementDraft));
+                } catch (IllegalArgumentException ignored) {
+                    // Element append not compatible.
+                }
+            }
+        }
+        return matches;
+    }
+
+    private void applyFieldTarget(ReuseTarget target) {
+        if (activeOperation == null || target == null) {
+            return;
+        }
+        Object current = input.captureDraft();
+        var updated = new LinkedHashMap<String, Object>();
+        if (current instanceof Map<?, ?> currentMap) {
+            for (var entry : currentMap.entrySet()) {
+                if (entry.getKey() instanceof String key) {
+                    updated.put(key, entry.getValue());
+                }
+            }
+        }
+        String fieldName = target.field().name();
+        if (target.appendElement()) {
+            Object existing = updated.get(fieldName);
+            var list = existing instanceof List<?> existingList
+                ? new ArrayList<Object>(existingList)
+                : new ArrayList<Object>();
+            list.add(target.draftValue());
+            updated.put(fieldName, list);
+        } else {
+            updated.put(fieldName, target.draftValue());
+        }
+        input.restoreDraft(updated);
+        savedInputs.put(activeOperation.inputType(), input.captureDraft());
+        status.setText((target.appendElement() ? "Appended reused value to '" : "Applied reused value to '")
+            + fieldName + "'.");
+    }
+
+    private void applyReuseAction() {
+        if (choosingValue != null) {
+            var target = reuseTargetBox.getValue();
+            if (target == null) {
+                return;
+            }
+            applyFieldTarget(target);
+            clearReuseBanner();
+        } else if (pendingReuseValue != null && activeOperation != null) {
+            JsonNode queued = pendingReuseValue;
+            pendingReuseValue = null;
+            applyReusedValue(queued);
+        }
+    }
+
+    private void keepPending(JsonNode value) {
+        choosingValue = null;
+        reuseTargetBox.getItems().clear();
+        reuseTargetBox.setVisible(false);
+        pendingReuseValue = value;
+        showPendingReuseBanner();
+    }
+
+    private void showPendingReuseBanner() {
+        if (pendingReuseValue == null) {
+            reuseBar.setVisible(false);
+            return;
+        }
+        reuseTargetBox.setVisible(false);
+        if (activeOperation == null) {
+            reuseMessage.setText("Reused value ready (" + describeJsonKind(pendingReuseValue)
+                + ") — select an Operation to apply it.");
+        } else {
+            reuseMessage.setText("Reused value (" + describeJsonKind(pendingReuseValue)
+                + ") is not compatible with " + displayTitle(activeOperation)
+                + ". Select another Operation or Dismiss.");
+        }
+        applyReuse.setText("Apply reused value");
+        applyReuse.setDisable(activeOperation == null);
+        reuseBar.setVisible(true);
+    }
+
+    private void clearReuseBanner() {
+        pendingReuseValue = null;
+        choosingValue = null;
+        reuseTargetBox.getItems().clear();
+        reuseTargetBox.setVisible(false);
+        reuseBar.setVisible(false);
+    }
+
+    private static String displayTitle(OperationDTO operation) {
+        return operation.title() != null && !operation.title().isBlank()
+            ? operation.title()
+            : ClassNames.display(operation.className());
+    }
+
+    private static boolean isVoidType(TypeDTO type) {
+        return type != null && ("void".equals(type.name()) || "java.lang.Void".equals(type.name()));
+    }
+
+    private static String describeJsonKind(JsonNode value) {
+        if (value == null || value.isNull()) {
+            return "null";
+        }
+        if (value.isString()) {
+            return "text";
+        }
+        if (value.isNumber()) {
+            return "number";
+        }
+        if (value.isBoolean()) {
+            return "boolean";
+        }
+        if (value.isArray()) {
+            return "list (" + value.size() + " item" + (value.size() == 1 ? "" : "s") + ")";
+        }
+        if (value.isObject()) {
+            return "object (" + value.size() + " field" + (value.size() == 1 ? "" : "s") + ")";
+        }
+        return "value";
     }
 
     private void pasteInput() {
@@ -491,17 +862,17 @@ public class PlaygroundView extends BorderPane {
             JsonNode value = plainText ? JSON.valueToTree(contents)
                 : JSON.readTree(contents);
             var draft = OperationInput.recordedDraft(type, value);
-            applyDraft(type, draft);
+            applyDraft(activeOperation, draft);
             status.setText("Input pasted.");
         } catch (IllegalArgumentException | JacksonException failure) {
             status.setText("Could not paste this input: " + failure.getMessage());
         }
     }
 
-    private void applyDraft(TypeDTO type, Object draft) {
-        input.show(type);
+    private void applyDraft(OperationDTO operation, Object draft) {
+        input.show(operation.inputType());
         input.restoreDraft(draft);
-        savedInputs.put(type, input.captureDraft());
+        savedInputs.put(operation.inputType(), input.captureDraft());
     }
 
     private void execute() {

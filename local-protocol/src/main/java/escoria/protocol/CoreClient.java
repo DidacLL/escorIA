@@ -27,9 +27,14 @@ public class CoreClient {
 
     /** Opens a loopback TCP connection to the resident Core on {@link LocalProtocol#PORT}. */
     public void connect() throws IOException {
+        connect(LocalProtocol.PORT);
+    }
+
+    /** Opens a loopback TCP connection to the resident Core on the given loopback port. */
+    public void connect(int port) throws IOException {
         var next = new Socket();
         next.connect(
-            new InetSocketAddress(InetAddress.getLoopbackAddress(), LocalProtocol.PORT),
+            new InetSocketAddress(InetAddress.getLoopbackAddress(), port),
             CONNECT_TIMEOUT_MS
         );
         socket = next;
@@ -162,6 +167,94 @@ public class CoreClient {
             "respondNotification",
             mapper.valueToTree(new NotificationResponse(id, answer))
         ));
+    }
+
+    /** Returns all Trigger types discovered by the Core at startup. */
+    public List<TriggerTypeDTO> getTriggerTypes() throws IOException {
+        var response = request(new Request("getTriggerTypes", null));
+        return List.of(mapper.treeToValue(response.result(), TriggerTypeDTO[].class));
+    }
+
+    /** Returns all configured Triggers persisted in the Core. */
+    public List<TriggerDTO> getTriggers() throws IOException {
+        var response = request(new Request("getTriggers", null));
+        return List.of(mapper.treeToValue(response.result(), TriggerDTO[].class));
+    }
+
+    /** Creates and persists a new Trigger bound to an Operation, optionally enabling it immediately. */
+    public TriggerDTO createTrigger(
+        String triggerClass,
+        String name,
+        String operationClass,
+        Object input,
+        Object config,
+        boolean enabled
+    ) throws IOException {
+        var arguments = new CreateTriggerRequest(
+            triggerClass,
+            name,
+            operationClass,
+            input == null ? null : mapper.valueToTree(input),
+            config == null ? null : mapper.valueToTree(config),
+            enabled
+        );
+        var response = request(new Request("createTrigger", mapper.valueToTree(arguments)));
+        return mapper.treeToValue(response.result(), TriggerDTO.class);
+    }
+
+    /** Updates an existing Trigger's name, bound Operation, input, configuration and enabled state. */
+    public TriggerDTO updateTrigger(
+        UUID id,
+        String name,
+        String operationClass,
+        Object input,
+        Object config,
+        boolean enabled
+    ) throws IOException {
+        var arguments = new UpdateTriggerRequest(
+            id,
+            name,
+            operationClass,
+            input == null ? null : mapper.valueToTree(input),
+            config == null ? null : mapper.valueToTree(config),
+            enabled
+        );
+        var response = request(new Request("updateTrigger", mapper.valueToTree(arguments)));
+        return mapper.treeToValue(response.result(), TriggerDTO.class);
+    }
+
+    /** Enables or disables a persisted Trigger live without restarting Core. */
+    public TriggerDTO setTriggerEnabled(UUID id, boolean enabled) throws IOException {
+        var arguments = new TriggerEnableRequest(id, enabled);
+        var response = request(new Request("setTriggerEnabled", mapper.valueToTree(arguments)));
+        return mapper.treeToValue(response.result(), TriggerDTO.class);
+    }
+
+    /** Deletes a Trigger from Core and SQLite, stopping any active listener for it. */
+    public void deleteTrigger(UUID id) throws IOException {
+        request(new Request("deleteTrigger", mapper.valueToTree(id)));
+    }
+
+    /** Declares or updates a named event for discovery and {@code EventTrigger} binding. */
+    public void declareEvent(String name, String description) throws IOException {
+        var arguments = new DeclaredEventDTO(name, description);
+        request(new Request("declareEvent", mapper.valueToTree(arguments)));
+    }
+
+    /** Returns all declared named events ordered by name. */
+    public List<DeclaredEventDTO> getDeclaredEvents() throws IOException {
+        var response = request(new Request("getDeclaredEvents", null));
+        return List.of(mapper.treeToValue(response.result(), DeclaredEventDTO[].class));
+    }
+
+    /** Emits a named event with an optional payload, returning the UUIDs of any started Runs. */
+    public List<UUID> emitEvent(String eventName, Object payload) throws IOException {
+        var arguments = new EventEmissionDTO(
+            eventName,
+            payload == null ? null : mapper.valueToTree(payload)
+        );
+        var response = request(new Request("emitEvent", mapper.valueToTree(arguments)));
+        return List.of(mapper.treeToValue(response.result(), UUID[].class));
     }
 
     /** Requests orderly shutdown and returns the identity of the stopping process. */

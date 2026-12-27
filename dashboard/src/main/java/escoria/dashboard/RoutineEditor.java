@@ -3,14 +3,18 @@ package escoria.dashboard;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+
+import javax.lang.model.SourceVersion;
 
 import escoria.protocol.FamilyDTO;
 import escoria.protocol.FieldDTO;
@@ -106,6 +110,12 @@ public class RoutineEditor extends BorderPane {
     private final TabPane bottomTabs = new TabPane();
     private final Tab diagnosticsTab;
     private final Tab contractTab;
+    private final Tab toolkitTab;
+    private final ToolkitJavadocIndex toolkitIndex;
+    private final TextField toolkitFilter = new TextField();
+    private final javafx.collections.ObservableList<ToolkitJavadocIndex.ToolkitType> toolkitItems = FXCollections.observableArrayList();
+    private final FilteredList<ToolkitJavadocIndex.ToolkitType> filteredToolkit = new FilteredList<>(toolkitItems, entry -> true);
+    private final ListView<ToolkitJavadocIndex.ToolkitType> toolkitList = new ListView<>(filteredToolkit);
 
     private final Label editState = new Label();
     private final Button delete = new Button("Delete");
@@ -119,11 +129,17 @@ public class RoutineEditor extends BorderPane {
     private boolean loaded;
 
     public RoutineEditor() {
-        this(new KeyBindings());
+        this(new KeyBindings(), ToolkitJavadocIndex.load());
     }
 
     RoutineEditor(KeyBindings keyBindings) {
+        this(keyBindings, ToolkitJavadocIndex.load());
+    }
+
+    RoutineEditor(KeyBindings keyBindings, ToolkitJavadocIndex toolkitIndex) {
         this.keyBindings = keyBindings == null ? new KeyBindings() : keyBindings;
+        this.toolkitIndex = toolkitIndex == null ? ToolkitJavadocIndex.EMPTY : toolkitIndex;
+        this.toolkitItems.setAll(this.toolkitIndex.topLevelTypes());
         getStylesheets().add(RoutineEditor.class.getResource("routine-editor.css").toExternalForm());
         getStyleClass().add("routine-editor");
 
@@ -248,7 +264,7 @@ public class RoutineEditor extends BorderPane {
         sharedOperations.setPrefRowCount(2);
         sharedOperations.setMinHeight(48);
         sharedOperations.getStyleClass().add("routine-mono-area");
-        sharedOperations.setPromptText("e.g. OnnxTextEncode encoder");
+        sharedOperations.setPromptText("e.g. MyOperation sharedOp");
 
         var advGrid = new GridPane();
         advGrid.setHgap(10);
@@ -374,7 +390,8 @@ public class RoutineEditor extends BorderPane {
 
         diagnosticsTab = new Tab("Diagnostics", diagnostics);
         contractTab = new Tab("Reference", contract);
-        bottomTabs.getTabs().addAll(diagnosticsTab, contractTab);
+        toolkitTab = buildToolkitTab();
+        bottomTabs.getTabs().addAll(diagnosticsTab, contractTab, toolkitTab);
         bottomTabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         bottomTabs.setMinHeight(0);
 
@@ -425,7 +442,6 @@ public class RoutineEditor extends BorderPane {
         body.textProperty().addListener((o, a, b) -> updateDirty());
 
         updateDirty();
-        updateAdvancedTitle();
         updateContract();
         updateAdvancedTitle();
         updateParameterHint();
@@ -452,6 +468,165 @@ public class RoutineEditor extends BorderPane {
         var box = new VBox(3, header, control);
         box.setMinWidth(0);
         return box;
+    }
+
+    private Tab buildToolkitTab() {
+        toolkitFilter.setPromptText("Filter discovered Toolkit types and members…");
+        HBox.setHgrow(toolkitFilter, Priority.ALWAYS);
+
+        var openAllDocs = new Button("Open Toolkit Javadoc");
+        openAllDocs.setMinWidth(Region.USE_PREF_SIZE);
+        openAllDocs.setOnAction(e -> openToolkitDocumentation(null));
+
+        toolkitFilter.textProperty().addListener((o, prev, value) -> {
+            String needle = value == null ? "" : value.strip().toLowerCase(Locale.ROOT);
+            filteredToolkit.setPredicate(entry -> {
+                if (needle.isEmpty()) return true;
+                if (entry.simpleName().toLowerCase(Locale.ROOT).contains(needle)
+                    || entry.qualifiedName().toLowerCase(Locale.ROOT).contains(needle)
+                    || entry.kind().toLowerCase(Locale.ROOT).contains(needle)) {
+                    return true;
+                }
+                for (String nested : entry.nestedSimpleNames()) {
+                    if (nested.toLowerCase(Locale.ROOT).contains(needle)) return true;
+                }
+                for (var member : entry.members()) {
+                    if (member.label().toLowerCase(Locale.ROOT).contains(needle)) return true;
+                }
+                return false;
+            });
+            if (!filteredToolkit.isEmpty() && toolkitList.getSelectionModel().getSelectedItem() == null) {
+                toolkitList.getSelectionModel().selectFirst();
+            }
+        });
+
+        toolkitList.setCellFactory(view -> new ListCell<>() {
+            @Override
+            protected void updateItem(ToolkitJavadocIndex.ToolkitType entry, boolean empty) {
+                super.updateItem(entry, empty);
+                if (empty || entry == null) {
+                    setText(null);
+                    setGraphic(null);
+                    setTooltip(null);
+                    return;
+                }
+                var nameLabel = new Label(entry.simpleName());
+                nameLabel.setStyle("-fx-font-weight: 600; -fx-font-size: 12px;");
+                var kindLabel = new Label(entry.kind());
+                kindLabel.setStyle("-fx-font-size: 10.5px; -fx-text-fill: #656d76;");
+                var spacer = new Region();
+                HBox.setHgrow(spacer, Priority.ALWAYS);
+                var row = new HBox(6, nameLabel, spacer, kindLabel);
+                row.setAlignment(Pos.CENTER_LEFT);
+                setText(null);
+                setGraphic(row);
+                setTooltip(new Tooltip(entry.qualifiedName()));
+            }
+        });
+
+        var titleLbl = new Label();
+        titleLbl.getStyleClass().add("routine-heading");
+
+        var membersArea = new TextArea();
+        membersArea.setEditable(false);
+        membersArea.setWrapText(true);
+        membersArea.setPrefRowCount(6);
+        membersArea.setMinHeight(72);
+        membersArea.getStyleClass().add("routine-mono-area");
+        VBox.setVgrow(membersArea, Priority.ALWAYS);
+
+        var importBtn = new Button("Insert & import");
+        importBtn.setMinWidth(Region.USE_PREF_SIZE);
+        importBtn.setTooltip(new Tooltip("Insert this Toolkit type name at the caret and add its import."));
+        importBtn.setOnAction(e -> insertToolkitType(toolkitList.getSelectionModel().getSelectedItem()));
+
+        var openDocsBtn = new Button("Open Javadoc");
+        openDocsBtn.setMinWidth(Region.USE_PREF_SIZE);
+        openDocsBtn.setOnAction(e -> {
+            var selected = toolkitList.getSelectionModel().getSelectedItem();
+            openToolkitDocumentation(selected == null ? null : selected.qualifiedName());
+        });
+
+        var actions = new HBox(8, importBtn, openDocsBtn);
+        actions.setAlignment(Pos.CENTER_LEFT);
+
+        var detail = new VBox(6, titleLbl, membersArea, actions);
+        detail.setPadding(new Insets(6, 8, 6, 8));
+        detail.setMinWidth(0);
+
+        toolkitList.getSelectionModel().selectedItemProperty().addListener((o, prev, selected) -> {
+            boolean has = selected != null;
+            importBtn.setDisable(!has);
+            if (!has) {
+                titleLbl.setText(toolkitIndex.isEmpty()
+                    ? "Toolkit Javadoc index not found"
+                    : "Select a Toolkit type");
+                membersArea.setText(toolkitIndex.isEmpty()
+                    ? "Generate or install Javadoc to browse discovered escoria.toolkit types here, or click \"Open Toolkit Javadoc\"."
+                    : "");
+                return;
+            }
+            titleLbl.setText(selected.simpleName() + "  (" + selected.qualifiedName() + ")");
+            membersArea.setText(formatToolkitTypeDetails(selected));
+        });
+        if (!toolkitItems.isEmpty()) {
+            toolkitList.getSelectionModel().selectFirst();
+        } else {
+            importBtn.setDisable(true);
+            titleLbl.setText("Toolkit Javadoc index not found");
+            membersArea.setText("Generate or install Javadoc to browse discovered escoria.toolkit types here, or click \"Open Toolkit Javadoc\".");
+        }
+
+        var split = new SplitPane(toolkitList, detail);
+        split.setDividerPositions(0.30);
+        split.setMinHeight(0);
+        VBox.setVgrow(split, Priority.ALWAYS);
+
+        var topBar = new HBox(8, toolkitFilter, openAllDocs);
+        topBar.setAlignment(Pos.CENTER_LEFT);
+
+        var root = new VBox(6, topBar, split);
+        root.setPadding(new Insets(6));
+        root.setMinHeight(0);
+        return new Tab("Toolkit", root);
+    }
+
+    private String formatToolkitTypeDetails(ToolkitJavadocIndex.ToolkitType type) {
+        var sb = new StringBuilder();
+        sb.append(type.kind()).append(" ").append(type.qualifiedName()).append("\n");
+        if (!type.nestedSimpleNames().isEmpty()) {
+            sb.append("\nNested types:\n");
+            for (String nested : type.nestedSimpleNames()) {
+                sb.append("  ").append(type.simpleName()).append(".").append(nested).append("\n");
+            }
+        }
+        if (!type.members().isEmpty()) {
+            sb.append("\nMembers:\n");
+            for (var member : type.members()) {
+                sb.append("  ").append(member.label()).append("\n");
+            }
+        }
+        return sb.toString().stripTrailing();
+    }
+
+    private void insertToolkitType(ToolkitJavadocIndex.ToolkitType type) {
+        if (type == null) return;
+        addEditorImport(type.topLevelImport());
+        body.replaceSelection(type.simpleName());
+        body.requestFocus();
+    }
+
+    private void openToolkitDocumentation(String className) {
+        try {
+            if (className != null && !className.isBlank()) {
+                Documentation.open(className);
+            } else {
+                Documentation.openToolkit();
+            }
+        } catch (IOException | UnsupportedOperationException failure) {
+            diagnostics.setText("Could not open Javadoc: " + failure.getMessage());
+            bottomTabs.getSelectionModel().select(diagnosticsTab);
+        }
     }
 
     private MenuButton buildTemplateMenu() {
@@ -494,7 +669,7 @@ public class RoutineEditor extends BorderPane {
         return item;
     }
 
-    private String operationCallSnippet(OperationDTO op) {
+    String operationCallSnippet(OperationDTO op) {
         return operationCallSnippet(op, uniqueVarName(ClassNames.display(op.className())));
     }
 
@@ -523,19 +698,19 @@ public class RoutineEditor extends BorderPane {
             + inputExpr.replace("\n", "\n    ") + "\n).await();" + returnComment;
     }
 
-    private String uniqueVarName(String opDisplay) {
+    String uniqueVarName(String opDisplay) {
         String simple = opDisplay.contains(".")
             ? opDisplay.substring(opDisplay.lastIndexOf('.') + 1)
             : opDisplay;
         String base = simple.isEmpty() ? "result"
             : Character.toLowerCase(simple.charAt(0)) + simple.substring(1) + "Result";
         String bodyText = body.getText();
-        if (!Pattern.compile("\b" + Pattern.quote(base) + "\b").matcher(bodyText).find()) {
+        if (!Pattern.compile("\\b" + Pattern.quote(base) + "\\b").matcher(bodyText).find()) {
             return base;
         }
         for (int i = 2; i < 100; i++) {
             String candidate = base + i;
-            if (!Pattern.compile("\b" + Pattern.quote(candidate) + "\b").matcher(bodyText).find()) {
+            if (!Pattern.compile("\\b" + Pattern.quote(candidate) + "\\b").matcher(bodyText).find()) {
                 return candidate;
             }
         }
@@ -673,12 +848,17 @@ public class RoutineEditor extends BorderPane {
         return result.toString();
     }
 
-    private String headerValidationError() {
+    String headerValidationError() {
         String name = className.getText().strip();
         if (name.isBlank()) {
             return "Enter a Title.";
         }
-        if (activeSource == null) {
+        for (String part : name.split("\\.", -1)) {
+            if (!SourceVersion.isIdentifier(part) || SourceVersion.isKeyword(part)) {
+                return "Class name '" + name + "' is not a valid Java class name.";
+            }
+        }
+        if (activeSource == null || !activeSource.className().equalsIgnoreCase(name)) {
             for (var existing : allRoutines) {
                 if (existing.className() != null && existing.className().equalsIgnoreCase(name)) {
                     return "A Routine named '" + existing.className() + "' already exists — pick a different Title.";
@@ -803,6 +983,8 @@ public class RoutineEditor extends BorderPane {
         if (resumable.isSelected()) {
             lines.append("  checkpoint(values...)\n");
         }
+        lines.append("\nToolkit helpers:\n")
+            .append("  See the Toolkit tab or click Docs to browse discovered escoria.toolkit facilities.\n");
 
         if (selectedFamily != null) {
             lines.append("\nFamily: ").append(ClassNames.display(selectedFamily.className()))
@@ -861,26 +1043,57 @@ public class RoutineEditor extends BorderPane {
         }
     }
 
-    private void addSelectedOperationImport() {
+    void addSelectedOperationImport() {
         var operation = operationPicker.getValue();
         if (operation == null) return;
-        var updated = new LinkedHashSet<>(readImports());
-        String opImport = operation.className().replace('$', '.');
-        if (opImport.contains(".")) {
-            updated.add(opImport);
+        var existing = new ArrayList<>(readImports());
+        var normalized = new LinkedHashSet<String>();
+        for (String line : existing) {
+            String norm = normalizeImportEntry(line);
+            if (!norm.isEmpty()) normalized.add(norm);
         }
-        addImportableType(updated, operation.inputType());
-        addImportableType(updated, operation.outputType());
-        imports.setText(String.join("\n", updated));
+        var toAdd = new LinkedHashSet<String>();
+        String opImport = topLevelImportName(operation.className());
+        if (opImport != null) toAdd.add(opImport);
+        addImportableType(toAdd, operation.inputType(), new HashSet<>());
+        addImportableType(toAdd, operation.outputType(), new HashSet<>());
+        boolean changed = false;
+        for (String candidate : toAdd) {
+            String resolved = topLevelImportName(candidate);
+            if (resolved != null && normalized.add(resolved)) {
+                existing.add(resolved);
+                changed = true;
+            }
+        }
+        if (changed) {
+            imports.setText(String.join("\n", existing));
+        }
     }
 
-    private static void addImportableType(LinkedHashSet<String> target, TypeDTO type) {
-        if (type == null) return;
-        String name = type.elementType() != null
-            ? stripArraySuffix(type.elementType().name())
-            : stripArraySuffix(type.name());
-        if (name.contains(".") && !name.startsWith("java.lang.") && !name.contains("<")) {
-            target.add(name);
+    private static void addImportableType(Set<String> target, TypeDTO type, Set<String> seen) {
+        if (type == null || type.name() == null || !seen.add(type.name())) return;
+        String raw = stripArraySuffix(stripWildcardBound(type.name().strip()));
+        int genericStart = raw.indexOf('<');
+        if (genericStart >= 0) {
+            String outer = raw.substring(0, genericStart).strip();
+            String outerImport = topLevelImportName(outer);
+            if (outerImport != null) {
+                target.add(outerImport);
+            }
+        } else if (!raw.isEmpty()) {
+            if (type.elementType() != null && !type.name().endsWith("[]")) {
+                target.add("java.util.List");
+            }
+            String resolved = topLevelImportName(raw);
+            if (resolved != null) {
+                target.add(resolved);
+            }
+        }
+        addImportableType(target, type.elementType(), seen);
+        if (type.fields() != null) {
+            for (FieldDTO field : type.fields()) {
+                addImportableType(target, field.type(), seen);
+            }
         }
     }
 
@@ -889,6 +1102,74 @@ public class RoutineEditor extends BorderPane {
             name = name.substring(0, name.length() - 2);
         }
         return name;
+    }
+
+    private static String stripWildcardBound(String name) {
+        if (name == null) return "";
+        String s = name.strip();
+        if (s.equals("?")) return "";
+        if (s.startsWith("?")) {
+            String rest = s.substring(1).stripLeading();
+            if (rest.startsWith("extends ") || rest.startsWith("extends\t")) {
+                return rest.substring("extends".length()).strip();
+            }
+            if (rest.startsWith("super ") || rest.startsWith("super\t")) {
+                return rest.substring("super".length()).strip();
+            }
+            return "";
+        }
+        return s;
+    }
+
+    private static boolean isValidQualifiedIdentifier(String qname) {
+        if (qname == null || qname.isBlank()) return false;
+        for (String part : qname.split("\\.", -1)) {
+            if (!SourceVersion.isIdentifier(part) || SourceVersion.isKeyword(part)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static String normalizeImportEntry(String entry) {
+        if (entry == null) return "";
+        String normalized = entry.strip();
+        if (normalized.startsWith("import ")) {
+            normalized = normalized.substring("import ".length()).strip();
+        }
+        if (normalized.endsWith(";")) {
+            normalized = normalized.substring(0, normalized.length() - 1).strip();
+        }
+        return normalized.replace('$', '.');
+    }
+
+    static String topLevelImportName(String className) {
+        if (className == null || className.isBlank()) return null;
+        String canonical = normalizeImportEntry(className);
+        if (canonical.startsWith("static ")) {
+            String rest = canonical.substring("static ".length()).strip();
+            String target = rest.endsWith(".*") ? rest.substring(0, rest.length() - 2) : rest;
+            return target.contains(".") && isValidQualifiedIdentifier(target) ? "static " + rest : null;
+        }
+        canonical = stripWildcardBound(canonical);
+        if (!canonical.contains(".") || canonical.contains("<") || canonical.endsWith("[]")) {
+            return null;
+        }
+        if (canonical.endsWith(".*")) {
+            String pkg = canonical.substring(0, canonical.length() - 2);
+            return isValidQualifiedIdentifier(pkg) ? canonical : null;
+        }
+        if (!isValidQualifiedIdentifier(canonical)) {
+            return null;
+        }
+        String display = ClassNames.display(canonical);
+        int start = canonical.length() - display.length();
+        int nested = display.indexOf('.');
+        String resolved = nested < 0 ? canonical : canonical.substring(0, start) + display.substring(0, nested);
+        if (resolved.startsWith("java.lang.") && resolved.indexOf('.', "java.lang.".length()) < 0) {
+            return null;
+        }
+        return resolved;
     }
 
     private List<RoutineCodeArea.TitleEntry> titleEntries() {
@@ -910,19 +1191,23 @@ public class RoutineEditor extends BorderPane {
         if (title == null || title.isBlank() || className == null || className.isBlank()) return;
         String canonical = className.replace('$', '.');
         String display = ClassNames.display(canonical);
-        int start = canonical.length() - display.length();
-        int nested = display.indexOf('.');
-        String importName = canonical.contains(".")
-            ? (nested < 0 ? canonical : canonical.substring(0, start) + display.substring(0, nested))
-            : null;
+        String importName = topLevelImportName(canonical);
         target.putIfAbsent(canonical, new RoutineCodeArea.TitleEntry(title.strip(), display, importName));
     }
 
-    private void addEditorImport(String name) {
-        if (name == null || !name.contains(".") || name.startsWith("java.lang.")) return;
-        var values = new LinkedHashSet<>(readImports());
-        values.add(name.replace('$', '.'));
-        imports.setText(String.join("\n", values));
+    void addEditorImport(String name) {
+        String resolved = topLevelImportName(name);
+        if (resolved == null) return;
+        var existing = new ArrayList<>(readImports());
+        var normalized = new LinkedHashSet<String>();
+        for (String line : existing) {
+            String norm = normalizeImportEntry(line);
+            if (!norm.isEmpty()) normalized.add(norm);
+        }
+        if (normalized.add(resolved)) {
+            existing.add(resolved);
+            imports.setText(String.join("\n", existing));
+        }
     }
 
     private List<RoutineCodeArea.Suggestion> editorSuggestions() {
@@ -932,65 +1217,88 @@ public class RoutineEditor extends BorderPane {
         while (prefix > 0 && Character.isJavaIdentifierPart(before.charAt(prefix - 1))) prefix--;
         String context = before.substring(0, prefix);
 
-        if (context.endsWith("core.")) {
-            for (String value : List.of("run(", "askOwner(", "notifyOwner(")) {
+        if (Pattern.compile("(?s)(?:^|.*[^A-Za-z0-9_.$])core\\s*\\.\\s*$").matcher(context).matches()) {
+            for (String value : List.of(
+                "run(",
+                "askOwner(",
+                "notifyOwner(",
+                "getRun(",
+                "getDatabase()",
+                "getSystemResources()",
+                "getOperations()",
+                "getFamilies()"
+            )) {
                 result.add(new RoutineCodeArea.Suggestion(value, null));
             }
-        } else if (context.endsWith("output.")) {
+        } else if (Pattern.compile("(?s)(?:^|.*[^A-Za-z0-9_.$])output\\s*\\.\\s*$").matcher(context).matches()) {
             result.add(new RoutineCodeArea.Suggestion("accept(", null));
         } else if (Pattern.compile("(?s).*\\bcore\\s*\\.\\s*run\\s*\\(\\s*$").matcher(context).matches()) {
             for (var operation : operationPicker.getItems()) {
                 String canonical = operation.className().replace('$', '.');
-                result.add(new RoutineCodeArea.Suggestion(ClassNames.display(canonical) + ".class", canonical));
+                result.add(new RoutineCodeArea.Suggestion(
+                    ClassNames.display(canonical) + ".class",
+                    topLevelImportName(canonical)
+                ));
             }
             for (var item : family.getItems()) {
                 String canonical = item.className().replace('$', '.');
-                result.add(new RoutineCodeArea.Suggestion(ClassNames.display(canonical) + ".class", canonical));
+                result.add(new RoutineCodeArea.Suggestion(
+                    ClassNames.display(canonical) + ".class",
+                    topLevelImportName(canonical)
+                ));
+            }
+            for (String declaration : readLines(sharedOperations)) {
+                var parts = declaration.strip().split("\\s+");
+                if (parts.length == 2) {
+                    result.add(new RoutineCodeArea.Suggestion(parts[1], null));
+                }
             }
         } else if (Pattern.compile("(?s).*\\bnew\\s+$").matcher(context).matches()) {
             for (TypeDTO type : knownTypes()) {
                 if (type.fields() == null || type.fields().isEmpty()) continue;
-                String canonical = type.name().replace('$', '.');
-                String display = ClassNames.display(canonical);
-                int start = canonical.length() - display.length();
-                int nested = display.indexOf('.');
-                String importName = canonical.contains(".")
-                    ? (nested < 0 ? canonical : canonical.substring(0, start) + display.substring(0, nested))
-                    : null;
-                result.add(new RoutineCodeArea.Suggestion(constructorSkeleton(type).substring(4), importName));
+                result.add(new RoutineCodeArea.Suggestion(
+                    constructorSkeleton(type).substring(4),
+                    topLevelImportName(type.name())
+                ));
             }
+            addToolkitConstructorSuggestions(result);
         } else if (context.endsWith(".")) {
-            String receiver = memberReceiver(context);
-            if ("input".equals(receiver)) addFields(result, getTypeText(inputType));
-            if (isRunReceiver(context, receiver)) {
-                result.add(new RoutineCodeArea.Suggestion("await()", null));
-            }
-            if (!receiver.isEmpty()) {
-                for (TypeDTO type : knownTypes()) {
-                    if (hasDeclaredType(before, receiver, type.name())) {
-                        addFields(result, type.name());
+            var receiverMatcher = Pattern.compile("(?s)(?:^|.*[^A-Za-z0-9_.$])([A-Za-z_][A-Za-z0-9_.]*)\\s*\\.$").matcher(context);
+            if (receiverMatcher.matches()) {
+                String receiver = receiverMatcher.group(1);
+                if ("input".equals(receiver)) {
+                    addMembersForType(result, getTypeText(inputType));
+                } else {
+                    addToolkitStaticMembers(result, receiver);
+                    addNestedTypes(result, receiver);
+                    addEnumSuggestions(result, receiver);
+                    String sharedType = sharedOperationType(receiver);
+                    if (sharedType != null) {
+                        addMembersForType(result, sharedType);
                     }
                 }
-                addNestedTypes(result, receiver);
             }
-            addEnumSuggestions(result, context);
         } else {
             for (var operation : operationPicker.getItems()) addTypeSuggestion(result, operation.className());
             for (var item : family.getItems()) addTypeSuggestion(result, item.className());
             for (TypeDTO type : knownTypes()) {
                 addTypeSuggestion(result, type.name());
                 if (type.fields() != null && !type.fields().isEmpty()) {
-                    String canonical = type.name().replace('$', '.');
-                    String display = ClassNames.display(canonical);
-                    int start = canonical.length() - display.length();
-                    int nested = display.indexOf('.');
-                    String importName = canonical.contains(".")
-                        ? (nested < 0 ? canonical : canonical.substring(0, start) + display.substring(0, nested))
-                        : null;
-                    result.add(new RoutineCodeArea.Suggestion(constructorSkeleton(type), importName));
+                    result.add(new RoutineCodeArea.Suggestion(
+                        constructorSkeleton(type),
+                        topLevelImportName(type.name())
+                    ));
                 }
             }
-            for (String value : List.of("core", "input", "output")) {
+            for (String value : List.of(
+                "core",
+                "core.run(",
+                "core.askOwner(",
+                "core.notifyOwner(",
+                "input",
+                "output",
+                "output.accept("
+            )) {
                 result.add(new RoutineCodeArea.Suggestion(value, null));
             }
             if (resumable.isSelected()) {
@@ -1002,8 +1310,87 @@ public class RoutineEditor extends BorderPane {
                     result.add(new RoutineCodeArea.Suggestion(parts[1], null));
                 }
             }
+            addTopLevelToolkitSuggestions(result);
         }
         return result;
+    }
+
+    private void addTopLevelToolkitSuggestions(List<RoutineCodeArea.Suggestion> result) {
+        for (var type : toolkitIndex.allTypes()) {
+            result.add(new RoutineCodeArea.Suggestion(type.simpleName(), type.topLevelImport()));
+        }
+    }
+
+    private void addToolkitConstructorSuggestions(List<RoutineCodeArea.Suggestion> result) {
+        for (var type : toolkitIndex.allTypes()) {
+            boolean hasCtor = false;
+            boolean hasNoArgCtor = false;
+            for (var member : type.members()) {
+                if (member.kind() == ToolkitJavadocIndex.MemberKind.CONSTRUCTOR) {
+                    hasCtor = true;
+                    if (member.label().endsWith("()")) {
+                        hasNoArgCtor = true;
+                    }
+                }
+            }
+            if (hasCtor) {
+                result.add(new RoutineCodeArea.Suggestion(
+                    type.simpleName() + (hasNoArgCtor ? "()" : "("),
+                    type.topLevelImport()
+                ));
+            }
+        }
+    }
+
+    private void addToolkitStaticMembers(List<RoutineCodeArea.Suggestion> result, String expr) {
+        var found = toolkitIndex.findType(expr);
+        if (found.isEmpty()) {
+            return;
+        }
+        var type = found.get();
+        var seen = new HashSet<String>();
+        for (String nested : type.nestedSimpleNames()) {
+            if (seen.add(nested)) {
+                result.add(new RoutineCodeArea.Suggestion(nested, type.topLevelImport()));
+            }
+        }
+        for (var member : type.members()) {
+            if (member.kind() == ToolkitJavadocIndex.MemberKind.STATIC_METHOD
+                || member.kind() == ToolkitJavadocIndex.MemberKind.FIELD_OR_CONSTANT) {
+                if (seen.add(member.completionText())) {
+                    result.add(new RoutineCodeArea.Suggestion(member.completionText(), type.topLevelImport()));
+                }
+            }
+        }
+    }
+
+    private void addMembersForType(List<RoutineCodeArea.Suggestion> result, String typeName) {
+        if (typeName == null || typeName.isBlank()) return;
+        String canonical = typeName.strip().replace('$', '.');
+        var toolkitType = toolkitIndex.findType(canonical);
+        if (toolkitType.isPresent()) {
+            var seen = new HashSet<String>();
+            for (var member : toolkitType.get().members()) {
+                if (member.kind() == ToolkitJavadocIndex.MemberKind.INSTANCE_METHOD
+                    || member.kind() == ToolkitJavadocIndex.MemberKind.FIELD_OR_CONSTANT) {
+                    if (seen.add(member.completionText())) {
+                        result.add(new RoutineCodeArea.Suggestion(member.completionText(), null));
+                    }
+                }
+            }
+            return;
+        }
+        addFields(result, canonical);
+    }
+
+    private String sharedOperationType(String identifier) {
+        for (String declaration : readLines(sharedOperations)) {
+            var parts = declaration.strip().split("\\s+");
+            if (parts.length == 2 && parts[1].equals(identifier)) {
+                return parts[0];
+            }
+        }
+        return null;
     }
 
     private List<TypeDTO> knownTypes() {
@@ -1024,39 +1411,12 @@ public class RoutineEditor extends BorderPane {
         collectTypes(types, type.elementType());
     }
 
-    private static String memberReceiver(String context) {
-        int end = context.length() - 1;
-        int start = end;
-        while (start > 0 && Character.isJavaIdentifierPart(context.charAt(start - 1))) start--;
-        return context.substring(start, end);
-    }
-
     private static boolean sameType(String actual, String entered) {
         if (actual == null || entered == null) return false;
         String canonical = actual.replace('$', '.');
         String name = entered.strip().replace('$', '.');
         return canonical.equals(name) || ClassNames.display(canonical).equals(name)
             || canonical.endsWith("." + name);
-    }
-
-    private static boolean hasDeclaredType(String source, String variable, String type) {
-        if (type == null || type.isBlank()) return false;
-        String canonical = type.strip().replace('$', '.');
-        String simple = canonical.substring(canonical.lastIndexOf('.') + 1);
-        String types = "(?:" + Pattern.quote(canonical) + "|"
-            + Pattern.quote(simple) + "|"
-            + Pattern.quote(ClassNames.display(canonical)) + ")";
-        String variableName = Pattern.quote(variable);
-        return Pattern.compile("(?<![\\w.$])" + types + "\\s+" + variableName + "\\b").matcher(source).find()
-            || Pattern.compile("\\bvar\\s+" + variableName + "\\s*=\\s*new\\s+" + types + "\\s*\\(").matcher(source).find();
-    }
-
-    private static boolean isRunReceiver(String source, String receiver) {
-        if (source.matches("(?s).*\\bcore\\s*\\.\\s*run\\s*\\([^;]*\\)\\s*\\.$")) return true;
-        if (receiver.isEmpty()) return false;
-        if (hasDeclaredType(source, receiver, "escoria.core.Run")) return true;
-        String variable = Pattern.quote(receiver);
-        return Pattern.compile("\\bvar\\s+" + variable + "\\s*=\\s*core\\s*\\.\\s*run\\s*\\(").matcher(source).find();
     }
 
     private void addFields(List<RoutineCodeArea.Suggestion> result, String name) {
@@ -1083,10 +1443,9 @@ public class RoutineEditor extends BorderPane {
         }
     }
 
-    private void addEnumSuggestions(List<RoutineCodeArea.Suggestion> result, String context) {
-        String name = memberReceiver(context);
+    private void addEnumSuggestions(List<RoutineCodeArea.Suggestion> result, String receiver) {
         for (TypeDTO type : knownTypes()) {
-            if (sameType(type.name(), name) && type.enumValues() != null) {
+            if (sameType(type.name(), receiver) && type.enumValues() != null) {
                 for (String value : type.enumValues()) {
                     result.add(new RoutineCodeArea.Suggestion(value, null));
                 }
@@ -1095,13 +1454,12 @@ public class RoutineEditor extends BorderPane {
     }
 
     private static void addTypeSuggestion(List<RoutineCodeArea.Suggestion> result, String name) {
-        if (name == null || !name.contains(".") || name.contains("<") || name.endsWith("[]")) return;
-        String canonical = name.replace('$', '.');
+        if (name == null) return;
+        String canonical = stripWildcardBound(name.strip().replace('$', '.'));
+        if (!canonical.contains(".") || canonical.contains("<") || canonical.endsWith("[]")) return;
+        if (!isValidQualifiedIdentifier(canonical)) return;
         String display = ClassNames.display(canonical);
-        int start = canonical.length() - display.length();
-        int nested = display.indexOf('.');
-        String importName = nested < 0 ? canonical : canonical.substring(0, start) + display.substring(0, nested);
-        result.add(new RoutineCodeArea.Suggestion(display, importName));
+        result.add(new RoutineCodeArea.Suggestion(display, topLevelImportName(canonical)));
     }
 
     private void openDocumentation() {
@@ -1113,7 +1471,8 @@ public class RoutineEditor extends BorderPane {
                 Documentation.open();
             }
         } catch (IOException | UnsupportedOperationException failure) {
-            diagnostics.setText(failure.getMessage());
+            diagnostics.setText("Could not open Javadoc: " + failure.getMessage());
+            bottomTabs.getSelectionModel().select(diagnosticsTab);
         }
     }
 
@@ -1147,24 +1506,48 @@ public class RoutineEditor extends BorderPane {
     }
 
     private void showSource(RoutineSource source) {
-        className.setText(source.className());
-        title.setText(source.title() == null ? "" : source.title());
-        description.setText(source.description() == null ? "" : source.description());
+        setTextIfChanged(className, source.className());
+        setTextIfChanged(title, source.title() == null ? "" : source.title());
+        setTextIfChanged(description, source.description() == null ? "" : source.description());
 
         var selected = family.getItems().stream()
             .filter(item -> item.className().equals(source.family()))
             .findFirst()
             .orElse(null);
 
-        family.setValue(selected);
-        setTypeText(inputType, selected == null ? source.inputType() : selected.inputType());
-        setTypeText(outputType, selected == null ? source.outputType() : selected.outputType());
-        resumable.setSelected(source.resumable());
-        imports.setText(source.imports() == null ? "" : String.join("\n", source.imports()));
-        sharedOperations.setText(source.sharedOperations() == null ? "" : String.join("\n", source.sharedOperations()));
-        body.replaceText(source.body() == null ? "" : source.body());
+        if (!Objects.equals(family.getValue(), selected)) {
+            family.setValue(selected);
+        }
+        setTypeTextIfChanged(inputType, selected == null ? source.inputType() : selected.inputType());
+        setTypeTextIfChanged(outputType, selected == null ? source.outputType() : selected.outputType());
+        if (resumable.isSelected() != source.resumable()) {
+            resumable.setSelected(source.resumable());
+        }
+        setTextIfChanged(imports, source.imports() == null ? "" : String.join("\n", source.imports()));
+        setTextIfChanged(sharedOperations, source.sharedOperations() == null ? "" : String.join("\n", source.sharedOperations()));
+        String targetBody = source.body() == null ? "" : source.body();
+        if (!body.getText().equals(targetBody)) {
+            body.replaceText(targetBody);
+        }
         updateContract();
         updateParameterHint();
+    }
+
+    private static void setTextIfChanged(javafx.scene.control.TextInputControl control, String text) {
+        String target = text == null ? "" : text;
+        if (!target.equals(control.getText())) {
+            control.setText(target);
+        }
+    }
+
+    private static void setTypeTextIfChanged(ComboBox<String> combo, String text) {
+        String clean = text == null ? "" : text;
+        if (!Objects.equals(combo.getValue(), clean)) {
+            combo.setValue(clean);
+        }
+        if (!clean.equals(combo.getEditor().getText())) {
+            combo.getEditor().setText(clean);
+        }
     }
 
     public boolean mayClose(Runnable closeAfterResolution) {
@@ -1218,6 +1601,9 @@ public class RoutineEditor extends BorderPane {
         var discardChoice = new ButtonType("Discard");
         var cancelChoice = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
         var dialog = new Alert(Alert.AlertType.CONFIRMATION);
+        if (getScene() != null && getScene().getWindow() != null) {
+            dialog.initOwner(getScene().getWindow());
+        }
         dialog.setTitle("Unsaved Routine changes");
         dialog.setHeaderText("This Routine has unsaved changes.");
         dialog.setContentText("Save the changes before leaving the editor?");
@@ -1332,7 +1718,9 @@ public class RoutineEditor extends BorderPane {
         String name = source.title().isBlank() ? source.className() : source.title();
         var deleteChoice = new ButtonType("Delete");
         var dialog = new Alert(Alert.AlertType.CONFIRMATION);
-        dialog.initOwner(getScene().getWindow());
+        if (getScene() != null && getScene().getWindow() != null) {
+            dialog.initOwner(getScene().getWindow());
+        }
         dialog.setTitle("Delete Routine");
         dialog.setHeaderText("Delete " + name + "?");
         String changes = isDirty() ? " Unsaved changes to this Routine will also be lost." : "";
@@ -1415,5 +1803,96 @@ public class RoutineEditor extends BorderPane {
         var thread = new Thread(task, "Routine editor request");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    // --- Package-private testability seams ---
+
+    void populateForTest(
+        List<FamilyDTO> families,
+        List<OperationDTO> operations,
+        List<RoutineSource> routinesList
+    ) {
+        loaded = true;
+        changingSelection = true;
+        try {
+            family.getItems().setAll(families == null ? List.of() : families);
+            operationPicker.getItems().setAll(operations == null ? List.of() : operations);
+            populateTypeChoices();
+            allRoutines.clear();
+            if (routinesList != null) {
+                allRoutines.addAll(routinesList);
+            }
+            routines.getSelectionModel().clearSelection();
+            routineItems.setAll(allRoutines);
+        } finally {
+            changingSelection = false;
+        }
+        presentSource(null);
+    }
+
+    List<RoutineCodeArea.Suggestion> suggestionsForTest() {
+        return editorSuggestions();
+    }
+
+    List<ToolkitJavadocIndex.ToolkitType> toolkitTypesForTest() {
+        return List.copyOf(toolkitItems);
+    }
+
+    void insertToolkitTypeForTest(String qualifiedOrSimple) {
+        ToolkitJavadocIndex.ToolkitType match = toolkitIndex.findType(qualifiedOrSimple)
+            .orElseThrow(() -> new IllegalArgumentException("Unknown toolkit type: " + qualifiedOrSimple));
+        insertToolkitType(match);
+    }
+
+    void showSavedForTest(RoutineSource source) {
+        showSaved(source);
+    }
+
+    RoutineCodeArea bodyArea() {
+        return body;
+    }
+
+    String importsText() {
+        return imports.getText();
+    }
+
+    TabPane bottomTabs() {
+        return bottomTabs;
+    }
+
+    TextField classNameField() {
+        return className;
+    }
+
+    TextField titleField() {
+        return title;
+    }
+
+    ComboBox<String> inputTypeCombo() {
+        return inputType;
+    }
+
+    ComboBox<String> outputTypeCombo() {
+        return outputType;
+    }
+
+    ComboBox<OperationDTO> operationPicker() {
+        return operationPicker;
+    }
+
+    TextArea sharedOperationsArea() {
+        return sharedOperations;
+    }
+
+    TextArea diagnosticsArea() {
+        return diagnostics;
+    }
+
+    TextArea contractArea() {
+        return contract;
+    }
+
+    CheckBox resumableCheckBox() {
+        return resumable;
     }
 }
