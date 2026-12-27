@@ -20,9 +20,7 @@ import java.util.Properties;
 public record CompanionSettings(
     boolean alwaysOnTop,
     double opacity,
-    SurfaceMode surfaceMode,
-    CompanionPalette palette,
-    CompanionMorphology.PupilShape pupilShape,
+    CompanionMorphology morphology,
     Double anchorX,
     Double anchorY
 ) {
@@ -31,34 +29,40 @@ public record CompanionSettings(
 
     public static final boolean DEFAULT_ALWAYS_ON_TOP = true;
     public static final double DEFAULT_OPACITY = 1.0;
-    public static final SurfaceMode DEFAULT_SURFACE_MODE = SurfaceMode.FILLED;
-    public static final CompanionPalette DEFAULT_PALETTE = CompanionPalette.MINERAL;
-    public static final CompanionMorphology.PupilShape DEFAULT_PUPIL_SHAPE =
-        CompanionMorphology.PupilShape.CIRCLE;
 
     public static final String KEY_ALWAYS_ON_TOP = "alwaysOnTop";
     public static final String KEY_OPACITY = "opacity";
-    public static final String KEY_SURFACE_MODE = "surfaceMode";
-    public static final String KEY_PALETTE = "palette";
-    public static final String KEY_PUPIL_SHAPE = "pupilShape";
     public static final String KEY_ANCHOR_X = "anchorX";
     public static final String KEY_ANCHOR_Y = "anchorY";
+
+    public static final String KEY_BODY_SHAPE = "morphology.bodyShape";
+    public static final String KEY_EYE_SHAPE = "morphology.eyeShape";
+    public static final String KEY_PUPIL_SHAPE = "morphology.pupilShape";
+    public static final String KEY_BODY_COLOR = "morphology.bodyColor";
+    public static final String KEY_EYE_COLOR = "morphology.eyeColor";
+    public static final String KEY_PUPIL_COLOR = "morphology.pupilColor";
+    public static final String KEY_BODY_SCALE = "morphology.bodyScale";
+    public static final String KEY_EYE_SCALE = "morphology.eyeScale";
+    public static final String KEY_PUPIL_SCALE = "morphology.pupilScale";
+    public static final String KEY_SHADOW_OFFSET_X = "morphology.shadowOffsetX";
+    public static final String KEY_SHADOW_OFFSET_Y = "morphology.shadowOffsetY";
+    public static final String KEY_AUTOMATIC_SHADOW = "morphology.automaticShadow";
+    public static final String KEY_CUSTOM_SHADOW_DARK = "morphology.customShadowDark";
+    public static final String KEY_CUSTOM_SHADOW_LIGHT = "morphology.customShadowLight";
+
+    private static final String LEGACY_KEY_PUPIL_SHAPE = "pupilShape";
 
     public static final CompanionSettings DEFAULT = new CompanionSettings(
         DEFAULT_ALWAYS_ON_TOP,
         DEFAULT_OPACITY,
-        DEFAULT_SURFACE_MODE,
-        DEFAULT_PALETTE,
-        DEFAULT_PUPIL_SHAPE,
+        CompanionMorphology.DEFAULT,
         null,
         null
     );
 
     public CompanionSettings {
         opacity = clampOpacity(opacity);
-        surfaceMode = surfaceMode != null ? surfaceMode : DEFAULT_SURFACE_MODE;
-        palette = palette != null ? palette : DEFAULT_PALETTE;
-        pupilShape = pupilShape != null ? pupilShape : DEFAULT_PUPIL_SHAPE;
+        morphology = morphology != null ? morphology : CompanionMorphology.DEFAULT;
         anchorX = sanitizeFinite(anchorX);
         anchorY = sanitizeFinite(anchorY);
         if (anchorX == null || anchorY == null) {
@@ -70,11 +74,9 @@ public record CompanionSettings(
     public CompanionSettings(
         boolean alwaysOnTop,
         double opacity,
-        SurfaceMode surfaceMode,
-        CompanionPalette palette,
-        CompanionMorphology.PupilShape pupilShape
+        CompanionMorphology morphology
     ) {
-        this(alwaysOnTop, opacity, surfaceMode, palette, pupilShape, null, null);
+        this(alwaysOnTop, opacity, morphology, null, null);
     }
 
     public static Path defaultPath() {
@@ -154,38 +156,62 @@ public record CompanionSettings(
             properties.getProperty(KEY_OPACITY),
             DEFAULT_OPACITY
         );
-        SurfaceMode surfaceMode = SurfaceMode.fromName(
-            properties.getProperty(KEY_SURFACE_MODE),
-            DEFAULT_SURFACE_MODE
+
+        String pupilShapeRaw = properties.getProperty(KEY_PUPIL_SHAPE);
+        if (pupilShapeRaw == null || pupilShapeRaw.isBlank()) {
+            pupilShapeRaw = properties.getProperty(LEGACY_KEY_PUPIL_SHAPE);
+        }
+
+        CompanionMorphology def = CompanionMorphology.DEFAULT;
+        var morphology = new CompanionMorphology(
+            CompanionShape.fromName(properties.getProperty(KEY_BODY_SHAPE), def.bodyShape()),
+            CompanionShape.fromName(properties.getProperty(KEY_EYE_SHAPE), def.eyeShape()),
+            CompanionShape.fromName(pupilShapeRaw, def.pupilShape()),
+            CompanionColors.normalizeHex(properties.getProperty(KEY_BODY_COLOR), def.bodyColorHex()),
+            CompanionColors.normalizeHex(properties.getProperty(KEY_EYE_COLOR), def.eyeColorHex()),
+            CompanionColors.normalizeHex(properties.getProperty(KEY_PUPIL_COLOR), def.pupilColorHex()),
+            parseFiniteDouble(properties.getProperty(KEY_BODY_SCALE), def.bodyScale()),
+            parseFiniteDouble(properties.getProperty(KEY_EYE_SCALE), def.eyeScale()),
+            parseFiniteDouble(properties.getProperty(KEY_PUPIL_SCALE), def.pupilScale()),
+            parseFiniteDouble(properties.getProperty(KEY_SHADOW_OFFSET_X), def.shadowOffsetX()),
+            parseFiniteDouble(properties.getProperty(KEY_SHADOW_OFFSET_Y), def.shadowOffsetY()),
+            parseBoolean(properties.getProperty(KEY_AUTOMATIC_SHADOW), def.automaticShadow()),
+            properties.getProperty(KEY_CUSTOM_SHADOW_DARK),
+            properties.getProperty(KEY_CUSTOM_SHADOW_LIGHT)
         );
-        CompanionPalette palette = CompanionPalette.fromName(
-            properties.getProperty(KEY_PALETTE),
-            DEFAULT_PALETTE
-        );
-        CompanionMorphology.PupilShape pupilShape = CompanionMorphology.PupilShape.fromName(
-            properties.getProperty(KEY_PUPIL_SHAPE),
-            DEFAULT_PUPIL_SHAPE
-        );
+
         Double anchorX = parseOptionalFiniteDouble(properties.getProperty(KEY_ANCHOR_X));
         Double anchorY = parseOptionalFiniteDouble(properties.getProperty(KEY_ANCHOR_Y));
-        return new CompanionSettings(
-            alwaysOnTop,
-            opacity,
-            surfaceMode,
-            palette,
-            pupilShape,
-            anchorX,
-            anchorY
-        );
+        return new CompanionSettings(alwaysOnTop, opacity, morphology, anchorX, anchorY);
     }
 
     public void writeTo(Properties properties) {
         Objects.requireNonNull(properties, "properties");
         properties.setProperty(KEY_ALWAYS_ON_TOP, Boolean.toString(alwaysOnTop));
         properties.setProperty(KEY_OPACITY, Double.toString(opacity));
-        properties.setProperty(KEY_SURFACE_MODE, surfaceMode.name());
-        properties.setProperty(KEY_PALETTE, palette.name());
-        properties.setProperty(KEY_PUPIL_SHAPE, pupilShape.name());
+
+        properties.setProperty(KEY_BODY_SHAPE, morphology.bodyShape().name());
+        properties.setProperty(KEY_EYE_SHAPE, morphology.eyeShape().name());
+        properties.setProperty(KEY_PUPIL_SHAPE, morphology.pupilShape().name());
+        properties.setProperty(KEY_BODY_COLOR, morphology.bodyColorHex());
+        properties.setProperty(KEY_EYE_COLOR, morphology.eyeColorHex());
+        properties.setProperty(KEY_PUPIL_COLOR, morphology.pupilColorHex());
+        properties.setProperty(KEY_BODY_SCALE, Double.toString(morphology.bodyScale()));
+        properties.setProperty(KEY_EYE_SCALE, Double.toString(morphology.eyeScale()));
+        properties.setProperty(KEY_PUPIL_SCALE, Double.toString(morphology.pupilScale()));
+        properties.setProperty(KEY_SHADOW_OFFSET_X, Double.toString(morphology.shadowOffsetX()));
+        properties.setProperty(KEY_SHADOW_OFFSET_Y, Double.toString(morphology.shadowOffsetY()));
+        properties.setProperty(KEY_AUTOMATIC_SHADOW, Boolean.toString(morphology.automaticShadow()));
+        if (!morphology.automaticShadow()
+            && morphology.customShadowDarkHex() != null
+            && morphology.customShadowLightHex() != null) {
+            properties.setProperty(KEY_CUSTOM_SHADOW_DARK, morphology.customShadowDarkHex());
+            properties.setProperty(KEY_CUSTOM_SHADOW_LIGHT, morphology.customShadowLightHex());
+        } else {
+            properties.remove(KEY_CUSTOM_SHADOW_DARK);
+            properties.remove(KEY_CUSTOM_SHADOW_LIGHT);
+        }
+
         if (hasAnchor()) {
             properties.setProperty(KEY_ANCHOR_X, Double.toString(anchorX));
             properties.setProperty(KEY_ANCHOR_Y, Double.toString(anchorY));
@@ -200,92 +226,23 @@ public record CompanionSettings(
     }
 
     public CompanionSettings withAlwaysOnTop(boolean alwaysOnTop) {
-        return new CompanionSettings(
-            alwaysOnTop,
-            opacity,
-            surfaceMode,
-            palette,
-            pupilShape,
-            anchorX,
-            anchorY
-        );
+        return new CompanionSettings(alwaysOnTop, opacity, morphology, anchorX, anchorY);
     }
 
     public CompanionSettings withOpacity(double opacity) {
-        return new CompanionSettings(
-            alwaysOnTop,
-            opacity,
-            surfaceMode,
-            palette,
-            pupilShape,
-            anchorX,
-            anchorY
-        );
+        return new CompanionSettings(alwaysOnTop, opacity, morphology, anchorX, anchorY);
     }
 
-    public CompanionSettings withSurfaceMode(SurfaceMode surfaceMode) {
-        return new CompanionSettings(
-            alwaysOnTop,
-            opacity,
-            surfaceMode,
-            palette,
-            pupilShape,
-            anchorX,
-            anchorY
-        );
-    }
-
-    public CompanionSettings withPalette(CompanionPalette palette) {
-        return new CompanionSettings(
-            alwaysOnTop,
-            opacity,
-            surfaceMode,
-            palette,
-            pupilShape,
-            anchorX,
-            anchorY
-        );
-    }
-
-    public CompanionSettings withPupilShape(CompanionMorphology.PupilShape pupilShape) {
-        return new CompanionSettings(
-            alwaysOnTop,
-            opacity,
-            surfaceMode,
-            palette,
-            pupilShape,
-            anchorX,
-            anchorY
-        );
+    public CompanionSettings withMorphology(CompanionMorphology morphology) {
+        return new CompanionSettings(alwaysOnTop, opacity, morphology, anchorX, anchorY);
     }
 
     public CompanionSettings withAnchor(Double anchorX, Double anchorY) {
-        return new CompanionSettings(
-            alwaysOnTop,
-            opacity,
-            surfaceMode,
-            palette,
-            pupilShape,
-            anchorX,
-            anchorY
-        );
+        return new CompanionSettings(alwaysOnTop, opacity, morphology, anchorX, anchorY);
     }
 
     public CompanionSettings withoutAnchor() {
-        return new CompanionSettings(
-            alwaysOnTop,
-            opacity,
-            surfaceMode,
-            palette,
-            pupilShape,
-            null,
-            null
-        );
-    }
-
-    public CompanionMorphology applyTo(CompanionMorphology morphology) {
-        Objects.requireNonNull(morphology, "morphology");
-        return morphology.withPalette(palette).withPupilShape(pupilShape);
+        return new CompanionSettings(alwaysOnTop, opacity, morphology, null, null);
     }
 
     public static double clampOpacity(double value) {
@@ -315,10 +272,19 @@ public record CompanionSettings(
         }
         try {
             double parsed = Double.parseDouble(raw.trim());
-            if (!Double.isFinite(parsed)) {
-                return fallback;
-            }
-            return clampOpacity(parsed);
+            return Double.isFinite(parsed) ? clampOpacity(parsed) : fallback;
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
+    }
+
+    private static double parseFiniteDouble(String raw, double fallback) {
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        try {
+            double parsed = Double.parseDouble(raw.trim());
+            return Double.isFinite(parsed) ? parsed : fallback;
         } catch (NumberFormatException ignored) {
             return fallback;
         }

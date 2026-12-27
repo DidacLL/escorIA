@@ -1,223 +1,362 @@
 package escoria.companion;
 
-import java.util.Locale;
-import java.util.Objects;
+import javafx.scene.paint.Color;
 
 /**
- * Immutable permanent morphology parameters of an individual Companion creature.
- * <p>
- * Ratios follow the consolidated single-eye proportions: sclera ({@code cx=166, cy=51, r=34})
- * and pupil/iris ({@code cx=156, cy=42, r=13}) inside outer body ({@code cx=180, cy=62, r=53}).
+ * Immutable permanent morphology parameters of an individual Companion creature:
+ * three independently configurable shapes, sizes, colours, and two-tone shadow registration.
  */
 public record CompanionMorphology(
-    double radius,
-    double scleraRatio,
-    double irisRatio,
-    double scleraOffsetXRatio,
-    double scleraOffsetYRatio,
-    double irisOffsetXRatio,
-    double irisOffsetYRatio,
-    PupilShape pupilShape,
-    CompanionPalette palette,
-    double unfoldWidth,
-    double unfoldHeight
+    CompanionShape bodyShape,
+    CompanionShape eyeShape,
+    CompanionShape pupilShape,
+    String bodyColorHex,
+    String eyeColorHex,
+    String pupilColorHex,
+    double bodyScale,
+    double eyeScale,
+    double pupilScale,
+    double shadowOffsetX,
+    double shadowOffsetY,
+    boolean automaticShadow,
+    String customShadowDarkHex,
+    String customShadowLightHex
 ) {
-    public static final double DEFAULT_RADIUS = 42.0;
-    public static final double DEFAULT_SCLERA_RATIO = 34.0 / 53.0;
-    public static final double DEFAULT_IRIS_RATIO = 13.0 / 53.0;
-    public static final double DEFAULT_SCLERA_OFFSET_X_RATIO = -14.0 / 53.0;
-    public static final double DEFAULT_SCLERA_OFFSET_Y_RATIO = -11.0 / 53.0;
-    public static final double DEFAULT_IRIS_OFFSET_X_RATIO = -24.0 / 53.0;
-    public static final double DEFAULT_IRIS_OFFSET_Y_RATIO = -20.0 / 53.0;
-    public static final double DEFAULT_UNFOLD_WIDTH = 360.0;
-    public static final double DEFAULT_UNFOLD_HEIGHT = 300.0;
+    public static final double BASE_RADIUS = 42.0;
+
+    public static final double DEFAULT_BODY_SCALE = 1.0;
+    public static final double DEFAULT_EYE_SCALE = 34.0 / 53.0;
+    public static final double DEFAULT_PUPIL_SCALE = 13.0 / 53.0;
+    public static final double DEFAULT_SHADOW_OFFSET_X = 0.06;
+    public static final double DEFAULT_SHADOW_OFFSET_Y = 0.04;
+
+    public static final double MIN_BODY_SCALE = 0.55;
+    public static final double MAX_BODY_SCALE = 1.8;
+    public static final double MIN_EYE_SCALE = 0.30;
+    public static final double MAX_EYE_SCALE = 0.95;
+    public static final double MIN_PUPIL_SCALE = 0.10;
+    public static final double MAX_PUPIL_SCALE = 0.55;
+    public static final double MIN_SHADOW_OFFSET = -0.25;
+    public static final double MAX_SHADOW_OFFSET = 0.25;
 
     public static final CompanionMorphology DEFAULT = new CompanionMorphology(
-        DEFAULT_RADIUS,
-        DEFAULT_SCLERA_RATIO,
-        DEFAULT_IRIS_RATIO,
-        DEFAULT_SCLERA_OFFSET_X_RATIO,
-        DEFAULT_SCLERA_OFFSET_Y_RATIO,
-        DEFAULT_IRIS_OFFSET_X_RATIO,
-        DEFAULT_IRIS_OFFSET_Y_RATIO,
-        PupilShape.CIRCLE,
-        CompanionPalette.MINERAL,
-        DEFAULT_UNFOLD_WIDTH,
-        DEFAULT_UNFOLD_HEIGHT
+        CompanionShape.CIRCLE,
+        CompanionShape.CIRCLE,
+        CompanionShape.CIRCLE,
+        CompanionColors.DEFAULT_BODY_HEX,
+        CompanionColors.DEFAULT_EYE_HEX,
+        CompanionColors.DEFAULT_PUPIL_HEX,
+        DEFAULT_BODY_SCALE,
+        DEFAULT_EYE_SCALE,
+        DEFAULT_PUPIL_SCALE,
+        DEFAULT_SHADOW_OFFSET_X,
+        DEFAULT_SHADOW_OFFSET_Y,
+        true,
+        null,
+        null
     );
 
-    /** Permanent internal pupil/iris geometric motif. */
-    public enum PupilShape {
-        CIRCLE("Circle"),
-        DIAMOND("Diamond"),
-        RING("Ring"),
-        SLIT("Slit");
-
-        private final String displayName;
-
-        PupilShape(String displayName) {
-            this.displayName = displayName;
-        }
-
-        public String displayName() {
-            return displayName;
-        }
-
-        public static PupilShape fromName(String raw, PupilShape fallback) {
-            if (raw == null || raw.isBlank()) {
-                return fallback;
-            }
-            try {
-                return valueOf(raw.trim().toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException ignored) {
-                return fallback;
-            }
-        }
-    }
-
     public CompanionMorphology {
-        requirePositiveFinite(radius, "radius");
-        requirePositiveFinite(scleraRatio, "scleraRatio");
-        requirePositiveFinite(irisRatio, "irisRatio");
-        requireFinite(scleraOffsetXRatio, "scleraOffsetXRatio");
-        requireFinite(scleraOffsetYRatio, "scleraOffsetYRatio");
-        requireFinite(irisOffsetXRatio, "irisOffsetXRatio");
-        requireFinite(irisOffsetYRatio, "irisOffsetYRatio");
-        Objects.requireNonNull(pupilShape, "pupilShape");
-        Objects.requireNonNull(palette, "palette");
-        requirePositiveFinite(unfoldWidth, "unfoldWidth");
-        requirePositiveFinite(unfoldHeight, "unfoldHeight");
-    }
-
-    public double scleraRadius() {
-        return radius * scleraRatio;
-    }
-
-    public double irisRadius() {
-        return radius * irisRatio;
-    }
-
-    public double scleraRestOffsetX() {
-        return radius * scleraOffsetXRatio;
-    }
-
-    public double scleraRestOffsetY() {
-        return radius * scleraOffsetYRatio;
-    }
-
-    public double irisRestOffsetX() {
-        return radius * irisOffsetXRatio;
-    }
-
-    public double irisRestOffsetY() {
-        return radius * irisOffsetYRatio;
-    }
-
-    public CompanionMorphology withRadius(double radius) {
-        return new CompanionMorphology(
-            radius,
-            scleraRatio,
-            irisRatio,
-            scleraOffsetXRatio,
-            scleraOffsetYRatio,
-            irisOffsetXRatio,
-            irisOffsetYRatio,
-            pupilShape,
-            palette,
-            unfoldWidth,
-            unfoldHeight
-        );
-    }
-
-    public CompanionMorphology withPupilShape(PupilShape pupilShape) {
-        return new CompanionMorphology(
-            radius,
-            scleraRatio,
-            irisRatio,
-            scleraOffsetXRatio,
-            scleraOffsetYRatio,
-            irisOffsetXRatio,
-            irisOffsetYRatio,
-            pupilShape,
-            palette,
-            unfoldWidth,
-            unfoldHeight
-        );
-    }
-
-    public CompanionMorphology withPalette(CompanionPalette palette) {
-        return new CompanionMorphology(
-            radius,
-            scleraRatio,
-            irisRatio,
-            scleraOffsetXRatio,
-            scleraOffsetYRatio,
-            irisOffsetXRatio,
-            irisOffsetYRatio,
-            pupilShape,
-            palette,
-            unfoldWidth,
-            unfoldHeight
-        );
-    }
-
-    public CompanionMorphology withUnfoldSize(double unfoldWidth, double unfoldHeight) {
-        return new CompanionMorphology(
-            radius,
-            scleraRatio,
-            irisRatio,
-            scleraOffsetXRatio,
-            scleraOffsetYRatio,
-            irisOffsetXRatio,
-            irisOffsetYRatio,
-            pupilShape,
-            palette,
-            unfoldWidth,
-            unfoldHeight
-        );
-    }
-
-    public CompanionMorphology withSclera(double scleraRatio, double scleraOffsetXRatio, double scleraOffsetYRatio) {
-        return new CompanionMorphology(
-            radius,
-            scleraRatio,
-            irisRatio,
-            scleraOffsetXRatio,
-            scleraOffsetYRatio,
-            irisOffsetXRatio,
-            irisOffsetYRatio,
-            pupilShape,
-            palette,
-            unfoldWidth,
-            unfoldHeight
-        );
-    }
-
-    public CompanionMorphology withIris(double irisRatio, double irisOffsetXRatio, double irisOffsetYRatio) {
-        return new CompanionMorphology(
-            radius,
-            scleraRatio,
-            irisRatio,
-            scleraOffsetXRatio,
-            scleraOffsetYRatio,
-            irisOffsetXRatio,
-            irisOffsetYRatio,
-            pupilShape,
-            palette,
-            unfoldWidth,
-            unfoldHeight
-        );
-    }
-
-    private static void requirePositiveFinite(double value, String name) {
-        if (!Double.isFinite(value) || value <= 0.0) {
-            throw new IllegalArgumentException(name + " must be finite and > 0, got " + value);
+        bodyShape = bodyShape != null ? bodyShape : CompanionShape.CIRCLE;
+        eyeShape = eyeShape != null ? eyeShape : CompanionShape.CIRCLE;
+        pupilShape = pupilShape != null ? pupilShape : CompanionShape.CIRCLE;
+        bodyColorHex = CompanionColors.normalizeHex(bodyColorHex, CompanionColors.DEFAULT_BODY_HEX);
+        eyeColorHex = CompanionColors.normalizeHex(eyeColorHex, CompanionColors.DEFAULT_EYE_HEX);
+        pupilColorHex = CompanionColors.normalizeHex(pupilColorHex, CompanionColors.DEFAULT_PUPIL_HEX);
+        bodyScale = clamp(bodyScale, MIN_BODY_SCALE, MAX_BODY_SCALE, DEFAULT_BODY_SCALE);
+        eyeScale = clamp(eyeScale, MIN_EYE_SCALE, MAX_EYE_SCALE, DEFAULT_EYE_SCALE);
+        pupilScale = clamp(pupilScale, MIN_PUPIL_SCALE, MAX_PUPIL_SCALE, DEFAULT_PUPIL_SCALE);
+        shadowOffsetX = clamp(shadowOffsetX, MIN_SHADOW_OFFSET, MAX_SHADOW_OFFSET, DEFAULT_SHADOW_OFFSET_X);
+        shadowOffsetY = clamp(shadowOffsetY, MIN_SHADOW_OFFSET, MAX_SHADOW_OFFSET, DEFAULT_SHADOW_OFFSET_Y);
+        if (automaticShadow) {
+            customShadowDarkHex = null;
+            customShadowLightHex = null;
+        } else {
+            CompanionColors.ShadowTones autoTones = CompanionColors.decomposeBody(bodyColorHex);
+            customShadowDarkHex = CompanionColors.normalizeHex(customShadowDarkHex, autoTones.darkHex());
+            customShadowLightHex = CompanionColors.normalizeHex(customShadowLightHex, autoTones.lightHex());
         }
     }
 
-    private static void requireFinite(double value, String name) {
+    /** Effective outer body radius in logical pixels. */
+    public double radius() {
+        return BASE_RADIUS * bodyScale;
+    }
+
+    public Color bodyColor() {
+        return CompanionColors.parseColor(bodyColorHex, CompanionColors.DEFAULT_BODY_HEX);
+    }
+
+    public Color eyeColor() {
+        return CompanionColors.parseColor(eyeColorHex, CompanionColors.DEFAULT_EYE_HEX);
+    }
+
+    public Color pupilColor() {
+        return CompanionColors.parseColor(pupilColorHex, CompanionColors.DEFAULT_PUPIL_HEX);
+    }
+
+    public String effectiveShadowDarkHex() {
+        if (automaticShadow) {
+            return CompanionColors.decomposeBody(bodyColorHex).darkHex();
+        }
+        return customShadowDarkHex;
+    }
+
+    public String effectiveShadowLightHex() {
+        if (automaticShadow) {
+            return CompanionColors.decomposeBody(bodyColorHex).lightHex();
+        }
+        return customShadowLightHex;
+    }
+
+    public Color effectiveShadowDarkColor() {
+        return CompanionColors.parseColor(effectiveShadowDarkHex(), CompanionColors.DEFAULT_BODY_HEX);
+    }
+
+    public Color effectiveShadowLightColor() {
+        return CompanionColors.parseColor(effectiveShadowLightHex(), CompanionColors.DEFAULT_BODY_HEX);
+    }
+
+    public String contrastInkHex() {
+        return CompanionColors.contrastInkHex(bodyColorHex);
+    }
+
+    public Color contrastInkColor() {
+        return CompanionColors.contrastInkColor(bodyColorHex);
+    }
+
+    public CompanionMorphology withBodyShape(CompanionShape bodyShape) {
+        return new CompanionMorphology(
+            bodyShape,
+            eyeShape,
+            pupilShape,
+            bodyColorHex,
+            eyeColorHex,
+            pupilColorHex,
+            bodyScale,
+            eyeScale,
+            pupilScale,
+            shadowOffsetX,
+            shadowOffsetY,
+            automaticShadow,
+            customShadowDarkHex,
+            customShadowLightHex
+        );
+    }
+
+    public CompanionMorphology withEyeShape(CompanionShape eyeShape) {
+        return new CompanionMorphology(
+            bodyShape,
+            eyeShape,
+            pupilShape,
+            bodyColorHex,
+            eyeColorHex,
+            pupilColorHex,
+            bodyScale,
+            eyeScale,
+            pupilScale,
+            shadowOffsetX,
+            shadowOffsetY,
+            automaticShadow,
+            customShadowDarkHex,
+            customShadowLightHex
+        );
+    }
+
+    public CompanionMorphology withPupilShape(CompanionShape pupilShape) {
+        return new CompanionMorphology(
+            bodyShape,
+            eyeShape,
+            pupilShape,
+            bodyColorHex,
+            eyeColorHex,
+            pupilColorHex,
+            bodyScale,
+            eyeScale,
+            pupilScale,
+            shadowOffsetX,
+            shadowOffsetY,
+            automaticShadow,
+            customShadowDarkHex,
+            customShadowLightHex
+        );
+    }
+
+    public CompanionMorphology withBodyColor(String bodyColorHex) {
+        return new CompanionMorphology(
+            bodyShape,
+            eyeShape,
+            pupilShape,
+            bodyColorHex,
+            eyeColorHex,
+            pupilColorHex,
+            bodyScale,
+            eyeScale,
+            pupilScale,
+            shadowOffsetX,
+            shadowOffsetY,
+            automaticShadow,
+            customShadowDarkHex,
+            customShadowLightHex
+        );
+    }
+
+    public CompanionMorphology withEyeColor(String eyeColorHex) {
+        return new CompanionMorphology(
+            bodyShape,
+            eyeShape,
+            pupilShape,
+            bodyColorHex,
+            eyeColorHex,
+            pupilColorHex,
+            bodyScale,
+            eyeScale,
+            pupilScale,
+            shadowOffsetX,
+            shadowOffsetY,
+            automaticShadow,
+            customShadowDarkHex,
+            customShadowLightHex
+        );
+    }
+
+    public CompanionMorphology withPupilColor(String pupilColorHex) {
+        return new CompanionMorphology(
+            bodyShape,
+            eyeShape,
+            pupilShape,
+            bodyColorHex,
+            eyeColorHex,
+            pupilColorHex,
+            bodyScale,
+            eyeScale,
+            pupilScale,
+            shadowOffsetX,
+            shadowOffsetY,
+            automaticShadow,
+            customShadowDarkHex,
+            customShadowLightHex
+        );
+    }
+
+    public CompanionMorphology withBodyScale(double bodyScale) {
+        return new CompanionMorphology(
+            bodyShape,
+            eyeShape,
+            pupilShape,
+            bodyColorHex,
+            eyeColorHex,
+            pupilColorHex,
+            bodyScale,
+            eyeScale,
+            pupilScale,
+            shadowOffsetX,
+            shadowOffsetY,
+            automaticShadow,
+            customShadowDarkHex,
+            customShadowLightHex
+        );
+    }
+
+    public CompanionMorphology withEyeScale(double eyeScale) {
+        return new CompanionMorphology(
+            bodyShape,
+            eyeShape,
+            pupilShape,
+            bodyColorHex,
+            eyeColorHex,
+            pupilColorHex,
+            bodyScale,
+            eyeScale,
+            pupilScale,
+            shadowOffsetX,
+            shadowOffsetY,
+            automaticShadow,
+            customShadowDarkHex,
+            customShadowLightHex
+        );
+    }
+
+    public CompanionMorphology withPupilScale(double pupilScale) {
+        return new CompanionMorphology(
+            bodyShape,
+            eyeShape,
+            pupilShape,
+            bodyColorHex,
+            eyeColorHex,
+            pupilColorHex,
+            bodyScale,
+            eyeScale,
+            pupilScale,
+            shadowOffsetX,
+            shadowOffsetY,
+            automaticShadow,
+            customShadowDarkHex,
+            customShadowLightHex
+        );
+    }
+
+    public CompanionMorphology withShadowOffset(double shadowOffsetX, double shadowOffsetY) {
+        return new CompanionMorphology(
+            bodyShape,
+            eyeShape,
+            pupilShape,
+            bodyColorHex,
+            eyeColorHex,
+            pupilColorHex,
+            bodyScale,
+            eyeScale,
+            pupilScale,
+            shadowOffsetX,
+            shadowOffsetY,
+            automaticShadow,
+            customShadowDarkHex,
+            customShadowLightHex
+        );
+    }
+
+    public CompanionMorphology withAutomaticShadow(boolean automaticShadow) {
+        return new CompanionMorphology(
+            bodyShape,
+            eyeShape,
+            pupilShape,
+            bodyColorHex,
+            eyeColorHex,
+            pupilColorHex,
+            bodyScale,
+            eyeScale,
+            pupilScale,
+            shadowOffsetX,
+            shadowOffsetY,
+            automaticShadow,
+            customShadowDarkHex,
+            customShadowLightHex
+        );
+    }
+
+    public CompanionMorphology withCustomShadowColors(String darkHex, String lightHex) {
+        return new CompanionMorphology(
+            bodyShape,
+            eyeShape,
+            pupilShape,
+            bodyColorHex,
+            eyeColorHex,
+            pupilColorHex,
+            bodyScale,
+            eyeScale,
+            pupilScale,
+            shadowOffsetX,
+            shadowOffsetY,
+            false,
+            darkHex,
+            lightHex
+        );
+    }
+
+    private static double clamp(double value, double min, double max, double fallback) {
         if (!Double.isFinite(value)) {
-            throw new IllegalArgumentException(name + " must be finite, got " + value);
+            return fallback;
         }
+        return Math.max(min, Math.min(max, value));
     }
 }

@@ -1,6 +1,5 @@
 package escoria.companion;
 
-import escoria.companion.CompanionMorphology.PupilShape;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -16,119 +15,109 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CompanionSettingsTest {
 
-    @Test
-    void missingSettingsFileReturnsDefaults(@TempDir Path tempDir) throws IOException {
-        Path missing = tempDir.resolve("nested").resolve("companion.properties");
-        CompanionSettings loaded = CompanionSettings.load(missing);
-        assertEquals(CompanionSettings.DEFAULT, loaded);
-        assertFalse(loaded.hasAnchor());
-    }
+    @TempDir
+    Path tempDir;
 
     @Test
-    void roundTripSavePreservesUnrelatedKeysVerbatimWhileUpdatingCompanionKeys(@TempDir Path tempDir)
-        throws IOException {
-        Path settingsPath = tempDir.resolve("companion.properties");
+    void roundTripSavesAndLoadsAllFieldsForCustomAndAutoShadow() throws IOException {
+        Path file = tempDir.resolve("companion.properties");
 
-        var initial = new Properties();
-        initial.setProperty("custom.note", "keep");
-        initial.setProperty("routine.trigger", "abc");
-        initial.setProperty("alwaysOnTop", "false");
-        initial.setProperty("opacity", "0.85");
-        try (var writer = Files.newBufferedWriter(settingsPath, StandardCharsets.UTF_8)) {
-            initial.store(writer, "Existing properties");
-        }
-
-        CompanionSettings loaded = CompanionSettings.load(settingsPath);
-        assertFalse(loaded.alwaysOnTop());
-        assertEquals(0.85, loaded.opacity(), 1e-6);
-
-        CompanionSettings updated = new CompanionSettings(
-            true,
-            0.65,
-            SurfaceMode.FRAMING,
-            CompanionPalette.MIST,
-            PupilShape.DIAMOND,
-            1420.5,
-            880.25
+        var customMorph = new CompanionMorphology(
+            CompanionShape.HEX,
+            CompanionShape.DIAMOND,
+            CompanionShape.SQUARE,
+            "#A7B7A7",
+            "#151918",
+            "#CB795B",
+            1.35,
+            0.72,
+            0.31,
+            -0.14,
+            0.19,
+            false,
+            "#1B2620",
+            "#EDF2ED"
         );
-        CompanionSettings.save(settingsPath, updated);
+        var settings = new CompanionSettings(false, 0.78, customMorph, 1240.5, 680.25);
 
-        var rawAfter = new Properties();
-        try (var reader = Files.newBufferedReader(settingsPath, StandardCharsets.UTF_8)) {
-            rawAfter.load(reader);
-        }
-        assertEquals("keep", rawAfter.getProperty("custom.note"));
-        assertEquals("abc", rawAfter.getProperty("routine.trigger"));
-        assertEquals("true", rawAfter.getProperty(CompanionSettings.KEY_ALWAYS_ON_TOP));
-        assertEquals("0.65", rawAfter.getProperty(CompanionSettings.KEY_OPACITY));
-        assertEquals("FRAMING", rawAfter.getProperty(CompanionSettings.KEY_SURFACE_MODE));
-        assertEquals("MIST", rawAfter.getProperty(CompanionSettings.KEY_PALETTE));
-        assertEquals("DIAMOND", rawAfter.getProperty(CompanionSettings.KEY_PUPIL_SHAPE));
-        assertEquals("1420.5", rawAfter.getProperty(CompanionSettings.KEY_ANCHOR_X));
-        assertEquals("880.25", rawAfter.getProperty(CompanionSettings.KEY_ANCHOR_Y));
+        CompanionSettings.save(file, settings);
+        CompanionSettings loaded = CompanionSettings.load(file);
 
-        CompanionSettings reloaded = CompanionSettings.load(settingsPath);
-        assertEquals(updated, reloaded);
-        assertTrue(reloaded.hasAnchor());
+        assertFalse(loaded.alwaysOnTop());
+        assertEquals(0.78, loaded.opacity(), 1e-9);
+        assertEquals(1240.5, loaded.anchorX(), 1e-9);
+        assertEquals(680.25, loaded.anchorY(), 1e-9);
+        assertEquals(customMorph, loaded.morphology());
 
-        // Saving without anchor removes anchor keys while still preserving unrelated keys
-        CompanionSettings.save(settingsPath, updated.withoutAnchor());
-        var rawWithoutAnchor = new Properties();
-        try (var reader = Files.newBufferedReader(settingsPath, StandardCharsets.UTF_8)) {
-            rawWithoutAnchor.load(reader);
-        }
-        assertEquals("keep", rawWithoutAnchor.getProperty("custom.note"));
-        assertEquals("abc", rawWithoutAnchor.getProperty("routine.trigger"));
-        assertNull(rawWithoutAnchor.getProperty(CompanionSettings.KEY_ANCHOR_X));
-        assertNull(rawWithoutAnchor.getProperty(CompanionSettings.KEY_ANCHOR_Y));
+        // Switching back to automatic shadow and clearing anchor removes custom shadow & anchor keys
+        CompanionSettings autoSettings = loaded
+            .withMorphology(loaded.morphology().withAutomaticShadow(true))
+            .withoutAnchor();
+        CompanionSettings.save(file, autoSettings);
+
+        CompanionSettings reloadedAuto = CompanionSettings.load(file);
+        assertTrue(reloadedAuto.morphology().automaticShadow());
+        assertNull(reloadedAuto.morphology().customShadowDarkHex());
+        assertNull(reloadedAuto.morphology().customShadowLightHex());
+        assertFalse(reloadedAuto.hasAnchor());
+        assertNull(reloadedAuto.anchorX());
+        assertNull(reloadedAuto.anchorY());
     }
 
     @Test
-    void clampsAndValidatesOutOfRangeOrInvalidOpacityAndMalformedProperties(@TempDir Path tempDir)
-        throws IOException {
-        Path tooLowPath = tempDir.resolve("low.properties");
-        Files.writeString(tooLowPath, "opacity=0.05\n", StandardCharsets.UTF_8);
-        assertEquals(CompanionSettings.MIN_OPACITY, CompanionSettings.load(tooLowPath).opacity(), 1e-6);
+    void savePreservesUnrelatedKeysInExistingPropertiesFile() throws IOException {
+        Path file = tempDir.resolve("companion.properties");
+        Files.writeString(
+            file,
+            """
+            # Existing custom owner settings
+            custom.unrelated.key = keep-me
+            another.plugin.flag = 42
+            """,
+            StandardCharsets.UTF_8
+        );
 
-        Path tooHighPath = tempDir.resolve("high.properties");
-        Files.writeString(tooHighPath, "opacity=2.5\n", StandardCharsets.UTF_8);
-        assertEquals(CompanionSettings.MAX_OPACITY, CompanionSettings.load(tooHighPath).opacity(), 1e-6);
+        CompanionSettings.save(file, CompanionSettings.DEFAULT.withOpacity(0.85));
 
-        Path nonNumericPath = tempDir.resolve("bad.properties");
-        Files.writeString(nonNumericPath, "opacity=not-a-number\n", StandardCharsets.UTF_8);
-        assertEquals(CompanionSettings.DEFAULT_OPACITY, CompanionSettings.load(nonNumericPath).opacity(), 1e-6);
-
-        Path nanPath = tempDir.resolve("nan.properties");
-        Files.writeString(nanPath, "opacity=NaN\nalwaysOnTop=maybe\nsurfaceMode=BOGUS\nanchorX=10\n",
-            StandardCharsets.UTF_8);
-        CompanionSettings nanLoaded = CompanionSettings.load(nanPath);
-        assertEquals(CompanionSettings.DEFAULT_OPACITY, nanLoaded.opacity(), 1e-6);
-        assertEquals(CompanionSettings.DEFAULT_ALWAYS_ON_TOP, nanLoaded.alwaysOnTop());
-        assertEquals(CompanionSettings.DEFAULT_SURFACE_MODE, nanLoaded.surfaceMode());
-        assertFalse(nanLoaded.hasAnchor(), "Partial anchorX without anchorY must be ignored");
+        var raw = new Properties();
+        try (var reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            raw.load(reader);
+        }
+        assertEquals("keep-me", raw.getProperty("custom.unrelated.key"));
+        assertEquals("42", raw.getProperty("another.plugin.flag"));
+        assertEquals("0.85", raw.getProperty(CompanionSettings.KEY_OPACITY));
     }
 
     @Test
-    void atomicSaveReplacesExistingFileWithoutLeavingTempFilesAndRecoversFromMalformedEscapes(@TempDir Path tempDir)
-        throws IOException {
-        Path settingsPath = tempDir.resolve("companion.properties");
-        CompanionSettings first = CompanionSettings.DEFAULT.withOpacity(0.8).withPalette(CompanionPalette.SAGE);
-        CompanionSettings.save(settingsPath, first);
+    void loadHandlesMissingFileOutOfRangeValuesAndLegacyPupilShapeFallback() throws IOException {
+        Path missing = tempDir.resolve("does-not-exist.properties");
+        assertEquals(CompanionSettings.DEFAULT, CompanionSettings.load(missing));
 
-        CompanionSettings second = first.withOpacity(0.55).withSurfaceMode(SurfaceMode.STRIP);
-        CompanionSettings.save(settingsPath, second);
+        var props = new Properties();
+        props.setProperty(CompanionSettings.KEY_ALWAYS_ON_TOP, "not-a-bool");
+        props.setProperty(CompanionSettings.KEY_OPACITY, "0.05");
+        props.setProperty(CompanionSettings.KEY_BODY_SCALE, "99.0");
+        props.setProperty(CompanionSettings.KEY_EYE_SCALE, "NaN");
+        props.setProperty(CompanionSettings.KEY_PUPIL_SCALE, "-3.0");
+        props.setProperty(CompanionSettings.KEY_SHADOW_OFFSET_X, "2.5");
+        props.setProperty(CompanionSettings.KEY_SHADOW_OFFSET_Y, "-2.5");
+        props.setProperty(CompanionSettings.KEY_BODY_COLOR, "bad-hex");
+        props.setProperty("pupilShape", "HEXAGON");
+        props.setProperty(CompanionSettings.KEY_ANCHOR_X, "300.0");
+        // Missing anchorY -> partial anchor discarded
 
-        assertEquals(second, CompanionSettings.load(settingsPath));
-        try (var entries = Files.list(tempDir)) {
-            var files = entries.toList();
-            assertEquals(1, files.size(), "Atomic save must not leave sibling temp files behind");
-            assertEquals(settingsPath, files.getFirst());
-        }
-
-        // Malformed unicode escape sequence triggers IllegalArgumentException in Properties.load
-        Files.writeString(settingsPath, "opacity=\\uZZZZ\n", StandardCharsets.UTF_8);
-        CompanionSettings recovered = CompanionSettings.DEFAULT.withPalette(CompanionPalette.CLAY);
-        CompanionSettings.save(settingsPath, recovered);
-        assertEquals(recovered, CompanionSettings.load(settingsPath));
+        CompanionSettings parsed = CompanionSettings.fromProperties(props);
+        assertEquals(CompanionSettings.DEFAULT_ALWAYS_ON_TOP, parsed.alwaysOnTop());
+        assertEquals(CompanionSettings.MIN_OPACITY, parsed.opacity(), 1e-9);
+        assertEquals(CompanionMorphology.MAX_BODY_SCALE, parsed.morphology().bodyScale(), 1e-9);
+        assertEquals(CompanionMorphology.DEFAULT_EYE_SCALE, parsed.morphology().eyeScale(), 1e-9);
+        assertEquals(CompanionMorphology.MIN_PUPIL_SCALE, parsed.morphology().pupilScale(), 1e-9);
+        assertEquals(CompanionMorphology.MAX_SHADOW_OFFSET, parsed.morphology().shadowOffsetX(), 1e-9);
+        assertEquals(CompanionMorphology.MIN_SHADOW_OFFSET, parsed.morphology().shadowOffsetY(), 1e-9);
+        assertEquals(CompanionColors.DEFAULT_BODY_HEX, parsed.morphology().bodyColorHex());
+        assertEquals(CompanionShape.HEX, parsed.morphology().pupilShape());
+        assertFalse(parsed.hasAnchor());
+        assertNull(parsed.anchorX());
+        assertNull(parsed.anchorY());
     }
 }

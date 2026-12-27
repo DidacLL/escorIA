@@ -1,7 +1,10 @@
 package escoria.companion;
 
 import escoria.protocol.Notification;
+import escoria.protocol.OperationDTO;
+import escoria.protocol.TriggerDTO;
 import java.net.URL;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -14,52 +17,133 @@ import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ColorPicker;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 
 /**
- * Compact constructivist JavaFX surface hosted inside {@link CompanionCreatureView} when unfolded.
- * <p>
- * Presents Core connection status, pending {@link Notification} rows with incremental UUID diffing
- * (preserving active reply drafts across polls), and minimal window controls.
+ * Compact constructivist JavaFX content host rendered inside the Companion's radially unfolded
+ * surface. Switches cleanly between {@link Mode#MENU}, {@link Mode#SEARCH}, {@link Mode#PRESENT},
+ * {@link Mode#FORM}, and {@link Mode#APPEARANCE}.
  */
 public final class CompanionSurfaceContent extends VBox {
-    private final Label titleLabel = new Label("escorIA");
-    private final Label statusLabel = new Label("Connecting to Core…");
-    private final Button retractButton = new Button("Retract");
 
-    private final Label messagesHeaderLabel = new Label("Messages");
+    /** Active surface view mode hosted inside the Companion's unfolded polygon. */
+    public enum Mode {
+        MENU,
+        SEARCH,
+        PRESENT,
+        FORM,
+        APPEARANCE
+    }
+
+    private final Label kickerLabel = new Label("ESCORIA");
+    private final Label statusLabel = new Label("Connecting…");
+    private final Button retractButton = new Button("×");
+    private final VBox bodyHost = new VBox(5);
+
+    // MENU view
+    private final VBox menuPane = new VBox(5);
+    private final Button menuSearchButton = new Button("Search / prompt");
+    private final Button menuMessagesButton = new Button("Messages");
+    private final Button menuAppearanceButton = new Button("Appearance");
+    private final Button menuDashboardButton = new Button("Open Dashboard");
+    private final Button menuCloseButton = new Button("Close Companion");
+    private final VBox menuContextBox = new VBox(4);
+
+    // SEARCH view
+    private final VBox searchPane = new VBox(5);
+    private final TextField searchField = new TextField();
+    private final VBox searchResultsBox = new VBox(4);
+    private final ScrollPane searchScroll = new ScrollPane();
+    private List<CompanionSearchIndex.Entry> currentSearchResults = List.of();
+
+    // PRESENT view (notifications + latest result)
+    private final VBox presentPane = new VBox(5);
+    private final VBox resultCard = new VBox(3);
+    private final Label resultTitleLabel = new Label();
+    private final Label resultBodyLabel = new Label();
     private final Label emptyMessagesLabel = new Label("No pending messages");
     private final VBox noticesBox = new VBox(5);
-    private final ScrollPane messagesScroll = new ScrollPane();
-
-    private final CheckBox alwaysOnTopCheckBox = new CheckBox("Always on top");
-    private final Label opacityLabel = new Label("Opacity");
-    private final Slider opacitySlider = new Slider(
-        CompanionSettings.MIN_OPACITY,
-        CompanionSettings.MAX_OPACITY,
-        CompanionSettings.DEFAULT_OPACITY
-    );
-
+    private final ScrollPane presentScroll = new ScrollPane();
     private final Map<UUID, VBox> noticeRows = new HashMap<>();
     private final Map<UUID, Button> noticeButtons = new HashMap<>();
-    private final Map<UUID, Label> noticeMessageLabels = new HashMap<>();
+    private final Map<UUID, Label> noticeLabels = new HashMap<>();
 
-    private CompanionPalette currentPalette = CompanionPalette.MINERAL;
+    // FORM view (compact inline single-value input for simple Operations invoked from Search)
+    private final VBox formPane = new VBox(6);
+    private final Label formHeadingLabel = new Label();
+    private final Label formFieldLabel = new Label();
+    private final TextField formInputField = new TextField();
+    private final Button formApplyButton = new Button("Run");
+    private final Button formCancelButton = new Button("Cancel");
+    private OperationDTO activeFormOperation;
+
+    // APPEARANCE view
+    private final VBox appearancePane = new VBox(5);
+    private final ScrollPane appearanceScroll = new ScrollPane();
+    private final ComboBox<CompanionShape> bodyShapeBox = new ComboBox<>();
+    private final ComboBox<CompanionShape> eyeShapeBox = new ComboBox<>();
+    private final ComboBox<CompanionShape> pupilShapeBox = new ComboBox<>();
+    private final ColorPicker bodyColorPicker = new ColorPicker();
+    private final ColorPicker eyeColorPicker = new ColorPicker();
+    private final ColorPicker pupilColorPicker = new ColorPicker();
+    private final Slider bodyScaleSlider = new Slider(
+        CompanionMorphology.MIN_BODY_SCALE, CompanionMorphology.MAX_BODY_SCALE, CompanionMorphology.DEFAULT_BODY_SCALE
+    );
+    private final Slider eyeScaleSlider = new Slider(
+        CompanionMorphology.MIN_EYE_SCALE, CompanionMorphology.MAX_EYE_SCALE, CompanionMorphology.DEFAULT_EYE_SCALE
+    );
+    private final Slider pupilScaleSlider = new Slider(
+        CompanionMorphology.MIN_PUPIL_SCALE, CompanionMorphology.MAX_PUPIL_SCALE, CompanionMorphology.DEFAULT_PUPIL_SCALE
+    );
+    private final Slider shadowXSlider = new Slider(
+        CompanionMorphology.MIN_SHADOW_OFFSET, CompanionMorphology.MAX_SHADOW_OFFSET, CompanionMorphology.DEFAULT_SHADOW_OFFSET_X
+    );
+    private final Slider shadowYSlider = new Slider(
+        CompanionMorphology.MIN_SHADOW_OFFSET, CompanionMorphology.MAX_SHADOW_OFFSET, CompanionMorphology.DEFAULT_SHADOW_OFFSET_Y
+    );
+    private final CheckBox autoShadowCheck = new CheckBox("Auto shadow tones");
+    private final ColorPicker shadowDarkPicker = new ColorPicker();
+    private final ColorPicker shadowLightPicker = new ColorPicker();
+    private final CheckBox alwaysOnTopCheck = new CheckBox("Always on top");
+    private final Slider opacitySlider = new Slider(
+        CompanionSettings.MIN_OPACITY, CompanionSettings.MAX_OPACITY, CompanionSettings.DEFAULT_OPACITY
+    );
+    private final Button resetMorphButton = new Button("Reset defaults");
+
+    private Mode mode = Mode.PRESENT;
+    private CompanionMorphology currentMorphology = CompanionMorphology.DEFAULT;
     private boolean syncing;
 
+    // Callbacks
     private Runnable onRetract = () -> {};
-    private Consumer<Boolean> onAlwaysOnTopChanged = selected -> {};
-    private DoubleConsumer onOpacityPreview = value -> {};
-    private DoubleConsumer onOpacityCommit = value -> {};
+    private Runnable onOpenSearch = () -> {};
+    private Runnable onOpenMessages = () -> {};
+    private Runnable onOpenAppearance = () -> {};
+    private Runnable onOpenDashboard = () -> {};
+    private Runnable onCloseCompanion = () -> {};
+    private Runnable onDetachWindow = () -> {};
+    private Consumer<String> onSearchQueryChanged = query -> {};
+    private Consumer<CompanionSearchIndex.Entry> onSearchEntryActivated = entry -> {};
+    private Consumer<String> onPromptSubmitted = text -> {};
+    private BiConsumer<OperationDTO, String> onFormSubmitted = (op, val) -> {};
+    private Consumer<CompanionMorphology> onMorphologyChanged = m -> {};
+    private Consumer<Boolean> onAlwaysOnTopChanged = v -> {};
+    private DoubleConsumer onOpacityPreview = v -> {};
+    private DoubleConsumer onOpacityCommit = v -> {};
 
     public CompanionSurfaceContent() {
         getStyleClass().add("companion-surface");
@@ -68,26 +152,30 @@ public final class CompanionSurfaceContent extends VBox {
             getStylesheets().add(css.toExternalForm());
         }
 
-        setSpacing(4);
+        setSpacing(5);
         setPadding(new Insets(2));
         setFillWidth(true);
 
-        var header = buildHeader();
-        var topRule = buildRule();
-        var messagesArea = buildMessagesArea();
-        var bottomRule = buildRule();
-        var settingsArea = buildSettingsArea();
+        HBox header = buildHeader();
+        Region rule = buildRule();
+        bodyHost.setFillWidth(true);
+        VBox.setVgrow(bodyHost, Priority.ALWAYS);
 
-        getChildren().addAll(header, topRule, messagesArea, bottomRule, settingsArea);
-        applyPalette(CompanionPalette.MINERAL);
-        updateEmptyState();
+        buildMenuPane();
+        buildSearchPane();
+        buildPresentPane();
+        buildFormPane();
+        buildAppearancePane();
+
+        getChildren().addAll(header, rule, bodyHost);
+        setMode(Mode.PRESENT);
+        applyMorphologyTheme(CompanionMorphology.DEFAULT);
     }
 
     private HBox buildHeader() {
-        titleLabel.getStyleClass().add("companion-title");
+        kickerLabel.getStyleClass().add("companion-kicker");
         statusLabel.getStyleClass().add("companion-status");
         statusLabel.setMinWidth(0);
-        statusLabel.setMaxWidth(Double.MAX_VALUE);
 
         retractButton.getStyleClass().add("companion-button");
         retractButton.setMinWidth(Region.USE_PREF_SIZE);
@@ -96,70 +184,314 @@ public final class CompanionSurfaceContent extends VBox {
         var spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        var header = new HBox(8, titleLabel, statusLabel, spacer, retractButton);
+        var header = new HBox(6, kickerLabel, statusLabel, spacer, retractButton);
         header.setAlignment(Pos.CENTER_LEFT);
         return header;
     }
 
-    private VBox buildMessagesArea() {
-        messagesHeaderLabel.getStyleClass().add("companion-section-label");
-        emptyMessagesLabel.getStyleClass().add("companion-empty-label");
+    private void buildMenuPane() {
+        menuPane.setFillWidth(true);
+        configureMenuButton(menuSearchButton, () -> onOpenSearch.run());
+        configureMenuButton(menuMessagesButton, () -> onOpenMessages.run());
+        configureMenuButton(menuAppearanceButton, () -> onOpenAppearance.run());
+        configureMenuButton(menuDashboardButton, () -> onOpenDashboard.run());
+        configureMenuButton(menuCloseButton, () -> onCloseCompanion.run());
 
-        noticesBox.getStyleClass().add("companion-notices");
-        noticesBox.setFillWidth(true);
-
-        var scrollContent = new VBox(4, emptyMessagesLabel, noticesBox);
-        scrollContent.setFillWidth(true);
-
-        messagesScroll.getStyleClass().add("companion-scroll");
-        messagesScroll.setContent(scrollContent);
-        messagesScroll.setFitToWidth(true);
-        messagesScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        messagesScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        messagesScroll.setMinHeight(56);
-        VBox.setVgrow(messagesScroll, Priority.ALWAYS);
-
-        var box = new VBox(3, messagesHeaderLabel, messagesScroll);
-        box.setFillWidth(true);
-        VBox.setVgrow(box, Priority.ALWAYS);
-        return box;
+        menuContextBox.setFillWidth(true);
+        menuPane.getChildren().addAll(
+            menuSearchButton,
+            menuMessagesButton,
+            menuContextBox,
+            menuAppearanceButton,
+            menuDashboardButton,
+            menuCloseButton
+        );
     }
 
-    private HBox buildSettingsArea() {
-        alwaysOnTopCheckBox.getStyleClass().add("companion-checkbox");
-        alwaysOnTopCheckBox.setSelected(CompanionSettings.DEFAULT_ALWAYS_ON_TOP);
-        alwaysOnTopCheckBox.setMinWidth(Region.USE_PREF_SIZE);
-        alwaysOnTopCheckBox.selectedProperty().addListener((obs, oldVal, newVal) -> {
+    private static void configureMenuButton(Button button, Runnable action) {
+        button.getStyleClass().add("companion-menu-item");
+        button.setMaxWidth(Double.MAX_VALUE);
+        button.setOnAction(event -> action.run());
+    }
+
+    private void buildSearchPane() {
+        searchPane.setFillWidth(true);
+        VBox.setVgrow(searchPane, Priority.ALWAYS);
+
+        searchField.getStyleClass().add("companion-search-field");
+        searchField.setPromptText("Search routine, action, or prompt…");
+        searchField.textProperty().addListener((obs, oldVal, newVal) -> {
             if (!syncing) {
-                onAlwaysOnTopChanged.accept(Boolean.TRUE.equals(newVal));
+                onSearchQueryChanged.accept(newVal == null ? "" : newVal);
+            }
+        });
+        searchField.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ESCAPE) {
+                onRetract.run();
+                event.consume();
+            } else if (event.getCode() == KeyCode.ENTER) {
+                submitSearchOrPrompt();
+                event.consume();
             }
         });
 
-        opacityLabel.getStyleClass().add("companion-setting-label");
-        opacityLabel.setMinWidth(Region.USE_PREF_SIZE);
+        searchResultsBox.setFillWidth(true);
+        searchScroll.getStyleClass().add("companion-scroll");
+        searchScroll.setContent(searchResultsBox);
+        searchScroll.setFitToWidth(true);
+        searchScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        searchScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        VBox.setVgrow(searchScroll, Priority.ALWAYS);
 
-        opacitySlider.getStyleClass().add("companion-slider");
-        opacitySlider.setMinWidth(60);
-        HBox.setHgrow(opacitySlider, Priority.ALWAYS);
-        opacitySlider.valueProperty().addListener((obs, oldVal, newVal) -> {
+        searchPane.getChildren().addAll(searchField, searchScroll);
+    }
+
+    private void buildPresentPane() {
+        presentPane.setFillWidth(true);
+        VBox.setVgrow(presentPane, Priority.ALWAYS);
+
+        resultCard.getStyleClass().add("companion-notice-row");
+        resultCard.setFillWidth(true);
+        resultTitleLabel.getStyleClass().add("companion-result-title");
+        resultBodyLabel.getStyleClass().add("companion-notice-message");
+        resultBodyLabel.setWrapText(true);
+        var clearResult = new Button("Clear");
+        clearResult.getStyleClass().add("companion-button");
+        clearResult.setOnAction(event -> clearRunResult());
+        resultCard.getChildren().addAll(resultTitleLabel, resultBodyLabel, clearResult);
+        setNodeVisible(resultCard, false);
+
+        emptyMessagesLabel.getStyleClass().add("companion-muted");
+        noticesBox.setFillWidth(true);
+
+        var scrollContent = new VBox(5, resultCard, emptyMessagesLabel, noticesBox);
+        scrollContent.setFillWidth(true);
+
+        presentScroll.getStyleClass().add("companion-scroll");
+        presentScroll.setContent(scrollContent);
+        presentScroll.setFitToWidth(true);
+        presentScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        presentScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        VBox.setVgrow(presentScroll, Priority.ALWAYS);
+
+        presentPane.getChildren().add(presentScroll);
+        updatePresentEmptyState();
+    }
+
+    private void buildFormPane() {
+        formPane.setFillWidth(true);
+        formHeadingLabel.getStyleClass().add("companion-result-title");
+        formFieldLabel.getStyleClass().add("companion-section-label");
+        formInputField.getStyleClass().add("companion-reply-field");
+        formInputField.setOnAction(event -> submitForm());
+
+        formApplyButton.getStyleClass().add("companion-button-accent");
+        formApplyButton.setOnAction(event -> submitForm());
+
+        formCancelButton.getStyleClass().add("companion-button");
+        formCancelButton.setOnAction(event -> setMode(Mode.SEARCH));
+
+        var actions = new HBox(8, formApplyButton, formCancelButton);
+        actions.setAlignment(Pos.CENTER_LEFT);
+
+        formPane.getChildren().addAll(formHeadingLabel, formFieldLabel, formInputField, actions);
+    }
+
+    private void buildAppearancePane() {
+        appearancePane.setFillWidth(true);
+        VBox.setVgrow(appearancePane, Priority.ALWAYS);
+
+        bodyShapeBox.getItems().setAll(CompanionShape.values());
+        eyeShapeBox.getItems().setAll(CompanionShape.values());
+        pupilShapeBox.getItems().setAll(CompanionShape.values());
+
+        bodyColorPicker.getStyleClass().add("companion-color-picker");
+        eyeColorPicker.getStyleClass().add("companion-color-picker");
+        pupilColorPicker.getStyleClass().add("companion-color-picker");
+        shadowDarkPicker.getStyleClass().add("companion-color-picker");
+        shadowLightPicker.getStyleClass().add("companion-color-picker");
+
+        for (Slider s : List.of(bodyScaleSlider, eyeScaleSlider, pupilScaleSlider, shadowXSlider, shadowYSlider, opacitySlider)) {
+            s.getStyleClass().add("companion-slider");
+            HBox.setHgrow(s, Priority.ALWAYS);
+        }
+
+        autoShadowCheck.getStyleClass().add("companion-checkbox");
+        alwaysOnTopCheck.getStyleClass().add("companion-checkbox");
+        resetMorphButton.getStyleClass().add("companion-button");
+
+        var swatches = new HBox(4,
+            swatchButton("Mineral", CompanionColors.DEFAULT_BODY_HEX),
+            swatchButton("Sage", CompanionColors.SAGE_HEX),
+            swatchButton("Mist", CompanionColors.MIST_HEX),
+            swatchButton("Clay", CompanionColors.CLAY_HEX)
+        );
+        swatches.setAlignment(Pos.CENTER_LEFT);
+
+        var content = new VBox(5,
+            labeledRow("Body", bodyShapeBox, bodyColorPicker),
+            labeledRow("Body size", bodyScaleSlider),
+            swatches,
+            labeledRow("Eye", eyeShapeBox, eyeColorPicker),
+            labeledRow("Eye size", eyeScaleSlider),
+            labeledRow("Pupil", pupilShapeBox, pupilColorPicker),
+            labeledRow("Pupil size", pupilScaleSlider),
+            buildRule(),
+            labeledRow("Shadow X", shadowXSlider),
+            labeledRow("Shadow Y", shadowYSlider),
+            autoShadowCheck,
+            labeledRow("Tones", shadowDarkPicker, shadowLightPicker),
+            buildRule(),
+            alwaysOnTopCheck,
+            labeledRow("Opacity", opacitySlider),
+            resetMorphButton
+        );
+        content.setFillWidth(true);
+
+        appearanceScroll.getStyleClass().add("companion-scroll");
+        appearanceScroll.setContent(content);
+        appearanceScroll.setFitToWidth(true);
+        appearanceScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        appearanceScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        VBox.setVgrow(appearanceScroll, Priority.ALWAYS);
+
+        appearancePane.getChildren().add(appearanceScroll);
+
+        wireAppearanceListeners();
+    }
+
+    private Button swatchButton(String label, String hex) {
+        var btn = new Button(label);
+        btn.getStyleClass().add("companion-chip");
+        btn.setOnAction(event -> {
+            if (!syncing) {
+                emitMorphology(currentMorphology.withBodyColor(hex));
+            }
+        });
+        return btn;
+    }
+
+    private void wireAppearanceListeners() {
+        bodyShapeBox.setOnAction(e -> {
+            if (!syncing && bodyShapeBox.getValue() != null) {
+                emitMorphology(currentMorphology.withBodyShape(bodyShapeBox.getValue()));
+            }
+        });
+        eyeShapeBox.setOnAction(e -> {
+            if (!syncing && eyeShapeBox.getValue() != null) {
+                emitMorphology(currentMorphology.withEyeShape(eyeShapeBox.getValue()));
+            }
+        });
+        pupilShapeBox.setOnAction(e -> {
+            if (!syncing && pupilShapeBox.getValue() != null) {
+                emitMorphology(currentMorphology.withPupilShape(pupilShapeBox.getValue()));
+            }
+        });
+        bodyColorPicker.setOnAction(e -> {
+            if (!syncing && bodyColorPicker.getValue() != null) {
+                emitMorphology(currentMorphology.withBodyColor(CompanionColors.toHex(bodyColorPicker.getValue())));
+            }
+        });
+        eyeColorPicker.setOnAction(e -> {
+            if (!syncing && eyeColorPicker.getValue() != null) {
+                emitMorphology(currentMorphology.withEyeColor(CompanionColors.toHex(eyeColorPicker.getValue())));
+            }
+        });
+        pupilColorPicker.setOnAction(e -> {
+            if (!syncing && pupilColorPicker.getValue() != null) {
+                emitMorphology(currentMorphology.withPupilColor(CompanionColors.toHex(pupilColorPicker.getValue())));
+            }
+        });
+        bodyScaleSlider.valueProperty().addListener((obs, o, n) -> {
+            if (!syncing) {
+                emitMorphology(currentMorphology.withBodyScale(n.doubleValue()));
+            }
+        });
+        eyeScaleSlider.valueProperty().addListener((obs, o, n) -> {
+            if (!syncing) {
+                emitMorphology(currentMorphology.withEyeScale(n.doubleValue()));
+            }
+        });
+        pupilScaleSlider.valueProperty().addListener((obs, o, n) -> {
+            if (!syncing) {
+                emitMorphology(currentMorphology.withPupilScale(n.doubleValue()));
+            }
+        });
+        shadowXSlider.valueProperty().addListener((obs, o, n) -> {
+            if (!syncing) {
+                emitMorphology(currentMorphology.withShadowOffset(n.doubleValue(), currentMorphology.shadowOffsetY()));
+            }
+        });
+        shadowYSlider.valueProperty().addListener((obs, o, n) -> {
+            if (!syncing) {
+                emitMorphology(currentMorphology.withShadowOffset(currentMorphology.shadowOffsetX(), n.doubleValue()));
+            }
+        });
+        autoShadowCheck.selectedProperty().addListener((obs, o, n) -> {
+            if (!syncing) {
+                boolean auto = Boolean.TRUE.equals(n);
+                updateShadowPickersDisabled(auto);
+                emitMorphology(currentMorphology.withAutomaticShadow(auto));
+            }
+        });
+        shadowDarkPicker.setOnAction(e -> {
+            if (!syncing && shadowDarkPicker.getValue() != null) {
+                emitMorphology(currentMorphology.withCustomShadowColors(
+                    CompanionColors.toHex(shadowDarkPicker.getValue()),
+                    currentMorphology.effectiveShadowLightHex()
+                ));
+            }
+        });
+        shadowLightPicker.setOnAction(e -> {
+            if (!syncing && shadowLightPicker.getValue() != null) {
+                emitMorphology(currentMorphology.withCustomShadowColors(
+                    currentMorphology.effectiveShadowDarkHex(),
+                    CompanionColors.toHex(shadowLightPicker.getValue())
+                ));
+            }
+        });
+        alwaysOnTopCheck.selectedProperty().addListener((obs, o, n) -> {
+            if (!syncing) {
+                onAlwaysOnTopChanged.accept(Boolean.TRUE.equals(n));
+            }
+        });
+        opacitySlider.valueProperty().addListener((obs, o, n) -> {
             if (syncing) {
                 return;
             }
-            double value = newVal.doubleValue();
-            onOpacityPreview.accept(value);
+            double val = n.doubleValue();
+            onOpacityPreview.accept(val);
             if (!opacitySlider.isValueChanging()) {
-                onOpacityCommit.accept(value);
+                onOpacityCommit.accept(val);
             }
         });
-        opacitySlider.valueChangingProperty().addListener((obs, wasChanging, isChanging) -> {
-            if (!syncing && !isChanging) {
+        opacitySlider.valueChangingProperty().addListener((obs, was, is) -> {
+            if (!syncing && !is) {
                 onOpacityCommit.accept(opacitySlider.getValue());
             }
         });
+        resetMorphButton.setOnAction(e -> {
+            if (!syncing) {
+                emitMorphology(CompanionMorphology.DEFAULT);
+            }
+        });
+    }
 
-        var windowRow = new HBox(8, alwaysOnTopCheckBox, opacityLabel, opacitySlider);
-        windowRow.setAlignment(Pos.CENTER_LEFT);
-        return windowRow;
+    private void emitMorphology(CompanionMorphology next) {
+        currentMorphology = next;
+        applyMorphologyTheme(next);
+        onMorphologyChanged.accept(next);
+    }
+
+    private static HBox labeledRow(String title, Node... controls) {
+        var label = new Label(title);
+        label.getStyleClass().add("companion-section-label");
+        label.setMinWidth(58);
+        var row = new HBox(6);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getChildren().add(label);
+        row.getChildren().addAll(controls);
+        return row;
     }
 
     private static Region buildRule() {
@@ -169,9 +501,187 @@ public final class CompanionSurfaceContent extends VBox {
         return rule;
     }
 
+    private void updateShadowPickersDisabled(boolean automatic) {
+        shadowDarkPicker.setDisable(automatic);
+        shadowLightPicker.setDisable(automatic);
+    }
+
+    public Mode getMode() {
+        return mode;
+    }
+
+    public void setMode(Mode mode) {
+        this.mode = Objects.requireNonNull(mode, "mode");
+        Node target = switch (mode) {
+            case MENU -> {
+                kickerLabel.setText("ESCORIA");
+                yield menuPane;
+            }
+            case SEARCH -> {
+                kickerLabel.setText("SEARCH / PROMPT");
+                yield searchPane;
+            }
+            case PRESENT -> {
+                kickerLabel.setText("MESSAGES");
+                yield presentPane;
+            }
+            case FORM -> {
+                kickerLabel.setText("INPUT");
+                yield formPane;
+            }
+            case APPEARANCE -> {
+                kickerLabel.setText("APPEARANCE");
+                yield appearancePane;
+            }
+        };
+        bodyHost.getChildren().setAll(target);
+    }
+
+    /** Clears and focuses the search/prompt text box. */
+    public void focusSearchField(boolean clearText) {
+        if (clearText) {
+            syncing = true;
+            try {
+                searchField.clear();
+            } finally {
+                syncing = false;
+            }
+        }
+        searchField.requestFocus();
+        searchField.positionCaret(searchField.getText().length());
+    }
+
+    public String getSearchQuery() {
+        return searchField.getText() == null ? "" : searchField.getText();
+    }
+
+    /** Refreshes the compact right-click menu's context actions (attached window + enabled companion triggers). */
+    public void updateMenuContext(
+        WindowAssociation association,
+        int pendingMessageCount,
+        List<TriggerDTO> triggers,
+        Consumer<TriggerDTO> onEmitTrigger
+    ) {
+        menuMessagesButton.setText(
+            pendingMessageCount > 0 ? "Messages (" + pendingMessageCount + ")" : "Messages"
+        );
+        menuContextBox.getChildren().clear();
+
+        if (association != null) {
+            var detachBtn = new Button("Detach: " + association.shortLabel());
+            configureMenuButton(detachBtn, () -> onDetachWindow.run());
+            menuContextBox.getChildren().add(detachBtn);
+        }
+
+        if (triggers != null) {
+            int added = 0;
+            for (TriggerDTO trigger : triggers) {
+                if (trigger == null || !trigger.enabled()) {
+                    continue;
+                }
+                if (trigger.config() == null || trigger.config().get("eventName") == null) {
+                    continue;
+                }
+                String eventName = trigger.config().get("eventName").asString();
+                if (eventName == null || !eventName.startsWith("companion.")) {
+                    continue;
+                }
+                var btn = new Button("Run: " + trigger.name());
+                configureMenuButton(btn, () -> onEmitTrigger.accept(trigger));
+                menuContextBox.getChildren().add(btn);
+                if (++added >= 2) {
+                    break;
+                }
+            }
+        }
+        setNodeVisible(menuContextBox, !menuContextBox.getChildren().isEmpty());
+    }
+
+    /** Renders the ranked search entries or an unresolved free-text prompt action. */
+    public void updateSearchResults(String query, List<CompanionSearchIndex.Entry> entries) {
+        currentSearchResults = entries == null ? List.of() : List.copyOf(entries);
+        searchResultsBox.getChildren().clear();
+
+        if (currentSearchResults.isEmpty()) {
+            String trimmed = query == null ? "" : query.strip();
+            if (!trimmed.isEmpty()) {
+                var promptBtn = new Button("Send prompt: \"" + truncate(trimmed, 28) + "\"");
+                promptBtn.getStyleClass().add("companion-button-accent");
+                promptBtn.setMaxWidth(Double.MAX_VALUE);
+                promptBtn.setOnAction(event -> onPromptSubmitted.accept(trimmed));
+                var hint = new Label("No matching action or Routine — emits companion.prompt.");
+                hint.getStyleClass().add("companion-muted");
+                hint.setWrapText(true);
+                searchResultsBox.getChildren().addAll(promptBtn, hint);
+            } else {
+                var empty = new Label("Type to search actions, triggers, or Routines.");
+                empty.getStyleClass().add("companion-muted");
+                searchResultsBox.getChildren().add(empty);
+            }
+            return;
+        }
+
+        for (CompanionSearchIndex.Entry entry : currentSearchResults) {
+            var title = new Label(entry.title());
+            title.getStyleClass().add("companion-result-title");
+            var subtitle = new Label(entry.subtitle());
+            subtitle.getStyleClass().add("companion-result-subtitle");
+            subtitle.setWrapText(true);
+
+            var row = new VBox(1, title, subtitle);
+            row.getStyleClass().add("companion-result-row");
+            row.setFillWidth(true);
+            row.setOnMouseClicked(event -> onSearchEntryActivated.accept(entry));
+            searchResultsBox.getChildren().add(row);
+        }
+    }
+
+    private void submitSearchOrPrompt() {
+        if (!currentSearchResults.isEmpty()) {
+            onSearchEntryActivated.accept(currentSearchResults.getFirst());
+            return;
+        }
+        String trimmed = getSearchQuery().strip();
+        if (!trimmed.isEmpty()) {
+            onPromptSubmitted.accept(trimmed);
+        }
+    }
+
+    /** Opens a compact inline single-field input form for an Operation chosen from Search. */
+    public void showOperationInputForm(OperationDTO operation, String fieldLabel, String initialValue) {
+        this.activeFormOperation = Objects.requireNonNull(operation, "operation");
+        String title = operation.title() != null && !operation.title().isBlank()
+            ? operation.title()
+            : operation.className();
+        formHeadingLabel.setText(title);
+        formFieldLabel.setText(fieldLabel == null || fieldLabel.isBlank() ? "Input" : fieldLabel);
+        formInputField.setText(initialValue == null ? "" : initialValue);
+        setMode(Mode.FORM);
+        formInputField.requestFocus();
+    }
+
+    private void submitForm() {
+        if (activeFormOperation != null) {
+            onFormSubmitted.accept(activeFormOperation, formInputField.getText());
+        }
+    }
+
+    /** Shows the latest Companion Run result summary inside {@link Mode#PRESENT}. */
+    public void showRunResult(String title, String body) {
+        resultTitleLabel.setText(title == null ? "Result" : title);
+        resultBodyLabel.setText(body == null ? "" : body);
+        setNodeVisible(resultCard, true);
+        updatePresentEmptyState();
+    }
+
+    public void clearRunResult() {
+        setNodeVisible(resultCard, false);
+        updatePresentEmptyState();
+    }
+
     /**
-     * Updates the displayed notification rows incrementally by {@link UUID}, preserving any active
-     * reply {@link TextField} drafts for notifications still pending.
+     * Incrementally updates pending Core notifications by UUID while preserving in-progress reply
+     * drafts across polls.
      */
     public void updateNotifications(
         List<Notification> pending,
@@ -181,7 +691,7 @@ public final class CompanionSurfaceContent extends VBox {
         Objects.requireNonNull(onRespond, "onRespond");
 
         var activeIds = new HashSet<UUID>();
-        for (var notification : pending) {
+        for (Notification notification : pending) {
             UUID id = notification.id();
             activeIds.add(id);
             if (noticeRows.containsKey(id)) {
@@ -191,18 +701,17 @@ public final class CompanionSurfaceContent extends VBox {
             var message = new Label(notification.message());
             message.getStyleClass().add("companion-notice-message");
             message.setWrapText(true);
-            message.setTextFill(currentPalette.textColor());
 
             var row = new VBox(4, message);
             row.getStyleClass().add("companion-notice-row");
             row.setFillWidth(true);
 
-            TextField answerField = null;
+            TextField replyField = null;
             if (notification.expectsReply()) {
-                answerField = new TextField();
-                answerField.getStyleClass().add("companion-reply-field");
-                answerField.setPromptText("Your reply");
-                row.getChildren().add(answerField);
+                replyField = new TextField();
+                replyField.getStyleClass().add("companion-reply-field");
+                replyField.setPromptText("Your reply");
+                row.getChildren().add(replyField);
             }
 
             var actionButton = new Button(notification.expectsReply() ? "Send" : "Dismiss");
@@ -210,14 +719,14 @@ public final class CompanionSurfaceContent extends VBox {
                 notification.expectsReply() ? "companion-button-accent" : "companion-button"
             );
 
-            TextField replyInput = answerField;
+            TextField inputRef = replyField;
             actionButton.setOnAction(event -> {
                 actionButton.setDisable(true);
-                String reply = notification.expectsReply() ? replyInput.getText() : null;
+                String reply = notification.expectsReply() ? inputRef.getText() : null;
                 onRespond.accept(notification, reply);
             });
-            if (replyInput != null) {
-                replyInput.setOnAction(event -> {
+            if (inputRef != null) {
+                inputRef.setOnAction(event -> {
                     if (!actionButton.isDisabled()) {
                         actionButton.fire();
                     }
@@ -227,7 +736,7 @@ public final class CompanionSurfaceContent extends VBox {
             row.getChildren().add(actionButton);
             noticeRows.put(id, row);
             noticeButtons.put(id, actionButton);
-            noticeMessageLabels.put(id, message);
+            noticeLabels.put(id, message);
             noticesBox.getChildren().add(row);
         }
 
@@ -237,14 +746,13 @@ public final class CompanionSurfaceContent extends VBox {
             }
             noticesBox.getChildren().remove(entry.getValue());
             noticeButtons.remove(entry.getKey());
-            noticeMessageLabels.remove(entry.getKey());
+            noticeLabels.remove(entry.getKey());
             return true;
         });
 
-        updateEmptyState();
+        updatePresentEmptyState();
     }
 
-    /** Re-enables the action button for a notification row after an asynchronous reply failure. */
     public void markResponseFailed(UUID notificationId) {
         if (notificationId == null) {
             return;
@@ -255,42 +763,56 @@ public final class CompanionSurfaceContent extends VBox {
         }
     }
 
-    /** Applies palette tokens so text and controls remain crisp on any surface fill. */
-    public void applyPalette(CompanionPalette palette) {
-        Objects.requireNonNull(palette, "palette");
-        this.currentPalette = palette;
+    /** Applies high-contrast CSS tokens derived directly from the active {@link CompanionMorphology}. */
+    public void applyMorphologyTheme(CompanionMorphology morphology) {
+        Objects.requireNonNull(morphology, "morphology");
+        this.currentMorphology = morphology;
+
+        String surfaceHex = morphology.bodyColorHex();
+        String inkHex = morphology.contrastInkHex();
+        String accentHex = morphology.pupilColorHex();
+        boolean darkInk = CompanionColors.DARK_INK_HEX.equals(inkHex);
+        String fieldBg = darkInk ? "rgba(21, 25, 24, 0.10)" : "rgba(255, 255, 255, 0.14)";
+        String rowBg = darkInk ? "rgba(21, 25, 24, 0.08)" : "rgba(255, 255, 255, 0.11)";
+        String rowHover = darkInk ? "rgba(21, 25, 24, 0.16)" : "rgba(255, 255, 255, 0.22)";
+        String ruleColor = darkInk ? "rgba(21, 25, 24, 0.24)" : "rgba(255, 255, 255, 0.28)";
 
         setStyle(String.format(
             Locale.ROOT,
-            "-companion-surface: %s; -companion-border: %s; -companion-accent: %s; -companion-ink: %s;",
-            palette.surfaceFillHex(),
-            palette.surfaceBorderHex(),
-            palette.accentHex(),
-            palette.textHex()
+            "-companion-surface: %s; -companion-ink: %s; -companion-accent: %s; "
+                + "-companion-field-bg: %s; -companion-row-bg: %s; -companion-row-hover: %s; -companion-rule: %s;",
+            surfaceHex, inkHex, accentHex, fieldBg, rowBg, rowHover, ruleColor
         ));
-
-        var ink = palette.textColor();
-        titleLabel.setTextFill(ink);
-        statusLabel.setTextFill(ink);
-        messagesHeaderLabel.setTextFill(ink);
-        emptyMessagesLabel.setTextFill(ink);
-        alwaysOnTopCheckBox.setTextFill(ink);
-        opacityLabel.setTextFill(ink);
-        for (Label messageLabel : noticeMessageLabels.values()) {
-            messageLabel.setTextFill(ink);
-        }
     }
 
-    /** Synchronizes window control values from persisted settings without firing callbacks. */
+    /** Syncs appearance and window controls from persisted settings without triggering callbacks. */
     public void syncFrom(CompanionSettings settings) {
         Objects.requireNonNull(settings, "settings");
+        CompanionMorphology m = settings.morphology();
         syncing = true;
         try {
-            alwaysOnTopCheckBox.setSelected(settings.alwaysOnTop());
+            currentMorphology = m;
+            bodyShapeBox.setValue(m.bodyShape());
+            eyeShapeBox.setValue(m.eyeShape());
+            pupilShapeBox.setValue(m.pupilShape());
+            bodyColorPicker.setValue(m.bodyColor());
+            eyeColorPicker.setValue(m.eyeColor());
+            pupilColorPicker.setValue(m.pupilColor());
+            bodyScaleSlider.setValue(m.bodyScale());
+            eyeScaleSlider.setValue(m.eyeScale());
+            pupilScaleSlider.setValue(m.pupilScale());
+            shadowXSlider.setValue(m.shadowOffsetX());
+            shadowYSlider.setValue(m.shadowOffsetY());
+            autoShadowCheck.setSelected(m.automaticShadow());
+            shadowDarkPicker.setValue(m.effectiveShadowDarkColor());
+            shadowLightPicker.setValue(m.effectiveShadowLightColor());
+            updateShadowPickersDisabled(m.automaticShadow());
+            alwaysOnTopCheck.setSelected(settings.alwaysOnTop());
             opacitySlider.setValue(settings.opacity());
         } finally {
             syncing = false;
         }
+        applyMorphologyTheme(m);
     }
 
     public void setStatusText(String text) {
@@ -301,12 +823,20 @@ public final class CompanionSurfaceContent extends VBox {
         return statusLabel;
     }
 
+    public int messageCount() {
+        return noticeRows.size();
+    }
+
     public VBox noticesBox() {
         return noticesBox;
     }
 
-    public int messageCount() {
-        return noticeRows.size();
+    public TextField searchField() {
+        return searchField;
+    }
+
+    public List<CompanionSearchIndex.Entry> currentSearchResults() {
+        return currentSearchResults;
     }
 
     public Button retractButton() {
@@ -314,32 +844,84 @@ public final class CompanionSurfaceContent extends VBox {
     }
 
     public CheckBox alwaysOnTopCheckBox() {
-        return alwaysOnTopCheckBox;
+        return alwaysOnTopCheck;
     }
 
     public Slider opacitySlider() {
         return opacitySlider;
     }
 
-    public void setOnRetract(Runnable onRetract) {
-        this.onRetract = Objects.requireNonNull(onRetract, "onRetract");
+    public void setOnRetract(Runnable callback) {
+        this.onRetract = Objects.requireNonNull(callback, "callback");
     }
 
-    public void setOnAlwaysOnTopChanged(Consumer<Boolean> onAlwaysOnTopChanged) {
-        this.onAlwaysOnTopChanged = Objects.requireNonNull(onAlwaysOnTopChanged, "onAlwaysOnTopChanged");
+    public void setOnOpenSearch(Runnable callback) {
+        this.onOpenSearch = Objects.requireNonNull(callback, "callback");
     }
 
-    public void setOnOpacityPreview(DoubleConsumer onOpacityPreview) {
-        this.onOpacityPreview = Objects.requireNonNull(onOpacityPreview, "onOpacityPreview");
+    public void setOnOpenMessages(Runnable callback) {
+        this.onOpenMessages = Objects.requireNonNull(callback, "callback");
     }
 
-    public void setOnOpacityCommit(DoubleConsumer onOpacityCommit) {
-        this.onOpacityCommit = Objects.requireNonNull(onOpacityCommit, "onOpacityCommit");
+    public void setOnOpenAppearance(Runnable callback) {
+        this.onOpenAppearance = Objects.requireNonNull(callback, "callback");
     }
 
-    private void updateEmptyState() {
-        boolean empty = noticeRows.isEmpty();
-        emptyMessagesLabel.setVisible(empty);
-        emptyMessagesLabel.setManaged(empty);
+    public void setOnOpenDashboard(Runnable callback) {
+        this.onOpenDashboard = Objects.requireNonNull(callback, "callback");
+    }
+
+    public void setOnCloseCompanion(Runnable callback) {
+        this.onCloseCompanion = Objects.requireNonNull(callback, "callback");
+    }
+
+    public void setOnDetachWindow(Runnable callback) {
+        this.onDetachWindow = Objects.requireNonNull(callback, "callback");
+    }
+
+    public void setOnSearchQueryChanged(Consumer<String> callback) {
+        this.onSearchQueryChanged = Objects.requireNonNull(callback, "callback");
+    }
+
+    public void setOnSearchEntryActivated(Consumer<CompanionSearchIndex.Entry> callback) {
+        this.onSearchEntryActivated = Objects.requireNonNull(callback, "callback");
+    }
+
+    public void setOnPromptSubmitted(Consumer<String> callback) {
+        this.onPromptSubmitted = Objects.requireNonNull(callback, "callback");
+    }
+
+    public void setOnFormSubmitted(BiConsumer<OperationDTO, String> callback) {
+        this.onFormSubmitted = Objects.requireNonNull(callback, "callback");
+    }
+
+    public void setOnMorphologyChanged(Consumer<CompanionMorphology> callback) {
+        this.onMorphologyChanged = Objects.requireNonNull(callback, "callback");
+    }
+
+    public void setOnAlwaysOnTopChanged(Consumer<Boolean> callback) {
+        this.onAlwaysOnTopChanged = Objects.requireNonNull(callback, "callback");
+    }
+
+    public void setOnOpacityPreview(DoubleConsumer callback) {
+        this.onOpacityPreview = Objects.requireNonNull(callback, "callback");
+    }
+
+    public void setOnOpacityCommit(DoubleConsumer callback) {
+        this.onOpacityCommit = Objects.requireNonNull(callback, "callback");
+    }
+
+    private void updatePresentEmptyState() {
+        boolean empty = noticeRows.isEmpty() && !resultCard.isVisible();
+        setNodeVisible(emptyMessagesLabel, empty);
+    }
+
+    private static void setNodeVisible(Node node, boolean visible) {
+        node.setVisible(visible);
+        node.setManaged(visible);
+    }
+
+    private static String truncate(String text, int maxLen) {
+        return text.length() <= maxLen ? text : text.substring(0, maxLen - 1) + "…";
     }
 }

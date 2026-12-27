@@ -1,113 +1,232 @@
 package escoria.companion;
 
 import java.util.Objects;
-import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
 
 /**
- * Pure deterministic geometry for the Companion's reversible radial unfolding ({@code 0° -> 90°})
- * and corner-anchored {@link StageBounds} calculation.
+ * Pure deterministic geometry for the Companion's radial unfolding, brief communication band,
+ * and corner-anchored {@link StageBounds} keeping {@code (stageX + centerX, stageY + centerY)}
+ * invariant at {@code (anchorScreenX, anchorScreenY)} without clipping shadows or bounce.
  */
 public final class UnfoldGeometry {
     public static final double DEFAULT_PADDING = 16.0;
-    public static final double CLOSED_CIRCLE_EPSILON = 1e-4;
+    public static final double CLOSED_APERTURE_EPSILON = 0.0005;
+    public static final double EXTENSION_EPSILON = 0.001;
 
-    private static final double ANGLE_PHASE_END = 0.48;
-    private static final double EXT_PHASE_START = 0.18;
-    private static final double EXT_PHASE_SPAN = 0.57;
-    private static final double CONTENT_PHASE_START = 0.82;
-    private static final double CONTENT_PHASE_SPAN = 0.18;
-    private static final double MAX_HALF_ANGLE_RAD = Math.PI * 0.25;
+    public static final double MENU_PANEL_WIDTH = 240.0;
+    public static final double MENU_PANEL_HEIGHT = 230.0;
+    public static final double SEARCH_PANEL_WIDTH = 340.0;
+    public static final double SEARCH_PANEL_HEIGHT = 260.0;
+    public static final double PRESENT_PANEL_WIDTH = 360.0;
+    public static final double PRESENT_PANEL_HEIGHT = 280.0;
+    public static final double COMMUNICATE_PANEL_WIDTH = 260.0;
+    public static final double COMMUNICATE_MAX_BAND_HEIGHT = 38.0;
+
+    private static final double MAX_BOB_MARGIN_RATIO = 0.14;
+    private static final double BRIEF_BAND_RATIO = 0.28;
+    private static final double BRIEF_ACCENT_MAX_TIP = 42.0;
+    private static final double BRIEF_ACCENT_TIP_RATIO = 0.24;
+    private static final double RADIAL_CONTENT_INSET = 16.0;
+    private static final double BODY_CLEARANCE_GAP = 8.0;
+
+    /** Corner-anchored desktop Stage bounds keeping {@code (stageX + centerX, stageY + centerY)} invariant. */
+    public record StageBounds(
+        double stageX,
+        double stageY,
+        double stageWidth,
+        double stageHeight,
+        double centerX,
+        double centerY
+    ) {
+    }
+
+    /** Complete Stage bounds and surface/content geometry for a Companion gesture frame. */
+    public record SurfaceFrame(
+        StageBounds stageBounds,
+        double panelWidth,
+        double panelHeight,
+        double currentLengthX,
+        double currentLengthY,
+        Rectangle2D contentBounds,
+        boolean briefFacet,
+        double briefReach,
+        double briefBandHeight
+    ) {
+    }
 
     private UnfoldGeometry() {
     }
 
-    /** Clamps {@code v} to {@code [0, 1]}. */
-    public static double clamp01(double v) {
-        if (Double.isNaN(v)) {
-            return 0.0;
-        }
-        return Math.max(0.0, Math.min(1.0, v));
+    /** Default target panel width for {@code gesture} (0 for non-surface gestures). */
+    public static double defaultPanelWidth(CompanionGesture gesture) {
+        Objects.requireNonNull(gesture, "gesture");
+        return switch (gesture) {
+            case COMMUNICATE -> COMMUNICATE_PANEL_WIDTH;
+            case MENU -> MENU_PANEL_WIDTH;
+            case SEARCH -> SEARCH_PANEL_WIDTH;
+            case PRESENT -> PRESENT_PANEL_WIDTH;
+            default -> 0.0;
+        };
     }
 
-    /** Smoothstep {@code c*c*(3 - 2*c)} clamped to {@code [0, 1]}. */
-    public static double ease(double v) {
-        double c = clamp01(v);
-        return c * c * (3.0 - 2.0 * c);
+    /** Default target panel height for {@code gesture} (0 for non-surface gestures). */
+    public static double defaultPanelHeight(CompanionGesture gesture) {
+        Objects.requireNonNull(gesture, "gesture");
+        return switch (gesture) {
+            case COMMUNICATE -> COMMUNICATE_MAX_BAND_HEIGHT;
+            case MENU -> MENU_PANEL_HEIGHT;
+            case SEARCH -> SEARCH_PANEL_HEIGHT;
+            case PRESENT -> PRESENT_PANEL_HEIGHT;
+            default -> 0.0;
+        };
     }
 
-    /** Computes an {@link UnfoldFrame} anchored at screen coordinates {@code (0, 0)} with default padding. */
-    public static UnfoldFrame compute(
-        double t,
+    /** Computes a {@link SurfaceFrame} using default panel dimensions and {@link #DEFAULT_PADDING}. */
+    public static SurfaceFrame compute(
         CompanionMorphology morphology,
-        UnfoldQuadrant quadrant
-    ) {
-        return compute(t, morphology, quadrant, 0.0, 0.0, DEFAULT_PADDING);
-    }
-
-    /** Computes an {@link UnfoldFrame} anchored at {@code (anchorScreenX, anchorScreenY)} with default padding. */
-    public static UnfoldFrame compute(
-        double t,
-        CompanionMorphology morphology,
+        CompanionGesture gesture,
+        CompanionPose pose,
         UnfoldQuadrant quadrant,
         double anchorScreenX,
         double anchorScreenY
     ) {
-        return compute(t, morphology, quadrant, anchorScreenX, anchorScreenY, DEFAULT_PADDING);
+        return compute(
+            morphology,
+            gesture,
+            pose,
+            quadrant,
+            anchorScreenX,
+            anchorScreenY,
+            defaultPanelWidth(gesture),
+            defaultPanelHeight(gesture),
+            DEFAULT_PADDING
+        );
     }
 
-    /** Computes the full geometric frame and corner-anchored Stage bounds for progress {@code t ∈ [0, 1]}. */
-    public static UnfoldFrame compute(
-        double t,
+    /** Computes a {@link SurfaceFrame} using default panel dimensions and explicit {@code padding}. */
+    public static SurfaceFrame compute(
         CompanionMorphology morphology,
+        CompanionGesture gesture,
+        CompanionPose pose,
         UnfoldQuadrant quadrant,
         double anchorScreenX,
         double anchorScreenY,
         double padding
     ) {
+        return compute(
+            morphology,
+            gesture,
+            pose,
+            quadrant,
+            anchorScreenX,
+            anchorScreenY,
+            defaultPanelWidth(gesture),
+            defaultPanelHeight(gesture),
+            padding
+        );
+    }
+
+    /** Computes the full {@link StageBounds} and unfolded surface/content geometry. */
+    public static SurfaceFrame compute(
+        CompanionMorphology morphology,
+        CompanionGesture gesture,
+        CompanionPose pose,
+        UnfoldQuadrant quadrant,
+        double anchorScreenX,
+        double anchorScreenY,
+        double panelWidth,
+        double panelHeight,
+        double padding
+    ) {
         Objects.requireNonNull(morphology, "morphology");
+        Objects.requireNonNull(gesture, "gesture");
+        Objects.requireNonNull(pose, "pose");
         Objects.requireNonNull(quadrant, "quadrant");
-        if (!Double.isFinite(padding) || padding < 0.0) {
-            throw new IllegalArgumentException("padding must be finite and >= 0, got " + padding);
-        }
+        requireFinite(anchorScreenX, "anchorScreenX");
+        requireFinite(anchorScreenY, "anchorScreenY");
+        requireNonNegativeFinite(panelWidth, "panelWidth");
+        requireNonNegativeFinite(panelHeight, "panelHeight");
+        requireNonNegativeFinite(padding, "padding");
 
-        double progress = clamp01(t);
         double r = morphology.radius();
-        double angleEase = ease(progress / ANGLE_PHASE_END);
-        double halfAngleRad = angleEase * MAX_HALF_ANGLE_RAD;
-        boolean isClosedCircle = halfAngleRad <= CLOSED_CIRCLE_EPSILON;
+        double rx = r * Math.max(1.0, Math.abs(pose.bodyX()));
+        double ry = r * Math.max(1.0, Math.abs(pose.bodyY()));
+        double cos = Math.cos(pose.roll());
+        double sin = Math.sin(pose.roll());
+        double bodyHalfW = Math.max(
+            Math.hypot(rx * cos, ry * sin),
+            0.85 * (rx * Math.abs(cos) + ry * Math.abs(sin))
+        );
+        double bodyHalfH = Math.max(
+            Math.hypot(rx * sin, ry * cos),
+            0.85 * (rx * Math.abs(sin) + ry * Math.abs(cos))
+        );
 
-        double theta0 = quadrant.theta0Rad();
-        double a1 = theta0 - halfAngleRad;
-        double a2 = theta0 + halfAngleRad;
+        double shadowDx = Math.abs(morphology.shadowOffsetX()) * r;
+        double shadowDy = Math.abs(morphology.shadowOffsetY()) * r;
+        double bobMargin = Math.max(MAX_BOB_MARGIN_RATIO * r, Math.abs(pose.bob()) * r);
 
-        // Convert Y-down Canvas radians (clockwise from +X) to JavaFX Arc CCW degrees.
-        double bodyStartAngleDeg = -Math.toDegrees(a2);
-        double bodyArcExtentDeg = -(360.0 - Math.toDegrees(2.0 * halfAngleRad));
+        double minX = -(bodyHalfW + shadowDx);
+        double maxX = bodyHalfW + shadowDx;
+        double minY = -(bodyHalfH + shadowDy + bobMargin);
+        double maxY = bodyHalfH + shadowDy + bobMargin;
 
-        double ext = ease((progress - EXT_PHASE_START) / EXT_PHASE_SPAN);
-        double w = r + morphology.unfoldWidth() * ext;
-        double h = r + morphology.unfoldHeight() * ext;
+        boolean briefFacet = gesture == CompanionGesture.COMMUNICATE;
+        boolean radialPanel = gesture.isRadialPanel();
 
-        double lenA = quadrant.isHorizontalAngleFirst() ? w : h;
-        double lenB = quadrant.isHorizontalAngleFirst() ? h : w;
+        double currentLengthX = r;
+        double currentLengthY = r;
+        double briefReach = 0.0;
+        double briefBandHeight = 0.0;
+        double relAx = 0.0;
+        double relAy = 0.0;
+        double relBx = 0.0;
+        double relBy = 0.0;
+        double relFx = 0.0;
+        double relFy = 0.0;
+        boolean radialOpen = false;
 
-        double relAx = Math.cos(a1) * lenA;
-        double relAy = Math.sin(a1) * lenA;
-        double relBx = Math.cos(a2) * lenB;
-        double relBy = Math.sin(a2) * lenB;
-        double relFx = relAx + relBx;
-        double relFy = relAy + relBy;
+        if (briefFacet) {
+            if (pose.extension() > EXTENSION_EPSILON) {
+                double maxReach = Math.max(r, panelWidth);
+                briefReach = CompanionPose.mix(r, maxReach, pose.extension());
+                briefBandHeight = Math.min(COMMUNICATE_MAX_BAND_HEIGHT, briefReach * BRIEF_BAND_RATIO)
+                    * CompanionPose.smooth(pose.extension());
+                currentLengthX = briefReach;
+                currentLengthY = briefBandHeight;
 
-        double minX = -r;
-        double maxX = r;
-        double minY = -r;
-        double maxY = r;
-        if (!isClosedCircle) {
-            minX = Math.min(minX, Math.min(relAx, Math.min(relBx, relFx)));
-            maxX = Math.max(maxX, Math.max(relAx, Math.max(relBx, relFx)));
-            minY = Math.min(minY, Math.min(relAy, Math.min(relBy, relFy)));
-            maxY = Math.max(maxY, Math.max(relAy, Math.max(relBy, relFy)));
+                double bandEndX = quadrant.dirX() * briefReach;
+                double bandEndY = quadrant.dirY() < 0 ? -briefBandHeight : briefBandHeight;
+                minX = Math.min(minX, Math.min(0.0, bandEndX));
+                maxX = Math.max(maxX, Math.max(0.0, bandEndX));
+                minY = Math.min(minY, Math.min(0.0, bandEndY));
+                maxY = Math.max(maxY, Math.max(0.0, bandEndY));
+            }
+        } else if (radialPanel) {
+            double maxL = Math.max(r, panelWidth);
+            double maxH = Math.max(r, panelHeight);
+            currentLengthX = CompanionPose.mix(r, maxL, pose.extension());
+            currentLengthY = CompanionPose.mix(r, maxH, pose.extension());
+
+            if (pose.cut() > CLOSED_APERTURE_EPSILON) {
+                radialOpen = true;
+                double a1 = pose.axis() - pose.cut();
+                double a2 = pose.axis() + pose.cut();
+                double lenA = quadrant.isHorizontalAngleFirst() ? currentLengthX : currentLengthY;
+                double lenB = quadrant.isHorizontalAngleFirst() ? currentLengthY : currentLengthX;
+
+                relAx = Math.cos(a1) * lenA;
+                relAy = Math.sin(a1) * lenA;
+                relBx = Math.cos(a2) * lenB;
+                relBy = Math.sin(a2) * lenB;
+                relFx = relAx + relBx;
+                relFy = relAy + relBy;
+
+                minX = Math.min(minX, Math.min(relAx, Math.min(relBx, relFx)));
+                maxX = Math.max(maxX, Math.max(relAx, Math.max(relBx, relFx)));
+                minY = Math.min(minY, Math.min(relAy, Math.min(relBy, relFy)));
+                maxY = Math.max(maxY, Math.max(relAy, Math.max(relBy, relFy)));
+            }
         }
 
         double localMinX = minX - padding;
@@ -123,129 +242,149 @@ public final class UnfoldGeometry {
         double stageY = anchorScreenY - centerY;
         var stageBounds = new StageBounds(stageX, stageY, stageWidth, stageHeight, centerX, centerY);
 
-        var axisEndA = new Point2D(centerX + relAx, centerY + relAy);
-        var axisEndB = new Point2D(centerX + relBx, centerY + relBy);
-        var farCornerF = new Point2D(centerX + relFx, centerY + relFy);
+        Rectangle2D contentBounds;
+        if (briefFacet && briefReach > 0.0 && briefBandHeight > 0.0) {
+            contentBounds = computeBriefContentBounds(quadrant, centerX, centerY, briefReach, briefBandHeight);
+        } else if (radialOpen) {
+            double surfMinX = Math.min(
+                Math.min(centerX, centerX + relAx),
+                Math.min(centerX + relBx, centerX + relFx)
+            );
+            double surfMaxX = Math.max(
+                Math.max(centerX, centerX + relAx),
+                Math.max(centerX + relBx, centerX + relFx)
+            );
+            double surfMinY = Math.min(
+                Math.min(centerY, centerY + relAy),
+                Math.min(centerY + relBy, centerY + relFy)
+            );
+            double surfMaxY = Math.max(
+                Math.max(centerY, centerY + relAy),
+                Math.max(centerY + relBy, centerY + relFy)
+            );
+            var surfaceBounds = new Rectangle2D(
+                surfMinX,
+                surfMinY,
+                Math.max(0.0, surfMaxX - surfMinX),
+                Math.max(0.0, surfMaxY - surfMinY)
+            );
+            contentBounds = computeRadialContentBounds(quadrant, centerX, centerY, r, surfaceBounds);
+        } else {
+            contentBounds = new Rectangle2D(centerX, centerY, 0.0, 0.0);
+        }
 
-        double surfMinX = Math.min(Math.min(centerX, axisEndA.getX()), Math.min(axisEndB.getX(), farCornerF.getX()));
-        double surfMaxX = Math.max(Math.max(centerX, axisEndA.getX()), Math.max(axisEndB.getX(), farCornerF.getX()));
-        double surfMinY = Math.min(Math.min(centerY, axisEndA.getY()), Math.min(axisEndB.getY(), farCornerF.getY()));
-        double surfMaxY = Math.max(Math.max(centerY, axisEndA.getY()), Math.max(axisEndB.getY(), farCornerF.getY()));
-        var surfaceBounds = new Rectangle2D(surfMinX, surfMinY, Math.max(0.0, surfMaxX - surfMinX), Math.max(0.0, surfMaxY - surfMinY));
-
-        var contentBounds = computeContentBounds(quadrant, centerX, centerY, r, surfaceBounds);
-
-        // Shift sclera and iris away from the opening mouth into the remaining 270-degree sector.
-        double targetScleraMag = Math.max(
-            0.28,
-            Math.max(Math.abs(morphology.scleraOffsetXRatio()), Math.abs(morphology.scleraOffsetYRatio())) + 0.02
-        );
-        double targetScleraX = -quadrant.dirX() * targetScleraMag * r;
-        double targetScleraY = -quadrant.dirY() * targetScleraMag * r;
-        double eyeShiftX = (targetScleraX - morphology.scleraRestOffsetX()) * angleEase;
-        double eyeShiftY = (targetScleraY - morphology.scleraRestOffsetY()) * angleEase;
-
-        double targetIrisX = -quadrant.dirX() * 0.24 * r;
-        double targetIrisY = -quadrant.dirY() * 0.24 * r;
-        double irisShiftX = (targetIrisX - morphology.irisRestOffsetX()) * angleEase;
-        double irisShiftY = (targetIrisY - morphology.irisRestOffsetY()) * angleEase;
-
-        double contentOpacity = ease((progress - CONTENT_PHASE_START) / CONTENT_PHASE_SPAN);
-
-        return new UnfoldFrame(
-            progress,
-            quadrant,
-            r,
-            halfAngleRad,
-            isClosedCircle,
-            a1,
-            a2,
-            bodyStartAngleDeg,
-            bodyArcExtentDeg,
-            centerX,
-            centerY,
-            axisEndA,
-            axisEndB,
-            farCornerF,
-            surfaceBounds,
+        return new SurfaceFrame(
+            stageBounds,
+            panelWidth,
+            panelHeight,
+            currentLengthX,
+            currentLengthY,
             contentBounds,
-            eyeShiftX,
-            eyeShiftY,
-            irisShiftX,
-            irisShiftY,
-            contentOpacity,
-            stageBounds
+            briefFacet,
+            briefReach,
+            briefBandHeight
         );
     }
 
-    /** Convenience helper returning only the corner-anchored {@link StageBounds} at {@code t}. */
+    /** Convenience helper returning only the corner-anchored {@link StageBounds}. */
     public static StageBounds stageBounds(
-        double t,
         CompanionMorphology morphology,
+        CompanionGesture gesture,
+        CompanionPose pose,
+        UnfoldQuadrant quadrant,
+        double anchorScreenX,
+        double anchorScreenY
+    ) {
+        return compute(morphology, gesture, pose, quadrant, anchorScreenX, anchorScreenY).stageBounds();
+    }
+
+    /** Convenience helper returning only the corner-anchored {@link StageBounds}. */
+    public static StageBounds stageBounds(
+        CompanionMorphology morphology,
+        CompanionGesture gesture,
+        CompanionPose pose,
         UnfoldQuadrant quadrant,
         double anchorScreenX,
         double anchorScreenY,
+        double panelWidth,
+        double panelHeight,
         double padding
     ) {
-        return compute(t, morphology, quadrant, anchorScreenX, anchorScreenY, padding).stageBounds();
+        return compute(
+            morphology,
+            gesture,
+            pose,
+            quadrant,
+            anchorScreenX,
+            anchorScreenY,
+            panelWidth,
+            panelHeight,
+            padding
+        ).stageBounds();
     }
 
-    private static Rectangle2D computeContentBounds(
+    private static Rectangle2D computeBriefContentBounds(
+        UnfoldQuadrant quadrant,
+        double centerX,
+        double centerY,
+        double briefReach,
+        double briefBandHeight
+    ) {
+        double bandMinX = quadrant.dirX() < 0 ? centerX - briefReach : centerX;
+        double bandMaxX = quadrant.dirX() < 0 ? centerX : centerX + briefReach;
+        double bandMinY = quadrant.dirY() < 0 ? centerY - briefBandHeight : centerY;
+        double bandMaxY = quadrant.dirY() < 0 ? centerY : centerY + briefBandHeight;
+
+        double accentTipInset = Math.min(BRIEF_ACCENT_MAX_TIP, briefReach * BRIEF_ACCENT_TIP_RATIO) + 8.0;
+        double bodyEndInset = 12.0;
+        double cMinX = quadrant.dirX() < 0 ? bandMinX + accentTipInset : bandMinX + bodyEndInset;
+        double cMaxX = quadrant.dirX() < 0 ? bandMaxX - bodyEndInset : bandMaxX - accentTipInset;
+        double cMinY = bandMinY + 4.0;
+        double cMaxY = bandMaxY - 4.0;
+        return rectFromBounds(cMinX, cMinY, cMaxX, cMaxY);
+    }
+
+    private static Rectangle2D computeRadialContentBounds(
         UnfoldQuadrant quadrant,
         double centerX,
         double centerY,
         double r,
         Rectangle2D surfaceBounds
     ) {
-        double inset = 16.0;
-        double bodyClearance = r + 8.0;
-        double cMinX = quadrant.dirX() < 0 ? surfaceBounds.getMinX() + inset : centerX + inset;
-        double cMaxX = quadrant.dirX() < 0 ? centerX - inset : surfaceBounds.getMaxX() - inset;
-        double cMinY = quadrant.dirY() < 0 ? surfaceBounds.getMinY() + inset : centerY + bodyClearance;
-        double cMaxY = quadrant.dirY() < 0 ? centerY - bodyClearance : surfaceBounds.getMaxY() - inset;
-        double width = Math.max(0.0, cMaxX - cMinX);
-        double height = Math.max(0.0, cMaxY - cMinY);
+        double bodyClearance = r + BODY_CLEARANCE_GAP;
+        double cMinX = quadrant.dirX() < 0
+            ? surfaceBounds.getMinX() + RADIAL_CONTENT_INSET
+            : centerX + RADIAL_CONTENT_INSET;
+        double cMaxX = quadrant.dirX() < 0
+            ? centerX - RADIAL_CONTENT_INSET
+            : surfaceBounds.getMaxX() - RADIAL_CONTENT_INSET;
+        double cMinY = quadrant.dirY() < 0
+            ? surfaceBounds.getMinY() + RADIAL_CONTENT_INSET
+            : centerY + bodyClearance;
+        double cMaxY = quadrant.dirY() < 0
+            ? centerY - bodyClearance
+            : surfaceBounds.getMaxY() - RADIAL_CONTENT_INSET;
+        return rectFromBounds(cMinX, cMinY, cMaxX, cMaxY);
+    }
+
+    private static Rectangle2D rectFromBounds(double minX, double minY, double maxX, double maxY) {
+        double width = Math.max(0.0, maxX - minX);
+        double height = Math.max(0.0, maxY - minY);
         if (width == 0.0 || height == 0.0) {
-            return new Rectangle2D(cMinX, cMinY, 0.0, 0.0);
+            return new Rectangle2D(minX, minY, 0.0, 0.0);
         }
-        return new Rectangle2D(cMinX, cMinY, width, height);
+        return new Rectangle2D(minX, minY, width, height);
     }
 
-    /** Corner-anchored desktop Stage bounds keeping {@code (stageX + centerX, stageY + centerY)} invariant. */
-    public record StageBounds(
-        double stageX,
-        double stageY,
-        double stageWidth,
-        double stageHeight,
-        double centerX,
-        double centerY
-    ) {
+    private static void requireFinite(double value, String name) {
+        if (!Double.isFinite(value)) {
+            throw new IllegalArgumentException(name + " must be finite, got " + value);
+        }
     }
 
-    /** Complete geometric state of the Companion at unfolding progress {@code t ∈ [0, 1]}. */
-    public record UnfoldFrame(
-        double t,
-        UnfoldQuadrant quadrant,
-        double radius,
-        double halfAngleRad,
-        boolean isClosedCircle,
-        double a1Rad,
-        double a2Rad,
-        double bodyStartAngleDeg,
-        double bodyArcExtentDeg,
-        double centerX,
-        double centerY,
-        Point2D axisEndA,
-        Point2D axisEndB,
-        Point2D farCornerF,
-        Rectangle2D surfaceBounds,
-        Rectangle2D contentBounds,
-        double eyeShiftX,
-        double eyeShiftY,
-        double irisShiftX,
-        double irisShiftY,
-        double contentOpacity,
-        StageBounds stageBounds
-    ) {
+    private static void requireNonNegativeFinite(double value, String name) {
+        if (!Double.isFinite(value) || value < 0.0) {
+            throw new IllegalArgumentException(name + " must be finite and >= 0, got " + value);
+        }
     }
 }

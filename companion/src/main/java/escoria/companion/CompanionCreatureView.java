@@ -1,197 +1,90 @@
 package escoria.companion;
 
-import escoria.companion.CompanionMorphology.PupilShape;
-import escoria.companion.UnfoldGeometry.UnfoldFrame;
+import escoria.companion.UnfoldGeometry.SurfaceFrame;
 import java.util.Objects;
-import javafx.beans.value.ChangeListener;
-import javafx.geometry.Point2D;
+import javafx.geometry.Insets;
 import javafx.geometry.Rectangle2D;
-import javafx.scene.Group;
 import javafx.scene.Node;
+import javafx.scene.canvas.Canvas;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
-import javafx.scene.shape.Arc;
-import javafx.scene.shape.ArcType;
 import javafx.scene.shape.Circle;
-import javafx.scene.shape.ClosePath;
-import javafx.scene.shape.CubicCurveTo;
-import javafx.scene.shape.Line;
-import javafx.scene.shape.LineTo;
-import javafx.scene.shape.MoveTo;
-import javafx.scene.shape.Path;
 import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.Shape;
-import javafx.scene.shape.StrokeLineCap;
-import javafx.scene.shape.StrokeLineJoin;
 
 /**
- * Procedural JavaFX view rendering the single-eyed geometric Companion, its radial unfolding
- * axes/surface ({@link SurfaceMode#FILLED}, {@link SurfaceMode#FRAMING}, {@link SurfaceMode#STRIP}),
- * and hosted surface content with strict transparent pass-through hit-testing.
+ * Layered procedural JavaFX view for the geometric Companion:
+ * {@code backCanvas (shadows + body + panel) -> contentNode (interactive surface) -> creatureHit -> eyeCanvas (always front)}.
+ *
+ * <p>Transparent pixels remain strictly pass-through ({@code setPickOnBounds(false)} and mouse-transparent
+ * canvases) so the Companion never intercepts desktop clicks outside its body or active surface.
  */
 public final class CompanionCreatureView extends Pane {
-    private static final double STRIP_HEIGHT = 38.0;
-    private static final double AXIS_STROKE_WIDTH = 2.5;
-    private static final double BORDER_STROKE_WIDTH = 1.5;
+    private static final double TAU = 2.0 * Math.PI;
 
-    private static final double CIRCLE_BEZIER_K = (4.0 / 3.0) * (Math.sqrt(2.0) - 1.0);
+    private final Canvas backCanvas = new Canvas();
+    private final Canvas eyeCanvas = new Canvas();
+    private final Rectangle briefHitArea = new Rectangle();
+    private final Circle hitCircle = new Circle();
+    private final Rectangle hitSquare = new Rectangle();
+    private final Polygon hitPolygon = new Polygon();
+    private Shape activeHitNode = hitCircle;
 
     private CompanionMorphology morphology;
-    private SurfaceMode surfaceMode;
-    private UnfoldQuadrant quadrant;
-    private double progress;
+    private CompanionGesture gesture = CompanionGesture.IDLE;
+    private CompanionPose pose = CompanionPose.NEUTRAL;
+    private UnfoldQuadrant quadrant = UnfoldQuadrant.UP_LEFT;
     private double anchorScreenX;
     private double anchorScreenY;
     private double stagePadding = UnfoldGeometry.DEFAULT_PADDING;
-    private UnfoldFrame currentFrame;
-    private int geometryUpdateCount;
+    private double panelWidthOverride = -1.0;
+    private double panelHeightOverride = -1.0;
+    private String briefMessage = "";
     private Node contentNode;
-    private CompanionAnimator boundAnimator;
-    private final ChangeListener<Number> progressListener =
-        (obs, oldVal, newVal) -> setProgress(newVal.doubleValue());
-
-    // Surface layer (FILLED polygon + far borders, or STRIP band)
-    private final Group surfaceGroup = new Group();
-    private final Polygon surfacePolygon = new Polygon();
-    private final Path farBorderPath = new Path();
-    private final Line accentStripe = new Line();
-
-    private final Group stripGroup = new Group();
-    private final Polygon stripPolygon = new Polygon();
-    private final Path stripBorderPath = new Path();
-    private final Line stripAccentRule = new Line();
-    private final Polygon stripClipPolygon = new Polygon();
-
-    // Radial axes & constructivist accents
-    private final Group axesGroup = new Group();
-    private final Line axisLineA = new Line();
-    private final Line axisLineB = new Line();
-    private final Polygon cornerAccentWedge = new Polygon();
-    private final Circle framingStatusMarker = new Circle(4.0);
-
-    // Creature body & fixed-origin clipped single-eye assembly
-    private final Group creatureGroup = new Group();
-    private final Circle bodyCircle = new Circle();
-    private final Arc bodyArc = new Arc();
-
-    private final Group eyeGroup = new Group();
-    private final Circle eyeBodyClipCircle = new Circle();
-    private final Arc eyeBodyClipArc = new Arc();
-    private final Path scleraPath = new Path();
-    private final Path pupilClipPath = new Path();
-
-    private final Circle pupilCircle = new Circle();
-    private final Polygon pupilDiamond = new Polygon();
-    private final Circle pupilRing = new Circle();
-    private final Rectangle pupilSlit = new Rectangle();
-    private Shape activePupilNode = pupilCircle;
+    private SurfaceFrame currentFrame;
+    private int renderCount;
 
     public CompanionCreatureView() {
-        this(CompanionMorphology.DEFAULT, SurfaceMode.FILLED, UnfoldQuadrant.UP_LEFT);
+        this(CompanionMorphology.DEFAULT, UnfoldQuadrant.UP_LEFT);
     }
 
-    public CompanionCreatureView(
-        CompanionMorphology morphology,
-        SurfaceMode surfaceMode,
-        UnfoldQuadrant quadrant
-    ) {
+    public CompanionCreatureView(CompanionMorphology morphology, UnfoldQuadrant quadrant) {
         this.morphology = Objects.requireNonNull(morphology, "morphology");
-        this.surfaceMode = Objects.requireNonNull(surfaceMode, "surfaceMode");
         this.quadrant = Objects.requireNonNull(quadrant, "quadrant");
-        this.progress = 0.0;
 
-        configureContainer();
-        configureShapes();
-        updateGeometry();
-    }
-
-    private void configureContainer() {
         setPickOnBounds(false);
         setBackground(Background.EMPTY);
-        setPadding(javafx.geometry.Insets.EMPTY);
+        setPadding(Insets.EMPTY);
 
-        surfaceGroup.setPickOnBounds(false);
-        surfaceGroup.setManaged(false);
+        backCanvas.setManaged(false);
+        backCanvas.setMouseTransparent(true);
 
-        stripGroup.setPickOnBounds(false);
-        stripGroup.setManaged(false);
-        stripGroup.setClip(stripClipPolygon);
+        eyeCanvas.setManaged(false);
+        eyeCanvas.setMouseTransparent(true);
 
-        axesGroup.setPickOnBounds(false);
-        axesGroup.setManaged(false);
+        briefHitArea.setManaged(false);
+        briefHitArea.setFill(Color.TRANSPARENT);
+        briefHitArea.setStroke(null);
+        briefHitArea.setVisible(false);
+        briefHitArea.setMouseTransparent(true);
 
-        creatureGroup.setPickOnBounds(false);
-        creatureGroup.setManaged(false);
+        configureHitShape(hitCircle);
+        configureHitShape(hitSquare);
+        configureHitShape(hitPolygon);
 
-        eyeGroup.setPickOnBounds(false);
-        eyeGroup.setManaged(false);
-
-        stripGroup.getChildren().addAll(stripPolygon, stripBorderPath, stripAccentRule);
-        surfaceGroup.getChildren().addAll(surfacePolygon, farBorderPath, accentStripe, stripGroup);
-        axesGroup.getChildren().addAll(axisLineA, axisLineB, cornerAccentWedge, framingStatusMarker);
-        eyeGroup.getChildren().addAll(scleraPath, pupilCircle, pupilDiamond, pupilRing, pupilSlit);
-        creatureGroup.getChildren().addAll(bodyCircle, bodyArc, eyeGroup);
-
-        getChildren().addAll(surfaceGroup, axesGroup, creatureGroup);
+        getChildren().addAll(backCanvas, briefHitArea, hitCircle, hitSquare, hitPolygon, eyeCanvas);
+        render();
     }
 
-    private void configureShapes() {
-        surfacePolygon.setStroke(null);
-
-        farBorderPath.setFill(null);
-        farBorderPath.setStrokeWidth(BORDER_STROKE_WIDTH);
-        farBorderPath.setStrokeLineCap(StrokeLineCap.SQUARE);
-        farBorderPath.setStrokeLineJoin(StrokeLineJoin.MITER);
-        farBorderPath.setMouseTransparent(true);
-
-        accentStripe.setStrokeWidth(3.0);
-        accentStripe.setStrokeLineCap(StrokeLineCap.BUTT);
-        accentStripe.setMouseTransparent(true);
-
-        stripPolygon.setStroke(null);
-
-        stripBorderPath.setFill(null);
-        stripBorderPath.setStrokeWidth(BORDER_STROKE_WIDTH);
-        stripBorderPath.setStrokeLineCap(StrokeLineCap.SQUARE);
-        stripBorderPath.setMouseTransparent(true);
-
-        stripAccentRule.setStrokeWidth(2.5);
-        stripAccentRule.setStrokeLineCap(StrokeLineCap.BUTT);
-        stripAccentRule.setMouseTransparent(true);
-
-        axisLineA.setFill(null);
-        axisLineA.setStrokeWidth(AXIS_STROKE_WIDTH);
-        axisLineA.setStrokeLineCap(StrokeLineCap.BUTT);
-
-        axisLineB.setFill(null);
-        axisLineB.setStrokeWidth(AXIS_STROKE_WIDTH);
-        axisLineB.setStrokeLineCap(StrokeLineCap.BUTT);
-
-        cornerAccentWedge.setStroke(null);
-        cornerAccentWedge.setMouseTransparent(true);
-
-        framingStatusMarker.setStroke(null);
-        framingStatusMarker.setMouseTransparent(true);
-
-        // Unstroked circular body to prevent any radial seam artifact
-        bodyCircle.setStroke(null);
-        bodyArc.setType(ArcType.ROUND);
-        bodyArc.setStroke(null);
-
-        eyeBodyClipCircle.setFill(Color.BLACK);
-        eyeBodyClipArc.setType(ArcType.ROUND);
-        eyeBodyClipArc.setFill(Color.BLACK);
-
-        scleraPath.setStroke(null);
-        pupilClipPath.setFill(Color.BLACK);
-
-        pupilCircle.setStroke(null);
-        pupilDiamond.setStroke(null);
-        pupilRing.setFill(null);
-        pupilSlit.setStroke(null);
+    private static void configureHitShape(Shape shape) {
+        shape.setManaged(false);
+        shape.setFill(Color.TRANSPARENT);
+        shape.setStroke(null);
+        shape.setPickOnBounds(false);
+        shape.setVisible(false);
     }
 
     public CompanionMorphology getMorphology() {
@@ -204,20 +97,15 @@ public final class CompanionCreatureView extends Pane {
             return;
         }
         this.morphology = morphology;
-        updateGeometry();
+        render();
     }
 
-    public SurfaceMode getSurfaceMode() {
-        return surfaceMode;
+    public CompanionGesture getGesture() {
+        return gesture;
     }
 
-    public void setSurfaceMode(SurfaceMode surfaceMode) {
-        Objects.requireNonNull(surfaceMode, "surfaceMode");
-        if (currentFrame != null && this.surfaceMode == surfaceMode) {
-            return;
-        }
-        this.surfaceMode = surfaceMode;
-        updateGeometry();
+    public CompanionPose getPose() {
+        return pose;
     }
 
     public UnfoldQuadrant getQuadrant() {
@@ -230,35 +118,7 @@ public final class CompanionCreatureView extends Pane {
             return;
         }
         this.quadrant = quadrant;
-        updateGeometry();
-    }
-
-    public double getProgress() {
-        return progress;
-    }
-
-    public void setProgress(double progress) {
-        double clamped = UnfoldGeometry.clamp01(progress);
-        if (currentFrame != null && Math.abs(this.progress - clamped) <= 1e-9) {
-            return;
-        }
-        this.progress = clamped;
-        updateGeometry();
-    }
-
-    public double getStagePadding() {
-        return stagePadding;
-    }
-
-    public void setStagePadding(double stagePadding) {
-        if (!Double.isFinite(stagePadding) || stagePadding < 0.0) {
-            throw new IllegalArgumentException("stagePadding must be finite and >= 0, got " + stagePadding);
-        }
-        if (currentFrame != null && Math.abs(this.stagePadding - stagePadding) <= 1e-6) {
-            return;
-        }
-        this.stagePadding = stagePadding;
-        updateGeometry();
+        render();
     }
 
     public void setAnchorScreen(double anchorScreenX, double anchorScreenY) {
@@ -269,10 +129,58 @@ public final class CompanionCreatureView extends Pane {
         }
         this.anchorScreenX = anchorScreenX;
         this.anchorScreenY = anchorScreenY;
-        updateGeometry();
+        render();
     }
 
-    public UnfoldFrame getCurrentFrame() {
+    public void setStagePadding(double stagePadding) {
+        if (!Double.isFinite(stagePadding) || stagePadding < 0.0) {
+            throw new IllegalArgumentException("stagePadding must be finite and >= 0");
+        }
+        if (currentFrame != null && Math.abs(this.stagePadding - stagePadding) <= 1e-6) {
+            return;
+        }
+        this.stagePadding = stagePadding;
+        render();
+    }
+
+    public void setPanelSizeOverride(double width, double height) {
+        this.panelWidthOverride = width;
+        this.panelHeightOverride = height;
+        render();
+    }
+
+    public void clearPanelSizeOverride() {
+        this.panelWidthOverride = -1.0;
+        this.panelHeightOverride = -1.0;
+        render();
+    }
+
+    public void setBriefMessage(String message) {
+        String next = message == null ? "" : message;
+        if (next.equals(this.briefMessage)) {
+            return;
+        }
+        this.briefMessage = next;
+        render();
+    }
+
+    public String getBriefMessage() {
+        return briefMessage;
+    }
+
+    /** Updates the rendered gesture and evaluated pose in one pass. */
+    public void setPose(CompanionGesture gesture, CompanionPose pose) {
+        Objects.requireNonNull(gesture, "gesture");
+        Objects.requireNonNull(pose, "pose");
+        if (currentFrame != null && this.gesture == gesture && this.pose.equals(pose)) {
+            return;
+        }
+        this.gesture = gesture;
+        this.pose = pose;
+        render();
+    }
+
+    public SurfaceFrame getCurrentFrame() {
         return currentFrame;
     }
 
@@ -290,399 +198,181 @@ public final class CompanionCreatureView extends Pane {
         this.contentNode = contentNode;
         if (contentNode != null) {
             contentNode.setManaged(false);
-            getChildren().add(contentNode);
+            // Insert between backCanvas/briefHitArea and creature hit shapes + foreground eyeCanvas.
+            int insertIndex = getChildren().indexOf(hitCircle);
+            getChildren().add(Math.max(1, insertIndex), contentNode);
         }
         if (currentFrame != null) {
-            updateContentNode(currentFrame);
+            layoutContentNode(currentFrame);
         }
     }
 
-    /** Binds this view to {@link CompanionAnimator} progress updates. */
-    public void bind(CompanionAnimator animator) {
-        Objects.requireNonNull(animator, "animator");
-        if (boundAnimator != null) {
-            boundAnimator.progressProperty().removeListener(progressListener);
-        }
-        boundAnimator = animator;
-        animator.progressProperty().addListener(progressListener);
-        setProgress(animator.getProgress());
+    public Shape getCreatureHitCircle() {
+        return hitCircle;
     }
 
-    int geometryUpdateCount() {
-        return geometryUpdateCount;
+    public Shape getCreatureHitSquare() {
+        return hitSquare;
     }
 
-    // Inspection & interaction getters
-    public Circle getBodyCircle() {
-        return bodyCircle;
+    public Shape getCreatureHitPolygon() {
+        return hitPolygon;
     }
 
-    public Arc getBodyArc() {
-        return bodyArc;
+    /** Returns all three hit shapes so interaction handlers bind uniformly across morphology changes. */
+    public Shape[] getCreatureHitNodes() {
+        return new Shape[] { hitCircle, hitSquare, hitPolygon };
     }
 
-    public Path getScleraPath() {
-        return scleraPath;
+    public Shape getActiveCreatureHitNode() {
+        return activeHitNode;
     }
 
-    public Node getPupilNode() {
-        return activePupilNode;
+    public Rectangle getBriefHitArea() {
+        return briefHitArea;
     }
 
-    public Group getAxesGroup() {
-        return axesGroup;
+    public Canvas getBackCanvas() {
+        return backCanvas;
     }
 
-    public Polygon getSurfacePolygon() {
-        return surfacePolygon;
+    public Canvas getEyeCanvas() {
+        return eyeCanvas;
     }
 
-    public Polygon getStripPolygon() {
-        return stripPolygon;
+    int renderCount() {
+        return renderCount;
     }
 
-    public Group getSurfaceGroup() {
-        return surfaceGroup;
-    }
+    private void render() {
+        renderCount++;
+        double targetW = panelWidthOverride >= 0.0
+            ? panelWidthOverride
+            : UnfoldGeometry.defaultPanelWidth(gesture);
+        double targetH = panelHeightOverride >= 0.0
+            ? panelHeightOverride
+            : UnfoldGeometry.defaultPanelHeight(gesture);
 
-    public Group getCreatureGroup() {
-        return creatureGroup;
-    }
-
-    public Node getCreatureHitNode() {
-        return creatureGroup;
-    }
-
-    private void updateGeometry() {
-        geometryUpdateCount++;
-        UnfoldFrame frame = UnfoldGeometry.compute(
-            progress,
+        SurfaceFrame frame = UnfoldGeometry.compute(
             morphology,
+            gesture,
+            pose,
             quadrant,
             anchorScreenX,
             anchorScreenY,
+            targetW,
+            targetH,
             stagePadding
         );
         this.currentFrame = frame;
 
-        double stageW = frame.stageBounds().stageWidth();
-        double stageH = frame.stageBounds().stageHeight();
-        setPrefSize(stageW, stageH);
-        setMinSize(stageW, stageH);
-        setMaxSize(stageW, stageH);
+        double w = Math.ceil(frame.stageBounds().stageWidth());
+        double h = Math.ceil(frame.stageBounds().stageHeight());
+        setPrefSize(w, h);
+        setMinSize(w, h);
+        setMaxSize(w, h);
 
-        updateBody(frame);
-        updateEye(frame);
-        updateSurfaceAndAxes(frame);
-        updateContentNode(frame);
-    }
-
-    private void updateBody(UnfoldFrame frame) {
-        CompanionPalette palette = morphology.palette();
-        double cx = frame.centerX();
-        double cy = frame.centerY();
-        double r = frame.radius();
-
-        if (frame.isClosedCircle()) {
-            bodyCircle.setCenterX(cx);
-            bodyCircle.setCenterY(cy);
-            bodyCircle.setRadius(r);
-            bodyCircle.setFill(palette.bodyColor());
-            bodyCircle.setVisible(true);
-
-            bodyArc.setVisible(false);
-
-            eyeBodyClipCircle.setCenterX(cx);
-            eyeBodyClipCircle.setCenterY(cy);
-            eyeBodyClipCircle.setRadius(r);
-            eyeGroup.setClip(eyeBodyClipCircle);
-        } else {
-            bodyCircle.setVisible(false);
-
-            bodyArc.setCenterX(cx);
-            bodyArc.setCenterY(cy);
-            bodyArc.setRadiusX(r);
-            bodyArc.setRadiusY(r);
-            bodyArc.setStartAngle(frame.bodyStartAngleDeg());
-            bodyArc.setLength(frame.bodyArcExtentDeg());
-            bodyArc.setFill(palette.bodyColor());
-            bodyArc.setVisible(true);
-
-            eyeBodyClipArc.setCenterX(cx);
-            eyeBodyClipArc.setCenterY(cy);
-            eyeBodyClipArc.setRadiusX(r);
-            eyeBodyClipArc.setRadiusY(r);
-            eyeBodyClipArc.setStartAngle(frame.bodyStartAngleDeg());
-            eyeBodyClipArc.setLength(frame.bodyArcExtentDeg());
-            eyeGroup.setClip(eyeBodyClipArc);
+        if (Math.abs(backCanvas.getWidth() - w) > 0.5 || Math.abs(backCanvas.getHeight() - h) > 0.5) {
+            backCanvas.setWidth(w);
+            backCanvas.setHeight(h);
+            eyeCanvas.setWidth(w);
+            eyeCanvas.setHeight(h);
         }
+
+        CompanionRenderer.drawBackLayer(
+            backCanvas.getGraphicsContext2D(),
+            w,
+            h,
+            morphology,
+            gesture,
+            pose,
+            quadrant,
+            frame,
+            briefMessage
+        );
+        CompanionRenderer.drawEyeLayer(
+            eyeCanvas.getGraphicsContext2D(),
+            w,
+            h,
+            morphology,
+            gesture,
+            pose,
+            frame
+        );
+
+        updateCreatureHitShape(frame);
+        updateBriefHitArea(frame);
+        layoutContentNode(frame);
     }
 
-    private void updateEye(UnfoldFrame frame) {
-        CompanionPalette palette = morphology.palette();
-        double cx = frame.centerX();
-        double cy = frame.centerY();
-        double scleraRadius = morphology.scleraRadius();
+    private void updateCreatureHitShape(SurfaceFrame frame) {
+        double r = morphology.radius();
+        double cx = frame.stageBounds().centerX();
+        double cy = frame.stageBounds().centerY() + pose.bob() * r;
+        double hitRadius = r * Math.max(1.0, Math.max(pose.bodyX(), pose.bodyY()));
 
-        double eyeCenterX = cx + morphology.scleraRestOffsetX() + frame.eyeShiftX();
-        double eyeCenterY = cy + morphology.scleraRestOffsetY() + frame.eyeShiftY();
+        hitCircle.setVisible(false);
+        hitSquare.setVisible(false);
+        hitPolygon.setVisible(false);
 
-        applyCircularAperture(scleraPath, eyeCenterX, eyeCenterY, scleraRadius);
-        scleraPath.setFill(palette.scleraColor());
-
-        applyCircularAperture(pupilClipPath, eyeCenterX, eyeCenterY, scleraRadius);
-
-        double pupilCenterX = cx + morphology.irisRestOffsetX() + frame.irisShiftX();
-        double pupilCenterY = cy + morphology.irisRestOffsetY() + frame.irisShiftY();
-        double irisRadius = Math.max(1.0, morphology.irisRadius());
-
-        pupilCircle.setVisible(false);
-        pupilCircle.setClip(null);
-        pupilDiamond.setVisible(false);
-        pupilDiamond.setClip(null);
-        pupilRing.setVisible(false);
-        pupilRing.setClip(null);
-        pupilSlit.setVisible(false);
-        pupilSlit.setClip(null);
-
-        PupilShape shape = morphology.pupilShape();
-        switch (shape) {
+        switch (morphology.bodyShape()) {
             case CIRCLE -> {
-                pupilCircle.setCenterX(pupilCenterX);
-                pupilCircle.setCenterY(pupilCenterY);
-                pupilCircle.setRadius(irisRadius);
-                pupilCircle.setFill(palette.irisColor());
-                pupilCircle.setClip(pupilClipPath);
-                pupilCircle.setVisible(true);
-                activePupilNode = pupilCircle;
+                hitCircle.setCenterX(cx);
+                hitCircle.setCenterY(cy);
+                hitCircle.setRadius(hitRadius);
+                hitCircle.setVisible(true);
+                activeHitNode = hitCircle;
+            }
+            case SQUARE -> {
+                double half = hitRadius * 0.85;
+                hitSquare.setX(cx - half);
+                hitSquare.setY(cy - half);
+                hitSquare.setWidth(half * 2.0);
+                hitSquare.setHeight(half * 2.0);
+                hitSquare.setRotate(Math.toDegrees(pose.roll()));
+                hitSquare.setVisible(true);
+                activeHitNode = hitSquare;
             }
             case DIAMOND -> {
-                double rx = irisRadius * 1.05;
-                double ry = irisRadius * 1.2;
-                pupilDiamond.getPoints().setAll(
-                    pupilCenterX, pupilCenterY - ry,
-                    pupilCenterX + rx, pupilCenterY,
-                    pupilCenterX, pupilCenterY + ry,
-                    pupilCenterX - rx, pupilCenterY
-                );
-                pupilDiamond.setFill(palette.irisColor());
-                pupilDiamond.setClip(pupilClipPath);
-                pupilDiamond.setVisible(true);
-                activePupilNode = pupilDiamond;
+                setPolygonPoints(hitPolygon, cx, cy, hitRadius, 4, -Math.PI * 0.5 + pose.roll());
+                hitPolygon.setVisible(true);
+                activeHitNode = hitPolygon;
             }
-            case RING -> {
-                double strokeW = Math.max(2.0, irisRadius * 0.42);
-                double ringR = Math.max(1.5, irisRadius - strokeW * 0.5);
-                pupilRing.setCenterX(pupilCenterX);
-                pupilRing.setCenterY(pupilCenterY);
-                pupilRing.setRadius(ringR);
-                pupilRing.setFill(null);
-                pupilRing.setStroke(palette.irisColor());
-                pupilRing.setStrokeWidth(strokeW);
-                pupilRing.setClip(pupilClipPath);
-                pupilRing.setVisible(true);
-                activePupilNode = pupilRing;
-            }
-            case SLIT -> {
-                double w = Math.max(2.0, irisRadius * 0.72);
-                double h = Math.max(4.0, irisRadius * 2.1);
-                pupilSlit.setX(pupilCenterX - w * 0.5);
-                pupilSlit.setY(pupilCenterY - h * 0.5);
-                pupilSlit.setWidth(w);
-                pupilSlit.setHeight(h);
-                pupilSlit.setArcWidth(w);
-                pupilSlit.setArcHeight(w);
-                pupilSlit.setFill(palette.irisColor());
-                pupilSlit.setClip(pupilClipPath);
-                pupilSlit.setVisible(true);
-                activePupilNode = pupilSlit;
+            case HEX -> {
+                setPolygonPoints(hitPolygon, cx, cy, hitRadius, 6, pose.roll());
+                hitPolygon.setVisible(true);
+                activeHitNode = hitPolygon;
             }
         }
     }
 
-    private static void applyCircularAperture(Path path, double cx, double cy, double r) {
-        double k = CIRCLE_BEZIER_K * r;
-        path.getElements().setAll(
-            new MoveTo(cx - r, cy),
-            new CubicCurveTo(cx - r, cy - k, cx - k, cy - r, cx, cy - r),
-            new CubicCurveTo(cx + k, cy - r, cx + r, cy - k, cx + r, cy),
-            new CubicCurveTo(cx + r, cy + k, cx + k, cy + r, cx, cy + r),
-            new CubicCurveTo(cx - k, cy + r, cx - r, cy + k, cx - r, cy),
-            new ClosePath()
-        );
-    }
-
-    private void updateSurfaceAndAxes(UnfoldFrame frame) {
-        if (frame.isClosedCircle()) {
-            surfaceGroup.setVisible(false);
-            axesGroup.setVisible(false);
+    private void updateBriefHitArea(SurfaceFrame frame) {
+        boolean visible = gesture == CompanionGesture.COMMUNICATE
+            && frame.briefReach() > 16.0
+            && frame.briefBandHeight() > 8.0;
+        briefHitArea.setVisible(visible);
+        briefHitArea.setMouseTransparent(!visible);
+        if (!visible) {
             return;
         }
-
-        CompanionPalette palette = morphology.palette();
-        double cx = frame.centerX();
-        double cy = frame.centerY();
-        Point2D endA = frame.axisEndA();
-        Point2D endB = frame.axisEndB();
-        Point2D farF = frame.farCornerF();
-
-        axesGroup.setVisible(true);
-        axisLineA.setStartX(cx);
-        axisLineA.setStartY(cy);
-        axisLineA.setEndX(endA.getX());
-        axisLineA.setEndY(endA.getY());
-        axisLineA.setStroke(palette.bodyColor());
-
-        axisLineB.setStartX(cx);
-        axisLineB.setStartY(cy);
-        axisLineB.setEndX(endB.getX());
-        axisLineB.setEndY(endB.getY());
-        axisLineB.setStroke(palette.bodyColor());
-
-        // Constructivist corner accent wedge inside the opening mouth near C
-        double wedgeLen = frame.radius() * 0.52 * (frame.halfAngleRad() / (Math.PI * 0.25));
-        double cosA1 = Math.cos(frame.a1Rad());
-        double sinA1 = Math.sin(frame.a1Rad());
-        double cosA2 = Math.cos(frame.a2Rad());
-        double sinA2 = Math.sin(frame.a2Rad());
-        cornerAccentWedge.getPoints().setAll(
-            cx, cy,
-            cx + cosA1 * wedgeLen, cy + sinA1 * wedgeLen,
-            cx + cosA2 * wedgeLen, cy + sinA2 * wedgeLen
-        );
-        cornerAccentWedge.setFill(palette.accentColor());
-        cornerAccentWedge.setVisible(wedgeLen > 0.5);
-
-        switch (surfaceMode) {
-            case FILLED -> {
-                surfaceGroup.setVisible(true);
-                surfacePolygon.setVisible(true);
-                surfacePolygon.getPoints().setAll(
-                    cx, cy,
-                    endA.getX(), endA.getY(),
-                    farF.getX(), farF.getY(),
-                    endB.getX(), endB.getY()
-                );
-                surfacePolygon.setFill(palette.surfaceFillColor());
-
-                farBorderPath.getElements().setAll(
-                    new MoveTo(endA.getX(), endA.getY()),
-                    new LineTo(farF.getX(), farF.getY()),
-                    new LineTo(endB.getX(), endB.getY())
-                );
-                farBorderPath.setStroke(palette.surfaceBorderColor());
-                farBorderPath.setVisible(true);
-
-                Point2D horizEnd = frame.quadrant().isHorizontalAngleFirst() ? endA : endB;
-                double inset = 10.0;
-                double stripeY = cy + frame.quadrant().dirY() * inset;
-                double stripeX0 = cx + frame.quadrant().dirX() * (frame.radius() * 0.65);
-                double stripeX1 = horizEnd.getX() - frame.quadrant().dirX() * inset;
-                boolean showStripe = (frame.quadrant().dirX() > 0 ? stripeX1 > stripeX0 : stripeX1 < stripeX0)
-                    && frame.contentOpacity() > 0.0;
-                accentStripe.setStartX(stripeX0);
-                accentStripe.setStartY(stripeY);
-                accentStripe.setEndX(stripeX1);
-                accentStripe.setEndY(stripeY);
-                accentStripe.setStroke(palette.accentColor());
-                accentStripe.setVisible(showStripe);
-
-                stripGroup.setVisible(false);
-                axisLineA.setVisible(true);
-                axisLineB.setVisible(true);
-                framingStatusMarker.setVisible(false);
-            }
-            case FRAMING -> {
-                surfaceGroup.setVisible(false);
-                surfacePolygon.setVisible(false);
-                farBorderPath.setVisible(false);
-                accentStripe.setVisible(false);
-                stripGroup.setVisible(false);
-
-                axisLineA.setVisible(true);
-                axisLineB.setVisible(true);
-
-                Point2D horizEnd = frame.quadrant().isHorizontalAngleFirst() ? endA : endB;
-                double horizDx = horizEnd.getX() - cx;
-                double horizDy = horizEnd.getY() - cy;
-                double horizLen = Math.hypot(horizDx, horizDy);
-                double markerDist = Math.min(horizLen, frame.radius() + 14.0);
-                if (horizLen > 1e-3) {
-                    framingStatusMarker.setCenterX(cx + (horizDx / horizLen) * markerDist);
-                    framingStatusMarker.setCenterY(cy + (horizDy / horizLen) * markerDist);
-                    framingStatusMarker.setFill(palette.accentColor());
-                    framingStatusMarker.setVisible(true);
-                } else {
-                    framingStatusMarker.setVisible(false);
-                }
-            }
-            case STRIP -> {
-                surfaceGroup.setVisible(true);
-                surfacePolygon.setVisible(false);
-                farBorderPath.setVisible(false);
-                accentStripe.setVisible(false);
-
-                boolean horizFirst = frame.quadrant().isHorizontalAngleFirst();
-                axisLineA.setVisible(horizFirst);
-                axisLineB.setVisible(!horizFirst);
-                framingStatusMarker.setVisible(false);
-
-                Point2D horizEnd = horizFirst ? endA : endB;
-                Point2D vertEnd = horizFirst ? endB : endA;
-                double vertLen = Math.hypot(vertEnd.getX() - cx, vertEnd.getY() - cy);
-                double bandH = Math.min(STRIP_HEIGHT, Math.max(0.0, vertLen));
-
-                if (bandH <= 1.0) {
-                    stripGroup.setVisible(false);
-                } else {
-                    stripGroup.setVisible(true);
-                    double dy = frame.quadrant().dirY() * bandH;
-                    double minX = Math.min(cx, horizEnd.getX());
-                    double maxX = Math.max(cx, horizEnd.getX());
-                    double y0 = cy;
-                    double y1 = cy + dy;
-
-                    stripPolygon.getPoints().setAll(
-                        minX, y0,
-                        maxX, y0,
-                        maxX, y1,
-                        minX, y1
-                    );
-                    stripPolygon.setFill(palette.surfaceFillColor());
-
-                    double farX = horizEnd.getX();
-                    stripBorderPath.getElements().setAll(
-                        new MoveTo(cx, y1),
-                        new LineTo(farX, y1),
-                        new LineTo(farX, y0)
-                    );
-                    stripBorderPath.setStroke(palette.surfaceBorderColor());
-
-                    stripAccentRule.setStartX(cx + frame.quadrant().dirX() * (frame.radius() * 0.55));
-                    stripAccentRule.setStartY(y0 + frame.quadrant().dirY() * 2.0);
-                    stripAccentRule.setEndX(farX);
-                    stripAccentRule.setEndY(y0 + frame.quadrant().dirY() * 2.0);
-                    stripAccentRule.setStroke(palette.accentColor());
-
-                    stripClipPolygon.getPoints().setAll(
-                        cx, cy,
-                        endA.getX(), endA.getY(),
-                        farF.getX(), farF.getY(),
-                        endB.getX(), endB.getY()
-                    );
-                }
-            }
-        }
+        double cx = frame.stageBounds().centerX();
+        double cy = frame.stageBounds().centerY();
+        double x = quadrant.dirX() < 0 ? cx - frame.briefReach() : cx;
+        double y = quadrant.dirY() < 0 ? cy - frame.briefBandHeight() : cy;
+        briefHitArea.setX(x);
+        briefHitArea.setY(y);
+        briefHitArea.setWidth(frame.briefReach());
+        briefHitArea.setHeight(frame.briefBandHeight());
     }
 
-    private void updateContentNode(UnfoldFrame frame) {
+    private void layoutContentNode(SurfaceFrame frame) {
         if (contentNode == null) {
             return;
         }
-        boolean show = surfaceMode.isFilled() && frame.contentOpacity() > 0.0;
+        boolean show = gesture.isRadialPanel() && pose.info() > 0.01;
         contentNode.setVisible(show);
         contentNode.setMouseTransparent(!show);
-        contentNode.setOpacity(frame.contentOpacity());
+        contentNode.setOpacity(CompanionPose.smooth(pose.info()));
 
         Rectangle2D cb = frame.contentBounds();
         if (contentNode instanceof Region region) {
@@ -692,5 +382,22 @@ public final class CompanionCreatureView extends Pane {
             contentNode.setManaged(false);
             contentNode.relocate(cb.getMinX(), cb.getMinY());
         }
+    }
+
+    private static void setPolygonPoints(
+        Polygon polygon,
+        double cx,
+        double cy,
+        double r,
+        int sides,
+        double angleOffset
+    ) {
+        Double[] pts = new Double[sides * 2];
+        for (int i = 0; i < sides; i++) {
+            double a = angleOffset + TAU * i / sides;
+            pts[i * 2] = cx + r * Math.cos(a);
+            pts[i * 2 + 1] = cy + r * Math.sin(a);
+        }
+        polygon.getPoints().setAll(pts);
     }
 }
