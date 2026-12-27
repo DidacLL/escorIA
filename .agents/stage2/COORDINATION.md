@@ -1,21 +1,28 @@
 # Working across Stage 2 branches
 
-Use the [landing](PLAN.md) for ownership. Read only the part relevant to the assigned outcome. These are working options, not a feature order or permission to launch work.
+Use the [landing](PLAN.md) for ownership. Read only the part relevant to the assignment. The [accepted interview](../../documentation/STAGE-2-PRODUCT-EXPANSION.md) distinguishes product responsibilities from illustrative techniques and open questions.
+
+## Activation and integration
+
+The orchestrator settles the shared path once. The following order applies to work using activation. Other functionality proceeds independently.
+
+1. **Core first for binding and execution.** At `207d133`, `Application` starts `DocumentInbox` and `CoreClient` has no trigger management or event emission. The target is a persisted Trigger in Core with an Operation class, optional invocation input and enabled state. Establish how the selected concrete source supplies data and how configured input applies. Verify two independent bindings, live disable and restart with real Runs. Keep ordinary Java values inside Core. No second dispatcher or frontend copy of bindings.
+2. **Connect consumers to the verified Core revision.** The orchestrator supplies the same revision to Dashboard and Companion. Dashboard edits the Core configuration. Companion emits the event via CoreClient without naming an Operation. Frontend preferences such as geometry stay local. While that revision is pending, work on independent interaction, authoring, acquisition and Routine behaviour. Do not invent substitute endpoints.
+3. **Prove the handoff.** Configure an event through Dashboard, close Dashboard, emit from Companion and inspect the resulting Run and effect. Change the target in Dashboard and repeat without modifying Companion. Disable it and confirm no new invocation. Separately exercise a background source with both frontends closed. Verify that stopping one Run leaves unrelated work intact when cancellation is in scope.
+4. **Integrate by observed result.** The orchestrator checks the actual producer and consumer revisions together, resolves conflicting edits, returns failed behaviour to its owner and verifies the correction. Integrate the shared change before dependent changes. Keep packaging under one writer. Verify the resulting installation below. Workers do not accept their own integration or pass routine review to the engineer.
 
 ## Parallel assignments
 
-**Integration priority.** Establish early that an owner can enable useful assistance, use it during ordinary work and benefit from what it retained after restart. Find the first broken handoff on the actual installation. Fix it in the owning domain before expanding variants. Keep unrelated work moving.
-
 ### Core, Dashboard and Companion
 
-- **Core activation.** Start at `Application` → `DocumentInbox` → `Core.run`. At `207d133` this watches new PDF/DOCX entries and calls `DocumentTextExtract`. It does not observe edits or select a Routine. For configurable activation, preserve independent associations with the same Routine and different invocation data. Test two associations, disable one, restart, and check which Runs occur. When replacing the inbox, avoid running both listeners. Directory, hotkey, schedule and named-event sources have different acquisition needs. Implement only those assigned.
+- **Core activation.** Start at `Application` → `DocumentInbox` → `Core.run`. At `207d133` this watches new PDF/DOCX entries and calls `DocumentTextExtract`. It does not observe edits or select a Routine. When replacing the inbox, avoid running both listeners. Directory, hotkey, schedule and named-event sources have different acquisition needs. Implement only those assigned.
 - **Core lifecycle.** Examine `Core.stop`, `RunExecutor`, resumable work and `OwnerNotifications`. At this base `CoreClient.stopCore` stops the application. Individual Run cancellation and notification replacement are absent. Test outstanding work, blocked owner interaction and checkpoint recovery separately. Agree any new shared API before consumers implement it. One Core contributor edits shared endpoints, database and protocol for both assignments.
 - **Dashboard.** Independently verify authoring, recompilation, editable information, Home shortcuts, resource failures and Activity history. Once Core exposes the agreed controls, distinguish an enabled association with zero Runs from an active Run. Check that disabling one preserves unrelated work. Do not invent a frontend trigger store.
-- **Companion and Design.** Evaluate the geometric draft against the design landing. Check permanent form, temporary expression and readability during real activity. Establish how an interaction preserves its source when focus changes. Verify that brief results can arrive after the owner continues working. Use the agreed event path once available. No Operation catalogue in Companion and no assumed two-way session protocol.
+- **Companion and Design.** Evaluate the geometric draft against the design landing. Check permanent form, temporary expression and readability during real activity. Establish how an interaction preserves its source when focus changes. Verify that brief results can arrive after the owner continues working. Emit the event once Core supports it. No Operation catalogue in Companion and no assumed two-way session protocol.
 
 ### Functionality
 
-Split concurrent edits by concrete classes. The contributor introducing a shared computation owns it until integrated. A second consumer should compare actual semantics before reusing or extending it. Keep domain decisions in the responsible Routines. A Family requires substitutable implementations.
+The orchestrator splits edits by concrete classes and assigns one writer for shared methods. Compare the actual semantics before sharing a computation. Keep domain decisions in the responsible Routines. The choices below are candidates for an assigned outcome. They do not set release scope. A Family requires substitutable implementations.
 
 | Assigned outcome | Independent work and evidence | Integration dependency |
 |---|---|---|

@@ -4,9 +4,9 @@ Start each chat response with `AVE SCVRIA:`; omit it from repository content and
 
 ## Project and responsibilities
 
-The engineer defines escorIA, authorizes work, decides changes to the product and architecture, and accepts delivery.
+The engineer defines escorIA, authorizes work, decides consequential product and architecture changes, and accepts final delivery. The [orchestrator](workflows/ORCHESTRATOR.md) assigns bounded work, resolves dependencies, reviews and integrates verified contributions within that authorization. [Workers](workflows/WORKER.md) own implementation and verification within their assignment.
 
-For product intent, use [NORTHSTAR](NORTHSTAR.md) and [PRODUCT](documentation/PRODUCT.md). For Stage 2, start with the engineer’s assignment and the [Stage 2 landing](.agents/stage2/PLAN.md) on the current `stage2` branch. Check the live domain PR and its diff when one exists. A review or repository cleanup does not authorize feature development.
+For product intent, use [NORTHSTAR](NORTHSTAR.md) and [PRODUCT](documentation/PRODUCT.md). For Stage 2, start with the authorized outcome and the [Stage 2 landing](.agents/stage2/PLAN.md) on the current `stage2` branch. Check the live domain PR and its diff when one exists. A review or repository cleanup does not authorize feature development.
 
 [STAGE-1](STAGE-1.md) records the delivery stages.
 
