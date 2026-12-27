@@ -65,7 +65,7 @@ class Phase2RankMatchOptionTest {
             ownedRoot = Files.createTempDirectory("escoria-phase2-rmo-");
             System.setProperty("escoria.root", ownedRoot.toString());
         }
-        core = new Core();
+        core = new Core(ApplicationPaths.ROOT, 0);
         core.start();
     }
 

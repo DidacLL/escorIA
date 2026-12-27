@@ -82,7 +82,7 @@ class Phase1RedirectTest {
             ownedRoot = Files.createTempDirectory("escoria-phase1-test-");
             System.setProperty("escoria.root", ownedRoot.toString());
         }
-        core = new Core();
+        core = new Core(ApplicationPaths.ROOT, 0);
         core.start();
     }
 
