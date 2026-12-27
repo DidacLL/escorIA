@@ -6,6 +6,8 @@ Build on the resident application so the owner can use established assistance du
 
 **[Worker](../../workflows/WORKER.md)** — Continue the assigned contribution. Resolve ordinary engineering choices and return the revision, observed behaviour and limitations. A review or cleanup stays within that scope. Check [inherited branches](COORDINATION.md#what-survived-the-rollback) before reusing code. Keep one branch and PR per domain.
 
+**Start here for delivery.** Run [activation and lifecycle](COORDINATION.md#activation-and-integration), [desktop acquisition and frontend work](COORDINATION.md#parallel-assignments), [computational work](COORDINATION.md#functionality) and [installation](COORDINATION.md#installed-verification) in parallel within the assigned scope. The first combined checks are an incoming document that contributes to later work and an owner action that recovers relevant experience. Use them to expose missing connections across the real repertoire. They do not define its limits.
+
 **Activation.** Companion emits an event. Core owns the Trigger, its persisted binding and execution. Dashboard edits that configuration through Core. The bound Operation or Routine determines the behaviour. [What exists and what must connect](COORDINATION.md#activation-and-integration).
 
 ## Who owns what
