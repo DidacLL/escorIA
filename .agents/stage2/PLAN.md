@@ -10,7 +10,7 @@
 - **One branch / one PR per domain area.** Work only inside your domain's owned paths. Never push directly to `stage2`.
 - **Autonomy:** Make ordinary Java engineering decisions directly. Escalate to the engineer only for changes to `Operation`/`Routine`/`Run`/`Family`/`Trigger` contracts, `NORTHSTAR`/`ARCHITECTURE`, CI, visual identity, or merging into `stage2`/`main`.
 - **Issues vs PRs:** Issues describe problems and outcomes only — do not put PR numbers inside issues. PRs reference issues (`Refs #...`). Open issues are not a mandatory release checklist.
-- **Verification & CI discipline:** Distinguish **pipeline CI tests** (lean, fast contract and build-integrity checks) from **local capability tests** (model, PDF, GUI, or experiment probes run locally on demand — never bloat CI with them). Self-written passing tests only prove compilation, never good design; run a cold independent anti-drift and engineering-quality audit on every diff before asking for review or merge.
+- **Verification & CI discipline:** Keep pipeline CI (`java.yml`) strictly to lean, fast contract and build-integrity tests — keep local capability probes (models, PDFs, GUI, experiments) out of CI. Self-written tests prove compilation, not good design: inspect your diff critically for boundary leaks, concurrency bugs, and bloat; reserve independent anti-drift audits for milestone/pre-merge review rather than every commit.
 - **Experiments lane (`stage2-experiments`, `stage2-mcp-experiments`):** Paired with the engineer and independent of other work. Do not block on it or touch it while runs are active.
 
 ## Domain areas
