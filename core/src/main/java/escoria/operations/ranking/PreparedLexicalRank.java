@@ -24,7 +24,7 @@ public class PreparedLexicalRank extends Operation<PreparedRank.Input, PreparedR
         Objects.requireNonNull(input, "input");
         LexicalIndexPrepare.Index index;
         try {
-            index = new ComputationalStateStore().load(LexicalIndexPrepare.KIND,
+            index = ComputationalStateStore.forApplicationRoot(core.getRoot()).load(LexicalIndexPrepare.KIND,
                 input.collectionName(), LexicalIndexPrepare.METADATA, LexicalIndexPrepare.Index.class);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load lexical index " + input.collectionName(), failure);

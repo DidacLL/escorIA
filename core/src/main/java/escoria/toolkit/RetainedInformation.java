@@ -97,8 +97,8 @@ public final class RetainedInformation {
      * Resolves and normalizes the target file path for a namespace, name, and format.
      *
      * @param format file format
-     * @param namespace portable single-segment directory name ({@code [A-Za-z0-9][A-Za-z0-9_-]{0,119}})
-     * @param name portable single-segment file stem ({@code [A-Za-z0-9][A-Za-z0-9_-]{0,119}})
+     * @param namespace portable single-segment directory name
+     * @param name portable single-segment file stem
      * @return normalized absolute target path
      * @throws IllegalArgumentException if {@code namespace} or {@code name} is not a valid portable segment
      */

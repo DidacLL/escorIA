@@ -8,6 +8,7 @@ import escoria.families.EvidenceEvaluate;
 import escoria.operations.support.ModelConfig;
 import escoria.operations.support.OnnxSupport;
 import escoria.toolkit.TextProcessing;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -52,14 +53,11 @@ public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEval
         if (!config.hasFiles(SETTINGS + ".model", SETTINGS + ".tokenizer")) {
             return false;
         }
-        if (config.get(SETTINGS + ".labels").isPresent()) {
-            return true;
-        }
         try {
-            return config.getPath(SETTINGS + ".model")
-                .map(modelPath -> Files.isRegularFile(modelPath.resolveSibling("config.json")))
-                .orElse(false);
-        } catch (InvalidPathException invalid) {
+            // The label mapping is part of this implementation's actual input contract.
+            readLabels(config, config.requirePath(SETTINGS + ".model"));
+            return true;
+        } catch (IOException | JacksonException | IllegalArgumentException invalid) {
             return false;
         }
     }
@@ -67,7 +65,7 @@ public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEval
     public static boolean isAdaptiveCandidate(Core core) {
         Objects.requireNonNull(core, "core");
         try {
-            ModelConfig config = ModelConfig.load();
+            ModelConfig config = ModelConfig.loadFromRoot(core.getRoot());
             return isConfigured(config) && OnnxSupport.isAdaptiveCandidate(core, config, SETTINGS, 1);
         } catch (UncheckedIOException | InvalidPathException unavailable) {
             return false;
@@ -75,7 +73,7 @@ public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEval
     }
 
     private void openModel() throws IOException, OrtException {
-        var config = ModelConfig.load();
+        var config = ModelConfig.loadFromRoot(core.getRoot());
         labels = readLabels(config, config.requirePath(SETTINGS + ".model"));
         logitsOutput = config.get(SETTINGS + ".output", "logits");
         model = OnnxSupport.open(config, SETTINGS);

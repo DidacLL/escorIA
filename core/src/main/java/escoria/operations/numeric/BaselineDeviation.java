@@ -28,7 +28,7 @@ public class BaselineDeviation extends Operation<BaselineDeviation.Input, Baseli
             throw new IllegalArgumentException("A finite observation is required.");
         }
         try {
-            var baseline = new ComputationalStateStore().load(NumericBaselineFit.KIND,
+            var baseline = ComputationalStateStore.forApplicationRoot(core.getRoot()).load(NumericBaselineFit.KIND,
                     input.baselineName(), NumericBaselineFit.METADATA, NumericBaselineFit.Baseline.class);
             var summary = baseline.summary();
             double value = input.value();

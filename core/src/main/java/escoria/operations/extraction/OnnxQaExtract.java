@@ -53,7 +53,7 @@ public class OnnxQaExtract extends Operation<Extract.Input, Extract.Result>
     }
 
     private void openModel() throws IOException, OrtException {
-        var config = ModelConfig.load();
+        var config = ModelConfig.loadFromRoot(core.getRoot());
         startOutput = config.get(SETTINGS + ".startOutput", "start_logits");
         endOutput = config.get(SETTINGS + ".endOutput", "end_logits");
         outputs = Set.of(startOutput, endOutput);

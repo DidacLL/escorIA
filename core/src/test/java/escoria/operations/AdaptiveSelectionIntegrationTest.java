@@ -12,6 +12,7 @@ import escoria.operations.extraction.OnnxQaExtract;
 import escoria.operations.ranking.LexicalRank;
 import escoria.operations.similarity.LexicalSimilarity;
 import escoria.operations.support.OnnxTextEncoder;
+import escoria.protocol.ApplicationPaths;
 import escoria.protocol.SystemResources;
 import escoria.routines.evidence.ExtractAndEvaluateRoutine;
 import escoria.routines.evidence.StructuredThenNliRoutine;
@@ -66,6 +67,12 @@ class AdaptiveSelectionIntegrationTest {
         writeProperties(siblingConfigRoot, "CPU", model2.toString(), tokenizer2.toString(), null);
 
         runProbe(siblingConfigRoot, "configured-cpu", Long.toString(MODEL_BYTES));
+
+        // Presence of a metadata file does not establish a meaningful NLI label mapping.
+        Files.writeString(siblingConfigRoot.resolve("config.json"),
+            "{\"id2label\":{\"0\":\"LABEL_0\",\"1\":\"LABEL_1\",\"2\":\"LABEL_2\"}}",
+            StandardCharsets.UTF_8);
+        runProbe(siblingConfigRoot, "nli-missing-labels");
     }
 
     @Test
@@ -98,6 +105,11 @@ class AdaptiveSelectionIntegrationTest {
         storeProperties(brokenRoot, props);
 
         runProbe(brokenRoot, "fallback-only");
+
+        Path malformedRoot = Files.createDirectories(root.resolve("malformed-properties"));
+        Path configuration = Files.createDirectories(malformedRoot.resolve("configuration"));
+        Files.writeString(configuration.resolve("escoria.properties"), "onnx.provider=\\uNOPE");
+        runProbe(malformedRoot, "unconfigured");
     }
 
     private static void writeProperties(
@@ -168,7 +180,7 @@ class AdaptiveSelectionIntegrationTest {
 
         public static void main(String[] args) {
             int exitCode = 1;
-            Core core = new Core();
+            Core core = new Core(ApplicationPaths.ROOT, 0);
             try {
                 core.start();
                 String scenario = args[0];

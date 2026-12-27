@@ -44,6 +44,11 @@ public final class ComputationalStateStore {
         this.root = Objects.requireNonNull(root);
     }
 
+    /** Uses the computational information directory of an explicitly selected application root. */
+    public static ComputationalStateStore forApplicationRoot(Path root) {
+        return new ComputationalStateStore(root.resolve("information").resolve("computational"));
+    }
+
     /**
      * Format identifies the payload schema (including its version).
      * Model identity and dimensions are absent for non-vector artifacts.

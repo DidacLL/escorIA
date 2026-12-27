@@ -74,14 +74,21 @@ public final class ModelConfig {
         """;
 
     private final Properties values;
+    private final Path file;
 
-    private ModelConfig(Properties values) {
+    private ModelConfig(Properties values, Path file) {
         this.values = values;
+        this.file = file;
     }
 
     /** Loads current properties, creating a documented template file if none exists yet. */
     public static ModelConfig load() {
         return load(FILE);
+    }
+
+    /** Loads the settings belonging to a specific application root. */
+    public static ModelConfig loadFromRoot(Path root) {
+        return load(root.resolve("configuration").resolve("escoria.properties"));
     }
 
     static ModelConfig load(Path file) {
@@ -101,11 +108,13 @@ public final class ModelConfig {
             }
             try (var in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
                 props.load(in);
+            } catch (IllegalArgumentException malformed) {
+                throw new IOException("Malformed Java properties", malformed);
             }
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot read model configuration " + file, failure);
         }
-        return new ModelConfig(props);
+        return new ModelConfig(props, file);
     }
 
     static ModelConfig of(Properties values) {
@@ -114,7 +123,7 @@ public final class ModelConfig {
         for (String key : values.stringPropertyNames()) {
             copy.setProperty(key, values.getProperty(key));
         }
-        return new ModelConfig(copy);
+        return new ModelConfig(copy, FILE);
     }
 
     public Optional<String> get(String key) {
@@ -145,7 +154,7 @@ public final class ModelConfig {
     }
 
     public Path requirePath(String key) {
-        return getPath(key).orElseThrow(() -> new IllegalStateException("Configure " + key + " in " + FILE));
+        return getPath(key).orElseThrow(() -> new IllegalStateException("Configure " + key + " in " + file));
     }
 
     public Optional<Path> getPath(String key) {

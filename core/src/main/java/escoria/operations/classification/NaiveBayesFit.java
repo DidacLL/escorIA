@@ -80,7 +80,7 @@ public class NaiveBayesFit extends Operation<NaiveBayesFit.Input, NaiveBayesFit.
         if (input == null) throw new IllegalArgumentException("Model input is required.");
         Model model = fit(input.examples());
         try {
-            new ComputationalStateStore().save(KIND, input.modelName(), METADATA, model);
+            ComputationalStateStore.forApplicationRoot(core.getRoot()).save(KIND, input.modelName(), METADATA, model);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot retain classifier " + input.modelName(), failure);
         }

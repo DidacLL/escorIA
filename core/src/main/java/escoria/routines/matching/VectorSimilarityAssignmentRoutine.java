@@ -45,7 +45,7 @@ public class VectorSimilarityAssignmentRoutine
         Objects.requireNonNull(input.leftCollectionName(), "leftCollectionName");
         Objects.requireNonNull(input.rightCollectionName(), "rightCollectionName");
 
-        var store = new ComputationalStateStore();
+        var store = ComputationalStateStore.forApplicationRoot(core.getRoot());
         ComputationalStateStore.Artifact<OnnxVectorPrepare.Vectors> leftArtifact;
         ComputationalStateStore.Artifact<OnnxVectorPrepare.Vectors> rightArtifact;
         try {

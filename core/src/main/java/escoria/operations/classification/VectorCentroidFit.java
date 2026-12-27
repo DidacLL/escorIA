@@ -37,7 +37,7 @@ public class VectorCentroidFit extends Operation<VectorCentroidFit.Input, Vector
         if (input == null || input.labels() == null) {
             throw new IllegalArgumentException("A vector collection and corresponding labels are required.");
         }
-        var store = new ComputationalStateStore();
+        var store = ComputationalStateStore.forApplicationRoot(core.getRoot());
         try {
             var source = store.read(OnnxVectorPrepare.KIND, input.vectorCollectionName(),
                     OnnxVectorPrepare.Vectors.class);

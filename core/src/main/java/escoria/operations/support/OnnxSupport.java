@@ -107,7 +107,7 @@ public final class OnnxSupport {
         Objects.requireNonNull(core, "core");
         Objects.requireNonNull(prefix, "prefix");
         try {
-            return isAdaptiveCandidate(core, ModelConfig.load(), prefix, minimumCpuProcessors);
+            return isAdaptiveCandidate(core, ModelConfig.loadFromRoot(core.getRoot()), prefix, minimumCpuProcessors);
         } catch (UncheckedIOException unavailable) {
             return false;
         }

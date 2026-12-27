@@ -38,7 +38,7 @@ public class NumericBaselineFit extends Operation<NumericBaselineFit.Input, Nume
         if (input == null || input.values() == null) {
             throw new IllegalArgumentException("Baseline observations are required.");
         }
-        var store = new ComputationalStateStore();
+        var store = ComputationalStateStore.forApplicationRoot(core.getRoot());
         try {
             var values = new ArrayList<Double>();
             if (input.append()) {

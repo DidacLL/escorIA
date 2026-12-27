@@ -103,7 +103,7 @@ public class OnnxTextEncode extends Operation<OnnxTextEncode.Input, OnnxTextEnco
             }
             if (encoder == null) {
                 try {
-                    encoder = new OnnxTextEncoder(ModelConfig.load());
+                    encoder = new OnnxTextEncoder(ModelConfig.loadFromRoot(core.getRoot()));
                 } catch (IOException failure) {
                     throw new UncheckedIOException("Cannot open ONNX text encoder.", failure);
                 } catch (OrtException failure) {

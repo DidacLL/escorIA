@@ -14,11 +14,8 @@ import java.util.regex.Pattern;
  */
 final class ToolkitFiles {
 
-    private static final Pattern PORTABLE_SEGMENT =
-            Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,119}");
-
     private static final Pattern WINDOWS_RESERVED_DEVICE_NAME =
-            Pattern.compile("^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$", Pattern.CASE_INSENSITIVE);
+            Pattern.compile("^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\\..*)?$", Pattern.CASE_INSENSITIVE);
 
     private static final ConcurrentHashMap<Path, ReentrantReadWriteLock> LOCKS =
             new ConcurrentHashMap<>();
@@ -26,8 +23,11 @@ final class ToolkitFiles {
     private ToolkitFiles() {}
 
     static boolean isValidSegment(String value) {
-        return value != null
-                && PORTABLE_SEGMENT.matcher(value).matches()
+        // Preserve the owner's actual filename. Only reject names that cannot identify a
+        // portable single path segment (including Windows device names and normalized endings).
+        return value != null && !value.isBlank()
+                && !value.endsWith(".") && !value.endsWith(" ")
+                && value.chars().noneMatch(character -> character < 32 || "<>:\"/\\|?*".indexOf(character) >= 0)
                 && !WINDOWS_RESERVED_DEVICE_NAME.matcher(value).matches();
     }
 
