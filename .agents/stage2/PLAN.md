@@ -2,7 +2,9 @@
 
 Start with the outcome the engineer assigned. Use the [product definition](../../documentation/PRODUCT.md) and the actual code that delivers it. For a review or cleanup, stay within that task. A plan, issue, experiment or past implementation cannot authorize another feature.
 
-Check the live [domain PRs](https://github.com/DidacLL/escorIA/pulls?q=is%3Apr+is%3Aopen+base%3Astage2) and the target revision. Continue the assigned contribution or start new work from current `stage2`. If an old branch disagrees with the target, see [branch recovery](COORDINATION.md). Keep one branch and PR per domain. Within a domain, divide concurrent writes by file and let one contributor integrate them.
+Check the live [domain PRs](https://github.com/DidacLL/escorIA/pulls?q=is%3Apr+is%3Aopen+base%3Astage2) and the target revision. Continue the assigned contribution or start new work from current `stage2`. Keep one branch and PR per domain. Within a domain, divide concurrent writes by file and let one contributor integrate them.
+
+For implementation, go directly to the [parallel assignments and handoffs](COORDINATION.md#parallel-assignments). For an inherited branch, check [what survived the rollback](COORDINATION.md#what-survived-the-rollback). The engineer selects the outcome. A contributor owns it through working use, including the part that happens after a restart where relevant.
 
 ## Who owns what
 
@@ -20,9 +22,9 @@ These are independent starting points **when assigned**. Only work using a share
 
 ## Decisions that matter in code
 
-- Follow the [architecture](../../documentation/ARCHITECTURE.md) and [technical decisions](../../documentation/TECHNICAL-DECISIONS.md). Agree changes to shared contracts with the engineer before coding against them. The [previous Core brief](https://github.com/DidacLL/escorIA/blob/207d133ff622ae6570db34c31c96393b38b97842/.agents/stage2/PLAN.md#L28-L46) records intended behaviour. Verify what actually exists.
+- Follow the [architecture](../../documentation/ARCHITECTURE.md) and [technical decisions](../../documentation/TECHNICAL-DECISIONS.md). Agree changes to shared contracts with the engineer before coding against them. Use the [interview](../../documentation/STAGE-2-PRODUCT-EXPANSION.md) to distinguish agreed behaviour from proposed APIs.
 - Establish where information comes from. A pointer can leave the selected text. A window title alone need not identify a project. Attachment, speech and conversation are options in the [interview](../../documentation/STAGE-2-PRODUCT-EXPANSION.md).
 - Routines can observe and act directly. Keep live composition in Java. Use serialization at actual storage or protocol boundaries. Do not put an HTTP server around llama.cpp or assume another wrapper. Keep model use optional.
 - Check existing capabilities before expanding them. OcrRecognize already returns word positions. An editable fact, a prepared computational artifact and a completed Run have different uses. A successful Run alone does not establish a successful intervention.
 
-Verify the assigned behaviour in its actual environment, including a plausible failure. Check the complete diff for unrelated edits, hardcoded examples and [known drift](../DRIFT.md). Keep heavy capability checks local. CI changes require authorization. Never push directly to `stage2`. Integration requires passing Windows CI, review and engineer acceptance.
+Verify the assigned behaviour in its actual environment, including a plausible failure. Check the complete diff for unrelated edits, hardcoded examples and [known drift](../DRIFT.md). Keep heavy capability checks local. CI changes require authorization. Never push directly to `stage2`. For software integration verify passing Windows CI, independent review and engineer acceptance. The Java workflow filters paths. A documentation-only diff does not exercise the application.

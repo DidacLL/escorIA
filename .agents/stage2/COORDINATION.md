@@ -1,6 +1,37 @@
 # Working across Stage 2 branches
 
-Use the [landing](PLAN.md) for assignments. These are recovery notes for contributors inheriting earlier work.
+Use the [landing](PLAN.md) for ownership. Read only the part relevant to the assigned outcome. These are working options, not a feature order or permission to launch work.
+
+## Parallel assignments
+
+**Integration priority.** Establish early that an owner can enable useful assistance, use it during ordinary work and benefit from what it retained after restart. Find the first broken handoff on the actual installation. Fix it in the owning domain before expanding variants. Keep unrelated work moving.
+
+### Core, Dashboard and Companion
+
+- **Core activation.** Start at `Application` → `DocumentInbox` → `Core.run`. At `207d133` this watches new PDF/DOCX entries and calls `DocumentTextExtract`. It does not observe edits or select a Routine. For configurable activation, preserve independent associations with the same Routine and different invocation data. Test two associations, disable one, restart, and check which Runs occur. When replacing the inbox, avoid running both listeners. Directory, hotkey, schedule and named-event sources have different acquisition needs. Implement only those assigned.
+- **Core lifecycle.** Examine `Core.stop`, `RunExecutor`, resumable work and `OwnerNotifications`. At this base `CoreClient.stopCore` stops the application. Individual Run cancellation and notification replacement are absent. Test outstanding work, blocked owner interaction and checkpoint recovery separately. Agree any new shared API before consumers implement it. One Core contributor edits shared endpoints, database and protocol for both assignments.
+- **Dashboard.** Independently verify authoring, recompilation, editable information, Home shortcuts, resource failures and Activity history. Once Core exposes the agreed controls, distinguish an enabled association with zero Runs from an active Run. Check that disabling one preserves unrelated work. Do not invent a frontend trigger store.
+- **Companion and Design.** Evaluate the geometric draft against the design landing. Check permanent form, temporary expression and readability during real activity. Establish how an interaction preserves its source when focus changes. Verify that brief results can arrive after the owner continues working. Use the agreed event path once available. No Operation catalogue in Companion and no assumed two-way session protocol.
+
+### Functionality
+
+Split concurrent edits by concrete classes. The contributor introducing a shared computation owns it until integrated. A second consumer should compare actual semantics before reusing or extending it. Keep domain decisions in the responsible Routines. A Family requires substitutable implementations.
+
+| Assigned outcome | Independent work and evidence | Integration dependency |
+|---|---|---|
+| Relevant assistance | Compare structural cues, examples and previous outcomes. Vary material within one application and vary application with material fixed. Check that irrelevant suggestions recede. | Toolkit owns acquisition. Reproduce the pointer moving off selected text via `DesktopText` and `DesktopSelection`. Functionality owns applicability. |
+| Practical knowledge | Retain a problem, circumstances, intervention and outcome. Recover it in a later activity and reject a misleading near-match. Compare topic selection before retrieval with direct retrieval. | Share relevant evidence with other Routines. Keep editable information in `RetainedInformation` distinct from rebuildable indexes in `ComputationalStateStore`. |
+| Documents | Inspect `DocumentRecognizeRoutine` before building recognition. It already uses selective OCR. Exercise changed layouts and scanned material. Extract domain facts with supporting passages and reuse them after a file moves. | Coordinate incoming material with Core. A snapshot can outlive a path. Test changed content separately. |
+| Personal information | Resolve aliases, consistent substitutions and local restoration using the same editable facts. Test repeated identifiers and unknown values. Report residual uncertainty. | Visual completion adds label–control association, reusable values and verification of actual visible changes. It depends on desktop access. Text transformation can proceed alone. |
+| Intentions and project continuity | Distinguish an undated intention, a time window and a relevant future event. Resume a real project from decisions and observed results. Test a changed document that does not establish completion. | Share temporal recognition with document work where meanings coincide. Connect autonomous reconsideration to the agreed activation source. |
+| Immediate and deferred assistance | Deliver a useful first result while a deeper investigation continues. Exercise another interaction during it and a late answer that conflicts with earlier evidence. Verify useful behaviour without an LLM. | Measure actual local inference cost and lifetime before adopting an integration method. Additional computation may affect later decisions without displaying a message. |
+| Improvement from experience | Use independently observed outcomes or corrections. Compare later decisions before and after preparation or classifier refitting on separate examples. Include an unfamiliar case. | Depends on meaningful observations from another activity. Do not train on Run completion as a proxy for correctness. |
+
+### Installed verification
+
+Distribution can test the existing installer, resource discovery, Javadoc and upgrade preservation immediately. Once the relevant changes are integrated, use an isolated Windows installation without checkout defaults. Verify one assigned activity from normal activation through the observed effect, restart and subsequent use. Repeat with a relevant resource missing. Inspect Run history for missed or duplicate execution. If only direct execution works, report the missing everyday path explicitly.
+
+An independent reviewer should try a changed input or circumstance outside the author's examples. Report the first failing step and responsible path. Leave fixes to the assigned owner unless also authorized to implement them.
 
 ## What survived the rollback
 
