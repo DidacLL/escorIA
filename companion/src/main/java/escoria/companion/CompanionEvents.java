@@ -20,21 +20,29 @@ public final class CompanionEvents {
     public static final String WINDOW_ASSOCIATED = "companion.window_associated";
     public static final String PROMPT = "companion.prompt";
 
+    private static final String WINDOW_FIELDS =
+        " Window fields (Long windowHandle, Long processId, String windowTitle, String processName) "
+            + "are null when no window is associated.";
+    private static final String STATIC_INPUT =
+        " Void input or a configured scalar can also be used: a configured scalar is passed unchanged.";
+
     private static final List<EventSpec> ALL = List.of(
-        new EventSpec(STARTUP, "Emitted when the Companion starts and connects to Core."),
-        new EventSpec(STOP, "Emitted when the Companion closes; Core and unrelated Runs keep running."),
-        new EventSpec(CLICK, "Primary single click on the Companion."),
-        new EventSpec(DOUBLE_CLICK, "Primary double click on the Companion."),
-        new EventSpec(PRESS_AND_HOLD, "Primary press-and-hold gesture on the Companion."),
-        new EventSpec(
-            WINDOW_ASSOCIATED,
-            "Emitted when the Companion is associated with or detached from a desktop window."
-        ),
-        new EventSpec(
-            PROMPT,
-            "Free-text prompt submitted in the Companion search/prompt box when no known action matched."
-        )
+        interaction(STARTUP, "Emitted when the Companion starts and connects to Core."),
+        interaction(STOP, "Emitted when the Companion closes; Core and unrelated Runs keep running."),
+        interaction(CLICK, "Primary single click on the Companion."),
+        interaction(DOUBLE_CLICK, "Primary double click on the Companion."),
+        interaction(PRESS_AND_HOLD, "Primary press-and-hold gesture on the Companion."),
+        interaction(WINDOW_ASSOCIATED,
+            "Emitted when the Companion is associated with or detached from a desktop window."),
+        new EventSpec(PROMPT,
+            "Unresolved free text submitted through the Companion search box. Receive the owner's text "
+                + "through a record field String text." + WINDOW_FIELDS + STATIC_INPUT)
     );
+
+    private static EventSpec interaction(String name, String description) {
+        return new EventSpec(name, description + " Event data can populate a record field String interaction."
+            + WINDOW_FIELDS + STATIC_INPUT);
+    }
 
     private CompanionEvents() {}
 
@@ -82,7 +90,9 @@ public final class CompanionEvents {
 
     /**
      * Payload emitted with {@link #PROMPT} when the owner submits unresolved free text in the
-     * search/prompt box. Window fields are {@code null} when no window is associated.
+     * search/prompt box. The text is a named field of the payload, accompanied by optional
+     * window context; an Operation can receive it through a record input with the relevant fields.
+     * Window fields are {@code null} when no window is associated.
      */
     public record PromptPayload(
         String text,

@@ -19,8 +19,8 @@ import javafx.scene.shape.Shape;
  * Layered procedural JavaFX view for the geometric Companion:
  * {@code backCanvas (shadows + body + panel) -> contentNode (interactive surface) -> creatureHit -> eyeCanvas (always front)}.
  *
- * <p>Transparent pixels remain strictly pass-through ({@code setPickOnBounds(false)} and mouse-transparent
- * canvases) so the Companion never intercepts desktop clicks outside its body or active surface.
+ * <p>JavaFX picks the creature's hit geometry and the active surface, rather than the canvas
+ * rectangles. Native desktop pass-through also depends on the platform's transparent window support.
  */
 public final class CompanionCreatureView extends Pane {
     private static final double TAU = 2.0 * Math.PI;
@@ -41,6 +41,7 @@ public final class CompanionCreatureView extends Pane {
     private double anchorScreenX;
     private double anchorScreenY;
     private double stagePadding = UnfoldGeometry.DEFAULT_PADDING;
+    private double creatureOpacity = CompanionSettings.DEFAULT_OPACITY;
     private double panelWidthOverride = -1.0;
     private double panelHeightOverride = -1.0;
     private double envelopeWidth = -1.0;
@@ -101,6 +102,15 @@ public final class CompanionCreatureView extends Pane {
         }
         this.morphology = morphology;
         render();
+    }
+
+    /** Owner-defined opacity of the creature, independent of the unfolded information surface. */
+    public void setCreatureOpacity(double opacity) {
+        double next = CompanionSettings.clampOpacity(opacity);
+        if (Double.compare(creatureOpacity, next) != 0) {
+            creatureOpacity = next;
+            render();
+        }
     }
 
     public CompanionGesture getGesture() {
@@ -327,7 +337,8 @@ public final class CompanionCreatureView extends Pane {
             pose,
             quadrant,
             frame,
-            briefMessage
+            briefMessage,
+            creatureOpacity
         );
         CompanionRenderer.drawEyeLayer(
             eyeCanvas.getGraphicsContext2D(),
@@ -336,7 +347,8 @@ public final class CompanionCreatureView extends Pane {
             morphology,
             gesture,
             pose,
-            frame
+            frame,
+            creatureOpacity
         );
 
         updateCreatureHitShape(frame);

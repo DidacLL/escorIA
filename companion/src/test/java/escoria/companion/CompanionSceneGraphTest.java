@@ -16,6 +16,7 @@ import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.SnapshotParameters;
 import javafx.scene.control.Button;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.Pane;
@@ -105,6 +106,29 @@ class CompanionSceneGraphTest {
             view.setMorphology(CompanionMorphology.DEFAULT.withBodyShape(CompanionShape.HEX));
             assertSame(view.getCreatureHitPolygon(), view.getActiveCreatureHitNode());
             assertEquals(12, ((Polygon) view.getCreatureHitPolygon()).getPoints().size());
+            return null;
+        });
+    }
+
+    @Test
+    void unfoldedSurfaceRemainsOpaqueWithTranslucentCreature() {
+        onFxThread(() -> {
+            var view = new CompanionCreatureView();
+            view.setCreatureOpacity(CompanionSettings.MIN_OPACITY);
+            var animator = new CompanionAnimator(view);
+            var params = new SnapshotParameters();
+            params.setFill(Color.TRANSPARENT);
+            var closed = view.getCurrentFrame().stageBounds();
+            var body = view.getBackCanvas().snapshot(params, null).getPixelReader()
+                .getColor((int) closed.centerX(), (int) closed.centerY());
+            assertTrue(body.getOpacity() > 0.0 && body.getOpacity() < 1.0);
+
+            animator.setImmediate(CompanionGesture.PRESENT, 1.0);
+            var content = view.getCurrentFrame().contentBounds();
+            var panel = view.getBackCanvas().snapshot(params, null).getPixelReader()
+                .getColor((int) (content.getMinX() + content.getWidth() / 2.0),
+                    (int) (content.getMinY() + content.getHeight() / 2.0));
+            assertEquals(1.0, panel.getOpacity(), 0.01);
             return null;
         });
     }

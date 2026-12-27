@@ -5,7 +5,6 @@ import escoria.protocol.Notification;
 import escoria.protocol.OperationDTO;
 import escoria.protocol.RunDTO;
 import escoria.protocol.RunSummary;
-import escoria.protocol.TriggerDTO;
 import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
@@ -15,7 +14,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.BiConsumer;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -41,33 +40,23 @@ public final class CompanionCoreGateway {
     private final AtomicBoolean stopEmitInFlight = new AtomicBoolean(false);
 
     private volatile boolean eventsDeclared;
-    private volatile Catalog cachedCatalog;
+    private volatile List<OperationDTO> cachedOperations;
     private volatile long lastCatalogRefreshNanos;
 
     /**
      * Lightweight poll snapshot returned by {@link #submitPoll} and {@link #fetchSnapshot()}.
-     * Notifications and session Runs are fetched on every poll; Operations and Triggers are cached
+     * Notifications and session Runs are fetched on every poll; Operations are cached
      * and refreshed periodically or via {@link #submitRefreshCatalog}.
      */
     public record PollSnapshot(
         List<Notification> notifications,
         List<RunSummary> sessionRuns,
-        List<TriggerDTO> triggers,
         List<OperationDTO> operations
     ) {
         public PollSnapshot {
             notifications = safeCopy(notifications);
             sessionRuns = safeCopy(sessionRuns);
-            triggers = safeCopy(triggers);
             operations = safeCopy(operations);
-        }
-    }
-
-    /** Cached catalog snapshot of discovered Operations and configured Triggers. */
-    public record Catalog(List<OperationDTO> operations, List<TriggerDTO> triggers) {
-        public Catalog {
-            operations = safeCopy(operations);
-            triggers = safeCopy(triggers);
         }
     }
 
@@ -117,20 +106,12 @@ public final class CompanionCoreGateway {
         }
     }
 
-    /** Refreshes discovered Operations and configured Triggers asynchronously from Core. */
+    /** Refreshes discovered Operations asynchronously from Core. */
     public boolean submitRefreshCatalog(
-        BiConsumer<List<OperationDTO>, List<TriggerDTO>> onSuccess,
+        Consumer<List<OperationDTO>> onSuccess,
         Consumer<Throwable> onError
     ) {
-        return submitTask(
-            this::refreshCatalog,
-            catalog -> {
-                if (onSuccess != null) {
-                    onSuccess.accept(catalog.operations(), catalog.triggers());
-                }
-            },
-            onError
-        );
+        return submitTask(this::refreshCatalog, onSuccess, onError);
     }
 
     /** Emits a named Core event with an optional plain Java payload asynchronously. */
@@ -195,17 +176,17 @@ public final class CompanionCoreGateway {
         if (!stopEmitInFlight.compareAndSet(false, true)) {
             return;
         }
-        var clientHolder = new CoreClient[1];
+        var clientHolder = new AtomicReference<CoreClient>();
         var thread = new Thread(() -> {
             try {
                 CoreClient client = newClient();
-                clientHolder[0] = client;
+                clientHolder.set(client);
                 client.connect();
                 client.emitEvent(CompanionEvents.STOP, payload);
             } catch (Exception ignored) {
                 // Best-effort shutdown emit: Core may already be unreachable.
             } finally {
-                disconnectQuietly(clientHolder[0]);
+                disconnectQuietly(clientHolder.get());
             }
         }, "companion-core-stop");
         thread.setDaemon(true);
@@ -216,7 +197,7 @@ public final class CompanionCoreGateway {
             Thread.currentThread().interrupt();
         } finally {
             if (thread.isAlive()) {
-                disconnectQuietly(clientHolder[0]);
+                disconnectQuietly(clientHolder.get());
                 thread.interrupt();
             }
             stopEmitInFlight.set(false);
@@ -242,25 +223,18 @@ public final class CompanionCoreGateway {
             List<Notification> notifications = safeCopy(client.getNotifications());
             List<RunSummary> sessionRuns = safeCopy(client.getSessionRunSummaries());
 
-            Catalog catalog = cachedCatalog;
+            List<OperationDTO> operations = cachedOperations;
             long now = System.nanoTime();
-            boolean refreshDue = catalog == null
-                || (now - lastCatalogRefreshNanos) >= CATALOG_REFRESH_INTERVAL_NANOS;
-            if (refreshDue) {
-                catalog = new Catalog(client.getOperations(), client.getTriggers());
-                cachedCatalog = catalog;
+            if (operations == null || (now - lastCatalogRefreshNanos) >= CATALOG_REFRESH_INTERVAL_NANOS) {
+                operations = safeCopy(client.getOperations());
+                cachedOperations = operations;
                 lastCatalogRefreshNanos = now;
             }
 
-            return new PollSnapshot(
-                notifications,
-                sessionRuns,
-                catalog.triggers(),
-                catalog.operations()
-            );
+            return new PollSnapshot(notifications, sessionRuns, operations);
         } catch (Throwable failure) {
             eventsDeclared = false;
-            cachedCatalog = null;
+            cachedOperations = null;
             lastCatalogRefreshNanos = 0L;
             primary = failure;
             throw failure;
@@ -269,14 +243,14 @@ public final class CompanionCoreGateway {
         }
     }
 
-    /** Connects a fresh {@link CoreClient}, refreshes Operations and Triggers, and disconnects. */
-    public Catalog refreshCatalog() throws IOException {
+    /** Connects a fresh {@link CoreClient}, refreshes Operations, and disconnects. */
+    public List<OperationDTO> refreshCatalog() throws IOException {
         CoreClient client = newClient();
         Throwable primary = null;
         try {
             client.connect();
-            Catalog fresh = new Catalog(client.getOperations(), client.getTriggers());
-            cachedCatalog = fresh;
+            List<OperationDTO> fresh = safeCopy(client.getOperations());
+            cachedOperations = fresh;
             lastCatalogRefreshNanos = System.nanoTime();
             return fresh;
         } catch (Throwable failure) {
@@ -288,13 +262,24 @@ public final class CompanionCoreGateway {
         }
     }
 
+    /** A connection could not be established; the event request was never sent. */
+    public static final class EventConnectionException extends IOException {
+        private EventConnectionException(IOException cause) {
+            super("Could not connect to Core before emitting event", cause);
+        }
+    }
+
     /** Connects a fresh {@link CoreClient}, emits one named event, and disconnects cleanly. */
     public List<UUID> emitEvent(String eventName, Object payload) throws IOException {
         Objects.requireNonNull(eventName, "eventName");
         CoreClient client = newClient();
         Throwable primary = null;
         try {
-            client.connect();
+            try {
+                client.connect();
+            } catch (IOException connectionFailure) {
+                throw new EventConnectionException(connectionFailure);
+            }
             return safeCopy(client.emitEvent(eventName, payload));
         } catch (Throwable failure) {
             primary = failure;
