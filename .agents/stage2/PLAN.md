@@ -32,20 +32,20 @@ Discover active PR numbers with `gh pr list --state open`.
 Read first: `Core.java`, `Run.java`, `RunExecutor.java`, `OwnerNotifications.java`, `Database.java`, `CoreEndpoints.java`, `schema.sql`, `WindowsAppWindows.java`, `DesktopAccess.java`.
 
 1. **Triggers (`#156`):**
-   - `public abstract class Trigger implements AutoCloseable` in `escoria.core`: holds `UUID id`, `String name`, `Class<? extends Operation<?, ?>> operationClass`, optional `Object input`, `volatile boolean enabled`, and `protected final void fire(Object eventData)` calling `core.run(operationClass, resolvedInput)` with `callerId = "trigger:" + id`.
-   - One SQLite table `triggers(id, name, trigger_class, config_json, operation_class, input_json, enabled)` plus `declared_events(name, description)` in `escoria.db`.
-   - Subclasses: `EventTrigger` (matches named events pushed via `core.emit(eventName, payload)` / `CoreClient.emit(...)`), `DirectoryTrigger` (shared `WatchService`, replaces hardcoded `DocumentInbox`), `HotkeyTrigger` (shared Win32 hotkey loop), `ScheduleTrigger` (shared `ScheduledExecutorService`). Shared OS listeners run only while enabled triggers of that kind exist.
-   - `CoreEndpoints` / `CoreClient`: `getTriggers`, `saveTrigger`, `setTriggerEnabled`, `deleteTrigger`, `declareEvent`, `getEvents`, `emit`.
+   - `public abstract class Trigger<C> implements AutoCloseable` in `escoria.core`: holds `Trigger.Binding(UUID id, String name, Class<? extends Operation<?, ?>> operationClass, Object input, boolean enabled)` and concrete config `C` (discovered via ClassGraph like `Operation<I, O>`), with `protected final Run fire(Object eventData)` invoking Core with `callerId = "trigger:" + id`.
+   - One SQLite table `triggers(id, name, trigger_class, config_json, operation_class, input_json, enabled)` plus `declared_events(name, description)` in `escoria.db`. Wire DTOs and Jackson stay strictly in `CoreEndpoints` and `Database`.
+   - Subclasses (`EventTrigger`, `DirectoryTrigger`, `HotkeyTrigger`, `ScheduleTrigger`) share instance-scoped lazy OS listeners owned by Core's `TriggerRegistry` (no static global pools, no hardcoded `switch`).
+   - `CoreEndpoints` / `CoreClient`: `getTriggerTypes`, `getTriggers`, `saveTrigger`, `setTriggerEnabled`, `deleteTrigger`, `declareEvent`, `getEvents`, `emit`.
 2. **Ongoing-Run termination (`#175`):**
-   - `Run.stop()` interrupts the Run thread; `Core.stop()` closes triggers, closes `OwnerNotifications`, stops `CoreServer`, interrupts unfinished Runs, and waits with a bounded grace period. Expose `stopRun(UUID)`.
+   - `Run.stop()` interrupts the Run thread; `Core.stop()` stops frontends, interrupts non-checkpointed Runs, emits `core.shutdown`, closes triggers, and awaits completion with a bounded grace period. Expose `stopRun(UUID)`.
 3. **Notification control (`#176`):**
-   - `Core.notifyOwner(String)` returns the `UUID` already generated in `OwnerNotifications.register(...)`. Add `updateNotification(UUID, String)` and `withdrawNotification(UUID)`.
+   - `Core.notifyOwner(String)` returns the generated `UUID` (or `null` when stopped). Add `updateNotification(UUID, String)` and `withdrawNotification(UUID)`.
 4. **RoutineSource compound inputs (`#159`):**
    - Optional compound input record support in `RoutineSource` / `RoutineCompiler` if justified by Routine authoring needs.
-5. **Toolkit OS & local model helpers (`escoria.toolkit`, plain Java helpers — not Operations):**
-   - `WindowsAppWindows`: add `GetWindowRect` and `WindowFromPoint` (FFM on existing `user32.dll` lookup).
-   - `DesktopAccess.captureWindow(handle)` + `DesktopInput` (thin `java.awt.Robot` mouse/keyboard helper).
-   - Plain HTTP client helper for local `llama-server` (configured in `escoria.properties`), on the same footing as `OnnxSupport`, Tesseract, and Vosk.
+5. **Toolkit OS helpers (`escoria.toolkit`, plain Java helpers — not Operations):**
+   - `DesktopWindows` (`WindowBounds` + `DesktopWindow`, no AWT coupling) backed by Win32 FFM (`GetWindowRect` / `DWMWA_EXTENDED_FRAME_BOUNDS`, `WindowFromPoint` with `POINT` `StructLayout`, `IsIconic`, `DWMWA_CLOAKED`).
+   - `DesktopAccess.captureWindow(handle)` (HiDPI physical-to-logical conversion) + `DesktopInput` (`Robot` mouse/shortcuts with `try/finally` release + Win32 `SendInput(KEYEVENTF_UNICODE)` via `WindowsKeyboard`).
+   - **Local `llama.cpp` execution (`stage2-functionality`):** direct `ProcessBuilder` invoking owner-configured `llama-completion` / `llama-cli` (`llama.bin`, `llama.model`, `-ngl`, `-c`, `-t`, `--grammar-file`). **Forbidden:** never wrap `llama.cpp` behind an HTTP server or JSON transport.
 
 ## Domain briefs
 
