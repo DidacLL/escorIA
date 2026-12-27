@@ -51,6 +51,7 @@ final class DirectoryWatcher implements AutoCloseable {
         Path normalized = directory.toAbsolutePath().normalize();
         WatchService staleService = null;
         Thread staleThread = null;
+        Throwable registerFailure = null;
 
         synchronized (lock) {
             if (closed) {
@@ -83,11 +84,21 @@ final class DirectoryWatcher implements AutoCloseable {
                     watchService = null;
                     watcherThread = null;
                 }
-                if (staleService != null) {
-                    stopResources(staleService, staleThread);
-                }
-                throw failure;
+                registerFailure = failure;
             }
+        }
+
+        if (staleService != null) {
+            stopResources(staleService, staleThread);
+        }
+        if (registerFailure != null) {
+            if (registerFailure instanceof IOException io) {
+                throw io;
+            }
+            if (registerFailure instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw (Error) registerFailure;
         }
     }
 

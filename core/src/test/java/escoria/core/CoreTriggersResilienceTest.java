@@ -1,6 +1,8 @@
 package escoria.core;
 
+import escoria.operations.document.DocumentTextExtract;
 import escoria.protocol.CoreClient;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -10,6 +12,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -24,13 +27,26 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CoreTriggersResilienceTest {
+
+    public static class IntInputOp extends Operation<Integer, Integer> {
+        public IntInputOp(Core core) {
+            super(core);
+        }
+
+        @Override
+        protected Integer execute(Integer input, Consumer<Integer> output) {
+            return input;
+        }
+    }
 
     private static final ObjectMapper JSON = JsonMapper.builder().build();
 
@@ -370,6 +386,109 @@ class CoreTriggersResilienceTest {
                 db.close();
             }
         }
+    }
+
+    @Test
+    void independentEventBindingsToSameOperationIsolateFailuresAndSurviveRestart() throws Exception {
+        var failingSibling = client.createTrigger(
+            EventTrigger.class.getName(),
+            "failing-sibling",
+            IntInputOp.class.getName(),
+            null,
+            new EventTrigger.Config("shared.event"),
+            true
+        );
+        var bindingA = client.createTrigger(
+            EventTrigger.class.getName(),
+            "same-op-a",
+            CoreTriggersTest.MergeOp.class.getName(),
+            new CoreTriggersTest.MergeOp.Input("cfg-a", 1, false, "init-a"),
+            new EventTrigger.Config("shared.event"),
+            true
+        );
+        var bindingB = client.createTrigger(
+            EventTrigger.class.getName(),
+            "same-op-b",
+            CoreTriggersTest.MergeOp.class.getName(),
+            new CoreTriggersTest.MergeOp.Input("cfg-b", 2, true, "init-b"),
+            new EventTrigger.Config("shared.event"),
+            true
+        );
+
+        // Object payload fails IntInputOp input decoding on failingSibling,
+        // yet both independent bindings to MergeOp must still fire cleanly.
+        List<UUID> runIds = client.emitEvent("shared.event", Map.of("note", "from-event"));
+        assertEquals(2, runIds.size());
+        var out0 = JSON.treeToValue(awaitRun(runIds.get(0)).output(), CoreTriggersTest.MergeOp.Result.class);
+        var out1 = JSON.treeToValue(awaitRun(runIds.get(1)).output(), CoreTriggersTest.MergeOp.Result.class);
+        assertEquals(new CoreTriggersTest.MergeOp.Result("cfg-a", 1, false, "from-event"), out0);
+        assertEquals(new CoreTriggersTest.MergeOp.Result("cfg-b", 2, true, "from-event"), out1);
+
+        // Disable one binding and restart Core; only the other enabled binding fires.
+        client.setTriggerEnabled(bindingA.id(), false);
+        client.deleteTrigger(failingSibling.id());
+        client.disconnect();
+        core.stop();
+
+        core = new Core(tempDir, 0);
+        core.start();
+        client = new CoreClient();
+        client.connect(core.getPort());
+
+        List<UUID> afterRestart = client.emitEvent("shared.event", Map.of("note", "post-restart"));
+        assertEquals(1, afterRestart.size());
+        var postRun = awaitRun(afterRestart.get(0));
+        assertEquals("same-op-b", postRun.callerId());
+        assertEquals(
+            new CoreTriggersTest.MergeOp.Result("cfg-b", 2, true, "post-restart"),
+            JSON.treeToValue(postRun.output(), CoreTriggersTest.MergeOp.Result.class)
+        );
+        assertNotNull(bindingB);
+    }
+
+    @Test
+    void unreadableDocumentRecordsFailureWithoutStoppingDirectoryWatcher() throws Exception {
+        client.createTrigger(
+            DirectoryTrigger.class.getName(),
+            "doc-resilience",
+            DocumentTextExtract.class.getName(),
+            null,
+            new DirectoryTrigger.Config("doc-inbox", List.of("docx")),
+            true
+        );
+
+        Path inbox = tempDir.resolve("doc-inbox");
+        Path staging = tempDir.resolve("doc-staging");
+        Files.createDirectories(staging);
+
+        // Drop a corrupt/unreadable .docx; the Run should record an exception without breaking the watcher.
+        Files.writeString(inbox.resolve("corrupt.docx"), "not-a-valid-zip-docx");
+        var failedRun = awaitRunByCallerCount("doc-resilience", 1);
+        assertNotNull(failedRun.exception(), "Corrupt .docx should produce a recorded Run failure");
+
+        // Subsequent valid .docx moved into the same folder still succeeds cleanly.
+        Path stagedValid = staging.resolve("valid.docx");
+        try (var doc = new XWPFDocument();
+             OutputStream out = Files.newOutputStream(stagedValid)) {
+            doc.createParagraph().createRun().setText("Recovered after unreadable arrival");
+            doc.write(out);
+        }
+        Files.move(stagedValid, inbox.resolve("valid.docx"));
+
+        var secondRun = awaitRunByCallerCount("doc-resilience", 2);
+        var allRuns = client.getSessionRunSummaries().stream()
+            .filter(s -> "doc-resilience".equals(s.callerId()) && s.finishedAt() != null)
+            .toList();
+        assertEquals(2, allRuns.size());
+        var succeeded = allRuns.stream()
+            .filter(s -> !s.failed())
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("Expected a successful Run after corrupt arrival"));
+        var succeededDto = client.getRun(succeeded.id());
+        assertNull(succeededDto.exception());
+        DocumentTextExtract.Result extracted = JSON.treeToValue(succeededDto.output(), DocumentTextExtract.Result.class);
+        assertTrue(extracted.pages().get(0).text().contains("Recovered after unreadable arrival"));
+        assertNotNull(secondRun);
     }
 
     private static boolean isWatcherThreadAlive() {

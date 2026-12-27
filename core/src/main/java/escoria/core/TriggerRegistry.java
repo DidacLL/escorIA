@@ -338,8 +338,17 @@ final class TriggerRegistry implements AutoCloseable {
                 if (!trigger.isEnabled()) {
                     continue;
                 }
-                Run run = trigger.fireAndReturnRun(eventData);
-                runIds.add(run.getId());
+                try {
+                    Run run = trigger.fireAndReturnRun(eventData);
+                    runIds.add(run.getId());
+                } catch (RuntimeException failure) {
+                    logger.log(
+                        Level.WARNING,
+                        "EventTrigger '" + trigger.getName() + "' (" + trigger.getId()
+                            + ") failed for event '" + normalizedName + "'",
+                        failure
+                    );
+                }
             }
             return List.copyOf(runIds);
         } finally {
