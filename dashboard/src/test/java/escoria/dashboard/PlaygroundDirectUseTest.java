@@ -257,7 +257,8 @@ class PlaygroundDirectUseTest {
             this.operations = operations;
             this.server = new ServerSocket();
             this.server.setReuseAddress(true);
-            this.server.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), LocalProtocol.PORT), 16);
+            this.server.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 16);
+            CoreRequest.usePort(this.server.getLocalPort());
             this.acceptThread = new Thread(this::acceptLoop, "playground-mock-server");
             this.acceptThread.setDaemon(true);
             this.acceptThread.start();
