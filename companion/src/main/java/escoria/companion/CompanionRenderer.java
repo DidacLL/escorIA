@@ -42,7 +42,8 @@ public final class CompanionRenderer {
         CompanionPose pose,
         UnfoldQuadrant quadrant,
         UnfoldGeometry.SurfaceFrame frame,
-        String briefMessage
+        String briefMessage,
+        double creatureOpacity
     ) {
         Objects.requireNonNull(gc, "gc");
         Objects.requireNonNull(morphology, "morphology");
@@ -61,9 +62,10 @@ public final class CompanionRenderer {
         double cy = frame.stageBounds().centerY();
 
         gc.save();
-        gc.setGlobalAlpha(pose.opacity());
+        gc.setGlobalAlpha(pose.opacity() * creatureOpacity);
         drawBodyAndShadows(gc, morphology, pose, r, cx, cy);
         if (gesture.isSurfaceGesture()) {
+            gc.setGlobalAlpha(pose.opacity());
             drawSurface(gc, morphology, gesture, pose, quadrant, frame, r, cx, cy, briefMessage);
         }
         gc.restore();
@@ -77,7 +79,8 @@ public final class CompanionRenderer {
         CompanionMorphology morphology,
         CompanionGesture gesture,
         CompanionPose pose,
-        UnfoldGeometry.SurfaceFrame frame
+        UnfoldGeometry.SurfaceFrame frame,
+        double creatureOpacity
     ) {
         Objects.requireNonNull(gc, "gc");
         Objects.requireNonNull(morphology, "morphology");
@@ -95,7 +98,7 @@ public final class CompanionRenderer {
         double cy = frame.stageBounds().centerY();
 
         gc.save();
-        gc.setGlobalAlpha(pose.opacity());
+        gc.setGlobalAlpha(pose.opacity() * creatureOpacity);
         gc.translate(cx, cy + pose.bob() * r);
         gc.scale(r, r);
         gc.rotate(Math.toDegrees(pose.roll()));

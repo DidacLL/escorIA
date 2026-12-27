@@ -7,6 +7,7 @@ $VerbosePreference = 'SilentlyContinue'
 Add-Type -MemberDefinition @'
 [DllImport("user32.dll")] public static extern IntPtr SetProcessDpiAwarenessContext(IntPtr dpiContext);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 '@ -Name Dpi -Namespace Escoria -ErrorAction SilentlyContinue
 
 try {
@@ -36,7 +37,7 @@ function Write-Reply([string]$line) {
 
 function Get-ElementSelection($element, [bool]$requirePoint, $point) {
     if ($null -eq $element) { return $null }
-    if ($element.Current.IsPassword) { return '__PWD__' }
+    if ($element.Current.IsPassword) { return [pscustomobject]@{ IsPassword = $true; Text = $null } }
     $pattern = $null
     if (-not $element.TryGetCurrentPattern($textPatternId, [ref]$pattern)) { return $null }
     foreach ($range in $pattern.GetSelection()) {
@@ -51,9 +52,9 @@ function Get-ElementSelection($element, [bool]$requirePoint, $point) {
             }
             if (-not $matched) { continue }
         }
-        $selection = $range.GetText(4096)
+        $selection = $range.GetText(-1)
         if (-not [string]::IsNullOrWhiteSpace($selection)) {
-            return $selection
+            return [pscustomobject]@{ IsPassword = $false; Text = $selection }
         }
     }
     return $null
@@ -72,13 +73,13 @@ function Invoke-Point([double]$px, [double]$py) {
     $point = [Windows.Point]::new($px, $py)
     $element = [Windows.Automation.AutomationElement]::FromPoint($point)
     $result = Find-SelectionUpwards $element $true $point
-    if ($result -eq '__PWD__') { return 'PWD' }
-    if ($null -ne $result) { return 'OK ' + (Encode-Text $result) }
+    if ($null -ne $result -and $result.IsPassword) { return 'PWD' }
+    if ($null -ne $result) { return 'OK ' + (Encode-Text $result.Text) }
     return 'OK'
 }
 
 function Invoke-Focus([long]$hwnd, [long]$hwndFocus, [int]$isForeground) {
-    if ($isForeground -eq 1 -and $hwnd -ne 0) {
+    if ($isForeground -eq 1 -and $hwnd -ne 0 -and [Escoria.Dpi]::GetForegroundWindow() -eq [IntPtr]$hwnd) {
         try {
             $root = [Windows.Automation.AutomationElement]::FromHandle([IntPtr]$hwnd)
             if ($null -ne $root) {
@@ -86,8 +87,10 @@ function Invoke-Focus([long]$hwnd, [long]$hwndFocus, [int]$isForeground) {
                 $focused = [Windows.Automation.AutomationElement]::FocusedElement
                 if ($null -ne $focused -and $focused.Current.ProcessId -eq $targetPid) {
                     $result = Find-SelectionUpwards $focused $false $null
-                    if ($result -eq '__PWD__') { return 'PWD' }
-                    if ($null -ne $result) { return 'OK ' + (Encode-Text $result) }
+                    if ([Escoria.Dpi]::GetForegroundWindow() -eq [IntPtr]$hwnd) {
+                        if ($null -ne $result -and $result.IsPassword) { return 'PWD' }
+                        if ($null -ne $result) { return 'OK ' + (Encode-Text $result.Text) }
+                    }
                 }
             }
         } catch [Windows.Automation.ElementNotAvailableException] {
@@ -98,8 +101,8 @@ function Invoke-Focus([long]$hwnd, [long]$hwndFocus, [int]$isForeground) {
     if ($hwndFocus -ne 0) {
         $focused = [Windows.Automation.AutomationElement]::FromHandle([IntPtr]$hwndFocus)
         $result = Find-SelectionUpwards $focused $false $null
-        if ($result -eq '__PWD__') { return 'PWD' }
-        if ($null -ne $result) { return 'OK ' + (Encode-Text $result) }
+        if ($null -ne $result -and $result.IsPassword) { return 'PWD' }
+        if ($null -ne $result) { return 'OK ' + (Encode-Text $result.Text) }
     }
     return 'OK'
 }
@@ -127,8 +130,8 @@ function Invoke-Tree([long]$hwnd) {
         try {
             if ($el.Current.IsPassword) { continue }
             $result = Get-ElementSelection $el $false $null
-            if ($result -eq '__PWD__') { continue }
-            if ($null -ne $result) { return 'OK ' + (Encode-Text $result) }
+            if ($null -ne $result -and $result.IsPassword) { continue }
+            if ($null -ne $result) { return 'OK ' + (Encode-Text $result.Text) }
 
             if ($depth -lt $maxDepth) {
                 $child = $controlWalker.GetFirstChild($el)

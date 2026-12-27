@@ -12,4 +12,4 @@ A directory observation, schedule or global hotkey can activate work without eit
 
 ## Implementation evidence
 
-At [207d133](https://github.com/DidacLL/escorIA/blob/207d133ff622ae6570db34c31c96393b38b97842/core/src/main/java/escoria/application/DocumentInbox.java), the inbox watches new entries and calls a fixed document extractor. This demonstrates background execution only. The shared configurable binding and frontend event path described above remain integration work at that revision.
+At [207d133](https://github.com/DidacLL/escorIA/blob/207d133ff622ae6570db34c31c96393b38b97842/core/src/main/java/escoria/application/DocumentInbox.java), the inbox watches new entries and calls a fixed document extractor. This demonstrates background execution only. The shared configurable binding and event path were subsequently integrated in [#198](https://github.com/DidacLL/escorIA/pull/198). At that revision, directory and named-event Triggers are implemented; other source types and the integrated owner experience require their own evidence.

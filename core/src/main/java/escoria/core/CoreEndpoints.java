@@ -353,8 +353,8 @@ public class CoreEndpoints {
     }
 
     private List<TriggerDTO> getTriggers() {
-        return core.getTriggers().stream()
-            .map(this::toTriggerDTO)
+        return core.getDatabase().listTriggerRows().stream()
+            .map(this::toStoredTriggerDTO)
             .toList();
     }
 
@@ -382,13 +382,13 @@ public class CoreEndpoints {
     }
 
     private TriggerDTO updateTrigger(UpdateTriggerRequest request) {
-        Trigger existing = core.getTrigger(request.id());
+        var existing = core.getDatabase().getTriggerRow(request.id());
         if (existing == null) {
             throw new IllegalArgumentException("Unknown Trigger: " + request.id());
         }
-        var triggerInfo = core.getTriggerTypes().get(existing.getClass().getName());
+        var triggerInfo = core.getTriggerTypes().get(existing.triggerClass());
         if (triggerInfo == null) {
-            throw new IllegalArgumentException("Unknown Trigger type: " + existing.getClass().getName());
+            throw new IllegalArgumentException("Unknown Trigger type: " + existing.triggerClass());
         }
         var opInfo = core.getOperations().get(request.operationClass());
         if (opInfo == null) {
@@ -409,7 +409,15 @@ public class CoreEndpoints {
     }
 
     private TriggerDTO setTriggerEnabled(TriggerEnableRequest request) {
-        return toTriggerDTO(core.setTriggerEnabled(request.id(), request.enabled()));
+        Trigger updated = core.setTriggerEnabled(request.id(), request.enabled());
+        if (updated != null) {
+            return toTriggerDTO(updated);
+        }
+        var stored = core.getDatabase().getTriggerRow(request.id());
+        if (stored == null) {
+            throw new IllegalArgumentException("Unknown Trigger: " + request.id());
+        }
+        return toStoredTriggerDTO(stored);
     }
 
     private List<DeclaredEventDTO> getDeclaredEvents() {
@@ -430,6 +438,27 @@ public class CoreEndpoints {
             return null;
         }
         return mapper.treeToValue(node, targetType);
+    }
+
+    private TriggerDTO toStoredTriggerDTO(Database.TriggerRow stored) {
+        // Unavailable class/configuration can be inspected, repaired or deleted using its persisted
+        // configuration. The actual live state is disabled unless a real Trigger was instantiated.
+        Trigger live = core.getTrigger(stored.id());
+        return new TriggerDTO(stored.id(), stored.triggerClass(), stored.name(), stored.operationClass(),
+            readStoredJson(stored.inputJson()), readStoredJson(stored.configJson()),
+            live != null && live.isEnabled());
+    }
+
+    private JsonNode readStoredJson(String json) {
+        if (json == null) {
+            return null;
+        }
+        try {
+            return mapper.readTree(json);
+        } catch (RuntimeException invalid) {
+            // Preserve a malformed stored value for inspection; never activate it as typed input.
+            return mapper.valueToTree(json);
+        }
     }
 
     private TriggerDTO toTriggerDTO(Trigger trigger) {
@@ -464,13 +493,16 @@ public class CoreEndpoints {
             if (field == null || field.isNull()) {
                 return null;
             }
+            if (targetType == String.class && !field.isString()) {
+                throw new IllegalArgumentException("Event field '" + name + "' must contain text");
+            }
             return mapper.treeToValue(field, mapper.constructType(targetType));
         }
 
         @Override
         public Object decodeAs(Class<?> targetType) {
             if (targetType == String.class && !node.isString()) {
-                return node.isValueNode() ? node.asString() : mapper.writeValueAsString(node);
+                throw new IllegalArgumentException("Operation text input requires a text event payload");
             }
             return mapper.treeToValue(node, targetType);
         }

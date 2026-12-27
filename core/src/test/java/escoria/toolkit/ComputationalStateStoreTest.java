@@ -249,12 +249,13 @@ class ComputationalStateStoreTest {
         Path itemsDir = tempDir.resolve("items");
         Files.writeString(itemsDir.resolve("notes.txt"), "ignore");
         Files.writeString(itemsDir.resolve("state-123.tmp"), "ignore");
-        Files.writeString(itemsDir.resolve(".hidden.bin"), "ignore");
-        Files.writeString(itemsDir.resolve("bad name.bin"), "ignore");
+        store.save("items", ".hidden", meta, "hidden");
+        store.save("items", "Qüestió oberta", meta, "owner-named");
         Files.createDirectory(itemsDir.resolve("nested.bin"));
 
         List<String> listed = store.list("items");
-        assertEquals(List.of("alpha", "middle_1", "zebra"), listed);
+        assertEquals(List.of(".hidden", "Qüestió oberta", "alpha", "middle_1", "zebra"), listed);
+        assertEquals("owner-named", store.load("items", "Qüestió oberta", meta, String.class));
         assertThrows(UnsupportedOperationException.class, () -> listed.add("extra"));
     }
 

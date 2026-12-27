@@ -245,8 +245,9 @@ class RetainedInformationTest {
         // Add files/directories that list() must ignore.
         Path nsDir = tempDir.resolve("ns1");
         Files.writeString(nsDir.resolve("info-123.tmp"), "ignore");
-        Files.writeString(nsDir.resolve(".hidden.txt"), "ignore");
-        Files.writeString(nsDir.resolve("bad name.txt"), "ignore");
+        Files.writeString(nsDir.resolve(".hidden.txt"), "owner note");
+        Files.writeString(nsDir.resolve("Estat del projecte.txt"), "owner data");
+        info.writeText("ns1", "Qüestió", "text");
         Files.createDirectory(nsDir.resolve("nested.txt"));
 
         assertTrue(info.exists(Format.TEXT, "ns1", "alpha"));
@@ -254,7 +255,9 @@ class RetainedInformationTest {
         assertTrue(info.exists(Format.PROPERTIES, "ns1", "cfg"));
 
         List<String> textNames = info.list(Format.TEXT, "ns1");
-        assertEquals(List.of("alpha", "zebra"), textNames);
+        assertEquals(List.of(".hidden", "Estat del projecte", "Qüestió", "alpha", "zebra"), textNames);
+        assertEquals("owner data", info.findText("ns1", "Estat del projecte").orElseThrow());
+        assertEquals("text", info.findText("ns1", "Qüestió").orElseThrow());
         assertThrows(UnsupportedOperationException.class, () -> textNames.add("extra"));
         assertEquals(List.of("alpha"), info.list(Format.JSON, "ns1"));
         assertEquals(List.of("cfg"), info.list(Format.PROPERTIES, "ns1"));
@@ -263,12 +266,12 @@ class RetainedInformationTest {
         assertFalse(info.delete(Format.TEXT, "ns1", "alpha"));
         assertFalse(info.exists(Format.TEXT, "ns1", "alpha"));
         assertTrue(info.exists(Format.JSON, "ns1", "alpha"));
-        assertEquals(List.of("zebra"), info.list(Format.TEXT, "ns1"));
+        assertEquals(List.of(".hidden", "Estat del projecte", "Qüestió", "zebra"), info.list(Format.TEXT, "ns1"));
     }
 
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = {" ", "..", "a/b", "a\\b", "has space", ".dot", "_leading", "-leading"})
+    @ValueSource(strings = {" ", ".", "..", "a/b", "a\\b", "drive:path", "trailing.", "trailing ", "a?b"})
     void invalidSegmentsAreRejected(String badSegment) {
         var info = new RetainedInformation(tempDir);
         assertThrows(IllegalArgumentException.class, () -> info.pathOf(Format.TEXT, badSegment, "valid"));
@@ -298,15 +301,20 @@ class RetainedInformationTest {
     }
 
     @Test
-    void segmentLengthBoundaryIs120Characters() {
+    void validLongNamesAreNotLimitedByAnArbitraryIdentifierLength() {
         var info = new RetainedInformation(tempDir);
-        String maxValid = "a".repeat(120);
-        String tooLong = "a".repeat(121);
-
-        Path path = info.pathOf(Format.TEXT, maxValid, maxValid);
-        assertTrue(path.endsWith(Path.of(maxValid, maxValid + ".txt")));
-        assertThrows(IllegalArgumentException.class, () -> info.pathOf(Format.TEXT, tooLong, "ok"));
-        assertThrows(IllegalArgumentException.class, () -> info.pathOf(Format.TEXT, "ok", tooLong));
+        String entry = "a".repeat(150);
+        Path target = info.pathOf(Format.TEXT, "owner notes", entry);
+        assertEquals(tempDir.resolve("owner notes").resolve(entry + ".txt"), target);
+        info.writeText("owner notes", entry, "actual filename including extension");
+        assertEquals("actual filename including extension", info.findText("owner notes", entry).orElseThrow());
+        assertEquals(List.of(entry), info.list(Format.TEXT, "owner notes"));
+        // A filename too long for the actual filesystem still fails as an ordinary I/O error,
+        // including the extension added by the helper.
+        if (System.getProperty("os.name", "").startsWith("Windows")) {
+            assertThrows(java.io.UncheckedIOException.class,
+                () -> info.writeText("owner notes", "a".repeat(252), "too long for NTFS with .txt"));
+        }
     }
 
     @Test

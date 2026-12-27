@@ -57,4 +57,13 @@ class KeyBindingsTest {
         var loaded = new KeyBindings(file);
         assertEquals(KeyBindings.defaultTitleCombination(), loaded.get(KeyBindings.INSERT_BY_TITLE));
     }
+    @Test
+    void preservesOtherSettingsAddedAfterTheEditorOpened() throws Exception {
+        Path file = tempDir.resolve("dashboard.properties");
+        var bindings = new KeyBindings(file);
+        Files.writeString(file, "# owner shortcut\nhome.custom=  owner value  \n");
+        bindings.saveAll(Map.of(KeyBindings.SUGGESTIONS, "Alt+O"));
+        assertTrue(Files.readString(file).contains("home.custom=  owner value  "));
+        assertEquals("Alt+O", ConfigFileStore.readProperties(file).get(KeyBindings.SUGGESTIONS));
+    }
 }

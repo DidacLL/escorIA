@@ -39,12 +39,17 @@ import javafx.scene.layout.VBox;
 public class ConfigurationView extends BorderPane {
 
     private record Entry(String group, String label, Path path, boolean shortcuts) {
+        static Entry activationEntry() {
+            return new Entry("Assistance", "Triggers", null, false);
+        }
+
         static Entry shortcutsEntry() {
             return new Entry("Shortcuts", "Keybindings", KeyBindings.DEFAULT_FILE, true);
         }
     }
 
     private final KeyBindings keyBindings;
+    private final TriggerConfigurationView triggerConfiguration = new TriggerConfigurationView();
     private final ListView<Entry> fileList = new ListView<>();
     private final BorderPane editorHost = new BorderPane();
     private final Label status = new Label();
@@ -121,11 +126,14 @@ public class ConfigurationView extends BorderPane {
     }
 
     private void refreshFiles(Path selectPath) {
+        boolean activationSelected = selectPath == null && fileList.getSelectionModel().getSelectedItem() != null
+            && fileList.getSelectionModel().getSelectedItem().path() == null;
         var previous = selectPath != null ? selectPath
             : (fileList.getSelectionModel().getSelectedItem() == null ? null
                 : fileList.getSelectionModel().getSelectedItem().path());
         var entries = new java.util.ArrayList<Entry>();
         entries.add(Entry.shortcutsEntry());
+        entries.add(Entry.activationEntry());
 
         for (Path p : ConfigFileStore.discover(ApplicationPaths.CONFIGURATION)) {
             if (p.equals(keyBindings.file())) continue;
@@ -138,7 +146,7 @@ public class ConfigurationView extends BorderPane {
         }
 
         fileList.getItems().setAll(entries);
-        Entry toSelect = entries.getFirst();
+        Entry toSelect = activationSelected ? Entry.activationEntry() : entries.getFirst();
         if (previous != null) {
             for (Entry e : entries) {
                 if (previous.equals(e.path())) {
@@ -148,6 +156,10 @@ public class ConfigurationView extends BorderPane {
             }
         }
         fileList.getSelectionModel().select(toSelect);
+    }
+
+    void refreshSelected() {
+        if (editorHost.getCenter() == triggerConfiguration) triggerConfiguration.refresh();
     }
 
     private void createNewConfigFile() {
@@ -179,6 +191,12 @@ public class ConfigurationView extends BorderPane {
     private void showEntry(Entry entry) {
         if (entry.shortcuts()) {
             editorHost.setCenter(buildShortcutsPane());
+            return;
+        }
+        if (entry.path() == null) {
+            editorHost.setCenter(triggerConfiguration);
+            status.setText("");
+            triggerConfiguration.refresh();
             return;
         }
         Path file = entry.path();
@@ -250,12 +268,12 @@ public class ConfigurationView extends BorderPane {
             rowsBox.getChildren().clear();
             rowFields.clear();
             try {
+                rawArea.setText(ConfigFileStore.readText(file));
                 commentNote.setText(ConfigFileStore.readLeadingComments(file));
                 var entries = ConfigFileStore.readProperties(file);
                 for (var e : entries.entrySet()) {
                     addPropertyRow(rowsBox, rowFields, e.getKey(), e.getValue());
                 }
-                rawArea.setText(ConfigFileStore.readText(file));
                 status.setText("Loaded " + file.getFileName());
             } catch (IOException failure) {
                 status.setText("Failed to read " + file.getFileName() + ": " + failure.getMessage());

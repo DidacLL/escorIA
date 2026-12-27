@@ -7,7 +7,7 @@ import escoria.protocol.Notification;
 import escoria.protocol.OperationDTO;
 import escoria.protocol.RunDTO;
 import escoria.protocol.RunSummary;
-import escoria.protocol.TriggerDTO;
+import java.awt.Toolkit;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,9 +16,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import javafx.animation.KeyFrame;
@@ -64,12 +62,11 @@ public final class Companion extends Application {
     private static final double FIXED_STAGE_PADDING = 28.0;
     private static final double BADGE_MARGIN = 2.0;
     private static final double BADGE_GAP = 4.0;
-    private static final double MIN_BADGE_HEIGHT = 18.0;
     private static final double DRAG_THRESHOLD_PX = 4.0;
     private static final double WINDOW_CORNER_SNAP_PX = 56.0;
     private static final double BRIEF_AUTO_RETRACT_SECONDS = 4.2;
     private static final double PRESS_HOLD_MS = 420.0;
-    private static final double SINGLE_CLICK_DELAY_MS = 230.0;
+    private static final double DEFAULT_MULTI_CLICK_MS = 500.0;
     private static final double POLL_INTERVAL_SECONDS = 1.2;
 
     private final CompanionCoreGateway gateway;
@@ -91,16 +88,14 @@ public final class Companion extends Application {
     private long lastPointerSampleNanos;
 
     private boolean coreConnected;
-    private boolean startupEventEmitted;
+    private boolean sessionRunsActive;
+    private boolean startupEventAttempted;
     private boolean shutdownDone;
     private List<Notification> latestPending = List.of();
     private List<OperationDTO> latestOperations = List.of();
-    private List<TriggerDTO> latestTriggers = List.of();
     private final Set<UUID> trackedRuns = new HashSet<>();
-    private final Set<UUID> completedTrackedRuns = new HashSet<>();
+    private final Set<UUID> fetchingResults = new HashSet<>();
     private WindowAssociation associatedWindow;
-    private String lastRunTitle = "";
-    private String lastRunDetail = "";
 
     private double anchorScreenX;
     private double anchorScreenY;
@@ -140,7 +135,6 @@ public final class Companion extends Application {
         stage.initStyle(StageStyle.TRANSPARENT);
         stage.setTitle("escorIA Companion");
         stage.setAlwaysOnTop(settings.alwaysOnTop());
-        stage.setOpacity(settings.opacity());
 
         morphology = settings.morphology();
         initializeAnchor();
@@ -151,6 +145,7 @@ public final class Companion extends Application {
         );
 
         view = new CompanionCreatureView(morphology, quadrant);
+        view.setCreatureOpacity(settings.opacity());
         view.setStagePadding(FIXED_STAGE_PADDING);
         view.setFixedEnvelope(ENVELOPE_PANEL_WIDTH, ENVELOPE_PANEL_HEIGHT);
         view.setAnchorScreen(anchorScreenX, anchorScreenY);
@@ -235,7 +230,6 @@ public final class Companion extends Application {
 
     private void wireSurfaceCallbacks() {
         surfaceContent.setOnRetract(this::retractSurface);
-        surfaceContent.setOnOpenSearch(this::openSearchSurface);
         surfaceContent.setOnOpenMessages(this::openPresentSurface);
         surfaceContent.setOnOpenAppearance(this::openAppearanceSurface);
         surfaceContent.setOnOpenDashboard(this::launchDashboard);
@@ -266,17 +260,10 @@ public final class Companion extends Application {
             settings = settings.withAlwaysOnTop(selected);
             persistSettings();
         });
-        surfaceContent.setOnOpacityPreview(value -> {
-            if (stage != null) {
-                stage.setOpacity(CompanionSettings.clampOpacity(value));
-            }
-        });
+        surfaceContent.setOnOpacityPreview(view::setCreatureOpacity);
         surfaceContent.setOnOpacityCommit(value -> {
-            double clamped = CompanionSettings.clampOpacity(value);
-            if (stage != null) {
-                stage.setOpacity(clamped);
-            }
-            settings = settings.withOpacity(clamped);
+            settings = settings.withOpacity(value);
+            view.setCreatureOpacity(settings.opacity());
             persistSettings();
         });
     }
@@ -330,6 +317,9 @@ public final class Companion extends Application {
                 }
                 if (event.getButton() != MouseButton.PRIMARY) {
                     return;
+                }
+                if (event.getClickCount() > 1) {
+                    cancelTimer(singleClickTimer);
                 }
                 primaryPressed = true;
                 draggedDuringPress = false;
@@ -388,19 +378,18 @@ public final class Companion extends Application {
                 primaryPressed = false;
                 cancelTimer(pressHoldTimer);
 
-                if (pressHoldTriggered) {
-                    animator.endHold();
-                    event.consume();
-                    return;
-                }
                 if (draggedDuringPress) {
                     animator.endHold();
-                    handleDropAssociation(event.isAltDown() || event.isShiftDown());
+                    handleDropAssociation(event.getScreenX(), event.getScreenY(),
+                        event.isAltDown() || event.isShiftDown());
                     settings = settings.withAnchor(anchorScreenX, anchorScreenY);
                     persistSettings();
                     updateStageBounds();
                     event.consume();
                     return;
+                }
+                if (pressHoldTriggered) {
+                    animator.endHold();
                 }
                 event.consume();
             });
@@ -417,7 +406,7 @@ public final class Companion extends Application {
                     }
                     animator.playOnce(CompanionGesture.CLICK, 0.75, null);
                     cancelTimer(singleClickTimer);
-                    singleClickTimer = new PauseTransition(Duration.millis(SINGLE_CLICK_DELAY_MS));
+                    singleClickTimer = new PauseTransition(Duration.millis(multiClickIntervalMillis()));
                     singleClickTimer.setOnFinished(done ->
                         emitInteractionEvent(CompanionEvents.CLICK, "click", false)
                     );
@@ -434,10 +423,7 @@ public final class Companion extends Application {
         view.getBriefHitArea().setCursor(Cursor.HAND);
         view.getBriefHitArea().setOnMouseClicked(event -> {
             if (event.getButton() == MouseButton.PRIMARY) {
-                if (!lastRunDetail.isBlank() || !latestPending.isEmpty()) {
-                    if (!lastRunDetail.isBlank()) {
-                        surfaceContent.showRunResult(lastRunTitle, lastRunDetail);
-                    }
+                if (surfaceContent.hasRunResult() || !latestPending.isEmpty()) {
                     openPresentSurface();
                 } else {
                     retractSurface();
@@ -447,32 +433,28 @@ public final class Companion extends Application {
         });
     }
 
-    private void handleDropAssociation(boolean explicitAttachModifier) {
-        Screen screen = resolveScreen(anchorScreenX, anchorScreenY);
+    private void handleDropAssociation(double pointerX, double pointerY, boolean explicitAttachModifier) {
+        Screen screen = resolveScreen(pointerX, pointerY);
         double scaleX = screen.getOutputScaleX();
         double scaleY = screen.getOutputScaleY();
-        int physicalX = (int) Math.round(anchorScreenX * scaleX);
-        int physicalY = (int) Math.round(anchorScreenY * scaleY);
-
-        Optional<WindowAssociation> targetOpt = WindowAssociation.windowAtPoint(
-            physicalX,
-            physicalY,
-            ProcessHandle.current().pid()
-        );
+        var targetOpt = WindowAssociation.windowAtCursor(ProcessHandle.current().pid());
         if (targetOpt.isEmpty()) {
             if (associatedWindow != null) {
                 setAssociatedWindow(null, true);
             }
             return;
         }
-        WindowAssociation target = targetOpt.get();
-        double cornerSnapPhysical = WINDOW_CORNER_SNAP_PX * Math.max(scaleX, scaleY);
-        if (explicitAttachModifier || target.isNearCorner(physicalX, physicalY, cornerSnapPhysical)) {
-            double[] corner = target.nearestCorner(physicalX, physicalY);
+
+        WindowAssociation.CursorTarget drop = targetOpt.get();
+        WindowAssociation target = drop.window();
+        double cornerSnapNative = WINDOW_CORNER_SNAP_PX * Math.max(scaleX, scaleY);
+        if (explicitAttachModifier || target.isNearCorner(drop.x(), drop.y(), cornerSnapNative)) {
+            double[] corner = target.nearestCorner(drop.x(), drop.y());
+            // Convert relative to the actual cursor on this monitor, not the global desktop origin.
             Rectangle2D vb = screen.getVisualBounds();
             double r = morphology.radius();
-            anchorScreenX = clampXToBounds(corner[0] / scaleX, vb, r);
-            anchorScreenY = clampYToBounds(corner[1] / scaleY, vb, r);
+            anchorScreenX = clampXToBounds(pointerX + (corner[0] - drop.x()) / scaleX, vb, r);
+            anchorScreenY = clampYToBounds(pointerY + (corner[1] - drop.y()) / scaleY, vb, r);
             setAssociatedWindow(target, true);
         } else if (associatedWindow != null && associatedWindow.windowHandle() != target.windowHandle()) {
             setAssociatedWindow(null, true);
@@ -507,12 +489,11 @@ public final class Companion extends Application {
         focusStageForOpenSurface();
         Platform.runLater(() -> surfaceContent.focusSearchField(true));
         gateway.submitRefreshCatalog(
-            (ops, triggers) -> Platform.runLater(() -> {
+            ops -> Platform.runLater(() -> {
                 if (gateway.isShutdown()) {
                     return;
                 }
                 latestOperations = ops;
-                latestTriggers = triggers;
                 if (surfaceContent.getMode() == Mode.MENU || surfaceContent.getMode() == Mode.SEARCH) {
                     refreshMenuContext();
                     refreshSearchResults(surfaceContent.getSearchQuery());
@@ -591,9 +572,9 @@ public final class Companion extends Application {
         if (message == null || message.isBlank()) {
             return;
         }
-        view.clearPanelSizeOverride();
         view.setBriefMessage(message);
         if (!animator.isSurfaceTargetOpen() || animator.getActiveSurface() == CompanionGesture.COMMUNICATE) {
+            view.clearPanelSizeOverride();
             animator.openSurface(CompanionGesture.COMMUNICATE, BRIEF_AUTO_RETRACT_SECONDS);
             updateStageBounds();
         }
@@ -606,20 +587,7 @@ public final class Companion extends Application {
     }
 
     private void refreshMenuContext() {
-        surfaceContent.updateMenuContext(
-            associatedWindow,
-            latestPending.size(),
-            latestTriggers,
-            trigger -> {
-                String eventName = trigger.config() != null && trigger.config().get("eventName") != null
-                    ? trigger.config().get("eventName").asString()
-                    : null;
-                if (eventName != null && !eventName.isBlank()) {
-                    retractSurface();
-                    emitInteractionEvent(eventName, "menu_trigger", false);
-                }
-            }
-        );
+        surfaceContent.updateMenuContext(associatedWindow, latestPending.size());
     }
 
     private List<CompanionSearchIndex.Entry> buildMenuSearchEntries() {
@@ -630,7 +598,6 @@ public final class Companion extends Application {
             "Open Dashboard",
             "Control panel, triggers & Routine authoring",
             "dashboard settings triggers routines control panel",
-            null,
             null
         ));
         entries.add(new CompanionSearchIndex.Entry(
@@ -639,7 +606,6 @@ public final class Companion extends Application {
             "Messages & Notifications",
             latestPending.isEmpty() ? "View pending messages" : latestPending.size() + " pending",
             "messages notifications replies questions",
-            null,
             null
         ));
         entries.add(new CompanionSearchIndex.Entry(
@@ -648,7 +614,6 @@ public final class Companion extends Application {
             "Appearance & Morphology",
             "Body, eye, pupil shapes, colours & shadows",
             "appearance morphology shapes colors shadows opacity always on top",
-            null,
             null
         ));
         if (associatedWindow != null) {
@@ -658,7 +623,6 @@ public final class Companion extends Application {
                 "Detach Window",
                 "Currently attached to " + associatedWindow.shortLabel(),
                 "detach window unattach release",
-                null,
                 null
             ));
         }
@@ -669,7 +633,6 @@ public final class Companion extends Application {
         List<CompanionSearchIndex.Entry> ranked = CompanionSearchIndex.rank(
             query,
             buildMenuSearchEntries(),
-            latestTriggers,
             latestOperations,
             8
         );
@@ -696,20 +659,6 @@ public final class Companion extends Application {
                     default -> retractSurface();
                 }
             }
-            case CONFIGURED_TRIGGER -> {
-                TriggerDTO trigger = entry.trigger();
-                if (trigger != null && trigger.config() != null && trigger.config().get("eventName") != null) {
-                    String eventName = trigger.config().get("eventName").asString();
-                    if (eventName != null && !eventName.isBlank()) {
-                        retractSurface();
-                        emitInteractionEvent(eventName, "search_trigger", false);
-                        return;
-                    }
-                }
-                if (entry.operation() != null) {
-                    invokeOperationFromSearch(entry.operation());
-                }
-            }
             case OPERATION -> {
                 if (entry.operation() != null) {
                     invokeOperationFromSearch(entry.operation());
@@ -720,22 +669,23 @@ public final class Companion extends Application {
 
     private void invokeOperationFromSearch(OperationDTO op) {
         var inputType = op.inputType();
-        if (inputType == null || "java.lang.Void".equals(inputType.name())) {
+        if (inputType != null && "java.lang.Void".equals(inputType.name())) {
             retractSurface();
             runTrackedOperation(op, null);
             return;
         }
-        if ("java.lang.String".equals(inputType.name())) {
+        if (inputType != null && "java.lang.String".equals(inputType.name())) {
             surfaceContent.showOperationInputForm(op, "Text input", "");
             return;
         }
-        if (inputType.fields() != null && inputType.fields().size() == 1
+        if (inputType != null && inputType.fields() != null && inputType.fields().size() == 1
             && "java.lang.String".equals(inputType.fields().getFirst().type().name())) {
             String fieldName = inputType.fields().getFirst().name();
             surfaceContent.showOperationInputForm(op, fieldName, "");
             return;
         }
         // Complex input contract: open Dashboard or inform clearly without turning Companion into Playground.
+        retractSurface();
         showBriefMessage("Configure input in Dashboard");
         animator.playOnce(CompanionGesture.ATTENTION, 1.4, null);
     }
@@ -763,7 +713,6 @@ public final class Companion extends Application {
                     return;
                 }
                 trackedRuns.add(runId);
-                lastRunTitle = label;
                 pollCore();
             }),
             error -> Platform.runLater(() -> {
@@ -788,10 +737,9 @@ public final class Companion extends Application {
                 }
                 if (runIds.isEmpty()) {
                     animator.playOnce(CompanionGesture.CURIOUS, 1.8, null);
-                    showBriefMessage("No prompt Routine bound");
+                    showBriefMessage("No prompt Run started");
                 } else {
                     trackedRuns.addAll(runIds);
-                    lastRunTitle = "Prompt";
                     animator.setAmbientGesture(CompanionGesture.ACTIVITY);
                     pollCore();
                 }
@@ -800,7 +748,8 @@ public final class Companion extends Application {
                 if (gateway.isShutdown()) {
                     return;
                 }
-                animator.playOnce(CompanionGesture.SCEPTICAL, 1.6, null);
+                animator.playOnce(CompanionGesture.DISCONNECT, 1.6, null);
+                showBriefMessage("Could not confirm prompt");
             })
         );
     }
@@ -816,7 +765,6 @@ public final class Companion extends Application {
                 }
                 if (!runIds.isEmpty()) {
                     trackedRuns.addAll(runIds);
-                    lastRunTitle = interaction;
                     animator.setAmbientGesture(CompanionGesture.ACTIVITY);
                     pollCore();
                 } else if (openPresentIfUnhandled) {
@@ -827,8 +775,16 @@ public final class Companion extends Application {
                 if (gateway.isShutdown()) {
                     return;
                 }
-                if (openPresentIfUnhandled) {
-                    openPresentSurface();
+                if (CompanionEvents.STARTUP.equals(eventName)) {
+                    if (error instanceof CompanionCoreGateway.EventConnectionException) {
+                        // No event was sent. The next observed Core connection can safely retry.
+                        startupEventAttempted = false;
+                    } else {
+                        // A request may already have reached Core; retrying could repeat its effects.
+                        showBriefMessage("Could not confirm startup event");
+                    }
+                } else {
+                    showBriefMessage("Could not confirm interaction");
                 }
             })
         );
@@ -843,11 +799,15 @@ public final class Companion extends Application {
                 boolean reconnected = !coreConnected;
                 coreConnected = true;
                 latestPending = snapshot.notifications();
-                latestTriggers = snapshot.triggers();
+                boolean operationsChanged = !latestOperations.equals(snapshot.operations());
                 latestOperations = snapshot.operations();
+                if (operationsChanged && (surfaceContent.getMode() == Mode.MENU
+                    || surfaceContent.getMode() == Mode.SEARCH)) {
+                    refreshSearchResults(surfaceContent.getSearchQuery());
+                }
 
-                if (!startupEventEmitted) {
-                    startupEventEmitted = true;
+                if (!startupEventAttempted) {
+                    startupEventAttempted = true;
                     emitInteractionEvent(CompanionEvents.STARTUP, "startup", false);
                 } else if (reconnected) {
                     animator.playOnce(CompanionGesture.ATTENTION, 1.2, null);
@@ -865,6 +825,11 @@ public final class Companion extends Application {
                     return;
                 }
                 coreConnected = false;
+                sessionRunsActive = false;
+                latestOperations = List.of();
+                if (surfaceContent.getMode() == Mode.MENU || surfaceContent.getMode() == Mode.SEARCH) {
+                    refreshSearchResults(surfaceContent.getSearchQuery());
+                }
                 surfaceContent.setStatusText("Core unavailable");
                 animator.setAmbientGesture(CompanionGesture.DISCONNECT);
             })
@@ -876,16 +841,16 @@ public final class Companion extends Application {
         for (RunSummary summary : sessionRuns) {
             if (summary.finishedAt() == null) {
                 anyRunning = true;
-            } else if (trackedRuns.contains(summary.id()) && completedTrackedRuns.add(summary.id())) {
-                trackedRuns.remove(summary.id());
+            } else if (trackedRuns.contains(summary.id()) && fetchingResults.add(summary.id())) {
                 fetchCompletedTrackedRun(summary);
             }
         }
+        sessionRunsActive = anyRunning;
         updateAmbientFromState(anyRunning);
     }
 
     private boolean hasActiveSessionRuns() {
-        return !trackedRuns.isEmpty();
+        return sessionRunsActive;
     }
 
     private void updateAmbientFromState(boolean anyRunning) {
@@ -901,38 +866,42 @@ public final class Companion extends Application {
     }
 
     private void fetchCompletedTrackedRun(RunSummary summary) {
-        gateway.submitFetchRun(
+        boolean submitted = gateway.submitFetchRun(
             summary.id(),
             dto -> Platform.runLater(() -> {
-                if (gateway.isShutdown() || dto == null) {
+                fetchingResults.remove(summary.id());
+                if (gateway.isShutdown() || dto == null || dto.finishedAt() == null) {
                     return;
                 }
+                trackedRuns.remove(summary.id());
                 presentRunOutcome(dto);
             }),
-            error -> {}
+            error -> Platform.runLater(() -> fetchingResults.remove(summary.id()))
         );
+        if (!submitted) {
+            fetchingResults.remove(summary.id());
+        }
     }
 
     private void presentRunOutcome(RunDTO dto) {
+        String title = simpleName(dto.operationClass());
         if (dto.exception() != null && !dto.exception().isBlank()) {
             animator.playOnce(CompanionGesture.FAILURE, 1.8, null);
-            lastRunTitle = simpleName(dto.operationClass()) + " failed";
-            lastRunDetail = dto.exception();
-            showBriefMessage(lastRunTitle);
+            surfaceContent.showRunResult(title + " failed", dto.exception());
+            showBriefMessage(title + " failed");
             return;
         }
-        animator.playOnce(CompanionGesture.SUCCESS, 1.6, null);
+        // Completion reports the Run's execution status. The result's meaning belongs to the Operation.
+        animator.playOnce(CompanionGesture.ATTENTION, 1.6, null);
         String outputText = dto.output() == null || dto.output().isNull()
             ? "Completed"
             : (dto.output().isString() ? dto.output().asString() : dto.output().toString());
-        lastRunTitle = simpleName(dto.operationClass());
-        lastRunDetail = outputText;
-
+        surfaceContent.showRunResult(title, outputText);
         String brief = outputText.replace('\n', ' ').strip();
         if (brief.length() > 36) {
-            brief = brief.substring(0, 35) + "…";
+            brief = brief.substring(0, 35) + "\u2026";
         }
-        showBriefMessage(brief.isEmpty() ? "Routine complete." : brief);
+        showBriefMessage(brief.isEmpty() ? "Completed" : brief);
     }
 
     private void handleNotificationResponse(Notification notification, String reply) {
@@ -1021,16 +990,16 @@ public final class Companion extends Application {
         view.setAnchorScreen(anchorScreenX, anchorScreenY);
         StageBounds sb = view.getCurrentFrame().stageBounds();
         if (stage != null) {
-            if (Math.abs(stage.getX() - sb.stageX()) > 0.25) {
+            if (!Double.isFinite(stage.getX()) || Math.abs(stage.getX() - sb.stageX()) > 0.25) {
                 stage.setX(sb.stageX());
             }
-            if (Math.abs(stage.getY() - sb.stageY()) > 0.25) {
+            if (!Double.isFinite(stage.getY()) || Math.abs(stage.getY() - sb.stageY()) > 0.25) {
                 stage.setY(sb.stageY());
             }
-            if (Math.abs(stage.getWidth() - sb.stageWidth()) > 0.25) {
+            if (!Double.isFinite(stage.getWidth()) || Math.abs(stage.getWidth() - sb.stageWidth()) > 0.25) {
                 stage.setWidth(sb.stageWidth());
             }
-            if (Math.abs(stage.getHeight() - sb.stageHeight()) > 0.25) {
+            if (!Double.isFinite(stage.getHeight()) || Math.abs(stage.getHeight() - sb.stageHeight()) > 0.25) {
                 stage.setHeight(sb.stageHeight());
             }
         }
@@ -1113,6 +1082,12 @@ public final class Companion extends Application {
             gateway.emitStopBestEffort(CompanionEvents.InteractionPayload.of("stop", associatedWindow));
         }
         gateway.shutdown();
+    }
+
+    private static double multiClickIntervalMillis() {
+        Object setting = Toolkit.getDefaultToolkit().getDesktopProperty("awt.multiClickInterval");
+        return setting instanceof Number interval && interval.doubleValue() > 0
+            ? interval.doubleValue() : DEFAULT_MULTI_CLICK_MS;
     }
 
     private static void cancelTimer(PauseTransition timer) {

@@ -100,11 +100,11 @@ function copyOwnerTree(source, destination, relative, owned, restoring) {
 
 function requireStopped(root) {
     var wmi = GetObject("winmgmts:\\\\.\\root\\cimv2");
-    var processes = wmi.ExecQuery("SELECT ExecutablePath FROM Win32_Process WHERE Name = 'escorIA.exe' OR Name = 'escorIA-dashboard.exe'");
+    var processes = wmi.ExecQuery("SELECT ExecutablePath FROM Win32_Process WHERE Name = 'escorIA.exe' OR Name = 'escorIA-dashboard.exe' OR Name = 'escorIA-companion.exe'");
     for (var matches = new Enumerator(processes); !matches.atEnd(); matches.moveNext()) {
         var executable = matches.item().ExecutablePath;
         if (executable && fso.GetParentFolderName(executable).toLowerCase() === root.toLowerCase()) {
-            throw new Error("Close escorIA Core and Dashboard before upgrading.");
+            throw new Error("Close escorIA Core, Dashboard and Companion before upgrading.");
         }
     }
 }

@@ -31,8 +31,6 @@ enum WindowsSelection implements DesktopSelection {
     private static final Duration WORKER_STARTUP_TIMEOUT = Duration.ofSeconds(8);
     private static final Duration QUERY_TIMEOUT = Duration.ofSeconds(4);
     private static final Duration IDLE_TIMEOUT = Duration.ofSeconds(45);
-    private static final int MAX_LINE_LENGTH = 32_768;
-    private static final int MAX_Z_ORDER_WINDOWS = 12;
     private static final int RESPONSIVE_TIMEOUT_MS = 200;
     private static final int WIN32_EDIT_TIMEOUT_MS = 100;
     private static final long LAZY_UIA_RETRY_DELAY_MS = 250L;
@@ -125,56 +123,26 @@ enum WindowsSelection implements DesktopSelection {
                 }
             }
         }
-        var checkedHandles = new HashSet<Long>();
-
-        var foregroundOpt = WindowsAppWindows.foregroundWindow();
-        if (foregroundOpt.isPresent()) {
-            var fg = foregroundOpt.get();
-            checkedHandles.add(WindowsAppWindows.handleValue(fg));
-            if (!excluded.contains(fg.window().processId())
-                && !WindowsAppWindows.minimized(fg)
-                && WindowsAppWindows.responsiveForSelection(fg, RESPONSIVE_TIMEOUT_MS)) {
-                var text = extractFromWindow(fg, true);
-                if (text.isPresent()) {
-                    return Optional.of(new Selection(text.get(), originOf(fg)));
+        var foreground = WindowsAppWindows.foregroundWindow();
+        if (foreground.isEmpty()) {
+            return Optional.empty();
+        }
+        var candidate = foreground.get();
+        if (excluded.contains(candidate.window().processId())) {
+            for (var window : WindowsAppWindows.visibleWindows()) {
+                if (!excluded.contains(window.window().processId()) && !WindowsAppWindows.minimized(window)) {
+                    return fromOrigin(originOf(window));
                 }
             }
+            return Optional.empty();
         }
-
-        int inspected = 0;
-        for (var candidate : WindowsAppWindows.visibleWindows()) {
-            if (Thread.interrupted()) {
-                throw new InterruptedException();
-            }
-            long hwnd = WindowsAppWindows.handleValue(candidate);
-            if (!checkedHandles.add(hwnd)) {
-                continue;
-            }
-            if (excluded.contains(candidate.window().processId())) {
-                continue;
-            }
-            if (WindowsAppWindows.minimized(candidate)) {
-                continue;
-            }
-            if (!WindowsAppWindows.responsiveForSelection(candidate, RESPONSIVE_TIMEOUT_MS)) {
-                continue;
-            }
-            inspected++;
-            var text = extractFromWindow(candidate, false);
-            if (text.isPresent()) {
-                return Optional.of(new Selection(text.get(), originOf(candidate)));
-            }
-            if (inspected >= MAX_Z_ORDER_WINDOWS) {
-                break;
-            }
-        }
-        return Optional.empty();
+        return fromOrigin(originOf(candidate));
     }
 
     private Optional<String> extractFromWindow(WindowsAppWindows.Candidate candidate, boolean isForeground)
         throws IOException, InterruptedException {
         long hwnd = WindowsAppWindows.handleValue(candidate);
-        long hwndFocus = WindowsAppWindows.focusControlHandle(candidate.threadId());
+        long hwndFocus = WindowsAppWindows.focusControlHandle(candidate);
 
         var focusResult = runQuery("FOCUS " + hwnd + " " + hwndFocus + " " + (isForeground ? 1 : 0));
         if (focusResult.isPassword()) {
@@ -415,22 +383,7 @@ enum WindowsSelection implements DesktopSelection {
 
         private String readLineBounded(Duration timeout)
             throws IOException, InterruptedException, TimeoutException {
-            var readTask = new FutureTask<>(() -> {
-                var builder = new StringBuilder();
-                int ch;
-                while ((ch = stdout.read()) != -1) {
-                    if (ch == '\n') {
-                        return builder.toString();
-                    }
-                    if (ch != '\r') {
-                        if (builder.length() >= MAX_LINE_LENGTH) {
-                            throw new IOException("Windows UI Automation helper response exceeded maximum length.");
-                        }
-                        builder.append((char) ch);
-                    }
-                }
-                return builder.isEmpty() ? null : builder.toString();
-            });
+            var readTask = new FutureTask<>(stdout::readLine);
             Thread.startVirtualThread(readTask);
             try {
                 return readTask.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
@@ -450,15 +403,17 @@ enum WindowsSelection implements DesktopSelection {
 
         @Override
         public void close() {
+            // A timed-out read can still own the BufferedReader monitor while blocked in the pipe.
+            // Kill this helper before closing the Java streams to unblock the reader.
+            if (process.isAlive()) {
+                process.destroyForcibly();
+            }
             try {
                 stdin.close();
             } catch (IOException ignored) {}
             try {
                 stdout.close();
             } catch (IOException ignored) {}
-            if (process.isAlive()) {
-                process.destroyForcibly();
-            }
         }
     }
 

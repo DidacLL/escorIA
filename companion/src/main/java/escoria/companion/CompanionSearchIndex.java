@@ -1,31 +1,24 @@
 package escoria.companion;
 
 import escoria.protocol.OperationDTO;
-import escoria.protocol.TriggerDTO;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 
 /**
  * Pure, deterministic progressive search and ranking for the Companion search/prompt box.
  *
- * <p>Blank queries surface top menu actions followed by enabled Companion-related triggers.
- * Non-blank queries prioritize Tier 1 ({@link EntryKind#MENU_ACTION} and enabled
- * {@link EntryKind#CONFIGURED_TRIGGER}) before broadening to Tier 2 ({@link EntryKind#OPERATION}),
- * returning an empty list when nothing clears the minimum relevance threshold so the caller can
- * offer submitting the input as a {@link CompanionEvents#PROMPT} event.
+ * <p>Searches the creature's own actions before broadening to discovered Operations. A named
+ * event binding is not an independently invocable action. Unresolved text can be submitted as
+ * the prompt event by the caller.
  */
 public final class CompanionSearchIndex {
 
     /** Progressive search entry category in priority order. */
     public enum EntryKind {
         MENU_ACTION,
-        CONFIGURED_TRIGGER,
         OPERATION
     }
 
@@ -36,8 +29,7 @@ public final class CompanionSearchIndex {
         String title,
         String subtitle,
         String searchText,
-        OperationDTO operation,
-        TriggerDTO trigger
+        OperationDTO operation
     ) {
         public Entry {
             Objects.requireNonNull(kind, "kind");
@@ -57,221 +49,52 @@ public final class CompanionSearchIndex {
     private static final int SCORE_SECONDARY_SUBSTRING = 340;
     private static final int SCORE_FUZZY_BASE = 160;
 
-    private static final int BONUS_MENU_ACTION = 120;
-    private static final int BONUS_CONFIGURED_TRIGGER = 100;
-    private static final int BONUS_ROUTINE = 20;
-
     private CompanionSearchIndex() {}
 
-    /**
-     * Ranks matching menu actions, enabled triggers, and discovered Operations for {@code query},
-     * bounded to at most {@code limit} results.
-     */
+    /** Returns relevant menu actions, or broadens to Operation discovery if none match. */
     public static List<Entry> rank(
         String query,
         List<Entry> menuActions,
-        List<TriggerDTO> triggers,
         List<OperationDTO> operations,
         int limit
     ) {
-        if (limit <= 0) {
+        if (limit <= 0 || query == null || query.isBlank()) {
             return List.of();
         }
-        List<Entry> safeMenu = menuActions == null ? List.of() : menuActions;
-        List<TriggerDTO> safeTriggers = triggers == null ? List.of() : triggers;
-        List<OperationDTO> safeOperations = operations == null ? List.of() : operations;
-
-        Map<String, OperationDTO> operationsByClass = indexOperations(safeOperations);
-
-        if (query == null || query.isBlank()) {
-            return rankBlankQuery(safeMenu, safeTriggers, operationsByClass, limit);
-        }
-
         NormalizedText normalizedQuery = normalizeText(query);
         if (normalizedQuery.compact().isEmpty()) {
             return List.of();
         }
 
         var scored = new ArrayList<ScoredEntry>();
-
-        for (Entry action : safeMenu) {
-            if (action == null) {
-                continue;
-            }
-            int rawScore = scoreFields(
-                normalizedQuery,
-                List.of(action.title()),
-                List.of(action.subtitle(), action.searchText())
-            );
-            if (rawScore >= MIN_RELEVANCE_SCORE) {
-                scored.add(new ScoredEntry(action, rawScore + BONUS_MENU_ACTION, false));
-            }
-        }
-
-        for (TriggerDTO trigger : safeTriggers) {
-            if (trigger == null || !trigger.enabled()) {
-                continue;
-            }
-            OperationDTO boundOp = operationsByClass.get(trigger.operationClass());
-            String eventName = extractEventName(trigger);
-            Entry entry = toTriggerEntry(trigger, eventName, boundOp);
-
-            var primary = new ArrayList<String>(4);
-            primary.add(entry.title());
-            if (!eventName.isEmpty()) {
-                primary.add(eventName);
-            }
-            if (boundOp != null && boundOp.title() != null && !boundOp.title().isBlank()) {
-                primary.add(boundOp.title());
-            }
-            String opSimple = simpleClassName(trigger.operationClass());
-            if (!opSimple.isEmpty()) {
-                primary.add(opSimple);
-            }
-
-            int rawScore = scoreFields(
-                normalizedQuery,
-                primary,
-                List.of(
-                    nonNull(trigger.operationClass()),
-                    entry.subtitle()
-                )
-            );
-            if (rawScore >= MIN_RELEVANCE_SCORE) {
-                scored.add(new ScoredEntry(entry, rawScore + BONUS_CONFIGURED_TRIGGER, false));
-            }
-        }
-
-        for (OperationDTO operation : safeOperations) {
-            if (operation == null) {
-                continue;
-            }
-            Entry entry = toOperationEntry(operation);
-            String opSimple = simpleClassName(operation.className());
-            String familyNames = formatFamilySimpleNames(operation.families());
-
-            int rawScore = scoreFields(
-                normalizedQuery,
-                List.of(entry.title(), opSimple),
-                List.of(
-                    nonNull(operation.description()),
-                    nonNull(operation.className()),
-                    familyNames
-                )
-            );
-            if (rawScore >= MIN_RELEVANCE_SCORE) {
-                boolean routine = isRoutine(operation);
-                int totalScore = rawScore + (routine ? BONUS_ROUTINE : 0);
-                scored.add(new ScoredEntry(entry, totalScore, routine));
-            }
-        }
-
-        scored.sort(
-            Comparator.comparingInt(ScoredEntry::score).reversed()
-                .thenComparingInt(item -> item.entry().kind().ordinal())
-                .thenComparing(ScoredEntry::routine, Comparator.reverseOrder())
-                .thenComparing(item -> item.entry().title(), String.CASE_INSENSITIVE_ORDER)
-                .thenComparing(item -> item.entry().id())
-        );
-
-        int count = Math.min(limit, scored.size());
-        var result = new ArrayList<Entry>(count);
-        for (int i = 0; i < count; i++) {
-            result.add(scored.get(i).entry());
-        }
-        return List.copyOf(result);
-    }
-
-    private static List<Entry> rankBlankQuery(
-        List<Entry> menuActions,
-        List<TriggerDTO> triggers,
-        Map<String, OperationDTO> operationsByClass,
-        int limit
-    ) {
-        var result = new ArrayList<Entry>(Math.min(limit, menuActions.size() + triggers.size()));
         for (Entry action : menuActions) {
-            if (action == null) {
-                continue;
-            }
-            result.add(action);
-            if (result.size() >= limit) {
-                return List.copyOf(result);
+            int score = scoreFields(normalizedQuery, List.of(action.title()),
+                List.of(action.subtitle(), action.searchText()));
+            addMatch(scored, action, score);
+        }
+        if (scored.isEmpty()) {
+            for (OperationDTO operation : operations) {
+                Entry entry = toOperationEntry(operation);
+                int score = scoreFields(normalizedQuery,
+                    List.of(entry.title(), simpleClassName(operation.className())),
+                    List.of(nonNull(operation.description()), nonNull(operation.className()),
+                        formatFamilySimpleNames(operation.families())));
+                addMatch(scored, entry, score);
             }
         }
-        for (TriggerDTO trigger : triggers) {
-            if (trigger == null || !trigger.enabled()) {
-                continue;
-            }
-            String eventName = extractEventName(trigger);
-            if (!isCompanionRelatedTrigger(trigger, eventName)) {
-                continue;
-            }
-            OperationDTO boundOp = operationsByClass.get(trigger.operationClass());
-            result.add(toTriggerEntry(trigger, eventName, boundOp));
-            if (result.size() >= limit) {
-                break;
-            }
-        }
-        return List.copyOf(result);
+        return scored.stream()
+            .sorted(Comparator.comparingInt(ScoredEntry::score).reversed()
+                .thenComparing(item -> item.entry().title(), String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(item -> item.entry().id()))
+            .limit(limit)
+            .map(ScoredEntry::entry)
+            .toList();
     }
 
-    private static Map<String, OperationDTO> indexOperations(List<OperationDTO> operations) {
-        if (operations.isEmpty()) {
-            return Map.of();
+    private static void addMatch(List<ScoredEntry> matches, Entry entry, int score) {
+        if (score >= MIN_RELEVANCE_SCORE) {
+            matches.add(new ScoredEntry(entry, score));
         }
-        var map = new HashMap<String, OperationDTO>(operations.size() * 2);
-        for (OperationDTO operation : operations) {
-            if (operation != null && operation.className() != null && !operation.className().isBlank()) {
-                map.putIfAbsent(operation.className(), operation);
-            }
-        }
-        return map;
-    }
-
-    private static boolean isCompanionRelatedTrigger(TriggerDTO trigger, String eventName) {
-        if (eventName.startsWith("companion.")) {
-            return true;
-        }
-        String name = normalizeText(trigger.name()).phrase();
-        return name.contains("companion");
-    }
-
-    private static Entry toTriggerEntry(TriggerDTO trigger, String eventName, OperationDTO boundOp) {
-        String opSimple = simpleClassName(trigger.operationClass());
-        String opLabel = boundOp != null && boundOp.title() != null && !boundOp.title().isBlank()
-            ? boundOp.title().strip()
-            : opSimple;
-        String title = trigger.name() != null && !trigger.name().isBlank()
-            ? trigger.name().strip()
-            : opLabel;
-
-        String subtitle;
-        if (!eventName.isEmpty() && !opLabel.isEmpty()) {
-            subtitle = eventName + " · " + opLabel;
-        } else if (!eventName.isEmpty()) {
-            subtitle = eventName;
-        } else {
-            subtitle = opLabel.isEmpty() ? "Configured trigger" : opLabel;
-        }
-
-        String searchText = String.join(
-            " ",
-            title,
-            eventName,
-            opLabel,
-            nonNull(trigger.operationClass()),
-            opSimple
-        ).strip();
-
-        return new Entry(
-            EntryKind.CONFIGURED_TRIGGER,
-            trigger.id() != null ? trigger.id().toString() : "",
-            title,
-            subtitle,
-            searchText,
-            boundOp,
-            trigger
-        );
     }
 
     private static Entry toOperationEntry(OperationDTO operation) {
@@ -305,30 +128,8 @@ public final class CompanionSearchIndex {
             title,
             subtitle,
             searchText,
-            operation,
-            null
+            operation
         );
-    }
-
-    private static boolean isRoutine(OperationDTO operation) {
-        String className = operation.className();
-        if (className == null || className.isBlank()) {
-            return false;
-        }
-        return className.startsWith("escoria.routines.")
-            || !className.startsWith("escoria.operations.");
-    }
-
-    private static String extractEventName(TriggerDTO trigger) {
-        if (trigger.config() == null) {
-            return "";
-        }
-        var eventNode = trigger.config().get("eventName");
-        if (eventNode == null || eventNode.isNull()) {
-            return "";
-        }
-        String value = eventNode.isString() ? eventNode.asString() : eventNode.toString();
-        return value == null ? "" : value.strip();
     }
 
     private static String formatFamilySimpleNames(List<String> families) {
@@ -590,5 +391,5 @@ public final class CompanionSearchIndex {
         static final NormalizedText EMPTY = new NormalizedText("", "", List.of(), new boolean[0]);
     }
 
-    private record ScoredEntry(Entry entry, int score, boolean routine) {}
+    private record ScoredEntry(Entry entry, int score) {}
 }

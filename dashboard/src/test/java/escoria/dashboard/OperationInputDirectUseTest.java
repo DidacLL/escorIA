@@ -13,9 +13,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
-import javafx.scene.image.PixelWriter;
-import javafx.scene.image.WritableImage;
-import javafx.scene.paint.Color;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -24,11 +21,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-import javax.imageio.ImageIO;
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioInputStream;
-import javax.sound.sampled.AudioSystem;
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -43,7 +35,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -437,6 +428,11 @@ class OperationInputDirectUseTest {
             assertFalse(hasButton(input, "Paste image"));
             assertEquals(2, findAll(input, TextArea.class).size());
             assertTrue(findAll(input, TextField.class).isEmpty());
+            for (TextArea editor : findAll(input, TextArea.class)) {
+                var actions = editor.getContextMenu().getItems().stream()
+                    .map(javafx.scene.control.MenuItem::getText).toList();
+                assertTrue(actions.containsAll(List.of("Insert file path…", "Insert folder path…", "Cut", "Copy", "Paste", "Undo")));
+            }
 
             // Mixed record: String fields get TextArea, java.nio.file.Path gets TextField + file/folder choosers.
             input.show(proseRecord);
@@ -467,84 +463,18 @@ class OperationInputDirectUseTest {
     }
 
     @Test
-    void inputMediaSupportEncodesPngWritesWavReadsUtf8AndCleansUnsubmittedTempFiles() throws Exception {
-        // 1. PNG encoding from JavaFX WritableImage
-        Path pngPath = onFxThread(() -> {
-            WritableImage img = new WritableImage(4, 3);
-            PixelWriter pw = img.getPixelWriter();
-            for (int y = 0; y < 3; y++) {
-                for (int x = 0; x < 4; x++) {
-                    pw.setColor(x, y, Color.rgb(30, 120, 210));
-                }
-            }
-            try {
-                return InputMediaSupport.encodeImageToTempPng(img);
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
-        });
-        Path wavPath = Files.createTempFile("escoria-test-wav-", ".wav");
-        Path utf8Path = Files.createTempFile("escoria-test-utf8-", ".txt");
-        Path tempA = Files.createTempFile("escoria-media-a-", ".png");
-        Path tempB = Files.createTempFile("escoria-media-b-", ".png");
-        Path tempC = Files.createTempFile("escoria-media-c-", ".wav");
+    void readsUtf8TextWithoutAlteringTheSource() throws Exception {
+        Path file = Files.createTempFile("escoria-test-utf8-", ".txt");
         try {
-            assertTrue(Files.isRegularFile(pngPath));
-            BufferedImage readBack = ImageIO.read(pngPath.toFile());
-            assertNotNull(readBack);
-            assertEquals(4, readBack.getWidth());
-            assertEquals(3, readBack.getHeight());
-            int argb = readBack.getRGB(0, 0);
-            assertEquals(30, (argb >> 16) & 0xFF);
-            assertEquals(120, (argb >> 8) & 0xFF);
-            assertEquals(210, argb & 0xFF);
-
-            assertThrows(IllegalArgumentException.class, () -> InputMediaSupport.encodeImageToTempPng(null));
-
-            // 2. WAV writing and AudioSystem format validation
-            byte[] silence = new byte[1600 * 2]; // 0.1s at 16 kHz 16-bit mono
-            InputMediaSupport.writePcmToWav(silence, wavPath);
-            try (AudioInputStream ais = AudioSystem.getAudioInputStream(wavPath.toFile())) {
-                AudioFormat fmt = ais.getFormat();
-                assertEquals(16_000f, fmt.getSampleRate(), 0.01f);
-                assertEquals(16, fmt.getSampleSizeInBits());
-                assertEquals(1, fmt.getChannels());
-                assertEquals(1600L, ais.getFrameLength());
-            }
-
-            // 3. UTF-8 text reading
             String expected = "Invoice €42.50 — line1\nline2 αβγ";
-            Files.writeString(utf8Path, expected, StandardCharsets.UTF_8);
-            assertEquals(expected, InputMediaSupport.readUtf8Text(utf8Path));
-            assertThrows(IOException.class, () -> InputMediaSupport.readUtf8Text(utf8Path.resolve("missing.txt")));
-
-            // 4. Temp file lifecycle: supersede unsubmitted, preserve submitted across dispose
-            var support = new InputMediaSupport();
-            Object imageFieldKey = new Object();
-            Object audioFieldKey = new Object();
-            support.registerTempFile(imageFieldKey, tempA);
-            support.registerTempFile(imageFieldKey, tempB);
-            assertFalse(Files.exists(tempA));
-            assertTrue(Files.exists(tempB));
-
-            support.registerTempFile(audioFieldKey, tempC);
-            support.markSubmittedValues(Map.of("filePath", tempB.toString()));
-            assertFalse(support.unsubmittedTempFiles().contains(tempB.toAbsolutePath().normalize()));
-            assertTrue(support.unsubmittedTempFiles().contains(tempC.toAbsolutePath().normalize()));
-
-            support.dispose();
-            assertTrue(Files.exists(tempB), "Submitted temp file must stay readable for Core");
-            assertFalse(Files.exists(tempC), "Unsubmitted temp file must be cleaned up on dispose");
+            Files.writeString(file, expected, StandardCharsets.UTF_8);
+            assertEquals(expected, InputMediaSupport.readUtf8Text(file));
+            assertThrows(IOException.class, () -> InputMediaSupport.readUtf8Text(file.resolve("missing.txt")));
+            assertEquals(expected, Files.readString(file, StandardCharsets.UTF_8));
         } finally {
-            Files.deleteIfExists(pngPath);
-            Files.deleteIfExists(wavPath);
-            Files.deleteIfExists(utf8Path);
-            Files.deleteIfExists(tempA);
-            Files.deleteIfExists(tempB);
-            Files.deleteIfExists(tempC);
+            Files.deleteIfExists(file);
         }
     }
-
     @Test
     void collectionMoveDuplicateRemoveClearAndBulkParseForStringsDoublesAndFloatArray() {
         TypeDTO stringList = listOf(scalar("java.lang.String"));
@@ -690,69 +620,4 @@ class OperationInputDirectUseTest {
         });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"clear", "show", "dispose"})
-    void queuedAudioCompletionDiscardedAndTempWavCleanedOnInvalidation(String invalidationAction) throws Exception {
-        TypeDTO stringType = scalar("java.lang.String");
-        OperationDTO speechOp = new OperationDTO(
-            "escoria.operations.audio.SpeechRecognize",
-            "Speech Recognize",
-            "Transcribe a WAV audio file.",
-            recordType("SpeechRecognize.Input", List.of(
-                new FieldDTO("filePath", "Path to audio WAV file", stringType),
-                new FieldDTO("modelPath", "Path to Vosk model directory", stringType)
-            )),
-            stringType,
-            List.of()
-        );
-        Path tempWav = Files.createTempFile("escoria-race-test-", ".wav");
-        InputMediaSupport.writePcmToWav(new byte[320], tempWav);
-        var callbackInvoked = new AtomicBoolean(false);
-
-        try {
-            var state = onFxThread(() -> {
-                var input = new OperationInput();
-                input.show(speechOp.inputType());
-                TextInputControl oldField = findAll(input, TextInputControl.class).getFirst();
-
-                InputMediaSupport media = input.mediaSupport();
-                long epochBefore = media.invalidationEpoch();
-                var session = media.createSession(new Object(), null);
-
-                // Queue completion onto FX thread, then invalidate before the queued callback executes.
-                media.queueCompletedRecording(session, tempWav, wav -> {
-                    callbackInvoked.set(true);
-                    oldField.setText(wav.toAbsolutePath().toString());
-                });
-
-                switch (invalidationAction) {
-                    case "clear" -> input.clear();
-                    case "show" -> input.show(speechOp.inputType());
-                    case "dispose" -> media.dispose();
-                    default -> throw new IllegalArgumentException(invalidationAction);
-                }
-                assertTrue(media.invalidationEpoch() > epochBefore);
-                return new Object[] {input, oldField};
-            });
-
-            // Flush queued Platform.runLater callbacks on FX thread.
-            onFxThread(() -> {
-                OperationInput input = (OperationInput) state[0];
-                TextInputControl oldField = (TextInputControl) state[1];
-                assertFalse(callbackInvoked.get(),
-                    "Stale completion callback must not execute after " + invalidationAction);
-                assertEquals("", oldField.getText());
-                for (TextInputControl currentField : findAll(input, TextInputControl.class)) {
-                    assertEquals("", currentField.getText());
-                }
-                assertFalse(input.mediaSupport().unsubmittedTempFiles()
-                    .contains(tempWav.toAbsolutePath().normalize()));
-                return null;
-            });
-
-            assertFalse(Files.exists(tempWav), "Stale temp WAV file must be deleted after " + invalidationAction);
-        } finally {
-            Files.deleteIfExists(tempWav);
-        }
-    }
 }

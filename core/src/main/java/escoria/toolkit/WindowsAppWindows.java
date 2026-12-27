@@ -32,8 +32,6 @@ final class WindowsAppWindows {
 
     private static final int TITLE_CAPACITY = 2048;
     private static final int CLASS_NAME_CAPACITY = 128;
-    private static final int MAX_WIN32_TEXT_CHARS = 1_000_000;
-    private static final int MAX_SELECTION_CHARS = 4096;
     private static final int SW_RESTORE = 9;
     private static final int DWMWA_CLOAKED = 14;
     private static final int WM_NULL = 0;
@@ -72,6 +70,7 @@ final class WindowsAppWindows {
     private static final MethodHandle ENUM_WINDOWS = bind("EnumWindows", JAVA_INT, ADDRESS, ADDRESS);
     private static final MethodHandle ENUM_CHILD_WINDOWS = bind("EnumChildWindows", JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
     private static final MethodHandle IS_WINDOW = bind("IsWindow", JAVA_INT, ADDRESS);
+    private static final MethodHandle IS_CHILD = bind("IsChild", JAVA_INT, ADDRESS, ADDRESS);
     private static final MethodHandle VISIBLE = bind("IsWindowVisible", JAVA_INT, ADDRESS);
     private static final MethodHandle ENABLED = bind("IsWindowEnabled", JAVA_INT, ADDRESS);
     private static final MethodHandle MINIMIZED = bind("IsIconic", JAVA_INT, ADDRESS);
@@ -147,18 +146,25 @@ final class WindowsAppWindows {
         }
     }
 
-    static long focusControlHandle(int threadId) throws IOException {
-        if (threadId == 0) {
+    static long focusControlHandle(Candidate candidate) throws IOException {
+        if (candidate.threadId() == 0) {
             return 0L;
         }
         try (var arena = Arena.ofConfined()) {
             var info = arena.allocate(GUI_THREAD_INFO_LAYOUT);
             info.set(JAVA_INT, 0, (int) GUI_THREAD_INFO_LAYOUT.byteSize());
-            if ((int) GUI_THREAD_INFO.invokeExact(threadId, info) == 0) {
+            if ((int) GUI_THREAD_INFO.invokeExact(candidate.threadId(), info) == 0) {
                 return 0L;
             }
             var hwndFocus = info.get(ADDRESS, GUI_THREAD_INFO_HWND_FOCUS_OFFSET);
-            return hwndFocus.equals(MemorySegment.NULL) ? 0L : hwndFocus.address();
+            if (hwndFocus.equals(MemorySegment.NULL)) {
+                return 0L;
+            }
+            // GUI thread focus can refer to a different top-level window of the same process.
+            if (hwndFocus.equals(candidate.handle()) || (int) IS_CHILD.invokeExact(candidate.handle(), hwndFocus) != 0) {
+                return hwndFocus.address();
+            }
+            return 0L;
         } catch (RuntimeException | Error failure) {
             throw failure;
         } catch (Throwable failure) {
@@ -201,7 +207,7 @@ final class WindowsAppWindows {
             }
             long start = Integer.toUnsignedLong(startOut.get(JAVA_INT, 0));
             long end = Integer.toUnsignedLong(endOut.get(JAVA_INT, 0));
-            if (end <= start || start >= MAX_WIN32_TEXT_CHARS) {
+            if (end <= start) {
                 return EditSelection.EMPTY;
             }
 
@@ -211,11 +217,12 @@ final class WindowsAppWindows {
                 return EditSelection.EMPTY;
             }
             long textLength = messageResult.get(ADDRESS, 0).address();
-            if (textLength <= 0 || start >= textLength) {
+            if (textLength <= 0 || end > textLength || end >= Integer.MAX_VALUE) {
                 return EditSelection.EMPTY;
             }
 
-            int maxReadChars = (int) Math.min(textLength, MAX_WIN32_TEXT_CHARS);
+            // The chosen range may be large. Read through its actual end rather than truncating it.
+            int maxReadChars = (int) end;
             int bufferChars = maxReadChars + 1;
             var textBuffer = arena.allocate(bufferChars * 2L, 2);
             dispatched = (MemorySegment) SEND_TIMEOUT.invokeExact(hwnd, WM_GETTEXT,
@@ -224,18 +231,14 @@ final class WindowsAppWindows {
                 return EditSelection.EMPTY;
             }
             long copied = Math.min(messageResult.get(ADDRESS, 0).address(), maxReadChars);
-            if (copied <= start) {
+            if (copied < end) {
                 return EditSelection.EMPTY;
             }
 
             String fullText = new String(
                 textBuffer.asSlice(0, copied * 2L).toArray(JAVA_BYTE), StandardCharsets.UTF_16LE);
             int safeStart = (int) start;
-            int safeEnd = (int) Math.min(end, fullText.length());
-            if (safeEnd <= safeStart) {
-                return EditSelection.EMPTY;
-            }
-            String selected = fullText.substring(safeStart, Math.min(safeEnd, safeStart + MAX_SELECTION_CHARS));
+            String selected = fullText.substring(safeStart, (int) end);
             return selected.isBlank() ? EditSelection.EMPTY : new EditSelection(false, selected);
         } catch (RuntimeException | Error failure) {
             throw failure;

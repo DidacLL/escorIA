@@ -11,6 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CompanionSettingsTest {
@@ -86,6 +87,15 @@ class CompanionSettingsTest {
         assertEquals("keep-me", raw.getProperty("custom.unrelated.key"));
         assertEquals("42", raw.getProperty("another.plugin.flag"));
         assertEquals("0.85", raw.getProperty(CompanionSettings.KEY_OPACITY));
+    }
+
+    @Test
+    void malformedSettingsArePreservedWhenSaveCannotLoadThem() throws IOException {
+        Path file = tempDir.resolve("companion.properties");
+        String original = "broken=" + '\\' + "uZZZZ\ncustom.value=keep\n";
+        Files.writeString(file, original, StandardCharsets.UTF_8);
+        assertThrows(IOException.class, () -> CompanionSettings.save(file, CompanionSettings.DEFAULT));
+        assertEquals(original, Files.readString(file, StandardCharsets.UTF_8));
     }
 
     @Test

@@ -465,10 +465,11 @@ public class Database {
         String operationClass,
         Object input,
         Object config,
-        boolean enabled
+        boolean enabled,
+        boolean decoded
     ) {}
 
-    private record TriggerRow(
+    record TriggerRow(
         UUID id,
         String triggerClass,
         String name,
@@ -529,11 +530,8 @@ public class Database {
             .execute())).join();
     }
 
-    List<PersistedTrigger> loadTriggers(
-        Function<String, Class<?>> operationInputTypes,
-        Function<String, Class<?>> triggerConfigTypes
-    ) {
-        List<TriggerRow> rows = jdbi.withHandle(handle -> handle
+    List<TriggerRow> listTriggerRows() {
+        return jdbi.withHandle(handle -> handle
             .createQuery("""
                 SELECT id, trigger_class, name, operation_class, input, config, enabled
                 FROM triggers
@@ -549,44 +547,42 @@ public class Database {
                 rs.getInt("enabled") != 0
             ))
             .list());
+    }
 
-        return rows.stream()
+    TriggerRow getTriggerRow(UUID id) {
+        return listTriggerRows().stream().filter(row -> row.id().equals(id)).findFirst().orElse(null);
+    }
+
+    List<PersistedTrigger> loadTriggers(
+        Function<String, Class<?>> operationInputTypes,
+        Function<String, Class<?>> triggerConfigTypes
+    ) {
+        return listTriggerRows().stream()
             .map(row -> {
                 Class<?> inputType = operationInputTypes == null
                     ? null : operationInputTypes.apply(row.operationClass());
                 Class<?> configType = triggerConfigTypes == null
                     ? null : triggerConfigTypes.apply(row.triggerClass());
 
-                Object input = decodeOrNull(row.inputJson(), inputType, "input", row.id());
-                Object config = decodeOrNull(row.configJson(), configType, "config", row.id());
-
-                return new PersistedTrigger(
-                    row.id(),
-                    row.triggerClass(),
-                    row.name(),
-                    row.operationClass(),
-                    input,
-                    config,
-                    row.enabled()
-                );
+                try {
+                    Object input = decodeTriggerValue(row.inputJson(), inputType);
+                    Object config = decodeTriggerValue(row.configJson(), configType);
+                    return new PersistedTrigger(row.id(), row.triggerClass(), row.name(), row.operationClass(),
+                        input, config, row.enabled(), true);
+                } catch (RuntimeException failure) {
+                    logger.log(Level.WARNING, "Cannot deserialize Trigger " + row.id(), failure);
+                    return new PersistedTrigger(row.id(), row.triggerClass(), row.name(), row.operationClass(),
+                        null, null, row.enabled(), false);
+                }
             })
             .toList();
     }
 
-    private Object decodeOrNull(String json, Class<?> targetType, String field, UUID triggerId) {
-        if (json == null || json.isBlank() || targetType == null || targetType == Void.class) {
+    private Object decodeTriggerValue(String json, Class<?> targetType) {
+        if (json == null || targetType == null || targetType == Void.class) {
             return null;
         }
-        try {
-            return mapper.readValue(json, targetType);
-        } catch (RuntimeException failure) {
-            logger.log(
-                Level.WARNING,
-                "Cannot deserialize Trigger " + field + " for " + triggerId + " as " + targetType.getName(),
-                failure
-            );
-            return null;
-        }
+        return mapper.readValue(json, targetType);
     }
 
     void declareEvent(String name, String description) {

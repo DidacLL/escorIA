@@ -73,7 +73,7 @@ public class LexicalIndexPrepare extends Operation<LexicalIndexPrepare.Input, Le
         double averageLength = documents.isEmpty() ? 0.0 : totalLength / documents.size();
         var index = new Index(documents, documentFrequencies, averageLength);
         try {
-            new ComputationalStateStore().save(KIND, input.collectionName(), METADATA, index);
+            ComputationalStateStore.forApplicationRoot(core.getRoot()).save(KIND, input.collectionName(), METADATA, index);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot retain lexical index " + input.collectionName(), failure);
         }

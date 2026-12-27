@@ -2,9 +2,7 @@ package escoria.companion;
 
 import escoria.protocol.Notification;
 import escoria.protocol.OperationDTO;
-import escoria.protocol.TriggerDTO;
 import java.net.URL;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -128,7 +126,6 @@ public final class CompanionSurfaceContent extends VBox {
 
     // Callbacks
     private Runnable onRetract = () -> {};
-    private Runnable onOpenSearch = () -> {};
     private Runnable onOpenMessages = () -> {};
     private Runnable onOpenAppearance = () -> {};
     private Runnable onOpenDashboard = () -> {};
@@ -362,7 +359,7 @@ public final class CompanionSurfaceContent extends VBox {
             labeledRow("Tones", shadowDarkPicker, shadowLightPicker),
             buildRule(),
             alwaysOnTopCheck,
-            labeledRow("Opacity", opacitySlider),
+            labeledRow("Creature opacity", opacitySlider),
             resetMorphButton
         );
         content.setFillWidth(true);
@@ -577,44 +574,16 @@ public final class CompanionSurfaceContent extends VBox {
         return searchField.getText() == null ? "" : searchField.getText();
     }
 
-    /** Refreshes the compact right-click menu's context actions (attached window + enabled companion triggers). */
-    public void updateMenuContext(
-        WindowAssociation association,
-        int pendingMessageCount,
-        List<TriggerDTO> triggers,
-        Consumer<TriggerDTO> onEmitTrigger
-    ) {
+    /** Refreshes the compact menu using the actual associated window and pending messages. */
+    public void updateMenuContext(WindowAssociation association, int pendingMessageCount) {
         menuMessagesButton.setText(
             pendingMessageCount > 0 ? "Messages (" + pendingMessageCount + ")" : "Messages"
         );
         menuContextBox.getChildren().clear();
-
         if (association != null) {
             var detachBtn = new Button("Detach: " + association.shortLabel());
             configureMenuButton(detachBtn, () -> onDetachWindow.run());
             menuContextBox.getChildren().add(detachBtn);
-        }
-
-        if (triggers != null) {
-            int added = 0;
-            for (TriggerDTO trigger : triggers) {
-                if (trigger == null || !trigger.enabled()) {
-                    continue;
-                }
-                if (trigger.config() == null || trigger.config().get("eventName") == null) {
-                    continue;
-                }
-                String eventName = trigger.config().get("eventName").asString();
-                if (eventName == null || !eventName.startsWith("companion.")) {
-                    continue;
-                }
-                var btn = new Button("Run: " + trigger.name());
-                configureMenuButton(btn, () -> onEmitTrigger.accept(trigger));
-                menuContextBox.getChildren().add(btn);
-                if (++added >= 2) {
-                    break;
-                }
-            }
         }
         setNodeVisible(menuContextBox, !menuContextBox.getChildren().isEmpty());
     }
@@ -631,12 +600,12 @@ public final class CompanionSurfaceContent extends VBox {
                 promptBtn.getStyleClass().add("companion-button-accent");
                 promptBtn.setMaxWidth(Double.MAX_VALUE);
                 promptBtn.setOnAction(event -> onPromptSubmitted.accept(trimmed));
-                var hint = new Label("No matching action or Routine — emits companion.prompt.");
+                var hint = new Label("No matching action or Operation. Send to your configured prompt functionality.");
                 hint.getStyleClass().add("companion-muted");
                 hint.setWrapText(true);
                 searchResultsBox.getChildren().addAll(promptBtn, hint);
             } else {
-                var empty = new Label("Type to search actions, triggers, or Routines.");
+                var empty = new Label("Type to search actions or Operations.");
                 empty.getStyleClass().add("companion-muted");
                 searchResultsBox.getChildren().add(empty);
             }
@@ -659,13 +628,14 @@ public final class CompanionSurfaceContent extends VBox {
     }
 
     private void submitSearchOrPrompt() {
-        if (!currentSearchResults.isEmpty()) {
-            onSearchEntryActivated.accept(currentSearchResults.getFirst());
+        String trimmed = getSearchQuery().strip();
+        if (trimmed.isEmpty()) {
             return;
         }
-        String trimmed = getSearchQuery().strip();
-        if (!trimmed.isEmpty()) {
+        if (currentSearchResults.isEmpty()) {
             onPromptSubmitted.accept(trimmed);
+        } else {
+            onSearchEntryActivated.accept(currentSearchResults.getFirst());
         }
     }
 
@@ -696,6 +666,10 @@ public final class CompanionSurfaceContent extends VBox {
         updatePresentEmptyState();
     }
 
+    public boolean hasRunResult() {
+        return resultCard.isVisible();
+    }
+
     public void clearRunResult() {
         setNodeVisible(resultCard, false);
         updatePresentEmptyState();
@@ -717,6 +691,7 @@ public final class CompanionSurfaceContent extends VBox {
             UUID id = notification.id();
             activeIds.add(id);
             if (noticeRows.containsKey(id)) {
+                noticeLabels.get(id).setText(notification.message());
                 continue;
             }
 
@@ -875,10 +850,6 @@ public final class CompanionSurfaceContent extends VBox {
 
     public void setOnRetract(Runnable callback) {
         this.onRetract = Objects.requireNonNull(callback, "callback");
-    }
-
-    public void setOnOpenSearch(Runnable callback) {
-        this.onOpenSearch = Objects.requireNonNull(callback, "callback");
     }
 
     public void setOnOpenMessages(Runnable callback) {

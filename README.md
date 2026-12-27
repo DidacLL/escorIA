@@ -36,7 +36,7 @@ The design selects Java 25 and JavaFX, with local TCP/JSON for live communicatio
 
 ### Windows upgrades
 
-Close Core and Dashboard before upgrading. The Windows build script produces
+Close Core, Dashboard and Companion before upgrading. The Windows build script produces
 MSI version `1.0.1` by default. It backs up owner files before removing a
 previous installation and restores them to the replacement. The recovery copy
 is kept under `%LOCALAPPDATA%` in an `escorIA-upgrade-*` folder.
@@ -88,11 +88,18 @@ that specific model is used. See
 [`OnnxQaExtract`](core/src/main/java/escoria/operations/extraction/OnnxQaExtract.java).
 New Operation instances read the settings when they open their resources.
 
-### Optional document inbox
+### Background document processing
 
-Set `document.inbox.directory` in `configuration/escoria.properties` to an
-existing folder. Relative paths resolve from the escorIA installation root.
-Start or restart the installed Core, then move completed PDF or DOCX files
-into the inbox from another folder on the same drive. Core runs the existing
-Document Text Extract Operation and records the results in Run history.
-Files already in the inbox are left alone.
+Core supports persisted directory Triggers and named-event Triggers, with an
+independent Operation or Routine binding and enabled state for each Trigger.
+
+In Dashboard Configuration, select Assistance / Triggers to create or edit an assignment. The declared events are available when the Companion has connected to Core.
+
+For example, configure a directory Trigger bound to Document Text Extract,
+with the desired directory and PDF/DOCX extensions. Leave its input unset so
+the arrival supplies the file path. Relative directories resolve from the
+installation root. Move a completed document into that directory. The resulting
+Run is visible in Dashboard Activity. Existing files are left alone.
+
+The former fixed `document.inbox.directory` setting was replaced by these
+configurable Triggers.

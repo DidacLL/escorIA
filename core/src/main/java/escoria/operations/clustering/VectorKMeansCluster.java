@@ -44,7 +44,7 @@ public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cl
         }
         ComputationalStateStore.Artifact<OnnxVectorPrepare.Vectors> artifact;
         try {
-            artifact = new ComputationalStateStore().read(
+            artifact = ComputationalStateStore.forApplicationRoot(core.getRoot()).read(
                     OnnxVectorPrepare.KIND, input.vectorCollectionName(), OnnxVectorPrepare.Vectors.class);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load vector collection " + input.vectorCollectionName(), failure);

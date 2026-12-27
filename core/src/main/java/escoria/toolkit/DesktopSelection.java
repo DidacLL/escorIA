@@ -82,9 +82,11 @@ public interface DesktopSelection {
     }
 
     /**
-     * Recovers active selected text for explicit assistance despite pointer movement and focus
-     * changes. Inspects the foreground window first when not excluded, then falls through to
-     * visible, non-minimized, responsive non-excluded windows in Z-order.
+     * Reads the current foreground application's selection. If the foreground process is explicitly
+     * excluded, attempts the topmost visible, non-minimized, non-excluded window instead. It does
+     * not search other windows for a substitute when the chosen window has no accessible selection.
+     * Capture an {@link Origin} before moving focus and use {@link #fromOrigin(Origin)} when the
+     * originating window is known.
      * The selection and system clipboard are left intact, and password fields are never read.
      *
      * @param excludedProcessIds process IDs to skip (for example, the caller's own UI process)

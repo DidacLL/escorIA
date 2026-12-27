@@ -8,6 +8,7 @@ import escoria.toolkit.ComputationalStateStore;
 import java.io.IOException;
 import java.io.Serializable;
 import java.io.UncheckedIOException;
+import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -45,6 +46,15 @@ public class RuleClassify extends Operation<RuleClassify.Input, RuleClassify.Res
 
     /** Persists a named ruleset for subsequent {@code RuleClassify} runs. */
     public static void saveRules(String rulesetName, List<Rule> rules) {
+        saveRules(new ComputationalStateStore(), rulesetName, rules);
+    }
+
+    /** Persists a ruleset under an explicit application root. */
+    public static void saveRules(Path root, String rulesetName, List<Rule> rules) {
+        saveRules(ComputationalStateStore.forApplicationRoot(root), rulesetName, rules);
+    }
+
+    private static void saveRules(ComputationalStateStore store, String rulesetName, List<Rule> rules) {
         if (rules == null) {
             throw new IllegalArgumentException("Rules are required.");
         }
@@ -58,7 +68,7 @@ public class RuleClassify extends Operation<RuleClassify.Input, RuleClassify.Res
             }
         }
         try {
-            new ComputationalStateStore().save(KIND, rulesetName, METADATA, new Ruleset(List.copyOf(rules)));
+            store.save(KIND, rulesetName, METADATA, new Ruleset(List.copyOf(rules)));
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot save classification rules " + rulesetName, failure);
         }
@@ -69,7 +79,7 @@ public class RuleClassify extends Operation<RuleClassify.Input, RuleClassify.Res
         Objects.requireNonNull(input, "input");
         Ruleset ruleset;
         try {
-            ruleset = new ComputationalStateStore().load(KIND, input.rulesetName(), METADATA, Ruleset.class);
+            ruleset = ComputationalStateStore.forApplicationRoot(core.getRoot()).load(KIND, input.rulesetName(), METADATA, Ruleset.class);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load classification rules " + input.rulesetName(), failure);
         }

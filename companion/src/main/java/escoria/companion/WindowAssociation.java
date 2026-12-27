@@ -24,7 +24,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 /**
  * Immutable snapshot of a desktop window currently associated with the Companion.
  *
- * <p>Bounds ({@code left}, {@code top}, {@code right}, {@code bottom}) and {@link #windowAtPoint}
+ * <p>Bounds ({@code left}, {@code top}, {@code right}, {@code bottom}) and {@link #windowAtCursor}
  * coordinates use Win32 screen coordinates. On non-Windows or headless environments, native
  * detection returns {@link Optional#empty()} without failing.
  */
@@ -80,24 +80,20 @@ public record WindowAssociation(
         return new double[] { cornerX, cornerY };
     }
 
+    /** Window under the cursor together with its position in the same native coordinate space. */
+    public record CursorTarget(WindowAssociation window, int x, int y) {}
+
     /**
-     * Detects the topmost visible, non-minimized, non-cloaked desktop window containing
-     * {@code (physicalOrScreenX, physicalOrScreenY)}, excluding any window owned by
-     * {@code excludedProcessId} (for example, the Companion process itself).
-     *
-     * <p>Uses Z-order {@code EnumWindows} rather than {@code WindowFromPoint} so transparent
-     * always-on-top overlays belonging to the excluded process do not hide windows beneath them.
+     * Detects the topmost visible, non-minimized, non-cloaked desktop window under the
+     * actual cursor, excluding any window owned by the supplied process. Native cursor and
+     * window coordinates are obtained together to avoid mixing JavaFX and Win32 screen origins.
      */
-    public static Optional<WindowAssociation> windowAtPoint(
-        int physicalOrScreenX,
-        int physicalOrScreenY,
-        long excludedProcessId
-    ) {
+    public static Optional<CursorTarget> windowAtCursor(long excludedProcessId) {
         if (!isWindows() || isHeadless()) {
             return Optional.empty();
         }
         try {
-            return Win32.findWindowAt(physicalOrScreenX, physicalOrScreenY, excludedProcessId);
+            return Win32.findWindowAtCursor(excludedProcessId);
         } catch (Throwable ignored) {
             return Optional.empty();
         }
@@ -164,6 +160,7 @@ public record WindowAssociation(
             bind("IsWindowVisible", JAVA_INT, ADDRESS);
         private static final MethodHandle IS_ICONIC =
             bind("IsIconic", JAVA_INT, ADDRESS);
+        private static final MethodHandle GET_CURSOR_POS = bind("GetCursorPos", JAVA_INT, ADDRESS);
         private static final MethodHandle GET_WINDOW_RECT =
             bind("GetWindowRect", JAVA_INT, ADDRESS, ADDRESS);
         private static final MethodHandle GET_WINDOW_THREAD_PROCESS_ID =
@@ -172,13 +169,15 @@ public record WindowAssociation(
             bind("GetWindowTextW", JAVA_INT, ADDRESS, ADDRESS, JAVA_INT);
         private static final MethodHandle DWM_GET_WINDOW_ATTRIBUTE = bindDwmAttribute();
 
-        static Optional<WindowAssociation> findWindowAt(
-            int screenX,
-            int screenY,
-            long excludedProcessId
-        ) throws Throwable {
-            var handles = new ArrayList<MemorySegment>();
+        static Optional<CursorTarget> findWindowAtCursor(long excludedProcessId) throws Throwable {
             try (var arena = Arena.ofConfined()) {
+                var point = arena.allocate(JAVA_INT, 2);
+                if ((int) GET_CURSOR_POS.invokeExact(point) == 0) {
+                    return Optional.empty();
+                }
+                int screenX = point.getAtIndex(JAVA_INT, 0);
+                int screenY = point.getAtIndex(JAVA_INT, 1);
+                var handles = new ArrayList<MemorySegment>();
                 var callback = LINKER.upcallStub(COLLECT.bindTo(handles), ENUM_CALLBACK, arena);
                 if ((int) ENUM_WINDOWS.invokeExact(callback, MemorySegment.NULL) == 0) {
                     return Optional.empty();
@@ -233,7 +232,7 @@ public record WindowAssociation(
                         continue;
                     }
 
-                    return Optional.of(new WindowAssociation(
+                    var window = new WindowAssociation(
                         handle.address(),
                         pid,
                         title,
@@ -242,7 +241,8 @@ public record WindowAssociation(
                         top,
                         right,
                         bottom
-                    ));
+                    );
+                    return Optional.of(new CursorTarget(window, screenX, screenY));
                 }
                 return Optional.empty();
             }

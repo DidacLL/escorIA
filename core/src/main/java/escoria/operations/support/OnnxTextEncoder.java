@@ -48,6 +48,15 @@ public final class OnnxTextEncoder implements AutoCloseable {
         }
     }
 
+    /** Indicates whether an explicit application root supplies both encoder files. */
+    public static boolean isConfigured(Path root) {
+        try {
+            return ModelConfig.loadFromRoot(root).hasFiles(SETTINGS + ".model", SETTINGS + ".tokenizer");
+        } catch (UncheckedIOException unreadable) {
+            return false;
+        }
+    }
+
     /**
      * Checks whether the configured encoder is a candidate for an adaptive choice.
      * The model file size is a coarse pressure check; actual runtime memory use depends on the

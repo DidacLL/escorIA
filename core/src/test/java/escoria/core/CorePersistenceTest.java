@@ -1,7 +1,6 @@
 package escoria.core;
 
 import escoria.operations.document.DocumentTextExtract;
-import escoria.protocol.ApplicationPaths;
 import escoria.protocol.RoutineSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -27,14 +26,11 @@ class CorePersistenceTest {
 
     @Test
     void restartResumesOnlyEligibleRunsAndRecordingFailureDoesNotFailComputation() throws Exception {
-        String previousRoot = System.getProperty("escoria.root");
-        if (previousRoot == null) System.setProperty("escoria.root", home.toString());
         String name = "escoria.custom.PersistenceTest_" + UUID.randomUUID().toString().replace("-", "");
         String fault = "test_reject_intermediate_" + UUID.randomUUID().toString().replace("-", "");
         var recoveredId = UUID.randomUUID();
         var withoutCheckpoint = UUID.randomUUID();
         var alreadyFinished = UUID.randomUUID();
-        UUID writerRunId = null;
         var ordinaryOperation = UUID.randomUUID();
         var messages = new ConcurrentLinkedQueue<LogRecord>();
         var recorder = Logger.getLogger(Database.class.getName());
@@ -47,7 +43,7 @@ class CorePersistenceTest {
             @Override public void close() {}
         };
         recorder.addHandler(handler);
-        Core core = new Core();
+        Core core = new Core(home, 0);
         try {
             core.start();
             var source = new RoutineSource(name, "Persistence test fixture", "", null,
@@ -72,7 +68,7 @@ class CorePersistenceTest {
             database.recordIntermediateOutput(recoveredId, 0, "before-interruption").join();
 
             core.stop();
-            core = new Core();
+            core = new Core(home, 0);
             core.start();
             var recovered = core.getRun(recoveredId);
             assertNotNull(recovered);
@@ -88,7 +84,6 @@ class CorePersistenceTest {
                 BEGIN SELECT RAISE(FAIL, 'test intermediate write failure'); END
                 """.formatted(fault));
             var running = core.getRunExecutor().runRaw(core.getOperations().get(name).type(), "ordinary", "test");
-            writerRunId = running.getId();
             assertEquals("ordinary-retained", running.<String>await());
             assertNull(running.getException());
             assertEquals(List.of("core-persistence-intermediate"), running.getIntermediateOutputs());
@@ -97,7 +92,7 @@ class CorePersistenceTest {
             core.stop();
             assertTrue(messages.stream().anyMatch(record -> "Database write failed".equals(record.getMessage())));
 
-            core = new Core();
+            core = new Core(home, 0);
             core.start();
             var recorded = core.getDatabase().getRun(running.getId());
             assertNotNull(recorded);
@@ -112,35 +107,11 @@ class CorePersistenceTest {
         } finally {
             core.stop();
             recorder.removeHandler(handler);
-            try {
-                sql("DROP TRIGGER IF EXISTS " + fault);
-                cleanFixture(name, recoveredId, withoutCheckpoint, alreadyFinished, ordinaryOperation, writerRunId);
-            } finally {
-                if (previousRoot == null) System.clearProperty("escoria.root");
-            }
+
         }
     }
 
-    private static void cleanFixture(String name, UUID... ids) throws Exception {
-        try (var connection = DriverManager.getConnection(dbUrl());
-             var intermediate = connection.prepareStatement("DELETE FROM intermediate_outputs WHERE run_id = ?");
-             var runs = connection.prepareStatement("DELETE FROM runs WHERE id = ?");
-             var routine = connection.prepareStatement("DELETE FROM routines WHERE class_name = ?")) {
-            for (UUID id : ids) {
-                if (id == null) continue;
-                intermediate.setString(1, id.toString());
-                intermediate.executeUpdate();
-                runs.setString(1, id.toString());
-                runs.executeUpdate();
-            }
-            routine.setString(1, name);
-            routine.executeUpdate();
-        }
-        java.nio.file.Files.deleteIfExists(ApplicationPaths.CLASSES.resolve(name.replace('.', '/') + ".class"));
-    }
-
-
-    private static void insert(UUID id, String type, Instant finish) throws Exception {
+    private void insert(UUID id, String type, Instant finish) throws Exception {
         try (var connection = DriverManager.getConnection(dbUrl());
              var statement = connection.prepareStatement("""
                  INSERT INTO runs(id, operation_class, input, started_at, finished_at)
@@ -155,14 +126,14 @@ class CorePersistenceTest {
         }
     }
 
-    private static void sql(String query) throws Exception {
+    private void sql(String query) throws Exception {
         try (var connection = DriverManager.getConnection(dbUrl());
              var statement = connection.createStatement()) {
             statement.executeUpdate(query);
         }
     }
 
-    private static String dbUrl() {
-        return "jdbc:sqlite:" + ApplicationPaths.ROOT.resolve("escoria.db");
+    private String dbUrl() {
+        return "jdbc:sqlite:" + home.resolve("escoria.db");
     }
 }

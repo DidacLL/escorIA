@@ -48,7 +48,7 @@ public class OnnxVectorPrepare extends Operation<OnnxVectorPrepare.Input, OnnxVe
         }
         List<String> items = List.copyOf(input.items());
         // Encode all items once under the requested role and persist vectors with modelId/dimensions metadata.
-        try (var encoder = new OnnxTextEncoder(ModelConfig.load())) {
+        try (var encoder = new OnnxTextEncoder(ModelConfig.loadFromRoot(core.getRoot()))) {
             float[][] vectors = new float[items.size()][];
             int dimensions = 0;
             for (int i = 0; i < items.size(); i++) {
@@ -59,7 +59,7 @@ public class OnnxVectorPrepare extends Operation<OnnxVectorPrepare.Input, OnnxVe
                 }
             }
             String modelId = encoder.modelId();
-            new ComputationalStateStore().save(KIND, input.collectionName(),
+            ComputationalStateStore.forApplicationRoot(core.getRoot()).save(KIND, input.collectionName(),
                     new ComputationalStateStore.Metadata(FORMAT, modelId, dimensions),
                     new Vectors(items, input.role(), vectors));
             return new PreparedState(input.collectionName(), items.size(), dimensions, modelId);

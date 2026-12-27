@@ -110,8 +110,8 @@ public record CompanionSettings(
         if (Files.isRegularFile(path)) {
             try (var reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
                 properties.load(reader);
-            } catch (IllegalArgumentException ignored) {
-                properties.clear();
+            } catch (IllegalArgumentException malformed) {
+                throw new IOException("Cannot preserve malformed Companion settings in " + path, malformed);
             }
         }
         settings.writeTo(properties);

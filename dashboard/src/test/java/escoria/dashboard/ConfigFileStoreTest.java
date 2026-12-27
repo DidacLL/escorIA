@@ -80,7 +80,20 @@ class ConfigFileStoreTest {
         assertEquals("Recommended models by VRAM", ConfigFileStore.readLeadingComments(props));
         assertTrue(ConfigFileStore.describe(tempDir.resolve("escoria.properties"), ConfigFileStore.Kind.PROPERTIES).contains("Core settings"));
         assertTrue(ConfigFileStore.describe(tempDir.resolve("dashboard.properties"), ConfigFileStore.Kind.PROPERTIES).contains("Dashboard settings"));
-        assertTrue(ConfigFileStore.describe(tempDir.resolve("companion.properties"), ConfigFileStore.Kind.PROPERTIES).contains("Companion settings"));
+        String companion = ConfigFileStore.describe(tempDir.resolve("companion.properties"), ConfigFileStore.Kind.PROPERTIES);
+        assertTrue(companion.contains("Companion settings"));
+        assertTrue(companion.contains("trigger bindings are configured through Core"));
         assertTrue(ConfigFileStore.describe(tempDir.resolve("settings.json"), ConfigFileStore.Kind.JSON).contains("JSON"));
+    }
+    @Test
+    void preservesOwnerCommentsAndUnchangedPropertyText() throws Exception {
+        Path file = tempDir.resolve("settings.properties");
+        Files.writeString(file, "# owner note\nother : unchanged\n# model configuration\nmodel = old\n");
+        var updated = new java.util.LinkedHashMap<>(ConfigFileStore.readProperties(file));
+        updated.put("model", "new");
+        ConfigFileStore.writeProperties(file, updated, "Dashboard");
+        String saved = Files.readString(file);
+        assertTrue(saved.contains("# owner note\nother : unchanged\n# model configuration\n"));
+        assertEquals("new", ConfigFileStore.readProperties(file).get("model"));
     }
 }

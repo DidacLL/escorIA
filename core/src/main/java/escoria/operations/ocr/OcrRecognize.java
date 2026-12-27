@@ -57,7 +57,7 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
         if (!Files.isRegularFile(file)) {
             throw new IllegalArgumentException("File not found: " + file);
         }
-        var config = ModelConfig.load();
+        var config = ModelConfig.loadFromRoot(core.getRoot());
         Path tessdata = config.requirePath("tesseract.tessdata");
         String language = (input.language() != null && !input.language().isBlank())
             ? input.language().strip()

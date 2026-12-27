@@ -16,15 +16,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import javafx.beans.value.ChangeListener;
-import javafx.event.EventHandler;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
@@ -36,8 +36,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
-import javafx.stage.Window;
-import javafx.stage.WindowEvent;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -82,13 +80,6 @@ public class OperationInput extends VBox {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    private final boolean root;
-    private final InputMediaSupport media;
-    private final EventHandler<WindowEvent> windowHiddenHandler = event -> disposeMedia();
-    private final ChangeListener<Window> sceneWindowListener = (obs, oldWin, newWin) -> attachWindowListener(newWin);
-    private Scene observedScene;
-    private Window observedWindow;
-
     private TypeDTO type;
     private boolean collectionElement;
 
@@ -106,70 +97,15 @@ public class OperationInput extends VBox {
     private final List<CollectionItem> collectionItems = new ArrayList<>();
 
     public OperationInput() {
-        this(true, new InputMediaSupport());
-        sceneProperty().addListener((obs, oldScene, newScene) -> attachSceneListener(newScene));
-    }
-
-    private OperationInput(boolean root, InputMediaSupport media) {
-        this.root = root;
-        this.media = media;
         setSpacing(6);
     }
 
-    private void attachSceneListener(Scene scene) {
-        if (observedScene != null) {
-            observedScene.windowProperty().removeListener(sceneWindowListener);
-            observedScene = null;
-        }
-        detachWindowListener();
-        if (scene == null) {
-            media.cancelRecording();
-            return;
-        }
-        observedScene = scene;
-        scene.windowProperty().addListener(sceneWindowListener);
-        attachWindowListener(scene.getWindow());
-    }
-
-    private void attachWindowListener(Window window) {
-        detachWindowListener();
-        observedWindow = window;
-        if (window != null) {
-            window.addEventHandler(WindowEvent.WINDOW_HIDDEN, windowHiddenHandler);
-        }
-    }
-
-    private void detachWindowListener() {
-        if (observedWindow != null) {
-            observedWindow.removeEventHandler(WindowEvent.WINDOW_HIDDEN, windowHiddenHandler);
-            observedWindow = null;
-        }
-    }
-
-    private void disposeMedia() {
-        media.dispose();
-    }
-
-    InputMediaSupport mediaSupport() {
-        return media;
-    }
-
     public void show(TypeDTO type) {
-        if (root) {
-            media.cancelRecording();
-            if (type == null) {
-                media.dispose();
-            }
-        }
         showInternal(type, false);
     }
 
-    /** Clears unsubmitted temporary media files and resets the current input form. */
+    /** Resets the current input form. */
     public void clear() {
-        if (root) {
-            media.cancelRecording();
-            media.clearUnsubmittedTempFiles();
-        }
         showInternal(type, collectionElement);
     }
 
@@ -208,7 +144,7 @@ public class OperationInput extends VBox {
 
     private void showRecord() {
         for (var componentField : type.fields()) {
-            var input = new OperationInput(false, media);
+            var input = new OperationInput();
             input.showInternal(componentField.type(), false);
 
             children.add(input);
@@ -471,7 +407,7 @@ public class OperationInput extends VBox {
     }
 
     private OperationInput addCollectionElementAt(int index) {
-        var input = new OperationInput(false, media);
+        var input = new OperationInput();
         input.showInternal(type.elementType(), true);
 
         var indexLabel = new Label();
@@ -633,7 +569,7 @@ public class OperationInput extends VBox {
     private void showSupportedTextScalar() {
         FieldAffordance affordance = classifyField(type, collectionElement);
         boolean preserveControlChars = "java.lang.String".equals(type.name());
-        Object fieldKey = new Object();
+
 
         if (affordance == FieldAffordance.LONG_TEXT || affordance == FieldAffordance.PLAIN_TEXT) {
             var area = new TextArea();
@@ -646,6 +582,7 @@ public class OperationInput extends VBox {
 
         if (preserveControlChars) {
             text.textProperty().addListener((o, previous, current) -> restoredText = null);
+            offerPathInsertion(text);
         }
 
         text.setPromptText(promptFor(type.name(), affordance));
@@ -708,15 +645,52 @@ public class OperationInput extends VBox {
                 HBox.setHgrow(text, Priority.ALWAYS);
                 var row = new HBox(6, text, choose, chooseFolder);
                 row.setAlignment(Pos.CENTER_LEFT);
-                media.attachDropTarget(row, fieldKey, false, false, path -> {
+                InputMediaSupport.attachDropTarget(row, path -> {
                     text.setText(path.toAbsolutePath().toString());
                     hideInlineMessage(statusLabel);
-                }, msg -> showInlineMessage(statusLabel, msg));
+                });
 
                 getChildren().addAll(row, statusLabel);
             }
             default -> getChildren().add(text);
         }
+    }
+
+    /** Optional insertion into any String editor, independent of the meaning of that String. */
+    private static void offerPathInsertion(TextInputControl editor) {
+        var undo = textAction("Undo", editor::undo);
+        undo.disableProperty().bind(editor.undoableProperty().not());
+        var redo = textAction("Redo", editor::redo);
+        redo.disableProperty().bind(editor.redoableProperty().not());
+        var cut = textAction("Cut", editor::cut);
+        var copy = textAction("Copy", editor::copy);
+        var paste = textAction("Paste", editor::paste);
+        var delete = textAction("Delete", () -> editor.deleteText(editor.getSelection()));
+        cut.disableProperty().bind(editor.editableProperty().not().or(editor.selectedTextProperty().isEmpty()));
+        copy.disableProperty().bind(editor.selectedTextProperty().isEmpty());
+        delete.disableProperty().bind(cut.disableProperty());
+        var selectAll = textAction("Select all", editor::selectAll);
+        selectAll.disableProperty().bind(editor.textProperty().isEmpty());
+        var file = textAction("Insert file path…", () -> {
+            Path chosen = InputMediaSupport.chooseOpenFile(editor, "Choose file");
+            if (chosen != null) editor.replaceSelection(chosen.toAbsolutePath().toString());
+        });
+        var folder = textAction("Insert folder path…", () -> {
+            Path chosen = InputMediaSupport.chooseDirectory(editor, "Choose folder");
+            if (chosen != null) editor.replaceSelection(chosen.toAbsolutePath().toString());
+        });
+        file.disableProperty().bind(editor.editableProperty().not());
+        folder.disableProperty().bind(editor.editableProperty().not());
+        var menu = new ContextMenu(undo, redo, new SeparatorMenuItem(), cut, copy, paste, delete, selectAll,
+            new SeparatorMenuItem(), file, folder);
+        menu.setOnShowing(event -> paste.setDisable(!editor.isEditable() || !Clipboard.getSystemClipboard().hasString()));
+        editor.setContextMenu(menu);
+    }
+
+    private static MenuItem textAction(String label, Runnable action) {
+        var item = new MenuItem(label);
+        item.setOnAction(event -> action.run());
+        return item;
     }
 
     private static Label createStatusLabel() {
@@ -1030,11 +1004,7 @@ public class OperationInput extends VBox {
     }
 
     public Object getValue() {
-        Object result = extractValue();
-        if (root) {
-            media.markSubmittedValues(result);
-        }
-        return result;
+        return extractValue();
     }
 
     private Object extractValue() {

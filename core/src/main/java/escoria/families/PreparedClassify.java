@@ -1,5 +1,6 @@
 package escoria.families;
 
+import escoria.core.Core;
 import escoria.core.Describe;
 import escoria.core.Family;
 import escoria.core.Operation;
@@ -57,8 +58,18 @@ public interface PreparedClassify extends Family<PreparedClassify.Input, Prepare
      * otherwise {@link FittedNaiveBayesClassify} when Naive Bayes statistics are prepared.
      */
     static Class<? extends Operation<Input, Result>> forModel(String modelName) {
-        var store = new ComputationalStateStore();
-        if (OnnxTextEncoder.isConfigured() && store.exists(VectorCentroidFit.KIND, modelName)) {
+        return forModel(new ComputationalStateStore(), OnnxTextEncoder.isConfigured(), modelName);
+    }
+
+    /** Selects a prepared classifier using the running Core's retained artifacts and settings. */
+    static Class<? extends Operation<Input, Result>> forModel(Core core, String modelName) {
+        var root = core.getRoot();
+        return forModel(ComputationalStateStore.forApplicationRoot(root), OnnxTextEncoder.isConfigured(root), modelName);
+    }
+
+    private static Class<? extends Operation<Input, Result>> forModel(
+            ComputationalStateStore store, boolean encoderConfigured, String modelName) {
+        if (encoderConfigured && store.exists(VectorCentroidFit.KIND, modelName)) {
             return CentroidClassifyRoutine.class;
         }
         if (store.exists(NaiveBayesFit.KIND, modelName)) {

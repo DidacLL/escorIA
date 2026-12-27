@@ -67,7 +67,7 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
         }
         Path modelDir = (input.modelPath() != null && !input.modelPath().isBlank())
             ? Path.of(input.modelPath())
-            : ModelConfig.load().requirePath("vosk.model");
+            : ModelConfig.loadFromRoot(core.getRoot()).requirePath("vosk.model");
 
         Model model = ensureModel(modelDir.toAbsolutePath().normalize());
         return transcribe(audioFile, model);

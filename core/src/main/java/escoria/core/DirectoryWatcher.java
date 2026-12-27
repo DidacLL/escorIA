@@ -20,9 +20,10 @@ import java.util.logging.Logger;
 /**
  * Shared per-{@link Core} filesystem watcher backing all enabled {@link DirectoryTrigger}s.
  *
- * <p>Lazily creates a {@link WatchService} and a single platform thread ({@code directory-trigger-watcher})
- * only while at least one {@link DirectoryTrigger} is registered, reference-counting {@link WatchKey}
- * registrations per normalized directory path.
+ * <p>Lazily creates a {@link WatchService} and one platform thread for the Core session.
+ * Disabling the last binding cancels its WatchKey. The thread waits without polling until another
+ * directory is registered or Core shuts down. Binding changes never join a thread that may be
+ * executing an Operation constructor.
  */
 final class DirectoryWatcher implements AutoCloseable {
 
@@ -49,91 +50,45 @@ final class DirectoryWatcher implements AutoCloseable {
 
     void register(Path directory, DirectoryTrigger trigger) throws IOException {
         Path normalized = directory.toAbsolutePath().normalize();
-        WatchService staleService = null;
-        Thread staleThread = null;
-        Throwable registerFailure = null;
-
         synchronized (lock) {
             if (closed) {
                 throw new IllegalStateException("DirectoryWatcher is closed");
             }
-
             if (watchService == null) {
                 WatchService created = normalized.getFileSystem().newWatchService();
-                WatchService current = created;
-                Thread thread = Thread.ofPlatform()
-                    .name("directory-trigger-watcher")
-                    .start(() -> watchLoop(current));
                 watchService = created;
-                watcherThread = thread;
+                watcherThread = Thread.ofPlatform()
+                    .name("directory-trigger-watcher")
+                    .start(() -> watchLoop(created));
             }
-
-            try {
-                WatchedDirectory entry = entriesByDir.get(normalized);
-                if (entry == null) {
-                    WatchKey key = normalized.register(watchService, StandardWatchEventKinds.ENTRY_CREATE);
-                    entry = new WatchedDirectory(normalized, key);
-                    entriesByDir.put(normalized, entry);
-                    entriesByKey.put(key, entry);
-                }
-                entry.triggers.add(trigger);
-            } catch (IOException | RuntimeException | Error failure) {
-                if (entriesByDir.isEmpty()) {
-                    staleService = watchService;
-                    staleThread = watcherThread;
-                    watchService = null;
-                    watcherThread = null;
-                }
-                registerFailure = failure;
+            WatchedDirectory entry = entriesByDir.get(normalized);
+            if (entry == null) {
+                WatchKey key = normalized.register(watchService, StandardWatchEventKinds.ENTRY_CREATE);
+                entry = new WatchedDirectory(normalized, key);
+                entriesByDir.put(normalized, entry);
+                entriesByKey.put(key, entry);
             }
-        }
-
-        if (staleService != null) {
-            stopResources(staleService, staleThread);
-        }
-        if (registerFailure != null) {
-            if (registerFailure instanceof IOException io) {
-                throw io;
-            }
-            if (registerFailure instanceof RuntimeException runtime) {
-                throw runtime;
-            }
-            throw (Error) registerFailure;
+            entry.triggers.add(trigger);
         }
     }
 
     void unregister(Path directory, DirectoryTrigger trigger) {
-        Path normalized = directory.toAbsolutePath().normalize();
-        WatchService serviceToStop = null;
-        Thread threadToStop = null;
-
         synchronized (lock) {
-            WatchedDirectory entry = entriesByDir.get(normalized);
-            if (entry == null) {
-                return;
+            WatchedDirectory entry = entriesByDir.get(directory.toAbsolutePath().normalize());
+            if (entry != null) {
+                entry.triggers.remove(trigger);
+                if (entry.triggers.isEmpty()) {
+                    entriesByDir.remove(entry.directory);
+                    entriesByKey.remove(entry.key);
+                    entry.key.cancel();
+                }
             }
-            entry.triggers.remove(trigger);
-            if (entry.triggers.isEmpty()) {
-                entriesByDir.remove(normalized);
-                entriesByKey.remove(entry.key);
-                entry.key.cancel();
-            }
-            if (entriesByDir.isEmpty() && watchService != null) {
-                serviceToStop = watchService;
-                threadToStop = watcherThread;
-                watchService = null;
-                watcherThread = null;
-            }
-        }
-
-        if (serviceToStop != null) {
-            stopResources(serviceToStop, threadToStop);
         }
     }
 
     boolean isWatching() {
         synchronized (lock) {
-            return watchService != null && watcherThread != null && watcherThread.isAlive();
+            return !entriesByDir.isEmpty() && watcherThread != null && watcherThread.isAlive();
         }
     }
 
@@ -206,27 +161,13 @@ final class DirectoryWatcher implements AutoCloseable {
                     }
                 }
 
-                boolean valid = key.reset();
-                if (!valid) {
-                    WatchService serviceToClose = null;
+                if (!key.reset()) {
                     synchronized (lock) {
                         WatchedDirectory removed = entriesByKey.remove(key);
                         if (removed != null) {
                             entriesByDir.remove(removed.directory);
+                            logger.warning("Directory is no longer watchable: " + removed.directory);
                         }
-                        if (watchService == service && entriesByDir.isEmpty()) {
-                            serviceToClose = watchService;
-                            watchService = null;
-                            watcherThread = null;
-                        }
-                    }
-                    if (serviceToClose != null) {
-                        try {
-                            serviceToClose.close();
-                        } catch (IOException ignored) {
-                            // Best-effort cleanup when last watched directory disappears.
-                        }
-                        break;
                     }
                 }
             }
