@@ -1,6 +1,7 @@
 package escoria.dashboard;
 
 import escoria.protocol.CoreClient;
+import escoria.protocol.LocalProtocol;
 
 import java.io.IOException;
 
@@ -17,8 +18,15 @@ public final class CoreRequest {
 
     private static final CoreClient client = new CoreClient();
     private static volatile boolean connected;
+    private static volatile int port = LocalProtocol.PORT;
 
     private CoreRequest() {}
+
+    /** Selects another loopback endpoint for subsequent connections. */
+    static void usePort(int endpointPort) {
+        close();
+        port = endpointPort;
+    }
 
     public static <T> Task<T> create(
         Request<T> request
@@ -28,7 +36,7 @@ public final class CoreRequest {
             protected T call() throws Exception {
                 synchronized (client) {
                     if (!connected) {
-                        client.connect();
+                        client.connect(port);
                         connected = true;
                     }
 

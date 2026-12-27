@@ -48,6 +48,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 
 import escoria.core.Core;
+import escoria.protocol.ApplicationPaths;
 import escoria.core.Operation;
 import escoria.core.RoutineCompiler;
 import escoria.core.Run;
@@ -755,7 +756,7 @@ class DesktopFormsTest {
     public static final class Probe {
         public static void main(String[] args) {
             int exitCode = 1;
-            Core core = new Core();
+            Core core = new Core(ApplicationPaths.ROOT, 0);
             try {
                 core.start();
 

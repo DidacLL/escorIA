@@ -616,7 +616,7 @@ class RetainedInformationTest {
             String compiledClassName = "escoria.custom.CompiledRetentionRoutine_"
                     + UUID.randomUUID().toString().replace("-", "");
 
-            Core core = new Core();
+            Core core = new Core(ApplicationPaths.ROOT, 0);
             try {
                 // Session 1: compile Routine using default RetainedInformation() and exercise ordinary Operation/Routine.
                 core.start();
@@ -657,7 +657,7 @@ class RetainedInformationTest {
 
                 // Restart 1: Core discovers compiled Routine from ApplicationPaths.CLASSES.
                 core.stop();
-                core = new Core();
+                core = new Core(ApplicationPaths.ROOT, 0);
                 core.start();
 
                 var operationInfo = core.getOperations().get(compiledClassName);
@@ -678,7 +678,7 @@ class RetainedInformationTest {
 
                 // Restart 2: verify compiled Routine and ordinary Routine retrieve & reuse state across restart.
                 core.stop();
-                core = new Core();
+                core = new Core(ApplicationPaths.ROOT, 0);
                 core.start();
 
                 @SuppressWarnings("unchecked")

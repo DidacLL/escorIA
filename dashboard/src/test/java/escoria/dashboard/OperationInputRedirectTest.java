@@ -290,7 +290,7 @@ class OperationInputRedirectTest {
         var prepRunId = UUID.randomUUID();
         var now = Instant.now();
 
-        try (var server = new ServerSocket(LocalProtocol.PORT, 0, InetAddress.getLoopbackAddress())) {
+        try (var server = new ServerSocket(0, 0, InetAddress.getLoopbackAddress())) {
             Thread worker = new Thread(() -> {
                 try (Socket clientSocket = server.accept()) {
                     var in = clientSocket.getInputStream();
@@ -335,7 +335,7 @@ class OperationInputRedirectTest {
             worker.start();
 
             var client = new CoreClient();
-            client.connect();
+            client.connect(server.getLocalPort());
             try {
                 List<OperationDTO> fetchedOps = client.getOperations();
                 assertEquals(ops.size(), fetchedOps.size());
