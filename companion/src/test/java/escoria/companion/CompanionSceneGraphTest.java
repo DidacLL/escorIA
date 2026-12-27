@@ -1,0 +1,272 @@
+package escoria.companion;
+
+import escoria.companion.CompanionSurfaceContent.Mode;
+import escoria.protocol.Notification;
+import escoria.protocol.OperationDTO;
+import java.awt.GraphicsEnvironment;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
+import javafx.application.Platform;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.Pane;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Polygon;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class CompanionSceneGraphTest {
+
+    @BeforeAll
+    static void initJavaFx() {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "JavaFX requires a display");
+        try {
+            Platform.startup(() -> {});
+        } catch (IllegalStateException alreadyStarted) {
+            // Toolkit already initialized in this JVM.
+        } catch (UnsupportedOperationException noDisplay) {
+            Assumptions.abort("JavaFX display unavailable: " + noDisplay.getMessage());
+        }
+        Platform.setImplicitExit(false);
+    }
+
+    private static <T> T onFxThread(Supplier<T> action) {
+        if (Platform.isFxApplicationThread()) {
+            return action.get();
+        }
+        var future = new CompletableFuture<T>();
+        Platform.runLater(() -> {
+            try {
+                future.complete(action.get());
+            } catch (Throwable t) {
+                future.completeExceptionally(t);
+            }
+        });
+        try {
+            return future.get(15, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException(e);
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw new RuntimeException(e.getCause());
+        } catch (java.util.concurrent.TimeoutException e) {
+            throw new RuntimeException("Timed out waiting for FX thread", e);
+        }
+    }
+
+    @Test
+    void creatureViewLayerOrderMouseTransparencyAndHitShapeSwitching() {
+        onFxThread(() -> {
+            var view = new CompanionCreatureView();
+            var content = new CompanionSurfaceContent();
+            view.setContentNode(content);
+
+            List<Node> children = view.getChildren();
+            int backIdx = children.indexOf(view.getBackCanvas());
+            int contentIdx = children.indexOf(content);
+            int circleIdx = children.indexOf(view.getCreatureHitCircle());
+            int squareIdx = children.indexOf(view.getCreatureHitSquare());
+            int polyIdx = children.indexOf(view.getCreatureHitPolygon());
+            int eyeIdx = children.indexOf(view.getEyeCanvas());
+
+            assertTrue(backIdx >= 0 && backIdx < contentIdx);
+            assertTrue(contentIdx < circleIdx);
+            assertTrue(circleIdx < eyeIdx && squareIdx < eyeIdx && polyIdx < eyeIdx);
+            assertTrue(view.getBackCanvas().isMouseTransparent());
+            assertTrue(view.getEyeCanvas().isMouseTransparent());
+
+            assertSame(view.getCreatureHitCircle(), view.getActiveCreatureHitNode());
+            assertTrue(view.getCreatureHitCircle().isVisible());
+
+            view.setMorphology(CompanionMorphology.DEFAULT.withBodyShape(CompanionShape.SQUARE));
+            assertSame(view.getCreatureHitSquare(), view.getActiveCreatureHitNode());
+            assertTrue(view.getCreatureHitSquare().isVisible());
+            assertFalse(view.getCreatureHitCircle().isVisible());
+
+            view.setMorphology(CompanionMorphology.DEFAULT.withBodyShape(CompanionShape.DIAMOND));
+            assertSame(view.getCreatureHitPolygon(), view.getActiveCreatureHitNode());
+            assertEquals(8, ((Polygon) view.getCreatureHitPolygon()).getPoints().size());
+
+            view.setMorphology(CompanionMorphology.DEFAULT.withBodyShape(CompanionShape.HEX));
+            assertSame(view.getCreatureHitPolygon(), view.getActiveCreatureHitNode());
+            assertEquals(12, ((Polygon) view.getCreatureHitPolygon()).getPoints().size());
+            return null;
+        });
+    }
+
+    @Test
+    void animatorDeterministicTransitionsForClickPressMenuAndCommunicate() {
+        onFxThread(() -> {
+            var view = new CompanionCreatureView();
+            var animator = new CompanionAnimator(view);
+
+            // CLICK one-shot returns to IDLE
+            var clickDone = new AtomicBoolean(false);
+            animator.playOnce(CompanionGesture.CLICK, 0.4, () -> clickDone.set(true));
+            animator.step(0.15);
+            assertEquals(CompanionGesture.CLICK, view.getGesture());
+            assertFalse(clickDone.get());
+            animator.step(0.30);
+            assertTrue(clickDone.get());
+            assertEquals(CompanionGesture.IDLE, view.getGesture());
+
+            // PRESS hold reaches peak and releases cleanly
+            animator.beginHold(CompanionGesture.PRESS);
+            for (int i = 0; i < 6; i++) {
+                animator.step(0.05);
+            }
+            assertEquals(CompanionGesture.PRESS, view.getGesture());
+            assertTrue(view.getPose().bodyX() > 1.0);
+            animator.endHold();
+            for (int i = 0; i < 8; i++) {
+                animator.step(0.05);
+            }
+            assertEquals(CompanionGesture.IDLE, view.getGesture());
+
+            // MENU unfolds smoothly to open
+            animator.openSurface(CompanionGesture.MENU);
+            double prev = 0.0;
+            for (int i = 0; i < 30; i++) {
+                animator.step(0.05);
+                assertTrue(animator.getSurfaceProgress() >= prev);
+                prev = animator.getSurfaceProgress();
+            }
+            assertTrue(animator.isSurfaceOpen());
+            animator.retractSurface();
+            for (int i = 0; i < 40; i++) {
+                animator.step(0.05);
+            }
+            assertTrue(animator.isSurfaceRetracted());
+
+            // COMMUNICATE unfolds and auto-retracts after delay
+            animator.openSurface(CompanionGesture.COMMUNICATE, 0.2);
+            for (int i = 0; i < 60; i++) {
+                animator.step(0.05);
+            }
+            assertTrue(animator.isSurfaceRetracted(), "COMMUNICATE should auto-retract after delay");
+            assertEquals(CompanionGesture.IDLE, view.getGesture());
+            return null;
+        });
+    }
+
+    @Test
+    void surfaceContentSwitchesModesPreservesDraftsAndUpdatesContrastInk() {
+        onFxThread(() -> {
+            var content = new CompanionSurfaceContent();
+            var view = new CompanionCreatureView();
+            view.setContentNode(content);
+            new Scene(new Pane(view), 480, 420, Color.TRANSPARENT);
+
+            for (Mode mode : Mode.values()) {
+                content.setMode(mode);
+                assertEquals(mode, content.getMode());
+            }
+            content.showOperationInputForm(
+                new OperationDTO("escoria.routines.Demo", "Demo", "", null, null, List.of()),
+                "Prompt",
+                "val"
+            );
+            assertEquals(Mode.FORM, content.getMode());
+
+            // Incremental UUID notification update preserves in-progress draft
+            content.setMode(Mode.PRESENT);
+            UUID noticeId = UUID.randomUUID();
+            UUID questionId = UUID.randomUUID();
+            var notice = new Notification(noticeId, UUID.randomUUID(), "Notice", false, Instant.now());
+            var question = new Notification(questionId, UUID.randomUUID(), "Question?", true, Instant.now());
+            var replies = new ArrayList<String>();
+
+            content.updateNotifications(List.of(notice, question), (n, r) -> replies.add(r));
+            assertEquals(2, content.messageCount());
+            TextField draftField = findAll(content.noticesBox(), TextField.class).getFirst();
+            draftField.setText("in-progress draft");
+
+            content.updateNotifications(List.of(notice, question), (n, r) -> replies.add(r));
+            assertEquals("in-progress draft", findAll(content.noticesBox(), TextField.class).getFirst().getText());
+
+            findAll(content.noticesBox(), Button.class).stream()
+                .filter(b -> "Send".equals(b.getText()))
+                .findFirst()
+                .orElseThrow()
+                .fire();
+            assertEquals(List.of("in-progress draft"), replies);
+
+            // WCAG contrast ink CSS tokens update from light to dark body colour
+            content.applyMorphologyTheme(CompanionMorphology.DEFAULT.withBodyColor("#DDD8C4"));
+            assertTrue(content.getStyle().contains("-companion-ink: #151918"));
+
+            content.applyMorphologyTheme(CompanionMorphology.DEFAULT.withBodyColor("#303736"));
+            assertTrue(content.getStyle().contains("-companion-ink: #FFFFFF"));
+            return null;
+        });
+    }
+
+    @Test
+    void tracksNearbyPointerAndShiftsAmbientGaze() {
+        onFxThread(() -> {
+            var view = new CompanionCreatureView(CompanionMorphology.DEFAULT, UnfoldQuadrant.UP_LEFT);
+            var animator = new CompanionAnimator(view);
+
+            // Pointer approaches to the lower-right of the creature: pupil steers right & down, eye widens slightly.
+            animator.updatePointer(600, 560, 500, 500, CompanionMorphology.BASE_RADIUS);
+            for (int i = 0; i < 30; i++) {
+                animator.step(0.03);
+            }
+            CompanionPose rightDown = view.getPose();
+            assertTrue(rightDown.px() > 0.15, "Expected pupil to look right toward pointer, got " + rightDown.px());
+            assertTrue(rightDown.py() > 0.08, "Expected pupil to look down toward pointer, got " + rightDown.py());
+            assertTrue(rightDown.esize() > 1.01, "Expected subtle eye widen when pointer is close");
+
+            // Pointer moves to upper-left: gaze follows smoothly to negative X/Y.
+            animator.updatePointer(410, 430, 500, 500, CompanionMorphology.BASE_RADIUS);
+            for (int i = 0; i < 30; i++) {
+                animator.step(0.03);
+            }
+            CompanionPose leftUp = view.getPose();
+            assertTrue(leftUp.px() < -0.15, "Expected pupil to follow left, got " + leftUp.px());
+            assertTrue(leftUp.py() < -0.08, "Expected pupil to follow up, got " + leftUp.py());
+
+            // Pointer leaves far away: creature shifts through varied ambient glances instead of freezing.
+            animator.updatePointer(1800, 100, 500, 500, CompanionMorphology.BASE_RADIUS);
+            for (int i = 0; i < 80; i++) {
+                animator.step(0.05);
+            }
+            CompanionPose firstAmbient = view.getPose();
+            for (int i = 0; i < 90; i++) {
+                animator.step(0.05);
+            }
+            CompanionPose laterAmbient = view.getPose();
+            double delta = Math.hypot(laterAmbient.px() - firstAmbient.px(), laterAmbient.py() - firstAmbient.py());
+            assertTrue(delta > 0.05, "Expected ambient gaze to shift naturally over time, delta=" + delta);
+            return null;
+        });
+    }
+
+    private static <T extends Node> List<T> findAll(Parent root, Class<T> type) {
+        var found = new ArrayList<T>();
+        for (Node child : root.getChildrenUnmodifiable()) {
+            if (type.isInstance(child)) {
+                found.add(type.cast(child));
+            }
+            if (child instanceof Parent nested) {
+                found.addAll(findAll(nested, type));
+            }
+        }
+        return found;
+    }
+}
