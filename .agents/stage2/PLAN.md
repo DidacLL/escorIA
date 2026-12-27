@@ -10,7 +10,7 @@
 - **One branch / one PR per domain area.** Work only inside your domain's owned paths. Never push directly to `stage2`.
 - **Autonomy:** Make ordinary Java engineering decisions directly. Escalate to the engineer only for changes to `Operation`/`Routine`/`Run`/`Family`/`Trigger` contracts, `NORTHSTAR`/`ARCHITECTURE`, CI, visual identity, or merging into `stage2`/`main`.
 - **Issues vs PRs:** Issues describe problems and outcomes only — do not put PR numbers inside issues. PRs reference issues (`Refs #...`). Open issues are not a mandatory release checklist.
-- **Verification before merge:** Green `windows-latest` CI (`java.yml`), concrete end-to-end tests (no mocked-out core paths, no regex/prose sniffers, no hardcoded mirrors), and a cold-start anti-drift audit on the diff before merging to `stage2`.
+- **Verification & CI discipline:** Distinguish **pipeline CI tests** (lean, fast contract and build-integrity checks) from **local capability tests** (model, PDF, GUI, or experiment probes run locally on demand — never bloat CI with them). Self-written passing tests only prove compilation, never good design; run a cold independent anti-drift and engineering-quality audit on every diff before asking for review or merge.
 - **Experiments lane (`stage2-experiments`, `stage2-mcp-experiments`):** Paired with the engineer and independent of other work. Do not block on it or touch it while runs are active.
 
 ## Domain areas
@@ -37,7 +37,7 @@ Read first: `Core.java`, `Run.java`, `RunExecutor.java`, `OwnerNotifications.jav
    - Subclasses: `EventTrigger` (matches named events pushed via `core.emit(eventName, payload)` / `CoreClient.emit(...)`), `DirectoryTrigger` (shared `WatchService`, replaces hardcoded `DocumentInbox`), `HotkeyTrigger` (shared Win32 hotkey loop), `ScheduleTrigger` (shared `ScheduledExecutorService`). Shared OS listeners run only while enabled triggers of that kind exist.
    - `CoreEndpoints` / `CoreClient`: `getTriggers`, `saveTrigger`, `setTriggerEnabled`, `deleteTrigger`, `declareEvent`, `getEvents`, `emit`.
 2. **Ongoing-Run termination (`#175`):**
-   - `Run.stop()` interrupts the Run thread; `Core.stop()` closes triggers, closes `OwnerNotifications`, stops `CoreServer`, interrupts unfinished Runs, and waits with a bounded grace period. Expose `stopRun(UUID)`.
+   - `Run.stop()` interrupts the Run thread; `Core.stop()` stops `CoreServer`, closes `OwnerNotifications`, interrupts non-checkpointed active Runs, emits `core.shutdown`, closes triggers, and awaits completion with a bounded grace period (preserving checkpointed `ResumableRoutine`s). Expose `stopRun(UUID)`.
 3. **Notification control (`#176`):**
    - `Core.notifyOwner(String)` returns the `UUID` already generated in `OwnerNotifications.register(...)`. Add `updateNotification(UUID, String)` and `withdrawNotification(UUID)`.
 4. **RoutineSource compound inputs (`#159`):**
@@ -45,7 +45,7 @@ Read first: `Core.java`, `Run.java`, `RunExecutor.java`, `OwnerNotifications.jav
 5. **Toolkit OS helpers (`escoria.toolkit`, plain Java helpers — not Operations):**
    - `WindowsAppWindows`: add `GetWindowRect` and `WindowFromPoint` (FFM on existing `user32.dll` lookup).
    - `DesktopAccess.captureWindow(handle)` + `DesktopInput` (thin `java.awt.Robot` mouse/keyboard helper).
-   - **Local `llama.cpp` execution (`stage2-functionality`):** direct `ProcessBuilder` invoking owner-configured `llama-completion` / `llama-cli` (`llama.bin`, `llama.model`, `-ngl`, `-c`, `-t`, `--grammar-file`). **Forbidden:** never wrap `llama.cpp` behind an HTTP server or JSON transport.
+   - **Local `llama.cpp` execution (`stage2-functionality`):** direct `ProcessBuilder` invoking owner-configured `llama-completion` / `llama-cli` (`llama.bin`, `llama.model`, `-ngl`, `-c`, `-t`, `--grammar-file`). **Forbidden:** never wrap `llama.cpp` behind an HTTP server/JSON transport, and do not overengineer custom native `llama.dll` bindings.
 
 ## Domain briefs
 
