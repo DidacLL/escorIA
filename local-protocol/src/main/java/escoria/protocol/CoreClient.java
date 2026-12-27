@@ -131,6 +131,16 @@ public class CoreClient {
         return mapper.treeToValue(response.result(), RunDTO.class);
     }
 
+    /**
+     * Requests interruption of a single active Run without affecting unrelated Runs.
+     *
+     * @return {@code true} if the Run was active and interruption was signaled, {@code false} otherwise
+     */
+    public boolean stopRun(UUID id) throws IOException {
+        var response = request(new Request("stopRun", mapper.valueToTree(id)));
+        return response.result().asBoolean();
+    }
+
     /** Returns all saved editable Routine sources stored in SQLite. */
     public List<RoutineSource> getRoutines() throws IOException {
         var response = request(new Request("getRoutines", null));

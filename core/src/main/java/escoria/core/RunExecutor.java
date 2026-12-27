@@ -1,9 +1,12 @@
 package escoria.core;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import escoria.protocol.RunDTO;
 
@@ -19,6 +22,9 @@ import escoria.protocol.RunDTO;
  * queries read directly from memory without hitting SQLite or deserializing JSON.
  */
 class RunExecutor {
+
+    private static final Logger logger = Logger.getLogger(RunExecutor.class.getName());
+    static final Duration DEFAULT_SHUTDOWN_TIMEOUT = Duration.ofSeconds(10);
 
     // Immutable, auto-scoped binding of the Run currently executing on a Run thread.
     private static final ScopedValue<UUID> CURRENT_RUN = ScopedValue.newInstance();
@@ -59,11 +65,31 @@ class RunExecutor {
     }
 
     /**
-     * Waits for all active Runs (including child Runs started while waiting) until their threads
-     * exit, ensuring every finishing Run has submitted {@code finishRun} before persistence closes.
+     * Requests interruption of a single active Run without affecting unrelated Runs.
+     *
+     * @return {@code true} if the Run was active and interruption was signaled
+     */
+    boolean stop(UUID id) {
+        Run run = runs.get(id);
+        return run != null && run.stop();
+    }
+
+    /**
+     * Interrupts all active Runs and waits up to {@link #DEFAULT_SHUTDOWN_TIMEOUT} for their
+     * threads to exit so cooperative looping Routines shut down cleanly without hanging Core.
      */
     void awaitCompletion() {
+        stopAll(DEFAULT_SHUTDOWN_TIMEOUT);
+    }
+
+    /**
+     * Interrupts all active Runs (including any started just before shutdown) and waits up to
+     * {@code timeout} for their threads to exit. Logs a warning and returns if any non-cooperative
+     * Run thread remains alive past the deadline.
+     */
+    void stopAll(Duration timeout) {
         boolean interrupted = false;
+        long deadlineNanos = System.nanoTime() + Math.max(0L, timeout.toNanos());
 
         while (true) {
             var running = runs.values().stream()
@@ -75,13 +101,29 @@ class RunExecutor {
             }
 
             for (Run run : running) {
-                while (true) {
-                    try {
-                        run.getThread().join();
-                        break;
-                    } catch (InterruptedException exception) {
-                        interrupted = true;
-                    }
+                run.stop();
+            }
+
+            long remainingNanos = deadlineNanos - System.nanoTime();
+            if (remainingNanos <= 0L) {
+                var remainingIds = running.stream().map(Run::getId).toList();
+                logger.log(
+                    Level.WARNING,
+                    "Core shutdown timed out with active Runs still alive: " + remainingIds
+                );
+                break;
+            }
+
+            for (Run run : running) {
+                remainingNanos = deadlineNanos - System.nanoTime();
+                if (remainingNanos <= 0L) {
+                    break;
+                }
+                long waitMillis = Math.max(1L, Math.min(remainingNanos / 1_000_000L, 100L));
+                try {
+                    run.getThread().join(waitMillis);
+                } catch (InterruptedException exception) {
+                    interrupted = true;
                 }
             }
         }
