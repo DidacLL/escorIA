@@ -6,17 +6,22 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
+import escoria.families.OptionResolve;
 import escoria.operations.comparison.LineDiff;
+import escoria.operations.document.DocumentTextExtract;
+import escoria.operations.extraction.PatternExtract;
 import escoria.protocol.CoreClient;
 import escoria.protocol.DeclaredEvent;
 import escoria.protocol.Notification;
 import escoria.protocol.RunSummary;
 import escoria.protocol.TriggerDTO;
+import escoria.protocol.TriggerTypeDTO;
+import escoria.routines.reference.CascadeOptionResolveRoutine;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -27,6 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,207 +44,350 @@ class CoreTriggersAndLifecycleTest {
     Path tempDir;
 
     @Test
-    void eventDirectoryScheduleTriggersPersistenceAndLifecycleWorkEndToEnd() throws Exception {
-        String previousRoot = System.getProperty("escoria.root");
-        if (previousRoot == null) {
-            System.setProperty("escoria.root", tempDir.resolve("root").toString());
-        }
-
-        var createdTriggerIds = new ArrayList<UUID>();
-        Core core = new Core();
+    void triggerTypesEventsTypedPayloadsAndRestartPersistenceWork() throws Exception {
+        var createdIds = new ArrayList<UUID>();
+        Core core = startCore();
         CoreClient client = new CoreClient();
         try {
-            core.start();
             client.connect();
 
-            // 1. Built-in lifecycle events are declared at startup.
-            List<DeclaredEvent> initialEvents = client.getEvents();
-            assertTrue(initialEvents.stream().anyMatch(e -> TriggerRegistry.EVENT_CORE_STARTUP.equals(e.name())));
-            assertTrue(initialEvents.stream().anyMatch(e -> TriggerRegistry.EVENT_RUN_FINISHED.equals(e.name())));
+            // 1. Concrete Trigger<C> subclasses are discovered with their Config schemas.
+            List<TriggerTypeDTO> types = client.getTriggerTypes();
+            assertTrue(types.stream().anyMatch(t -> EventTrigger.class.getName().equals(t.className())
+                && t.configType() != null && t.configType().fields() != null));
+            assertTrue(types.stream().anyMatch(t -> DirectoryTrigger.class.getName().equals(t.className())));
+            assertTrue(types.stream().anyMatch(t -> ScheduleTrigger.class.getName().equals(t.className())));
+            assertTrue(types.stream().anyMatch(t -> HotkeyTrigger.class.getName().equals(t.className())));
 
-            // 2. EventTrigger with no static input binds emitted payload directly to a record input.
-            String payloadEvent = "test.companion.diff." + UUID.randomUUID();
-            client.declareEvent(payloadEvent, "Test event with structured payload");
-            assertTrue(client.getEvents().stream().anyMatch(e -> payloadEvent.equals(e.name())));
+            // 2. Built-in lifecycle events are declared in one startup transaction.
+            List<DeclaredEvent> events = client.getEvents();
+            assertTrue(events.stream().anyMatch(e -> TriggerRegistry.EVENT_CORE_STARTUP.equals(e.name())));
+            assertTrue(events.stream().anyMatch(e -> TriggerRegistry.EVENT_CORE_SHUTDOWN.equals(e.name())));
+            assertTrue(events.stream().anyMatch(e -> TriggerRegistry.EVENT_RUN_FINISHED.equals(e.name())));
 
-            TriggerDTO savedEventTrigger = client.saveTrigger(new TriggerDTO(
+            // 3. Nested typed record JSON payload decodes cleanly at CoreEndpoints boundary.
+            String eventName = "test.typed." + UUID.randomUUID();
+            client.declareEvent(eventName, "Nested typed event");
+            TriggerDTO trigger = client.saveTrigger(new TriggerDTO(
                 null,
-                "Test Event Diff",
+                "Nested Extract Trigger",
                 EventTrigger.class.getName(),
-                MAPPER.valueToTree(new EventTrigger.Config(payloadEvent)),
-                LineDiff.class.getName(),
+                MAPPER.valueToTree(new EventTrigger.Config(eventName)),
+                PatternExtract.class.getName(),
                 null,
                 true
             ));
-            createdTriggerIds.add(savedEventTrigger.id());
-            assertNotNull(savedEventTrigger.id());
-            assertTrue(client.getTriggers().stream().anyMatch(t -> savedEventTrigger.id().equals(t.id())));
+            createdIds.add(trigger.id());
+            String caller = "trigger:" + trigger.id();
 
-            String expectedCaller = "trigger:" + savedEventTrigger.id();
-            client.emit(payloadEvent, Map.of("original", "alpha\nbeta", "revised", "alpha\ngamma"));
-            List<RunSummary> afterFirstEmit = waitForRuns(client, expectedCaller, 1);
-            assertEquals(1, afterFirstEmit.size());
-            assertFalse(afterFirstEmit.getFirst().failed());
-            var diffRun = client.getRun(afterFirstEmit.getFirst().id());
-            assertEquals(1, diffRun.output().get("unchanged").asInt());
-            assertEquals(1, diffRun.output().get("inserted").asInt());
-            assertEquals(1, diffRun.output().get("deleted").asInt());
+            client.emit(eventName, Map.of(
+                "sourceText", "Total: 42 EUR",
+                "target", Map.of("fieldName", "Total", "description", "", "patternHint", "")
+            ));
+            var runs = waitForRuns(client, caller, 1);
+            assertEquals(1, runs.size());
+            assertFalse(runs.getFirst().failed());
+            var detail = client.getRun(runs.getFirst().id());
+            assertTrue(detail.output().get("found").asBoolean());
+            assertEquals("42 EUR", detail.output().get("value").asString());
 
-            // Disable live -> emit does NOT fire
-            client.setTriggerEnabled(savedEventTrigger.id(), false);
-            client.emit(payloadEvent, Map.of("original", "a", "revised", "b"));
+            // 4. Incompatible payload is rejected cleanly without running the Operation with null.
+            client.emit(eventName, "not-a-valid-extract-input");
             Thread.sleep(150);
-            assertEquals(1, countRuns(client, expectedCaller));
+            assertEquals(1, countRuns(client, caller));
 
-            // Re-enable live -> emit fires again without restart
-            client.setTriggerEnabled(savedEventTrigger.id(), true);
-            client.emit(payloadEvent, Map.of("original", "a", "revised", "b"));
-            assertEquals(2, waitForRuns(client, expectedCaller, 2).size());
+            // 5. Disable live -> restart keeps it disabled -> re-enable live fires again.
+            client.setTriggerEnabled(trigger.id(), false);
+            client.disconnect();
+            core.stop();
 
-            // 3. core.run.finished trigger observes another trigger's Run without self-retriggering infinitely.
-            var diffInput = new LineDiff.Input("one", "two");
-            TriggerDTO onFinishTrigger = client.saveTrigger(new TriggerDTO(
+            core = startCore();
+            client.connect();
+            TriggerDTO restored = client.getTriggers().stream()
+                .filter(t -> trigger.id().equals(t.id())).findFirst().orElseThrow();
+            assertFalse(restored.enabled());
+
+            client.emit(eventName, Map.of(
+                "sourceText", "Total: 99 EUR",
+                "target", Map.of("fieldName", "Total", "description", "", "patternHint", "")
+            ));
+            Thread.sleep(150);
+            assertEquals(0, countRuns(client, caller));
+
+            client.setTriggerEnabled(trigger.id(), true);
+            client.emit(eventName, Map.of(
+                "sourceText", "Total: 99 EUR",
+                "target", Map.of("fieldName", "Total", "description", "", "patternHint", "")
+            ));
+            assertEquals(1, waitForRuns(client, caller, 1).size());
+        } finally {
+            cleanup(core, client, createdIds);
+        }
+    }
+
+    @Test
+    void runFinishedTriggerNeverForkBombsWithRoutinesOrMultipleObservers() throws Exception {
+        var createdIds = new ArrayList<UUID>();
+        Core core = startCore();
+        CoreClient client = new CoreClient();
+        try {
+            client.connect();
+
+            // Register TWO separate core.run.finished triggers (including a Routine that invokes child Operations).
+            var diffInput = new LineDiff.Input("a", "b");
+            TriggerDTO obsA = client.saveTrigger(new TriggerDTO(
                 null,
-                "Follow-up on finish",
+                "Observer A",
                 EventTrigger.class.getName(),
                 MAPPER.valueToTree(new EventTrigger.Config(TriggerRegistry.EVENT_RUN_FINISHED)),
                 LineDiff.class.getName(),
                 MAPPER.valueToTree(diffInput),
                 true
             ));
-            createdTriggerIds.add(onFinishTrigger.id());
-            String finishCaller = "trigger:" + onFinishTrigger.id();
+            createdIds.add(obsA.id());
 
-            client.emit(payloadEvent, Map.of("original", "x", "revised", "y"));
-            assertEquals(1, waitForRuns(client, finishCaller, 1).size());
-            Thread.sleep(150);
-            // Must NOT self-retrigger from its own finished Run.
-            assertEquals(1, countRuns(client, finishCaller));
-            client.deleteTrigger(onFinishTrigger.id());
-            createdTriggerIds.remove(onFinishTrigger.id());
-
-            // 4. DirectoryTrigger fires when a matching file arrives in a watched directory.
-            Path watchDir = tempDir.resolve("inbox");
-            Files.createDirectories(watchDir);
-            TriggerDTO savedDirTrigger = client.saveTrigger(new TriggerDTO(
+            // Observer B is a Routine (CascadeOptionResolveRoutine) that spawns child Operations via core.run(...).
+            var resolveInput = new OptionResolve.Input(
+                "alpha",
+                List.of(new OptionResolve.Option("a", "alpha", List.of()), new OptionResolve.Option("b", "beta", List.of()))
+            );
+            TriggerDTO obsB = client.saveTrigger(new TriggerDTO(
                 null,
-                "Test Directory Watch",
+                "Observer B Routine",
+                EventTrigger.class.getName(),
+                MAPPER.valueToTree(new EventTrigger.Config(TriggerRegistry.EVENT_RUN_FINISHED)),
+                CascadeOptionResolveRoutine.class.getName(),
+                MAPPER.valueToTree(resolveInput),
+                true
+            ));
+            createdIds.add(obsB.id());
+
+            // Fire one normal Run; both observers must run exactly once and NEVER ping-pong or fork-bomb.
+            UUID normalRun = client.run(LineDiff.class.getName(), diffInput, "test");
+            waitForRunFinish(client, normalRun);
+
+            String callerA = "trigger:" + obsA.id();
+            String callerB = "trigger:" + obsB.id();
+            assertEquals(1, waitForRuns(client, callerA, 1).size());
+            assertEquals(1, waitForRuns(client, callerB, 1).size());
+            Thread.sleep(250);
+            assertEquals(1, countRuns(client, callerA));
+            assertEquals(1, countRuns(client, callerB));
+        } finally {
+            cleanup(core, client, createdIds);
+        }
+    }
+
+    @Test
+    void directoryTriggerDynamicPathBindingScheduleRollbackAndThreadCleanupWork() throws Exception {
+        var createdIds = new ArrayList<UUID>();
+        Core core = startCore();
+        CoreClient client = new CoreClient();
+        try {
+            client.connect();
+
+            // 1. DirectoryTrigger with input = null binds file path directly to single-String record DocumentTextExtract.Input.
+            Path watchDir = tempDir.resolve("dynamic-inbox");
+            Files.createDirectories(watchDir);
+            TriggerDTO dirTrigger = client.saveTrigger(new TriggerDTO(
+                null,
+                "Dynamic File Trigger",
                 DirectoryTrigger.class.getName(),
                 MAPPER.valueToTree(new DirectoryTrigger.Config(watchDir.toString(), List.of(".txt"))),
-                LineDiff.class.getName(),
-                MAPPER.valueToTree(diffInput),
-                true
-            ));
-            createdTriggerIds.add(savedDirTrigger.id());
-
-            Files.writeString(watchDir.resolve("ignored.log"), "skip");
-            Files.writeString(watchDir.resolve("note.txt"), "hello");
-            String dirCaller = "trigger:" + savedDirTrigger.id();
-            assertEquals(1, waitForRuns(client, dirCaller, 1).size());
-
-            // 5. ScheduleTrigger fires immediately when runImmediately = true and stops on delete.
-            TriggerDTO savedSched = client.saveTrigger(new TriggerDTO(
+                DocumentTextExtract.class.getName(),
                 null,
-                "Test Schedule",
-                ScheduleTrigger.class.getName(),
-                MAPPER.valueToTree(new ScheduleTrigger.Config(30, true)),
-                LineDiff.class.getName(),
-                MAPPER.valueToTree(diffInput),
                 true
             ));
-            createdTriggerIds.add(savedSched.id());
-            String schedCaller = "trigger:" + savedSched.id();
-            assertEquals(1, waitForRuns(client, schedCaller, 1).size());
-            client.deleteTrigger(savedSched.id());
-            createdTriggerIds.remove(savedSched.id());
+            createdIds.add(dirTrigger.id());
 
-            // 6. Restart restores persisted triggers from SQLite and reactivates them live.
+            Files.writeString(watchDir.resolve("skip.log"), "ignored");
+            Path createdFile = watchDir.resolve("sample.txt");
+            Files.writeString(createdFile, "hello");
+            String dirCaller = "trigger:" + dirTrigger.id();
+            var dirRuns = waitForRuns(client, dirCaller, 1);
+            assertEquals(1, dirRuns.size());
+            var dirRun = client.getRun(dirRuns.getFirst().id());
+            assertEquals(createdFile.toString(), dirRun.input().get("filePath").asString());
+
+            // 2. ScheduleTrigger fires and stops cleanly on delete.
+            TriggerDTO sched = client.saveTrigger(new TriggerDTO(
+                null,
+                "Periodic Diff",
+                ScheduleTrigger.class.getName(),
+                MAPPER.valueToTree(new ScheduleTrigger.Config(60, true)),
+                LineDiff.class.getName(),
+                MAPPER.valueToTree(new LineDiff.Input("x", "y")),
+                true
+            ));
+            createdIds.add(sched.id());
+            assertEquals(1, waitForRuns(client, "trigger:" + sched.id(), 1).size());
+            client.deleteTrigger(sched.id());
+            createdIds.remove(sched.id());
+
+            // 3. Activation failure rolls back cleanly: neither SQLite nor memory gets a desynced trigger.
+            Path blockingFile = tempDir.resolve("not-a-directory");
+            Files.writeString(blockingFile, "file blocks createDirectories");
+            int beforeCount = client.getTriggers().size();
+            assertThrows(IllegalStateException.class, () -> client.saveTrigger(new TriggerDTO(
+                null,
+                "Broken Dir Trigger",
+                DirectoryTrigger.class.getName(),
+                MAPPER.valueToTree(new DirectoryTrigger.Config(blockingFile.toString(), List.of())),
+                LineDiff.class.getName(),
+                MAPPER.valueToTree(new LineDiff.Input("a", "b")),
+                true
+            )));
+            assertEquals(beforeCount, client.getTriggers().size());
+
+            // 4. Windows real hotkey registration + clean unregistration + thread teardown.
+            if (WindowsHotkeys.isSupported()) {
+                TriggerDTO hotkey = client.saveTrigger(new TriggerDTO(
+                    null,
+                    "Test Hotkey",
+                    HotkeyTrigger.class.getName(),
+                    MAPPER.valueToTree(new HotkeyTrigger.Config("Ctrl+Alt+Shift+F12")),
+                    LineDiff.class.getName(),
+                    MAPPER.valueToTree(new LineDiff.Input("a", "b")),
+                    true
+                ));
+                createdIds.add(hotkey.id());
+                client.deleteTrigger(hotkey.id());
+                createdIds.remove(hotkey.id());
+            }
+
+            for (UUID id : new ArrayList<>(createdIds)) {
+                client.deleteTrigger(id);
+            }
+            createdIds.clear();
             client.disconnect();
             core.stop();
-            core = new Core();
-            core.start();
-            client.connect();
-            assertTrue(client.getTriggers().stream().anyMatch(t -> savedEventTrigger.id().equals(t.id())));
-            client.emit(payloadEvent, Map.of("original", "restarted", "revised", "ok"));
-            assertEquals(1, waitForRuns(client, expectedCaller, 1).size());
 
-            // 7. #176 Notification publisher control: post -> update -> withdraw.
+            // Verify zero leaked trigger threads remain alive after Core.stop().
+            Thread.sleep(150);
+            for (Thread t : Thread.getAllStackTraces().keySet()) {
+                String name = t.getName();
+                assertFalse(
+                    name.equals("trigger-directory-watch")
+                        || name.equals("trigger-scheduler")
+                        || name.equals("trigger-hotkey-loop"),
+                    "Leaked trigger thread after Core.stop(): " + name
+                );
+            }
+        } finally {
+            cleanup(core, client, createdIds);
+        }
+    }
+
+    @Test
+    void notificationsUpdateWithdrawCancelAskAndStopRunWork() throws Exception {
+        Core core = startCore();
+        CoreClient client = new CoreClient();
+        try {
+            client.connect();
+
+            // 1. Notification post -> update -> withdraw.
             UUID noticeId = core.notifyOwner("Step 1 of 2");
             assertNotNull(noticeId);
-            List<Notification> notices = client.getNotifications();
-            assertTrue(notices.stream().anyMatch(n -> noticeId.equals(n.id()) && "Step 1 of 2".equals(n.message())));
-
             assertTrue(core.updateNotification(noticeId, "Step 2 of 2"));
-            notices = client.getNotifications();
-            assertTrue(notices.stream().anyMatch(n -> noticeId.equals(n.id()) && "Step 2 of 2".equals(n.message())));
-
+            assertTrue(client.getNotifications().stream()
+                .anyMatch(n -> noticeId.equals(n.id()) && "Step 2 of 2".equals(n.message())));
             assertTrue(core.withdrawNotification(noticeId));
             assertFalse(core.withdrawNotification(noticeId));
-            assertTrue(client.getNotifications().stream().noneMatch(n -> noticeId.equals(n.id())));
 
-            // 8. #175 Ongoing-Run termination via stopRun(UUID) and during Core.stop().
+            // 2. Withdrawing a pending askOwner cancels the blocked waiter cleanly.
+            var askFuture = CompletableFuture.supplyAsync(() -> core.askOwner("Need answer"));
+            UUID questionId = waitForNotificationId(client, "Need answer");
+            assertTrue(core.withdrawNotification(questionId));
+            assertThrows(Exception.class, () -> askFuture.get(3, TimeUnit.SECONDS));
+
+            // 3. stopRun(UUID) stops an active looping Run, and Core.stop() interrupts another promptly.
             var started1 = new CountDownLatch(1);
-            var ticks1 = new AtomicInteger();
-            Run loop1 = core.run(new LoopingOperation(core, started1, ticks1), null);
+            Run loop1 = core.run(new LoopingOperation(core, started1), null);
             assertTrue(started1.await(5, TimeUnit.SECONDS));
             assertTrue(client.stopRun(loop1.getId()));
             assertEquals("stopped", loop1.<String>await());
-            assertTrue(loop1.isStopRequested());
             assertFalse(client.stopRun(loop1.getId()));
 
             var started2 = new CountDownLatch(1);
-            var ticks2 = new AtomicInteger();
-            Run loop2 = core.run(new LoopingOperation(core, started2, ticks2), null);
+            Run loop2 = core.run(new LoopingOperation(core, started2), null);
             assertTrue(started2.await(5, TimeUnit.SECONDS));
 
-            for (UUID id : createdTriggerIds) {
-                client.deleteTrigger(id);
-            }
-            createdTriggerIds.clear();
             client.disconnect();
-
             long beforeStop = System.currentTimeMillis();
             core.stop();
             long elapsed = System.currentTimeMillis() - beforeStop;
             assertTrue(elapsed < 5000, "Core.stop() should interrupt ongoing Runs promptly, took " + elapsed + " ms");
             assertNotNull(loop2.getFinishedAt());
-            assertTrue(loop2.isStopRequested());
+            assertNull(core.notifyOwner("after stop"));
         } finally {
-            try {
-                for (UUID id : createdTriggerIds) {
-                    try {
-                        core.deleteTrigger(id);
-                    } catch (RuntimeException ignored) {
-                        // Core may already be stopped.
-                    }
-                }
-                client.disconnect();
-            } catch (Exception ignored) {
-                // Best-effort cleanup.
-            }
+            try { client.disconnect(); } catch (Exception ignored) {}
             core.stop();
-            if (previousRoot == null) {
-                System.clearProperty("escoria.root");
-            }
         }
     }
 
     @Test
-    void hotkeyShortcutParserHandlesModifiersAndRejectsInvalidInput() {
+    void hotkeyShortcutParserEnforcesModifiersAndRejectsInvalidInput() {
         var parsed = HotkeyTrigger.parseShortcut("Ctrl+Alt+E");
         assertEquals('E', parsed.virtualKey());
         assertTrue((parsed.modifiers() & 0x0002) != 0);
         assertTrue((parsed.modifiers() & 0x0001) != 0);
 
-        var fn = HotkeyTrigger.parseShortcut("Alt+Shift+F5");
-        assertEquals(0x74, fn.virtualKey());
-
-        var space = HotkeyTrigger.parseShortcut("Ctrl+Space");
-        assertEquals(0x20, space.virtualKey());
-
+        // Standalone F-keys are permitted; standalone normal typing keys are rejected.
+        assertEquals(0x7B, HotkeyTrigger.parseShortcut("F12").virtualKey());
+        assertThrows(IllegalArgumentException.class, () -> HotkeyTrigger.parseShortcut("A"));
+        assertThrows(IllegalArgumentException.class, () -> HotkeyTrigger.parseShortcut("Space"));
         assertThrows(IllegalArgumentException.class, () -> HotkeyTrigger.parseShortcut("Ctrl+Alt"));
         assertThrows(IllegalArgumentException.class, () -> HotkeyTrigger.parseShortcut("Ctrl+A+B"));
         assertThrows(IllegalArgumentException.class, () -> HotkeyTrigger.parseShortcut("Ctrl+UNKNOWNKEY"));
+    }
+
+    private Core startCore() throws Exception {
+        if (System.getProperty("escoria.root") == null) {
+            System.setProperty("escoria.root", tempDir.resolve("root").toString());
+        }
+        Core core = new Core();
+        core.start();
+        return core;
+    }
+
+    private static void cleanup(Core core, CoreClient client, List<UUID> triggerIds) {
+        try {
+            for (UUID id : triggerIds) {
+                try {
+                    core.deleteTrigger(id);
+                } catch (RuntimeException ignored) {
+                    // Core may already be stopped.
+                }
+            }
+            client.disconnect();
+        } catch (Exception ignored) {
+            // Best-effort cleanup.
+        }
+        core.stop();
+    }
+
+    private static UUID waitForNotificationId(CoreClient client, String message) throws Exception {
+        long deadline = System.currentTimeMillis() + 5000L;
+        while (System.currentTimeMillis() < deadline) {
+            for (Notification n : client.getNotifications()) {
+                if (message.equals(n.message())) {
+                    return n.id();
+                }
+            }
+            Thread.sleep(25);
+        }
+        throw new AssertionError("Timed out waiting for notification: " + message);
+    }
+
+    private static void waitForRunFinish(CoreClient client, UUID id) throws Exception {
+        long deadline = System.currentTimeMillis() + 5000L;
+        while (System.currentTimeMillis() < deadline) {
+            var run = client.getRun(id);
+            if (run != null && run.finishedAt() != null) {
+                return;
+            }
+            Thread.sleep(25);
+        }
     }
 
     private static List<RunSummary> waitForRuns(CoreClient client, String callerId, int minCount) throws Exception {
@@ -265,19 +414,16 @@ class CoreTriggersAndLifecycleTest {
 
     private static final class LoopingOperation extends Operation<Void, String> {
         private final CountDownLatch started;
-        private final AtomicInteger ticks;
 
-        LoopingOperation(Core core, CountDownLatch started, AtomicInteger ticks) {
+        LoopingOperation(Core core, CountDownLatch started) {
             super(core);
             this.started = started;
-            this.ticks = ticks;
         }
 
         @Override
         protected String execute(Void input, Consumer<String> output) {
             started.countDown();
             while (!Thread.currentThread().isInterrupted()) {
-                ticks.incrementAndGet();
                 try {
                     Thread.sleep(20);
                 } catch (InterruptedException interrupted) {

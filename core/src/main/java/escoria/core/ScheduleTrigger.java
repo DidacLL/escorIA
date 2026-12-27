@@ -1,62 +1,40 @@
 package escoria.core;
 
-import java.util.UUID;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
-import java.util.logging.Level;
-import java.util.logging.Logger;
+import java.util.Objects;
 
 /**
  * Trigger fired periodically on a fixed interval.
- *
- * <p>All enabled {@code ScheduleTrigger} instances share a single lazily started daemon scheduler
- * that shuts down automatically when the last instance closes.
+ * Shares Core's instance-scoped lazy scheduler in {@link TriggerRegistry}.
  */
-public final class ScheduleTrigger extends Trigger {
+@Describe(
+    title = "Schedule Trigger",
+    value = "Fires periodically at a fixed interval in seconds."
+)
+public final class ScheduleTrigger extends Trigger<ScheduleTrigger.Config> {
 
-    private static final Logger logger = Logger.getLogger(ScheduleTrigger.class.getName());
-    private static final Object POOL_LOCK = new Object();
-    private static ScheduledExecutorService scheduler;
-    private static int activeCount;
-
-    /**
-     * Configuration record for periodic scheduling.
-     *
-     * @param intervalSeconds positive interval in seconds between invocations
-     * @param runImmediately whether to fire once immediately upon activation
-     */
-    public record Config(long intervalSeconds, boolean runImmediately) {}
-
-    private final Config config;
-    private AutoCloseable registration;
-
-    public ScheduleTrigger(
-        Core core,
-        UUID id,
-        String name,
-        Config config,
-        Class<? extends Operation<?, ?>> operationClass,
-        Object input,
-        boolean enabled
+    @Describe("Interval in seconds and whether to run once immediately upon activation.")
+    public record Config(
+        @Describe("Positive interval in seconds between executions.") long intervalSeconds,
+        @Describe("If true, fires immediately on activation as well as periodically.") boolean runImmediately
     ) {
-        super(core, id, name, operationClass, input, enabled);
-        if (config == null || config.intervalSeconds() <= 0) {
-            throw new IllegalArgumentException("ScheduleTrigger requires a positive intervalSeconds.");
+        public Config {
+            if (intervalSeconds <= 0) {
+                throw new IllegalArgumentException("ScheduleTrigger requires a positive intervalSeconds.");
+            }
         }
-        this.config = config;
+    }
+
+    private volatile AutoCloseable registration;
+
+    public ScheduleTrigger(Core core, Binding binding, Config config) {
+        super(core, binding, Objects.requireNonNull(config, "ScheduleTrigger requires a Config."));
     }
 
     @Override
-    public Config getConfig() {
-        return config;
-    }
-
-    @Override
-    protected void start() {
-        long initialDelay = config.runImmediately() ? 0L : config.intervalSeconds();
-        registration = register(initialDelay, config.intervalSeconds(), () -> fire(null));
+    protected void start(TriggerRegistry registry) throws Exception {
+        close();
+        long initialDelay = getConfig().runImmediately() ? 0L : getConfig().intervalSeconds();
+        registration = registry.registerSchedule(initialDelay, getConfig().intervalSeconds(), () -> fire(null));
     }
 
     @Override
@@ -65,35 +43,6 @@ public final class ScheduleTrigger extends Trigger {
         registration = null;
         if (current != null) {
             current.close();
-        }
-    }
-
-    private static AutoCloseable register(long initialDelaySeconds, long intervalSeconds, Runnable action) {
-        synchronized (POOL_LOCK) {
-            if (scheduler == null) {
-                scheduler = Executors.newSingleThreadScheduledExecutor(runnable ->
-                    Thread.ofPlatform().name("trigger-scheduler").daemon(true).unstarted(runnable)
-                );
-            }
-            activeCount++;
-            ScheduledFuture<?> future = scheduler.scheduleAtFixedRate(() -> {
-                try {
-                    action.run();
-                } catch (RuntimeException failure) {
-                    logger.log(Level.WARNING, "Scheduled trigger execution failed", failure);
-                }
-            }, initialDelaySeconds, intervalSeconds, TimeUnit.SECONDS);
-
-            return () -> {
-                future.cancel(false);
-                synchronized (POOL_LOCK) {
-                    activeCount = Math.max(0, activeCount - 1);
-                    if (activeCount == 0 && scheduler != null) {
-                        scheduler.shutdownNow();
-                        scheduler = null;
-                    }
-                }
-            };
         }
     }
 }

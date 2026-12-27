@@ -5,23 +5,48 @@ import java.awt.GraphicsEnvironment;
 import java.awt.Robot;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.util.Map;
 import java.util.Objects;
 
 /**
  * Thin desktop pointer and keyboard helper for Routines performing visual desktop interaction.
  *
- * <p>Uses {@link Robot} for pointer actions and key shortcuts, and Win32 {@code SendInput}
- * ({@code KEYEVENTF_UNICODE}) on Windows for layout-independent Unicode text typing.
- * Call from background threads, never on the AWT or JavaFX UI thread.
+ * <p>Pointer coordinates follow AWT logical screen coordinates (matching {@link DesktopAccess.Capture}).
+ * On Windows, {@link #typeText(String)} uses Win32 {@code SendInput(KEYEVENTF_UNICODE)} for
+ * layout-independent Unicode typing. Call from background threads, never on the AWT/JavaFX UI thread.
  */
 public final class DesktopInput {
 
     private static final int DEFAULT_ACTION_DELAY_MS = 25;
 
+    private static final Map<Character, Integer> SHIFTED_US_ASCII = Map.ofEntries(
+        Map.entry('!', KeyEvent.VK_1),
+        Map.entry('@', KeyEvent.VK_2),
+        Map.entry('#', KeyEvent.VK_3),
+        Map.entry('$', KeyEvent.VK_4),
+        Map.entry('%', KeyEvent.VK_5),
+        Map.entry('^', KeyEvent.VK_6),
+        Map.entry('&', KeyEvent.VK_7),
+        Map.entry('*', KeyEvent.VK_8),
+        Map.entry('(', KeyEvent.VK_9),
+        Map.entry(')', KeyEvent.VK_0),
+        Map.entry('_', KeyEvent.VK_MINUS),
+        Map.entry('+', KeyEvent.VK_EQUALS),
+        Map.entry('{', KeyEvent.VK_OPEN_BRACKET),
+        Map.entry('}', KeyEvent.VK_CLOSE_BRACKET),
+        Map.entry('|', KeyEvent.VK_BACK_SLASH),
+        Map.entry(':', KeyEvent.VK_SEMICOLON),
+        Map.entry('"', KeyEvent.VK_QUOTE),
+        Map.entry('<', KeyEvent.VK_COMMA),
+        Map.entry('>', KeyEvent.VK_PERIOD),
+        Map.entry('?', KeyEvent.VK_SLASH),
+        Map.entry('~', KeyEvent.VK_BACK_QUOTE)
+    );
+
     private final Robot robot;
 
-    private DesktopInput(Robot robot) {
-        this.robot = robot;
+    DesktopInput(Robot robot) {
+        this.robot = Objects.requireNonNull(robot, "robot");
         this.robot.setAutoDelay(DEFAULT_ACTION_DELAY_MS);
     }
 
@@ -33,7 +58,7 @@ public final class DesktopInput {
         return new DesktopInput(new Robot());
     }
 
-    /** Moves the pointer to the given screen coordinates. */
+    /** Moves the pointer to the given AWT logical screen coordinates. */
     public void moveTo(int screenX, int screenY) {
         robot.mouseMove(screenX, screenY);
     }
@@ -42,7 +67,11 @@ public final class DesktopInput {
     public void click(int screenX, int screenY) {
         robot.mouseMove(screenX, screenY);
         robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
-        robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+        try {
+            // Release guaranteed even if delayed or interrupted.
+        } finally {
+            robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+        }
     }
 
     /** Moves the pointer to {@code (screenX, screenY)} and performs a double primary click. */
@@ -55,7 +84,11 @@ public final class DesktopInput {
     public void rightClick(int screenX, int screenY) {
         robot.mouseMove(screenX, screenY);
         robot.mousePress(InputEvent.BUTTON3_DOWN_MASK);
-        robot.mouseRelease(InputEvent.BUTTON3_DOWN_MASK);
+        try {
+            // Release guaranteed.
+        } finally {
+            robot.mouseRelease(InputEvent.BUTTON3_DOWN_MASK);
+        }
     }
 
     /** Scrolls the mouse wheel by {@code notches} (positive scrolls down, negative scrolls up). */
@@ -66,17 +99,29 @@ public final class DesktopInput {
     /** Presses and releases a single AWT {@link KeyEvent} virtual key code. */
     public void pressKey(int keyCode) {
         robot.keyPress(keyCode);
-        robot.keyRelease(keyCode);
+        try {
+            // Release guaranteed.
+        } finally {
+            robot.keyRelease(keyCode);
+        }
     }
 
-    /** Presses all given key codes in order, then releases them in reverse order (e.g. Ctrl+V). */
+    /**
+     * Presses all given key codes in order, then releases every pressed key in reverse order
+     * (guaranteed in {@code finally} so a bad key code never leaves OS modifiers stuck down).
+     */
     public void pressShortcut(int... keyCodes) {
         Objects.requireNonNull(keyCodes, "keyCodes");
-        for (int code : keyCodes) {
-            robot.keyPress(code);
-        }
-        for (int i = keyCodes.length - 1; i >= 0; i--) {
-            robot.keyRelease(keyCodes[i]);
+        int pressed = 0;
+        try {
+            for (int code : keyCodes) {
+                robot.keyPress(code);
+                pressed++;
+            }
+        } finally {
+            for (int i = pressed - 1; i >= 0; i--) {
+                robot.keyRelease(keyCodes[i]);
+            }
         }
     }
 
@@ -114,21 +159,20 @@ public final class DesktopInput {
             pressKey(KeyEvent.VK_TAB);
             return;
         }
-        boolean shift = Character.isUpperCase(c);
-        int keyCode = KeyEvent.getExtendedKeyCodeForChar(c);
+        Integer shifted = SHIFTED_US_ASCII.get(c);
+        if (shifted != null) {
+            pressShortcut(KeyEvent.VK_SHIFT, shifted);
+            return;
+        }
+        boolean upper = Character.isUpperCase(c);
+        int keyCode = KeyEvent.getExtendedKeyCodeForChar(upper ? Character.toLowerCase(c) : c);
         if (keyCode == KeyEvent.VK_UNDEFINED) {
             throw new IllegalArgumentException("Cannot type character without key code: '" + c + "'");
         }
-        if (shift) {
-            robot.keyPress(KeyEvent.VK_SHIFT);
-        }
-        try {
-            robot.keyPress(keyCode);
-            robot.keyRelease(keyCode);
-        } finally {
-            if (shift) {
-                robot.keyRelease(KeyEvent.VK_SHIFT);
-            }
+        if (upper) {
+            pressShortcut(KeyEvent.VK_SHIFT, keyCode);
+        } else {
+            pressKey(keyCode);
         }
     }
 }

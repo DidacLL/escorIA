@@ -40,17 +40,28 @@ public class Run {
     private volatile Instant startedAt;
     private volatile Instant finishedAt;
     private volatile Throwable exception;
-    private volatile boolean stopRequested;
+    private final boolean suppressFinishEvent;
 
     /** Creates a fresh Run with a new UUID and optional caller identifier. */
     Run(Operation<?, ?> operation, Object input, String callerId) {
-        this(UUID.randomUUID(), callerId, operation, input, null, List.of(), null);
+        this(UUID.randomUUID(), callerId, operation, input, null, List.of(), null, false);
+    }
+
+    Run(Operation<?, ?> operation, Object input, String callerId, boolean suppressFinishEvent) {
+        this(UUID.randomUUID(), callerId, operation, input, null, List.of(), null, suppressFinishEvent);
     }
 
     /** Creates a Run (used directly for fresh runs and for startup recovery under an existing UUID). */
     Run(
         UUID id, String callerId, Operation<?, ?> operation, Object input,
         Instant startedAt, List<?> intermediateOutputs, Checkpoint checkpoint
+    ) {
+        this(id, callerId, operation, input, startedAt, intermediateOutputs, checkpoint, false);
+    }
+
+    private Run(
+        UUID id, String callerId, Operation<?, ?> operation, Object input,
+        Instant startedAt, List<?> intermediateOutputs, Checkpoint checkpoint, boolean suppressFinishEvent
     ) {
         this.id = id;
         this.callerId = callerId;
@@ -59,6 +70,7 @@ public class Run {
         this.startedAt = startedAt;
         this.checkpoint = checkpoint;
         this.intermediateOutputs.addAll(intermediateOutputs);
+        this.suppressFinishEvent = suppressFinishEvent;
     }
 
     /** Entry point invoked on the Run's platform thread by {@link RunExecutor}. */
@@ -190,17 +202,15 @@ public class Run {
         return exception;
     }
 
-    /** Signals this Run to stop by setting {@link #isStopRequested()} and interrupting its thread. */
+    boolean suppressesFinishEvent() {
+        return suppressFinishEvent;
+    }
+
+    /** Interrupts this Run's thread if it is still active. */
     public void stop() {
-        stopRequested = true;
         Thread current = thread;
         if (current != null && finishedAt == null) {
             current.interrupt();
         }
-    }
-
-    /** Returns {@code true} if {@link #stop()} has been called on this Run. */
-    public boolean isStopRequested() {
-        return stopRequested;
     }
 }

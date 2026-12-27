@@ -22,6 +22,11 @@ final class WindowsDesktop implements MouseButtons, ForegroundApplication {
         return System.getProperty("os.name", "").startsWith("Windows");
     }
 
+    /** Shared {@code user32.dll} symbol lookup for Win32 Toolkit helpers. */
+    static SymbolLookup user32() {
+        return User32.LIBRARY;
+    }
+
     @Override
     public boolean isDown(Button button) {
         int virtualKey = switch (button) {

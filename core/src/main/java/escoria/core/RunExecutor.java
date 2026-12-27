@@ -27,6 +27,8 @@ class RunExecutor {
 
     // Immutable, auto-scoped binding of the Run currently executing on a Run thread.
     private static final ScopedValue<UUID> CURRENT_RUN = ScopedValue.newInstance();
+    // Propagates suppression of core.run.finished across lifecycle-observer Runs and all their child Runs.
+    static final ScopedValue<Boolean> SUPPRESS_FINISH_EVENT = ScopedValue.newInstance();
 
     private final Core core;
 
@@ -40,18 +42,22 @@ class RunExecutor {
 
     /** Constructs a fresh instance of {@code type} via its {@code (Core)} constructor and runs it. */
     <I, O> Run run(Class<? extends Operation<I, O>> type, I input) {
-        return start(new Run(constructOperation(type), input, currentCaller()), true);
+        return start(new Run(constructOperation(type), input, currentCaller(), isFinishSuppressed()), true);
     }
 
     /** Starts a new Run on an existing Operation instance, attributing any enclosing Run as caller. */
     <I, O> Run run(Operation<I, O> operation, I input) {
-        return start(new Run(operation, input, currentCaller()), false);
+        return start(new Run(operation, input, currentCaller(), isFinishSuppressed()), false);
     }
 
-    /** Untyped entry point used by {@link CoreEndpoints} after decoding JSON input to the concrete class. */
+    /** Untyped entry point used by {@link CoreEndpoints} and {@link Trigger}. */
     Run runRaw(Class<? extends Operation<?, ?>> type, Object input, String callerId) {
         String caller = callerId == null || callerId.isBlank() ? null : callerId;
-        return start(new Run(constructOperation(type), input, caller), true);
+        return start(new Run(constructOperation(type), input, caller, isFinishSuppressed()), true);
+    }
+
+    private static boolean isFinishSuppressed() {
+        return SUPPRESS_FINISH_EVENT.isBound() && Boolean.TRUE.equals(SUPPRESS_FINISH_EVENT.get());
     }
 
     private String currentCaller() {
@@ -73,10 +79,14 @@ class RunExecutor {
         return true;
     }
 
-    /** Interrupts every active Run (used during Core shutdown so looping Routines exit cleanly). */
+    /**
+     * Interrupts active Runs that do not hold a saved continuation checkpoint so cooperative
+     * looping Routines exit promptly during Core shutdown without prematurely disqualifying
+     * checkpointed {@link ResumableRoutine}s from startup recovery.
+     */
     void interruptActiveRuns() {
         for (Run run : runs.values()) {
-            if (run.getFinishedAt() == null) {
+            if (run.getFinishedAt() == null && run.getCheckpoint() == null) {
                 run.stop();
             }
         }
@@ -127,21 +137,30 @@ class RunExecutor {
     private Run start(Run run, boolean closeOnFinish) {
         UUID id = run.getId();
 
+        boolean suppress = run.suppressesFinishEvent();
         run.thread = new Thread(
-            () -> ScopedValue.where(CURRENT_RUN, id).run(() -> {
-                try {
-                    run.execute();
-                } finally {
-                    if (closeOnFinish && run.getOperation() instanceof AutoCloseable closeable) {
-                        try {
-                            closeable.close();
-                        } catch (Exception ignored) {
-                            // Best-effort cleanup of ephemeral Operation resources.
+            () -> {
+                var carrier = ScopedValue.where(CURRENT_RUN, id);
+                if (suppress) {
+                    carrier = carrier.where(SUPPRESS_FINISH_EVENT, true);
+                }
+                carrier.run(() -> {
+                    try {
+                        run.execute();
+                    } finally {
+                        if (closeOnFinish && run.getOperation() instanceof AutoCloseable closeable) {
+                            try {
+                                closeable.close();
+                            } catch (Exception ignored) {
+                                // Best-effort cleanup of ephemeral Operation resources.
+                            }
+                        }
+                        if (!suppress) {
+                            core.onRunFinished(run);
                         }
                     }
-                    core.onRunFinished(run);
-                }
-            }),
+                });
+            },
             "run-" + id
         );
 

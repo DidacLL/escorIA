@@ -175,6 +175,12 @@ public class CoreClient {
         return response.result().asBoolean();
     }
 
+    /** Returns all concrete Trigger subclasses discovered by Core with their config schemas. */
+    public List<TriggerTypeDTO> getTriggerTypes() throws IOException {
+        var response = request(new Request("getTriggerTypes", null));
+        return List.of(mapper.treeToValue(response.result(), TriggerTypeDTO[].class));
+    }
+
     /** Returns all persisted triggers configured in Core. */
     public List<TriggerDTO> getTriggers() throws IOException {
         var response = request(new Request("getTriggers", null));

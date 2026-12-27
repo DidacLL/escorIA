@@ -1,52 +1,47 @@
 package escoria.core;
 
-import java.util.UUID;
+import java.util.Objects;
 
 /**
  * Trigger fired when a named event is emitted to Core via {@link Core#emit(String, Object)} or
- * {@code CoreClient.emit(...)}. Covers Companion events, Dashboard actions, Core lifecycle events,
- * Routine-emitted events, and external callers without requiring frontends to know bound Operations.
+ * {@code CoreClient.emit(...)}.
  */
-public final class EventTrigger extends Trigger {
+@Describe(
+    title = "Event Trigger",
+    value = "Fires whenever a declared named event (Core lifecycle, Companion gesture, Dashboard shortcut, etc.) is emitted."
+)
+public final class EventTrigger extends Trigger<EventTrigger.Config> {
 
-    /** Configuration record identifying the event name this trigger listens to. */
-    public record Config(String eventName) {}
-
-    private final Config config;
-    private AutoCloseable registration;
-
-    public EventTrigger(
-        Core core,
-        UUID id,
-        String name,
-        Config config,
-        Class<? extends Operation<?, ?>> operationClass,
-        Object input,
-        boolean enabled
-    ) {
-        super(core, id, name, operationClass, input, enabled);
-        if (config == null || config.eventName() == null || config.eventName().isBlank()) {
-            throw new IllegalArgumentException("EventTrigger requires a non-blank eventName.");
+    @Describe("Named event to listen for.")
+    public record Config(@Describe("Declared event name (e.g. core.startup, companion.click).") String eventName) {
+        public Config {
+            if (eventName == null || eventName.isBlank()) {
+                throw new IllegalArgumentException("EventTrigger requires a non-blank eventName.");
+            }
+            eventName = eventName.strip();
         }
-        this.config = new Config(config.eventName().strip());
+    }
+
+    private volatile AutoCloseable registration;
+
+    public EventTrigger(Core core, Binding binding, Config config) {
+        super(core, binding, Objects.requireNonNull(config, "EventTrigger requires a Config."));
     }
 
     @Override
-    public Config getConfig() {
-        return config;
-    }
-
-    @Override
-    protected void start() {
-        registration = core.getTriggerRegistry().addEventListener(config.eventName(), this::onEvent);
-    }
-
-    private void onEvent(Object payload) {
-        // Prevent self-retriggering loops on core.run.finished without blocking Trigger A -> Trigger B.
-        if (payload instanceof Run run && callerId().equals(run.getCallerId())) {
-            return;
-        }
-        fire(payload);
+    protected void start(TriggerRegistry registry) throws Exception {
+        close();
+        String eventName = getConfig().eventName();
+        boolean isRunFinished = TriggerRegistry.EVENT_RUN_FINISHED.equals(eventName);
+        registration = registry.addEventListener(eventName, payload -> {
+            if (isRunFinished) {
+                // Propagate finish-event suppression through this Run and all nested child Runs so
+                // neither Routines nor pairs of core.run.finished triggers can fork-bomb.
+                ScopedValue.where(RunExecutor.SUPPRESS_FINISH_EVENT, true).run(() -> fire(payload));
+            } else {
+                fire(payload);
+            }
+        });
     }
 
     @Override

@@ -485,29 +485,39 @@ public class Database {
     }
 
     /** Inserts or updates a persisted trigger synchronously through the serialized writer. */
-    void saveTrigger(Trigger trigger) {
-        String configJson = trigger.getConfig() == null ? null : mapper.writeValueAsString(trigger.getConfig());
-        String inputJson = trigger.getInput() == null ? null : mapper.writeValueAsString(trigger.getInput());
-        submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
-            INSERT INTO triggers (
-                id, name, trigger_class, config_json, operation_class, input_json, enabled
-            ) VALUES (:id, :name, :triggerClass, :configJson, :operationClass, :inputJson, :enabled)
-            ON CONFLICT(id) DO UPDATE SET
-                name = excluded.name,
-                trigger_class = excluded.trigger_class,
-                config_json = excluded.config_json,
-                operation_class = excluded.operation_class,
-                input_json = excluded.input_json,
-                enabled = excluded.enabled
-            """)
-            .bind("id", trigger.getId().toString())
-            .bind("name", trigger.getName())
-            .bind("triggerClass", trigger.getClass().getName())
-            .bind("configJson", configJson)
-            .bind("operationClass", trigger.getOperationClass().getName())
-            .bind("inputJson", inputJson)
-            .bind("enabled", trigger.isEnabled() ? 1 : 0)
-            .execute())).join();
+    void saveTrigger(Trigger<?> trigger) {
+        UUID id = trigger.getId();
+        String name = trigger.getName();
+        String triggerClass = trigger.getClass().getName();
+        Object config = trigger.getConfig();
+        String operationClass = trigger.getOperationClass().getName();
+        Object input = trigger.getInput();
+        boolean enabled = trigger.isEnabled();
+
+        submit(() -> {
+            String configJson = config == null ? null : mapper.writeValueAsString(config);
+            String inputJson = input == null ? null : mapper.writeValueAsString(input);
+            jdbi.useHandle(handle -> handle.createUpdate("""
+                INSERT INTO triggers (
+                    id, name, trigger_class, config_json, operation_class, input_json, enabled
+                ) VALUES (:id, :name, :triggerClass, :configJson, :operationClass, :inputJson, :enabled)
+                ON CONFLICT(id) DO UPDATE SET
+                    name = excluded.name,
+                    trigger_class = excluded.trigger_class,
+                    config_json = excluded.config_json,
+                    operation_class = excluded.operation_class,
+                    input_json = excluded.input_json,
+                    enabled = excluded.enabled
+                """)
+                .bind("id", id.toString())
+                .bind("name", name)
+                .bind("triggerClass", triggerClass)
+                .bind("configJson", configJson)
+                .bind("operationClass", operationClass)
+                .bind("inputJson", inputJson)
+                .bind("enabled", enabled ? 1 : 0)
+                .execute());
+        }).join();
     }
 
     /** Updates a trigger's enabled flag synchronously through the serialized writer. */
@@ -537,14 +547,26 @@ public class Database {
 
     /** Declares or updates a named event for {@link EventTrigger}s. */
     void declareEvent(String name, String description) {
-        submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
-            INSERT INTO declared_events (name, description)
-            VALUES (:name, :description)
-            ON CONFLICT(name) DO UPDATE SET description = excluded.description
-            """)
-            .bind("name", name)
-            .bind("description", description == null ? "" : description)
-            .execute())).join();
+        declareEvents(List.of(new DeclaredEvent(name, description == null ? "" : description)));
+    }
+
+    /** Declares or updates multiple named events in a single transaction. */
+    void declareEvents(List<DeclaredEvent> events) {
+        if (events == null || events.isEmpty()) {
+            return;
+        }
+        submit(() -> jdbi.useTransaction(handle -> {
+            for (var event : events) {
+                handle.createUpdate("""
+                    INSERT INTO declared_events (name, description)
+                    VALUES (:name, :description)
+                    ON CONFLICT(name) DO UPDATE SET description = excluded.description
+                    """)
+                    .bind("name", event.name())
+                    .bind("description", event.description() == null ? "" : event.description())
+                    .execute();
+            }
+        })).join();
     }
 
     /** Returns all declared event names ordered alphabetically. */

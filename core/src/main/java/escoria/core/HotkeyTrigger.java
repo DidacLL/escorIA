@@ -1,19 +1,28 @@
 package escoria.core;
 
-import java.io.IOException;
 import java.util.Locale;
-import java.util.UUID;
+import java.util.Objects;
 
 /**
  * Trigger fired by a system-wide keyboard shortcut (Windows {@code RegisterHotKey}).
- *
- * <p>All enabled {@code HotkeyTrigger} instances share a single lazily started Win32 message loop
- * owned by {@link WindowsHotkeys} that stops automatically when the last instance closes.
+ * Shares Core's instance-scoped lazy Win32 hotkey loop in {@link TriggerRegistry}.
  */
-public final class HotkeyTrigger extends Trigger {
+@Describe(
+    title = "Global Hotkey Trigger",
+    value = "Fires when a system-wide keyboard shortcut (e.g. Ctrl+Alt+E) is pressed on Windows."
+)
+public final class HotkeyTrigger extends Trigger<HotkeyTrigger.Config> {
 
-    /** Configuration record for a global shortcut such as {@code "Ctrl+Alt+E"} or {@code "Alt+Shift+Space"}. */
-    public record Config(String shortcut) {}
+    @Describe("System-wide shortcut string such as Ctrl+Alt+E or Alt+Shift+F5.")
+    public record Config(@Describe("Shortcut with modifier(s) + key (e.g. Ctrl+Alt+E).") String shortcut) {
+        public Config {
+            if (shortcut == null || shortcut.isBlank()) {
+                throw new IllegalArgumentException("HotkeyTrigger requires a non-blank shortcut.");
+            }
+            shortcut = shortcut.strip();
+            parseShortcut(shortcut);
+        }
+    }
 
     /** Parsed Win32 modifier mask and virtual key code. */
     record ParsedShortcut(int modifiers, int virtualKey) {}
@@ -23,31 +32,14 @@ public final class HotkeyTrigger extends Trigger {
     private static final int MOD_SHIFT = 0x0004;
     private static final int MOD_WIN = 0x0008;
     private static final int MOD_NOREPEAT = 0x4000;
+    private static final int MODIFIER_MASK = MOD_ALT | MOD_CONTROL | MOD_SHIFT | MOD_WIN;
 
-    private final Config config;
     private final ParsedShortcut parsed;
-    private AutoCloseable registration;
+    private volatile AutoCloseable registration;
 
-    public HotkeyTrigger(
-        Core core,
-        UUID id,
-        String name,
-        Config config,
-        Class<? extends Operation<?, ?>> operationClass,
-        Object input,
-        boolean enabled
-    ) {
-        super(core, id, name, operationClass, input, enabled);
-        if (config == null || config.shortcut() == null || config.shortcut().isBlank()) {
-            throw new IllegalArgumentException("HotkeyTrigger requires a non-blank shortcut.");
-        }
-        this.config = new Config(config.shortcut().strip());
-        this.parsed = parseShortcut(this.config.shortcut());
-    }
-
-    @Override
-    public Config getConfig() {
-        return config;
+    public HotkeyTrigger(Core core, Binding binding, Config config) {
+        super(core, binding, Objects.requireNonNull(config, "HotkeyTrigger requires a Config."));
+        this.parsed = parseShortcut(config.shortcut());
     }
 
     ParsedShortcut getParsed() {
@@ -55,8 +47,9 @@ public final class HotkeyTrigger extends Trigger {
     }
 
     @Override
-    protected void start() throws IOException {
-        registration = WindowsHotkeys.register(parsed, () -> fire(null));
+    protected void start(TriggerRegistry registry) throws Exception {
+        close();
+        registration = registry.registerHotkey(parsed, () -> fire(null));
     }
 
     @Override
@@ -92,6 +85,12 @@ public final class HotkeyTrigger extends Trigger {
         }
         if (keyCode == -1) {
             throw new IllegalArgumentException("Shortcut is missing a key: " + raw);
+        }
+        boolean isFunctionKey = keyCode >= 0x70 && keyCode <= 0x87;
+        if ((modifiers & MODIFIER_MASK) == 0 && !isFunctionKey) {
+            throw new IllegalArgumentException(
+                "Global shortcut must include at least one modifier (Ctrl, Alt, Shift, or Win): " + raw
+            );
         }
         return new ParsedShortcut(modifiers, keyCode);
     }

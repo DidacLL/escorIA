@@ -14,7 +14,11 @@ import java.util.Optional;
  */
 public final class DesktopWindows {
 
-    /** Screen rectangle of a visible desktop window in pixel coordinates. */
+    /**
+     * Screen rectangle of a visible desktop window in native Win32 <b>physical</b> pixels
+     * (excluding DWM invisible drop-shadow borders when available). Callers using AWT/JavaFX
+     * logical DIPs should scale by the target screen's DPI scale factor.
+     */
     public record WindowBounds(int x, int y, int width, int height) {
         public boolean contains(int screenX, int screenY) {
             return screenX >= x && screenX < x + width && screenY >= y && screenY < y + height;

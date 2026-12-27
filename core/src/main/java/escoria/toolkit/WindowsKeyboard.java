@@ -6,7 +6,6 @@ import java.lang.foreign.Linker;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.StructLayout;
-import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.VarHandle;
 
@@ -50,7 +49,7 @@ final class WindowsKeyboard {
 
     private static final Linker LINKER = Linker.nativeLinker();
     private static final MethodHandle SEND_INPUT = LINKER.downcallHandle(
-        SymbolLookup.libraryLookup("user32.dll", Arena.global()).find("SendInput").orElseThrow(),
+        WindowsDesktop.user32().find("SendInput").orElseThrow(),
         FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT)
     );
 
