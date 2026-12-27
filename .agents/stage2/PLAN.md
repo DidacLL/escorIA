@@ -42,10 +42,10 @@ Read first: `Core.java`, `Run.java`, `RunExecutor.java`, `OwnerNotifications.jav
    - `Core.notifyOwner(String)` returns the `UUID` already generated in `OwnerNotifications.register(...)`. Add `updateNotification(UUID, String)` and `withdrawNotification(UUID)`.
 4. **RoutineSource compound inputs (`#159`):**
    - Optional compound input record support in `RoutineSource` / `RoutineCompiler` if justified by Routine authoring needs.
-5. **Toolkit OS & local model helpers (`escoria.toolkit`, plain Java helpers — not Operations):**
+5. **Toolkit OS helpers (`escoria.toolkit`, plain Java helpers — not Operations):**
    - `WindowsAppWindows`: add `GetWindowRect` and `WindowFromPoint` (FFM on existing `user32.dll` lookup).
    - `DesktopAccess.captureWindow(handle)` + `DesktopInput` (thin `java.awt.Robot` mouse/keyboard helper).
-   - Plain HTTP client helper for local `llama-server` (configured in `escoria.properties`), on the same footing as `OnnxSupport`, Tesseract, and Vosk.
+   - **Local `llama.cpp` execution (`stage2-functionality`):** direct `ProcessBuilder` invoking owner-configured `llama-completion` / `llama-cli` (`llama.bin`, `llama.model`, `-ngl`, `-c`, `-t`, `--grammar-file`). **Forbidden:** never wrap `llama.cpp` behind an HTTP server or JSON transport.
 
 ## Domain briefs
 
