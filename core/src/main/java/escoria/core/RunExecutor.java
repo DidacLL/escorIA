@@ -1,9 +1,11 @@
 package escoria.core;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Logger;
 
 import escoria.protocol.RunDTO;
 
@@ -19,6 +21,9 @@ import escoria.protocol.RunDTO;
  * queries read directly from memory without hitting SQLite or deserializing JSON.
  */
 class RunExecutor {
+
+    private static final Logger logger = Logger.getLogger(RunExecutor.class.getName());
+    private static final Duration DEFAULT_SHUTDOWN_GRACE = Duration.ofSeconds(10);
 
     // Immutable, auto-scoped binding of the Run currently executing on a Run thread.
     private static final ScopedValue<UUID> CURRENT_RUN = ScopedValue.newInstance();
@@ -58,12 +63,36 @@ class RunExecutor {
         return CURRENT_RUN.isBound() ? CURRENT_RUN.get() : null;
     }
 
+    /** Interrupts an active Run by UUID; returns {@code true} if the Run was active. */
+    boolean stop(UUID id) {
+        Run run = runs.get(id);
+        if (run == null || run.getFinishedAt() != null) {
+            return false;
+        }
+        run.stop();
+        return true;
+    }
+
+    /** Interrupts every active Run (used during Core shutdown so looping Routines exit cleanly). */
+    void interruptActiveRuns() {
+        for (Run run : runs.values()) {
+            if (run.getFinishedAt() == null) {
+                run.stop();
+            }
+        }
+    }
+
     /**
-     * Waits for all active Runs (including child Runs started while waiting) until their threads
-     * exit, ensuring every finishing Run has submitted {@code finishRun} before persistence closes.
+     * Waits for active Runs (including child Runs started while waiting) up to a bounded grace
+     * period so cooperative looping Routines exit and record completion without hanging shutdown.
      */
     void awaitCompletion() {
+        awaitCompletion(DEFAULT_SHUTDOWN_GRACE);
+    }
+
+    void awaitCompletion(Duration grace) {
         boolean interrupted = false;
+        long deadlineNanos = System.nanoTime() + Math.max(0L, grace.toNanos());
 
         while (true) {
             var running = runs.values().stream()
@@ -74,14 +103,18 @@ class RunExecutor {
                 break;
             }
 
+            long remainingMs = (deadlineNanos - System.nanoTime()) / 1_000_000L;
+            if (remainingMs <= 0L) {
+                logger.warning("Core shutdown timed out waiting for " + running.size() + " Run(s) to exit.");
+                break;
+            }
+
             for (Run run : running) {
-                while (true) {
-                    try {
-                        run.getThread().join();
-                        break;
-                    } catch (InterruptedException exception) {
-                        interrupted = true;
-                    }
+                long waitMs = Math.max(1L, (deadlineNanos - System.nanoTime()) / 1_000_000L);
+                try {
+                    run.getThread().join(waitMs);
+                } catch (InterruptedException exception) {
+                    interrupted = true;
                 }
             }
         }
@@ -106,6 +139,7 @@ class RunExecutor {
                             // Best-effort cleanup of ephemeral Operation resources.
                         }
                     }
+                    core.onRunFinished(run);
                 }
             }),
             "run-" + id

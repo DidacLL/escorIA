@@ -23,6 +23,7 @@ import java.util.logging.Logger;
 import java.util.logging.SimpleFormatter;
 
 import escoria.protocol.ApplicationPaths;
+import escoria.protocol.DeclaredEvent;
 import escoria.protocol.Notification;
 import escoria.protocol.SystemResources;
 
@@ -69,6 +70,7 @@ public class Core {
     private Database database;
     private CoreServer server;
     private SystemResourceProbe resourceProbe;
+    private TriggerRegistry triggerRegistry;
     private AutoCloseable backgroundListener;
 
     public static void main(String[] args) throws IOException {
@@ -125,6 +127,10 @@ public class Core {
             ownerNotifications.open();
             resumeInterruptedRuns();
 
+            triggerRegistry = new TriggerRegistry(this);
+            triggerRegistry.start();
+            triggerRegistry.emit(TriggerRegistry.EVENT_CORE_STARTUP, null);
+
             backgroundListener = startListener.apply(this);
             server.start();
         } catch (IOException | RuntimeException | Error failure) {
@@ -133,7 +139,7 @@ public class Core {
         }
     }
 
-    /** Stops frontend requests, awaits active computation and drains pending database writes. */
+    /** Stops frontend requests, interrupts ongoing Runs, awaits exit and drains database writes. */
     public synchronized void stop() {
         ownerNotifications.close();
         if (backgroundListener != null) {
@@ -147,6 +153,21 @@ public class Core {
         }
         if (server != null) {
             server.stop();
+        }
+        if (executor != null) {
+            executor.interruptActiveRuns();
+        }
+        if (triggerRegistry != null) {
+            if (triggerRegistry.hasEventListeners(TriggerRegistry.EVENT_CORE_SHUTDOWN)) {
+                triggerRegistry.emit(TriggerRegistry.EVENT_CORE_SHUTDOWN, null);
+            }
+            try {
+                triggerRegistry.close();
+            } catch (Exception failure) {
+                logger.log(Level.WARNING, "Cannot close trigger registry", failure);
+            } finally {
+                triggerRegistry = null;
+            }
         }
         if (executor != null) {
             executor.awaitCompletion();
@@ -392,11 +413,80 @@ public class Core {
     }
 
     /**
-     * Queues a one-way notification for any connected UI (Dashboard, Companion) and returns
-     * immediately. Automatically attributes the enclosing Run UUID when called inside a Run.
+     * Queues a one-way notification for any connected UI (Dashboard, Companion) and returns its
+     * generated UUID immediately so the publisher can update or withdraw it later.
+     * Automatically attributes the enclosing Run UUID when called inside a Run.
      */
-    public void notifyOwner(String message) {
-        ownerNotifications.post(currentRunId(), message);
+    public UUID notifyOwner(String message) {
+        return ownerNotifications.post(currentRunId(), message);
+    }
+
+    /** Updates the text of an existing pending notification; returns {@code true} if still pending. */
+    public boolean updateNotification(UUID id, String message) {
+        return ownerNotifications.update(id, message);
+    }
+
+    /** Withdraws a pending notification or cancels a pending question; returns {@code true} if removed. */
+    public boolean withdrawNotification(UUID id) {
+        return ownerNotifications.withdraw(id);
+    }
+
+    /** Interrupts an active Run by UUID; returns {@code true} if the Run was active. */
+    public boolean stopRun(UUID id) {
+        return executor != null && executor.stop(id);
+    }
+
+    /** Declares a named event so frontends can list it when configuring {@link EventTrigger}s. */
+    public void declareEvent(String name, String description) {
+        getTriggerRegistry().declareEvent(name, description);
+    }
+
+    /** Returns all declared events known to Core. */
+    public List<DeclaredEvent> getEvents() {
+        return getTriggerRegistry().getEvents();
+    }
+
+    /** Emits a named event, firing every enabled {@link EventTrigger} bound to {@code eventName}. */
+    public void emit(String eventName, Object payload) {
+        TriggerRegistry registry = triggerRegistry;
+        if (registry != null) {
+            registry.emit(eventName, payload);
+        }
+    }
+
+    /** Returns all registered triggers in Core. */
+    public List<Trigger> getTriggers() {
+        return getTriggerRegistry().getTriggers();
+    }
+
+    /** Persists a trigger in Core and updates its live activation immediately. */
+    public Trigger saveTrigger(Trigger trigger) {
+        return getTriggerRegistry().save(trigger);
+    }
+
+    /** Enables or disables a trigger live without restarting Core. */
+    public void setTriggerEnabled(UUID id, boolean enabled) {
+        getTriggerRegistry().setEnabled(id, enabled);
+    }
+
+    /** Deletes a persisted trigger and stops it if active. */
+    public void deleteTrigger(UUID id) {
+        getTriggerRegistry().delete(id);
+    }
+
+    TriggerRegistry getTriggerRegistry() {
+        TriggerRegistry registry = triggerRegistry;
+        if (registry == null) {
+            throw new IllegalStateException("Core is not started.");
+        }
+        return registry;
+    }
+
+    void onRunFinished(Run run) {
+        TriggerRegistry registry = triggerRegistry;
+        if (registry != null && registry.hasEventListeners(TriggerRegistry.EVENT_RUN_FINISHED)) {
+            registry.emit(TriggerRegistry.EVENT_RUN_FINISHED, run);
+        }
     }
 
     /**

@@ -1,6 +1,7 @@
 /**
  * Optional shared Java helpers for Operations and Routine authors: document reading
  * ({@link escoria.toolkit.Documents}), desktop access ({@link escoria.toolkit.DesktopAccess},
+ * {@link escoria.toolkit.DesktopWindows}, {@link escoria.toolkit.DesktopInput},
  * {@link escoria.toolkit.MouseButtons}, {@link escoria.toolkit.ForegroundApplication},
  * and {@link escoria.toolkit.DesktopApplications}), independent desktop text and fluent
  * multi-value forms ({@link escoria.toolkit.DesktopText}, {@link escoria.toolkit.DesktopForms}

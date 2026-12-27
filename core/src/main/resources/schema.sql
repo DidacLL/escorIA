@@ -36,3 +36,20 @@ CREATE TABLE IF NOT EXISTS routines (
     shared_operations TEXT NOT NULL DEFAULT '[]',
     body TEXT NOT NULL
 );
+
+-- Instantiated Triggers binding events or OS conditions to Operation/Routine classes.
+CREATE TABLE IF NOT EXISTS triggers (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    trigger_class TEXT NOT NULL,
+    config_json TEXT,
+    operation_class TEXT NOT NULL,
+    input_json TEXT,
+    enabled INTEGER NOT NULL
+);
+
+-- Named events declared by Core, Companion, Dashboard, or external callers.
+CREATE TABLE IF NOT EXISTS declared_events (
+    name TEXT PRIMARY KEY,
+    description TEXT NOT NULL DEFAULT ''
+);

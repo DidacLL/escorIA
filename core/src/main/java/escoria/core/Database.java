@@ -21,6 +21,7 @@ import org.jdbi.v3.core.mapper.reflect.ConstructorMapper;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
 
+import escoria.protocol.DeclaredEvent;
 import escoria.protocol.RoutineSource;
 import escoria.protocol.RunDTO;
 import escoria.protocol.RunSummary;
@@ -133,6 +134,16 @@ public class Database {
             });
         jdbi.registerRowMapper(ConstructorMapper.factory(RunDTO.class));
         jdbi.registerRowMapper(ConstructorMapper.factory(RunSummary.class));
+        jdbi.registerRowMapper(ConstructorMapper.factory(DeclaredEvent.class));
+        jdbi.registerRowMapper(StoredTrigger.class, (rs, ctx) -> new StoredTrigger(
+            UUID.fromString(rs.getString("id")),
+            rs.getString("name"),
+            rs.getString("trigger_class"),
+            rs.getString("config_json"),
+            rs.getString("operation_class"),
+            rs.getString("input_json"),
+            rs.getInt("enabled") != 0
+        ));
 
         String schema;
         try (var resource = Database.class.getResourceAsStream("/schema.sql")) {
@@ -449,6 +460,98 @@ public class Database {
                 ORDER BY started_at DESC
                 """)
             .mapTo(RunSummary.class)
+            .list());
+    }
+
+    // --- Triggers and declared events ---
+
+    /** Raw SQLite row for a persisted trigger; decoded once into concrete Java types on startup. */
+    record StoredTrigger(
+        UUID id,
+        String name,
+        String triggerClass,
+        String configJson,
+        String operationClass,
+        String inputJson,
+        boolean enabled
+    ) {}
+
+    /** Decodes a stored JSON column directly into {@code type}, or returns {@code null} when absent. */
+    <T> T decodeJson(String json, Class<T> type) {
+        if (json == null || json.isBlank() || type == Void.class) {
+            return null;
+        }
+        return mapper.readValue(json, type);
+    }
+
+    /** Inserts or updates a persisted trigger synchronously through the serialized writer. */
+    void saveTrigger(Trigger trigger) {
+        String configJson = trigger.getConfig() == null ? null : mapper.writeValueAsString(trigger.getConfig());
+        String inputJson = trigger.getInput() == null ? null : mapper.writeValueAsString(trigger.getInput());
+        submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
+            INSERT INTO triggers (
+                id, name, trigger_class, config_json, operation_class, input_json, enabled
+            ) VALUES (:id, :name, :triggerClass, :configJson, :operationClass, :inputJson, :enabled)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                trigger_class = excluded.trigger_class,
+                config_json = excluded.config_json,
+                operation_class = excluded.operation_class,
+                input_json = excluded.input_json,
+                enabled = excluded.enabled
+            """)
+            .bind("id", trigger.getId().toString())
+            .bind("name", trigger.getName())
+            .bind("triggerClass", trigger.getClass().getName())
+            .bind("configJson", configJson)
+            .bind("operationClass", trigger.getOperationClass().getName())
+            .bind("inputJson", inputJson)
+            .bind("enabled", trigger.isEnabled() ? 1 : 0)
+            .execute())).join();
+    }
+
+    /** Updates a trigger's enabled flag synchronously through the serialized writer. */
+    void setTriggerEnabled(UUID id, boolean enabled) {
+        submit(() -> jdbi.useHandle(handle -> handle
+            .createUpdate("UPDATE triggers SET enabled = :enabled WHERE id = :id")
+            .bind("enabled", enabled ? 1 : 0)
+            .bind("id", id.toString())
+            .execute())).join();
+    }
+
+    /** Removes a persisted trigger by UUID. */
+    void deleteTrigger(UUID id) {
+        submit(() -> jdbi.useHandle(handle -> handle
+            .createUpdate("DELETE FROM triggers WHERE id = :id")
+            .bind("id", id.toString())
+            .execute())).join();
+    }
+
+    /** Returns all persisted trigger rows ordered by name. */
+    List<StoredTrigger> getStoredTriggers() {
+        return jdbi.withHandle(handle -> handle
+            .createQuery("SELECT * FROM triggers ORDER BY name, id")
+            .mapTo(StoredTrigger.class)
+            .list());
+    }
+
+    /** Declares or updates a named event for {@link EventTrigger}s. */
+    void declareEvent(String name, String description) {
+        submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
+            INSERT INTO declared_events (name, description)
+            VALUES (:name, :description)
+            ON CONFLICT(name) DO UPDATE SET description = excluded.description
+            """)
+            .bind("name", name)
+            .bind("description", description == null ? "" : description)
+            .execute())).join();
+    }
+
+    /** Returns all declared event names ordered alphabetically. */
+    List<DeclaredEvent> getDeclaredEvents() {
+        return jdbi.withHandle(handle -> handle
+            .createQuery("SELECT name, description FROM declared_events ORDER BY name")
+            .mapTo(DeclaredEvent.class)
             .list());
     }
 }
