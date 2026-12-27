@@ -12,6 +12,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -21,6 +22,7 @@ import org.jdbi.v3.core.mapper.reflect.ConstructorMapper;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
 
+import escoria.protocol.DeclaredEventDTO;
 import escoria.protocol.RoutineSource;
 import escoria.protocol.RunDTO;
 import escoria.protocol.RunSummary;
@@ -102,6 +104,9 @@ public class Database {
         jdbi = Jdbi.create(source);
         jdbi.registerRowMapper(
             ConstructorMapper.factory(RoutineSource.class)
+        );
+        jdbi.registerRowMapper(
+            ConstructorMapper.factory(DeclaredEventDTO.class)
         );
 
         // SQLite stores UUIDs, Instants and JSON payloads as TEXT columns.
@@ -449,6 +454,164 @@ public class Database {
                 ORDER BY started_at DESC
                 """)
             .mapTo(RunSummary.class)
+            .list());
+    }
+
+    // --- Persisted Triggers and Declared Events ---
+
+    record PersistedTrigger(
+        UUID id,
+        String triggerClass,
+        String name,
+        String operationClass,
+        Object input,
+        Object config,
+        boolean enabled
+    ) {}
+
+    private record TriggerRow(
+        UUID id,
+        String triggerClass,
+        String name,
+        String operationClass,
+        String inputJson,
+        String configJson,
+        boolean enabled
+    ) {}
+
+    void saveTrigger(
+        UUID id,
+        String triggerClass,
+        String name,
+        String operationClass,
+        Object input,
+        Object config,
+        boolean enabled
+    ) {
+        submit(() -> {
+            String inputJson = input == null ? null : mapper.writeValueAsString(input);
+            String configJson = config == null ? null : mapper.writeValueAsString(config);
+
+            jdbi.useHandle(handle -> handle.createUpdate("""
+                INSERT INTO triggers (
+                    id, trigger_class, name, operation_class, input, config, enabled
+                ) VALUES (:id, :triggerClass, :name, :operationClass, :input, :config, :enabled)
+                ON CONFLICT(id) DO UPDATE SET
+                    trigger_class = excluded.trigger_class,
+                    name = excluded.name,
+                    operation_class = excluded.operation_class,
+                    input = excluded.input,
+                    config = excluded.config,
+                    enabled = excluded.enabled
+                """)
+                .bind("id", id.toString())
+                .bind("triggerClass", triggerClass)
+                .bind("name", name)
+                .bind("operationClass", operationClass)
+                .bind("input", inputJson)
+                .bind("config", configJson)
+                .bind("enabled", enabled ? 1 : 0)
+                .execute());
+        }).join();
+    }
+
+    void deleteTrigger(UUID id) {
+        submit(() -> jdbi.useHandle(handle -> handle
+            .createUpdate("DELETE FROM triggers WHERE id = :id")
+            .bind("id", id.toString())
+            .execute())).join();
+    }
+
+    void setTriggerEnabled(UUID id, boolean enabled) {
+        submit(() -> jdbi.useHandle(handle -> handle
+            .createUpdate("UPDATE triggers SET enabled = :enabled WHERE id = :id")
+            .bind("enabled", enabled ? 1 : 0)
+            .bind("id", id.toString())
+            .execute())).join();
+    }
+
+    List<PersistedTrigger> loadTriggers(
+        Function<String, Class<?>> operationInputTypes,
+        Function<String, Class<?>> triggerConfigTypes
+    ) {
+        List<TriggerRow> rows = jdbi.withHandle(handle -> handle
+            .createQuery("""
+                SELECT id, trigger_class, name, operation_class, input, config, enabled
+                FROM triggers
+                ORDER BY name, id
+                """)
+            .map((rs, ctx) -> new TriggerRow(
+                UUID.fromString(rs.getString("id")),
+                rs.getString("trigger_class"),
+                rs.getString("name"),
+                rs.getString("operation_class"),
+                rs.getString("input"),
+                rs.getString("config"),
+                rs.getInt("enabled") != 0
+            ))
+            .list());
+
+        return rows.stream()
+            .map(row -> {
+                Class<?> inputType = operationInputTypes == null
+                    ? null : operationInputTypes.apply(row.operationClass());
+                Class<?> configType = triggerConfigTypes == null
+                    ? null : triggerConfigTypes.apply(row.triggerClass());
+
+                Object input = decodeOrNull(row.inputJson(), inputType, "input", row.id());
+                Object config = decodeOrNull(row.configJson(), configType, "config", row.id());
+
+                return new PersistedTrigger(
+                    row.id(),
+                    row.triggerClass(),
+                    row.name(),
+                    row.operationClass(),
+                    input,
+                    config,
+                    row.enabled()
+                );
+            })
+            .toList();
+    }
+
+    private Object decodeOrNull(String json, Class<?> targetType, String field, UUID triggerId) {
+        if (json == null || json.isBlank() || targetType == null || targetType == Void.class) {
+            return null;
+        }
+        try {
+            return mapper.readValue(json, targetType);
+        } catch (RuntimeException failure) {
+            logger.log(
+                Level.WARNING,
+                "Cannot deserialize Trigger " + field + " for " + triggerId + " as " + targetType.getName(),
+                failure
+            );
+            return null;
+        }
+    }
+
+    void declareEvent(String name, String description) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Event name must not be blank");
+        }
+        String normalizedName = name.strip();
+        String desc = description == null ? "" : description;
+
+        submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
+            INSERT INTO declared_events (name, description)
+            VALUES (:name, :description)
+            ON CONFLICT(name) DO UPDATE SET
+                description = excluded.description
+            """)
+            .bind("name", normalizedName)
+            .bind("description", desc)
+            .execute())).join();
+    }
+
+    List<DeclaredEventDTO> getDeclaredEvents() {
+        return jdbi.withHandle(handle -> handle
+            .createQuery("SELECT name, description FROM declared_events ORDER BY name")
+            .mapTo(DeclaredEventDTO.class)
             .list());
     }
 }

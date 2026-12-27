@@ -10,7 +10,7 @@ public final class Application {
 
     public static void main(String[] args) throws IOException {
         var core = new Core();
-        core.start(DocumentInbox::start);
+        core.start();
         Runtime.getRuntime().addShutdownHook(new Thread(core::stop));
     }
 }

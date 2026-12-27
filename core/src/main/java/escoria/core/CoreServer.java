@@ -28,6 +28,7 @@ public class CoreServer {
 
     private final CoreEndpoints endpoints;
     private final Core core;
+    private final int port;
     private final java.util.concurrent.atomic.AtomicBoolean stopping =
         new java.util.concurrent.atomic.AtomicBoolean();
 
@@ -38,15 +39,26 @@ public class CoreServer {
         new ConcurrentHashMap<>();
 
     public CoreServer(Core core) {
+        this(core, LocalProtocol.PORT);
+    }
+
+    /** Creates a loopback TCP server bound to {@code port} (or ephemeral port when {@code 0}). */
+    public CoreServer(Core core, int port) {
         this.core = core;
+        this.port = port;
         this.endpoints = new CoreEndpoints(core);
+    }
+
+    /** Returns the bound loopback port, or the configured port before {@link #bind()}. */
+    public int getPort() {
+        return socket != null ? socket.getLocalPort() : port;
     }
 
     /** Binds loopback TCP early so a duplicate Core fails before opening storage or resuming Runs. */
     public void bind() throws IOException {
         if (socket == null) {
             socket = new ServerSocket(
-                LocalProtocol.PORT,
+                port,
                 0,
                 InetAddress.getLoopbackAddress()
             );

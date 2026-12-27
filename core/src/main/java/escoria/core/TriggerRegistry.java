@@ -1,0 +1,488 @@
+package escoria.core;
+
+import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/**
+ * Coordinates lifecycle, persistence, active-event indexing, and atomic enable/update rollback
+ * for all {@link Trigger} instances owned by a {@link Core}.
+ */
+final class TriggerRegistry implements AutoCloseable {
+
+    private static final Logger logger = Logger.getLogger(TriggerRegistry.class.getName());
+
+    private final Core core;
+    private final DirectoryWatcher directoryWatcher = new DirectoryWatcher();
+    private final Map<UUID, Trigger> triggers = new LinkedHashMap<>();
+    private final Map<String, Set<EventTrigger>> eventIndex = new LinkedHashMap<>();
+    private boolean closed;
+    private int activeEmissions;
+
+    TriggerRegistry(Core core) {
+        this.core = core;
+    }
+
+    DirectoryWatcher getDirectoryWatcher() {
+        return directoryWatcher;
+    }
+
+    synchronized void loadPersistedTriggers() {
+        var operationTypes = core.getOperations();
+        var triggerTypes = core.getTriggerTypes();
+        var persisted = core.getDatabase().loadTriggers(
+            opClass -> {
+                var info = operationTypes.get(opClass);
+                return info == null ? null : info.inputType();
+            },
+            trigClass -> {
+                var info = triggerTypes.get(trigClass);
+                return info == null ? null : info.configType();
+            }
+        );
+
+        for (var saved : persisted) {
+            var triggerInfo = triggerTypes.get(saved.triggerClass());
+            if (triggerInfo == null) {
+                logger.log(
+                    Level.WARNING,
+                    "Skipping persisted Trigger " + saved.id() + " with unknown triggerClass: " + saved.triggerClass()
+                );
+                continue;
+            }
+            var opInfo = operationTypes.get(saved.operationClass());
+            if (opInfo == null) {
+                logger.log(
+                    Level.WARNING,
+                    "Skipping persisted Trigger " + saved.id() + " with unknown operationClass: " + saved.operationClass()
+                );
+                continue;
+            }
+
+            Trigger trigger;
+            try {
+                trigger = instantiate(
+                    triggerInfo,
+                    saved.id(),
+                    saved.name(),
+                    opInfo.type(),
+                    saved.input(),
+                    saved.enabled(),
+                    saved.config()
+                );
+            } catch (RuntimeException failure) {
+                logger.log(
+                    Level.WARNING,
+                    "Skipping invalid persisted Trigger " + saved.id() + " (" + saved.name() + ")",
+                    failure
+                );
+                continue;
+            }
+
+            triggers.put(trigger.getId(), trigger);
+
+            if (trigger.isEnabled()) {
+                try {
+                    trigger.onEnable();
+                } catch (IOException | RuntimeException failure) {
+                    logger.log(
+                        Level.WARNING,
+                        "Cannot enable persisted Trigger " + trigger.getId() + " (" + trigger.getName() + "); disabling",
+                        failure
+                    );
+                    trigger.setEnabled(false);
+                    safeDisable(trigger);
+                    try {
+                        core.getDatabase().setTriggerEnabled(trigger.getId(), false);
+                    } catch (RuntimeException dbFailure) {
+                        logger.log(Level.WARNING, "Cannot persist disabled state for Trigger " + trigger.getId(), dbFailure);
+                    }
+                }
+            }
+        }
+    }
+
+    synchronized List<Trigger> list() {
+        return List.copyOf(triggers.values());
+    }
+
+    synchronized Trigger get(UUID id) {
+        return triggers.get(id);
+    }
+
+    synchronized Trigger create(
+        String triggerClass,
+        String name,
+        String operationClass,
+        Object input,
+        Object config,
+        boolean enabled
+    ) {
+        ensureOpen();
+        var triggerInfo = requireTriggerType(triggerClass);
+        var opInfo = requireOperation(operationClass);
+        Object normalizedInput = normalizeInput(opInfo.inputType(), input);
+        Object normalizedConfig = normalizeConfig(triggerInfo.configType(), config);
+
+        UUID id = UUID.randomUUID();
+        Trigger trigger = instantiate(
+            triggerInfo,
+            id,
+            name,
+            opInfo.type(),
+            normalizedInput,
+            enabled,
+            normalizedConfig
+        );
+
+        core.getDatabase().saveTrigger(
+            trigger.getId(),
+            triggerInfo.type().getName(),
+            trigger.getName(),
+            opInfo.type().getName(),
+            trigger.getInput(),
+            trigger.getConfig(),
+            enabled
+        );
+        triggers.put(id, trigger);
+
+        if (enabled) {
+            try {
+                trigger.onEnable();
+            } catch (IOException | RuntimeException | Error failure) {
+                safeDisable(trigger);
+                triggers.remove(id);
+                try {
+                    core.getDatabase().deleteTrigger(id);
+                } catch (RuntimeException rollbackFailure) {
+                    failure.addSuppressed(rollbackFailure);
+                }
+                throw wrapEnableFailure(failure);
+            }
+        }
+
+        return trigger;
+    }
+
+    synchronized Trigger update(
+        UUID id,
+        String name,
+        String operationClass,
+        Object input,
+        Object config,
+        boolean enabled
+    ) {
+        ensureOpen();
+        if (id == null) {
+            throw new IllegalArgumentException("Trigger id must not be null");
+        }
+        Trigger previous = triggers.get(id);
+        if (previous == null) {
+            throw new IllegalArgumentException("Unknown Trigger: " + id);
+        }
+
+        String triggerClass = previous.getClass().getName();
+        var triggerInfo = requireTriggerType(triggerClass);
+        var opInfo = requireOperation(operationClass);
+        Object normalizedInput = normalizeInput(opInfo.inputType(), input);
+        Object normalizedConfig = normalizeConfig(triggerInfo.configType(), config);
+
+        Trigger updated = instantiate(
+            triggerInfo,
+            id,
+            name,
+            opInfo.type(),
+            normalizedInput,
+            enabled,
+            normalizedConfig
+        );
+
+        boolean wasEnabled = previous.isEnabled();
+        if (wasEnabled) {
+            safeDisable(previous);
+        }
+
+        try {
+            core.getDatabase().saveTrigger(
+                id,
+                triggerClass,
+                updated.getName(),
+                opInfo.type().getName(),
+                updated.getInput(),
+                updated.getConfig(),
+                enabled
+            );
+            triggers.put(id, updated);
+            if (enabled) {
+                updated.onEnable();
+            }
+            return updated;
+        } catch (IOException | RuntimeException | Error failure) {
+            safeDisable(updated);
+            triggers.put(id, previous);
+            try {
+                core.getDatabase().saveTrigger(
+                    id,
+                    triggerClass,
+                    previous.getName(),
+                    previous.getOperationClass().getName(),
+                    previous.getInput(),
+                    previous.getConfig(),
+                    wasEnabled
+                );
+            } catch (RuntimeException rollbackFailure) {
+                failure.addSuppressed(rollbackFailure);
+            }
+            if (wasEnabled) {
+                try {
+                    previous.onEnable();
+                } catch (IOException | RuntimeException reenableFailure) {
+                    failure.addSuppressed(reenableFailure);
+                }
+            }
+            throw wrapEnableFailure(failure);
+        }
+    }
+
+    synchronized Trigger setEnabled(UUID id, boolean enabled) {
+        ensureOpen();
+        if (id == null) {
+            throw new IllegalArgumentException("Trigger id must not be null");
+        }
+        Trigger trigger = triggers.get(id);
+        if (trigger == null) {
+            throw new IllegalArgumentException("Unknown Trigger: " + id);
+        }
+        if (trigger.isEnabled() == enabled) {
+            return trigger;
+        }
+
+        if (enabled) {
+            try {
+                trigger.setEnabled(true);
+                trigger.onEnable();
+                core.getDatabase().setTriggerEnabled(id, true);
+            } catch (IOException | RuntimeException | Error failure) {
+                trigger.setEnabled(false);
+                safeDisable(trigger);
+                try {
+                    core.getDatabase().setTriggerEnabled(id, false);
+                } catch (RuntimeException rollbackFailure) {
+                    failure.addSuppressed(rollbackFailure);
+                }
+                throw wrapEnableFailure(failure);
+            }
+        } else {
+            trigger.setEnabled(false);
+            safeDisable(trigger);
+            core.getDatabase().setTriggerEnabled(id, false);
+        }
+        return trigger;
+    }
+
+    synchronized void delete(UUID id) {
+        ensureOpen();
+        if (id == null) {
+            throw new IllegalArgumentException("Trigger id must not be null");
+        }
+        Trigger removed = triggers.remove(id);
+        if (removed == null) {
+            throw new IllegalArgumentException("Unknown Trigger: " + id);
+        }
+        removed.setEnabled(false);
+        safeDisable(removed);
+        core.getDatabase().deleteTrigger(id);
+    }
+
+    synchronized void registerEventTrigger(String eventName, EventTrigger trigger) {
+        eventIndex.computeIfAbsent(eventName, ignored -> new LinkedHashSet<>()).add(trigger);
+    }
+
+    synchronized void unregisterEventTrigger(String eventName, EventTrigger trigger) {
+        Set<EventTrigger> registered = eventIndex.get(eventName);
+        if (registered != null) {
+            registered.remove(trigger);
+            if (registered.isEmpty()) {
+                eventIndex.remove(eventName);
+            }
+        }
+    }
+
+    List<UUID> emitEvent(String eventName, Object eventData) {
+        if (eventName == null || eventName.isBlank()) {
+            throw new IllegalArgumentException("Event name must not be blank");
+        }
+        String normalizedName = eventName.strip();
+        List<EventTrigger> targets;
+        synchronized (this) {
+            ensureOpen();
+            Set<EventTrigger> registered = eventIndex.get(normalizedName);
+            if (registered == null || registered.isEmpty()) {
+                return List.of();
+            }
+            targets = List.copyOf(registered);
+            activeEmissions++;
+        }
+
+        try {
+            var runIds = new ArrayList<UUID>(targets.size());
+            for (EventTrigger trigger : targets) {
+                if (!trigger.isEnabled()) {
+                    continue;
+                }
+                Run run = trigger.fireAndReturnRun(eventData);
+                runIds.add(run.getId());
+            }
+            return List.copyOf(runIds);
+        } finally {
+            synchronized (this) {
+                activeEmissions--;
+                if (activeEmissions == 0) {
+                    notifyAll();
+                }
+            }
+        }
+    }
+
+    @Override
+    public void close() {
+        List<Trigger> snapshot;
+        boolean interrupted = false;
+        synchronized (this) {
+            boolean firstClose = !closed;
+            closed = true;
+            while (activeEmissions > 0) {
+                try {
+                    wait();
+                } catch (InterruptedException caught) {
+                    interrupted = true;
+                }
+            }
+            if (!firstClose) {
+                if (interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+                return;
+            }
+            snapshot = List.copyOf(triggers.values());
+            triggers.clear();
+            eventIndex.clear();
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+        for (Trigger trigger : snapshot) {
+            trigger.setEnabled(false);
+            safeDisable(trigger);
+        }
+        directoryWatcher.close();
+    }
+
+    private void ensureOpen() {
+        if (closed) {
+            throw new IllegalStateException("TriggerRegistry is closed");
+        }
+    }
+
+    private Core.TriggerInfo requireTriggerType(String triggerClass) {
+        if (triggerClass == null || triggerClass.isBlank()) {
+            throw new IllegalArgumentException("Trigger class must not be blank");
+        }
+        var info = core.getTriggerTypes().get(triggerClass.strip());
+        if (info == null) {
+            throw new IllegalArgumentException("Unknown Trigger type: " + triggerClass);
+        }
+        return info;
+    }
+
+    private Core.OperationInfo requireOperation(String operationClass) {
+        if (operationClass == null || operationClass.isBlank()) {
+            throw new IllegalArgumentException("Operation class must not be blank");
+        }
+        var info = core.getOperations().get(operationClass.strip());
+        if (info == null) {
+            throw new IllegalArgumentException("Unknown Operation: " + operationClass);
+        }
+        return info;
+    }
+
+    private static Object normalizeInput(Class<?> inputType, Object input) {
+        if (input == null || inputType == Void.class) {
+            return null;
+        }
+        if (!inputType.isInstance(input)) {
+            throw new IllegalArgumentException(
+                "Configured input of type " + input.getClass().getName()
+                    + " is incompatible with Operation input type " + inputType.getName()
+            );
+        }
+        return input;
+    }
+
+    private static Object normalizeConfig(Class<?> configType, Object config) {
+        if (configType == Void.class) {
+            return null;
+        }
+        if (config == null) {
+            return null;
+        }
+        if (!configType.isInstance(config)) {
+            throw new IllegalArgumentException(
+                "Trigger config of type " + config.getClass().getName()
+                    + " is incompatible with " + configType.getName()
+            );
+        }
+        return config;
+    }
+
+    private Trigger instantiate(
+        Core.TriggerInfo info,
+        UUID id,
+        String name,
+        Class<? extends Operation<?, ?>> operationClass,
+        Object input,
+        boolean enabled,
+        Object config
+    ) {
+        try {
+            if (info.constructor().getParameterCount() == 6) {
+                return info.constructor().newInstance(core, id, name, operationClass, input, enabled);
+            }
+            return info.constructor().newInstance(core, id, name, operationClass, input, enabled, config);
+        } catch (InvocationTargetException failure) {
+            Throwable cause = failure.getCause();
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw new IllegalArgumentException("Cannot construct Trigger " + info.type().getName(), cause);
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalArgumentException("Cannot construct Trigger " + info.type().getName(), failure);
+        }
+    }
+
+    private static void safeDisable(Trigger trigger) {
+        try {
+            trigger.close();
+        } catch (RuntimeException failure) {
+            logger.log(Level.WARNING, "Cannot disable Trigger " + trigger.getId(), failure);
+        }
+    }
+
+    private static RuntimeException wrapEnableFailure(Throwable failure) {
+        if (failure instanceof RuntimeException runtime) {
+            return runtime;
+        }
+        if (failure instanceof Error error) {
+            throw error;
+        }
+        return new IllegalStateException("Cannot enable Trigger: " + failure.getMessage(), failure);
+    }
+}

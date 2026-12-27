@@ -11,6 +11,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import escoria.protocol.CreateTriggerRequest;
+import escoria.protocol.DeclaredEventDTO;
+import escoria.protocol.EventEmissionDTO;
 import escoria.protocol.FamilyDTO;
 import escoria.protocol.FieldDTO;
 import escoria.protocol.NotificationResponse;
@@ -21,7 +24,11 @@ import escoria.protocol.RoutineSource;
 import escoria.protocol.RunDTO;
 import escoria.protocol.RunRequest;
 import escoria.protocol.RunSummary;
+import escoria.protocol.TriggerDTO;
+import escoria.protocol.TriggerEnableRequest;
+import escoria.protocol.TriggerTypeDTO;
 import escoria.protocol.TypeDTO;
+import escoria.protocol.UpdateTriggerRequest;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -94,6 +101,39 @@ public class CoreEndpoints {
                     core.respondNotification(reply.id(), reply.answer());
                     yield null;
                 }
+
+                case "getTriggerTypes" -> getTriggerTypes();
+
+                case "getTriggers" -> getTriggers();
+
+                case "createTrigger" -> createTrigger(
+                    mapper.treeToValue(request.arguments(), CreateTriggerRequest.class)
+                );
+
+                case "updateTrigger" -> updateTrigger(
+                    mapper.treeToValue(request.arguments(), UpdateTriggerRequest.class)
+                );
+
+                case "setTriggerEnabled" -> setTriggerEnabled(
+                    mapper.treeToValue(request.arguments(), TriggerEnableRequest.class)
+                );
+
+                case "deleteTrigger" -> {
+                    core.deleteTrigger(mapper.treeToValue(request.arguments(), UUID.class));
+                    yield null;
+                }
+
+                case "declareEvent" -> {
+                    var event = mapper.treeToValue(request.arguments(), DeclaredEventDTO.class);
+                    core.declareEvent(event.name(), event.description());
+                    yield null;
+                }
+
+                case "getDeclaredEvents" -> getDeclaredEvents();
+
+                case "emitEvent" -> emitEvent(
+                    mapper.treeToValue(request.arguments(), EventEmissionDTO.class)
+                );
 
                 case "stop" -> {
                     // CoreServer initiates shutdown after writing this process identity.
@@ -298,5 +338,141 @@ public class CoreEndpoints {
             input,
             request.callerId()
         ).getId();
+    }
+
+    private List<TriggerTypeDTO> getTriggerTypes() {
+        return core.getTriggerTypes().values().stream()
+            .map(info -> new TriggerTypeDTO(
+                info.type().getName(),
+                Operation.titleOf(info.type()),
+                Operation.descriptionOf(info.type()),
+                describeType(info.configType(), new HashSet<>())
+            ))
+            .sorted(Comparator.comparing(TriggerTypeDTO::className))
+            .toList();
+    }
+
+    private List<TriggerDTO> getTriggers() {
+        return core.getTriggers().stream()
+            .map(this::toTriggerDTO)
+            .toList();
+    }
+
+    private TriggerDTO createTrigger(CreateTriggerRequest request) {
+        var triggerInfo = core.getTriggerTypes().get(request.triggerClass());
+        if (triggerInfo == null) {
+            throw new IllegalArgumentException("Unknown Trigger type: " + request.triggerClass());
+        }
+        var opInfo = core.getOperations().get(request.operationClass());
+        if (opInfo == null) {
+            throw new IllegalArgumentException("Unknown Operation: " + request.operationClass());
+        }
+
+        Object input = decodeNode(request.input(), opInfo.inputType());
+        Object config = decodeNode(request.config(), triggerInfo.configType());
+
+        return toTriggerDTO(core.createTrigger(
+            request.triggerClass(),
+            request.name(),
+            request.operationClass(),
+            input,
+            config,
+            request.enabled()
+        ));
+    }
+
+    private TriggerDTO updateTrigger(UpdateTriggerRequest request) {
+        Trigger existing = core.getTrigger(request.id());
+        if (existing == null) {
+            throw new IllegalArgumentException("Unknown Trigger: " + request.id());
+        }
+        var triggerInfo = core.getTriggerTypes().get(existing.getClass().getName());
+        if (triggerInfo == null) {
+            throw new IllegalArgumentException("Unknown Trigger type: " + existing.getClass().getName());
+        }
+        var opInfo = core.getOperations().get(request.operationClass());
+        if (opInfo == null) {
+            throw new IllegalArgumentException("Unknown Operation: " + request.operationClass());
+        }
+
+        Object input = decodeNode(request.input(), opInfo.inputType());
+        Object config = decodeNode(request.config(), triggerInfo.configType());
+
+        return toTriggerDTO(core.updateTrigger(
+            request.id(),
+            request.name(),
+            request.operationClass(),
+            input,
+            config,
+            request.enabled()
+        ));
+    }
+
+    private TriggerDTO setTriggerEnabled(TriggerEnableRequest request) {
+        return toTriggerDTO(core.setTriggerEnabled(request.id(), request.enabled()));
+    }
+
+    private List<DeclaredEventDTO> getDeclaredEvents() {
+        return core.getDeclaredEvents().stream()
+            .map(event -> new DeclaredEventDTO(event.name(), event.description()))
+            .toList();
+    }
+
+    private List<UUID> emitEvent(EventEmissionDTO request) {
+        if (request.payload() == null || request.payload().isNull()) {
+            return core.emitEvent(request.eventName(), null);
+        }
+        return core.emitEventPayload(request.eventName(), new JsonEventPayload(request.payload(), mapper));
+    }
+
+    private Object decodeNode(JsonNode node, Class<?> targetType) {
+        if (node == null || node.isNull() || targetType == null || targetType == Void.class) {
+            return null;
+        }
+        return mapper.treeToValue(node, targetType);
+    }
+
+    private TriggerDTO toTriggerDTO(Trigger trigger) {
+        return new TriggerDTO(
+            trigger.getId(),
+            trigger.getClass().getName(),
+            trigger.getName(),
+            trigger.getOperationClass().getName(),
+            trigger.getInput() == null ? null : mapper.valueToTree(trigger.getInput()),
+            trigger.getConfig() == null ? null : mapper.valueToTree(trigger.getConfig()),
+            trigger.isEnabled()
+        );
+    }
+
+    private record JsonEventPayload(JsonNode node, ObjectMapper mapper) implements EventPayload {
+        @Override
+        public boolean isObject() {
+            return node.isObject();
+        }
+
+        @Override
+        public Set<String> fieldNames() {
+            if (!node.isObject()) {
+                return Set.of();
+            }
+            return Set.copyOf(node.propertyNames());
+        }
+
+        @Override
+        public Object decodeField(String name, Type targetType) {
+            JsonNode field = node.get(name);
+            if (field == null || field.isNull()) {
+                return null;
+            }
+            return mapper.treeToValue(field, mapper.constructType(targetType));
+        }
+
+        @Override
+        public Object decodeAs(Class<?> targetType) {
+            if (targetType == String.class && !node.isString()) {
+                return node.isValueNode() ? node.asString() : mapper.writeValueAsString(node);
+            }
+            return mapper.treeToValue(node, targetType);
+        }
     }
 }

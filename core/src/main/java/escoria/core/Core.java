@@ -2,6 +2,7 @@ package escoria.core;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -11,10 +12,10 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.logging.FileHandler;
@@ -23,6 +24,7 @@ import java.util.logging.Logger;
 import java.util.logging.SimpleFormatter;
 
 import escoria.protocol.ApplicationPaths;
+import escoria.protocol.LocalProtocol;
 import escoria.protocol.Notification;
 import escoria.protocol.SystemResources;
 
@@ -57,8 +59,19 @@ public class Core {
         Class<?> outputType
     ) {}
 
+    /** Discovered concrete Trigger subclass, its configuration class and invocation constructor. */
+    public record TriggerInfo(
+        Class<? extends Trigger> type,
+        Class<?> configType,
+        Constructor<? extends Trigger> constructor
+    ) {}
+
+    private final Path root;
+    private final int port;
+
     private Map<String, OperationInfo> operations = Map.of();
     private Map<String, FamilyInfo> families = Map.of();
+    private Map<String, TriggerInfo> triggerTypes = Map.of();
     private final OwnerNotifications ownerNotifications = new OwnerNotifications();
 
     private URLClassLoader routineClassLoader;
@@ -69,7 +82,34 @@ public class Core {
     private Database database;
     private CoreServer server;
     private SystemResourceProbe resourceProbe;
+    private TriggerRegistry triggerRegistry;
     private AutoCloseable backgroundListener;
+
+    /** Creates a Core rooted at {@link ApplicationPaths#ROOT} on {@link LocalProtocol#PORT}. */
+    public Core() {
+        this(ApplicationPaths.ROOT, LocalProtocol.PORT);
+    }
+
+    /** Creates a Core rooted at {@code root} using {@link LocalProtocol#PORT}. */
+    public Core(Path root) {
+        this(root, LocalProtocol.PORT);
+    }
+
+    /** Creates a Core rooted at {@code root} binding its loopback server to {@code port}. */
+    public Core(Path root, int port) {
+        this.root = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();
+        this.port = port;
+    }
+
+    /** Returns the normalized writable root directory for this Core instance. */
+    public Path getRoot() {
+        return root;
+    }
+
+    /** Returns the bound loopback TCP port, or the configured port before {@link #start()}. */
+    public int getPort() {
+        return server != null ? server.getPort() : port;
+    }
 
     public static void main(String[] args) throws IOException {
         var core = new Core();
@@ -92,15 +132,17 @@ public class Core {
     public synchronized void start(Function<Core, AutoCloseable> startListener) throws IOException {
         try {
             // Bind the loopback port first so a duplicate Core fails before opening SQLite or resuming Runs.
-            server = new CoreServer(this);
+            server = new CoreServer(this, port);
             server.bind();
 
-            Path directory = ApplicationPaths.ROOT;
-            Path classes = ApplicationPaths.CLASSES;
-            Path logs = ApplicationPaths.LOGS;
+            Path directory = root;
+            Path configuration = directory.resolve("configuration");
+            Path information = directory.resolve("information");
+            Path classes = directory.resolve("classes");
+            Path logs = directory.resolve("logs");
 
-            Files.createDirectories(ApplicationPaths.CONFIGURATION);
-            Files.createDirectories(ApplicationPaths.INFORMATION);
+            Files.createDirectories(configuration);
+            Files.createDirectories(information);
             Files.createDirectories(classes);
             Files.createDirectories(logs);
 
@@ -120,9 +162,12 @@ public class Core {
             routineCompiler = new RoutineCompiler(this, classes);
             routineAuthoring = new RoutineAuthoring(database, routineCompiler);
 
-            discoverOperations();
+            discoverOperations(classes);
+            discoverTriggers();
 
             ownerNotifications.open();
+            triggerRegistry = new TriggerRegistry(this);
+            triggerRegistry.loadPersistedTriggers();
             resumeInterruptedRuns();
 
             backgroundListener = startListener.apply(this);
@@ -133,7 +178,7 @@ public class Core {
         }
     }
 
-    /** Stops frontend requests, awaits active computation and drains pending database writes. */
+    /** Stops frontend requests, deactivates Triggers, awaits active computation and drains database writes. */
     public synchronized void stop() {
         ownerNotifications.close();
         if (backgroundListener != null) {
@@ -144,6 +189,10 @@ public class Core {
             } finally {
                 backgroundListener = null;
             }
+        }
+        if (triggerRegistry != null) {
+            triggerRegistry.close();
+            triggerRegistry = null;
         }
         if (server != null) {
             server.stop();
@@ -185,14 +234,14 @@ public class Core {
      * at startup, without instantiating Operations. Invalid candidates are logged and skipped so
      * a broken class never blocks Core startup.
      */
-    private void discoverOperations() {
+    private void discoverOperations(Path classes) {
         var discoveredOperations = new HashMap<String, OperationInfo>();
         var discoveredFamilies = new HashMap<String, FamilyInfo>();
 
         var graph = new ClassGraph().enableClassInfo();
 
-        // Include ApplicationPaths.CLASSES automatically when not already on java.class.path (e.g. IntelliJ / CLI runs).
-        Path classesDir = ApplicationPaths.CLASSES.toAbsolutePath().normalize();
+        // Include classes/ automatically when not already on java.class.path (e.g. IntelliJ / CLI runs).
+        Path classesDir = classes.toAbsolutePath().normalize();
         if (Files.isDirectory(classesDir) && !isOnClasspath(classesDir)) {
             try {
                 routineClassLoader = new URLClassLoader(
@@ -253,6 +302,92 @@ public class Core {
 
         operations = Map.copyOf(discoveredOperations);
         families = Map.copyOf(discoveredFamilies);
+    }
+
+    /**
+     * Scans the application classpath once at startup for concrete {@link Trigger} subclasses
+     * following the 6- or 7-parameter constructor convention. Invalid candidates are logged and skipped.
+     */
+    private void discoverTriggers() {
+        var discoveredTriggers = new HashMap<String, TriggerInfo>();
+        var graph = new ClassGraph().enableClassInfo();
+        if (routineClassLoader != null) {
+            graph.addClassLoader(routineClassLoader);
+        }
+
+        try (var scan = graph.scan()) {
+            for (var candidate : scan.getSubclasses(Trigger.class.getName())) {
+                if (candidate.isAbstract()
+                    || !candidate.isPublic()
+                    || candidate.isAnonymousInnerClass()
+                    || (candidate.isInnerClass() && !candidate.isStatic())) {
+                    continue;
+                }
+
+                try {
+                    @SuppressWarnings("unchecked")
+                    var type = (Class<? extends Trigger>) candidate.loadClass();
+                    if (Modifier.isAbstract(type.getModifiers()) || type.isLocalClass()) {
+                        continue;
+                    }
+                    discoveredTriggers.put(type.getName(), resolveTrigger(type));
+                } catch (RuntimeException | LinkageError failure) {
+                    logger.log(
+                        Level.WARNING,
+                        "Skipping unloadable or invalid Trigger: " + candidate.getName(),
+                        failure
+                    );
+                }
+            }
+        }
+
+        triggerTypes = Map.copyOf(discoveredTriggers);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static TriggerInfo resolveTrigger(Class<? extends Trigger> type) {
+        Constructor<? extends Trigger> matched = null;
+        Class<?> matchedConfigType = null;
+
+        for (Constructor<?> rawCtor : type.getConstructors()) {
+            Class<?>[] params = rawCtor.getParameterTypes();
+            if (params.length != 6 && params.length != 7) {
+                continue;
+            }
+            if (params[0] != Core.class
+                || params[1] != UUID.class
+                || params[2] != String.class
+                || params[3] != Class.class
+                || params[4] != Object.class
+                || params[5] != boolean.class) {
+                continue;
+            }
+
+            Class<?> configType;
+            if (params.length == 6) {
+                configType = Void.class;
+            } else {
+                Type genericConfig = rawCtor.getGenericParameterTypes()[6];
+                if (!(genericConfig instanceof Class<?> concreteConfig)) {
+                    continue;
+                }
+                configType = concreteConfig;
+            }
+
+            if (matched != null) {
+                throw new IllegalStateException("Ambiguous Trigger constructors on " + type.getName());
+            }
+            matched = (Constructor<? extends Trigger>) rawCtor;
+            matchedConfigType = configType;
+        }
+
+        if (matched == null) {
+            throw new IllegalStateException(
+                "Trigger subclass must declare a public (Core, UUID, String, Class, Object, boolean[, Config]) constructor: "
+                    + type.getName()
+            );
+        }
+        return new TriggerInfo(type, matchedConfigType, matched);
     }
 
     private static boolean isOnClasspath(Path directory) {
@@ -374,6 +509,117 @@ public class Core {
     /** Discovered concrete Operation classes keyed by fully qualified name. */
     public Map<String, OperationInfo> getOperations() {
         return operations;
+    }
+
+    /** Discovered concrete Trigger classes keyed by fully qualified name. */
+    public Map<String, TriggerInfo> getTriggerTypes() {
+        return triggerTypes;
+    }
+
+    /** Returns all configured Triggers currently registered in this Core. */
+    public List<Trigger> getTriggers() {
+        return requireTriggerRegistry().list();
+    }
+
+    /** Returns the configured Trigger with {@code id}, or {@code null} if not found. */
+    public Trigger getTrigger(UUID id) {
+        return requireTriggerRegistry().get(id);
+    }
+
+    /**
+     * Creates, persists and optionally enables a new Trigger bound to an Operation.
+     *
+     * @param triggerClass   fully qualified class name of a discovered {@link Trigger} subclass
+     * @param name           owner-facing Trigger name
+     * @param operationClass fully qualified class name of a discovered {@link Operation}
+     * @param input          optional configured Operation input, or {@code null}
+     * @param config         Trigger-specific configuration object, or {@code null} for {@code Void}
+     * @param enabled        whether to activate the Trigger immediately
+     * @return the created Trigger instance
+     */
+    public Trigger createTrigger(
+        String triggerClass,
+        String name,
+        String operationClass,
+        Object input,
+        Object config,
+        boolean enabled
+    ) {
+        return requireTriggerRegistry().create(triggerClass, name, operationClass, input, config, enabled);
+    }
+
+    /**
+     * Updates an existing Trigger's name, bound Operation, input, configuration and enabled state.
+     * Its {@link Trigger} subclass remains immutable.
+     */
+    public Trigger updateTrigger(
+        UUID id,
+        String name,
+        String operationClass,
+        Object input,
+        Object config,
+        boolean enabled
+    ) {
+        return requireTriggerRegistry().update(id, name, operationClass, input, config, enabled);
+    }
+
+    /** Enables or disables a persisted Trigger live without restarting Core. */
+    public Trigger setTriggerEnabled(UUID id, boolean enabled) {
+        return requireTriggerRegistry().setEnabled(id, enabled);
+    }
+
+    /** Deletes a Trigger from Core and SQLite, deactivating any active listener for it. */
+    public void deleteTrigger(UUID id) {
+        requireTriggerRegistry().delete(id);
+    }
+
+    /** Declares or updates a named event in SQLite for discovery and {@link EventTrigger} binding. */
+    public void declareEvent(String name, String description) {
+        if (database == null) {
+            throw new IllegalStateException("Core is not started");
+        }
+        database.declareEvent(name, description);
+    }
+
+    /** Returns all declared named events ordered by name. */
+    public List<DeclaredEvent> getDeclaredEvents() {
+        if (database == null) {
+            throw new IllegalStateException("Core is not started");
+        }
+        return database.getDeclaredEvents().stream()
+            .map(dto -> new DeclaredEvent(dto.name(), dto.description()))
+            .toList();
+    }
+
+    /**
+     * Emits a named event to all enabled {@link EventTrigger}s registered for {@code eventName}.
+     *
+     * @param eventName name of the event being emitted
+     * @param eventData optional event payload (may be {@code null})
+     * @return UUIDs of any Runs started by matching Triggers
+     */
+    public List<UUID> emitEvent(String eventName, Object eventData) {
+        return requireTriggerRegistry().emitEvent(eventName, eventData);
+    }
+
+    List<UUID> emitEventPayload(String eventName, EventPayload payload) {
+        return requireTriggerRegistry().emitEvent(eventName, payload);
+    }
+
+    private TriggerRegistry requireTriggerRegistry() {
+        TriggerRegistry registry = triggerRegistry;
+        if (registry == null) {
+            throw new IllegalStateException("Core is not started");
+        }
+        return registry;
+    }
+
+    TriggerRegistry getTriggerRegistry() {
+        return requireTriggerRegistry();
+    }
+
+    DirectoryWatcher getDirectoryWatcher() {
+        return requireTriggerRegistry().getDirectoryWatcher();
     }
 
     /** Starts {@code operation} on a new platform thread and returns its {@link Run} immediately. */
