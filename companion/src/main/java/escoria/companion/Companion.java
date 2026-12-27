@@ -26,6 +26,7 @@ import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Cursor;
 import javafx.scene.Scene;
@@ -38,10 +39,13 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
+import javafx.scene.robot.Robot;
 import javafx.scene.shape.Shape;
+import javafx.stage.PopupWindow;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import javafx.stage.Window;
 import javafx.util.Duration;
 
 /**
@@ -55,6 +59,9 @@ import javafx.util.Duration;
  */
 public final class Companion extends Application {
     private static final double DEFAULT_EDGE_INSET = 28.0;
+    private static final double ENVELOPE_PANEL_WIDTH = 340.0;
+    private static final double ENVELOPE_PANEL_HEIGHT = 340.0;
+    private static final double FIXED_STAGE_PADDING = 28.0;
     private static final double BADGE_MARGIN = 2.0;
     private static final double BADGE_GAP = 4.0;
     private static final double MIN_BADGE_HEIGHT = 18.0;
@@ -80,6 +87,8 @@ public final class Companion extends Application {
     private Timeline pollTimeline;
     private PauseTransition pressHoldTimer;
     private PauseTransition singleClickTimer;
+    private Robot pointerRobot;
+    private long lastPointerSampleNanos;
 
     private boolean coreConnected;
     private boolean startupEventEmitted;
@@ -142,10 +151,13 @@ public final class Companion extends Application {
         );
 
         view = new CompanionCreatureView(morphology, quadrant);
+        view.setStagePadding(FIXED_STAGE_PADDING);
+        view.setFixedEnvelope(ENVELOPE_PANEL_WIDTH, ENVELOPE_PANEL_HEIGHT);
         view.setAnchorScreen(anchorScreenX, anchorScreenY);
 
         surfaceContent = new CompanionSurfaceContent();
         surfaceContent.syncFrom(settings);
+        surfaceContent.syncQuadrant(quadrant);
         if (settingsLoadFailed) {
             surfaceContent.setStatusText("Using default settings");
         }
@@ -153,6 +165,12 @@ public final class Companion extends Application {
         view.setContentNode(surfaceContent);
 
         animator = new CompanionAnimator(view, this::updateStageBounds);
+        try {
+            pointerRobot = new Robot();
+        } catch (Throwable ignored) {
+            pointerRobot = null;
+        }
+        animator.setOnBeforeStep(this::sampleDesktopPointer);
 
         configureMessageBadge();
         wireCreatureInteractions();
@@ -168,6 +186,11 @@ public final class Companion extends Application {
         updateStageBounds();
 
         stage.setOnHidden(event -> shutdown());
+        stage.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
+            if (!Boolean.TRUE.equals(isFocused)) {
+                handleStageFocusLost();
+            }
+        });
         stage.show();
 
         animator.playOnce(CompanionGesture.WAKE, 0.9, () -> animator.setAmbientGesture(CompanionGesture.IDLE));
@@ -288,8 +311,14 @@ public final class Companion extends Application {
             Tooltip.install(hitNode, tooltip);
 
             hitNode.setOnMouseEntered(event -> {
-                if (!animator.isSurfaceTargetOpen() && !primaryPressed) {
-                    animator.playOnce(CompanionGesture.HOVER, 1.4, null);
+                if (animator != null) {
+                    animator.updatePointer(
+                        event.getScreenX(),
+                        event.getScreenY(),
+                        anchorScreenX,
+                        anchorScreenY,
+                        morphology.radius()
+                    );
                 }
             });
 
@@ -328,6 +357,8 @@ public final class Companion extends Application {
                 if (!primaryPressed || event.getButton() != MouseButton.PRIMARY) {
                     return;
                 }
+                double prevAnchorX = anchorScreenX;
+                double prevAnchorY = anchorScreenY;
                 double nextX = event.getScreenX() - dragOffsetX;
                 double nextY = event.getScreenY() - dragOffsetY;
                 Rectangle2D vb = resolveScreen(nextX, nextY).getVisualBounds();
@@ -342,6 +373,9 @@ public final class Companion extends Application {
                     cancelTimer(pressHoldTimer);
                     cancelTimer(singleClickTimer);
                     animator.beginHold(CompanionGesture.DRAG);
+                }
+                if (draggedDuringPress) {
+                    animator.updateDragDelta(anchorScreenX - prevAnchorX, anchorScreenY - prevAnchorY);
                 }
                 updateStageBounds();
                 event.consume();
@@ -465,17 +499,12 @@ public final class Companion extends Application {
     void openMenuSurface() {
         view.clearPanelSizeOverride();
         refreshMenuContext();
+        surfaceContent.syncQuadrant(quadrant);
         surfaceContent.setMode(Mode.MENU);
+        refreshSearchResults("");
         animator.openSurface(CompanionGesture.MENU);
         updateStageBounds();
-    }
-
-    void openSearchSurface() {
-        view.clearPanelSizeOverride();
-        surfaceContent.setMode(Mode.SEARCH);
-        refreshSearchResults("");
-        animator.openSurface(CompanionGesture.SEARCH);
-        updateStageBounds();
+        focusStageForOpenSurface();
         Platform.runLater(() -> surfaceContent.focusSearchField(true));
         gateway.submitRefreshCatalog(
             (ops, triggers) -> Platform.runLater(() -> {
@@ -484,7 +513,8 @@ public final class Companion extends Application {
                 }
                 latestOperations = ops;
                 latestTriggers = triggers;
-                if (surfaceContent.getMode() == Mode.SEARCH) {
+                if (surfaceContent.getMode() == Mode.MENU || surfaceContent.getMode() == Mode.SEARCH) {
+                    refreshMenuContext();
                     refreshSearchResults(surfaceContent.getSearchQuery());
                 }
             }),
@@ -492,19 +522,69 @@ public final class Companion extends Application {
         );
     }
 
+    void openSearchSurface() {
+        openMenuSurface();
+    }
+
     void openPresentSurface() {
         view.clearPanelSizeOverride();
+        surfaceContent.syncQuadrant(quadrant);
         surfaceContent.setMode(Mode.PRESENT);
         animator.openSurface(CompanionGesture.PRESENT);
         updateStageBounds();
+        focusStageForOpenSurface();
     }
 
     void openAppearanceSurface() {
         view.setPanelSizeOverride(340.0, 340.0);
+        surfaceContent.syncQuadrant(quadrant);
         surfaceContent.syncFrom(settings);
         surfaceContent.setMode(Mode.APPEARANCE);
         animator.openSurface(CompanionGesture.PRESENT);
         updateStageBounds();
+        focusStageForOpenSurface();
+    }
+
+    private void focusStageForOpenSurface() {
+        if (stage != null) {
+            stage.requestFocus();
+        }
+    }
+
+    /**
+     * Retracts any open interactive surface when the owner clicks outside the Companion/box,
+     * while preserving open surfaces while a child popup (e.g. ComboBox/ColorPicker) is active.
+     */
+    void handleStageFocusLost() {
+        if (animator == null || !animator.isSurfaceTargetOpen()) {
+            return;
+        }
+        CompanionGesture active = animator.getActiveSurface();
+        if (active == null || !active.isRadialPanel()) {
+            return;
+        }
+        if (hasShowingOwnedWindow()) {
+            return;
+        }
+        retractSurface();
+    }
+
+    private boolean hasShowingOwnedWindow() {
+        if (stage == null) {
+            return false;
+        }
+        for (Window window : Window.getWindows()) {
+            if (!window.isShowing() || window == stage) {
+                continue;
+            }
+            if (window instanceof PopupWindow popup && popup.getOwnerWindow() == stage) {
+                return true;
+            }
+            if (window instanceof Stage child && child.getOwner() == stage) {
+                return true;
+            }
+        }
+        return false;
     }
 
     void showBriefMessage(String message) {
@@ -919,6 +999,7 @@ public final class Companion extends Application {
             if (nextQuadrant != quadrant) {
                 quadrant = nextQuadrant;
                 view.setQuadrant(quadrant);
+                surfaceContent.syncQuadrant(quadrant);
             }
         }
 
@@ -935,22 +1016,23 @@ public final class Companion extends Application {
             messageBadge.autosize();
             badgeW = Math.max(messageBadge.getWidth(), messageBadge.prefWidth(-1));
             badgeH = Math.max(messageBadge.getHeight(), messageBadge.prefHeight(-1));
-            double requiredPadding = Math.max(
-                UnfoldGeometry.DEFAULT_PADDING,
-                BADGE_GAP + Math.max(MIN_BADGE_HEIGHT, badgeH) + BADGE_MARGIN
-            );
-            view.setStagePadding(requiredPadding);
-        } else {
-            view.setStagePadding(UnfoldGeometry.DEFAULT_PADDING);
         }
 
         view.setAnchorScreen(anchorScreenX, anchorScreenY);
         StageBounds sb = view.getCurrentFrame().stageBounds();
         if (stage != null) {
-            stage.setX(sb.stageX());
-            stage.setY(sb.stageY());
-            stage.setWidth(sb.stageWidth());
-            stage.setHeight(sb.stageHeight());
+            if (Math.abs(stage.getX() - sb.stageX()) > 0.25) {
+                stage.setX(sb.stageX());
+            }
+            if (Math.abs(stage.getY() - sb.stageY()) > 0.25) {
+                stage.setY(sb.stageY());
+            }
+            if (Math.abs(stage.getWidth() - sb.stageWidth()) > 0.25) {
+                stage.setWidth(sb.stageWidth());
+            }
+            if (Math.abs(stage.getHeight() - sb.stageHeight()) > 0.25) {
+                stage.setHeight(sb.stageHeight());
+            }
         }
         positionMessageBadge(sb, badgeVisible, badgeW, badgeH);
     }
@@ -979,6 +1061,31 @@ public final class Companion extends Application {
             : sb.centerY() - r - BADGE_GAP - badgeH;
         double clampedY = Math.max(BADGE_MARGIN, Math.min(maxY, desiredY));
         messageBadge.relocate(clampedX, clampedY);
+    }
+
+    private void sampleDesktopPointer() {
+        if (pointerRobot == null || animator == null) {
+            return;
+        }
+        long now = System.nanoTime();
+        if ((now - lastPointerSampleNanos) < 33_000_000L) {
+            return;
+        }
+        lastPointerSampleNanos = now;
+        try {
+            Point2D pos = pointerRobot.getMousePosition();
+            if (pos != null) {
+                animator.updatePointer(
+                    pos.getX(),
+                    pos.getY(),
+                    anchorScreenX,
+                    anchorScreenY,
+                    morphology.radius()
+                );
+            }
+        } catch (Throwable ignored) {
+            // Pointer query unavailable (e.g. locked desktop / UAC screen).
+        }
     }
 
     private void persistSettings() {

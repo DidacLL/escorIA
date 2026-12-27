@@ -28,6 +28,7 @@ public final class CompanionCreatureView extends Pane {
     private final Canvas backCanvas = new Canvas();
     private final Canvas eyeCanvas = new Canvas();
     private final Rectangle briefHitArea = new Rectangle();
+    private final Rectangle contentClip = new Rectangle();
     private final Circle hitCircle = new Circle();
     private final Rectangle hitSquare = new Rectangle();
     private final Polygon hitPolygon = new Polygon();
@@ -42,6 +43,8 @@ public final class CompanionCreatureView extends Pane {
     private double stagePadding = UnfoldGeometry.DEFAULT_PADDING;
     private double panelWidthOverride = -1.0;
     private double panelHeightOverride = -1.0;
+    private double envelopeWidth = -1.0;
+    private double envelopeHeight = -1.0;
     private String briefMessage = "";
     private Node contentNode;
     private SurfaceFrame currentFrame;
@@ -140,6 +143,29 @@ public final class CompanionCreatureView extends Pane {
             return;
         }
         this.stagePadding = stagePadding;
+        render();
+    }
+
+    /**
+     * Locks the Stage/Canvas to a fixed envelope covering up to {@code maxWidth x maxHeight}
+     * in the current quadrant so unfolding and retracting never resize or reposition the Stage.
+     */
+    public void setFixedEnvelope(double maxWidth, double maxHeight) {
+        if (Math.abs(this.envelopeWidth - maxWidth) <= 1e-6
+            && Math.abs(this.envelopeHeight - maxHeight) <= 1e-6) {
+            return;
+        }
+        this.envelopeWidth = maxWidth;
+        this.envelopeHeight = maxHeight;
+        render();
+    }
+
+    public void clearFixedEnvelope() {
+        if (this.envelopeWidth < 0.0 && this.envelopeHeight < 0.0) {
+            return;
+        }
+        this.envelopeWidth = -1.0;
+        this.envelopeHeight = -1.0;
         render();
     }
 
@@ -253,6 +279,18 @@ public final class CompanionCreatureView extends Pane {
             ? panelHeightOverride
             : UnfoldGeometry.defaultPanelHeight(gesture);
 
+        UnfoldGeometry.StageBounds fixedBounds = (envelopeWidth >= 0.0 && envelopeHeight >= 0.0)
+            ? UnfoldGeometry.envelopeBounds(
+                morphology,
+                quadrant,
+                anchorScreenX,
+                anchorScreenY,
+                envelopeWidth,
+                envelopeHeight,
+                stagePadding
+            )
+            : null;
+
         SurfaceFrame frame = UnfoldGeometry.compute(
             morphology,
             gesture,
@@ -262,7 +300,8 @@ public final class CompanionCreatureView extends Pane {
             anchorScreenY,
             targetW,
             targetH,
-            stagePadding
+            stagePadding,
+            fixedBounds
         );
         this.currentFrame = frame;
 
@@ -375,6 +414,13 @@ public final class CompanionCreatureView extends Pane {
         contentNode.setOpacity(CompanionPose.smooth(pose.info()));
 
         Rectangle2D cb = frame.contentBounds();
+        contentClip.setX(0.0);
+        contentClip.setY(0.0);
+        contentClip.setWidth(Math.max(0.0, cb.getWidth()));
+        contentClip.setHeight(Math.max(0.0, cb.getHeight()));
+        if (contentNode.getClip() != contentClip) {
+            contentNode.setClip(contentClip);
+        }
         if (contentNode instanceof Region region) {
             region.setManaged(false);
             region.resizeRelocate(cb.getMinX(), cb.getMinY(), cb.getWidth(), cb.getHeight());

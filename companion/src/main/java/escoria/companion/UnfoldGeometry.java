@@ -13,12 +13,12 @@ public final class UnfoldGeometry {
     public static final double CLOSED_APERTURE_EPSILON = 0.0005;
     public static final double EXTENSION_EPSILON = 0.001;
 
-    public static final double MENU_PANEL_WIDTH = 240.0;
-    public static final double MENU_PANEL_HEIGHT = 230.0;
-    public static final double SEARCH_PANEL_WIDTH = 340.0;
-    public static final double SEARCH_PANEL_HEIGHT = 260.0;
-    public static final double PRESENT_PANEL_WIDTH = 360.0;
-    public static final double PRESENT_PANEL_HEIGHT = 280.0;
+    public static final double MENU_PANEL_WIDTH = 300.0;
+    public static final double MENU_PANEL_HEIGHT = 248.0;
+    public static final double SEARCH_PANEL_WIDTH = 300.0;
+    public static final double SEARCH_PANEL_HEIGHT = 248.0;
+    public static final double PRESENT_PANEL_WIDTH = 340.0;
+    public static final double PRESENT_PANEL_HEIGHT = 270.0;
     public static final double COMMUNICATE_PANEL_WIDTH = 260.0;
     public static final double COMMUNICATE_MAX_BAND_HEIGHT = 38.0;
 
@@ -26,8 +26,8 @@ public final class UnfoldGeometry {
     private static final double BRIEF_BAND_RATIO = 0.28;
     private static final double BRIEF_ACCENT_MAX_TIP = 42.0;
     private static final double BRIEF_ACCENT_TIP_RATIO = 0.24;
-    private static final double RADIAL_CONTENT_INSET = 16.0;
-    private static final double BODY_CLEARANCE_GAP = 8.0;
+    private static final double RADIAL_CONTENT_INSET = 12.0;
+    private static final double CREATURE_CORNER_BOTTOM_CLEARANCE = 22.0;
 
     /** Corner-anchored desktop Stage bounds keeping {@code (stageX + centerX, stageY + centerY)} invariant. */
     public record StageBounds(
@@ -126,6 +126,36 @@ public final class UnfoldGeometry {
         );
     }
 
+    /**
+     * Computes a stable stage envelope covering both retracted creature motion (shadow offsets and
+     * peak bounce) and the maximum unfolded surface in {@code quadrant}. Keeping the transparent
+     * Stage at this fixed envelope during unfolding/retraction prevents Windows DWM reposition
+     * flicker because {@code stageX/stageY/stageWidth/stageHeight} and {@code (centerX, centerY)}
+     * never mutate mid-animation.
+     */
+    public static StageBounds envelopeBounds(
+        CompanionMorphology morphology,
+        UnfoldQuadrant quadrant,
+        double anchorScreenX,
+        double anchorScreenY,
+        double maxPanelWidth,
+        double maxPanelHeight,
+        double padding
+    ) {
+        CompanionPose fullOpen = CompanionPose.evaluateForQuadrant(CompanionGesture.PRESENT, 1.0, quadrant);
+        return compute(
+            morphology,
+            CompanionGesture.PRESENT,
+            fullOpen,
+            quadrant,
+            anchorScreenX,
+            anchorScreenY,
+            maxPanelWidth,
+            maxPanelHeight,
+            padding
+        ).stageBounds();
+    }
+
     /** Computes the full {@link StageBounds} and unfolded surface/content geometry. */
     public static SurfaceFrame compute(
         CompanionMorphology morphology,
@@ -137,6 +167,36 @@ public final class UnfoldGeometry {
         double panelWidth,
         double panelHeight,
         double padding
+    ) {
+        return compute(
+            morphology,
+            gesture,
+            pose,
+            quadrant,
+            anchorScreenX,
+            anchorScreenY,
+            panelWidth,
+            panelHeight,
+            padding,
+            null
+        );
+    }
+
+    /**
+     * Computes a {@link SurfaceFrame}, optionally anchored inside a pre-sized {@code fixedStageBounds}
+     * envelope so the creature center and Stage dimensions stay invariant during animation.
+     */
+    public static SurfaceFrame compute(
+        CompanionMorphology morphology,
+        CompanionGesture gesture,
+        CompanionPose pose,
+        UnfoldQuadrant quadrant,
+        double anchorScreenX,
+        double anchorScreenY,
+        double panelWidth,
+        double panelHeight,
+        double padding,
+        StageBounds fixedStageBounds
     ) {
         Objects.requireNonNull(morphology, "morphology");
         Objects.requireNonNull(gesture, "gesture");
@@ -229,18 +289,34 @@ public final class UnfoldGeometry {
             }
         }
 
-        double localMinX = minX - padding;
-        double localMaxX = maxX + padding;
-        double localMinY = minY - padding;
-        double localMaxY = maxY + padding;
+        StageBounds stageBounds;
+        double centerX;
+        double centerY;
+        if (fixedStageBounds != null) {
+            centerX = fixedStageBounds.centerX();
+            centerY = fixedStageBounds.centerY();
+            stageBounds = new StageBounds(
+                anchorScreenX - centerX,
+                anchorScreenY - centerY,
+                fixedStageBounds.stageWidth(),
+                fixedStageBounds.stageHeight(),
+                centerX,
+                centerY
+            );
+        } else {
+            double localMinX = minX - padding;
+            double localMaxX = maxX + padding;
+            double localMinY = minY - padding;
+            double localMaxY = maxY + padding;
 
-        double stageWidth = localMaxX - localMinX;
-        double stageHeight = localMaxY - localMinY;
-        double centerX = -localMinX;
-        double centerY = -localMinY;
-        double stageX = anchorScreenX - centerX;
-        double stageY = anchorScreenY - centerY;
-        var stageBounds = new StageBounds(stageX, stageY, stageWidth, stageHeight, centerX, centerY);
+            double stageWidth = localMaxX - localMinX;
+            double stageHeight = localMaxY - localMinY;
+            centerX = -localMinX;
+            centerY = -localMinY;
+            double stageX = anchorScreenX - centerX;
+            double stageY = anchorScreenY - centerY;
+            stageBounds = new StageBounds(stageX, stageY, stageWidth, stageHeight, centerX, centerY);
+        }
 
         Rectangle2D contentBounds;
         if (briefFacet && briefReach > 0.0 && briefBandHeight > 0.0) {
@@ -351,7 +427,6 @@ public final class UnfoldGeometry {
         double r,
         Rectangle2D surfaceBounds
     ) {
-        double bodyClearance = r + BODY_CLEARANCE_GAP;
         double cMinX = quadrant.dirX() < 0
             ? surfaceBounds.getMinX() + RADIAL_CONTENT_INSET
             : centerX + RADIAL_CONTENT_INSET;
@@ -360,9 +435,9 @@ public final class UnfoldGeometry {
             : surfaceBounds.getMaxX() - RADIAL_CONTENT_INSET;
         double cMinY = quadrant.dirY() < 0
             ? surfaceBounds.getMinY() + RADIAL_CONTENT_INSET
-            : centerY + bodyClearance;
+            : centerY + RADIAL_CONTENT_INSET;
         double cMaxY = quadrant.dirY() < 0
-            ? centerY - bodyClearance
+            ? centerY - CREATURE_CORNER_BOTTOM_CLEARANCE
             : surfaceBounds.getMaxY() - RADIAL_CONTENT_INSET;
         return rectFromBounds(cMinX, cMinY, cMaxX, cMaxY);
     }

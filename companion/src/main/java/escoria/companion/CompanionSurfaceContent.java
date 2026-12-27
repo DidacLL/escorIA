@@ -49,25 +49,23 @@ public final class CompanionSurfaceContent extends VBox {
         APPEARANCE
     }
 
+    private HBox headerRow;
     private final Label kickerLabel = new Label("ESCORIA");
     private final Label statusLabel = new Label("Connecting…");
     private final Button retractButton = new Button("×");
-    private final VBox bodyHost = new VBox(5);
+    private final VBox bodyHost = new VBox(4);
 
-    // MENU view
-    private final VBox menuPane = new VBox(5);
-    private final Button menuSearchButton = new Button("Search / prompt");
+    // Unified MENU + SEARCH view (search/prompt box right at the top of the compact menu)
+    private final VBox menuPane = new VBox(4);
+    private final TextField searchField = new TextField();
+    private final VBox menuActionsBox = new VBox(3);
     private final Button menuMessagesButton = new Button("Messages");
     private final Button menuAppearanceButton = new Button("Appearance");
     private final Button menuDashboardButton = new Button("Open Dashboard");
     private final Button menuCloseButton = new Button("Close Companion");
-    private final VBox menuContextBox = new VBox(4);
-
-    // SEARCH view
-    private final VBox searchPane = new VBox(5);
-    private final TextField searchField = new TextField();
-    private final VBox searchResultsBox = new VBox(4);
-    private final ScrollPane searchScroll = new ScrollPane();
+    private final VBox menuContextBox = new VBox(3);
+    private final VBox searchResultsBox = new VBox(3);
+    private final ScrollPane menuScroll = new ScrollPane();
     private List<CompanionSearchIndex.Entry> currentSearchResults = List.of();
 
     // PRESENT view (notifications + latest result)
@@ -152,24 +150,37 @@ public final class CompanionSurfaceContent extends VBox {
             getStylesheets().add(css.toExternalForm());
         }
 
-        setSpacing(5);
-        setPadding(new Insets(2));
+        setSpacing(4);
+        setPadding(Insets.EMPTY);
         setFillWidth(true);
 
-        HBox header = buildHeader();
+        headerRow = buildHeader();
         Region rule = buildRule();
         bodyHost.setFillWidth(true);
         VBox.setVgrow(bodyHost, Priority.ALWAYS);
 
         buildMenuPane();
-        buildSearchPane();
         buildPresentPane();
         buildFormPane();
         buildAppearancePane();
 
-        getChildren().addAll(header, rule, bodyHost);
+        getChildren().addAll(headerRow, rule, bodyHost);
         setMode(Mode.PRESENT);
         applyMorphologyTheme(CompanionMorphology.DEFAULT);
+    }
+
+    /** Adjusts header horizontal clearance so only the top row sidesteps the creature's eye corner. */
+    public void syncQuadrant(UnfoldQuadrant quadrant) {
+        if (headerRow == null || quadrant == null) {
+            return;
+        }
+        if (quadrant == UnfoldQuadrant.DOWN_RIGHT) {
+            headerRow.setPadding(new Insets(0, 0, 0, 30));
+        } else if (quadrant == UnfoldQuadrant.DOWN_LEFT) {
+            headerRow.setPadding(new Insets(0, 30, 0, 0));
+        } else {
+            headerRow.setPadding(Insets.EMPTY);
+        }
     }
 
     private HBox buildHeader() {
@@ -191,38 +202,15 @@ public final class CompanionSurfaceContent extends VBox {
 
     private void buildMenuPane() {
         menuPane.setFillWidth(true);
-        configureMenuButton(menuSearchButton, () -> onOpenSearch.run());
-        configureMenuButton(menuMessagesButton, () -> onOpenMessages.run());
-        configureMenuButton(menuAppearanceButton, () -> onOpenAppearance.run());
-        configureMenuButton(menuDashboardButton, () -> onOpenDashboard.run());
-        configureMenuButton(menuCloseButton, () -> onCloseCompanion.run());
-
-        menuContextBox.setFillWidth(true);
-        menuPane.getChildren().addAll(
-            menuSearchButton,
-            menuMessagesButton,
-            menuContextBox,
-            menuAppearanceButton,
-            menuDashboardButton,
-            menuCloseButton
-        );
-    }
-
-    private static void configureMenuButton(Button button, Runnable action) {
-        button.getStyleClass().add("companion-menu-item");
-        button.setMaxWidth(Double.MAX_VALUE);
-        button.setOnAction(event -> action.run());
-    }
-
-    private void buildSearchPane() {
-        searchPane.setFillWidth(true);
-        VBox.setVgrow(searchPane, Priority.ALWAYS);
+        VBox.setVgrow(menuPane, Priority.ALWAYS);
 
         searchField.getStyleClass().add("companion-search-field");
         searchField.setPromptText("Search routine, action, or prompt…");
         searchField.textProperty().addListener((obs, oldVal, newVal) -> {
+            String query = newVal == null ? "" : newVal;
+            updateMenuSearchVisibility(!query.isBlank());
             if (!syncing) {
-                onSearchQueryChanged.accept(newVal == null ? "" : newVal);
+                onSearchQueryChanged.accept(query);
             }
         });
         searchField.setOnKeyPressed(event -> {
@@ -235,15 +223,46 @@ public final class CompanionSurfaceContent extends VBox {
             }
         });
 
-        searchResultsBox.setFillWidth(true);
-        searchScroll.getStyleClass().add("companion-scroll");
-        searchScroll.setContent(searchResultsBox);
-        searchScroll.setFitToWidth(true);
-        searchScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        searchScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        VBox.setVgrow(searchScroll, Priority.ALWAYS);
+        configureMenuButton(menuMessagesButton, () -> onOpenMessages.run());
+        configureMenuButton(menuAppearanceButton, () -> onOpenAppearance.run());
+        configureMenuButton(menuDashboardButton, () -> onOpenDashboard.run());
+        configureMenuButton(menuCloseButton, () -> onCloseCompanion.run());
 
-        searchPane.getChildren().addAll(searchField, searchScroll);
+        menuContextBox.setFillWidth(true);
+        menuActionsBox.setFillWidth(true);
+        menuActionsBox.getChildren().addAll(
+            menuMessagesButton,
+            menuContextBox,
+            menuAppearanceButton,
+            menuDashboardButton,
+            menuCloseButton
+        );
+
+        searchResultsBox.setFillWidth(true);
+        setNodeVisible(searchResultsBox, false);
+
+        var scrollContent = new VBox(3, menuActionsBox, searchResultsBox);
+        scrollContent.setFillWidth(true);
+
+        menuScroll.getStyleClass().add("companion-scroll");
+        menuScroll.setContent(scrollContent);
+        menuScroll.setFitToWidth(true);
+        menuScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        menuScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        VBox.setVgrow(menuScroll, Priority.ALWAYS);
+
+        menuPane.getChildren().addAll(searchField, menuScroll);
+    }
+
+    private void updateMenuSearchVisibility(boolean searching) {
+        setNodeVisible(menuActionsBox, !searching);
+        setNodeVisible(searchResultsBox, searching);
+    }
+
+    private static void configureMenuButton(Button button, Runnable action) {
+        button.getStyleClass().add("companion-menu-item");
+        button.setMaxWidth(Double.MAX_VALUE);
+        button.setOnAction(event -> action.run());
     }
 
     private void buildPresentPane() {
@@ -515,11 +534,13 @@ public final class CompanionSurfaceContent extends VBox {
         Node target = switch (mode) {
             case MENU -> {
                 kickerLabel.setText("ESCORIA");
+                updateMenuSearchVisibility(!getSearchQuery().isBlank());
                 yield menuPane;
             }
             case SEARCH -> {
-                kickerLabel.setText("SEARCH / PROMPT");
-                yield searchPane;
+                kickerLabel.setText("ESCORIA");
+                updateMenuSearchVisibility(!getSearchQuery().isBlank());
+                yield menuPane;
             }
             case PRESENT -> {
                 kickerLabel.setText("MESSAGES");
@@ -546,6 +567,7 @@ public final class CompanionSurfaceContent extends VBox {
             } finally {
                 syncing = false;
             }
+            updateMenuSearchVisibility(false);
         }
         searchField.requestFocus();
         searchField.positionCaret(searchField.getText().length());

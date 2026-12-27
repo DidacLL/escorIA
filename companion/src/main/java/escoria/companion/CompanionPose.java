@@ -358,4 +358,44 @@ public record CompanionPose(
             cut, axis, extension, info, bob, bodyX, bodyY, clamp01(opacity)
         );
     }
+
+    /**
+     * Blends a live gaze target (from mouse proximity or ambient glances) into this evaluated pose
+     * without altering surface aperture, eyelids, or body deformation.
+     */
+    public CompanionPose blendGaze(
+        double targetEx,
+        double targetEy,
+        double targetPx,
+        double targetPy,
+        double extraEsize,
+        double extraRoll,
+        double extraBob,
+        double weight
+    ) {
+        double w = clamp01(weight);
+        if (w <= 1e-6) {
+            return this;
+        }
+        return new CompanionPose(
+            mix(ex, targetEx, w),
+            mix(ey, targetEy, w),
+            mix(px, targetPx, w),
+            mix(py, targetPy, w),
+            esize + extraEsize * w,
+            cap,
+            top,
+            bottom,
+            slope,
+            roll + extraRoll * w,
+            cut,
+            axis,
+            extension,
+            info,
+            bob + extraBob * w,
+            bodyX,
+            bodyY,
+            opacity
+        );
+    }
 }

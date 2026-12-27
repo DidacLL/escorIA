@@ -276,8 +276,8 @@ public final class CompanionRenderer {
             4
         );
 
-        // Constructivist far-corner accent wedge matching escorIA-companion-design-study.html.
-        double wedge = Math.min(52.0, Math.min(lenA * 0.22, lenB * 0.34));
+        // Constructivist far-corner accent wedge kept crisp and clear of interactive rows/scrollbars.
+        double wedge = Math.min(26.0, Math.min(lenA * 0.12, lenB * 0.16));
         if (wedge > 2.0) {
             double w1x = cx + ux * (lenA - wedge) + vx * lenB;
             double w1y = cy + uy * (lenA - wedge) + vy * lenB;
@@ -302,6 +302,9 @@ public final class CompanionRenderer {
         gc.clip();
     }
 
+    private static final double SQUARE_CORNER_RATIO = 0.22;
+    private static final double POLYGON_CORNER_RATIO = 0.20;
+
     /** Traces one of the four accepted geometric shapes onto {@code gc}'s current path. */
     static void traceShape(
         GraphicsContext gc,
@@ -318,18 +321,16 @@ public final class CompanionRenderer {
             case SQUARE -> {
                 double hw = r * 0.85 * sx;
                 double hh = r * 0.85 * sy;
-                gc.moveTo(x - hw, y - hh);
-                gc.lineTo(x + hw, y - hh);
-                gc.lineTo(x + hw, y + hh);
-                gc.lineTo(x - hw, y + hh);
-                gc.closePath();
+                double[] xs = { x - hw, x + hw, x + hw, x - hw };
+                double[] ys = { y - hh, y - hh, y + hh, y + hh };
+                traceRoundedPolygon(gc, xs, ys, SQUARE_CORNER_RATIO);
             }
-            case DIAMOND -> traceRegularPolygon(gc, x, y, r, sx, sy, 4, -Math.PI * 0.5);
-            case HEX -> traceRegularPolygon(gc, x, y, r, sx, sy, 6, 0.0);
+            case DIAMOND -> traceRegularRoundedPolygon(gc, x, y, r, sx, sy, 4, -Math.PI * 0.5);
+            case HEX -> traceRegularRoundedPolygon(gc, x, y, r, sx, sy, 6, 0.0);
         }
     }
 
-    private static void traceRegularPolygon(
+    private static void traceRegularRoundedPolygon(
         GraphicsContext gc,
         double x,
         double y,
@@ -339,15 +340,32 @@ public final class CompanionRenderer {
         int sides,
         double angleOffset
     ) {
+        double[] xs = new double[sides];
+        double[] ys = new double[sides];
         for (int i = 0; i < sides; i++) {
             double a = angleOffset + TAU * i / sides;
-            double px = x + r * sx * Math.cos(a);
-            double py = y + r * sy * Math.sin(a);
+            xs[i] = x + r * sx * Math.cos(a);
+            ys[i] = y + r * sy * Math.sin(a);
+        }
+        traceRoundedPolygon(gc, xs, ys, POLYGON_CORNER_RATIO);
+    }
+
+    private static void traceRoundedPolygon(GraphicsContext gc, double[] xs, double[] ys, double cornerRatio) {
+        int n = xs.length;
+        double f = Math.max(0.0, Math.min(0.45, cornerRatio));
+        for (int i = 0; i < n; i++) {
+            int prev = (i - 1 + n) % n;
+            int next = (i + 1) % n;
+            double inX = xs[i] + (xs[prev] - xs[i]) * f;
+            double inY = ys[i] + (ys[prev] - ys[i]) * f;
+            double outX = xs[i] + (xs[next] - xs[i]) * f;
+            double outY = ys[i] + (ys[next] - ys[i]) * f;
             if (i == 0) {
-                gc.moveTo(px, py);
+                gc.moveTo(inX, inY);
             } else {
-                gc.lineTo(px, py);
+                gc.lineTo(inX, inY);
             }
+            gc.quadraticCurveTo(xs[i], ys[i], outX, outY);
         }
         gc.closePath();
     }

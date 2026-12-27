@@ -216,6 +216,47 @@ class CompanionSceneGraphTest {
         });
     }
 
+    @Test
+    void tracksNearbyPointerAndShiftsAmbientGaze() {
+        onFxThread(() -> {
+            var view = new CompanionCreatureView(CompanionMorphology.DEFAULT, UnfoldQuadrant.UP_LEFT);
+            var animator = new CompanionAnimator(view);
+
+            // Pointer approaches to the lower-right of the creature: pupil steers right & down, eye widens slightly.
+            animator.updatePointer(600, 560, 500, 500, CompanionMorphology.BASE_RADIUS);
+            for (int i = 0; i < 30; i++) {
+                animator.step(0.03);
+            }
+            CompanionPose rightDown = view.getPose();
+            assertTrue(rightDown.px() > 0.15, "Expected pupil to look right toward pointer, got " + rightDown.px());
+            assertTrue(rightDown.py() > 0.08, "Expected pupil to look down toward pointer, got " + rightDown.py());
+            assertTrue(rightDown.esize() > 1.01, "Expected subtle eye widen when pointer is close");
+
+            // Pointer moves to upper-left: gaze follows smoothly to negative X/Y.
+            animator.updatePointer(410, 430, 500, 500, CompanionMorphology.BASE_RADIUS);
+            for (int i = 0; i < 30; i++) {
+                animator.step(0.03);
+            }
+            CompanionPose leftUp = view.getPose();
+            assertTrue(leftUp.px() < -0.15, "Expected pupil to follow left, got " + leftUp.px());
+            assertTrue(leftUp.py() < -0.08, "Expected pupil to follow up, got " + leftUp.py());
+
+            // Pointer leaves far away: creature shifts through varied ambient glances instead of freezing.
+            animator.updatePointer(1800, 100, 500, 500, CompanionMorphology.BASE_RADIUS);
+            for (int i = 0; i < 80; i++) {
+                animator.step(0.05);
+            }
+            CompanionPose firstAmbient = view.getPose();
+            for (int i = 0; i < 90; i++) {
+                animator.step(0.05);
+            }
+            CompanionPose laterAmbient = view.getPose();
+            double delta = Math.hypot(laterAmbient.px() - firstAmbient.px(), laterAmbient.py() - firstAmbient.py());
+            assertTrue(delta > 0.05, "Expected ambient gaze to shift naturally over time, delta=" + delta);
+            return null;
+        });
+    }
+
     private static <T extends Node> List<T> findAll(Parent root, Class<T> type) {
         var found = new ArrayList<T>();
         for (Node child : root.getChildrenUnmodifiable()) {
