@@ -326,6 +326,62 @@ class CoreTriggersAndLifecycleTest {
     }
 
     @Test
+    void startupAndShutdownEventsFireAndShutdownRoutineCanInvokeChildRuns() throws Exception {
+        Core core = startCore();
+        CoreClient client = new CoreClient();
+        try {
+            client.connect();
+            var diffInput = new LineDiff.Input("before", "after");
+            var resolveInput = new OptionResolve.Input(
+                "alpha",
+                List.of(new OptionResolve.Option("a", "alpha", List.of()), new OptionResolve.Option("b", "beta", List.of()))
+            );
+
+            TriggerDTO onStartup = client.saveTrigger(new TriggerDTO(
+                null,
+                "On Startup Diff",
+                EventTrigger.class.getName(),
+                MAPPER.valueToTree(new EventTrigger.Config(TriggerRegistry.EVENT_CORE_STARTUP)),
+                LineDiff.class.getName(),
+                MAPPER.valueToTree(diffInput),
+                true
+            ));
+            TriggerDTO onShutdown = client.saveTrigger(new TriggerDTO(
+                null,
+                "On Shutdown Routine",
+                EventTrigger.class.getName(),
+                MAPPER.valueToTree(new EventTrigger.Config(TriggerRegistry.EVENT_CORE_SHUTDOWN)),
+                CascadeOptionResolveRoutine.class.getName(),
+                MAPPER.valueToTree(resolveInput),
+                true
+            ));
+
+            // Stop Core -> core.shutdown must fire CascadeOptionResolveRoutine (which calls core.run) cleanly.
+            client.disconnect();
+            core.stop();
+
+            // Restart Core -> core.startup fires AND SQLite holds the completed, unfailed core.shutdown Run.
+            core = startCore();
+            client.connect();
+            String startupCaller = "trigger:" + onStartup.id();
+            String shutdownCaller = "trigger:" + onShutdown.id();
+
+            var startupRuns = waitForRuns(client, startupCaller, 1);
+            assertEquals(1, startupRuns.size());
+            assertFalse(startupRuns.getFirst().failed());
+
+            var allRuns = client.getRunSummaries();
+            var shutdownRuns = allRuns.stream().filter(r -> shutdownCaller.equals(r.callerId())).toList();
+            assertEquals(1, shutdownRuns.size(), "Expected core.shutdown trigger to record 1 completed Run");
+            assertNotNull(shutdownRuns.getFirst().finishedAt());
+            assertFalse(shutdownRuns.getFirst().failed(), "core.shutdown Routine must not be interrupted or hit null executor");
+        } finally {
+            try { client.disconnect(); } catch (Exception ignored) {}
+            core.stop();
+        }
+    }
+
+    @Test
     void hotkeyShortcutParserEnforcesModifiersAndRejectsInvalidInput() {
         var parsed = HotkeyTrigger.parseShortcut("Ctrl+Alt+E");
         assertEquals('E', parsed.virtualKey());
@@ -342,10 +398,7 @@ class CoreTriggersAndLifecycleTest {
     }
 
     private Core startCore() throws Exception {
-        if (System.getProperty("escoria.root") == null) {
-            System.setProperty("escoria.root", tempDir.resolve("root").toString());
-        }
-        Core core = new Core();
+        Core core = new Core(tempDir.resolve("root"));
         core.start();
         return core;
     }

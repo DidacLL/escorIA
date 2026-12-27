@@ -99,7 +99,11 @@ public abstract class Trigger<C> implements AutoCloseable {
                 return null;
             }
         }
-        return core.getRunExecutor().runRaw(operationClass, resolved, callerId());
+        RunExecutor currentExecutor = core.getRunExecutor();
+        if (currentExecutor == null) {
+            return null;
+        }
+        return currentExecutor.runRaw(operationClass, resolved, callerId());
     }
 
     private static final Object UNRESOLVED = new Object();

@@ -119,23 +119,42 @@ final class TriggerRegistry implements AutoCloseable {
             } catch (Exception failure) {
                 trigger.setEnabled(false);
                 safeClose(trigger);
-                // Restore previous active trigger if we were updating an existing one.
-                if (previous != null && previousWasEnabled) {
-                    previous.setEnabled(true);
-                    try {
-                        previous.start(this);
-                    } catch (Exception restoreFailure) {
-                        previous.setEnabled(false);
-                        failure.addSuppressed(restoreFailure);
-                    }
-                }
+                restorePrevious(previous, previousWasEnabled, failure);
                 throw new IllegalStateException("Cannot activate trigger " + trigger.getName(), failure);
             }
         }
 
-        core.getDatabase().saveTrigger(trigger);
+        try {
+            core.getDatabase().saveTrigger(trigger);
+        } catch (RuntimeException failure) {
+            if (trigger.isEnabled()) {
+                trigger.setEnabled(false);
+                safeClose(trigger);
+            }
+            restorePrevious(previous, previousWasEnabled, failure);
+            throw failure;
+        }
         triggers.put(trigger.getId(), trigger);
         return trigger;
+    }
+
+    private void restorePrevious(Trigger<?> previous, boolean previousWasEnabled, Throwable primary) {
+        if (previous == null || !previousWasEnabled) {
+            return;
+        }
+        previous.setEnabled(true);
+        try {
+            previous.start(this);
+        } catch (Exception restoreFailure) {
+            previous.setEnabled(false);
+            safeClose(previous);
+            try {
+                core.getDatabase().setTriggerEnabled(previous.getId(), false);
+            } catch (RuntimeException dbFailure) {
+                primary.addSuppressed(dbFailure);
+            }
+            primary.addSuppressed(restoreFailure);
+        }
     }
 
     /** Enables or disables an existing trigger live, activating before updating SQLite. */
@@ -164,7 +183,13 @@ final class TriggerRegistry implements AutoCloseable {
                 throw new IllegalStateException("Cannot activate trigger " + existing.getName(), failure);
             }
         }
-        core.getDatabase().setTriggerEnabled(id, true);
+        try {
+            core.getDatabase().setTriggerEnabled(id, true);
+        } catch (RuntimeException failure) {
+            existing.setEnabled(false);
+            safeClose(existing);
+            throw failure;
+        }
     }
 
     /** Deactivates (if active) and deletes a persisted trigger (including orphaned SQLite rows). */

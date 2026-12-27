@@ -73,6 +73,12 @@ class DesktopWindowsTest {
             assertTrue(DesktopWindows.boundsOf(found.handle()).isPresent());
             assertTrue(found.bounds().width() > 0 && found.bounds().height() > 0);
 
+            // Exercise the FFM POINT_LAYOUT WindowFromPoint downcall at the visible window's center.
+            int centerX = found.bounds().x() + found.bounds().width() / 2;
+            int centerY = found.bounds().y() + found.bounds().height() / 2;
+            var hit = DesktopWindows.atPoint(centerX, centerY, -1);
+            assertTrue(hit.isPresent(), "Expected DesktopWindows.atPoint to locate a visible window at JFrame center");
+
             var capture = DesktopAccess.captureWindow(found.handle());
             assertTrue(capture.isPresent(), "Expected captureWindow to succeed for visible test window");
             assertTrue(capture.get().image().getWidth() > 0 && capture.get().image().getHeight() > 0);

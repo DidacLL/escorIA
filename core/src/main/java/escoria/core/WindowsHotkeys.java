@@ -132,7 +132,8 @@ final class WindowsHotkeys implements AutoCloseable {
                     callbacks.put(id, onPressed);
                     result.complete(0);
                 } else {
-                    result.complete((int) Native.LAST_ERROR.get(callState, 0L));
+                    int err = (int) Native.LAST_ERROR.get(callState, 0L);
+                    result.complete(err != 0 ? err : -1);
                 }
             } catch (Throwable failure) {
                 result.completeExceptionally(failure);
@@ -175,6 +176,9 @@ final class WindowsHotkeys implements AutoCloseable {
         });
         try {
             done.get(3, TimeUnit.SECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            callbacks.remove(id);
         } catch (Exception ignored) {
             callbacks.remove(id);
         }

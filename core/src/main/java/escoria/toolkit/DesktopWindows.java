@@ -39,8 +39,9 @@ public final class DesktopWindows {
     }
 
     /**
-     * Returns the top-level visible window under {@code (screenX, screenY)}, skipping windows
-     * owned by {@code excludeProcessId} (pass {@code -1} to include all processes).
+     * Returns the top-level visible window under native <b>physical</b> screen pixel coordinates
+     * {@code (screenX, screenY)}, skipping windows owned by {@code excludeProcessId} (pass
+     * {@code -1} to include all processes).
      */
     public static Optional<DesktopWindow> atPoint(int screenX, int screenY, long excludeProcessId)
         throws IOException {

@@ -366,9 +366,9 @@ public class CoreEndpoints {
                 stored.id(),
                 stored.name(),
                 stored.triggerClass(),
-                stored.configJson() == null ? null : mapper.readTree(stored.configJson()),
+                readTreeOrNull(stored.configJson()),
                 stored.operationClass(),
-                stored.inputJson() == null ? null : mapper.readTree(stored.inputJson()),
+                readTreeOrNull(stored.inputJson()),
                 false
             ));
         }
@@ -378,6 +378,17 @@ public class CoreEndpoints {
         return byId.values().stream()
             .sorted(Comparator.comparing(TriggerDTO::name).thenComparing(TriggerDTO::id))
             .toList();
+    }
+
+    private JsonNode readTreeOrNull(String json) {
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            return mapper.readTree(json);
+        } catch (RuntimeException malformed) {
+            return null;
+        }
     }
 
     private TriggerDTO saveTrigger(TriggerDTO dto) {

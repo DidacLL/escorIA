@@ -63,6 +63,7 @@ public class Core {
         Class<?> configType
     ) {}
 
+    private final Path rootDirectory;
     private volatile Map<String, OperationInfo> operations = Map.of();
     private volatile Map<String, FamilyInfo> families = Map.of();
     private volatile Map<String, TriggerInfo> triggerTypes = Map.of();
@@ -78,6 +79,15 @@ public class Core {
     private SystemResourceProbe resourceProbe;
     private volatile TriggerRegistry triggerRegistry;
     private volatile boolean started;
+
+    public Core() {
+        this(ApplicationPaths.ROOT);
+    }
+
+    /** Package-private constructor for isolated tests using an explicit root directory. */
+    Core(Path rootDirectory) {
+        this.rootDirectory = java.util.Objects.requireNonNull(rootDirectory, "rootDirectory").toAbsolutePath().normalize();
+    }
 
     public static void main(String[] args) throws IOException {
         var core = new Core();
@@ -95,12 +105,12 @@ public class Core {
             server = new CoreServer(this);
             server.bind();
 
-            Path directory = ApplicationPaths.ROOT;
-            Path classes = ApplicationPaths.CLASSES;
-            Path logs = ApplicationPaths.LOGS;
+            Path directory = rootDirectory;
+            Path classes = directory.resolve("classes");
+            Path logs = directory.resolve("logs");
 
-            Files.createDirectories(ApplicationPaths.CONFIGURATION);
-            Files.createDirectories(ApplicationPaths.INFORMATION);
+            Files.createDirectories(directory.resolve("configuration"));
+            Files.createDirectories(directory.resolve("information"));
             Files.createDirectories(classes);
             Files.createDirectories(logs);
 
@@ -120,7 +130,7 @@ public class Core {
             routineCompiler = new RoutineCompiler(this, classes);
             routineAuthoring = new RoutineAuthoring(database, routineCompiler);
 
-            discoverOperations();
+            discoverOperations(classes);
 
             ownerNotifications.open();
 
@@ -138,11 +148,28 @@ public class Core {
         }
     }
 
-    /** Stops frontend requests, triggers, ongoing Runs, awaits exit and drains database writes. */
+    /** Stops frontend requests, interrupts ongoing Runs, emits core.shutdown, awaits exit and drains database writes. */
     public synchronized void stop() {
         boolean wasStarted = started;
         started = false;
 
+        // 1. Stop external TCP callers first so no new requests arrive during teardown.
+        CoreServer currentServer = server;
+        server = null;
+        if (currentServer != null) {
+            currentServer.stop();
+        }
+
+        ownerNotifications.close();
+
+        // 2. Interrupt already-running non-checkpointed Runs BEFORE emitting core.shutdown so
+        //    shutdown hooks themselves are not interrupted and can still invoke core.run(...).
+        RunExecutor currentExecutor = executor;
+        if (currentExecutor != null) {
+            currentExecutor.interruptActiveRuns();
+        }
+
+        // 3. Emit core.shutdown (if Core actually started) and close all trigger listeners.
         TriggerRegistry registry = triggerRegistry;
         triggerRegistry = null;
         if (registry != null) {
@@ -156,19 +183,10 @@ public class Core {
             }
         }
 
-        ownerNotifications.close();
-
-        CoreServer currentServer = server;
-        server = null;
-        if (currentServer != null) {
-            currentServer.stop();
-        }
-
-        RunExecutor currentExecutor = executor;
-        executor = null;
+        // 4. Keep executor and database non-null until all active + shutdown Runs finish.
         if (currentExecutor != null) {
-            currentExecutor.interruptActiveRuns();
             currentExecutor.awaitCompletion();
+            executor = null;
         }
 
         Database currentDatabase = database;
@@ -208,24 +226,24 @@ public class Core {
      * at startup, without instantiating Operations. Invalid candidates are logged and skipped so
      * a broken class never blocks Core startup.
      */
-    private void discoverOperations() {
+    private void discoverOperations(Path classesDir) {
         var discoveredOperations = new HashMap<String, OperationInfo>();
         var discoveredFamilies = new HashMap<String, FamilyInfo>();
         var discoveredTriggers = new HashMap<String, TriggerInfo>();
 
         var graph = new ClassGraph().enableClassInfo();
 
-        // Include ApplicationPaths.CLASSES automatically when not already on java.class.path (e.g. IntelliJ / CLI runs).
-        Path classesDir = ApplicationPaths.CLASSES.toAbsolutePath().normalize();
-        if (Files.isDirectory(classesDir) && !isOnClasspath(classesDir)) {
+        // Include classes/ automatically when not already on java.class.path (e.g. IntelliJ / CLI runs).
+        Path normalizedClasses = classesDir.toAbsolutePath().normalize();
+        if (Files.isDirectory(normalizedClasses) && !isOnClasspath(normalizedClasses)) {
             try {
                 routineClassLoader = new URLClassLoader(
-                    new URL[] { classesDir.toUri().toURL() },
+                    new URL[] { normalizedClasses.toUri().toURL() },
                     Core.class.getClassLoader()
                 );
                 graph.addClassLoader(routineClassLoader);
             } catch (MalformedURLException failure) {
-                logger.log(Level.WARNING, "Cannot load compiled Routines from " + classesDir, failure);
+                logger.log(Level.WARNING, "Cannot load compiled Routines from " + normalizedClasses, failure);
             }
         }
 
@@ -529,6 +547,9 @@ public class Core {
     }
 
     void onRunFinished(Run run) {
+        if (!started) {
+            return;
+        }
         TriggerRegistry registry = triggerRegistry;
         if (registry != null && registry.hasEventListeners(TriggerRegistry.EVENT_RUN_FINISHED)) {
             var event = new RunFinishedEvent(
@@ -559,7 +580,8 @@ public class Core {
     }
 
     private UUID currentRunId() {
-        return executor == null ? null : executor.currentRunId();
+        RunExecutor current = executor;
+        return current == null ? null : current.currentRunId();
     }
 
     RunExecutor getRunExecutor() {
