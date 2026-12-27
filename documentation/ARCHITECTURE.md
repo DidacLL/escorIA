@@ -96,8 +96,8 @@ flowchart TD
 |---|---|
 | `core` | Resident application, Operations and their execution. |
 | `local-protocol` | Communication code shared by the Core and frontends. |
-| `dashboard` | Direct use, configuration, Routine editing, activity and experimentation. |
-| `companion` | Everyday assistance and interaction. |
+| `dashboard` | Control panel: direct use, configuration, Routine editing, activity and experimentation. |
+| `companion` | Animated desktop creature: interaction, computational behaviour and expression. |
 
 ## Core
 
@@ -222,11 +222,11 @@ The Dashboard provides access to available Operations (including Routines and al
 
 ## Companion
 
-The Companion uses a JavaFX window with configurable transparency and always-on-top behaviour.
+The [Companion](PRODUCT-MAP.md#companion) is an independent JavaFX application with configurable transparency and always-on-top behaviour. It renders and animates its creature, handles local interaction and can obtain relevant information directly from the computer.
 
-It uses CoreClient to access the running Core and can use local information and computer resources directly.
+It uses CoreClient to access the running Core. For owner-configured event triggers, it emits the event and Core resolves the persisted association; Dashboard edits that association through CoreClient. This does not preclude the Companion invoking known functionality through the ordinary CoreClient execution contract or using its computational results. Companion-associated ongoing activities can use ordinary Routines and decide their own lifetime conditions.
 
-Its functionality can invoke the same Operations available to the Dashboard.
+The semantic behaviour belongs to the relevant functionality; the Companion handles its own visual expressions. Core contains no Companion-specific semantic object, interaction dispatcher or expression engine. Existing execution, communication and data facilities remain applicable; concrete deficiencies are resolved as needed.
 
 ## Developer Toolkit
 

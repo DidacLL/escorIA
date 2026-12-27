@@ -4,6 +4,8 @@ escorIA is an open-source experimental personal assistant and computational play
 
 The research asks how much useful assistance ordinary computers can provide by combining conventional software, specific computational techniques, existing applications, retained information and work performed before it is needed. The owner controls the software, information and resources. The application is intended to be useful on ordinary computers, including those without a dedicated GPU, and can exploit CPU, GPU and combined computation. Large language models are possible resources, not a premise of the application.
 
+The product being developed in Stage 2 is a playful, animated desktop creature: the Companion is escorIA's visible face, the Dashboard its control panel and Core its independent engine. Owners can shape its behaviour through configurable interactions and Routines, including Routines developed with external AI assistance. Shipped Operations do not integrate third-party AI services. See the [product direction](documentation/PRODUCT-MAP.md#companion).
+
 ## Development status
 
 **Stage 1 is merged into `main`.** [Stage 1 integration (#117)](https://github.com/DidacLL/escorIA/pull/117) brings together the [Windows application foundation (#118)](https://github.com/DidacLL/escorIA/pull/118) and the [computational functionality (#120)](https://github.com/DidacLL/escorIA/pull/120) built on it.

@@ -6,7 +6,7 @@ The owner can establish when assistance runs without supervising each execution.
 
 Core owns each Trigger and its persisted association with an Operation or Routine, optional configured input and enabled state. Dashboard lets the owner inspect and change those settings through CoreClient. Enabling future activation is different from starting or stopping an individual Run.
 
-Companion emits an event. It does not choose, store or invoke the Operation bound to it. A Dashboard Home action can likewise emit an event. A frontend can remember presentation choices or which gesture emits an event in its own preferences. Changing the bound Routine must not require changing either frontend.
+For a configured event, Companion emits the event and Core resolves and invokes the bound Operation; a frontend does not maintain a second copy of that binding. A Dashboard Home action can likewise emit an event. A frontend can remember presentation choices or which gesture emits an event in its own preferences. Changing the bound Routine must not require changing either frontend. This describes the configurable trigger path, not a restriction on ordinary direct invocation, known Companion Routines or reactions to computational results. See the [Companion interaction direction](../PRODUCT-MAP.md#companion).
 
 A directory observation, schedule or global hotkey can activate work without either frontend open. Use the existing Core execution path. The invoked functionality decides what additional information to acquire, what to do, what to retain and how to interpret the result.
 
