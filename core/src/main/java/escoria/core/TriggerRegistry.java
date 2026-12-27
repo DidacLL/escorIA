@@ -50,20 +50,26 @@ final class TriggerRegistry implements AutoCloseable {
         );
 
         for (var saved : persisted) {
+            if (!saved.decoded()) {
+                disableUnavailable(saved);
+                continue;
+            }
             var triggerInfo = triggerTypes.get(saved.triggerClass());
             if (triggerInfo == null) {
                 logger.log(
                     Level.WARNING,
-                    "Skipping persisted Trigger " + saved.id() + " with unknown triggerClass: " + saved.triggerClass()
+                    "Unavailable Trigger " + saved.id() + " with unknown triggerClass: " + saved.triggerClass()
                 );
+                disableUnavailable(saved);
                 continue;
             }
             var opInfo = operationTypes.get(saved.operationClass());
             if (opInfo == null) {
                 logger.log(
                     Level.WARNING,
-                    "Skipping persisted Trigger " + saved.id() + " with unknown operationClass: " + saved.operationClass()
+                    "Unavailable Trigger " + saved.id() + " with unknown operationClass: " + saved.operationClass()
                 );
+                disableUnavailable(saved);
                 continue;
             }
 
@@ -81,9 +87,10 @@ final class TriggerRegistry implements AutoCloseable {
             } catch (RuntimeException failure) {
                 logger.log(
                     Level.WARNING,
-                    "Skipping invalid persisted Trigger " + saved.id() + " (" + saved.name() + ")",
+                    "Invalid persisted Trigger " + saved.id() + " (" + saved.name() + ")",
                     failure
                 );
+                disableUnavailable(saved);
                 continue;
             }
 
@@ -106,6 +113,16 @@ final class TriggerRegistry implements AutoCloseable {
                         logger.log(Level.WARNING, "Cannot persist disabled state for Trigger " + trigger.getId(), dbFailure);
                     }
                 }
+            }
+        }
+    }
+
+    private void disableUnavailable(Database.PersistedTrigger saved) {
+        if (saved.enabled()) {
+            try {
+                core.getDatabase().setTriggerEnabled(saved.id(), false);
+            } catch (RuntimeException failure) {
+                logger.log(Level.WARNING, "Cannot persist disabled state for unavailable Trigger " + saved.id(), failure);
             }
         }
     }
@@ -158,6 +175,7 @@ final class TriggerRegistry implements AutoCloseable {
             try {
                 trigger.onEnable();
             } catch (IOException | RuntimeException | Error failure) {
+                trigger.setEnabled(false);
                 safeDisable(trigger);
                 triggers.remove(id);
                 try {
@@ -185,11 +203,16 @@ final class TriggerRegistry implements AutoCloseable {
             throw new IllegalArgumentException("Trigger id must not be null");
         }
         Trigger previous = triggers.get(id);
+        String triggerClass;
         if (previous == null) {
-            throw new IllegalArgumentException("Unknown Trigger: " + id);
+            var stored = core.getDatabase().getTriggerRow(id);
+            if (stored == null) {
+                throw new IllegalArgumentException("Unknown Trigger: " + id);
+            }
+            triggerClass = stored.triggerClass();
+        } else {
+            triggerClass = previous.getClass().getName();
         }
-
-        String triggerClass = previous.getClass().getName();
         var triggerInfo = requireTriggerType(triggerClass);
         var opInfo = requireOperation(operationClass);
         Object normalizedInput = normalizeInput(opInfo.inputType(), input);
@@ -201,12 +224,31 @@ final class TriggerRegistry implements AutoCloseable {
             name,
             opInfo.type(),
             normalizedInput,
-            enabled,
+            previous != null && enabled,
             normalizedConfig
         );
 
+        if (previous == null) {
+            // Repair the existing owner configuration in place. Validate activation before replacing
+            // the stored row, and keep the new Trigger inactive until persistence has succeeded.
+            try {
+                if (enabled) {
+                    updated.onEnable();
+                }
+                core.getDatabase().saveTrigger(id, triggerClass, updated.getName(), opInfo.type().getName(),
+                    updated.getInput(), updated.getConfig(), enabled);
+                updated.setEnabled(enabled);
+                triggers.put(id, updated);
+                return updated;
+            } catch (IOException | RuntimeException | Error failure) {
+                safeDisable(updated);
+                throw wrapEnableFailure(failure);
+            }
+        }
+
         boolean wasEnabled = previous.isEnabled();
         if (wasEnabled) {
+            previous.setEnabled(false);
             safeDisable(previous);
         }
 
@@ -226,6 +268,7 @@ final class TriggerRegistry implements AutoCloseable {
             }
             return updated;
         } catch (IOException | RuntimeException | Error failure) {
+            updated.setEnabled(false);
             safeDisable(updated);
             triggers.put(id, previous);
             try {
@@ -242,10 +285,18 @@ final class TriggerRegistry implements AutoCloseable {
                 failure.addSuppressed(rollbackFailure);
             }
             if (wasEnabled) {
+                previous.setEnabled(true);
                 try {
                     previous.onEnable();
                 } catch (IOException | RuntimeException reenableFailure) {
+                    previous.setEnabled(false);
+                    safeDisable(previous);
                     failure.addSuppressed(reenableFailure);
+                    try {
+                        core.getDatabase().setTriggerEnabled(id, false);
+                    } catch (RuntimeException rollbackFailure) {
+                        failure.addSuppressed(rollbackFailure);
+                    }
                 }
             }
             throw wrapEnableFailure(failure);
@@ -259,7 +310,15 @@ final class TriggerRegistry implements AutoCloseable {
         }
         Trigger trigger = triggers.get(id);
         if (trigger == null) {
-            throw new IllegalArgumentException("Unknown Trigger: " + id);
+            var stored = core.getDatabase().getTriggerRow(id);
+            if (stored == null) {
+                throw new IllegalArgumentException("Unknown Trigger: " + id);
+            }
+            if (enabled) {
+                throw new IllegalStateException("Repair this unavailable Trigger before enabling it: " + id);
+            }
+            core.getDatabase().setTriggerEnabled(id, false);
+            return null;
         }
         if (trigger.isEnabled() == enabled) {
             return trigger;
@@ -281,9 +340,9 @@ final class TriggerRegistry implements AutoCloseable {
                 throw wrapEnableFailure(failure);
             }
         } else {
+            core.getDatabase().setTriggerEnabled(id, false);
             trigger.setEnabled(false);
             safeDisable(trigger);
-            core.getDatabase().setTriggerEnabled(id, false);
         }
         return trigger;
     }
@@ -293,13 +352,16 @@ final class TriggerRegistry implements AutoCloseable {
         if (id == null) {
             throw new IllegalArgumentException("Trigger id must not be null");
         }
-        Trigger removed = triggers.remove(id);
-        if (removed == null) {
+        Trigger removed = triggers.get(id);
+        if (removed == null && core.getDatabase().getTriggerRow(id) == null) {
             throw new IllegalArgumentException("Unknown Trigger: " + id);
         }
-        removed.setEnabled(false);
-        safeDisable(removed);
         core.getDatabase().deleteTrigger(id);
+        if (removed != null) {
+            triggers.remove(id);
+            removed.setEnabled(false);
+            safeDisable(removed);
+        }
     }
 
     synchronized void registerEventTrigger(String eventName, EventTrigger trigger) {

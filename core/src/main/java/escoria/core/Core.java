@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.logging.FileHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -83,7 +82,6 @@ public class Core {
     private CoreServer server;
     private SystemResourceProbe resourceProbe;
     private TriggerRegistry triggerRegistry;
-    private AutoCloseable backgroundListener;
 
     /** Creates a Core rooted at {@link ApplicationPaths#ROOT} on {@link LocalProtocol#PORT}. */
     public Core() {
@@ -120,16 +118,8 @@ public class Core {
         );
     }
 
-    /** Initializes storage, logging, discovery, crash recovery and the local TCP server. */
-    public void start() throws IOException {
-        start(core -> null);
-    }
-
-    /**
-     * Starts one optional background listener after Core is ready to run Operations.
-     * The listener is closed before shutdown waits for active Runs.
-     */
-    public synchronized void start(Function<Core, AutoCloseable> startListener) throws IOException {
+    /** Initializes storage, discovery, Triggers, crash recovery and the local TCP server. */
+    public synchronized void start() throws IOException {
         try {
             // Bind the loopback port first so a duplicate Core fails before opening SQLite or resuming Runs.
             server = new CoreServer(this, port);
@@ -169,7 +159,6 @@ public class Core {
             triggerRegistry.loadPersistedTriggers();
             resumeInterruptedRuns();
 
-            backgroundListener = startListener.apply(this);
             server.start();
         } catch (IOException | RuntimeException | Error failure) {
             stop();
@@ -180,15 +169,7 @@ public class Core {
     /** Stops frontend requests, deactivates Triggers, awaits active computation and drains database writes. */
     public synchronized void stop() {
         ownerNotifications.close();
-        if (backgroundListener != null) {
-            try {
-                backgroundListener.close();
-            } catch (Exception failure) {
-                logger.log(Level.WARNING, "Cannot close background listener", failure);
-            } finally {
-                backgroundListener = null;
-            }
-        }
+
         if (server != null) {
             server.stop();
         }
@@ -547,7 +528,7 @@ public class Core {
         return requireTriggerRegistry().update(id, name, operationClass, input, config, enabled);
     }
 
-    /** Enables or disables a persisted Trigger live without restarting Core. */
+    /** Enables or disables a persisted Trigger live. Returns null when disabling an unavailable binding. */
     public Trigger setTriggerEnabled(UUID id, boolean enabled) {
         return requireTriggerRegistry().setEnabled(id, enabled);
     }

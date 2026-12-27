@@ -33,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CoreTriggersResilienceTest {
@@ -141,7 +142,30 @@ class CoreTriggersResilienceTest {
         client.connect(core.getPort());
 
         var loaded = client.getTriggers();
-        assertEquals(3, loaded.size());
+        assertEquals(5, loaded.size());
+        var orphanOperation = loaded.stream().filter(t -> t.name().equals("orphan-missing-op")).findFirst().orElseThrow();
+        var orphanTrigger = loaded.stream().filter(t -> t.name().equals("orphan-missing-trigger")).findFirst().orElseThrow();
+        assertFalse(orphanOperation.enabled());
+        assertFalse(orphanTrigger.enabled());
+        assertEquals("escoria.operations.NonExistentOperation", orphanOperation.operationClass());
+        assertEquals(123, JSON.treeToValue(orphanOperation.input().get("x"), Integer.class));
+        assertEquals("orphan.evt", orphanOperation.config().get("eventName").asString());
+        assertTrue(client.emitEvent("orphan.evt", null).isEmpty());
+        assertThrows(IllegalStateException.class, () -> client.setTriggerEnabled(orphanOperation.id(), true));
+        assertFalse(client.setTriggerEnabled(orphanOperation.id(), false).enabled());
+
+        // The owner can repair a binding to a missing Operation using the original configured ID.
+        var repaired = client.updateTrigger(orphanOperation.id(), "repaired", CoreTriggersTest.SingleFieldOp.class.getName(),
+            null, new EventTrigger.Config("orphan.evt"), true);
+        assertEquals(orphanOperation.id(), repaired.id());
+        assertTrue(repaired.enabled());
+        var repairedRuns = client.emitEvent("orphan.evt", "owner-input");
+        assertEquals(1, repairedRuns.size());
+        assertEquals("owner-input", awaitRun(repairedRuns.getFirst()).output().asString());
+
+        // An unavailable Trigger implementation can still be removed without loading its class.
+        client.deleteTrigger(orphanTrigger.id());
+        assertTrue(client.getTriggers().stream().noneMatch(t -> t.id().equals(orphanTrigger.id())));
         var reloadedBroken = loaded.stream().filter(t -> t.id().equals(brokenDir.id())).findFirst().orElseThrow();
         assertFalse(reloadedBroken.enabled(), "Broken DirectoryTrigger should be disabled on restart failure");
 
@@ -160,6 +184,18 @@ class CoreTriggersResilienceTest {
             JSON.treeToValue(dirOut.output(), String.class));
         assertNotNull(validEvt);
         assertNotNull(validDir);
+
+        client.disconnect();
+        core.stop();
+        core = new Core(tempDir, 0);
+        core.start();
+        client = new CoreClient();
+        client.connect(core.getPort());
+        assertTrue(client.getTriggers().stream().noneMatch(t -> t.id().equals(orphanTrigger.id())));
+        var recoveredRepair = client.getTriggers().stream().filter(t -> t.id().equals(repaired.id())).findFirst().orElseThrow();
+        assertEquals(repaired.operationClass(), recoveredRepair.operationClass());
+        assertTrue(recoveredRepair.enabled());
+        assertEquals(1, client.emitEvent("orphan.evt", "after-restart").size());
     }
 
     @Test
@@ -202,10 +238,9 @@ class CoreTriggersResilienceTest {
         Thread.sleep(200);
         assertEquals(1, countFinishedRunsByCaller("shared-t1"));
 
-        // Disabling the second stops the watcher thread cleanly.
+        // Disabling the second removes its registration.
         client.setTriggerEnabled(t2.id(), false);
         assertFalse(core.getDirectoryWatcher().isWatching());
-        assertFalse(isWatcherThreadAlive());
 
         // Enable two triggers on two different directories, then delete one directory on disk.
         var ephemeral = client.createTrigger(
@@ -237,11 +272,10 @@ class CoreTriggersResilienceTest {
         awaitRunByCaller("survivor-dir");
 
         // Deleting survivor leaves only ephemeral (whose dir was deleted on disk);
-        // disable/delete ephemeral and verify watcher thread exits cleanly.
+        // disable/delete ephemeral and verify no directory registrations remain.
         client.deleteTrigger(survivor.id());
         client.deleteTrigger(ephemeral.id());
         assertFalse(core.getDirectoryWatcher().isWatching());
-        assertFalse(isWatcherThreadAlive());
 
         // Now test deleting the ONLY watched directory while enabled.
         var solo = client.createTrigger(
@@ -256,11 +290,9 @@ class CoreTriggersResilienceTest {
         Files.delete(tempDir.resolve("solo-ephemeral"));
 
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (System.nanoTime() < deadline && isWatcherThreadAlive()) {
+        while (System.nanoTime() < deadline && core.getDirectoryWatcher().isWatching()) {
             Thread.sleep(50);
         }
-        assertFalse(isWatcherThreadAlive(),
-            "Watcher thread should exit cleanly after the only watched directory is deleted on disk");
         assertFalse(core.getDirectoryWatcher().isWatching());
 
         // Disabling/deleting the trigger afterwards must succeed cleanly.

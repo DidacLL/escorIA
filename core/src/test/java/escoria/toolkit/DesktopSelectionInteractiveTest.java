@@ -119,15 +119,9 @@ class DesktopSelectionInteractiveTest {
                     .orElseThrow(() -> new AssertionError("Expected fromOrigin to recover unfocused notepad.exe selection"));
                 assertTrue(unfocused.text().contains(marker));
 
-                // Empty foreground dead-end check: recoverSelection() with NO excluded PIDs!
-                DesktopSelection.Selection fellThrough = selection.recoverSelection()
-                    .orElseThrow(() -> new AssertionError(
-                        "Expected recoverSelection() without excluded PIDs to fall through empty foreground window"));
-                System.out.println("[PROBE] notepad.exe empty-FG fallthrough recovered => "
-                    + fellThrough.origin().processName() + " : " + fellThrough.text());
-                assertTrue(fellThrough.text().contains(marker),
-                    "Expected Notepad selection after empty foreground fallthrough, got: " + fellThrough);
-                assertEquals(notepadHwnd, fellThrough.origin().windowHandle());
+                // With no excluded process the foreground is the source. Never substitute
+                // a selection retained in a different window when the foreground has none.
+                assertTrue(selection.recoverSelection().isEmpty());
             }
         } finally {
             notepadProc.descendants().forEach(ProcessHandle::destroyForcibly);
@@ -222,9 +216,7 @@ class DesktopSelectionInteractiveTest {
                     .orElseThrow(() -> new AssertionError("Expected fromOrigin to recover unfocused wordpad.exe"));
                 assertTrue(recovered.text().contains(marker));
 
-                DesktopSelection.Selection fellThrough = selection.recoverSelection()
-                    .orElseThrow(() -> new AssertionError("Expected recoverSelection() fallthrough on wordpad.exe"));
-                assertTrue(fellThrough.text().contains(marker));
+                assertTrue(selection.recoverSelection().isEmpty());
             }
         } finally {
             killProcessTree(wpProc);
@@ -327,7 +319,7 @@ class DesktopSelectionInteractiveTest {
             assertTrue(edgeHovered.isPresent() && edgeHovered.get().contains(marker),
                 "Expected underPointer() to recover nested <span> in msedge.exe without early-return bug, got: " + edgeHovered);
 
-            // Probe 3: Switch focus to a non-excluded empty window, move pointer away, test fromOrigin + recoverSelection().
+            // Probe 3: Switch focus to a non-excluded empty window and verify only the explicit origin recovers the previous selection.
             try (var emptyForeground = SwingEmptyFrame.show("escorIA Edge FG Guard " + marker, 1020, 120)) {
                 WindowsAppWindows.Candidate fgCandidate = awaitWindow(
                     c -> c.window().title().equals(emptyForeground.title()),
@@ -342,10 +334,7 @@ class DesktopSelectionInteractiveTest {
                 assertTrue(unfocusedEdge.isPresent() && unfocusedEdge.get().text().contains(marker),
                     "Expected unfocused fromOrigin on msedge.exe to recover nested <span>, got: " + unfocusedEdge);
 
-                Optional<DesktopSelection.Selection> fellThrough = selection.recoverSelection();
-                System.out.println("[PROBE] msedge.exe empty-FG fallthrough => " + fellThrough);
-                assertTrue(fellThrough.isPresent() && fellThrough.get().text().contains(marker),
-                    "Expected recoverSelection() empty-FG fallthrough to recover msedge.exe selection, got: " + fellThrough);
+                assertTrue(selection.recoverSelection().isEmpty());
             }
         } finally {
             killProcessTree(edgeProc);

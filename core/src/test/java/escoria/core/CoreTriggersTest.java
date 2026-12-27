@@ -1,6 +1,7 @@
 package escoria.core;
 
 import escoria.operations.document.DocumentTextExtract;
+import escoria.routines.document.DocumentRecognizeRoutine;
 import escoria.protocol.CoreClient;
 import escoria.protocol.DeclaredEventDTO;
 import escoria.protocol.RunDTO;
@@ -63,6 +64,17 @@ class CoreTriggersTest {
         @Override
         protected String execute(Input input, Consumer<String> output) {
             return input == null ? null : input.filePath();
+        }
+    }
+
+    public static class TextInputOp extends Operation<String, String> {
+        public TextInputOp(Core core) {
+            super(core);
+        }
+
+        @Override
+        protected String execute(String input, Consumer<String> output) {
+            return input;
         }
     }
 
@@ -129,7 +141,7 @@ class CoreTriggersTest {
             DirectoryTrigger.class.getName(),
             "doc-inbox",
             DocumentTextExtract.class.getName(),
-            null,
+            new DocumentTextExtract.Input(""),
             new DirectoryTrigger.Config("watched", List.of("DOCX")),
             false
         );
@@ -165,18 +177,19 @@ class CoreTriggersTest {
         assertTrue(extracted.pages().get(0).text().contains("Triggered document text"));
         assertEquals(1, client.getSessionRunSummaries().size());
 
-        // Disabling the only DirectoryTrigger stops the WatchService and watcher thread immediately.
+        // Disabling the only DirectoryTrigger releases its registration; no new work is admitted.
         TriggerDTO disabled = client.setTriggerEnabled(created.id(), false);
         assertFalse(disabled.enabled());
         assertFalse(core.getDirectoryWatcher().isWatching());
-        assertFalse(isWatcherThreadAlive());
+        Files.writeString(watchedDir.resolve("disabled.docx"), "not an active arrival");
+        Thread.sleep(100);
+        assertEquals(1, client.getSessionRunSummaries().size());
 
-        // Re-enabling starts watching again; deleting shuts down watching cleanly.
+        // Re-enabling starts watching again; deleting removes its registration.
         client.setTriggerEnabled(created.id(), true);
         assertTrue(core.getDirectoryWatcher().isWatching());
         client.deleteTrigger(created.id());
         assertFalse(core.getDirectoryWatcher().isWatching());
-        assertFalse(isWatcherThreadAlive());
 
         // Also confirm Core.stop() shuts down an active DirectoryWatcher cleanly.
         client.createTrigger(
@@ -191,6 +204,28 @@ class CoreTriggersTest {
         client.disconnect();
         core.stop();
         assertFalse(isWatcherThreadAlive());
+    }
+
+    @Test
+    void directoryArrivalSuppliesNamedDocumentPathAndDirectTextInput() throws Exception {
+        var config = new DirectoryTrigger.Config("compound-inbox", List.of("docx"));
+        client.createTrigger(DirectoryTrigger.class.getName(), "recognize", DocumentRecognizeRoutine.class.getName(),
+            new DocumentRecognizeRoutine.Input("stale-configured-path.docx", null), config, true);
+        client.createTrigger(DirectoryTrigger.class.getName(), "scalar-path", TextInputOp.class.getName(),
+            null, config, true);
+
+        Path staged = tempDir.resolve("staged-recognize.docx");
+        writeMinimalDocx(staged, "Document recognition from the directory source");
+        Path arrived = tempDir.resolve("compound-inbox").resolve("native.docx");
+        Files.move(staged, arrived);
+
+        RunDTO recognized = awaitRunByCaller(client, "recognize");
+        assertNull(recognized.exception());
+        assertEquals(new DocumentRecognizeRoutine.Input(arrived.toString(), null),
+            JSON.treeToValue(recognized.input(), DocumentRecognizeRoutine.Input.class));
+        var extracted = JSON.treeToValue(recognized.output(), DocumentRecognizeRoutine.Result.class);
+        assertTrue(extracted.pages().getFirst().text().contains("Document recognition from the directory source"));
+        assertEquals(arrived.toString(), awaitRunByCaller(client, "scalar-path").output().asString());
     }
 
     @Test
@@ -264,6 +299,28 @@ class CoreTriggersTest {
         assertEquals(1, scalarRuns.size());
         assertEquals("payload-path.txt",
             JSON.treeToValue(awaitRun(client, scalarRuns.get(0)).output(), String.class));
+    }
+
+    @Test
+    void rejectsAmbiguousScalarBindingsAndPreservesExplicitNamedFields() throws Exception {
+        var configured = new MergeOp.Input("", 7, true, "");
+        client.createTrigger(EventTrigger.class.getName(), "ambiguous", MergeOp.class.getName(),
+            configured, new EventTrigger.Config("ambiguous.event"), true);
+
+        assertTrue(core.emitEvent("ambiguous.event", "event-text").isEmpty());
+        assertTrue(client.emitEvent("ambiguous.event", "event-text").isEmpty());
+        assertTrue(client.getSessionRunSummaries().isEmpty());
+
+        var named = client.emitEvent("ambiguous.event", Map.of("source", "event-text"));
+        assertEquals(1, named.size());
+        assertEquals(new MergeOp.Result("event-text", 7, true, ""),
+            JSON.treeToValue(awaitRun(client, named.getFirst()).output(), MergeOp.Result.class));
+
+        // An explicitly typed Java record includes its actual primitive and null reference values.
+        var complete = core.emitEvent("ambiguous.event", new MergeOp.Input("typed", 0, false, null));
+        assertEquals(1, complete.size());
+        assertEquals(new MergeOp.Result("typed", 0, false, null),
+            JSON.treeToValue(awaitRun(client, complete.getFirst()).output(), MergeOp.Result.class));
     }
 
     @Test

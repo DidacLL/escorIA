@@ -22,6 +22,10 @@ final class TriggerInputResolver {
         if (eventData == null) {
             return configuredInput;
         }
+        // An already-typed input is a complete Java value, including explicit nulls and primitives.
+        if (targetInputType.isInstance(eventData)) {
+            return eventData;
+        }
         if (eventData instanceof EventPayload payload) {
             return resolveFromPayload(targetInputType, configuredInput, payload);
         }
@@ -41,6 +45,9 @@ final class TriggerInputResolver {
                 RecordComponent[] components = targetInputType.getRecordComponents();
                 if (payload.isObject()) {
                     Set<String> present = payload.fieldNames();
+                    if (Arrays.stream(components).noneMatch(component -> present.contains(component.getName()))) {
+                        throw incompatibleEvent(targetInputType);
+                    }
                     Object[] args = new Object[components.length];
                     for (int i = 0; i < components.length; i++) {
                         RecordComponent component = components[i];
@@ -86,24 +93,37 @@ final class TriggerInputResolver {
             for (int i = 0; i < components.length; i++) {
                 args[i] = readComponent(components[i], configuredInput);
             }
+            int match = -1;
+            Object supplied = null;
             for (int i = 0; i < components.length; i++) {
                 RecordComponent component = components[i];
-                if (isNullOrBlank(args[i]) && component.getType() != Void.class) {
-                    try {
-                        Object decoded = payload.decodeAs(component.getType());
-                        if (decoded != null) {
-                            args[i] = decoded;
-                            return instantiateRecord(targetInputType, components, args);
-                        }
-                    } catch (RuntimeException ignored) {
-                        // Try next compatible empty component.
-                    }
+                if (!isNullOrBlank(args[i])) {
+                    continue;
                 }
+                Object decoded;
+                try {
+                    decoded = payload.decodeAs(component.getType());
+                } catch (RuntimeException incompatible) {
+                    continue;
+                }
+                if (decoded != null) {
+                    if (match >= 0) {
+                        throw ambiguousEvent(targetInputType);
+                    }
+                    match = i;
+                    supplied = decoded;
+                }
+            }
+            if (match >= 0) {
+                args[match] = supplied;
+                return instantiateRecord(targetInputType, components, args);
             }
             return configuredInput;
         }
 
-        return payload.decodeAs(targetInputType);
+        // A named event can activate an Operation using only its configured scalar input.
+        // A structured payload has no defined conversion to a scalar.
+        return payload.isObject() ? configuredInput : payload.decodeAs(targetInputType);
     }
 
     private static Object resolveEventOnly(Class<?> targetInputType, Object eventData) {
@@ -117,6 +137,9 @@ final class TriggerInputResolver {
                 return instantiateRecord(targetInputType, components, new Object[] { coerced });
             }
             if (eventData instanceof Map<?, ?> map) {
+                if (Arrays.stream(components).noneMatch(component -> map.containsKey(component.getName()))) {
+                    throw incompatibleEvent(targetInputType);
+                }
                 Object[] args = new Object[components.length];
                 for (int i = 0; i < components.length; i++) {
                     RecordComponent component = components[i];
@@ -135,9 +158,6 @@ final class TriggerInputResolver {
                 }
                 return instantiateRecord(targetInputType, components, args);
             }
-        }
-        if (targetInputType == String.class) {
-            return eventData.toString();
         }
         if (isCompatible(targetInputType, eventData)) {
             return coerceValue(targetInputType, eventData);
@@ -175,25 +195,19 @@ final class TriggerInputResolver {
                 return instantiateRecord(targetInputType, components, args);
             }
 
-            if (targetInputType.isInstance(eventData)) {
-                for (int i = 0; i < components.length; i++) {
-                    RecordComponent component = components[i];
-                    if (!component.getType().isPrimitive()) {
-                        Object eventVal = readComponent(component, eventData);
-                        if (eventVal != null && (!(eventVal instanceof String s) || !s.isBlank() || args[i] == null)) {
-                            args[i] = eventVal;
-                        }
-                    }
-                }
-                return instantiateRecord(targetInputType, components, args);
-            }
-
+            int match = -1;
             for (int i = 0; i < components.length; i++) {
                 RecordComponent component = components[i];
                 if (isNullOrBlank(args[i]) && isCompatible(component.getType(), eventData)) {
-                    args[i] = coerceValue(component.getType(), eventData);
-                    return instantiateRecord(targetInputType, components, args);
+                    if (match >= 0) {
+                        throw ambiguousEvent(targetInputType);
+                    }
+                    match = i;
                 }
+            }
+            if (match >= 0) {
+                args[match] = coerceValue(components[match].getType(), eventData);
+                return instantiateRecord(targetInputType, components, args);
             }
             return configuredInput;
         }
@@ -201,13 +215,19 @@ final class TriggerInputResolver {
         if (targetInputType.isInstance(eventData)) {
             return eventData;
         }
-        if (targetInputType == String.class) {
-            return eventData.toString();
-        }
         if (isCompatible(targetInputType, eventData)) {
             return coerceValue(targetInputType, eventData);
         }
         return configuredInput;
+    }
+
+    private static IllegalArgumentException incompatibleEvent(Class<?> type) {
+        return new IllegalArgumentException("Event fields do not match Operation input " + type.getName());
+    }
+
+    private static IllegalArgumentException ambiguousEvent(Class<?> type) {
+        return new IllegalArgumentException("Event value matches multiple empty fields of Operation input "
+            + type.getName() + "; provide named fields or configure the other fields");
     }
 
     private static Object readComponent(RecordComponent component, Object instance) {
@@ -252,17 +272,10 @@ final class TriggerInputResolver {
         if (targetType.isInstance(value)) {
             return true;
         }
-        if (targetType == String.class) {
-            return true;
-        }
         if (targetType.isEnum() && value instanceof String) {
             return true;
         }
-        Class<?> boxed = box(targetType);
-        if (boxed.isInstance(value)) {
-            return true;
-        }
-        return value instanceof Number && Number.class.isAssignableFrom(boxed);
+        return box(targetType).isInstance(value);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -273,23 +286,12 @@ final class TriggerInputResolver {
         if (targetType.isInstance(value)) {
             return value;
         }
-        if (targetType == String.class) {
-            return value.toString();
-        }
         if (targetType.isEnum() && value instanceof String s) {
             return Enum.valueOf((Class<Enum>) targetType, s);
         }
         Class<?> boxed = box(targetType);
         if (boxed.isInstance(value)) {
             return value;
-        }
-        if (value instanceof Number number) {
-            if (boxed == Integer.class) return number.intValue();
-            if (boxed == Long.class) return number.longValue();
-            if (boxed == Double.class) return number.doubleValue();
-            if (boxed == Float.class) return number.floatValue();
-            if (boxed == Short.class) return number.shortValue();
-            if (boxed == Byte.class) return number.byteValue();
         }
         throw new IllegalArgumentException(
             "Incompatible value of type " + value.getClass().getName() + " for " + targetType.getName()
