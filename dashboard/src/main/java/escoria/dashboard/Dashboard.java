@@ -76,6 +76,7 @@ public class Dashboard extends Application {
                 if (selected == routinesTab) {
                     routineEditor.ensureLoaded();
                 }
+                if (selected == configurationTab) configuration.refreshSelected();
                 playground.setObserving(selected == playgroundTab);
             });
 

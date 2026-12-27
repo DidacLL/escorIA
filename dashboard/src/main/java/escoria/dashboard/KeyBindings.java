@@ -105,7 +105,7 @@ final class KeyBindings {
         }
         try {
             for (var entry : ConfigFileStore.readProperties(file).entrySet()) {
-                if (!entry.getValue().isBlank()) {
+                if (DEFAULTS.containsKey(entry.getKey()) && !entry.getValue().isBlank()) {
                     values.put(entry.getKey(), entry.getValue().strip());
                 }
             }
@@ -123,10 +123,12 @@ final class KeyBindings {
                 );
             }
         }
-        var saved = new LinkedHashMap<>(values);
+        var saved = new LinkedHashMap<String, String>();
+        if (Files.exists(file)) saved.putAll(ConfigFileStore.readProperties(file));
+        for (String key : DEFAULTS.keySet()) saved.putIfAbsent(key, values.get(key));
         saved.putAll(updated);
         ConfigFileStore.writeProperties(file, saved, "escorIA Dashboard settings");
-        values.putAll(updated);
+        load();
         for (var listener : listeners) {
             listener.run();
         }

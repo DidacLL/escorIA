@@ -891,6 +891,7 @@ public class RunComparison extends BorderPane {
         var operationClasses = new LinkedHashSet<String>();
         var operationNames = new LinkedHashSet<String>();
         var families = new LinkedHashSet<String>();
+        var familyMemberships = new LinkedHashSet<java.util.Set<String>>();
         boolean hasUndiscovered = false;
 
         for (var slot : slots) {
@@ -901,21 +902,22 @@ public class RunComparison extends BorderPane {
             if (op == null) {
                 hasUndiscovered = true;
             } else if (op.families() != null) {
+                familyMemberships.add(java.util.Set.copyOf(op.families()));
                 for (String family : op.families()) {
                     families.add(ClassNames.display(family));
                 }
             }
         }
 
-        if (families.size() > 1) {
+        if (familyMemberships.size() > 1) {
             return "Method note: Selected Runs span different Families ("
                 + String.join(", ", families)
-                + "); outputs and any scores have different meanings and scales.";
+                + "); compare the recorded values in light of each Operation's contract.";
         }
         if (operationClasses.size() > 1) {
             return "Method note: Comparing different methods ("
                 + String.join(" vs ", operationNames)
-                + "); scores and outputs reflect each method's own scale and semantics, not universal probabilities."
+                + "); compare the recorded values in light of each method's contract."
                 + (hasUndiscovered ? " Some historical Operations are currently undiscovered." : "");
         }
         return "";

@@ -4,9 +4,14 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.io.StringReader;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -65,6 +70,8 @@ final class ConfigFileStore {
         var props = new Properties();
         try (var in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             props.load(in);
+        } catch (IllegalArgumentException malformed) {
+            throw new IOException("Invalid properties syntax", malformed);
         }
         var ordered = new LinkedHashMap<String, String>();
         props.stringPropertyNames().stream()
@@ -74,17 +81,62 @@ final class ConfigFileStore {
     }
 
     static void writeProperties(Path file, Map<String, String> entries, String comment) throws IOException {
-        ensureParent(file);
         var props = new Properties();
-        for (var entry : entries.entrySet()) {
-            String key = entry.getKey() == null ? "" : entry.getKey().strip();
-            if (!key.isEmpty()) {
-                props.setProperty(key, entry.getValue() == null ? "" : entry.getValue());
+        entries.forEach(props::setProperty);
+        if (!Files.exists(file)) {
+            var writer = new StringWriter();
+            props.store(writer, comment);
+            writeText(file, writer.toString());
+            return;
+        }
+        // Preserve the owner's existing comments, formatting and ordering where no edit is needed.
+        var old = readProperties(file);
+        if (old.equals(entries)) return;
+        var remaining = new LinkedHashMap<>(entries);
+        var lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+        var updated = new ArrayList<String>();
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            String stripped = line.stripLeading();
+            if (stripped.isEmpty() || stripped.startsWith("#") || stripped.startsWith("!")) {
+                updated.add(line);
+                continue;
+            }
+            var block = new ArrayList<String>();
+            block.add(line);
+            while (hasContinuation(lines.get(i)) && i + 1 < lines.size()) block.add(lines.get(++i));
+            var parsed = new Properties();
+            parsed.load(new StringReader(String.join("\n", block)));
+            for (String key : parsed.stringPropertyNames()) {
+                if (entries.containsKey(key)) {
+                    String value = entries.get(key);
+                    if (value.equals(old.get(key))) updated.addAll(block);
+                    else if (remaining.containsKey(key)) updated.add(propertyLine(key, value));
+                    remaining.remove(key);
+                }
             }
         }
-        try (var out = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-            props.store(out, comment);
+        remaining.forEach((key, value) -> updated.add(propertyLine(key, value)));
+        writeText(file, String.join("\n", updated) + "\n");
+    }
+
+    private static boolean hasContinuation(String line) {
+        int index = line.length();
+        while (index > 0 && line.charAt(index - 1) == '\\') index--;
+        return (line.length() - index) % 2 != 0;
+    }
+
+    private static String propertyLine(String key, String value) {
+        var single = new Properties();
+        single.setProperty(key, value);
+        var writer = new StringWriter();
+        try {
+            single.store(writer, null);
+        } catch (IOException impossible) {
+            throw new java.io.UncheckedIOException(impossible);
         }
+        // Properties.store prepends a timestamp. Preserve the file's own comments instead.
+        return writer.toString().lines().skip(1).findFirst().orElseThrow();
     }
 
     static String readLeadingComments(Path file) throws IOException {
@@ -113,7 +165,7 @@ final class ConfigFileStore {
             return "Dashboard settings (keyboard shortcuts, Home buttons, and UI preferences).";
         }
         if (name.equals("companion.properties")) {
-            return "Companion settings (shortcuts, window behavior, and assigned Routines).";
+            return "Companion settings (presentation and interaction preferences). Established trigger bindings are configured through Core.";
         }
         return switch (kind) {
             case PROPERTIES -> "Key/value settings file. Edit entries below, or switch to Raw text to add # comment notes.";
@@ -129,7 +181,18 @@ final class ConfigFileStore {
 
     static void writeText(Path file, String content) throws IOException {
         ensureParent(file);
-        Files.writeString(file, content == null ? "" : content, StandardCharsets.UTF_8);
+        Path target = Files.exists(file) ? file.toRealPath() : file.toAbsolutePath();
+        Path temporary = Files.createTempFile(target.getParent(), ".escoria-edit-", ".tmp");
+        try {
+            Files.writeString(temporary, content == null ? "" : content, StandardCharsets.UTF_8);
+            try {
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException unavailable) {
+                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
     }
 
     static String formatJson(String raw) {
