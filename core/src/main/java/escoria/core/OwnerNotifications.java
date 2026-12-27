@@ -33,8 +33,28 @@ final class OwnerNotifications {
         pending.clear();
     }
 
-    void post(UUID runId, String message) {
-        register(runId, message, null);
+    UUID post(UUID runId, String message) {
+        return register(runId, message, null);
+    }
+
+    synchronized boolean update(UUID id, String message) {
+        if (id == null) return false;
+        var entry = pending.get(id);
+        if (entry == null) return false;
+        var current = entry.notification();
+        var updated = new Notification(
+            current.id(), current.runId(), message, current.expectsReply(), current.createdAt()
+        );
+        pending.put(id, new Pending(updated, entry.reply()));
+        return true;
+    }
+
+    synchronized boolean withdraw(UUID id) {
+        if (id == null) return false;
+        var entry = pending.remove(id);
+        if (entry == null) return false;
+        if (entry.reply() != null) entry.reply().cancel(true);
+        return true;
     }
 
     String ask(UUID runId, String message) {

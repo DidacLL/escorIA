@@ -169,6 +169,59 @@ public class CoreClient {
         return request(new Request("stop", null)).result().asLong();
     }
 
+    /** Interrupts an active Run by UUID; returns {@code true} if the Run was active. */
+    public boolean stopRun(UUID id) throws IOException {
+        var response = request(new Request("stopRun", mapper.valueToTree(id)));
+        return response.result().asBoolean();
+    }
+
+    /** Returns all persisted triggers configured in Core. */
+    public List<TriggerDTO> getTriggers() throws IOException {
+        var response = request(new Request("getTriggers", null));
+        return List.of(mapper.treeToValue(response.result(), TriggerDTO[].class));
+    }
+
+    /** Creates or updates a trigger in Core and returns the saved record (with assigned UUID). */
+    public TriggerDTO saveTrigger(TriggerDTO trigger) throws IOException {
+        var response = request(new Request("saveTrigger", mapper.valueToTree(trigger)));
+        return mapper.treeToValue(response.result(), TriggerDTO.class);
+    }
+
+    /** Enables or disables a trigger live without restarting Core. */
+    public void setTriggerEnabled(UUID id, boolean enabled) throws IOException {
+        request(new Request(
+            "setTriggerEnabled",
+            mapper.valueToTree(new TriggerEnabledUpdate(id, enabled))
+        ));
+    }
+
+    /** Deletes a persisted trigger and stops it if active. */
+    public void deleteTrigger(UUID id) throws IOException {
+        request(new Request("deleteTrigger", mapper.valueToTree(id)));
+    }
+
+    /** Declares a named event so Dashboard can list it when configuring {@code EventTrigger}s. */
+    public void declareEvent(String name, String description) throws IOException {
+        request(new Request(
+            "declareEvent",
+            mapper.valueToTree(new DeclaredEvent(name, description))
+        ));
+    }
+
+    /** Returns all declared event names known to Core. */
+    public List<DeclaredEvent> getEvents() throws IOException {
+        var response = request(new Request("getEvents", null));
+        return List.of(mapper.treeToValue(response.result(), DeclaredEvent[].class));
+    }
+
+    /** Emits a named event to Core, firing every enabled {@code EventTrigger} bound to it. */
+    public void emit(String name, Object payload) throws IOException {
+        request(new Request(
+            "emit",
+            mapper.valueToTree(new EventEmission(name, payload == null ? null : mapper.valueToTree(payload)))
+        ));
+    }
+
     /**
      * Starts an Operation by fully qualified class name with the given input value and caller
      * identifier (e.g. {@code "dashboard"}, {@code "companion"}), returning the new Run's UUID

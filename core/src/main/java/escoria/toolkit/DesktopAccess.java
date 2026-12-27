@@ -8,6 +8,7 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Robot;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.Optional;
 
@@ -89,6 +90,35 @@ public final class DesktopAccess {
         Point location = pointer.getLocation();
         return capture(pointer.getDevice(),
             new Rectangle(location.x - width / 2, location.y - height / 2, width, height));
+    }
+
+    /** Captures the visible bounds of a specific desktop window handle, clipped to its primary intersecting screen. */
+    public static Optional<Capture> captureWindow(long windowHandle) throws IOException, AWTException {
+        if (GraphicsEnvironment.isHeadless()) {
+            throw new AWTException("Screen capture requires an interactive desktop.");
+        }
+        var boundsOpt = DesktopWindows.boundsOf(windowHandle);
+        if (boundsOpt.isEmpty()) {
+            return Optional.empty();
+        }
+        var b = boundsOpt.get();
+        var windowBounds = new Rectangle(b.x(), b.y(), b.width(), b.height());
+        GraphicsDevice bestScreen = null;
+        long bestArea = 0L;
+        for (GraphicsDevice device : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
+            Rectangle intersection = device.getDefaultConfiguration().getBounds().intersection(windowBounds);
+            if (!intersection.isEmpty()) {
+                long area = (long) intersection.width * intersection.height;
+                if (area > bestArea) {
+                    bestArea = area;
+                    bestScreen = device;
+                }
+            }
+        }
+        if (bestScreen == null) {
+            return Optional.empty();
+        }
+        return Optional.of(capture(bestScreen, windowBounds));
     }
 
     static Rectangle captureBounds(Rectangle screen, Rectangle region) {

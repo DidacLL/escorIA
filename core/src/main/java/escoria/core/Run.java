@@ -40,6 +40,7 @@ public class Run {
     private volatile Instant startedAt;
     private volatile Instant finishedAt;
     private volatile Throwable exception;
+    private volatile boolean stopRequested;
 
     /** Creates a fresh Run with a new UUID and optional caller identifier. */
     Run(Operation<?, ?> operation, Object input, String callerId) {
@@ -187,5 +188,19 @@ public class Run {
 
     public Throwable getException() {
         return exception;
+    }
+
+    /** Signals this Run to stop by setting {@link #isStopRequested()} and interrupting its thread. */
+    public void stop() {
+        stopRequested = true;
+        Thread current = thread;
+        if (current != null && finishedAt == null) {
+            current.interrupt();
+        }
+    }
+
+    /** Returns {@code true} if {@link #stop()} has been called on this Run. */
+    public boolean isStopRequested() {
+        return stopRequested;
     }
 }
