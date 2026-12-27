@@ -1,37 +1,15 @@
-# Operation and Routine Triggers — Product Concept
+# Activation of Operations and Routines
 
-**Date:** 2026-12-22  
-**Status:** Early cross-area concept. The [accepted product expansion interview §2 and §11](../STAGE-2-PRODUCT-EXPANSION.md#2-triggers-and-established-functionality) clarifies the current direction; see #156/#182 and #171/#177 for active work. Specific shared needs remain to be established against actual triggers.
+The owner can establish when assistance runs without supervising each execution. The [product interview](../STAGE-2-PRODUCT-EXPANSION.md#2-triggers-and-established-functionality) explains why one Routine may have several independent associations. The [Stage 2 landing](../../.agents/stage2/PLAN.md) tracks how this fits the application.
 
----
+## Responsibility
 
-## Concept
+Core owns each Trigger and its persisted association with an Operation or Routine, optional configured input and enabled state. Dashboard lets the owner inspect and change those settings through CoreClient. Enabling future activation is different from starting or stopping an individual Run.
 
-Provide one understandable concept—**assigning a trigger to an Operation or Routine**—covering:
+Companion emits an event. It does not choose, store or invoke the Operation bound to it. A Dashboard Home action can likewise emit an event. A frontend can remember presentation choices or which gesture emits an event in its own preferences. Changing the bound Routine must not require changing either frontend.
 
-- **Home screen buttons** (Dashboard)
-- **Companion controls / actions** (Companion)
-- **Background execution** initiated by escorIA itself
+A directory observation, schedule or global hotkey can activate work without either frontend open. Use the existing Core execution path. The invoked functionality decides what additional information to acquire, what to do, what to retain and how to interpret the result.
 
-## Illustrative Examples (Not Requirements)
+## Implementation evidence
 
-The following are expressive examples of possible triggers we may eventually build—**none of these are required triggers**:
-
-- A keyboard shortcut (editable through Dashboard keybindings)
-- An OS event
-- A recognized keyword
-- Any other trigger mechanism we later implement
-
-## Effects per Area
-
-| Area | Responsibility / Effect |
-|---|---|
-| **Dashboard** | Owns Home button bindings and the UI for editing trigger assignments (alongside editable configuration files under `ApplicationPaths.CONFIGURATION`). |
-| **Companion** | Owns its own trigger/action bindings independently of Dashboard. |
-| **Background activation (#182)** | Implements concrete application/background trigger functionality independently of computational experimentation; coordinate actual assignments with Dashboard #177. |
-| **Core** | The existing background trigger #169 demonstrates ordinary Java calling `core.run(...)` without frontends. Do not assume a shared protocol or database change; investigate a concrete need if it arises. |
-
-## Boundaries
-
-- Keep triggers ordinary and proportional—do not build a universal workflow or event-bus engine in advance of real trigger implementations.
-- Frontend-only bindings belong in editable configuration under `ApplicationPaths.CONFIGURATION`.
+At [207d133](https://github.com/DidacLL/escorIA/blob/207d133ff622ae6570db34c31c96393b38b97842/core/src/main/java/escoria/application/DocumentInbox.java), the inbox watches new entries and calls a fixed document extractor. This demonstrates background execution only. The shared configurable binding and frontend event path described above remain integration work at that revision.

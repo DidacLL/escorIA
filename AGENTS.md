@@ -4,17 +4,19 @@ Start each chat response with `AVE SCVRIA:`; omit it from repository content and
 
 ## Project and responsibilities
 
-The engineer defines escorIA, authorizes work, decides changes to the product and architecture, and accepts delivery.
+The engineer defines escorIA, authorizes work, decides consequential product and architecture changes, and accepts final delivery. The [orchestrator](workflows/ORCHESTRATOR.md) assigns bounded work, resolves dependencies, reviews and integrates verified contributions within that authorization. [Workers](workflows/WORKER.md) own implementation and verification within their assignment.
 
-For product intent, use [NORTHSTAR](NORTHSTAR.md) and [PRODUCT](documentation/PRODUCT.md). Start active Stage 2 assignments from the current PR and [Stage 2 plan](.agents/stage2/PLAN.md); [STAGE-1](STAGE-1.md) records the delivery stages.
+For product intent, use [NORTHSTAR](NORTHSTAR.md) and [PRODUCT](documentation/PRODUCT.md). For Stage 2, start with the authorized outcome and the [Stage 2 landing](.agents/stage2/PLAN.md) on the current `stage2` branch. Check the live domain PR and its diff when one exists. A review or repository cleanup does not authorize feature development.
+
+[STAGE-1](STAGE-1.md) records the delivery stages.
 
 Use the [product map](documentation/PRODUCT-MAP.md) for user-facing behavior, and [architecture](documentation/ARCHITECTURE.md) and [technical decisions](documentation/TECHNICAL-DECISIONS.md) for the applicable shared contracts. The technical decisions record engineer-approved refinements of shared contracts without rewriting the architecture.
 
-[RESEARCH](documentation/RESEARCH.md) contains computational and technical knowledge. [.agents/DRIFT.md](.agents/DRIFT.md) records mistakes observed during development. The [academic record](documentation/tex/README.md) locates the TFG documents. Deferred engineering and owner-experience refinements belong in [TECHDEBT](documentation/TECHDEBT.md) and [UXDEBT](documentation/UXDEBT.md), respectively.
+[RESEARCH](documentation/RESEARCH.md) contains computational and technical knowledge. [.agents/DRIFT.md](.agents/DRIFT.md) records mistakes observed during development. Deferred engineering and owner-experience refinements belong in [TECHDEBT](documentation/TECHDEBT.md) and [UXDEBT](documentation/UXDEBT.md), respectively.
 
 Consult [INPUTS-OUTPUTS](documentation/INPUTS-OUTPUTS.md) when working on Operation input and output contracts, their persistence or presentation.
 
-The former Stage 1 SDD, implementation and associated Plans are historical. Their code, investigations and results remain useful material. Start from the current `main` or the current branch of an authorized contribution. Open PRs identify active Plans where they exist. Historical branches and closed assignments do not supply current development instructions.
+The former Stage 1 SDD, implementation and associated Plans are historical. Their code, investigations and results remain useful material. Use the integration base for the assigned stage. For a new Stage 2 contribution that base is `stage2`. Historical branches and closed assignments do not supply current development instructions.
 
 ## Work
 
@@ -40,7 +42,7 @@ The following guides describe responsibilities, not separate agents or mandatory
 | Assess defects and maintenance | [Maintenance](workflows/REPOSITORY-MAINTENANCE.md) |
 | Academic writing | [LaTeX](workflows/LATEX-EXPERT.md) |
 
-For Stage 2 findings, search existing issues and create or update one linked to the responsible active contribution. Bring concrete shared runtime, protocol or database needs to the relevant Core contribution through the [Stage 2 plan](.agents/stage2/PLAN.md); #125 is merged. Ordinary experiments need no Core permission.
+For Stage 2 findings, check existing issues before recording a new one. Keep issue descriptions focused on the observed problem. Coordinate runtime, protocol or database needs with the Core contributor. Ordinary experiments need no Core permission.
 
 ## Shared work and publication
 
