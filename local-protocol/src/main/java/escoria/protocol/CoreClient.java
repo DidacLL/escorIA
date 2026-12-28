@@ -3,18 +3,25 @@ package escoria.protocol;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.net.Socket;
+import java.net.StandardProtocolFamily;
+import java.net.StandardSocketOptions;
+import java.net.UnixDomainSocketAddress;
+import java.nio.channels.SocketChannel;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Loopback TCP client used by frontends (Dashboard, Companion, tools) to talk to the resident Core.
+ * Local IPC client used by frontends (Dashboard, Companion, tools) to talk to the resident Core.
  *
- * <p>Requests are sequential over a single socket connection ({@link #request(Request)} is synchronized).
- * Disconnecting a client never interrupts ongoing Runs in the Core.
+ * <p>Connects by default over the OS-native {@code AF_UNIX} socket resolved by
+ * {@link LocalProtocol#defaultSocketPath()} (no hardcoded TCP port). Requests are sequential over
+ * a single channel ({@link #request(Request)} is synchronized). Disconnecting a client never
+ * interrupts ongoing Runs in the Core.
  */
 public class CoreClient {
 
@@ -23,27 +30,44 @@ public class CoreClient {
     private final ObjectMapper mapper =
         JsonMapper.builder().build();
 
-    private volatile Socket socket;
+    private volatile SocketChannel channel;
 
-    /** Opens a loopback TCP connection to the resident Core on {@link LocalProtocol#PORT}. */
+    /** Opens an {@code AF_UNIX} connection to the resident Core for {@link ApplicationPaths#ROOT}. */
     public void connect() throws IOException {
-        connect(LocalProtocol.PORT);
+        connect(LocalProtocol.defaultSocketPath());
     }
 
-    /** Opens a loopback TCP connection to the resident Core on the given loopback port. */
+    /** Opens an {@code AF_UNIX} connection to the resident Core at {@code socketPath}. */
+    public void connect(Path socketPath) throws IOException {
+        Objects.requireNonNull(socketPath, "socketPath");
+        var next = SocketChannel.open(UnixDomainSocketAddress.of(socketPath));
+        channel = next;
+    }
+
+    /** Opens a loopback TCP connection to a Core explicitly bound to {@code port} (e.g. test fixtures). */
     public void connect(int port) throws IOException {
-        var next = new Socket();
-        next.connect(
-            new InetSocketAddress(InetAddress.getLoopbackAddress(), port),
-            CONNECT_TIMEOUT_MS
-        );
-        socket = next;
+        var next = SocketChannel.open(StandardProtocolFamily.INET);
+        try {
+            next.setOption(StandardSocketOptions.TCP_NODELAY, true);
+            next.socket().connect(
+                new InetSocketAddress(InetAddress.getLoopbackAddress(), port),
+                CONNECT_TIMEOUT_MS
+            );
+            channel = next;
+        } catch (IOException failure) {
+            try {
+                next.close();
+            } catch (IOException ignored) {
+                // Best-effort cleanup.
+            }
+            throw failure;
+        }
     }
 
     /** Closes the connection to the Core without waiting on in-flight requests or interrupting Runs. */
     public void disconnect() throws IOException {
-        Socket current = socket;
-        socket = null;
+        SocketChannel current = channel;
+        channel = null;
         if (current != null) {
             current.close();
         }
@@ -57,20 +81,13 @@ public class CoreClient {
         Request request
     ) throws IOException {
 
-        Socket current = socket;
-        if (current == null || current.isClosed()) {
+        SocketChannel current = channel;
+        if (current == null || !current.isOpen()) {
             throw new IOException("Not connected to Core");
         }
 
-        LocalProtocol.write(
-            current.getOutputStream(),
-            request
-        );
-
-        Response response = LocalProtocol.read(
-            current.getInputStream(),
-            Response.class
-        );
+        LocalProtocol.write(current, request);
+        Response response = LocalProtocol.read(current, Response.class);
 
         if (response.error() != null) {
             throw new IllegalStateException(response.error());
