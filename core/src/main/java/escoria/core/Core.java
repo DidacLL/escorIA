@@ -256,7 +256,7 @@ public class Core {
         String classpath = System.getProperty("java.class.path", "");
         ClasspathPartition partition = partitionClasspath(classpath);
 
-        Path classesDir = classes.toAbsolutePath().normalize();
+        Path classesDir = canonicalPath(classes);
         if (Files.isDirectory(classesDir) && !partition.directories().contains(classesDir)) {
             try {
                 routineClassLoader = new URLClassLoader(
@@ -291,7 +291,7 @@ public class Core {
         Path cacheDir
     ) {
         ClasspathPartition partition = partitionClasspath(classpath);
-        Path normalizedClasses = classesDir == null ? null : classesDir.toAbsolutePath().normalize();
+        Path normalizedClasses = classesDir == null ? null : canonicalPath(classesDir);
         return discoverFromPartition(partition, normalizedClasses, loader, cacheDir, false);
     }
 
@@ -642,7 +642,15 @@ public class Core {
 
     private static boolean isFromJar(ClassInfo candidate, Set<Path> jarSet) {
         File element = candidate.getClasspathElementFile();
-        return element != null && jarSet.contains(element.toPath().toAbsolutePath().normalize());
+        return element != null && jarSet.contains(canonicalPath(element.toPath()));
+    }
+
+    private static Path canonicalPath(Path path) {
+        try {
+            return path.toRealPath();
+        } catch (IOException ignored) {
+            return path.toAbsolutePath().normalize();
+        }
     }
 
     private static ClasspathPartition partitionClasspath(String classpath) {
@@ -652,7 +660,7 @@ public class Core {
                 continue;
             }
             try {
-                queue.add(Path.of(entry).toAbsolutePath().normalize());
+                queue.add(canonicalPath(Path.of(entry)));
             } catch (RuntimeException ignored) {
                 // Ignore wildcard or malformed classpath entries.
             }
@@ -663,7 +671,7 @@ public class Core {
         var directories = new ArrayList<Path>();
 
         while (!queue.isEmpty()) {
-            Path path = queue.poll();
+            Path path = canonicalPath(queue.poll());
             if (!seen.add(path)) {
                 continue;
             }

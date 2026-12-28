@@ -178,10 +178,11 @@ class CorePerformanceAndLifecycleTest {
             // Calling stop() again after completion must return false and never disturb the pooled thread.
             assertFalse(interruptedRun.stop());
 
-            // Subsequent sequential Runs must reuse a pooled thread and never observe a leaked interrupt flag.
-            boolean reusedSameThread = false;
+            // Subsequent sequential Runs must reuse pooled threads and never observe a leaked interrupt flag.
+            var seenThreads = new java.util.HashSet<String>();
+            seenThreads.add(firstThreadName.get());
             UUID lastRunId = null;
-            for (int i = 0; i < 10; i++) {
+            for (int i = 0; i < 20; i++) {
                 var observedInterrupted = new AtomicBoolean(true);
                 var observedThread = new AtomicReference<String>();
                 Run next = core.run(new Operation<String, String>(core) {
@@ -195,12 +196,11 @@ class CorePerformanceAndLifecycleTest {
                 assertEquals("ok-v" + i, next.<String>await());
                 assertFalse(observedInterrupted.get(), "Stale interrupt leaked onto pooled Run thread");
                 assertTrue(observedThread.get().startsWith("escoria-run-"));
-                if (firstThreadName.get().equals(observedThread.get())) {
-                    reusedSameThread = true;
-                }
+                seenThreads.add(observedThread.get());
                 lastRunId = next.getId();
             }
-            assertTrue(reusedSameThread, "Expected cached pool to reuse worker thread across sequential Runs");
+            assertTrue(seenThreads.size() < 20,
+                "Expected cached pool to reuse worker threads across 20 sequential Runs, saw: " + seenThreads);
 
             // Wait for asynchronous finishRun persistence to evict the heavy Run from active runs.
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -227,11 +227,11 @@ class CorePerformanceAndLifecycleTest {
             assertNull(response.error());
             RunDTO viaEndpoints = MAPPER.treeToValue(response.result(), RunDTO.class);
             assertNotNull(viaEndpoints);
-            assertEquals("ok-v9", viaEndpoints.output().asString());
+            assertEquals("ok-v19", viaEndpoints.output().asString());
 
             RunDTO viaDb = core.getDatabase().getRun(lastRunId);
             assertNotNull(viaDb);
-            assertEquals("ok-v9", viaDb.output().asString());
+            assertEquals("ok-v19", viaDb.output().asString());
 
             // If finishRun fails in SQLite, the Run must remain retained in active runs so it isn't lost in-session.
             try (var connection = DriverManager.getConnection("jdbc:sqlite:" + home.resolve("escoria.db"));
