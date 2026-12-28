@@ -11,13 +11,18 @@ import java.awt.Toolkit;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
@@ -55,6 +60,7 @@ import javafx.util.Duration;
  * or unrelated Runs.
  */
 public final class Companion extends Application {
+    private static final Logger LOG = Logger.getLogger(Companion.class.getName());
     private static final double DEFAULT_EDGE_INSET = 28.0;
     private static final double ENVELOPE_PANEL_WIDTH = 340.0;
     private static final double ENVELOPE_PANEL_HEIGHT = 340.0;
@@ -101,6 +107,7 @@ public final class Companion extends Application {
     private List<OperationDTO> latestOperations = List.of();
     private final Set<UUID> trackedRuns = new HashSet<>();
     private final Set<UUID> fetchingResults = new HashSet<>();
+    private final Map<UUID, Long> resultRetryAfter = new HashMap<>();
     private WindowAssociation associatedWindow;
 
     private double anchorScreenX;
@@ -173,7 +180,8 @@ public final class Companion extends Application {
         animator = new CompanionAnimator(view, this::updateStageBounds);
         try {
             pointerRobot = new Robot();
-        } catch (Throwable ignored) {
+        } catch (RuntimeException unavailable) {
+            LOG.log(Level.WARNING, "Desktop pointer tracking is unavailable", unavailable);
             pointerRobot = null;
         }
         animator.setOnBeforeStep(this::sampleDesktopPointer);
@@ -525,7 +533,12 @@ public final class Companion extends Application {
                     refreshSearchResults(surfaceContent.getSearchQuery());
                 }
             }),
-            error -> {}
+            error -> Platform.runLater(() -> {
+                if (!gateway.isShutdown()) {
+                    LOG.log(Level.WARNING, "Could not refresh the Operation catalog", error);
+                    surfaceContent.setStatusText("Could not refresh Operations");
+                }
+            })
         );
     }
 
@@ -889,10 +902,12 @@ public final class Companion extends Application {
             activeIds.add(summary.id());
         }
         boolean anyTrackedRunning = false;
+        long now = System.nanoTime();
         for (UUID id : trackedRuns) {
             if (activeIds.contains(id)) {
                 anyTrackedRunning = true;
-            } else if (fetchingResults.add(id)) {
+            } else if ((!resultRetryAfter.containsKey(id) || now - resultRetryAfter.get(id) >= 0)
+                && fetchingResults.add(id)) {
                 fetchCompletedTrackedRun(id);
             }
         }
@@ -925,14 +940,24 @@ public final class Companion extends Application {
                     return;
                 }
                 if (dto == null) {
+                    resultRetryAfter.remove(id);
                     trackedRuns.remove(id);
                     showBriefMessage("Run no longer available");
                 } else if (dto.finishedAt() != null) {
+                    resultRetryAfter.remove(id);
                     trackedRuns.remove(id);
                     presentRunOutcome(dto);
                 }
             }),
-            error -> Platform.runLater(() -> fetchingResults.remove(id))
+            error -> Platform.runLater(() -> {
+                fetchingResults.remove(id);
+                if (gateway.isShutdown()) return;
+                boolean firstFailure = resultRetryAfter.put(id, System.nanoTime() + TimeUnit.SECONDS.toNanos(5)) == null;
+                if (firstFailure) {
+                    LOG.log(Level.WARNING, "Could not fetch Run " + id, error);
+                    showBriefMessage("Could not retrieve Run result");
+                }
+            })
         );
         if (!submitted) {
             fetchingResults.remove(id);
@@ -1116,7 +1141,7 @@ public final class Companion extends Application {
                     morphology.radius()
                 );
             }
-        } catch (Throwable ignored) {
+        } catch (RuntimeException ignored) {
             // Pointer query unavailable (e.g. locked desktop / UAC screen).
         }
     }
@@ -1131,6 +1156,7 @@ public final class Companion extends Application {
             CompanionSettings.saveChanges(settingsPath, persistedSettings, settings);
             persistedSettings = settings;
         } catch (IOException failure) {
+            LOG.log(Level.WARNING, "Could not save Companion settings", failure);
             surfaceContent.setStatusText("Could not save settings");
         }
     }
