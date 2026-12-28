@@ -271,7 +271,7 @@
 }
 
 .dashboard-mono {
-    -fx-font-family: "Consolas";
+    -fx-font-family: "Monospaced";
     -fx-font-size: 12.5px;
 }
 

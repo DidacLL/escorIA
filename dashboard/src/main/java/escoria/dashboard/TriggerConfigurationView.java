@@ -292,7 +292,7 @@ final class TriggerConfigurationView extends BorderPane {
         busy = true;
         updateControlStates();
         status.setText("Loading triggers…");
-        var task = CoreRequest.create(client -> new Discovery(
+        var task = CoreRequest.createInspection(client -> new Discovery(
             client.getTriggers(),
             client.getTriggerTypes(),
             client.getOperations(),

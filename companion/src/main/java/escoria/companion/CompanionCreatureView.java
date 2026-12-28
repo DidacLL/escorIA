@@ -16,6 +16,7 @@ import javafx.scene.shape.Circle;
 import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.Shape;
+import javafx.scene.transform.Affine;
 import javafx.scene.transform.Scale;
 import javafx.stage.Window;
 
@@ -38,6 +39,8 @@ public final class CompanionCreatureView extends Pane {
     private final Circle hitCircle = new Circle();
     private final Rectangle hitSquare = new Rectangle();
     private final Polygon hitPolygon = new Polygon();
+    private final Affine hitPolygonTransform = new Affine();
+    private int hitPolygonSides;
     private Shape activeHitNode = hitCircle;
 
     private CompanionMorphology morphology;
@@ -93,6 +96,7 @@ public final class CompanionCreatureView extends Pane {
         configureHitShape(hitCircle);
         configureHitShape(hitSquare);
         configureHitShape(hitPolygon);
+        hitPolygon.getTransforms().add(hitPolygonTransform);
 
         getChildren().addAll(backCanvas, briefHitArea, hitCircle, hitSquare, hitPolygon, eyeCanvas);
         installRenderScaleListener();
@@ -460,17 +464,12 @@ public final class CompanionCreatureView extends Pane {
         double cy = frame.stageBounds().centerY() + pose.bob() * r;
         double hitRadius = r * Math.max(1.0, Math.max(pose.bodyX(), pose.bodyY()));
 
-        hitCircle.setVisible(false);
-        hitSquare.setVisible(false);
-        hitPolygon.setVisible(false);
-
         switch (morphology.bodyShape()) {
             case CIRCLE -> {
                 hitCircle.setCenterX(cx);
                 hitCircle.setCenterY(cy);
                 hitCircle.setRadius(hitRadius);
-                hitCircle.setVisible(true);
-                activeHitNode = hitCircle;
+                activateHitShape(hitCircle);
             }
             case SQUARE -> {
                 double half = hitRadius * 0.85;
@@ -479,18 +478,15 @@ public final class CompanionCreatureView extends Pane {
                 hitSquare.setWidth(half * 2.0);
                 hitSquare.setHeight(half * 2.0);
                 hitSquare.setRotate(Math.toDegrees(pose.roll()));
-                hitSquare.setVisible(true);
-                activeHitNode = hitSquare;
+                activateHitShape(hitSquare);
             }
             case DIAMOND -> {
-                setPolygonPoints(hitPolygon, cx, cy, hitRadius, 4, -Math.PI * 0.5 + pose.roll());
-                hitPolygon.setVisible(true);
-                activeHitNode = hitPolygon;
+                positionHitPolygon(cx, cy, hitRadius, 4, -Math.PI * 0.5 + pose.roll());
+                activateHitShape(hitPolygon);
             }
             case HEX -> {
-                setPolygonPoints(hitPolygon, cx, cy, hitRadius, 6, pose.roll());
-                hitPolygon.setVisible(true);
-                activeHitNode = hitPolygon;
+                positionHitPolygon(cx, cy, hitRadius, 6, pose.roll());
+                activateHitShape(hitPolygon);
             }
         }
     }
@@ -554,20 +550,25 @@ public final class CompanionCreatureView extends Pane {
         }
     }
 
-    private static void setPolygonPoints(
-        Polygon polygon,
-        double cx,
-        double cy,
-        double r,
-        int sides,
-        double angleOffset
-    ) {
-        Double[] pts = new Double[sides * 2];
-        for (int i = 0; i < sides; i++) {
-            double a = angleOffset + TAU * i / sides;
-            pts[i * 2] = cx + r * Math.cos(a);
-            pts[i * 2 + 1] = cy + r * Math.sin(a);
+    private void activateHitShape(Shape shape) {
+        if (activeHitNode != shape) activeHitNode.setVisible(false);
+        shape.setVisible(true);
+        activeHitNode = shape;
+    }
+
+    private void positionHitPolygon(double cx, double cy, double radius, int sides, double angle) {
+        if (hitPolygonSides != sides) {
+            var points = new Double[sides * 2];
+            for (int i = 0; i < sides; i++) {
+                double phi = TAU * i / sides;
+                points[i * 2] = Math.cos(phi);
+                points[i * 2 + 1] = Math.sin(phi);
+            }
+            hitPolygon.getPoints().setAll(points);
+            hitPolygonSides = sides;
         }
-        polygon.getPoints().setAll(pts);
+        double cosine = radius * Math.cos(angle);
+        double sine = radius * Math.sin(angle);
+        hitPolygonTransform.setToTransform(cosine, -sine, cx, sine, cosine, cy);
     }
 }

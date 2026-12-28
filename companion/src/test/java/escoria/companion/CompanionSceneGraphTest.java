@@ -108,6 +108,13 @@ class CompanionSceneGraphTest {
             view.setMorphology(CompanionMorphology.DEFAULT.withBodyShape(CompanionShape.HEX));
             assertSame(view.getCreatureHitPolygon(), view.getActiveCreatureHitNode());
             assertEquals(12, ((Polygon) view.getCreatureHitPolygon()).getPoints().size());
+            var hex = (Polygon) view.getCreatureHitPolygon();
+            var points = List.copyOf(hex.getPoints());
+            var originalCenter = hex.localToParent(0, 0);
+            view.setPose(CompanionGesture.SHUTDOWN, CompanionPose.evaluate(CompanionGesture.SHUTDOWN, 0.5));
+            assertEquals(points, hex.getPoints());
+            assertTrue(hex.localToParent(0, 0).getY() > originalCenter.getY());
+            assertTrue(hex.contains(hex.parentToLocal(hex.localToParent(0, 0))));
             return null;
         });
     }

@@ -9,6 +9,8 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.OptionalLong;
 
 /** Win32 implementation of the Toolkit's shared desktop contracts. */
@@ -20,6 +22,19 @@ final class WindowsDesktop implements MouseButtons, ForegroundApplication {
 
     static boolean isSupported() {
         return System.getProperty("os.name", "").startsWith("Windows");
+    }
+
+    /** The Windows PowerShell host required by the .NET UI Automation and Start menu APIs. */
+    static Path powerShellExecutable() throws IOException {
+        String systemRoot = System.getenv("SystemRoot");
+        if (systemRoot == null || systemRoot.isBlank()) {
+            throw new IOException("Windows SystemRoot is unavailable.");
+        }
+        Path executable = Path.of(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+        if (!Files.isRegularFile(executable)) {
+            throw new IOException("Windows PowerShell is unavailable at " + executable + ".");
+        }
+        return executable;
     }
 
     @Override

@@ -137,7 +137,7 @@
 }
 
 .direct-use-mono {
-    -fx-font-family: "Consolas";
+    -fx-font-family: "Monospaced";
     -fx-font-size: 12px;
 }
 
@@ -151,7 +151,7 @@
 }
 
 .value-view-preview {
-    -fx-font-family: "Consolas";
+    -fx-font-family: "Monospaced";
     -fx-font-size: 12px;
 }
 
