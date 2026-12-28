@@ -59,6 +59,14 @@ try {
         '--output',$runtime)
 
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    $coreLauncher = Join-Path $build 'core.properties'
+    [System.IO.File]::WriteAllText($coreLauncher, @"
+main-jar=$coreJar
+main-class=escoria.application.Application
+win-console=false
+java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED
+"@, $utf8NoBom)
+
     $dashboardLauncher = Join-Path $build 'dashboard.properties'
     [System.IO.File]::WriteAllText($dashboardLauncher, @"
 main-jar=$dashboardJar
@@ -74,22 +82,26 @@ main-class=escoria.companion.Companion
 win-console=false
 java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enable-native-access=javafx.graphics --module-path `$APPDIR/javafx --add-modules javafx.controls
 "@, $utf8NoBom)
+
     Run "$bin\jpackage.exe" @('--type','app-image','--name','escorIA','--app-version',$AppVersion,
-        '--input',$inputDir,'--main-jar',$coreJar,'--main-class','escoria.application.Application',
+        '--input',$inputDir,'--main-jar',$coreJar,'--main-class','escoria.application.Launcher',
+        '--add-launcher',"escorIA-core=$coreLauncher",
         '--add-launcher',"escorIA-dashboard=$dashboardLauncher",
         '--add-launcher',"escorIA-companion=$companionLauncher",
-        '--runtime-image',$runtime,'--win-console',
+        '--runtime-image',$runtime,
         '--java-options','-Descoria.root=$ROOTDIR',
         '--java-options','--enable-native-access=ALL-UNNAMED','--dest',$image)
 
     $installedImage = Join-Path $image 'escorIA'
-    $cfg = Join-Path $installedImage 'app\escorIA.cfg'
-    $content = Get-Content $cfg -Raw
-    if ($content -notmatch '(?m)^app\.classpath=') {
-        throw 'Missing generated application classpath'
+    foreach ($cfgName in @('escorIA.cfg', 'escorIA-core.cfg')) {
+        $cfg = Join-Path $installedImage "app\$cfgName"
+        $content = Get-Content $cfg -Raw
+        if ($content -notmatch '(?m)^app\.classpath=') {
+            throw "Missing generated application classpath in $cfgName"
+        }
+        $content = $content.Replace('[Application]', "[Application]" + [Environment]::NewLine + 'app.classpath=$ROOTDIR/classes')
+        [System.IO.File]::WriteAllText($cfg, $content, $utf8NoBom)
     }
-    $content = $content.Replace('[Application]', "[Application]" + [Environment]::NewLine + 'app.classpath=$ROOTDIR/classes')
-    [System.IO.File]::WriteAllText($cfg, $content, $utf8NoBom)
 
     Copy-Item $javafxDir "$installedImage\app\javafx" -Recurse
     New-Item -ItemType Directory "$installedImage\classes" -Force | Out-Null
@@ -101,6 +113,7 @@ java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enabl
         Run "$bin\jpackage.exe" @('--type','msi','--name','escorIA','--app-version',$AppVersion,
             '--resource-dir',$resources,
             '--app-image',$installedImage,'--win-per-user-install',
+            '--win-menu','--win-menu-group','escorIA','--win-shortcut',
             '--install-dir','escorIA','--dest',$package)
     }
 } finally {

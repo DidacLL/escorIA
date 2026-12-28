@@ -9,8 +9,11 @@ import escoria.protocol.RunDTO;
 import escoria.protocol.RunSummary;
 import java.awt.Toolkit;
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -71,6 +74,9 @@ public final class Companion extends Application {
 
     private final CompanionCoreGateway gateway;
     private final Path settingsPath;
+    private final Path instanceLockPath;
+    private FileChannel instanceLockChannel;
+    private FileLock instanceLock;
 
     private Stage stage;
     private CompanionSettings settings = CompanionSettings.DEFAULT;
@@ -108,12 +114,21 @@ public final class Companion extends Application {
     private double dragStartAnchorY;
 
     public Companion() {
-        this(new CompanionCoreGateway(), CompanionSettings.defaultPath());
+        this(
+            new CompanionCoreGateway(),
+            CompanionSettings.defaultPath(),
+            ApplicationPaths.ROOT.resolve(".companion.lock")
+        );
     }
 
     Companion(CompanionCoreGateway gateway, Path settingsPath) {
+        this(gateway, settingsPath, null);
+    }
+
+    private Companion(CompanionCoreGateway gateway, Path settingsPath, Path instanceLockPath) {
         this.gateway = Objects.requireNonNull(gateway, "gateway");
         this.settingsPath = Objects.requireNonNull(settingsPath, "settingsPath");
+        this.instanceLockPath = instanceLockPath;
     }
 
     public static void main(String[] args) {
@@ -123,6 +138,10 @@ public final class Companion extends Application {
     @Override
     public void start(Stage stage) {
         this.stage = Objects.requireNonNull(stage, "stage");
+        if (!acquireSingleInstanceLock()) {
+            Platform.exit();
+            return;
+        }
 
         boolean settingsLoadFailed = false;
         try {
@@ -1082,6 +1101,55 @@ public final class Companion extends Application {
             gateway.emitStopBestEffort(CompanionEvents.InteractionPayload.of("stop", associatedWindow));
         }
         gateway.shutdown();
+        releaseSingleInstanceLock();
+    }
+
+    private boolean acquireSingleInstanceLock() {
+        if (instanceLockPath == null) {
+            return true;
+        }
+        try {
+            Path parent = instanceLockPath.toAbsolutePath().getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            instanceLockChannel = FileChannel.open(
+                instanceLockPath,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE
+            );
+            instanceLock = instanceLockChannel.tryLock();
+            if (instanceLock == null) {
+                instanceLockChannel.close();
+                instanceLockChannel = null;
+                return false;
+            }
+            return true;
+        } catch (IOException | java.nio.channels.OverlappingFileLockException unavailable) {
+            releaseSingleInstanceLock();
+            return false;
+        }
+    }
+
+    private void releaseSingleInstanceLock() {
+        try {
+            if (instanceLock != null && instanceLock.isValid()) {
+                instanceLock.release();
+            }
+        } catch (IOException ignored) {
+            // Best-effort lock release.
+        } finally {
+            instanceLock = null;
+        }
+        try {
+            if (instanceLockChannel != null) {
+                instanceLockChannel.close();
+            }
+        } catch (IOException ignored) {
+            // Best-effort channel close.
+        } finally {
+            instanceLockChannel = null;
+        }
     }
 
     private static double multiClickIntervalMillis() {

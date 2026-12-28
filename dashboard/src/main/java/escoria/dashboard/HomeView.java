@@ -291,6 +291,14 @@ public class HomeView extends BorderPane {
     }
 
     private Path findCoreLauncher() {
+        Path windowsCore = ApplicationPaths.ROOT.resolve("escorIA-core.exe");
+        if (Files.isRegularFile(windowsCore)) {
+            return windowsCore;
+        }
+        Path unixCore = ApplicationPaths.ROOT.resolve("bin").resolve("escorIA-core");
+        if (Files.isRegularFile(unixCore)) {
+            return unixCore;
+        }
         Path windowsLauncher = ApplicationPaths.ROOT.resolve("escorIA.exe");
         if (Files.isRegularFile(windowsLauncher)) {
             return windowsLauncher;
