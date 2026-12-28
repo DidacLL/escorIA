@@ -1,5 +1,8 @@
 package escoria.core;
 
+import escoria.protocol.ApplicationPaths;
+
+import java.io.File;
 import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
@@ -11,11 +14,15 @@ import java.lang.invoke.MethodHandle;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.HashSet;
 import java.util.UUID;
+import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 /**
  * Safe, user-scoped Windows Explorer context menu registry manager using Java 25 Panama FFM
@@ -25,6 +32,8 @@ import java.util.UUID;
  * and startup reconciliation only ever create or remove escorIA-owned keys.
  */
 final class WindowsContextMenuRegistry implements ContextMenuRegistry {
+
+    private static final Logger logger = Logger.getLogger(WindowsContextMenuRegistry.class.getName());
 
     static final String DEFAULT_BASE_PREFIX = "Software\\Classes";
     static final String KEY_PREFIX = "escorIA_";
@@ -38,6 +47,7 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
     private static final int ERROR_NO_MORE_ITEMS = 259;
 
     private final String basePrefix;
+    private final Set<UUID> registeredIds = new HashSet<>();
 
     WindowsContextMenuRegistry() {
         this(DEFAULT_BASE_PREFIX);
@@ -55,18 +65,21 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
     public void register(
         UUID triggerId,
         String label,
-        ContextMenuTrigger.Target target,
+        Target target,
         List<String> normalizedExtensions,
         Path coreRoot
     ) throws IOException {
         ensureSupported();
         Objects.requireNonNull(triggerId, "triggerId");
         Objects.requireNonNull(target, "target");
+        if (DEFAULT_BASE_PREFIX.equals(basePrefix)
+                && !coreRoot.toAbsolutePath().normalize().equals(ApplicationPaths.ROOT.toAbsolutePath().normalize())) {
+            throw new IOException("Explorer context menus require the default application root.");
+        }
 
         // Clean any prior target entries for this trigger before writing the new set.
         unregister(triggerId);
 
-        String displayLabel = label.startsWith("escorIA") ? label : "escorIA: " + label;
         Path launcherExe = findLauncherExecutable(coreRoot);
         String iconValue = launcherExe != null ? launcherExe + ",0" : null;
         String appliesTo = buildAppliesTo(normalizedExtensions);
@@ -74,28 +87,29 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
         try {
             switch (target) {
                 case FILES -> writeEntry(
-                    filesShellBase(), triggerId, displayLabel, iconValue, appliesTo,
-                    buildCommand(launcherExe, triggerId, "%1")
+                    filesShellBase(), triggerId, label, iconValue, appliesTo,
+                    buildCommand(launcherExe, coreRoot, triggerId, "%1")
                 );
                 case DIRECTORIES -> writeEntry(
-                    directoriesShellBase(), triggerId, displayLabel, iconValue, null,
-                    buildCommand(launcherExe, triggerId, "%1")
+                    directoriesShellBase(), triggerId, label, iconValue, null,
+                    buildCommand(launcherExe, coreRoot, triggerId, "%1")
                 );
                 case DIRECTORY_BACKGROUND -> writeEntry(
-                    directoryBackgroundShellBase(), triggerId, displayLabel, iconValue, null,
-                    buildCommand(launcherExe, triggerId, "%V")
+                    directoryBackgroundShellBase(), triggerId, label, iconValue, null,
+                    buildCommand(launcherExe, coreRoot, triggerId, "%V")
                 );
                 case FILES_AND_DIRECTORIES -> {
                     writeEntry(
-                        filesShellBase(), triggerId, displayLabel, iconValue, appliesTo,
-                        buildCommand(launcherExe, triggerId, "%1")
+                        filesShellBase(), triggerId, label, iconValue, appliesTo,
+                        buildCommand(launcherExe, coreRoot, triggerId, "%1")
                     );
                     writeEntry(
-                        directoriesShellBase(), triggerId, displayLabel, iconValue, null,
-                        buildCommand(launcherExe, triggerId, "%1")
+                        directoriesShellBase(), triggerId, label, iconValue, null,
+                        buildCommand(launcherExe, coreRoot, triggerId, "%1")
                     );
                 }
             }
+            registeredIds.add(triggerId);
         } catch (IOException | RuntimeException failure) {
             unregister(triggerId);
             throw failure;
@@ -107,6 +121,7 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
         if (!isSupported() || triggerId == null) {
             return;
         }
+        registeredIds.remove(triggerId);
         String keyName = KEY_PREFIX + triggerId;
         deleteTreeQuietly(filesShellBase() + "\\" + keyName);
         deleteTreeQuietly(directoriesShellBase() + "\\" + keyName);
@@ -114,7 +129,7 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
     }
 
     @Override
-    public void reconcile(Set<UUID> activeIds) {
+    public void reconcile() {
         if (!isSupported()) {
             return;
         }
@@ -126,7 +141,7 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
                 String rawId = subkey.substring(KEY_PREFIX.length());
                 try {
                     UUID id = UUID.fromString(rawId);
-                    if (!activeIds.contains(id)) {
+                    if (!registeredIds.contains(id)) {
                         deleteTreeQuietly(base + "\\" + subkey);
                     }
                 } catch (IllegalArgumentException ignored) {
@@ -229,7 +244,7 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
         try (var arena = Arena.ofConfined()) {
             int res = Native.regDeleteTree(HKEY_CURRENT_USER, allocUtf16(arena, subKeyPath));
             if (res != ERROR_SUCCESS && res != ERROR_FILE_NOT_FOUND) {
-                // Best-effort cleanup; avoid leaving partially failing teardown.
+                logger.warning("Could not remove Windows registry key HKCU\\" + subKeyPath + " (error " + res + ")");
             }
         }
     }
@@ -260,37 +275,30 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
         return clauses.isEmpty() ? null : String.join(" OR ", clauses);
     }
 
-    static String buildCommand(Path launcherExe, UUID triggerId, String pathToken) {
+    static String buildCommand(Path launcherExe, Path root, UUID triggerId, String pathToken) {
+        String arguments = " " + ApplicationPaths.FIRE_TRIGGER_ARGUMENT + " " + triggerId + " \"" + pathToken + "\"";
         if (launcherExe != null) {
-            return "\"" + launcherExe.toAbsolutePath() + "\" --fire-trigger " + triggerId + " \"" + pathToken + "\"";
+            return "\"" + launcherExe.toAbsolutePath() + "\"" + arguments;
         }
+        // Development command: Explorer may use an unrelated working directory.
         Path javaw = Path.of(System.getProperty("java.home"), "bin", "javaw.exe");
         String javaBin = Files.isRegularFile(javaw)
             ? javaw.toAbsolutePath().toString()
             : Path.of(System.getProperty("java.home"), "bin", "java.exe").toAbsolutePath().toString();
-        String cp = System.getProperty("java.class.path", "");
-        return "\"" + javaBin + "\" -cp \"" + cp + "\" escoria.application.Launcher --fire-trigger "
-            + triggerId + " \"" + pathToken + "\"";
+        String cp = String.join(File.pathSeparator,
+            Arrays.stream(System.getProperty("java.class.path", "").split(Pattern.quote(File.pathSeparator), -1))
+                .map(entry -> Path.of(entry).toAbsolutePath().normalize().toString())
+                .toList());
+        return "\"" + javaBin + "\" \"-Descoria.root=" + root.toAbsolutePath().normalize()
+            + "\" -cp \"" + cp + "\" escoria.application.Launcher" + arguments;
     }
 
     private static Path findLauncherExecutable(Path coreRoot) {
-        String appPath = System.getProperty("jpackage.app-path");
-        if (appPath != null && !appPath.isBlank()) {
-            Path dir = Path.of(appPath).toAbsolutePath().getParent();
-            if (dir != null) {
-                Path launcher = dir.resolve("escorIA.exe");
-                if (Files.isRegularFile(launcher)) {
-                    return launcher;
-                }
-            }
-        }
-        if (coreRoot != null) {
-            Path launcher = coreRoot.resolve("escorIA.exe");
-            if (Files.isRegularFile(launcher)) {
-                return launcher;
-            }
-        }
-        return null;
+        Path launcher = ApplicationPaths.findExecutable(
+            ApplicationPaths.launcherDirectory(), ApplicationPaths.APPLICATION_LAUNCHER);
+        return launcher == null
+            ? ApplicationPaths.findExecutable(coreRoot, ApplicationPaths.APPLICATION_LAUNCHER)
+            : launcher;
     }
 
     private static void ensureSupported() throws IOException {

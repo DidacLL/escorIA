@@ -59,7 +59,7 @@ public class CascadeOptionResolveRoutine extends Routine<OptionResolve.Input, Op
 
         // Stage 3: semantic embedding fallback only when an ONNX encoder is configured.
         // Deduplicate candidate strings so each distinct option name/alias is encoded once.
-        if (!OnnxTextEncoder.isConfigured()
+        if (!OnnxTextEncoder.isConfigured(core.getRoot())
                 || OptionNames.normalize(input.reference()).isEmpty()
                 || input.options() == null || input.options().isEmpty()) {
             return new Result(Status.UNRESOLVED, null, List.of());

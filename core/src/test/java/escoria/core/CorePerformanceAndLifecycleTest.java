@@ -1,6 +1,7 @@
 package escoria.core;
 
 import escoria.protocol.Request;
+import escoria.protocol.CoreClient;
 import escoria.protocol.RunDTO;
 import escoria.protocol.RunSummary;
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,7 @@ import java.util.jar.JarOutputStream;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -140,6 +142,142 @@ class CorePerformanceAndLifecycleTest {
         CompletableFuture<Void> afterClose = db.submit(handle -> {});
         CompletionException rejected = assertThrows(CompletionException.class, afterClose::join);
         assertInstanceOf(RejectedExecutionException.class, rejected.getCause());
+    }
+
+    record MutableContract(List<int[]> values) {
+        static final java.util.concurrent.atomic.AtomicInteger constructions = new java.util.concurrent.atomic.AtomicInteger();
+        MutableContract {
+            constructions.incrementAndGet();
+        }
+    }
+
+    @Test
+    void delayedWriterCapturesRunValuesAndRetainsResultsAfterInitialRecordingFailure() throws Exception {
+        Path home = tempDir.resolve("recording");
+        var core = new Core(home);
+        core.start();
+        try {
+            var database = core.getDatabase();
+            var entered = new CountDownLatch(1);
+            var release = new CountDownLatch(1);
+            database.submit(handle -> {
+                entered.countDown();
+                try {
+                    release.await();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            assertTrue(entered.await(5, TimeUnit.SECONDS));
+            Run run;
+            try {
+                int[] input = {1};
+                MutableContract.constructions.set(0);
+                var contract = new MutableContract(List.of(input));
+                var routine = new ResumableRoutine<MutableContract, int[]>(core) {
+                    @Override
+                    protected int[] execute(MutableContract value, Consumer<int[]> publish,
+                                            int position, Object[] retained,
+                                            java.util.function.BiConsumer<Integer, Object[]> checkpoint) {
+                        int[] array = value.values().getFirst();
+                        publish.accept(array);
+                        checkpoint.accept(1, new Object[]{array});
+                        array[0] = 2;
+                        return array;
+                    }
+                };
+                run = core.run(routine, contract);
+                assertArrayEquals(new int[]{2}, run.<int[]>await());
+                input[0] = 9;
+                assertArrayEquals(new int[]{9}, (int[]) run.getIntermediateOutputs().getFirst());
+                assertEquals(1, MutableContract.constructions.get(),
+                    "Capturing a mutable plain record must not re-invoke its constructor");
+                var response = new CoreEndpoints(core).handle(new Request("getRun", MAPPER.valueToTree(run.getId())));
+                assertNull(response.error());
+                var live = MAPPER.treeToValue(response.result(), RunDTO.class);
+                assertEquals(1, live.input().get("values").get(0).get(0).asInt());
+                assertEquals(1, live.intermediateOutputs().getFirst().get(0).asInt());
+                assertEquals(2, live.output().get(0).asInt());
+            } finally {
+                release.countDown();
+            }
+            database.submit(handle -> {}).get(5, TimeUnit.SECONDS);
+            var saved = database.getRun(run.getId());
+            assertEquals(1, saved.input().get("values").get(0).get(0).asInt());
+            assertArrayEquals(new int[]{1}, database.getIntermediateOutputs(run.getId(), int[].class).getFirst());
+            assertArrayEquals(new int[]{2}, database.getOutput(run.getId(), int[].class));
+            assertArrayEquals(new int[]{1}, (int[]) database.restoreCheckpoint(saved.checkpoint()).values()[0]);
+
+            try (var connection = DriverManager.getConnection("jdbc:sqlite:" + home.resolve("escoria.db"));
+                 var statement = connection.createStatement()) {
+                statement.execute("""
+                    CREATE TRIGGER reject_initial BEFORE INSERT ON runs WHEN NEW.input = '7'
+                    BEGIN SELECT RAISE(FAIL, 'test initial failure'); END
+                    """);
+            }
+            var failed = core.run(new Operation<Integer, Integer>(core) {
+                @Override
+                protected Integer execute(Integer input, Consumer<Integer> publish) {
+                    return input + 1;
+                }
+            }, 7);
+            assertEquals(8, failed.<Integer>await());
+            database.submit(handle -> {}).get(5, TimeUnit.SECONDS);
+            assertNotNull(core.getRun(failed.getId()));
+            assertNull(database.getRun(failed.getId()));
+        } finally {
+            core.stop();
+        }
+    }
+
+    @Test
+    void runAdmissionStopAndIncrementalObservationAreCoherent() throws Exception {
+        var core = new Core(tempDir.resolve("observation"));
+        core.start();
+        var client = new CoreClient();
+        client.connect(core.getSocketPath());
+        try {
+            var operation = new Operation<Void, Boolean>(core) {
+                @Override
+                protected Boolean execute(Void input, Consumer<Boolean> publish) {
+                    while (!Thread.currentThread().isInterrupted()) {
+                        Thread.onSpinWait();
+                    }
+                    return true;
+                }
+            };
+            // Exercise the state before an executor worker has attached.
+            var pending = new Run(operation, null, null);
+            assertTrue(pending.stop());
+            try {
+                pending.attachThread(Thread.currentThread());
+                assertTrue(Thread.currentThread().isInterrupted());
+            } finally {
+                pending.detachThreadAndComplete();
+            }
+
+            long cursor = client.getSessionRunSummaries(0).revision();
+            var run = core.run(operation, null);
+            assertTrue(client.getActiveRunSummaries().stream().anyMatch(summary -> summary.id().equals(run.getId())));
+            var started = client.getSessionRunSummaries(cursor);
+            assertTrue(started.summaries().stream().anyMatch(summary -> summary.id().equals(run.getId())));
+            assertTrue(client.stopRun(run.getId()));
+            assertTrue(run.<Boolean>await());
+            var finished = client.getSessionRunSummaries(started.revision());
+            assertTrue(finished.summaries().stream().anyMatch(summary ->
+                summary.id().equals(run.getId()) && summary.finishedAt() != null));
+            assertFalse(client.getActiveRunSummaries().stream().anyMatch(summary -> summary.id().equals(run.getId())));
+            assertTrue(client.getSessionRunSummaries(finished.revision()).summaries().isEmpty());
+
+            core.getRunExecutor().stopAll(Duration.ofSeconds(2));
+            assertThrows(RejectedExecutionException.class, () -> core.run(operation, null));
+            assertFalse(core.getRunExecutor().getActiveSummaries().stream()
+                .anyMatch(summary -> summary.id().equals(run.getId())));
+        } finally {
+            client.disconnect();
+            core.stop();
+        }
+        core.awaitStopped();
     }
 
     @Test

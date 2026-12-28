@@ -1,5 +1,7 @@
 package escoria.core;
 
+import escoria.protocol.InputHint;
+
 import java.util.UUID;
 
 /**
@@ -22,7 +24,7 @@ public class EventTrigger extends Trigger {
         value = "Named event to listen for."
     )
     public record Config(
-        @Describe("Name of the event that fires this Trigger.")
+        @Describe(value = "Name of the event that fires this Trigger.", inputHint = InputHint.EVENT)
         String eventName
     ) {}
 

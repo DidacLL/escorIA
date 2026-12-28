@@ -1,14 +1,20 @@
 package escoria.core;
 
+import escoria.protocol.InputHint;
+
+import escoria.toolkit.DesktopEvents;
+
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * {@link Trigger} that fires when the foreground desktop window changes to an application or
  * window title matching optional filters.
  *
- * <p>Uses the platform's event-driven {@link DesktopTriggerMonitor} attached lazily only while
+ * <p>Uses the platform's event-driven {@link DesktopEvents} attached lazily only while
  * at least one {@code WindowFocusTrigger} is enabled (zero polling, zero overhead when unused).
  */
 @Describe(
@@ -22,9 +28,9 @@ public class WindowFocusTrigger extends Trigger {
         value = "Optional process name and/or window title filters (case-insensitive substring)."
     )
     public record Config(
-        @Describe("Optional process name filter (e.g. chrome, code, winword); leave blank for any app.")
+        @Describe(value = "Optional process name filter (e.g. chrome, code, winword); leave blank for any app.", inputHint = InputHint.SHORT_TEXT)
         String processName,
-        @Describe("Optional window title substring filter; leave blank for any title.")
+        @Describe(value = "Optional window title substring filter; leave blank for any title.", inputHint = InputHint.SHORT_TEXT)
         String titleContains
     ) {}
 
@@ -38,6 +44,8 @@ public class WindowFocusTrigger extends Trigger {
 
     private final String processFilterLower;
     private final String titleFilterLower;
+    private final Consumer<DesktopEvents.WindowSnapshot> listener = snapshot -> onWindowFocused(
+        new WindowSnapshot(snapshot.windowHandle(), snapshot.processId(), snapshot.windowTitle(), snapshot.processName()));
 
     public WindowFocusTrigger(
         Core core,
@@ -57,12 +65,12 @@ public class WindowFocusTrigger extends Trigger {
 
     @Override
     protected void onEnable() throws IOException {
-        core.getDesktopTriggerMonitor().addWindowFocusListener(this);
+        core.getDesktopTriggerMonitor().addWindowFocusListener(listener);
     }
 
     @Override
     protected void onDisable() {
-        core.getDesktopTriggerMonitor().removeWindowFocusListener(this);
+        core.getDesktopTriggerMonitor().removeWindowFocusListener(listener);
     }
 
     void onWindowFocused(WindowSnapshot snapshot) {
@@ -77,6 +85,16 @@ public class WindowFocusTrigger extends Trigger {
         if (!titleFilterLower.isEmpty() && !title.contains(titleFilterLower)) {
             return;
         }
-        fire(snapshot);
+        Class<?> inputType = core.getOperations().get(getOperationClass().getName()).inputType();
+        if (inputType.isRecord() && !inputType.isInstance(snapshot)) {
+            var fields = new LinkedHashMap<String, Object>();
+            fields.put("windowHandle", snapshot.windowHandle());
+            fields.put("processId", snapshot.processId());
+            fields.put("windowTitle", snapshot.windowTitle());
+            fields.put("processName", snapshot.processName());
+            fire(fields);
+        } else {
+            fire(snapshot);
+        }
     }
 }

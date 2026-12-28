@@ -31,6 +31,11 @@ public interface TextSimilarity extends Family<TextSimilarity.Input, TextSimilar
     }
 
     /** Selects lexical similarity when unconfigured, or semantic embedding comparison when configured. */
+    /** Selects the best configured implementation for this Core's application root. */
+    static Class<? extends Operation<Input, Result>> best(Core core) {
+        return OnnxTextEncoder.isConfigured(core.getRoot()) ? EmbeddingTextSimilarityRoutine.class : LexicalSimilarity.class;
+    }
+
     static Class<? extends Operation<Input, Result>> adaptive() {
         return OnnxTextEncoder.isConfigured() ? EmbeddingTextSimilarityRoutine.class : LexicalSimilarity.class;
     }

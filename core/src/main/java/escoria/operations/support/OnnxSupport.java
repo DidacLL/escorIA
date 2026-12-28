@@ -25,6 +25,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Native session, tokenizer and tensor handling shared by the built-in ONNX Operations.
@@ -32,23 +34,33 @@ import java.util.function.Supplier;
  * @hidden
  */
 public final class OnnxSupport {
+    private static final Logger logger = Logger.getLogger(OnnxSupport.class.getName());
 
     public record LoadedModel(
         OrtSession session,
         HuggingFaceTokenizer tokenizer,
-        OrtProvider provider
+        OrtProvider provider,
+        OrtSession.SessionOptions options
     ) implements AutoCloseable {
+        public LoadedModel(OrtSession session, HuggingFaceTokenizer tokenizer, OrtProvider provider) {
+            this(session, tokenizer, provider, null);
+        }
+
         @Override
         public void close() {
+            closeResource(session);
+            closeResource(tokenizer);
+            // The Java runtime requires SessionOptions to outlive sessions created from them.
+            closeResource(options);
+        }
+    }
+
+    private static void closeResource(AutoCloseable resource) {
+        if (resource != null) {
             try {
-                session.close();
-            } catch (Exception ignored) {
-                // Best-effort cleanup.
-            }
-            try {
-                tokenizer.close();
-            } catch (Exception ignored) {
-                // Best-effort cleanup.
+                resource.close();
+            } catch (Exception failure) {
+                logger.log(Level.WARNING, "Cannot close ONNX resource", failure);
             }
         }
     }
@@ -66,21 +78,21 @@ public final class OnnxSupport {
             throw new IllegalStateException("ONNX Runtime does not provide " + provider);
         }
         int threads = Math.max(1, config.getInt("onnx.threads", 4));
+        int device = provider == OrtProvider.CPU ? 0 : configuredDevice(config);
         int limit = config.getInt(prefix + ".maxTokens", 512);
         if (limit <= 0) {
             throw new IllegalArgumentException(prefix + ".maxTokens must be positive.");
         }
 
         HuggingFaceTokenizer tokenizer = openTokenizer(normTok, limit, config.getPath("djl.tokenizer.library").orElse(null));
-        OrtSession session = null;
+        OrtSession.SessionOptions options = null;
         try {
-            session = openSession(normModel, threads, provider);
-            return new LoadedModel(session, tokenizer, provider);
-        } catch (OrtException | RuntimeException failure) {
-            if (session != null) {
-                try { session.close(); } catch (Exception ignored) {}
-            }
-            tokenizer.close();
+            options = sessionOptions(threads, provider, device);
+            OrtSession session = OrtEnvironment.getEnvironment().createSession(normModel.toString(), options);
+            return new LoadedModel(session, tokenizer, provider, options);
+        } catch (OrtException | RuntimeException | LinkageError failure) {
+            closeResource(options);
+            closeResource(tokenizer);
             throw failure;
         }
     }
@@ -93,6 +105,14 @@ public final class OnnxSupport {
             case "DIRECT_ML" -> OrtProvider.DIRECT_ML;
             default -> throw new IllegalArgumentException("Unknown ONNX provider: " + configured);
         };
+    }
+
+    static int configuredDevice(ModelConfig config) {
+        int device = config.getInt("onnx.device", 0);
+        if (device < 0) {
+            throw new IllegalArgumentException("onnx.device must be a nonnegative backend device index.");
+        }
+        return device;
     }
 
     private static final double MAX_CPU_LOAD = 0.90;
@@ -142,6 +162,7 @@ public final class OnnxSupport {
                 return false;
             }
             var provider = configuredProvider(config);
+            int device = provider == OrtProvider.CPU ? 0 : configuredDevice(config);
             var providers = availableProviders.get();
             if (providers == null || !providers.contains(provider)) {
                 return false;
@@ -151,7 +172,7 @@ public final class OnnxSupport {
             if (systemResources == null) {
                 return false;
             }
-            return hasHeadroom(systemResources, provider, modelBytes, minimumCpuProcessors);
+            return hasHeadroom(systemResources, provider, modelBytes, minimumCpuProcessors, device);
         } catch (IOException | UncheckedIOException | IllegalArgumentException | LinkageError unavailable) {
             return false;
         }
@@ -174,6 +195,11 @@ public final class OnnxSupport {
 
     static boolean hasHeadroom(SystemResources resources, OrtProvider provider,
                                long modelBytes, int minimumCpuProcessors) {
+        return hasHeadroom(resources, provider, modelBytes, minimumCpuProcessors, 0);
+    }
+
+    private static boolean hasHeadroom(SystemResources resources, OrtProvider provider,
+                                       long modelBytes, int minimumCpuProcessors, int device) {
         var available = resources.available();
         if (available.freeMemoryBytes() != null && available.freeMemoryBytes() < modelBytes) {
             return false;
@@ -184,39 +210,53 @@ public final class OnnxSupport {
         }
         // Driver IDs do not identify the default CUDA device when several GPUs are observed.
         // DirectML uses a separate device mapping.
-        if (provider == OrtProvider.CUDA && resources.gpus().size() == 1) {
+        if (provider == OrtProvider.CUDA && device == 0 && resources.gpus().size() == 1) {
             var freeVram = resources.gpus().getFirst().freeMemoryBytes();
             return freeVram == null || freeVram >= modelBytes;
         }
         return true;
     }
 
-    private static HuggingFaceTokenizer openTokenizer(Path tokenizerJson, int maxTokens, Path library)
+    private static boolean tokenizerOpened;
+
+    private static synchronized HuggingFaceTokenizer openTokenizer(Path tokenizerJson, int maxTokens, Path library)
         throws IOException {
-        if (library != null && System.getProperty("RUST_LIBRARY_PATH") == null) {
-            System.setProperty("RUST_LIBRARY_PATH", library.toAbsolutePath().toString());
+        if (library != null) {
+            Path requested = library.toAbsolutePath().normalize();
+            String current = System.getProperty("RUST_LIBRARY_PATH");
+            if (current == null && !tokenizerOpened) {
+                System.setProperty("RUST_LIBRARY_PATH", requested.toString());
+            } else if (current == null || !Path.of(current).toAbsolutePath().normalize().equals(requested)) {
+                throw new IllegalStateException("The tokenizer native library is already selected for this JVM. "
+                    + "Restart Core with the desired djl.tokenizer.library setting.");
+            }
         }
-        return HuggingFaceTokenizer.builder()
+        HuggingFaceTokenizer tokenizer = HuggingFaceTokenizer.builder()
             .optTokenizerPath(tokenizerJson)
             .optMaxLength(maxTokens)
             .optTruncation(true)
             .optPadding(false)
             .build();
+        tokenizerOpened = true;
+        return tokenizer;
     }
 
-    private static OrtSession openSession(Path modelOnnx, int threads, OrtProvider requestedProvider)
+    private static OrtSession.SessionOptions sessionOptions(int threads, OrtProvider requestedProvider, int device)
         throws OrtException {
-
-        try (var options = new OrtSession.SessionOptions()) {
+        var options = new OrtSession.SessionOptions();
+        try {
             options.setIntraOpNumThreads(threads);
             if (requestedProvider == OrtProvider.CUDA) {
-                options.addCUDA();
+                options.addCUDA(device);
             } else if (requestedProvider == OrtProvider.DIRECT_ML) {
                 options.setExecutionMode(OrtSession.SessionOptions.ExecutionMode.SEQUENTIAL);
                 options.setMemoryPatternOptimization(false);
-                options.addDirectML(0);
+                options.addDirectML(device);
             }
-            return OrtEnvironment.getEnvironment().createSession(modelOnnx.toString(), options);
+            return options;
+        } catch (OrtException | RuntimeException | LinkageError failure) {
+            closeResource(options);
+            throw failure;
         }
     }
 
@@ -229,6 +269,13 @@ public final class OnnxSupport {
         }
         var tensors = buildTextInputs(model.session(), input);
         try {
+            // The DirectML execution provider requires one Run at a time per session.
+            // CPU and CUDA support concurrent inference on their shared session.
+            if (model.provider() == OrtProvider.DIRECT_ML) {
+                synchronized (model.session()) {
+                    return model.session().run(tensors, outputs);
+                }
+            }
             return model.session().run(tensors, outputs);
         } finally {
             closeAll(tensors);

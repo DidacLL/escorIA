@@ -6,16 +6,22 @@ import java.net.BindException;
 import java.net.StandardProtocolFamily;
 import java.net.UnixDomainSocketAddress;
 import java.nio.channels.AsynchronousCloseException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.channels.ClosedChannelException;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -40,8 +46,11 @@ public class CoreServer {
     private final Path socketPath;
     private final AtomicBoolean stopping = new AtomicBoolean();
 
-    private ServerSocketChannel serverChannel;
+    private FileChannel socketLockChannel;
+    private FileLock socketLock;
+    private volatile ServerSocketChannel serverChannel;
     private Thread listener;
+    private boolean connectionsDrained;
 
     private final Map<SocketChannel, Thread> clients =
         new ConcurrentHashMap<>();
@@ -72,20 +81,70 @@ public class CoreServer {
         if (parent != null) {
             Files.createDirectories(parent);
         }
-        if (Files.exists(socketPath)) {
-            if (isUnixEndpointAlive(socketPath)) {
+        // A lock adjacent to the socket serializes stale-socket inspection and binding.
+        // Leave the lock file in place: deleting it while another process opens it splits ownership.
+        socketLockChannel = FileChannel.open(
+            lockPath(socketPath),
+            StandardOpenOption.CREATE, StandardOpenOption.WRITE
+        );
+        try {
+            try {
+                socketLock = socketLockChannel.tryLock();
+            } catch (OverlappingFileLockException alreadyOwned) {
                 throw new BindException("escorIA Core is already running at " + socketPath);
             }
-            // Stale socket file left behind by a previously killed process.
-            Files.deleteIfExists(socketPath);
-        }
-        var ch = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
-        try {
-            ch.bind(UnixDomainSocketAddress.of(socketPath));
-            serverChannel = ch;
-        } catch (IOException failure) {
-            close(ch);
+            if (socketLock == null) {
+                throw new BindException("escorIA Core is already running at " + socketPath);
+            }
+            if (Files.exists(socketPath)) {
+                if (isUnixEndpointAlive(socketPath)) {
+                    throw new BindException("escorIA Core is already running at " + socketPath);
+                }
+                // Stale socket file left behind by a previously killed process.
+                Files.deleteIfExists(socketPath);
+            }
+            var ch = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
+            try {
+                ch.bind(UnixDomainSocketAddress.of(socketPath));
+                serverChannel = ch;
+            } catch (IOException failure) {
+                close(ch);
+                throw failure;
+            }
+        } catch (IOException | RuntimeException | Error failure) {
+            releaseSocketLock();
             throw failure;
+        }
+    }
+
+    private static Path lockPath(Path socketPath) {
+        return socketPath.resolveSibling(socketPath.getFileName() + ".lock");
+    }
+
+    /** Indicates whether another Core owns (or may still own) this endpoint. */
+    public static boolean isEndpointOwned(Path socketPath) {
+        Path path = lockPath(socketPath.toAbsolutePath().normalize());
+        try (FileChannel channel = FileChannel.open(path, StandardOpenOption.WRITE)) {
+            try (FileLock lock = channel.tryLock()) {
+                return lock == null;
+            } catch (OverlappingFileLockException owned) {
+                return true;
+            }
+        } catch (NoSuchFileException absent) {
+            return false;
+        } catch (IOException uncertain) {
+            return true;
+        }
+    }
+
+    private void releaseSocketLock() {
+        if (socketLock != null) {
+            close(socketLock);
+            socketLock = null;
+        }
+        if (socketLockChannel != null) {
+            close(socketLockChannel);
+            socketLockChannel = null;
         }
     }
 
@@ -105,14 +164,19 @@ public class CoreServer {
         listener.start();
     }
 
-    /** Stops accepting connections, closes clients, awaits handlers, and removes the socket file. */
-    public void stop() {
+    void stopAccepting() {
         if (serverChannel != null) {
             close(serverChannel);
         }
+    }
 
+    /** Stops accepting frontend requests and gives existing handlers time to terminate. */
+    void drainConnections() {
+        if (serverChannel == null || connectionsDrained) {
+            return;
+        }
+        stopAccepting();
         boolean interrupted = false;
-
         if (listener != null) {
             while (true) {
                 try {
@@ -126,26 +190,43 @@ public class CoreServer {
 
         var activeWorkers = List.copyOf(clients.values());
         clients.keySet().forEach(this::close);
+        activeWorkers.forEach(Thread::interrupt);
 
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         for (Thread worker : activeWorkers) {
-            while (true) {
-                try {
-                    worker.join();
+            while (worker.isAlive()) {
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0) {
+                    logger.warning("Core stopped waiting for an active IPC handler");
                     break;
+                }
+                try {
+                    worker.join(Math.max(1, remaining / 1_000_000L));
                 } catch (InterruptedException exception) {
                     interrupted = true;
                 }
             }
         }
 
+        connectionsDrained = true;
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Stops IPC and releases the socket path when Core has finished shutting down. */
+    public void stop() {
+        if (serverChannel == null) {
+            return;
+        }
+        drainConnections();
         try {
             Files.deleteIfExists(socketPath);
         } catch (IOException ignored) {
             // Best-effort socket file cleanup.
-        }
-
-        if (interrupted) {
-            Thread.currentThread().interrupt();
+        } finally {
+            serverChannel = null;
+            releaseSocketLock();
         }
     }
 
@@ -159,6 +240,7 @@ public class CoreServer {
                 var worker = new Thread(
                     () -> handleConnection(client)
                 );
+                worker.setDaemon(true);
 
                 clients.put(client, worker);
                 worker.start();
@@ -186,7 +268,7 @@ public class CoreServer {
 
                 var response = endpoints.handle(request);
 
-                if ("stop".equals(request.method()) && response.error() == null) {
+                if (Request.STOP.equals(request.method()) && response.error() == null) {
                     // Send the identity before closing any client sockets.
                     LocalProtocol.write(client, response);
                     if (stopping.compareAndSet(false, true)) {

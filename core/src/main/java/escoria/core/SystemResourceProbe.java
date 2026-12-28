@@ -3,6 +3,7 @@ package escoria.core;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
+import java.nio.file.FileStore;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -12,7 +13,7 @@ import escoria.protocol.SystemResources;
 import escoria.protocol.SystemResources.Gpu;
 
 /** Samples portable host metrics and uses an optional platform probe for GPUs. */
-final class SystemResourceProbe {
+final class SystemResourceProbe implements AutoCloseable {
 
     interface GpuProbe {
         List<Gpu> read() throws IOException, InterruptedException;
@@ -24,17 +25,28 @@ final class SystemResourceProbe {
     private final GpuProbe gpuProbe;
     private final OperatingSystemMXBean os;
     private final SystemResources.Installed installed;
-    private List<Gpu> cachedGpus;
-    private long gpuSampleTime;
+    private record GpuObservation(List<Gpu> gpus, long sampledAt) {}
+
+    private volatile GpuObservation gpuObservation = new GpuObservation(List.of(), 0L);
+    private final Object gpuLock = new Object();
+    private Thread gpuWorker;
+    private boolean closed;
+    private final FileStore disk;
 
     SystemResourceProbe(Path diskPath) {
-        this(diskPath, System.getProperty("os.name", "").startsWith("Windows")
-            ? new WindowsNvidiaGpuProbe() : List::of);
+        this(diskPath, new NvidiaGpuProbe());
     }
 
     SystemResourceProbe(Path diskPath, GpuProbe gpuProbe) {
         this.diskPath = diskPath.toAbsolutePath().normalize();
         this.gpuProbe = gpuProbe;
+        FileStore detected = null;
+        try {
+            detected = Files.getFileStore(this.diskPath);
+        } catch (IOException unavailable) {
+            // The Core root may have no observable file store.
+        }
+        disk = detected;
         var bean = ManagementFactory.getOperatingSystemMXBean();
         os = bean instanceof OperatingSystemMXBean extended ? extended : null;
         installed = new SystemResources.Installed(
@@ -53,25 +65,51 @@ final class SystemResourceProbe {
 
     private Long usableDiskSpace() {
         try {
-            return measurement(Files.getFileStore(diskPath).getUsableSpace());
+            return disk == null ? null : measurement(disk.getUsableSpace());
         } catch (IOException unavailable) {
             return null;
         }
     }
 
-    private synchronized List<Gpu> sampleGpus() {
-        if (cachedGpus == null || System.nanoTime() - gpuSampleTime >= GPU_CACHE_NANOS) {
-            try {
-                cachedGpus = List.copyOf(gpuProbe.read());
-            } catch (IOException unavailable) {
-                cachedGpus = List.of();
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                return List.of();
+    private List<Gpu> sampleGpus() {
+        GpuObservation current = gpuObservation;
+        if (current.sampledAt() == 0L || System.nanoTime() - current.sampledAt() >= GPU_CACHE_NANOS) {
+            synchronized (gpuLock) {
+                if (!closed && gpuWorker == null && current == gpuObservation) {
+                    // A driver utility can be slow or absent. Refresh on demand in a daemon
+                    // worker; callers always receive the latest available observation immediately.
+                    gpuWorker = Thread.ofPlatform().daemon().name("escoria-gpu-probe").unstarted(this::refreshGpus);
+                    gpuWorker.start();
+                }
             }
-            gpuSampleTime = System.nanoTime();
         }
-        return cachedGpus;
+        return current.gpus();
+    }
+
+    private void refreshGpus() {
+        List<Gpu> gpus = List.of();
+        try {
+            gpus = List.copyOf(gpuProbe.read());
+        } catch (IOException unavailable) {
+            // A GPU driver utility is optional.
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } finally {
+            synchronized (gpuLock) {
+                gpuObservation = new GpuObservation(gpus, System.nanoTime());
+                gpuWorker = null;
+            }
+        }
+    }
+
+    @Override
+    public void close() {
+        synchronized (gpuLock) {
+            closed = true;
+            if (gpuWorker != null) {
+                gpuWorker.interrupt();
+            }
+        }
     }
 
     private static Long measurement(long value) {

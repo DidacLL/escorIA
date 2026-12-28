@@ -13,8 +13,8 @@ import java.util.concurrent.TimeoutException;
 
 import escoria.protocol.SystemResources.Gpu;
 
-/** Optional NVIDIA driver observations for the first supported GPU environment. */
-final class WindowsNvidiaGpuProbe implements SystemResourceProbe.GpuProbe {
+/** Optional NVIDIA driver observations through the platform-installed nvidia-smi utility. */
+final class NvidiaGpuProbe implements SystemResourceProbe.GpuProbe {
 
     private static final int OUTPUT_LIMIT = 64 * 1024;
     private static final long BYTES_PER_MIB = 1024L * 1024L;
@@ -55,11 +55,11 @@ final class WindowsNvidiaGpuProbe implements SystemResourceProbe.GpuProbe {
                 return executable.toString();
             }
         }
-        return "nvidia-smi.exe";
+        return "nvidia-smi";
     }
 
     static List<Gpu> parse(String output) {
-        return output.lines().map(WindowsNvidiaGpuProbe::parseRow)
+        return output.lines().map(NvidiaGpuProbe::parseRow)
             .filter(Objects::nonNull).toList();
     }
 

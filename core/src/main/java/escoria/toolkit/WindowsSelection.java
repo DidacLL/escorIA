@@ -20,6 +20,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.logging.Logger;
 
 /**
  * Queries Windows UI Automation and Win32 Edit controls using a lazy-started, bounded
@@ -28,6 +29,7 @@ import java.util.concurrent.TimeoutException;
 enum WindowsSelection implements DesktopSelection {
     INSTANCE;
 
+    private static final Logger logger = Logger.getLogger(WindowsSelection.class.getName());
     private static final Duration WORKER_STARTUP_TIMEOUT = Duration.ofSeconds(8);
     private static final Duration QUERY_TIMEOUT = Duration.ofSeconds(4);
     private static final Duration IDLE_TIMEOUT = Duration.ofSeconds(45);
@@ -48,6 +50,7 @@ enum WindowsSelection implements DesktopSelection {
     private final Object workerLock = new Object();
     private Worker worker;
     private ScheduledFuture<?> idleShutdownTask;
+    private long idleGeneration;
 
     @Override
     public Optional<String> underPointer() throws IOException, InterruptedException {
@@ -167,6 +170,8 @@ enum WindowsSelection implements DesktopSelection {
             return Optional.of(treeResult.text());
         }
 
+        // A Chromium accessibility provider can become available only after the first UIA lookup.
+        // Keep this compatibility retry bounded to one additional query.
         if (isLazyUiaHost(hwnd)) {
             Thread.sleep(LAZY_UIA_RETRY_DELAY_MS);
             var retryResult = runQuery("TREE " + hwnd);
@@ -200,6 +205,7 @@ enum WindowsSelection implements DesktopSelection {
             } catch (TimeoutException timeout) {
                 // Slow or hung UIA provider: tear down the worker so late stdout bytes cannot corrupt future calls.
                 discardWorkerLocked();
+                logger.warning("Windows UI Automation selection query timed out.");
                 return QueryResult.EMPTY;
             } catch (InterruptedException interrupted) {
                 discardWorkerLocked();
@@ -225,6 +231,7 @@ enum WindowsSelection implements DesktopSelection {
     }
 
     private void cancelIdleShutdownLocked() {
+        idleGeneration++;
         if (idleShutdownTask != null) {
             idleShutdownTask.cancel(false);
             idleShutdownTask = null;
@@ -233,11 +240,13 @@ enum WindowsSelection implements DesktopSelection {
 
     private void scheduleIdleShutdownLocked() {
         cancelIdleShutdownLocked();
-        idleShutdownTask = IDLE_EXECUTOR.schedule(this::shutdownIfIdle, IDLE_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+        long generation = idleGeneration;
+        idleShutdownTask = IDLE_EXECUTOR.schedule(() -> shutdownIfIdle(generation), IDLE_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
     }
 
-    private void shutdownIfIdle() {
+    private void shutdownIfIdle(long generation) {
         synchronized (workerLock) {
+            if (generation != idleGeneration) return;
             idleShutdownTask = null;
             discardWorkerLocked();
         }
@@ -297,17 +306,7 @@ enum WindowsSelection implements DesktopSelection {
             WindowsAppWindows.handleValue(candidate),
             pid,
             candidate.window().title(),
-            processName(pid));
-    }
-
-    private static String processName(long processId) {
-        if (processId <= 0) {
-            return "";
-        }
-        return ProcessHandle.of(processId)
-            .flatMap(handle -> handle.info().command())
-            .map(command -> Path.of(command).getFileName().toString())
-            .orElse("");
+            WindowsAppWindows.processName(pid));
     }
 
     private record QueryResult(boolean isPassword, String text) {

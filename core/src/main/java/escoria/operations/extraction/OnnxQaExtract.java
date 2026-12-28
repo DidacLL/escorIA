@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Consumer;
 
 /**
@@ -26,7 +27,8 @@ public class OnnxQaExtract extends Operation<Extract.Input, Extract.Result>
     implements Extract, AutoCloseable {
 
     private static final String SETTINGS = "qa.onnx";
-    private OnnxSupport.LoadedModel model;
+    private final ReentrantReadWriteLock lifecycleLock = new ReentrantReadWriteLock();
+    private volatile OnnxSupport.LoadedModel model;
     private boolean closed;
     private Set<String> outputs;
     private String startOutput;
@@ -43,6 +45,14 @@ public class OnnxQaExtract extends Operation<Extract.Input, Extract.Result>
     public static boolean isConfigured() {
         try {
             return ModelConfig.load().hasFiles(SETTINGS + ".model", SETTINGS + ".tokenizer");
+        } catch (UncheckedIOException unreadable) {
+            return false;
+        }
+    }
+
+    public static boolean isConfigured(java.nio.file.Path root) {
+        try {
+            return ModelConfig.loadFromRoot(root).hasFiles(SETTINGS + ".model", SETTINGS + ".tokenizer");
         } catch (UncheckedIOException unreadable) {
             return false;
         }
@@ -69,35 +79,55 @@ public class OnnxQaExtract extends Operation<Extract.Input, Extract.Result>
     }
 
     @Override
-    public synchronized void close() {
-        closed = true;
-        if (model != null) {
-            model.close();
-            model = null;
+    public void close() {
+        var writeLock = lifecycleLock.writeLock();
+        writeLock.lock();
+        try {
+            closed = true;
+            if (model != null) {
+                model.close();
+                model = null;
+            }
+        } finally {
+            writeLock.unlock();
+        }
+    }
+
+    private void ensureModel() throws IOException, OrtException {
+        if (model == null) {
+            synchronized (this) {
+                if (model == null) {
+                    openModel();
+                }
+            }
         }
     }
 
     @Override
-    protected synchronized Result execute(Input input, Consumer<Result> output) {
-        if (closed) {
-            throw new IllegalStateException("OnnxQaExtract has already been closed.");
-        }
-        Objects.requireNonNull(input, "input");
-        String sourceText = input.sourceText() == null ? "" : input.sourceText();
-        String query = buildQuery(input.target());
-        if (sourceText.isBlank() || input.target() == null || query.isBlank()) {
-            return new Result("", -1, -1, 0.0, false);
-        }
-
+    protected Result execute(Input input, Consumer<Result> output) {
+        var readLock = lifecycleLock.readLock();
+        readLock.lock();
         try {
-            if (model == null) {
-                openModel();
+            if (closed) {
+                throw new IllegalStateException("OnnxQaExtract has already been closed.");
             }
-            return search(sourceText, query);
-        } catch (OrtException failure) {
-            throw new IllegalStateException("ONNX QA inference failed: " + failure.getMessage(), failure);
-        } catch (IOException failure) {
-            throw new UncheckedIOException(failure);
+            Objects.requireNonNull(input, "input");
+            String sourceText = input.sourceText() == null ? "" : input.sourceText();
+            String query = buildQuery(input.target());
+            if (sourceText.isBlank() || input.target() == null || query.isBlank()) {
+                return new Result("", -1, -1, 0.0, false);
+            }
+
+            try {
+                ensureModel();
+                return search(sourceText, query);
+            } catch (OrtException failure) {
+                throw new IllegalStateException("ONNX QA inference failed: " + failure.getMessage(), failure);
+            } catch (IOException failure) {
+                throw new UncheckedIOException(failure);
+            }
+        } finally {
+            readLock.unlock();
         }
     }
 

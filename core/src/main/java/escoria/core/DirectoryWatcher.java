@@ -10,29 +10,32 @@ import java.nio.file.WatchKey;
 import java.nio.file.WatchService;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Shared per-{@link Core} filesystem watcher backing all enabled {@link DirectoryTrigger}s.
- *
- * <p>Lazily creates a {@link WatchService} and one platform thread for the Core session.
- * Disabling the last binding cancels its WatchKey. The thread waits without polling until another
- * directory is registered or Core shuts down. Binding changes never join a thread that may be
- * executing an Operation constructor.
+ * Shared per-Core filesystem watcher. The WatchService and its daemon thread exist only while
+ * registrations require them. Removing a binding never waits for a user Operation constructor.
  */
 final class DirectoryWatcher implements AutoCloseable {
 
     private static final Logger logger = Logger.getLogger(DirectoryWatcher.class.getName());
 
+    private static final class Registration {
+        final DirectoryTrigger trigger;
+        volatile boolean active = true;
+
+        Registration(DirectoryTrigger trigger) {
+            this.trigger = trigger;
+        }
+    }
+
     private static final class WatchedDirectory {
         final Path directory;
         final WatchKey key;
-        final Set<DirectoryTrigger> triggers = new LinkedHashSet<>();
+        final Map<DirectoryTrigger, Registration> triggers = new LinkedHashMap<>();
 
         WatchedDirectory(Path directory, WatchKey key) {
             this.directory = directory;
@@ -54,21 +57,36 @@ final class DirectoryWatcher implements AutoCloseable {
             if (closed) {
                 throw new IllegalStateException("DirectoryWatcher is closed");
             }
-            if (watchService == null) {
-                WatchService created = normalized.getFileSystem().newWatchService();
-                watchService = created;
-                watcherThread = Thread.ofPlatform()
-                    .name("directory-trigger-watcher")
-                    .start(() -> watchLoop(created));
+            boolean first = watchService == null;
+            if (first) {
+                watchService = normalized.getFileSystem().newWatchService();
             }
-            WatchedDirectory entry = entriesByDir.get(normalized);
-            if (entry == null) {
-                WatchKey key = normalized.register(watchService, StandardWatchEventKinds.ENTRY_CREATE);
-                entry = new WatchedDirectory(normalized, key);
-                entriesByDir.put(normalized, entry);
-                entriesByKey.put(key, entry);
+            try {
+                WatchedDirectory entry = entriesByDir.get(normalized);
+                if (entry == null || !entry.key.isValid()) {
+                    WatchKey key = normalized.register(watchService, StandardWatchEventKinds.ENTRY_CREATE);
+                    WatchedDirectory registered = new WatchedDirectory(normalized, key);
+                    if (entry != null) {
+                        entriesByKey.remove(entry.key);
+                        registered.triggers.putAll(entry.triggers);
+                    }
+                    entry = registered;
+                    entriesByDir.put(normalized, entry);
+                    entriesByKey.put(key, entry);
+                }
+                entry.triggers.putIfAbsent(trigger, new Registration(trigger));
+                if (first) {
+                    WatchService service = watchService;
+                    watcherThread = Thread.ofPlatform().daemon().name("directory-trigger-watcher")
+                        .start(() -> watchLoop(service));
+                }
+            } catch (IOException | RuntimeException | Error failure) {
+                if (first) {
+                    clearRegistrations();
+                    stopIfIdle();
+                }
+                throw failure;
             }
-            entry.triggers.add(trigger);
         }
     }
 
@@ -76,13 +94,17 @@ final class DirectoryWatcher implements AutoCloseable {
         synchronized (lock) {
             WatchedDirectory entry = entriesByDir.get(directory.toAbsolutePath().normalize());
             if (entry != null) {
-                entry.triggers.remove(trigger);
+                Registration removed = entry.triggers.remove(trigger);
+                if (removed != null) {
+                    removed.active = false;
+                }
                 if (entry.triggers.isEmpty()) {
                     entriesByDir.remove(entry.directory);
                     entriesByKey.remove(entry.key);
                     entry.key.cancel();
                 }
             }
+            stopIfIdle();
         }
     }
 
@@ -94,24 +116,34 @@ final class DirectoryWatcher implements AutoCloseable {
 
     @Override
     public void close() {
-        WatchService serviceToStop;
-        Thread threadToStop;
-
         synchronized (lock) {
             closed = true;
-            for (WatchedDirectory entry : entriesByDir.values()) {
-                entry.key.cancel();
-            }
-            entriesByDir.clear();
-            entriesByKey.clear();
-            serviceToStop = watchService;
-            threadToStop = watcherThread;
+            clearRegistrations();
+            stopIfIdle();
+        }
+    }
+
+    private void clearRegistrations() {
+        for (WatchedDirectory entry : entriesByDir.values()) {
+            entry.triggers.values().forEach(registration -> registration.active = false);
+            entry.key.cancel();
+        }
+        entriesByDir.clear();
+        entriesByKey.clear();
+    }
+
+    // The caller holds lock; closing a WatchService wakes its blocked reader without waiting
+    // for a listener callback or retaining a worker when there is no directory left.
+    private void stopIfIdle() {
+        if (entriesByDir.isEmpty() && watchService != null) {
+            WatchService service = watchService;
             watchService = null;
             watcherThread = null;
-        }
-
-        if (serviceToStop != null) {
-            stopResources(serviceToStop, threadToStop);
+            try {
+                service.close();
+            } catch (IOException failure) {
+                logger.log(Level.WARNING, "Cannot close DirectoryWatcher service", failure);
+            }
         }
     }
 
@@ -121,11 +153,10 @@ final class DirectoryWatcher implements AutoCloseable {
                 WatchKey key = service.take();
 
                 Path directory;
-                List<DirectoryTrigger> snapshot;
+                List<Registration> snapshot;
                 synchronized (lock) {
                     if (watchService != service) {
-                        key.cancel();
-                        break;
+                        return;
                     }
                     WatchedDirectory entry = entriesByKey.get(key);
                     if (entry == null) {
@@ -134,27 +165,23 @@ final class DirectoryWatcher implements AutoCloseable {
                         continue;
                     }
                     directory = entry.directory;
-                    snapshot = List.copyOf(entry.triggers);
+                    snapshot = List.copyOf(entry.triggers.values());
                 }
 
                 for (WatchEvent<?> event : key.pollEvents()) {
-                    if (Thread.currentThread().isInterrupted()) {
-                        break;
-                    }
                     if (event.kind() == StandardWatchEventKinds.OVERFLOW) {
                         logger.warning("Directory watcher overflow observed in " + directory);
                     } else if (event.context() instanceof Path relativeName) {
                         Path file = directory.resolve(relativeName);
                         if (Files.isRegularFile(file)) {
-                            for (DirectoryTrigger trigger : snapshot) {
-                                try {
-                                    trigger.onFileCreated(file);
-                                } catch (Throwable failure) {
-                                    logger.log(
-                                        Level.WARNING,
-                                        "DirectoryTrigger '" + trigger.getName() + "' failed for " + file,
-                                        failure
-                                    );
+                            for (Registration registration : snapshot) {
+                                if (registration.active) {
+                                    try {
+                                        registration.trigger.onFileCreated(file);
+                                    } catch (RuntimeException failure) {
+                                        logger.log(Level.WARNING, "DirectoryTrigger '"
+                                            + registration.trigger.getName() + "' failed for " + file, failure);
+                                    }
                                 }
                             }
                         }
@@ -163,10 +190,15 @@ final class DirectoryWatcher implements AutoCloseable {
 
                 if (!key.reset()) {
                     synchronized (lock) {
+                        if (watchService != service) {
+                            return;
+                        }
                         WatchedDirectory removed = entriesByKey.remove(key);
                         if (removed != null) {
                             entriesByDir.remove(removed.directory);
+                            removed.triggers.values().forEach(registration -> registration.active = false);
                             logger.warning("Directory is no longer watchable: " + removed.directory);
+                            stopIfIdle();
                         }
                     }
                 }
@@ -174,30 +206,13 @@ final class DirectoryWatcher implements AutoCloseable {
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
         } catch (ClosedWatchServiceException stopped) {
-            // Normal shutdown when WatchService is closed.
-        }
-    }
-
-    private static void stopResources(WatchService service, Thread thread) {
-        if (thread != null && Thread.currentThread() != thread) {
-            thread.interrupt();
-        }
-        try {
-            service.close();
-        } catch (IOException failure) {
-            logger.log(Level.WARNING, "Cannot close DirectoryWatcher service", failure);
-        }
-        if (thread != null && Thread.currentThread() != thread) {
-            boolean interrupted = false;
-            while (thread.isAlive()) {
-                try {
-                    thread.join();
-                } catch (InterruptedException caught) {
-                    interrupted = true;
+            // Normal shutdown when the service is closed.
+        } finally {
+            synchronized (lock) {
+                if (watchService == service) {
+                    clearRegistrations();
+                    stopIfIdle();
                 }
-            }
-            if (interrupted) {
-                Thread.currentThread().interrupt();
             }
         }
     }

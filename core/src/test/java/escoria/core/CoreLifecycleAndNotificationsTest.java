@@ -13,6 +13,7 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -235,6 +236,49 @@ class CoreLifecycleAndNotificationsTest {
         } finally {
             releaseStubborn.countDown();
             boundedCore.stop();
+        }
+    }
+
+    public static final class ShutdownRoutine extends Routine<Void, Integer> {
+        static final AtomicInteger completed = new AtomicInteger();
+        static final AtomicInteger starts = new AtomicInteger();
+
+        public ShutdownRoutine(Core core) {
+            super(core);
+        }
+
+        @Override
+        protected Integer execute(Void input, Consumer<Integer> publish) {
+            starts.incrementAndGet();
+            Integer result = core.run(new Operation<Void, Integer>(core) {
+                @Override
+                protected Integer execute(Void input, Consumer<Integer> publish) {
+                    return 17;
+                }
+            }, null).await();
+            completed.set(result);
+            return result;
+        }
+    }
+
+    @Test
+    void configuredShutdownRoutineCompletesOrdinaryCompositionBeforeCoreStops() throws Exception {
+        ShutdownRoutine.completed.set(0);
+        ShutdownRoutine.starts.set(0);
+        var core = new Core(home);
+        core.start();
+        core.createTrigger(EventTrigger.class.getName(), "shutdown routine",
+            ShutdownRoutine.class.getName(), null, new EventTrigger.Config(Core.EVENT_CORE_SHUTDOWN), true);
+        core.stop();
+        core.awaitStopped();
+        assertEquals(17, ShutdownRoutine.completed.get());
+        core.stop(); // repeated stop must not emit another shutdown event
+        assertEquals(1, ShutdownRoutine.starts.get());
+        core.start();
+        try {
+            assertFalse(core.getOperations().isEmpty());
+        } finally {
+            core.stop();
         }
     }
 

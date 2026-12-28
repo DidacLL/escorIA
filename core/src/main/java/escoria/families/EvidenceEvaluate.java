@@ -61,6 +61,11 @@ public interface EvidenceEvaluate extends Family<EvidenceEvaluate.Input, Evidenc
             : ExtractAndEvaluateRoutine.class;
     }
 
+    /** Selects the best configured implementation for this Core's application root. */
+    static Class<? extends Operation<Input, Result>> best(Core core) {
+        return OnnxNliJudge.isConfigured(core.getRoot()) ? StructuredThenNliRoutine.class : ExtractAndEvaluateRoutine.class;
+    }
+
     static Class<? extends Operation<Input, Result>> adaptive() {
         return ExtractAndEvaluateRoutine.class;
     }

@@ -1,5 +1,9 @@
 package escoria.core;
 
+import escoria.protocol.InputHint;
+
+import escoria.toolkit.DesktopEvents;
+
 import java.io.IOException;
 import java.util.EnumSet;
 import java.util.Locale;
@@ -12,7 +16,7 @@ import java.util.UUID;
  * when both frontends are closed.
  *
  * <p>Key chords are parsed into platform-independent {@link KeyChord} values and registered
- * through {@link DesktopTriggerMonitor}. When {@link Config#toggle()} is {@code true}, pressing
+ * through {@link DesktopEvents}. When {@link Config#toggle()} is {@code true}, pressing
  * the shortcut starts a Run on the first press and stops that active Run on the next press.
  */
 @Describe(
@@ -38,7 +42,7 @@ public class HotkeyTrigger extends Trigger {
     /**
      * Configuration for a {@link HotkeyTrigger}.
      *
-     * @param shortcut global keystroke combination (e.g. {@code Ctrl+Alt+T}, {@code Win+Shift+S}, {@code F9})
+     * @param shortcut global keystroke combination (e.g. {@code Ctrl+Alt+T}, {@code Meta+Shift+S}, {@code F9})
      * @param toggle   when true, pressing while the previous Run from this trigger is still active stops it
      */
     @Describe(
@@ -46,7 +50,7 @@ public class HotkeyTrigger extends Trigger {
         value = "Global keystroke combination and optional toggle mode."
     )
     public record Config(
-        @Describe("Global keystroke combination (e.g. Ctrl+Alt+T, Win+Shift+S, Alt+F9).")
+        @Describe(value = "Global keystroke combination (e.g. Ctrl+Alt+T, Meta+Shift+S, Alt+F9).", inputHint = InputHint.SHORTCUT)
         String shortcut,
         @Describe("Toggle mode: first press starts the Routine, second press stops it while still running.")
         boolean toggle
@@ -99,7 +103,12 @@ public class HotkeyTrigger extends Trigger {
         if (registrationId >= 0) {
             return;
         }
-        registrationId = core.getDesktopTriggerMonitor().registerHotkey(chord, this::onPressed);
+        var modifiers = EnumSet.noneOf(DesktopEvents.Modifier.class);
+        for (Modifier modifier : chord.modifiers()) {
+            modifiers.add(DesktopEvents.Modifier.valueOf(modifier.name()));
+        }
+        registrationId = core.getDesktopTriggerMonitor().registerHotkey(
+            modifiers, chord.key(), chord.canonical(), this::onPressed);
     }
 
     @Override
@@ -140,7 +149,7 @@ public class HotkeyTrigger extends Trigger {
         if (raw == null || raw.isBlank()) {
             throw new IllegalArgumentException("Shortcut must not be blank");
         }
-        String[] tokens = raw.split("\\+");
+        String[] tokens = raw.split("\\+", -1);
         var modifiers = EnumSet.noneOf(Modifier.class);
         String keyLabel = null;
         for (String token : tokens) {
@@ -180,7 +189,7 @@ public class HotkeyTrigger extends Trigger {
         if (modifiers.contains(Modifier.CTRL)) canonical.append("Ctrl+");
         if (modifiers.contains(Modifier.ALT)) canonical.append("Alt+");
         if (modifiers.contains(Modifier.SHIFT)) canonical.append("Shift+");
-        if (modifiers.contains(Modifier.META)) canonical.append("Win+");
+        if (modifiers.contains(Modifier.META)) canonical.append("Meta+");
         canonical.append(keyLabel);
         return new KeyChord(modifiers, keyLabel, canonical.toString());
     }
@@ -212,18 +221,18 @@ public class HotkeyTrigger extends Trigger {
             case "ENTER", "RETURN" -> "Enter";
             case "TAB" -> "Tab";
             case "ESC", "ESCAPE" -> "Esc";
-            case "BACKSPACE", "BS" -> "Backspace";
+            case "BACKSPACE", "BACK SPACE", "BS" -> "Backspace";
             case "INS", "INSERT" -> "Insert";
             case "DEL", "DELETE" -> "Delete";
             case "HOME" -> "Home";
             case "END" -> "End";
-            case "PGUP", "PAGEUP", "PAGE_UP" -> "PageUp";
-            case "PGDN", "PAGEDOWN", "PAGE_DOWN" -> "PageDown";
-            case "UP", "ARROW_UP" -> "Up";
-            case "DOWN", "ARROW_DOWN" -> "Down";
-            case "LEFT", "ARROW_LEFT" -> "Left";
-            case "RIGHT", "ARROW_RIGHT" -> "Right";
-            case "PRINTSCREEN", "PRTSC" -> "PrintScreen";
+            case "PGUP", "PAGEUP", "PAGE_UP", "PAGE UP" -> "PageUp";
+            case "PGDN", "PAGEDOWN", "PAGE_DOWN", "PAGE DOWN" -> "PageDown";
+            case "UP", "ARROW_UP", "ARROW UP" -> "Up";
+            case "DOWN", "ARROW_DOWN", "ARROW DOWN" -> "Down";
+            case "LEFT", "ARROW_LEFT", "ARROW LEFT" -> "Left";
+            case "RIGHT", "ARROW_RIGHT", "ARROW RIGHT" -> "Right";
+            case "PRINTSCREEN", "PRINT SCREEN", "PRTSC" -> "PrintScreen";
             case "PAUSE" -> "Pause";
             case "PLUS" -> "Plus";
             case "MINUS" -> "Minus";

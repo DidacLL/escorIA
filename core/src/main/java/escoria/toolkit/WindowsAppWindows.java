@@ -11,6 +11,8 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -32,6 +34,7 @@ final class WindowsAppWindows {
 
     private static final int TITLE_CAPACITY = 2048;
     private static final int CLASS_NAME_CAPACITY = 128;
+    private static final Duration CHILD_SELECTION_BUDGET = Duration.ofSeconds(1);
     private static final int SW_RESTORE = 9;
     private static final int DWMWA_CLOAKED = 14;
     private static final int WM_NULL = 0;
@@ -89,6 +92,21 @@ final class WindowsAppWindows {
         FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT));
 
     private WindowsAppWindows() {}
+
+    static String processName(long processId) {
+        if (processId <= 0) return "";
+        return ProcessHandle.of(processId)
+            .flatMap(handle -> handle.info().command())
+            .map(command -> {
+                try {
+                    Path name = Path.of(command).getFileName();
+                    return name == null ? command : name.toString();
+                } catch (RuntimeException invalidPath) {
+                    return command;
+                }
+            })
+            .orElse("");
+    }
 
     static long handleValue(Candidate candidate) {
         return candidate.handle().address();
@@ -259,13 +277,11 @@ final class WindowsAppWindows {
             }
             var callback = LINKER.upcallStub(COLLECT.bindTo(children), ENUM_CALLBACK, arena);
             int ignored = (int) ENUM_CHILD_WINDOWS.invokeExact(parent, callback, MemorySegment.NULL);
-            int inspected = 0;
+            long deadline = System.nanoTime() + CHILD_SELECTION_BUDGET.toNanos();
             for (var child : children) {
-                if ((int) VISIBLE.invokeExact(child) == 0) {
+                if (System.nanoTime() >= deadline) break;
+                if ((int) VISIBLE.invokeExact(child) == 0 || !isWin32EditClass(readClassName(child, arena))) {
                     continue;
-                }
-                if (++inspected > 32) {
-                    break;
                 }
                 var selection = readWin32EditSelection(child.address(), timeoutMillis);
                 if (selection.isPassword()) {
@@ -312,8 +328,8 @@ final class WindowsAppWindows {
     private static boolean isWin32EditClass(String className) {
         String lower = className.toLowerCase(Locale.ROOT);
         return "edit".equals(lower)
-            || lower.contains("richedit")
-            || (lower.startsWith("windowsforms") && lower.contains(".edit."));
+            || lower.startsWith("richedit")
+            || (lower.startsWith("windowsforms") && (lower.contains(".edit.") || lower.contains(".richedit")));
     }
 
     static List<Candidate> visibleWindows() throws IOException {

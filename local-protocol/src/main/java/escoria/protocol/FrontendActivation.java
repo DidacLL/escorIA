@@ -1,0 +1,220 @@
+package escoria.protocol;
+
+import java.io.IOException;
+import java.net.UnixDomainSocketAddress;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
+import java.nio.channels.ServerSocketChannel;
+import java.nio.channels.SelectionKey;
+import java.nio.channels.Selector;
+import java.nio.channels.SocketChannel;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+
+import java.util.function.Function;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import static java.net.StandardProtocolFamily.UNIX;
+
+/** Local single-instance frontend activation and graceful exit request. */
+public final class FrontendActivation implements AutoCloseable {
+    private static final Logger LOG = Logger.getLogger(FrontendActivation.class.getName());
+    private final AtomicBoolean closed = new AtomicBoolean();
+    private final Path endpoint;
+    private final FileChannel lockChannel;
+    private final FileLock lock;
+    private final ServerSocketChannel server;
+    private volatile SocketChannel active;
+
+    private FrontendActivation(Path endpoint, FileChannel lockChannel, FileLock lock,
+                                ServerSocketChannel server, Function<Boolean, CompletableFuture<Boolean>> activate, Runnable exitAccepted) {
+        this.endpoint = endpoint;
+        this.lockChannel = lockChannel;
+        this.lock = lock;
+        this.server = server;
+        var thread = new Thread(() -> {
+            while (server.isOpen()) {
+                try (var connection = server.accept()) {
+                    active = connection;
+                    if (!server.isOpen()) break;
+                    boolean exit = readByte(connection, true) == 1;
+                    boolean accepted;
+                    try {
+                        var decision = activate.apply(exit);
+                        accepted = Boolean.TRUE.equals(exit ? decision.get() : decision.get(5, TimeUnit.SECONDS));
+                    } catch (RuntimeException | ExecutionException | TimeoutException failure) {
+                        accepted = false;
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                    var reply = ByteBuffer.wrap(new byte[]{(byte) (accepted ? 1 : 0)});
+                    while (reply.hasRemaining()) connection.write(reply);
+                    if (accepted && exit) {
+                        try {
+                            exitAccepted.run();
+                            server.close();
+                            break;
+                        } catch (RuntimeException failure) {
+                            LOG.log(Level.WARNING, "Frontend exit failed", failure);
+                        }
+                    }
+                } catch (IOException failure) {
+                    if (!server.isOpen()) break;
+                } finally {
+                    active = null;
+                }
+            }
+        }, "frontend-activation");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /**
+     * A non-null activation owns the endpoint for this instance. Null means that an existing
+     * frontend accepted the activation. The lock prevents a concurrent start removing a live socket.
+     */
+    public static FrontendActivation open(Path activationDirectory, boolean exit,
+                                          Function<Boolean, CompletableFuture<Boolean>> activate,
+                                          Runnable exitAccepted) throws IOException, InterruptedException {
+        Path directory = activationDirectory.toAbsolutePath().normalize();
+        Files.createDirectories(directory);
+        Path endpoint = LocalProtocol.socketPath(directory);
+        FileChannel lockChannel = FileChannel.open(directory.resolve("instance.lock"),
+            StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+        FileLock lock = null;
+        ServerSocketChannel server = null;
+        try {
+            for (int attempt = 0; attempt < 50; attempt++) {
+                try {
+                    lock = lockChannel.tryLock();
+                } catch (OverlappingFileLockException ignored) {
+                    // Another frontend in this process is already listening (tests).
+                }
+                if (lock != null) {
+                    Files.deleteIfExists(endpoint);
+                    if (exit) {
+                        lock.release();
+                        lockChannel.close();
+                        return null;
+                    }
+                    server = ServerSocketChannel.open(UNIX);
+                    server.bind(UnixDomainSocketAddress.of(endpoint));
+                    return new FrontendActivation(endpoint, lockChannel, lock, server, activate, exitAccepted);
+                }
+                boolean connected = false;
+                try (var connection = SocketChannel.open(UnixDomainSocketAddress.of(endpoint))) {
+                    connected = true;
+                    var command = ByteBuffer.wrap(new byte[]{(byte) (exit ? 1 : 0)});
+                    while (command.hasRemaining()) connection.write(command);
+                    if (readByte(connection, !exit) != 1) throw new ActivationDeclined();
+                    if (exit) awaitClosure(lockChannel);
+                    lockChannel.close();
+                    return null;
+                } catch (ActivationDeclined | ExitIncomplete failure) {
+                    throw failure;
+                } catch (IOException starting) {
+                    if (connected && exit) throw starting;
+                    Thread.sleep(100);
+                }
+            }
+            throw new IOException("Existing frontend did not accept activation.");
+        } catch (IOException | InterruptedException | RuntimeException failure) {
+            try {
+                if (server != null) server.close();
+            } catch (IOException cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            try {
+                if (lock != null && lock.isValid()) {
+                    try { Files.deleteIfExists(endpoint); }
+                    finally { lock.release(); }
+                }
+            } catch (IOException cleanup) {
+                failure.addSuppressed(cleanup);
+            } finally {
+                try { lockChannel.close(); }
+                catch (IOException cleanup) { failure.addSuppressed(cleanup); }
+            }
+            throw failure;
+        }
+    }
+
+    /** Bound ordinary activation reads, including a peer that connects but never sends a command. */
+    private static byte readByte(SocketChannel connection, boolean bounded) throws IOException {
+        var buffer = ByteBuffer.allocate(1);
+        if (!bounded) {
+            if (connection.read(buffer) != 1) throw new IOException("Frontend closed before acknowledging.");
+            return buffer.get(0);
+        }
+        connection.configureBlocking(false);
+        try (Selector selector = Selector.open()) {
+            connection.register(selector, SelectionKey.OP_READ);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (true) {
+                int count = connection.read(buffer);
+                if (count == 1) return buffer.get(0);
+                if (count < 0) throw new IOException("Frontend closed before acknowledging.");
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0) throw new IOException("Frontend activation timed out.");
+                selector.select(Math.max(1, TimeUnit.NANOSECONDS.toMillis(remaining)));
+                selector.selectedKeys().clear();
+            }
+        } finally {
+            if (connection.isOpen()) connection.configureBlocking(true);
+        }
+    }
+
+    /** The exit confirmation may wait for the owner; after acceptance the instance must close. */
+    private static void awaitClosure(FileChannel channel) throws IOException, InterruptedException {
+        for (int attempt = 0; attempt < 100; attempt++) {
+            try (FileLock released = channel.tryLock()) {
+                if (released != null) return;
+            } catch (OverlappingFileLockException ignored) {
+                // In-process endpoint tests also exercise this path.
+            }
+            Thread.sleep(100);
+        }
+        throw new ExitIncomplete();
+    }
+
+    private static final class ExitIncomplete extends IOException {
+        ExitIncomplete() {
+            super("Frontend accepted exit but did not close.");
+        }
+    }
+
+    public static final class ActivationDeclined extends IOException {
+        ActivationDeclined() {
+            super("Frontend declined the exit request.");
+        }
+    }
+
+    @Override public void close() throws IOException {
+        if (!closed.compareAndSet(false, true)) return;
+        try {
+            try {
+                server.close();
+            } finally {
+                SocketChannel connection = active;
+                if (connection != null) connection.close();
+            }
+        } finally {
+            try {
+                try { Files.deleteIfExists(endpoint); }
+                finally { lock.release(); }
+            } finally {
+                lockChannel.close();
+            }
+        }
+    }
+}

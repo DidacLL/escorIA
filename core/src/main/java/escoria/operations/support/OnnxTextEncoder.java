@@ -11,6 +11,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -23,18 +24,16 @@ public final class OnnxTextEncoder implements AutoCloseable {
     private final String queryPrefix;
     private final String passagePrefix;
     private final String vectorOutput;
-    private final boolean meanPool;
+    private final Pooling pooling;
+
+    enum Pooling { MEAN, CLS, POOLED }
     private final String modelId;
 
     public OnnxTextEncoder(ModelConfig config) throws IOException, OrtException {
         queryPrefix = config.prefix(SETTINGS + ".queryPrefix");
         passagePrefix = config.prefix(SETTINGS + ".passagePrefix");
         vectorOutput = config.get(SETTINGS + ".output", "last_hidden_state");
-        meanPool = switch (config.get(SETTINGS + ".pooling", "mean")) {
-            case "mean" -> true;
-            case "pooled" -> false;
-            default -> throw new IllegalArgumentException("Invalid embedding pooling.");
-        };
+        pooling = parsePooling(config.get(SETTINGS + ".pooling", "mean"));
         modelId = identity(config);
         model = OnnxSupport.open(config, SETTINGS);
     }
@@ -81,7 +80,7 @@ public final class OnnxTextEncoder implements AutoCloseable {
             var digest = MessageDigest.getInstance("SHA-256");
             for (String value : new String[] {"onnx-text-v1", fileHash(config.requirePath(SETTINGS + ".model")),
                     fileHash(config.requirePath(SETTINGS + ".tokenizer")), queryPrefix, passagePrefix,
-                    vectorOutput, Boolean.toString(meanPool),
+                    vectorOutput, poolingIdentity(pooling),
                     Integer.toString(config.getInt(SETTINGS + ".maxTokens", 512))}) {
                 byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
                 digest.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.length).array());
@@ -119,15 +118,41 @@ public final class OnnxTextEncoder implements AutoCloseable {
         var encoded = model.tokenizer().encode(text);
         try (var result = OnnxSupport.run(model, encoded, Set.of(vectorOutput))) {
             var value = result.get(0).getValue();
-            if (meanPool && value instanceof float[][][] states && states.length == 1 && states[0].length > 0) {
-                return meanPoolAndNormalize(states[0], encoded.getAttentionMask());
-            }
-            if (!meanPool && value instanceof float[][] pooled && pooled.length == 1) {
-                return normalize(pooled[0]);
-            }
-            throw new IllegalArgumentException("ONNX embedding output " + vectorOutput
-                + " does not match the configured pooling method.");
+            return pooledVector(value, encoded.getAttentionMask(), pooling, vectorOutput);
         }
+    }
+
+    static Pooling parsePooling(String value) {
+        try {
+            return Pooling.valueOf(value.strip().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("Invalid embedding pooling: " + value, invalid);
+        }
+    }
+
+    static String poolingIdentity(Pooling pooling) {
+        // Preserve the model identities already recorded for mean and pooled exports.
+        return switch (pooling) {
+            case MEAN -> "true";
+            case POOLED -> "false";
+            case CLS -> "cls";
+        };
+    }
+
+    static float[] pooledVector(Object value, long[] attentionMask, Pooling pooling, String outputName) {
+        if (value instanceof float[][][] states && states.length == 1 && states[0].length > 0) {
+            if (pooling == Pooling.MEAN) {
+                return meanPoolAndNormalize(states[0], attentionMask);
+            }
+            if (pooling == Pooling.CLS && attentionMask.length > 0 && attentionMask[0] != 0) {
+                return normalize(states[0][0]);
+            }
+        }
+        if (pooling == Pooling.POOLED && value instanceof float[][] pooled && pooled.length == 1) {
+            return normalize(pooled[0]);
+        }
+        throw new IllegalArgumentException("ONNX embedding output " + outputName
+            + " does not match the configured pooling method.");
     }
 
     private static float[] meanPoolAndNormalize(float[][] tokens, long[] mask) {

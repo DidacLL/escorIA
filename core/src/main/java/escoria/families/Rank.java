@@ -34,6 +34,11 @@ public interface Rank extends Family<Rank.Input, Rank.Result> {
         return OnnxTextEncoder.isConfigured() ? HybridRankRoutine.class : LexicalRank.class;
     }
 
+    /** Selects the best configured implementation for this Core's application root. */
+    static Class<? extends Operation<Input, Result>> best(Core core) {
+        return OnnxTextEncoder.isConfigured(core.getRoot()) ? HybridRankRoutine.class : LexicalRank.class;
+    }
+
     static Class<? extends Operation<Input, Result>> adaptive() {
         return OnnxTextEncoder.isConfigured() && Runtime.getRuntime().availableProcessors() >= 2
             ? HybridRankRoutine.class : LexicalRank.class;

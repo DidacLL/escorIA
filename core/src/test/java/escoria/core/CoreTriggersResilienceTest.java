@@ -242,6 +242,12 @@ class CoreTriggersResilienceTest {
         client.setTriggerEnabled(t2.id(), false);
         assertFalse(core.getDirectoryWatcher().isWatching());
 
+        long idleDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while (isWatcherThreadAlive() && System.nanoTime() < idleDeadline) {
+            Thread.sleep(25);
+        }
+        assertFalse(isWatcherThreadAlive(), "The idle watcher must release its service and thread");
+
         // Enable two triggers on two different directories, then delete one directory on disk.
         var ephemeral = client.createTrigger(
             DirectoryTrigger.class.getName(),

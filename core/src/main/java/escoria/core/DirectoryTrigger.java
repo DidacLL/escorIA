@@ -1,13 +1,13 @@
 package escoria.core;
 
+import escoria.protocol.InputHint;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -35,7 +35,7 @@ public class DirectoryTrigger extends Trigger {
         value = "Directory path and optional filename extensions to observe."
     )
     public record Config(
-        @Describe("Directory path to watch (absolute or relative to Core root).")
+        @Describe(value = "Directory path to watch (absolute or relative to Core root).", inputHint = InputHint.DIRECTORY)
         String directory,
         @Describe("Optional case-insensitive file extensions (e.g. pdf, .docx); empty matches all files.")
         List<String> extensions
@@ -101,15 +101,7 @@ public class DirectoryTrigger extends Trigger {
             return;
         }
         if (matchesExtension(file)) {
-            Class<?> inputType = core.getOperations().get(getOperationClass().getName()).inputType();
-            // Directory arrivals provide a named filePath to compound inputs. This avoids assigning
-            // an arriving path to an unrelated empty field (such as an optional language).
-            if (inputType.isRecord() && Arrays.stream(inputType.getRecordComponents())
-                    .anyMatch(component -> component.getName().equals("filePath"))) {
-                fire(Map.of("filePath", file.toString()));
-            } else {
-                fire(file.toString());
-            }
+            fireNamed("filePath", file.toString());
         }
     }
 

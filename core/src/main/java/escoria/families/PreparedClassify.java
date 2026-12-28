@@ -2,6 +2,7 @@ package escoria.families;
 
 import escoria.core.Core;
 import escoria.core.Describe;
+import escoria.protocol.InputHint;
 import escoria.core.Family;
 import escoria.core.Operation;
 import escoria.operations.classification.FittedNaiveBayesClassify;
@@ -27,7 +28,7 @@ public interface PreparedClassify extends Family<PreparedClassify.Input, Prepare
     @Describe("Text to classify against a previously fitted named model.")
     record Input(
         @Describe("Input text to classify.") String text,
-        @Describe("Name of the fitted classifier artifact.") String modelName
+        @Describe(value = "Name of the fitted classifier artifact.", inputHint = InputHint.SHORT_TEXT) String modelName
     ) {}
 
     @Describe("Predicted class label, confidence score in [0, 1], and abstention flag.")
@@ -48,6 +49,11 @@ public interface PreparedClassify extends Family<PreparedClassify.Input, Prepare
     }
 
     /** Balanced default that requires no external ONNX encoder. */
+    /** Selects the best configured implementation for this Core's application root. */
+    static Class<? extends Operation<Input, Result>> best(Core core) {
+        return OnnxTextEncoder.isConfigured(core.getRoot()) ? CentroidClassifyRoutine.class : FittedNaiveBayesClassify.class;
+    }
+
     static Class<? extends Operation<Input, Result>> adaptive() {
         return FittedNaiveBayesClassify.class;
     }
