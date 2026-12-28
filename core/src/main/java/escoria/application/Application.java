@@ -3,14 +3,24 @@ package escoria.application;
 import escoria.core.Core;
 
 import java.io.IOException;
+import java.net.BindException;
+import java.util.logging.Logger;
 
-/** Assembles the installed resident application and its optional functionality. */
+/** Assembles and runs the headless resident escorIA Core engine. */
 public final class Application {
+
+    private static final Logger LOG = Logger.getLogger(Application.class.getName());
+
     private Application() {}
 
     public static void main(String[] args) throws IOException {
         var core = new Core();
-        core.start();
+        try {
+            core.start();
+        } catch (BindException alreadyRunning) {
+            LOG.info("escorIA Core is already running at " + core.getSocketPath() + ".");
+            return;
+        }
         Runtime.getRuntime().addShutdownHook(new Thread(core::stop));
     }
 }
