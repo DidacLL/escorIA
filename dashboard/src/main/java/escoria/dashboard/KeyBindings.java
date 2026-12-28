@@ -6,8 +6,11 @@ import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,6 +36,17 @@ final class KeyBindings {
         DEFAULTS.put(SUGGESTIONS, DEFAULT_SUGGESTIONS);
     }
 
+    private static final String TEMPLATE = """
+        # Dashboard settings
+        # Local preferences and editor keybindings for the escorIA Dashboard.
+        #
+        # --- Routine Code Editor ---
+        # Insert Operation or Routine by title: Dashboard-only shortcut inside the Routine editor to search and insert a call by title. (shortcut)
+        routineEditor.insertByTitle=Ctrl+Insert
+        # Show code suggestions: Dashboard-only shortcut inside the Routine editor to open Java and escorIA autocomplete. (shortcut)
+        routineEditor.suggestions=Ctrl+Space
+        """;
+
     private final Path file;
     private final Map<String, String> values = new LinkedHashMap<>(DEFAULTS);
     private final List<Runnable> listeners = new ArrayList<>();
@@ -44,6 +58,21 @@ final class KeyBindings {
     KeyBindings(Path file) {
         this.file = file;
         load();
+    }
+
+    void ensureTemplate() {
+        if (Files.exists(file)) {
+            return;
+        }
+        try {
+            Path parent = file.toAbsolutePath().getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            Files.writeString(file, TEMPLATE, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+        } catch (IOException ignored) {
+            // Best-effort template initialization.
+        }
     }
 
     static Map<String, String> defaults() {

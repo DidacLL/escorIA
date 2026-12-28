@@ -1,5 +1,6 @@
 package escoria.protocol;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
@@ -44,6 +45,45 @@ public final class ApplicationPaths {
     /** Installed static Javadoc documentation. */
     public static final Path DOCUMENTATION =
         ROOT.resolve("documentation");
+
+    /**
+     * Resolves the directory containing packaged executables ({@code jpackage.app-path} parent when
+     * running from an installed image, falling back to {@link #ROOT}).
+     */
+    public static Path launcherDirectory() {
+        String appPath = System.getProperty("jpackage.app-path");
+        if (appPath != null && !appPath.isBlank()) {
+            Path parent = Path.of(appPath).toAbsolutePath().getParent();
+            if (parent != null && Files.isDirectory(parent)) {
+                return parent;
+            }
+        }
+        return ROOT;
+    }
+
+    /**
+     * Locates a packaged launcher executable by base name across Windows ({@code .exe}), Linux
+     * ({@code bin/<name>} or direct), and macOS ({@code ../MacOS/<name>} or direct).
+     */
+    public static Path findExecutable(Path appDir, String baseName) {
+        if (appDir == null || baseName == null || baseName.isBlank()) {
+            return null;
+        }
+        Path windows = appDir.resolve(baseName + ".exe");
+        if (Files.isRegularFile(windows)) {
+            return windows;
+        }
+        Path direct = appDir.resolve(baseName);
+        if (Files.isRegularFile(direct)) {
+            return direct;
+        }
+        Path unixBin = appDir.resolve("bin").resolve(baseName);
+        if (Files.isRegularFile(unixBin)) {
+            return unixBin;
+        }
+        Path macSibling = appDir.resolve("..").resolve("MacOS").resolve(baseName).normalize();
+        return Files.isRegularFile(macSibling) ? macSibling : null;
+    }
 
     private ApplicationPaths() {}
 }

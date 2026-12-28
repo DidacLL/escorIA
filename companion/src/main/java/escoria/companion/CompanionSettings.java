@@ -4,9 +4,11 @@ import escoria.protocol.ApplicationPaths;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Properties;
@@ -79,8 +81,72 @@ public record CompanionSettings(
         this(alwaysOnTop, opacity, morphology, null, null);
     }
 
+    private static final String TEMPLATE = """
+        # Companion settings
+        # Presentation and desktop interaction preferences for the escorIA Companion.
+        #
+        # --- Window & Behavior ---
+        # Keep Companion on top: Keep the Companion visible above other desktop windows.
+        alwaysOnTop=true
+        # Window opacity: Visibility level of the Companion on the desktop. (0.3..1.0)
+        opacity=1.0
+        #
+        # --- Appearance & Morphology ---
+        # Body shape: Geometric silhouette used for the Companion's outer body. [CIRCLE | SQUARE | DIAMOND | HEX]
+        morphology.bodyShape=CIRCLE
+        # Eye shape: Geometric silhouette used for the Companion's eye. [CIRCLE | SQUARE | DIAMOND | HEX]
+        morphology.eyeShape=CIRCLE
+        # Pupil shape: Geometric silhouette used for the Companion's pupil. [CIRCLE | SQUARE | DIAMOND | HEX]
+        morphology.pupilShape=CIRCLE
+        # Body color: Primary fill color for the Companion's body. (#RRGGBB)
+        morphology.bodyColor=#E6E2D5
+        # Eye color: Fill color for the Companion's eye. (#RRGGBB)
+        morphology.eyeColor=#292E2D
+        # Pupil color: Fill color for the Companion's pupil. (#RRGGBB)
+        morphology.pupilColor=#C46547
+        # Automatic shadow shading: Automatically derive highlight and shadow tones from the body color.
+        morphology.automaticShadow=true
+        #
+        # --- Advanced: Morphology & Position ---
+        # Custom dark shadow color: Override dark shadow color when automatic shading is turned off. (#RRGGBB)
+        # morphology.customShadowDark=
+        # Custom highlight color: Override light highlight color when automatic shading is turned off. (#RRGGBB)
+        # morphology.customShadowLight=
+        # Body scale factor: Relative scale multiplier for the Companion body.
+        # morphology.bodyScale=1.0
+        # Eye scale factor: Relative scale multiplier for the Companion eye.
+        # morphology.eyeScale=1.0
+        # Pupil scale factor: Relative scale multiplier for the Companion pupil.
+        # morphology.pupilScale=1.0
+        # Shadow horizontal offset: Horizontal shadow offset in pixels.
+        # morphology.shadowOffsetX=0.0
+        # Shadow vertical offset: Vertical shadow offset in pixels.
+        # morphology.shadowOffsetY=0.0
+        # Saved horizontal anchor (X): Last remembered horizontal screen coordinate.
+        # anchorX=
+        # Saved vertical anchor (Y): Last remembered vertical screen coordinate.
+        # anchorY=
+        """;
+
     public static Path defaultPath() {
         return ApplicationPaths.CONFIGURATION.resolve("companion.properties");
+    }
+
+    /** Creates the documented {@code companion.properties} template if absent without touching existing files. */
+    public static void ensureTemplate(Path path) throws IOException {
+        Objects.requireNonNull(path, "path");
+        if (Files.exists(path)) {
+            return;
+        }
+        Path parent = path.toAbsolutePath().getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        try {
+            Files.writeString(path, TEMPLATE, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+        } catch (FileAlreadyExistsException ignored) {
+            // Created concurrently.
+        }
     }
 
     public static CompanionSettings load() throws IOException {
@@ -120,12 +186,11 @@ public record CompanionSettings(
         if (parent != null) {
             Files.createDirectories(parent);
         }
+        String serialized = serializePreservingComments(path, properties);
         String prefix = "." + absolute.getFileName() + ".tmp.";
         Path tempFile = Files.createTempFile(parent, prefix, ".tmp");
         try {
-            try (var writer = Files.newBufferedWriter(tempFile, StandardCharsets.UTF_8)) {
-                properties.store(writer, "Companion settings");
-            }
+            Files.writeString(tempFile, serialized, StandardCharsets.UTF_8);
             try {
                 Files.move(
                     tempFile,
@@ -144,6 +209,64 @@ public record CompanionSettings(
             }
             throw failure;
         }
+    }
+
+    private static String serializePreservingComments(Path existingPath, Properties target) throws IOException {
+        var remaining = new java.util.LinkedHashMap<String, String>();
+        target.stringPropertyNames().stream()
+            .sorted(String.CASE_INSENSITIVE_ORDER)
+            .forEach(k -> remaining.put(k, target.getProperty(k, "")));
+        if (!Files.isRegularFile(existingPath)) {
+            var writer = new java.io.StringWriter();
+            target.store(writer, "Companion settings");
+            return writer.toString();
+        }
+        var lines = Files.readAllLines(existingPath, StandardCharsets.UTF_8);
+        var out = new java.util.ArrayList<String>(lines.size() + remaining.size());
+        for (String line : lines) {
+            String trimmed = line.strip();
+            if (trimmed.isEmpty()) {
+                out.add(line);
+                continue;
+            }
+            if (trimmed.startsWith("#") || trimmed.startsWith("!")) {
+                String body = trimmed.substring(1).strip();
+                int eq = body.indexOf('=');
+                if (eq > 0) {
+                    String maybeKey = body.substring(0, eq).strip();
+                    if (remaining.containsKey(maybeKey)) {
+                        out.add(formatPropertyLine(maybeKey, remaining.remove(maybeKey)));
+                        continue;
+                    }
+                }
+                out.add(line);
+                continue;
+            }
+            var parsed = new Properties();
+            parsed.load(new java.io.StringReader(line));
+            boolean handled = false;
+            for (String key : parsed.stringPropertyNames()) {
+                handled = true;
+                if (remaining.containsKey(key)) {
+                    out.add(formatPropertyLine(key, remaining.remove(key)));
+                }
+            }
+            if (!handled) {
+                out.add(line);
+            }
+        }
+        for (var entry : remaining.entrySet()) {
+            out.add(formatPropertyLine(entry.getKey(), entry.getValue()));
+        }
+        return String.join("\n", out) + "\n";
+    }
+
+    private static String formatPropertyLine(String key, String value) throws IOException {
+        var single = new Properties();
+        single.setProperty(key, value == null ? "" : value);
+        var writer = new java.io.StringWriter();
+        single.store(writer, null);
+        return writer.toString().lines().skip(1).findFirst().orElse(key + "=" + value);
     }
 
     public static CompanionSettings fromProperties(Properties properties) {

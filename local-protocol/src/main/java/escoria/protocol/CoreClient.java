@@ -258,6 +258,19 @@ public class CoreClient {
         return List.of(MAPPER.treeToValue(response.result(), UUID[].class));
     }
 
+    /** Activates a specific enabled Trigger by ID with optional event data, returning its Run UUID or null. */
+    public UUID fireTrigger(UUID id, Object payload) throws IOException {
+        var arguments = new FireTriggerRequest(
+            id,
+            payload == null ? null : MAPPER.valueToTree(payload)
+        );
+        var response = request(new Request("fireTrigger", MAPPER.valueToTree(arguments)));
+        if (response.result() == null || response.result().isNull()) {
+            return null;
+        }
+        return MAPPER.treeToValue(response.result(), UUID.class);
+    }
+
     /** Requests orderly shutdown and returns the identity of the stopping process. */
     public long stopCore() throws IOException {
         return request(new Request("stop", null)).result().asLong();

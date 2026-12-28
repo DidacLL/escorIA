@@ -29,7 +29,7 @@ public class Dashboard extends Application {
         PLAYGROUND("Playground"),
         ACTIVITY("Activity"),
         CONFIGURATION("Configuration"),
-        ROUTINES("Routines");
+        ROUTINES("Routine Editor");
 
         final String label;
         Destination(String label) { this.label = label; }
