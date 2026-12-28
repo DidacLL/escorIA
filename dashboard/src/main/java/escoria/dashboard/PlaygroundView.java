@@ -552,9 +552,7 @@ public class PlaygroundView extends BorderPane {
             status.setText(task.getException().toString());
         });
 
-        var thread = new Thread(task, "Operation discovery");
-        thread.setDaemon(true);
-        thread.start();
+        CoreRequest.execute(task);
     }
 
     public void reuseInput(RunDTO run) {
@@ -917,9 +915,7 @@ public class PlaygroundView extends BorderPane {
             status.setText(task.getException().toString());
         });
 
-        var thread = new Thread(task, "Operation request");
-        thread.setDaemon(true);
-        thread.start();
+        CoreRequest.execute(task);
     }
 
     private void refreshResult() {
@@ -957,8 +953,6 @@ public class PlaygroundView extends BorderPane {
             }
         });
 
-        var thread = new Thread(task, "Run result");
-        thread.setDaemon(true);
-        thread.start();
+        CoreRequest.execute(task);
     }
 }

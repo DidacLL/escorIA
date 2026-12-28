@@ -1,25 +1,33 @@
 package escoria.core;
 
+import java.lang.reflect.Constructor;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import escoria.protocol.RunDTO;
+import escoria.protocol.RunSummary;
 
 /**
  * Manages Run threads, the in-memory session Run map, caller attribution and startup recovery.
  *
- * <p>Each Run executes on its own ordinary platform thread under OS scheduling, with its UUID
+ * <p>Each Run executes on a pooled daemon platform thread under OS scheduling, with its UUID
  * bound to {@link #CURRENT_RUN} (Java 25 {@link ScopedValue}) so nested {@code core.run(...)}
  * calls automatically record the enclosing Run's UUID as {@code callerId} without touching
  * {@link Operation} or {@link Core#run}'s public API.
  *
- * <p>Session Runs remain in {@code runs} after completion so same-session lookups and frontend
- * queries read directly from memory without hitting SQLite or deserializing JSON.
+ * <p>Active Runs (and finished Runs whose asynchronous SQLite write is still in flight) stay in
+ * {@code runs}; once persistence succeeds, the heavy {@code Run} is released from {@code runs}
+ * while its lightweight {@link RunSummary} remains in {@code sessionSummaries} so summary polls
+ * never hit SQLite and historical inspections fall back cleanly to SQLite.
  */
 class RunExecutor {
 
@@ -31,9 +39,20 @@ class RunExecutor {
 
     private final Core core;
 
-    // TODO: Define a cleanup/eviction criterion for finished, persisted session Runs once real workloads inform memory use.
-    private final Map<UUID, Run> runs =
-        new ConcurrentHashMap<>();
+    private final AtomicLong threadCounter = new AtomicLong();
+    private final ExecutorService pool = Executors.newCachedThreadPool(runnable -> {
+        Thread thread = new Thread(runnable, "escoria-run-" + threadCounter.incrementAndGet());
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    private final Map<Class<?>, Constructor<?>> constructors = new ConcurrentHashMap<>();
+
+    // Active Runs (and finished Runs awaiting asynchronous SQLite persistence).
+    private final Map<UUID, Run> runs = new ConcurrentHashMap<>();
+
+    // Lightweight session-wide Run summaries (~80 bytes per Run, zero payload) so summary queries never hit SQLite.
+    private final Map<UUID, RunSummary> sessionSummaries = new ConcurrentHashMap<>();
 
     RunExecutor(Core core) {
         this.core = core;
@@ -93,7 +112,7 @@ class RunExecutor {
 
         while (true) {
             var running = runs.values().stream()
-                .filter(run -> run.getFinishedAt() == null || run.getThread().isAlive())
+                .filter(run -> !run.isCompleted())
                 .toList();
 
             if (running.isEmpty()) {
@@ -121,12 +140,14 @@ class RunExecutor {
                 }
                 long waitMillis = Math.max(1L, Math.min(remainingNanos / 1_000_000L, 100L));
                 try {
-                    run.getThread().join(waitMillis);
+                    run.awaitCompletion(waitMillis);
                 } catch (InterruptedException exception) {
                     interrupted = true;
                 }
             }
         }
+
+        pool.shutdownNow();
 
         if (interrupted) {
             Thread.currentThread().interrupt();
@@ -136,11 +157,17 @@ class RunExecutor {
     private Run start(Run run, boolean closeOnFinish) {
         UUID id = run.getId();
 
-        run.thread = new Thread(
-            () -> ScopedValue.where(CURRENT_RUN, id).run(() -> {
+        runs.put(id, run);
+        sessionSummaries.put(id, toSummary(run));
+
+        try {
+            pool.execute(() -> ScopedValue.where(CURRENT_RUN, id).run(() -> {
+                run.attachThread(Thread.currentThread());
+                CompletableFuture<Void> finishFuture = null;
                 try {
-                    run.execute();
+                    finishFuture = run.execute(() -> sessionSummaries.put(id, toSummary(run)));
                 } finally {
+                    sessionSummaries.put(id, toSummary(run));
                     if (closeOnFinish && run.getOperation() instanceof AutoCloseable closeable) {
                         try {
                             closeable.close();
@@ -148,17 +175,20 @@ class RunExecutor {
                             // Best-effort cleanup of ephemeral Operation resources.
                         }
                     }
+                    run.detachThreadAndComplete();
+                    if (finishFuture != null) {
+                        finishFuture.whenComplete((ignored, error) -> {
+                            sessionSummaries.put(id, toSummary(run));
+                            if (error == null) {
+                                runs.remove(id, run);
+                            }
+                        });
+                    }
                 }
-            }),
-            "run-" + id
-        );
-
-        runs.put(id, run);
-
-        try {
-            run.thread.start();
+            }));
         } catch (RuntimeException | Error failure) {
-            runs.remove(id);
+            runs.remove(id, run);
+            sessionSummaries.remove(id);
             throw failure;
         }
 
@@ -166,9 +196,19 @@ class RunExecutor {
     }
 
     /** Invokes the required public {@code Operation(Core)} constructor for class-based runs and recovery. */
+    @SuppressWarnings("unchecked")
     private <T extends Operation<?, ?>> T constructOperation(Class<T> type) {
         try {
-            return type.getConstructor(Core.class).newInstance(core);
+            Constructor<?> constructor = constructors.computeIfAbsent(type, clazz -> {
+                try {
+                    return clazz.getConstructor(Core.class);
+                } catch (NoSuchMethodException missing) {
+                    throw new IllegalArgumentException(
+                        "Cannot construct " + clazz.getName(), missing
+                    );
+                }
+            });
+            return (T) constructor.newInstance(core);
         } catch (ReflectiveOperationException failure) {
             throw new IllegalArgumentException(
                 "Cannot construct " + type.getName(), failure
@@ -208,13 +248,30 @@ class RunExecutor {
         ), true);
     }
 
-    /** Returns all Runs retained in memory for the current session. */
+    /** Returns active (or not-yet-persisted) Runs retained in memory for the current session. */
     List<Run> getRuns() {
         return List.copyOf(runs.values());
     }
 
-    /** Returns the in-memory session Run for {@code id}, or {@code null} if from an earlier session. */
+    /** Returns lightweight summaries for all Runs started in the current session without hitting SQLite. */
+    List<RunSummary> getSessionSummaries() {
+        return List.copyOf(sessionSummaries.values());
+    }
+
+    /** Returns the active (or not-yet-persisted) in-memory Run for {@code id}, or {@code null} once persisted or from an earlier session. */
     Run getRun(UUID id) {
         return runs.get(id);
+    }
+
+    private static RunSummary toSummary(Run run) {
+        var finishedAt = run.getFinishedAt();
+        return new RunSummary(
+            run.getId(),
+            run.getCallerId(),
+            run.getOperation().getClass().getName(),
+            run.getStartedAt(),
+            finishedAt,
+            finishedAt != null && run.getException() != null
+        );
     }
 }

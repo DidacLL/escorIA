@@ -1800,9 +1800,7 @@ public class RoutineEditor extends BorderPane {
             diagnostics.setText("Request failed: " + task.getException().getMessage());
             bottomTabs.getSelectionModel().select(diagnosticsTab);
         });
-        var thread = new Thread(task, "Routine editor request");
-        thread.setDaemon(true);
-        thread.start();
+        CoreRequest.execute(task);
     }
 
     // --- Package-private testability seams ---

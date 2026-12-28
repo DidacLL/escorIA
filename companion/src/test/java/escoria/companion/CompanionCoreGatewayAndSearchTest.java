@@ -55,6 +55,41 @@ class CompanionCoreGatewayAndSearchTest {
     }
 
     @Test
+    void gatewayReusesPersistentClientAcrossPollsAndCallsAndReconnectsAfterIoFailure() throws Exception {
+        var client = new StubCoreClient();
+        var factoryCalls = new AtomicInteger();
+        var gateway = new CompanionCoreGateway(() -> {
+            factoryCalls.incrementAndGet();
+            return client;
+        });
+
+        try {
+            gateway.fetchSnapshot();
+            gateway.fetchSnapshot();
+            gateway.refreshCatalog();
+            gateway.emitEvent(CompanionEvents.CLICK, null);
+            gateway.runOperation("escoria.routines.SampleRoutine", "hello");
+            gateway.respond(UUID.randomUUID(), "ok");
+
+            assertEquals(1, factoryCalls.get(), "Persistent client should be created once");
+            assertEquals(1, client.connectCalls.get(), "Persistent client should connect once");
+            assertEquals(0, client.disconnectCalls.get(), "Healthy persistent client should stay connected");
+
+            client.failNextNotifications = true;
+            assertThrows(IOException.class, gateway::fetchSnapshot);
+            assertEquals(1, client.disconnectCalls.get(), "Failed client should be disconnected");
+
+            client.failNextNotifications = false;
+            gateway.fetchSnapshot();
+            assertEquals(2, factoryCalls.get(), "Gateway should create a fresh client after I/O failure");
+            assertEquals(2, client.connectCalls.get(), "Gateway should reconnect after I/O failure");
+        } finally {
+            gateway.shutdown();
+        }
+        assertEquals(2, client.disconnectCalls.get(), "Shutdown should disconnect the persistent client");
+    }
+
+    @Test
     void gatewayEmitsRunsRespondsAndEmitsStopBestEffortWithoutCallingStopCore() throws Exception {
         var client = new StubCoreClient();
         var gateway = new CompanionCoreGateway(() -> client);
@@ -192,6 +227,8 @@ class CompanionCoreGatewayAndSearchTest {
 
     private static final class StubCoreClient extends CoreClient {
         final List<String> declaredEvents = new ArrayList<>();
+        final AtomicInteger connectCalls = new AtomicInteger();
+        final AtomicInteger disconnectCalls = new AtomicInteger();
         final AtomicInteger stopCoreCalls = new AtomicInteger();
         final UUID fixedRunId = UUID.randomUUID();
         volatile boolean failNextNotifications;
@@ -206,11 +243,14 @@ class CompanionCoreGatewayAndSearchTest {
 
         @Override
         public void connect() throws IOException {
+            connectCalls.incrementAndGet();
             if (failConnection) throw new IOException("No Core connection");
         }
 
         @Override
-        public void disconnect() {}
+        public void disconnect() {
+            disconnectCalls.incrementAndGet();
+        }
 
         @Override
         public void declareEvent(String name, String description) {

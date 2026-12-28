@@ -5,6 +5,9 @@ import escoria.protocol.LocalProtocol;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javafx.concurrent.Task;
 
@@ -19,11 +22,22 @@ import javafx.concurrent.Task;
  */
 public final class CoreRequest {
 
+    private static final AtomicInteger THREAD_COUNTER = new AtomicInteger(1);
+    private static final ExecutorService EXECUTOR = Executors.newCachedThreadPool(runnable -> {
+        var thread = new Thread(runnable, "dashboard-core-request-" + THREAD_COUNTER.getAndIncrement());
+        thread.setDaemon(true);
+        return thread;
+    });
     private static final CoreClient client = new CoreClient();
     private static volatile boolean connected;
     private static volatile Path socketPath;
 
     private CoreRequest() {}
+
+    /** Runs a {@link CoreRequest} task on the shared daemon worker pool. */
+    static void execute(Task<?> task) {
+        EXECUTOR.execute(task);
+    }
 
     /** Selects an explicit {@code AF_UNIX} socket path for subsequent connections. */
     static void useSocket(Path endpointSocket) {

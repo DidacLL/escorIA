@@ -107,9 +107,7 @@ public class NotificationsBar extends VBox {
             setReplyControlsAvailable(false);
         });
 
-        var thread = new Thread(task, "Notifications poll");
-        thread.setDaemon(true);
-        thread.start();
+        CoreRequest.execute(task);
     }
 
     private void sync(List<Notification> pending) {
@@ -199,9 +197,7 @@ public class NotificationsBar extends VBox {
             setReplyControlsAvailable(false);
         });
 
-        var thread = new Thread(task, "Notification reply");
-        thread.setDaemon(true);
-        thread.start();
+        CoreRequest.execute(task);
     }
 
     private void setReplyControlsAvailable(boolean available) {

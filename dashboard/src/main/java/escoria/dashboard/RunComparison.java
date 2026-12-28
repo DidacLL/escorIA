@@ -559,9 +559,7 @@ public class RunComparison extends BorderPane {
             status.setText(task.getException().toString());
         });
 
-        var thread = new Thread(task, "Comparison discovery");
-        thread.setDaemon(true);
-        thread.start();
+        CoreRequest.execute(task);
     }
 
     private void inspect(RunSlot slot) {
@@ -619,9 +617,7 @@ public class RunComparison extends BorderPane {
             }
         });
 
-        var thread = new Thread(task, "Comparison inspection");
-        thread.setDaemon(true);
-        thread.start();
+        CoreRequest.execute(task);
     }
 
     private void updateComparisonSummary() {

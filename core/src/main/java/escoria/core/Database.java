@@ -5,17 +5,18 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import org.jdbi.v3.core.Handle;
 import org.jdbi.v3.core.Jdbi;
 import org.jdbi.v3.core.generic.GenericType;
 import org.jdbi.v3.core.mapper.reflect.ConstructorMapper;
@@ -62,17 +63,15 @@ public class Database {
         FROM runs
         """;
 
-    private final Path path;
-
     /** Standard mapper for concrete Operation inputs, outputs and RunDTO JSON columns. */
-    private final ObjectMapper mapper =
+    private static final ObjectMapper MAPPER =
         JsonMapper.builder().build();
 
     /**
      * Separate mapper with default polymorphic typing used exclusively for heterogeneous
      * {@code Object[]} checkpoint payloads (restored only during startup recovery).
      */
-    private final ObjectMapper checkpointMapper =
+    private static final ObjectMapper CHECKPOINT_MAPPER =
         JsonMapper.builder()
             .activateDefaultTyping(
                 BasicPolymorphicTypeValidator.builder()
@@ -82,8 +81,18 @@ public class Database {
             )
             .build();
 
+    private record WriteTask(Consumer<Handle> work, CompletableFuture<Void> future) {}
+
+    private static final WriteTask SHUTDOWN_SENTINEL = new WriteTask(null, null);
+    private static final int MAX_BATCH_DRAIN = 63;
+
+    private final Path path;
+    private final Object writeLifecycleLock = new Object();
+
     private Jdbi jdbi;
-    private ExecutorService writer;
+    private LinkedBlockingQueue<WriteTask> writeQueue;
+    private Thread writerThread;
+    private volatile boolean closing;
 
     public Database(Path path) {
         this.path = path;
@@ -95,6 +104,7 @@ public class Database {
 
         var config = new SQLiteConfig();
         config.setJournalMode(SQLiteConfig.JournalMode.WAL);
+        config.setSynchronous(SQLiteConfig.SynchronousMode.NORMAL);
         config.enforceForeignKeys(true);
 
         var source = new SQLiteDataSource(config);
@@ -122,10 +132,10 @@ public class Database {
         jdbi.registerColumnMapper(JsonNode.class,
             (row, column, context) -> {
                 String value = row.getString(column);
-                return value == null ? null : mapper.readTree(value);
+                return value == null ? null : MAPPER.readTree(value);
             });
         jdbi.registerColumnMapper(new GenericType<List<JsonNode>>() {},
-            (row, column, context) -> mapper.readValue(
+            (row, column, context) -> MAPPER.readValue(
                 row.getString(column), new TypeReference<List<JsonNode>>() {}
             ));
         jdbi.registerColumnMapper(new GenericType<List<String>>() {},
@@ -133,7 +143,7 @@ public class Database {
                 String value = row.getString(column);
                 return value == null || value.isBlank()
                     ? List.of()
-                    : mapper.readValue(value, new TypeReference<List<String>>() {});
+                    : MAPPER.readValue(value, new TypeReference<List<String>>() {});
             });
         jdbi.registerRowMapper(ConstructorMapper.factory(RunDTO.class));
         jdbi.registerRowMapper(ConstructorMapper.factory(RunSummary.class));
@@ -168,21 +178,33 @@ public class Database {
             }
         });
 
-        writer = Executors.newSingleThreadExecutor();
+        synchronized (writeLifecycleLock) {
+            closing = false;
+            writeQueue = new LinkedBlockingQueue<>();
+            writerThread = new Thread(this::runWriter, "escoria-db-writer");
+            writerThread.start();
+        }
     }
 
-    /** Stops accepting new writes and drains queued recording tasks before returning. */
+    /** Stops accepting new writes, drains queued recording tasks, and closes the persistent writer handle. */
     public void close() {
-        if (writer == null) {
-            return;
+        Thread threadToJoin;
+        synchronized (writeLifecycleLock) {
+            if (writerThread == null) {
+                return;
+            }
+            if (!closing) {
+                closing = true;
+                writeQueue.add(SHUTDOWN_SENTINEL);
+            }
+            threadToJoin = writerThread;
         }
+
         boolean interrupted = Thread.interrupted();
 
-        writer.shutdown();
-
-        while (!writer.isTerminated()) {
+        while (threadToJoin.isAlive()) {
             try {
-                writer.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS);
+                threadToJoin.join();
             } catch (InterruptedException exception) {
                 interrupted = true;
             }
@@ -190,6 +212,101 @@ public class Database {
 
         if (interrupted) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    private void runWriter() {
+        var batch = new ArrayList<WriteTask>(MAX_BATCH_DRAIN + 1);
+        boolean shutdownRequested = false;
+
+        try (Handle writerHandle = jdbi.open()) {
+            while (!shutdownRequested) {
+                batch.clear();
+                WriteTask first;
+                try {
+                    first = writeQueue.take();
+                } catch (InterruptedException interrupted) {
+                    if (closing) {
+                        writeQueue.drainTo(batch);
+                        shutdownRequested = true;
+                    }
+                    first = null;
+                }
+
+                if (first != null) {
+                    if (first == SHUTDOWN_SENTINEL) {
+                        shutdownRequested = true;
+                    } else {
+                        batch.add(first);
+                        writeQueue.drainTo(batch, MAX_BATCH_DRAIN);
+                    }
+                }
+
+                int sentinelIndex = batch.indexOf(SHUTDOWN_SENTINEL);
+                if (sentinelIndex >= 0) {
+                    shutdownRequested = true;
+                    batch.remove(sentinelIndex);
+                }
+
+                if (!batch.isEmpty()) {
+                    executeBatch(writerHandle, batch);
+                }
+            }
+        } catch (Throwable fatal) {
+            logger.log(Level.SEVERE, "Database write failed", fatal);
+            for (WriteTask task : batch) {
+                if (task != SHUTDOWN_SENTINEL && !task.future().isDone()) {
+                    task.future().completeExceptionally(fatal);
+                }
+            }
+            WriteTask remaining;
+            while ((remaining = writeQueue.poll()) != null) {
+                if (remaining != SHUTDOWN_SENTINEL) {
+                    remaining.future().completeExceptionally(fatal);
+                }
+            }
+        }
+    }
+
+    private void executeBatch(Handle writerHandle, List<WriteTask> batch) {
+        if (batch.size() == 1) {
+            WriteTask task = batch.getFirst();
+            try {
+                task.work().accept(writerHandle);
+                task.future().complete(null);
+            } catch (Throwable failure) {
+                logger.log(Level.WARNING, "Database write failed", failure);
+                task.future().completeExceptionally(failure);
+            }
+            return;
+        }
+
+        var succeeded = new ArrayList<WriteTask>(batch.size());
+        try {
+            writerHandle.useTransaction(txHandle -> {
+                for (WriteTask task : batch) {
+                    try {
+                        task.work().accept(txHandle);
+                        succeeded.add(task);
+                    } catch (Throwable failure) {
+                        logger.log(Level.WARNING, "Database write failed", failure);
+                        task.future().completeExceptionally(failure);
+                    }
+                }
+            });
+            for (WriteTask task : succeeded) {
+                task.future().complete(null);
+            }
+        } catch (Throwable txFailure) {
+            logger.log(Level.WARNING, "Database write failed", txFailure);
+            for (WriteTask task : succeeded) {
+                task.future().completeExceptionally(txFailure);
+            }
+            for (WriteTask task : batch) {
+                if (!task.future().isDone()) {
+                    task.future().completeExceptionally(txFailure);
+                }
+            }
         }
     }
 
@@ -202,10 +319,10 @@ public class Database {
         var input = run.getInput();
         var startedAt = run.getStartedAt();
 
-        return submit(() -> {
+        return submit(handle -> {
             String json = encodeOrNull(input, "input", id);
 
-            jdbi.useHandle(handle -> handle.createUpdate("""
+            handle.createUpdate("""
                 INSERT INTO runs (
                     id, caller_id, operation_class, input, started_at
                 ) VALUES (:id, :callerId, :className, :input, :startedAt)
@@ -215,7 +332,7 @@ public class Database {
                 .bind("className", className)
                 .bind("input", json)
                 .bind("startedAt", startedAt.toString())
-                .execute());
+                .execute();
         });
     }
 
@@ -224,10 +341,10 @@ public class Database {
         int position,
         Object output
     ) {
-        return submit(() -> {
+        return submit(handle -> {
             String json = encodeOrNull(output, "intermediate output", id);
 
-            jdbi.useHandle(handle -> handle.createUpdate("""
+            handle.createUpdate("""
                 INSERT INTO intermediate_outputs (
                     run_id, position, value
                 ) VALUES (:id, :position, :value)
@@ -235,7 +352,7 @@ public class Database {
                 .bind("id", id.toString())
                 .bind("position", position)
                 .bind("value", json)
-                .execute());
+                .execute();
         });
     }
 
@@ -245,11 +362,11 @@ public class Database {
         var finishedAt = run.getFinishedAt();
         var exception = run.getException();
 
-        return submit(() -> {
+        return submit(handle -> {
             String json = exception == null ? encodeOrNull(output, "output", id) : null;
             String failure = exception == null ? null : exception.toString();
 
-            jdbi.useHandle(handle -> handle.createUpdate("""
+            handle.createUpdate("""
                 UPDATE runs
                 SET output = :output, finished_at = :finishedAt,
                     exception = :exception
@@ -259,14 +376,14 @@ public class Database {
                 .bind("finishedAt", finishedAt.toString())
                 .bind("exception", failure)
                 .bind("id", id.toString())
-                .execute());
+                .execute();
         });
     }
 
     /** Isolates JSON serialization failures so Run lifecycle rows (started_at/finished_at) are still recorded. */
     private String encodeOrNull(Object value, String field, UUID id) {
         try {
-            return mapper.writeValueAsString(value);
+            return MAPPER.writeValueAsString(value);
         } catch (RuntimeException failure) {
             logger.log(Level.WARNING, "Cannot serialize Run " + field + " for " + id, failure);
             return null;
@@ -274,29 +391,29 @@ public class Database {
     }
 
     CompletableFuture<Void> saveCheckpoint(UUID id, Run.Checkpoint checkpoint) {
-        return submit(() -> {
-            String json = checkpointMapper.writeValueAsString(checkpoint);
+        return submit(handle -> {
+            String json = CHECKPOINT_MAPPER.writeValueAsString(checkpoint);
 
-            jdbi.useHandle(handle -> handle.createUpdate("""
+            handle.createUpdate("""
                 UPDATE runs SET checkpoint = :checkpoint WHERE id = :id
                 """)
                 .bind("checkpoint", json)
                 .bind("id", id.toString())
-                .execute());
+                .execute();
         });
     }
 
     // --- Startup recovery helpers ---
 
     Run.Checkpoint restoreCheckpoint(JsonNode checkpoint) {
-        return checkpointMapper.treeToValue(checkpoint, Run.Checkpoint.class);
+        return CHECKPOINT_MAPPER.treeToValue(checkpoint, Run.Checkpoint.class);
     }
 
     <T> T restoreValue(JsonNode value, Class<T> type) {
         if (value == null || value.isNull()) {
             return null;
         }
-        return mapper.treeToValue(value, type);
+        return MAPPER.treeToValue(value, type);
     }
 
     // --- Editable Routine sources ---
@@ -307,11 +424,11 @@ public class Database {
         var sharedOperations = source.sharedOperations() == null
             ? List.<String>of() : source.sharedOperations();
 
-        return submit(() -> {
-            String importsJson = mapper.writeValueAsString(imports);
-            String sharedOperationsJson = mapper.writeValueAsString(sharedOperations);
+        return submit(handle -> {
+            String importsJson = MAPPER.writeValueAsString(imports);
+            String sharedOperationsJson = MAPPER.writeValueAsString(sharedOperations);
 
-            jdbi.useHandle(handle -> handle.createUpdate("""
+            handle.createUpdate("""
                 INSERT INTO routines (
                     class_name, title, description, family, input_type, output_type, resumable, imports, shared_operations, body
                 ) VALUES (:className, :title, :description, :family, :inputType, :outputType,
@@ -337,16 +454,16 @@ public class Database {
                 .bind("imports", importsJson)
                 .bind("sharedOperations", sharedOperationsJson)
                 .bind("body", source.body())
-                .execute());
+                .execute();
         });
     }
 
     /** Removes editable source without affecting any recorded Runs. */
     CompletableFuture<Void> deleteRoutine(String className) {
-        return submit(() -> jdbi.useHandle(handle -> handle
+        return submit(handle -> handle
             .createUpdate("DELETE FROM routines WHERE class_name = :name")
             .bind("name", className)
-            .execute()));
+            .execute());
     }
 
     /** Returns the saved Routine source for {@code className}, or {@code null} if not found. */
@@ -388,7 +505,7 @@ public class Database {
             return null;
         }
 
-        return mapper.readValue(json, type);
+        return MAPPER.readValue(json, type);
     }
 
     /** Reads recorded intermediate outputs for a Run in publication order. */
@@ -401,25 +518,26 @@ public class Database {
             .mapTo(String.class)
             .list())
             .stream()
-            .map(json -> mapper.readValue(json, type))
+            .map(json -> MAPPER.readValue(json, type))
             .toList();
     }
 
-    // TODO: Verify write-failure behaviour and shutdown cutoff against real concurrent Runs (see TECHDEBT.md).
-    private CompletableFuture<Void> submit(Runnable task) {
-        CompletableFuture<Void> recording;
+    /** Submits an ordered write task to the persistent single-writer thread. */
+    CompletableFuture<Void> submit(Consumer<Handle> work) {
+        var future = new CompletableFuture<Void>();
+        var task = new WriteTask(work, future);
 
-        try {
-            recording = CompletableFuture.runAsync(task, writer);
-        } catch (RejectedExecutionException exception) {
-            recording = CompletableFuture.failedFuture(exception);
+        synchronized (writeLifecycleLock) {
+            if (closing || writeQueue == null) {
+                var rejected = new RejectedExecutionException("Database is closed");
+                logger.log(Level.WARNING, "Database write failed", rejected);
+                future.completeExceptionally(rejected);
+                return future;
+            }
+            writeQueue.add(task);
         }
 
-        return recording.whenComplete((result, error) -> {
-            if (error != null) {
-                logger.log(Level.SEVERE, "Database write failed", error);
-            }
-        });
+        return future;
     }
 
     /** Returns the recorded {@link RunDTO} for {@code id}, or {@code null} if not found. */
@@ -488,11 +606,11 @@ public class Database {
         Object config,
         boolean enabled
     ) {
-        submit(() -> {
-            String inputJson = input == null ? null : mapper.writeValueAsString(input);
-            String configJson = config == null ? null : mapper.writeValueAsString(config);
+        submit(handle -> {
+            String inputJson = input == null ? null : MAPPER.writeValueAsString(input);
+            String configJson = config == null ? null : MAPPER.writeValueAsString(config);
 
-            jdbi.useHandle(handle -> handle.createUpdate("""
+            handle.createUpdate("""
                 INSERT INTO triggers (
                     id, trigger_class, name, operation_class, input, config, enabled
                 ) VALUES (:id, :triggerClass, :name, :operationClass, :input, :config, :enabled)
@@ -511,23 +629,23 @@ public class Database {
                 .bind("input", inputJson)
                 .bind("config", configJson)
                 .bind("enabled", enabled ? 1 : 0)
-                .execute());
+                .execute();
         }).join();
     }
 
     void deleteTrigger(UUID id) {
-        submit(() -> jdbi.useHandle(handle -> handle
+        submit(handle -> handle
             .createUpdate("DELETE FROM triggers WHERE id = :id")
             .bind("id", id.toString())
-            .execute())).join();
+            .execute()).join();
     }
 
     void setTriggerEnabled(UUID id, boolean enabled) {
-        submit(() -> jdbi.useHandle(handle -> handle
+        submit(handle -> handle
             .createUpdate("UPDATE triggers SET enabled = :enabled WHERE id = :id")
             .bind("enabled", enabled ? 1 : 0)
             .bind("id", id.toString())
-            .execute())).join();
+            .execute()).join();
     }
 
     List<TriggerRow> listTriggerRows() {
@@ -582,7 +700,7 @@ public class Database {
         if (json == null || targetType == null || targetType == Void.class) {
             return null;
         }
-        return mapper.readValue(json, targetType);
+        return MAPPER.readValue(json, targetType);
     }
 
     void declareEvent(String name, String description) {
@@ -592,7 +710,7 @@ public class Database {
         String normalizedName = name.strip();
         String desc = description == null ? "" : description;
 
-        submit(() -> jdbi.useHandle(handle -> handle.createUpdate("""
+        submit(handle -> handle.createUpdate("""
             INSERT INTO declared_events (name, description)
             VALUES (:name, :description)
             ON CONFLICT(name) DO UPDATE SET
@@ -600,7 +718,7 @@ public class Database {
             """)
             .bind("name", normalizedName)
             .bind("description", desc)
-            .execute())).join();
+            .execute()).join();
     }
 
     List<DeclaredEvent> getDeclaredEvents() {

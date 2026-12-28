@@ -43,10 +43,14 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public class CoreEndpoints {
 
+    private static final ObjectMapper MAPPER =
+        JsonMapper.builder().build();
+
     private final Core core;
 
-    private final ObjectMapper mapper =
-        JsonMapper.builder().build();
+    private volatile List<OperationDTO> cachedOperations;
+    private volatile List<FamilyDTO> cachedFamilies;
+    private volatile List<TriggerTypeDTO> cachedTriggerTypes;
 
     public CoreEndpoints(Core core) {
         this.core = core;
@@ -57,18 +61,18 @@ public class CoreEndpoints {
         try {
             Object result = switch (request.method()) {
                 case "run" -> run(
-                    mapper.treeToValue(
+                    MAPPER.treeToValue(
                         request.arguments(),
                         RunRequest.class
                     )
                 );
 
                 case "getRun" -> getRun(
-                    mapper.treeToValue(request.arguments(), UUID.class)
+                    MAPPER.treeToValue(request.arguments(), UUID.class)
                 );
 
                 case "stopRun" -> core.stopRun(
-                    mapper.treeToValue(request.arguments(), UUID.class)
+                    MAPPER.treeToValue(request.arguments(), UUID.class)
                 );
 
                 case "getSessionRunSummaries" -> getSessionRunSummaries();
@@ -84,22 +88,22 @@ public class CoreEndpoints {
                 case "getRoutines" -> core.getRoutineAuthoring().list();
 
                 case "saveRoutine" -> {
-                    core.getRoutineAuthoring().save(mapper.treeToValue(request.arguments(), RoutineSource.class));
+                    core.getRoutineAuthoring().save(MAPPER.treeToValue(request.arguments(), RoutineSource.class));
                     yield null;
                 }
 
                 case "compileRoutine" -> core.getRoutineAuthoring()
-                    .compile(mapper.treeToValue(request.arguments(), RoutineSource.class));
+                    .compile(MAPPER.treeToValue(request.arguments(), RoutineSource.class));
 
                 case "deleteRoutine" -> {
-                    core.getRoutineAuthoring().delete(mapper.treeToValue(request.arguments(), String.class));
+                    core.getRoutineAuthoring().delete(MAPPER.treeToValue(request.arguments(), String.class));
                     yield null;
                 }
 
                 case "getNotifications" -> core.getNotifications();
 
                 case "respondNotification" -> {
-                    var reply = mapper.treeToValue(
+                    var reply = MAPPER.treeToValue(
                         request.arguments(), NotificationResponse.class
                     );
                     core.respondNotification(reply.id(), reply.answer());
@@ -111,24 +115,24 @@ public class CoreEndpoints {
                 case "getTriggers" -> getTriggers();
 
                 case "createTrigger" -> createTrigger(
-                    mapper.treeToValue(request.arguments(), CreateTriggerRequest.class)
+                    MAPPER.treeToValue(request.arguments(), CreateTriggerRequest.class)
                 );
 
                 case "updateTrigger" -> updateTrigger(
-                    mapper.treeToValue(request.arguments(), UpdateTriggerRequest.class)
+                    MAPPER.treeToValue(request.arguments(), UpdateTriggerRequest.class)
                 );
 
                 case "setTriggerEnabled" -> setTriggerEnabled(
-                    mapper.treeToValue(request.arguments(), TriggerEnableRequest.class)
+                    MAPPER.treeToValue(request.arguments(), TriggerEnableRequest.class)
                 );
 
                 case "deleteTrigger" -> {
-                    core.deleteTrigger(mapper.treeToValue(request.arguments(), UUID.class));
+                    core.deleteTrigger(MAPPER.treeToValue(request.arguments(), UUID.class));
                     yield null;
                 }
 
                 case "declareEvent" -> {
-                    var event = mapper.treeToValue(request.arguments(), DeclaredEventDTO.class);
+                    var event = MAPPER.treeToValue(request.arguments(), DeclaredEventDTO.class);
                     core.declareEvent(event.name(), event.description());
                     yield null;
                 }
@@ -136,7 +140,7 @@ public class CoreEndpoints {
                 case "getDeclaredEvents" -> getDeclaredEvents();
 
                 case "emitEvent" -> emitEvent(
-                    mapper.treeToValue(request.arguments(), EventEmissionDTO.class)
+                    MAPPER.treeToValue(request.arguments(), EventEmissionDTO.class)
                 );
 
                 case "stop" -> {
@@ -150,7 +154,7 @@ public class CoreEndpoints {
             };
 
             return new Response(
-                mapper.valueToTree(result),
+                MAPPER.valueToTree(result),
                 null
             );
 
@@ -160,24 +164,28 @@ public class CoreEndpoints {
     }
 
     private List<OperationDTO> getOperations() {
-        var families = core.getFamilies().values();
-
-        return core.getOperations().values().stream()
-            .map(info -> new OperationDTO(
-                info.type().getName(),
-                Operation.titleOf(info.type()),
-                Operation.descriptionOf(info.type()),
-                describeType(info.inputType(), new HashSet<>()),
-                describeType(info.outputType(), new HashSet<>()),
-                families.stream()
-                    .map(Core.FamilyInfo::type)
-                    .filter(family -> family.isAssignableFrom(info.type()))
-                    .map(Class::getName)
-                    .sorted()
-                    .toList()
-            ))
-            .sorted(Comparator.comparing(OperationDTO::className))
-            .toList();
+        List<OperationDTO> cached = cachedOperations;
+        if (cached == null) {
+            var families = core.getFamilies().values();
+            cached = core.getOperations().values().stream()
+                .map(info -> new OperationDTO(
+                    info.type().getName(),
+                    Operation.titleOf(info.type()),
+                    Operation.descriptionOf(info.type()),
+                    describeType(info.inputType(), new HashSet<>()),
+                    describeType(info.outputType(), new HashSet<>()),
+                    families.stream()
+                        .map(Core.FamilyInfo::type)
+                        .filter(family -> family.isAssignableFrom(info.type()))
+                        .map(Class::getName)
+                        .sorted()
+                        .toList()
+                ))
+                .sorted(Comparator.comparing(OperationDTO::className))
+                .toList();
+            cachedOperations = cached;
+        }
+        return cached;
     }
 
     /**
@@ -237,17 +245,22 @@ public class CoreEndpoints {
     }
 
     private List<FamilyDTO> getFamilies() {
-        return core.getFamilies().values().stream()
-            .map(info -> new FamilyDTO(
-                info.type().getName(),
-                info.inputType().getCanonicalName(),
-                info.outputType().getCanonicalName()
-            ))
-            .sorted(Comparator.comparing(FamilyDTO::className))
-            .toList();
+        List<FamilyDTO> cached = cachedFamilies;
+        if (cached == null) {
+            cached = core.getFamilies().values().stream()
+                .map(info -> new FamilyDTO(
+                    info.type().getName(),
+                    info.inputType().getCanonicalName(),
+                    info.outputType().getCanonicalName()
+                ))
+                .sorted(Comparator.comparing(FamilyDTO::className))
+                .toList();
+            cachedFamilies = cached;
+        }
+        return cached;
     }
 
-    /** Returns the session Run from memory when present, falling back to SQLite for earlier sessions. */
+    /** Returns the active/in-memory Run when present, falling back to SQLite once persisted or for earlier sessions. */
     private RunDTO getRun(UUID id) {
         var run = core.getRunExecutor().getRun(id);
         return run != null
@@ -255,10 +268,9 @@ public class CoreEndpoints {
             : core.getDatabase().getRun(id);
     }
 
-    /** Returns lightweight summaries for all Runs retained in memory for the current session, newest first. */
+    /** Returns lightweight summaries for all Runs in the current session without hitting SQLite, newest first. */
     private List<RunSummary> getSessionRunSummaries() {
-        return core.getRunExecutor().getRuns().stream()
-            .map(this::toSummary)
+        return core.getRunExecutor().getSessionSummaries().stream()
             .sorted(Comparator.comparing(
                 RunSummary::startedAt,
                 Comparator.nullsFirst(Comparator.reverseOrder())
@@ -266,15 +278,15 @@ public class CoreEndpoints {
             .toList();
     }
 
-    /** Merges historical SQLite Run summaries with fresher in-memory session Runs, newest first. */
+    /** Merges historical SQLite Run summaries with fresher in-memory session summaries, newest first. */
     private List<RunSummary> getRunSummaries() {
         var byId = new LinkedHashMap<UUID, RunSummary>();
 
         for (var recorded : core.getDatabase().getRunSummaries()) {
             byId.put(recorded.id(), recorded);
         }
-        for (var sessionRun : core.getRunExecutor().getRuns()) {
-            byId.put(sessionRun.getId(), toSummary(sessionRun));
+        for (var summary : core.getRunExecutor().getSessionSummaries()) {
+            byId.put(summary.id(), summary);
         }
 
         return byId.values().stream()
@@ -283,18 +295,6 @@ public class CoreEndpoints {
                 Comparator.nullsFirst(Comparator.reverseOrder())
             ))
             .toList();
-    }
-
-    private RunSummary toSummary(Run run) {
-        var finishedAt = run.getFinishedAt();
-        return new RunSummary(
-            run.getId(),
-            run.getCallerId(),
-            run.getOperation().getClass().getName(),
-            run.getStartedAt(),
-            finishedAt,
-            finishedAt != null && run.getException() != null
-        );
     }
 
     /** Converts an in-memory Run to its wire DTO on the socket thread (never on the Run thread). */
@@ -312,15 +312,15 @@ public class CoreEndpoints {
             run.getId(),
             run.getCallerId(),
             run.getOperation().getClass().getName(),
-            input == null ? null : mapper.valueToTree(input),
+            input == null ? null : MAPPER.valueToTree(input),
             run.getIntermediateOutputs().stream()
-                .map(value -> mapper.<JsonNode>valueToTree(value))
+                .map(value -> MAPPER.<JsonNode>valueToTree(value))
                 .toList(),
-            failure == null && output != null ? mapper.valueToTree(output) : null,
+            failure == null && output != null ? MAPPER.valueToTree(output) : null,
             startedAt,
             finishedAt,
             failure == null ? null : failure.toString(),
-            checkpoint == null ? null : mapper.valueToTree(checkpoint)
+            checkpoint == null ? null : MAPPER.valueToTree(checkpoint)
         );
     }
 
@@ -335,7 +335,7 @@ public class CoreEndpoints {
 
         Object input = request.input() == null || request.input().isNull()
             ? null
-            : mapper.treeToValue(request.input(), info.inputType());
+            : MAPPER.treeToValue(request.input(), info.inputType());
 
         return core.getRunExecutor().runRaw(
             info.type(),
@@ -345,15 +345,20 @@ public class CoreEndpoints {
     }
 
     private List<TriggerTypeDTO> getTriggerTypes() {
-        return core.getTriggerTypes().values().stream()
-            .map(info -> new TriggerTypeDTO(
-                info.type().getName(),
-                Operation.titleOf(info.type()),
-                Operation.descriptionOf(info.type()),
-                describeType(info.configType(), new HashSet<>())
-            ))
-            .sorted(Comparator.comparing(TriggerTypeDTO::className))
-            .toList();
+        List<TriggerTypeDTO> cached = cachedTriggerTypes;
+        if (cached == null) {
+            cached = core.getTriggerTypes().values().stream()
+                .map(info -> new TriggerTypeDTO(
+                    info.type().getName(),
+                    Operation.titleOf(info.type()),
+                    Operation.descriptionOf(info.type()),
+                    describeType(info.configType(), new HashSet<>())
+                ))
+                .sorted(Comparator.comparing(TriggerTypeDTO::className))
+                .toList();
+            cachedTriggerTypes = cached;
+        }
+        return cached;
     }
 
     private List<TriggerDTO> getTriggers() {
@@ -434,14 +439,14 @@ public class CoreEndpoints {
         if (request.payload() == null || request.payload().isNull()) {
             return core.emitEvent(request.eventName(), null);
         }
-        return core.emitEventPayload(request.eventName(), new JsonEventPayload(request.payload(), mapper));
+        return core.emitEventPayload(request.eventName(), new JsonEventPayload(request.payload(), MAPPER));
     }
 
     private Object decodeNode(JsonNode node, Class<?> targetType) {
         if (node == null || node.isNull() || targetType == null || targetType == Void.class) {
             return null;
         }
-        return mapper.treeToValue(node, targetType);
+        return MAPPER.treeToValue(node, targetType);
     }
 
     private TriggerDTO toStoredTriggerDTO(Database.TriggerRow stored) {
@@ -458,10 +463,10 @@ public class CoreEndpoints {
             return null;
         }
         try {
-            return mapper.readTree(json);
+            return MAPPER.readTree(json);
         } catch (RuntimeException invalid) {
             // Preserve a malformed stored value for inspection; never activate it as typed input.
-            return mapper.valueToTree(json);
+            return MAPPER.valueToTree(json);
         }
     }
 
@@ -471,8 +476,8 @@ public class CoreEndpoints {
             trigger.getClass().getName(),
             trigger.getName(),
             trigger.getOperationClass().getName(),
-            trigger.getInput() == null ? null : mapper.valueToTree(trigger.getInput()),
-            trigger.getConfig() == null ? null : mapper.valueToTree(trigger.getConfig()),
+            trigger.getInput() == null ? null : MAPPER.valueToTree(trigger.getInput()),
+            trigger.getConfig() == null ? null : MAPPER.valueToTree(trigger.getConfig()),
             trigger.isEnabled()
         );
     }
