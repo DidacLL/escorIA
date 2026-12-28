@@ -43,7 +43,7 @@ class CorePersistenceTest {
             @Override public void close() {}
         };
         recorder.addHandler(handler);
-        Core core = new Core(home, 0);
+        Core core = new Core(home);
         try {
             core.start();
             var source = new RoutineSource(name, "Persistence test fixture", "", null,
@@ -68,7 +68,7 @@ class CorePersistenceTest {
             database.recordIntermediateOutput(recoveredId, 0, "before-interruption").join();
 
             core.stop();
-            core = new Core(home, 0);
+            core = new Core(home);
             core.start();
             var recovered = core.getRun(recoveredId);
             assertNotNull(recovered);
@@ -92,7 +92,7 @@ class CorePersistenceTest {
             core.stop();
             assertTrue(messages.stream().anyMatch(record -> "Database write failed".equals(record.getMessage())));
 
-            core = new Core(home, 0);
+            core = new Core(home);
             core.start();
             var recorded = core.getDatabase().getRun(running.getId());
             assertNotNull(recorded);

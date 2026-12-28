@@ -4,28 +4,47 @@ import escoria.protocol.CoreClient;
 import escoria.protocol.LocalProtocol;
 
 import java.io.IOException;
+import java.nio.file.Path;
 
 import javafx.concurrent.Task;
 
 /**
  * Runs background Dashboard requests over a shared persistent {@link CoreClient}.
  *
- * <p>Reusing one loopback TCP connection avoids per-poll socket and thread churn during fast
- * observation. On any {@link IOException}, the broken socket is closed so the next call
- * reconnects automatically once the Core is reachable again.
+ * <p>Reusing one local {@code AF_UNIX} IPC connection avoids per-poll socket and thread churn
+ * during fast observation. Connects by default to {@link LocalProtocol#defaultSocketPath()};
+ * tests may redirect to an isolated socket path via {@link #useSocket(Path)}. On any
+ * {@link IOException}, the broken connection is closed so the next call reconnects automatically
+ * once Core is reachable again.
  */
 public final class CoreRequest {
 
     private static final CoreClient client = new CoreClient();
     private static volatile boolean connected;
-    private static volatile int port = LocalProtocol.PORT;
+    private static volatile Path socketPath;
 
     private CoreRequest() {}
 
-    /** Selects another loopback endpoint for subsequent connections. */
-    static void usePort(int endpointPort) {
+    /** Selects an explicit {@code AF_UNIX} socket path for subsequent connections. */
+    static void useSocket(Path endpointSocket) {
         close();
-        port = endpointPort;
+        socketPath = endpointSocket;
+    }
+
+    /** Restores default {@code AF_UNIX} endpoint resolution from {@link LocalProtocol#defaultSocketPath()}. */
+    static void useDefault() {
+        close();
+        socketPath = null;
+    }
+
+    /** Connects a fresh standalone {@link CoreClient} using the currently active endpoint configuration. */
+    static void connectClient(CoreClient standalone) throws IOException {
+        Path currentSocket = socketPath;
+        if (currentSocket != null) {
+            standalone.connect(currentSocket);
+        } else {
+            standalone.connect();
+        }
     }
 
     public static <T> Task<T> create(
@@ -36,7 +55,7 @@ public final class CoreRequest {
             protected T call() throws Exception {
                 synchronized (client) {
                     if (!connected) {
-                        client.connect(port);
+                        connectClient(client);
                         connected = true;
                     }
 
@@ -52,7 +71,7 @@ public final class CoreRequest {
     }
 
     /**
-     * Closes the shared loopback socket without waiting on the request lock so window shutdown
+     * Closes the shared IPC channel without waiting on the request lock so window shutdown
      * never blocks the JavaFX Application Thread and any in-flight read unblocks immediately.
      */
     public static void close() {

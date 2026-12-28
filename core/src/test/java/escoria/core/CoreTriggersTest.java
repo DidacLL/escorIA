@@ -97,10 +97,10 @@ class CoreTriggersTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        core = new Core(tempDir, 0);
+        core = new Core(tempDir);
         core.start();
         client = new CoreClient();
-        client.connect(core.getPort());
+        client.connect(core.getSocketPath());
     }
 
     @AfterEach
@@ -388,10 +388,10 @@ class CoreTriggersTest {
         core.stop();
         assertFalse(isWatcherThreadAlive());
 
-        core = new Core(tempDir, 0);
+        core = new Core(tempDir);
         core.start();
         client = new CoreClient();
-        client.connect(core.getPort());
+        client.connect(core.getSocketPath());
 
         assertEquals(List.of(new DeclaredEventDTO("persist.event", "Persisted event")),
             client.getDeclaredEvents());
@@ -419,10 +419,10 @@ class CoreTriggersTest {
 
         client.disconnect();
         core.stop();
-        core = new Core(tempDir, 0);
+        core = new Core(tempDir);
         core.start();
         client = new CoreClient();
-        client.connect(core.getPort());
+        client.connect(core.getSocketPath());
 
         List<TriggerDTO> afterDelete = client.getTriggers();
         assertEquals(1, afterDelete.size());

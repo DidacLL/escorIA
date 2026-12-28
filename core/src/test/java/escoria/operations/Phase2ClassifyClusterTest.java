@@ -55,7 +55,7 @@ class Phase2ClassifyClusterTest {
             ownedRoot = Files.createTempDirectory("escoria-phase2-cc-");
             System.setProperty("escoria.root", ownedRoot.toString());
         }
-        core = new Core(ApplicationPaths.ROOT, 0);
+        core = new Core(ApplicationPaths.ROOT);
         core.start();
     }
 

@@ -142,7 +142,7 @@ class Phase3ExtractEvaluateDiscoveryTest {
             ownedRoot = Files.createTempDirectory("escoria-phase3-test-");
             System.setProperty("escoria.root", ownedRoot.toString());
         }
-        core = new Core(ApplicationPaths.ROOT, 0);
+        core = new Core(ApplicationPaths.ROOT);
         core.start();
     }
 
@@ -582,7 +582,7 @@ class Phase3ExtractEvaluateDiscoveryTest {
 
         // Live CoreClient loopback TCP round-trip for float[], TypedValue/PredicateSpec, Extract, EvidenceEvaluate
         var client = new CoreClient();
-        client.connect(core.getPort());
+        client.connect(core.getSocketPath());
         try {
             UUID vecRunId = client.run(VectorSimilarity.class.getName(),
                     new VectorSimilarity.Input(new float[]{1f, 0f}, new float[]{0f, 1f}), "test");
@@ -660,12 +660,12 @@ class Phase3ExtractEvaluateDiscoveryTest {
 
             // Restart Core so startup discovery loads the compiled Routine from ApplicationPaths.CLASSES.
             core.stop();
-            core = new Core(ApplicationPaths.ROOT, 0);
+            core = new Core(ApplicationPaths.ROOT);
             core.start();
 
             assertTrue(core.getOperations().containsKey(className));
             var client = new CoreClient();
-            client.connect(core.getPort());
+            client.connect(core.getSocketPath());
             try {
                 var discovered = client.getOperations().stream()
                         .filter(op -> op.className().equals(className))
@@ -687,7 +687,7 @@ class Phase3ExtractEvaluateDiscoveryTest {
         } finally {
             Files.deleteIfExists(classFile);
             core.stop();
-            core = new Core(ApplicationPaths.ROOT, 0);
+            core = new Core(ApplicationPaths.ROOT);
             core.start();
         }
     }
@@ -696,7 +696,7 @@ class Phase3ExtractEvaluateDiscoveryTest {
     void readsSystemResourcesThroughTheCoreProtocol() throws IOException {
         var client = new CoreClient();
         try {
-            client.connect(core.getPort());
+            client.connect(core.getSocketPath());
             var resources = client.getSystemResources();
             assertEquals(core.getSystemResources().installed(), resources.installed());
             assertTrue(resources.installed().logicalProcessors() > 0);
@@ -719,10 +719,10 @@ class Phase3ExtractEvaluateDiscoveryTest {
         Thread late = null;
         boolean stopped = false;
         try {
-            client.connect(core.getPort());
+            client.connect(core.getSocketPath());
             UUID reconnectQuestion = awaitQuestion(client, "Reconnect check");
             client.disconnect();
-            client.connect(core.getPort());
+            client.connect(core.getSocketPath());
             client.respondNotification(reconnectQuestion, "answer");
             assertEquals("answer", answered.get(3, TimeUnit.SECONDS));
 
@@ -745,7 +745,7 @@ class Phase3ExtractEvaluateDiscoveryTest {
             if (pending != null) pending.interrupt();
             if (late != null) late.interrupt();
             if (stopped) {
-                core = new Core(ApplicationPaths.ROOT, 0);
+                core = new Core(ApplicationPaths.ROOT);
                 core.start();
             }
         }
@@ -796,7 +796,7 @@ class Phase3ExtractEvaluateDiscoveryTest {
 
         var client = new CoreClient();
         try {
-            client.connect(core.getPort());
+            client.connect(core.getSocketPath());
             assertTrue(client.compileRoutine(source).successful());
             assertTrue(client.compileRoutine(separate).successful());
             assertTrue(Files.isRegularFile(helperFile));
@@ -805,11 +805,11 @@ class Phase3ExtractEvaluateDiscoveryTest {
         }
 
         core.stop();
-        core = new Core(ApplicationPaths.ROOT, 0);
+        core = new Core(ApplicationPaths.ROOT);
         core.start();
         UUID originalRunId;
         try {
-            client.connect(core.getPort());
+            client.connect(core.getSocketPath());
             assertTrue(core.getOperations().containsKey(className));
             assertTrue(client.compileRoutine(replacement).successful());
 
@@ -827,14 +827,14 @@ class Phase3ExtractEvaluateDiscoveryTest {
         }
 
         core.stop();
-        core = new Core(ApplicationPaths.ROOT, 0);
+        core = new Core(ApplicationPaths.ROOT);
         core.start();
         // A leftover class from the superseded revision no longer has all of its dependencies.
         assertTrue(Files.isRegularFile(oldHelperFile));
         Files.delete(oldBaseFile);
         UUID runId;
         try {
-            client.connect(core.getPort());
+            client.connect(core.getSocketPath());
             assertTrue(core.getOperations().containsKey(className));
             assertEquals(invalidDraft, client.getRoutines().stream()
                 .filter(routine -> routine.className().equals(className)).findFirst().orElseThrow());
@@ -856,10 +856,10 @@ class Phase3ExtractEvaluateDiscoveryTest {
         }
 
         core.stop();
-        core = new Core(ApplicationPaths.ROOT, 0);
+        core = new Core(ApplicationPaths.ROOT);
         core.start();
         try {
-            client.connect(core.getPort());
+            client.connect(core.getSocketPath());
             assertFalse(core.getOperations().containsKey(className));
             assertTrue(core.getOperations().containsKey(neighbor));
             assertEquals("[test]", client.getRun(originalRunId).output().asString());

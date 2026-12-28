@@ -82,7 +82,7 @@ class Phase1RedirectTest {
             ownedRoot = Files.createTempDirectory("escoria-phase1-test-");
             System.setProperty("escoria.root", ownedRoot.toString());
         }
-        core = new Core(ApplicationPaths.ROOT, 0);
+        core = new Core(ApplicationPaths.ROOT);
         core.start();
     }
 
@@ -241,7 +241,7 @@ class Phase1RedirectTest {
         String name = "Review baseline " + UUID.randomUUID();
         Path firstRoot = root.resolve("first");
         Path secondRoot = root.resolve("second");
-        var first = new Core(firstRoot, 0);
+        var first = new Core(firstRoot);
         first.start();
         try {
             first.run(NumericBaselineFit.class,
@@ -250,7 +250,7 @@ class Phase1RedirectTest {
             first.stop();
         }
 
-        var second = new Core(secondRoot, 0);
+        var second = new Core(secondRoot);
         second.start();
         try {
             assertThrows(UncheckedIOException.class, () -> second.run(BaselineDeviation.class,
@@ -264,7 +264,7 @@ class Phase1RedirectTest {
             second.stop();
         }
 
-        var restarted = new Core(firstRoot, 0);
+        var restarted = new Core(firstRoot);
         restarted.start();
         try {
             BaselineDeviation.Result result = restarted.run(BaselineDeviation.class,
