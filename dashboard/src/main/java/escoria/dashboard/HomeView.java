@@ -2,36 +2,77 @@ package escoria.dashboard;
 
 import escoria.protocol.ApplicationPaths;
 import escoria.protocol.CoreClient;
+import escoria.protocol.OperationDTO;
 import escoria.protocol.RunSummary;
+import escoria.protocol.SystemResources;
+import escoria.protocol.TriggerDTO;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.geometry.Insets;
+import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.SplitPane;
+import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.KeyCode;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
+/**
+ * Calm, plain-English Home overview: Core status & hardware summary, owner-selected shortcuts
+ * and expandable favorite lists (#130), active automatic rules (#171), and recent activity (#140).
+ */
 public class HomeView extends BorderPane {
 
-    private final Label coreStatus = new Label("Core: Not checked");
-    private final Button startCore = new Button("Start Core");
-    private final Button restartCore = new Button("Restart Core");
-    private final Button stopCore = new Button("Stop Core");
-    private final Label sessionActivity = new Label();
+    private record HomeSnapshot(
+        List<RunSummary> runs,
+        List<TriggerDTO> triggers,
+        List<OperationDTO> operations,
+        SystemResources resources
+    ) {}
+
+    private final DashboardOrganization organization;
+    private final Label coreStatus = new Label("Checking escorIA…");
+    private final Button startCore = new Button("Start");
+    private final Button restartCore = new Button("Restart");
+    private final Button stopCore = new Button("Stop");
+    private final Button launchCompanion = new Button("Open Companion");
+    private final Label statusSummary = new Label();
+
+    private final FlowPane shortcutsFlow = new FlowPane(8, 6);
+    private final Label shortcutsEmpty = new Label(
+        "Pin any Operation or Routine in Playground to keep quick shortcuts here."
+    );
+    private final VBox favoriteListsBox = new VBox(6);
+
+    private final ListView<TriggerDTO> automations = new ListView<>();
     private final ListView<RunSummary> recentRuns = new ListView<>();
+
+    private final Consumer<UUID> openRun;
+    private final Consumer<String> openOperation;
+    private Map<String, OperationDTO> knownOperations = Map.of();
+    private boolean operationsLoaded;
 
     private boolean observing;
     private boolean loading;
@@ -39,7 +80,7 @@ public class HomeView extends BorderPane {
     private boolean shutdownUnconfirmed;
 
     private final Timeline timer = new Timeline(
-        new KeyFrame(Duration.seconds(1), event -> refresh())
+        new KeyFrame(Duration.seconds(1.5), event -> refresh())
     );
 
     public HomeView(
@@ -47,109 +88,329 @@ public class HomeView extends BorderPane {
         Runnable openConfiguration,
         Runnable openPlayground
     ) {
-        var title = new Label("escorIA");
-        title.setStyle("-fx-font-size: 28px;");
+        this(new DashboardOrganization(), openActivity, null, openConfiguration, openPlayground, null);
+    }
 
-        var activity = new Button("Activity");
-        activity.setOnAction(event -> openActivity.run());
+    HomeView(
+        DashboardOrganization organization,
+        Runnable openActivity,
+        Consumer<UUID> openRun,
+        Runnable openTriggers,
+        Runnable openPlayground,
+        Consumer<String> openOperation
+    ) {
+        this.organization = organization == null ? new DashboardOrganization() : organization;
+        this.openRun = openRun;
+        this.openOperation = openOperation;
+        this.organization.addListener(() -> {
+            rebuildOwnerShortcutsAndLists();
+            automations.refresh();
+            recentRuns.refresh();
+        });
 
-        var configuration = new Button("Configuration");
-        configuration.setOnAction(event -> openConfiguration.run());
+        coreStatus.getStyleClass().addAll("dashboard-status-pill", "status-pending");
+        startCore.setMinWidth(Region.USE_PREF_SIZE);
+        restartCore.setMinWidth(Region.USE_PREF_SIZE);
+        stopCore.setMinWidth(Region.USE_PREF_SIZE);
+        launchCompanion.setMinWidth(Region.USE_PREF_SIZE);
+        launchCompanion.setOnAction(event -> launchCompanionApp());
+        boolean hasCompanion = findCompanionLauncher() != null;
+        launchCompanion.setVisible(hasCompanion);
+        launchCompanion.setManaged(hasCompanion);
 
-        var playground = new Button("Playground");
-        playground.setOnAction(event -> openPlayground.run());
+        startCore.setDisable(true);
+        startCore.setOnAction(event -> launchCore());
+        restartCore.setDisable(true);
+        restartCore.setOnAction(event -> restartCore());
+        stopCore.setDisable(true);
+        stopCore.setOnAction(event -> stopCore(false));
 
-        var documentation = new Button("Documentation");
-        documentation.setOnAction(event -> {
-            try {
-                Documentation.open();
-            } catch (IOException | UnsupportedOperationException failure) {
-                var alert = new javafx.scene.control.Alert(
-                    javafx.scene.control.Alert.AlertType.ERROR,
-                    failure.getMessage()
+        statusSummary.getStyleClass().add("dashboard-muted");
+        statusSummary.setWrapText(true);
+
+        var statusRow = new FlowPane(8, 6, coreStatus, startCore, restartCore, stopCore, launchCompanion);
+        statusRow.setAlignment(Pos.CENTER_LEFT);
+        var statusCard = new VBox(6, statusRow, statusSummary);
+        statusCard.getStyleClass().add("dashboard-card");
+
+        // Left column: Owner shortcuts & expandable favorite lists (#130)
+        var shortcutsHeading = new Label("Shortcuts & favorite lists");
+        shortcutsHeading.getStyleClass().add("dashboard-section-title");
+        var browseBtn = new Button("Browse all…");
+        browseBtn.setMinWidth(Region.USE_PREF_SIZE);
+        browseBtn.setOnAction(e -> {
+            if (openPlayground != null) openPlayground.run();
+        });
+        var shortcutsHeader = new HBox(8, shortcutsHeading, new Region(), browseBtn);
+        shortcutsHeader.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(shortcutsHeader.getChildren().get(1), Priority.ALWAYS);
+
+        shortcutsEmpty.getStyleClass().add("dashboard-muted");
+        shortcutsEmpty.setWrapText(true);
+
+        var shortcutsContent = new VBox(10, shortcutsHeader, shortcutsFlow, shortcutsEmpty, favoriteListsBox);
+        shortcutsContent.setPadding(new Insets(10));
+        var shortcutsScroll = new ScrollPane(shortcutsContent);
+        shortcutsScroll.setFitToWidth(true);
+        shortcutsScroll.setMinWidth(240);
+        rebuildOwnerShortcutsAndLists();
+
+        // Right top: Active automatic rules (#171)
+        automations.setPlaceholder(new Label("No automatic rules configured yet."));
+        automations.setCellFactory(view -> new ListCell<>() {
+            @Override
+            protected void updateItem(TriggerDTO trigger, boolean empty) {
+                super.updateItem(trigger, empty);
+                if (empty || trigger == null) {
+                    setText(null);
+                    setGraphic(null);
+                    setTooltip(null);
+                    return;
+                }
+                var toggle = new CheckBox();
+                toggle.setSelected(trigger.enabled());
+                toggle.setOnAction(e -> toggleTrigger(trigger, toggle));
+
+                var nameLbl = new Label(trigger.name());
+                nameLbl.setStyle("-fx-font-weight: bold;");
+
+                String rule = TriggerLabels.describeRule(
+                    trigger,
+                    ClassNames.display(trigger.triggerClass()),
+                    operationDisplayName(trigger.operationClass())
                 );
-                alert.show();
+                var ruleLbl = new Label(rule);
+                ruleLbl.getStyleClass().add("dashboard-muted");
+                ruleLbl.setWrapText(true);
+
+                var col = new VBox(2, nameLbl, ruleLbl);
+                col.setMinWidth(0);
+                HBox.setHgrow(col, Priority.ALWAYS);
+
+                var row = new HBox(10, toggle, col);
+                row.setAlignment(Pos.CENTER_LEFT);
+                row.setPadding(new Insets(4, 4, 4, 4));
+                row.prefWidthProperty().bind(view.widthProperty().subtract(24));
+                row.setMaxWidth(Double.MAX_VALUE);
+
+                setText(null);
+                setGraphic(row);
+                String fullCfg = TriggerLabels.fullSummary(trigger);
+                String tip = trigger.name()
+                    + (fullCfg.isEmpty() ? "" : "\n" + fullCfg)
+                    + "\n" + trigger.triggerClass() + " → " + trigger.operationClass();
+                setTooltip(new Tooltip(tip));
             }
         });
 
+        var triggersTitle = new Label("Automatic rules");
+        triggersTitle.getStyleClass().add("dashboard-section-title");
+        var manageTriggers = new Button("Manage…");
+        manageTriggers.setMinWidth(Region.USE_PREF_SIZE);
+        manageTriggers.setOnAction(e -> {
+            if (openTriggers != null) openTriggers.run();
+        });
+        var triggersHeader = new HBox(8, triggersTitle, new Region(), manageTriggers);
+        triggersHeader.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(triggersHeader.getChildren().get(1), Priority.ALWAYS);
+        var triggersPane = new VBox(6, triggersHeader, automations);
+        triggersPane.setPadding(new Insets(8));
+        VBox.setVgrow(automations, Priority.ALWAYS);
+
+        // Right bottom: Recent activity (#140)
+        recentRuns.setPlaceholder(new Label("Nothing has run yet in this session."));
         recentRuns.setCellFactory(view -> new ListCell<>() {
             @Override
             protected void updateItem(RunSummary run, boolean empty) {
                 super.updateItem(run, empty);
-
                 if (empty || run == null) {
                     setText(null);
+                    setGraphic(null);
                     setTooltip(null);
                     return;
                 }
+                var nameLbl = new Label(operationDisplayName(run.operationClass()));
+                nameLbl.setStyle("-fx-font-weight: bold;");
 
-                String state = run.failed() ? "Failed"
-                    : run.finishedAt() != null ? "Completed"
-                    : run.startedAt() == null ? "Queued"
-                    : "Unfinished";
+                String when = run.startedAt() == null ? "Queued" : RunLabels.time(run.startedAt());
+                String caller = run.callerId() == null ? "" : " · " + run.callerId();
+                var metaLbl = new Label(when + caller);
+                metaLbl.getStyleClass().add("dashboard-muted");
 
-                setText(
-                    ClassNames.display(run.operationClass())
-                    + "\n" + state
-                    + (run.startedAt() == null
-                        ? ""
-                        : " | " + run.startedAt())
+                var left = new VBox(2, nameLbl, metaLbl);
+                HBox.setHgrow(left, Priority.ALWAYS);
+
+                var badge = new Label(RunLabels.state(run));
+                badge.getStyleClass().addAll(
+                    "result-summary-badge",
+                    run.failed() ? "badge-danger"
+                        : run.finishedAt() != null ? "badge-success"
+                        : "badge-warning"
                 );
-                setTooltip(new Tooltip(run.operationClass()));
+
+                var row = new HBox(8, left);
+                if (run.finishedAt() == null) {
+                    var stopBtn = new Button("Stop");
+                    stopBtn.setMinWidth(Region.USE_PREF_SIZE);
+                    stopBtn.setOnAction(e -> stopRunning(run.id(), stopBtn));
+                    row.getChildren().add(stopBtn);
+                }
+                row.getChildren().add(badge);
+                row.setAlignment(Pos.CENTER_LEFT);
+                row.setPadding(new Insets(4, 4, 4, 4));
+                row.prefWidthProperty().bind(view.widthProperty().subtract(24));
+                row.setMaxWidth(Double.MAX_VALUE);
+
+                setText(null);
+                setGraphic(row);
+                setTooltip(new Tooltip(run.operationClass() + "\nDouble-click to inspect in Activity"));
             }
         });
+        recentRuns.setOnMouseClicked(e -> {
+            if (e.getClickCount() == 2) inspectSelectedRun();
+        });
+        recentRuns.setOnKeyPressed(e -> {
+            if (e.getCode() == KeyCode.ENTER) inspectSelectedRun();
+        });
 
-        recentRuns.setPlaceholder(
-            new Label("No recent session activity.")
-        );
-
-        coreStatus.setWrapText(true);
-        startCore.setMinWidth(Region.USE_PREF_SIZE);
-        restartCore.setMinWidth(Region.USE_PREF_SIZE);
-        stopCore.setMinWidth(Region.USE_PREF_SIZE);
-
-        startCore.setDisable(true);
-        startCore.setOnAction(event -> launchCore());
-
-        restartCore.setDisable(true);
-        restartCore.setOnAction(event -> restartCore());
-
-        stopCore.setDisable(true);
-        stopCore.setOnAction(event -> stopCore(false));
-
-        var statusRow = new FlowPane(8, 6, coreStatus, startCore, restartCore, stopCore);
-        statusRow.setAlignment(Pos.CENTER_LEFT);
-
-        activity.setMinWidth(Region.USE_PREF_SIZE);
-        configuration.setMinWidth(Region.USE_PREF_SIZE);
-        playground.setMinWidth(Region.USE_PREF_SIZE);
-        documentation.setMinWidth(Region.USE_PREF_SIZE);
-
-        var shortcuts = new FlowPane(
-            8, 6, activity, configuration, playground, documentation
-        );
-
-        var overview = new VBox(
-            12,
-            title,
-            statusRow,
-            sessionActivity,
-            shortcuts,
-            new Label("Recent activity"),
-            recentRuns
-        );
-
+        var recentTitle = new Label("Recent activity");
+        recentTitle.getStyleClass().add("dashboard-section-title");
+        var allActivityBtn = new Button("All activity");
+        allActivityBtn.setMinWidth(Region.USE_PREF_SIZE);
+        allActivityBtn.setOnAction(e -> {
+            if (openActivity != null) openActivity.run();
+        });
+        var recentHeader = new HBox(8, recentTitle, new Region(), allActivityBtn);
+        recentHeader.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(recentHeader.getChildren().get(1), Priority.ALWAYS);
+        var recentPane = new VBox(6, recentHeader, recentRuns);
+        recentPane.setPadding(new Insets(8));
         VBox.setVgrow(recentRuns, Priority.ALWAYS);
 
-        setPadding(new Insets(16));
-        setCenter(overview);
+        var rightSplit = new SplitPane(triggersPane, recentPane);
+        rightSplit.setOrientation(Orientation.VERTICAL);
+        rightSplit.setDividerPositions(0.45);
+
+        var mainSplit = new SplitPane(shortcutsScroll, rightSplit);
+        mainSplit.setDividerPositions(0.36);
+        VBox.setVgrow(mainSplit, Priority.ALWAYS);
+
+        var layout = new VBox(10, statusCard, mainSplit);
+        setPadding(new Insets(12));
+        setCenter(layout);
 
         timer.setCycleCount(Timeline.INDEFINITE);
     }
 
+    public void requestRestartCore() {
+        restartCore();
+    }
+
+    private void rebuildOwnerShortcutsAndLists() {
+        shortcutsFlow.getChildren().clear();
+        List<String> shortcuts = organization.shortcuts();
+        boolean hasShortcuts = !shortcuts.isEmpty();
+        shortcutsFlow.setVisible(hasShortcuts);
+        shortcutsFlow.setManaged(hasShortcuts);
+
+        for (String opClass : shortcuts) {
+            boolean missing = operationsLoaded && !knownOperations.containsKey(opClass);
+            String label = operationDisplayName(opClass) + (missing ? " (unavailable)" : "");
+            var btn = new Button(label);
+            btn.getStyleClass().add("pinned-tile");
+            if (missing) {
+                btn.setTooltip(new Tooltip(opClass + " is not currently loaded. Click to remove shortcut."));
+                btn.setOnAction(e -> organization.removeShortcut(opClass));
+            } else {
+                btn.setTooltip(new Tooltip("Open " + opClass + " in Playground"));
+                btn.setOnAction(e -> {
+                    if (openOperation != null) openOperation.accept(opClass);
+                });
+            }
+            shortcutsFlow.getChildren().add(btn);
+        }
+
+        favoriteListsBox.getChildren().clear();
+        var lists = organization.favoriteLists();
+        for (var entry : lists.entrySet()) {
+            String listName = entry.getKey();
+            var itemsBox = new VBox(4);
+            for (String opClass : entry.getValue()) {
+                boolean missing = operationsLoaded && !knownOperations.containsKey(opClass);
+                var openBtn = new Button(operationDisplayName(opClass) + (missing ? " (unavailable)" : ""));
+                openBtn.getStyleClass().add("favorite-item-btn");
+                openBtn.setMaxWidth(Double.MAX_VALUE);
+                openBtn.setAlignment(Pos.CENTER_LEFT);
+                openBtn.setDisable(missing);
+                openBtn.setTooltip(new Tooltip(opClass));
+                openBtn.setOnAction(e -> {
+                    if (openOperation != null) openOperation.accept(opClass);
+                });
+                HBox.setHgrow(openBtn, Priority.ALWAYS);
+
+                var removeBtn = new Button("×");
+                removeBtn.getStyleClass().add("subtle-action");
+                removeBtn.setTooltip(new Tooltip("Remove from " + listName));
+                removeBtn.setMinWidth(Region.USE_PREF_SIZE);
+                removeBtn.setOnAction(e -> organization.removeFromList(listName, opClass));
+
+                var row = new HBox(6, openBtn, removeBtn);
+                row.setAlignment(Pos.CENTER_LEFT);
+                itemsBox.getChildren().add(row);
+            }
+            var pane = new TitledPane(listName + " (" + entry.getValue().size() + ")", itemsBox);
+            pane.getStyleClass().add("direct-use-section");
+            pane.setExpanded(true);
+            favoriteListsBox.getChildren().add(pane);
+        }
+
+        boolean showEmptyHint = !hasShortcuts && lists.isEmpty();
+        shortcutsEmpty.setVisible(showEmptyHint);
+        shortcutsEmpty.setManaged(showEmptyHint);
+    }
+
+    private String operationDisplayName(String className) {
+        OperationDTO dto = knownOperations.get(className);
+        return organization.displayName(className, dto == null ? null : dto.title());
+    }
+
+    private void toggleTrigger(TriggerDTO trigger, CheckBox toggle) {
+        boolean next = toggle.isSelected();
+        toggle.setDisable(true);
+        var task = CoreRequest.create(client -> client.setTriggerEnabled(trigger.id(), next));
+        task.setOnSucceeded(e -> {
+            toggle.setDisable(false);
+            refresh();
+        });
+        task.setOnFailed(e -> {
+            toggle.setSelected(trigger.enabled());
+            toggle.setDisable(false);
+        });
+        CoreRequest.execute(task);
+    }
+
+    private void stopRunning(UUID runId, Button stopBtn) {
+        stopBtn.setDisable(true);
+        var task = CoreRequest.create(client -> client.stopRun(runId));
+        task.setOnSucceeded(e -> refresh());
+        task.setOnFailed(e -> stopBtn.setDisable(false));
+        CoreRequest.execute(task);
+    }
+
+    private void inspectSelectedRun() {
+        var selected = recentRuns.getSelectionModel().getSelectedItem();
+        if (selected != null && openRun != null) {
+            openRun.accept(selected.id());
+        }
+    }
+
+    private void setCoreBadgeStyle(String styleClass) {
+        coreStatus.getStyleClass().removeAll("status-online", "status-offline", "status-pending");
+        coreStatus.getStyleClass().add(styleClass);
+    }
+
     public void setObserving(boolean observing) {
         this.observing = observing;
-
         if (observing) {
             refresh();
             timer.play();
@@ -159,43 +420,54 @@ public class HomeView extends BorderPane {
     }
 
     private void refresh() {
-        if (!observing || loading || transitioning) {
-            return;
-        }
-
-        var task = CoreRequest.create(
-            CoreClient::getSessionRunSummaries
-        );
-
+        if (!observing || loading || transitioning) return;
+        var task = CoreRequest.create(client -> new HomeSnapshot(
+            client.getSessionRunSummaries(),
+            client.getTriggers(),
+            client.getOperations(),
+            client.getSystemResources()
+        ));
         loading = true;
 
         task.setOnSucceeded(event -> {
             loading = false;
-
-            if (transitioning) {
-                return;
-            }
+            if (transitioning) return;
             shutdownUnconfirmed = false;
-            var runs = task.getValue();
+            var snap = task.getValue();
 
-            long unfinished = runs.stream()
-                .filter(run -> run.finishedAt() == null)
-                .count();
+            var opMap = snap.operations().stream()
+                .collect(Collectors.toMap(OperationDTO::className, op -> op, (a, b) -> a));
+            boolean opsChanged = !operationsLoaded || !opMap.equals(knownOperations);
+            knownOperations = opMap;
+            operationsLoaded = true;
+            if (opsChanged) {
+                rebuildOwnerShortcutsAndLists();
+            }
 
-            coreStatus.setText("Core: Available");
+            long active = snap.runs().stream().filter(r -> r.finishedAt() == null).count();
+            long enabledTriggers = snap.triggers().stream().filter(TriggerDTO::enabled).count();
+
+            coreStatus.setText("escorIA is running");
+            setCoreBadgeStyle("status-online");
             startCore.setDisable(true);
             restartCore.setDisable(false);
             stopCore.setDisable(false);
 
-            sessionActivity.setText(
-                runs.size() + " session Runs"
-                + " | " + unfinished + " unfinished"
+            String hw = formatResources(snap.resources());
+            int totalRules = snap.triggers().size();
+            int totalRuns = snap.runs().size();
+            statusSummary.setText(
+                enabledTriggers + " of " + totalRules
+                    + (totalRules == 1 ? " automatic rule active" : " automatic rules active")
+                    + " · " + totalRuns + (totalRuns == 1 ? " run this session" : " runs this session")
+                    + (active > 0 ? " (" + active + " running)" : "")
+                    + (hw.isEmpty() ? "" : " · " + hw)
             );
 
-            var recent = runs.stream()
-                .limit(10)
-                .toList();
-
+            if (!snap.triggers().equals(automations.getItems())) {
+                automations.getItems().setAll(snap.triggers());
+            }
+            var recent = snap.runs().stream().limit(15).toList();
             if (!recent.equals(recentRuns.getItems())) {
                 recentRuns.getItems().setAll(recent);
             }
@@ -203,13 +475,9 @@ public class HomeView extends BorderPane {
 
         task.setOnFailed(event -> {
             loading = false;
-
-            if (transitioning || shutdownUnconfirmed) {
-                return;
-            }
-
-            // Keep the last known session state visible until the Core becomes reachable again.
-            coreStatus.setText("Core: Not reachable");
+            if (transitioning || shutdownUnconfirmed) return;
+            coreStatus.setText("escorIA is not running");
+            setCoreBadgeStyle("status-offline");
             startCore.setDisable(false);
             restartCore.setDisable(true);
             stopCore.setDisable(true);
@@ -218,19 +486,39 @@ public class HomeView extends BorderPane {
         CoreRequest.execute(task);
     }
 
+    static String formatResources(SystemResources resources) {
+        if (resources == null) return "";
+        var installed = resources.installed();
+        var available = resources.available();
+        var parts = new java.util.ArrayList<String>();
+        if (installed != null) {
+            parts.add(installed.logicalProcessors() + " CPUs");
+        }
+        if (available != null && available.freeMemoryBytes() != null
+            && installed != null && installed.memoryBytes() != null) {
+            long freeGb = available.freeMemoryBytes() / (1024L * 1024L * 1024L);
+            long totalGb = installed.memoryBytes() / (1024L * 1024L * 1024L);
+            parts.add(freeGb + "/" + totalGb + " GiB RAM free");
+        }
+        String gpu = resources.gpus() == null || resources.gpus().isEmpty()
+            ? "CPU only"
+            : resources.gpus().getFirst().name();
+        parts.add(gpu);
+        return String.join(" · ", parts);
+    }
+
     private void restartCore() {
         stopCore(true);
     }
 
     private void stopCore(boolean relaunch) {
-        if (transitioning) {
-            return;
-        }
+        if (transitioning) return;
         transitioning = true;
         startCore.setDisable(true);
         restartCore.setDisable(true);
         stopCore.setDisable(true);
-        coreStatus.setText(relaunch ? "Core: Restarting..." : "Core: Stopping...");
+        coreStatus.setText(relaunch ? "Restarting escorIA…" : "Stopping escorIA…");
+        setCoreBadgeStyle("status-pending");
 
         var stopAttempted = new java.util.concurrent.atomic.AtomicBoolean();
         var task = new javafx.concurrent.Task<Void>() {
@@ -239,7 +527,7 @@ public class HomeView extends BorderPane {
                 var client = new CoreClient();
                 long pid;
                 try {
-                    client.connect();
+                    CoreRequest.connectClient(client);
                     stopAttempted.set(true);
                     pid = client.stopCore();
                 } finally {
@@ -248,8 +536,6 @@ public class HomeView extends BorderPane {
                 if (pid <= 0) {
                     throw new IOException("Core did not return its process identity");
                 }
-                // A closed listener is not completion. Wait for the actual process,
-                // including its Run completion, database drain and shutdown hooks.
                 var process = ProcessHandle.of(pid);
                 if (process.isPresent()) {
                     process.get().onExit().get();
@@ -265,7 +551,8 @@ public class HomeView extends BorderPane {
             if (relaunch) {
                 launchCore();
             } else {
-                coreStatus.setText("Core: Stopped");
+                coreStatus.setText("escorIA is stopped");
+                setCoreBadgeStyle("status-offline");
                 startCore.setDisable(false);
             }
         });
@@ -274,12 +561,13 @@ public class HomeView extends BorderPane {
             transitioning = false;
             if (stopAttempted.get()) {
                 shutdownUnconfirmed = true;
-                coreStatus.setText("Core: Shutdown not confirmed (" + task.getException().getMessage() + ")");
-                // A failed request after sending stop is not permission to start a replacement.
+                coreStatus.setText("Shutdown not confirmed (" + task.getException().getMessage() + ")");
+                setCoreBadgeStyle("status-pending");
                 startCore.setDisable(true);
             } else {
                 shutdownUnconfirmed = false;
-                coreStatus.setText("Core: Not reachable");
+                coreStatus.setText("escorIA is not running");
+                setCoreBadgeStyle("status-offline");
                 startCore.setDisable(false);
             }
             refresh();
@@ -300,33 +588,57 @@ public class HomeView extends BorderPane {
             return unixCore;
         }
         Path windowsLauncher = ApplicationPaths.ROOT.resolve("escorIA.exe");
-        if (Files.isRegularFile(windowsLauncher)) {
-            return windowsLauncher;
-        }
+        if (Files.isRegularFile(windowsLauncher)) return windowsLauncher;
         Path unixLauncher = ApplicationPaths.ROOT.resolve("bin").resolve("escorIA");
         return Files.isRegularFile(unixLauncher) ? unixLauncher : null;
     }
 
-    private void launchCore() {
-        Path launcher = findCoreLauncher();
-        if (launcher == null) {
-            coreStatus.setText("Core: Launcher not found in " + ApplicationPaths.ROOT);
-            startCore.setDisable(false);
-            return;
-        }
+    private Path findCompanionLauncher() {
+        Path windowsLauncher = ApplicationPaths.ROOT.resolve("escorIA-companion.exe");
+        if (Files.isRegularFile(windowsLauncher)) return windowsLauncher;
+        Path unixLauncher = ApplicationPaths.ROOT.resolve("bin").resolve("escorIA-companion");
+        return Files.isRegularFile(unixLauncher) ? unixLauncher : null;
+    }
 
+    private void launchCompanionApp() {
+        Path launcher = findCompanionLauncher();
+        if (launcher == null) return;
         try {
-            // Discard stdout/stderr so Core never blocks on unread Windows pipe buffers
-            // (Core writes its own logs to logs/core-*.log).
             new ProcessBuilder(launcher.toString())
                 .directory(ApplicationPaths.ROOT.toFile())
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .redirectError(ProcessBuilder.Redirect.DISCARD)
                 .start();
-            coreStatus.setText("Core: Starting...");
+        } catch (IOException failure) {
+            var alert = new javafx.scene.control.Alert(
+                javafx.scene.control.Alert.AlertType.ERROR,
+                "Could not open Companion: " + failure.getMessage()
+            );
+            if (getScene() != null) alert.initOwner(getScene().getWindow());
+            alert.show();
+        }
+    }
+
+    private void launchCore() {
+        Path launcher = findCoreLauncher();
+        if (launcher == null) {
+            coreStatus.setText("Launcher not found in " + ApplicationPaths.ROOT);
+            setCoreBadgeStyle("status-offline");
+            startCore.setDisable(false);
+            return;
+        }
+        try {
+            new ProcessBuilder(launcher.toString())
+                .directory(ApplicationPaths.ROOT.toFile())
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start();
+            coreStatus.setText("Starting escorIA…");
+            setCoreBadgeStyle("status-pending");
             startCore.setDisable(true);
         } catch (IOException failure) {
-            coreStatus.setText("Core: Failed to start (" + failure.getMessage() + ")");
+            coreStatus.setText("Failed to start (" + failure.getMessage() + ")");
+            setCoreBadgeStyle("status-offline");
             startCore.setDisable(false);
         }
     }

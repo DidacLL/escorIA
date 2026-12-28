@@ -152,8 +152,9 @@ public class OperationInput extends VBox {
             var component = new VBox(4);
             var header = new HBox(8);
             header.setAlignment(Pos.CENTER_LEFT);
-            var nameLabel = new Label(componentField.name());
+            var nameLabel = new Label(humanizeFieldName(componentField.name()));
             nameLabel.setStyle("-fx-font-weight: bold;");
+            nameLabel.setTooltip(new Tooltip(componentField.name()));
             header.getChildren().add(nameLabel);
 
             var spacer = new Region();
@@ -169,6 +170,8 @@ public class OperationInput extends VBox {
             CheckBox omitToggle = null;
             if (hasOmitToggle(componentField.type())) {
                 omitToggle = new CheckBox("Omit (null)");
+                omitToggle.getStyleClass().add("dashboard-muted");
+                omitToggle.setTooltip(new Tooltip("Leave this optional field unspecified"));
                 CheckBox toggleRef = omitToggle;
                 omitToggle.selectedProperty().addListener((obs, oldVal, omitted) -> {
                     input.setDisable(omitted);
@@ -182,6 +185,7 @@ public class OperationInput extends VBox {
                 });
                 if (componentField.type().fields() != null || componentField.type().elementType() != null) {
                     var pasteJson = new Button("Paste JSON");
+                    pasteJson.getStyleClass().add("subtle-action");
                     pasteJson.setTooltip(new Tooltip("Paste JSON for " + componentField.name()));
                     pasteJson.setOnAction(event -> {
                         String raw = Clipboard.getSystemClipboard().getString();
@@ -428,26 +432,18 @@ public class OperationInput extends VBox {
         var remove = new Button("Remove");
         remove.setMinWidth(Region.USE_PREF_SIZE);
 
-        boolean structuredRecord = type.elementType().fields() != null;
-        VBox card = new VBox(6);
-        if (structuredRecord) {
-            card.setStyle(
-                "-fx-border-color: rgba(128, 128, 128, 0.35);"
-                    + " -fx-border-radius: 4;"
-                    + " -fx-background-radius: 4;"
-                    + " -fx-padding: 6;"
-            );
-            var spacer = new Region();
-            HBox.setHgrow(spacer, Priority.ALWAYS);
-            var header = new HBox(6, indexLabel, spacer, up, down, duplicate, remove);
-            header.setAlignment(Pos.CENTER_LEFT);
-            card.getChildren().addAll(header, input);
-        } else {
-            var row = new HBox(6, indexLabel, input, up, down, duplicate, remove);
-            row.setAlignment(Pos.CENTER_LEFT);
-            HBox.setHgrow(input, Priority.ALWAYS);
-            card.getChildren().add(row);
-        }
+        var card = new VBox(4);
+        card.setStyle(
+            "-fx-border-color: rgba(128, 128, 128, 0.3);"
+                + " -fx-border-radius: 2;"
+                + " -fx-background-radius: 2;"
+                + " -fx-padding: 6;"
+        );
+        var spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        var header = new HBox(6, indexLabel, spacer, up, down, duplicate, remove);
+        header.setAlignment(Pos.CENTER_LEFT);
+        card.getChildren().addAll(header, input);
 
         var item = new CollectionItem(input, card, indexLabel, up, down);
         children.add(index, input);
@@ -522,6 +518,31 @@ public class OperationInput extends VBox {
             item.up.setDisable(i == 0);
             item.down.setDisable(i == count - 1);
         }
+    }
+
+    static String humanizeFieldName(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "";
+        }
+        var out = new StringBuilder(raw.length() + 4);
+        for (int i = 0; i < raw.length(); i++) {
+            char ch = raw.charAt(i);
+            if (ch == '_' || ch == '-') {
+                if (!out.isEmpty() && out.charAt(out.length() - 1) != ' ') {
+                    out.append(' ');
+                }
+                continue;
+            }
+            if (i > 0 && Character.isUpperCase(ch)) {
+                char prev = raw.charAt(i - 1);
+                boolean nextLower = i + 1 < raw.length() && Character.isLowerCase(raw.charAt(i + 1));
+                if (Character.isLowerCase(prev) || Character.isDigit(prev) || (Character.isUpperCase(prev) && nextLower)) {
+                    out.append(' ');
+                }
+            }
+            out.append(out.isEmpty() ? Character.toUpperCase(ch) : Character.toLowerCase(ch));
+        }
+        return out.toString().strip();
     }
 
     private void showEnumeration() {
@@ -730,7 +751,14 @@ public class OperationInput extends VBox {
         }
         return switch (affordance) {
             case FILE_PATH -> "File or folder path (choose or drop)";
-            default -> typeName;
+            default -> switch (typeName) {
+                case "java.lang.String" -> "Enter text…";
+                case "byte", "short", "int", "long", "java.math.BigInteger" -> "Enter whole number…";
+                case "float", "double", "java.math.BigDecimal" -> "Enter number…";
+                case "java.time.Instant" -> "ISO-8601 timestamp (e.g. 2026-01-01T00:00:00Z)";
+                case "java.util.UUID" -> "UUID";
+                default -> ClassNames.display(typeName);
+            };
         };
     }
 

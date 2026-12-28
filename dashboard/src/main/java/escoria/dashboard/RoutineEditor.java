@@ -118,7 +118,11 @@ public class RoutineEditor extends BorderPane {
     private final ListView<ToolkitJavadocIndex.ToolkitType> toolkitList = new ListView<>(filteredToolkit);
 
     private final Label editState = new Label();
+    private final Button openInPlayground = new Button("Open in Playground");
+    private final Button restartCoreBtn = new Button("Restart Core to load");
     private final Button delete = new Button("Delete");
+    private Consumer<String> onOpenInPlayground;
+    private Runnable onRestartCore;
     private final KeyBindings keyBindings;
     private RoutineSource baseline = EMPTY;
     private RoutineSource activeSource;
@@ -325,7 +329,8 @@ public class RoutineEditor extends BorderPane {
             + "• Press Ctrl+Space for code suggestions"
         );
 
-        var toolbar = new HBox(8,
+        var toolbar = new javafx.scene.layout.FlowPane(
+            8, 6,
             bodyHeading,
             bodyHelp,
             buildTemplateMenu(),
@@ -339,6 +344,8 @@ public class RoutineEditor extends BorderPane {
         var placeholder = new Label(BODY_PLACEHOLDER);
         placeholder.getStyleClass().add("routine-placeholder");
         placeholder.setMouseTransparent(true);
+        placeholder.setAlignment(Pos.TOP_LEFT);
+        javafx.scene.layout.StackPane.setAlignment(placeholder, Pos.TOP_LEFT);
         body.setPlaceholder(placeholder);
         body.setMinHeight(0);
 
@@ -361,15 +368,36 @@ public class RoutineEditor extends BorderPane {
         compile.setMinWidth(Region.USE_PREF_SIZE);
         compile.setOnAction(event -> compile());
 
+        openInPlayground.setMinWidth(Region.USE_PREF_SIZE);
+        openInPlayground.setVisible(false);
+        openInPlayground.setManaged(false);
+        openInPlayground.setOnAction(event -> {
+            if (onOpenInPlayground != null && activeSource != null) {
+                onOpenInPlayground.accept(activeSource.className());
+            }
+        });
+
+        restartCoreBtn.setMinWidth(Region.USE_PREF_SIZE);
+        restartCoreBtn.setVisible(false);
+        restartCoreBtn.setManaged(false);
+        restartCoreBtn.setOnAction(event -> {
+            if (onRestartCore != null) {
+                restartCoreBtn.setVisible(false);
+                restartCoreBtn.setManaged(false);
+                onRestartCore.run();
+            }
+        });
+
         delete.setMinWidth(Region.USE_PREF_SIZE);
         delete.setDisable(true);
         delete.setOnAction(event -> deleteRoutine());
 
         editState.setStyle("-fx-text-fill: #9a6700; -fx-font-size: 12px;");
-        var spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        var footerBar = new HBox(10, save, compile, editState, spacer, syntaxStatus, delete);
+        var footerBar = new javafx.scene.layout.FlowPane(
+            8, 6,
+            save, compile, restartCoreBtn, openInPlayground, delete, editState, syntaxStatus
+        );
         footerBar.getStyleClass().add("routine-footer-bar");
         footerBar.setAlignment(Pos.CENTER_LEFT);
 
@@ -397,7 +425,7 @@ public class RoutineEditor extends BorderPane {
 
         var editorSplit = new SplitPane(editorCard, bottomTabs);
         editorSplit.setOrientation(Orientation.VERTICAL);
-        editorSplit.setDividerPositions(0.74);
+        editorSplit.setDividerPositions(0.80);
         editorSplit.setMinWidth(0);
 
         var rightPane = new VBox(8, headerCard, editorSplit);
@@ -1573,9 +1601,25 @@ public class RoutineEditor extends BorderPane {
         }
     }
 
+    void setOnOpenInPlayground(Consumer<String> handler) {
+        this.onOpenInPlayground = handler;
+        boolean show = handler != null && activeSource != null;
+        openInPlayground.setVisible(show);
+        openInPlayground.setManaged(show);
+    }
+
+    void setOnRestartCore(Runnable handler) {
+        this.onRestartCore = handler;
+    }
+
     private void presentSource(RoutineSource source) {
         activeSource = source;
         delete.setDisable(source == null);
+        boolean showOpen = onOpenInPlayground != null && source != null;
+        openInPlayground.setVisible(showOpen);
+        openInPlayground.setManaged(showOpen);
+        restartCoreBtn.setVisible(false);
+        restartCoreBtn.setManaged(false);
         customClassName = source != null;
         restoreSelection();
         showSource(source == null ? EMPTY : source);
@@ -1686,6 +1730,12 @@ public class RoutineEditor extends BorderPane {
             String status = result.successful()
                 ? "Compiled! Restart Core to run this Routine in Playground."
                 : "Compilation failed (draft saved).";
+            boolean showRestart = result.successful() && onRestartCore != null;
+            restartCoreBtn.setVisible(showRestart);
+            restartCoreBtn.setManaged(showRestart);
+            boolean showOpen = onOpenInPlayground != null && activeSource != null;
+            openInPlayground.setVisible(showOpen);
+            openInPlayground.setManaged(showOpen);
             var matcher = Pattern.compile("(?m)^Body line (\\d+), column (\\d+):").matcher(messages);
             boolean hasBodyLine = matcher.find();
             String summary = !result.successful() ? friendlyCompilerSummary(messages) : "";

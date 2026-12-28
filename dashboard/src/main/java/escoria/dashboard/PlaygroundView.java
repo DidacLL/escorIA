@@ -3,17 +3,24 @@ package escoria.dashboard;
 import escoria.protocol.CoreClient;
 import escoria.protocol.FieldDTO;
 import escoria.protocol.OperationDTO;
+import escoria.protocol.RoutineSource;
 import escoria.protocol.RunDTO;
 import escoria.protocol.TypeDTO;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -28,11 +35,15 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.Clipboard;
@@ -69,7 +80,13 @@ public class PlaygroundView extends BorderPane {
         }
     }
 
+    private record Catalog(List<OperationDTO> operations, Set<String> routineClasses) {}
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final Pattern CONFIG_FILE_PATTERN =
+        Pattern.compile("configuration[\\\\/]([A-Za-z0-9._-]+\\.(?:properties|json))", Pattern.CASE_INSENSITIVE);
+
+    private final DashboardOrganization organization;
     private final ListView<OperationDTO> operations =
         new ListView<>();
     private final javafx.collections.ObservableList<OperationDTO> discovered =
@@ -80,6 +97,7 @@ public class PlaygroundView extends BorderPane {
     private final TextField search = new TextField();
 
     private final Label title = new Label("Select an Operation");
+    private final MenuButton organizeMenu = new MenuButton("Organize");
     private final Label description = new Label();
     private final Label className = new Label();
     private final Label inputType = new Label();
@@ -92,10 +110,12 @@ public class PlaygroundView extends BorderPane {
     private final Button run = new Button("Run");
     private final Button clearInput = new Button("Clear input");
     private final Button pasteInput = new Button("Paste input");
-    private final RunLabels labels = new RunLabels();
-    private final RunDetails result = new RunDetails(labels);
+    private final RunLabels labels;
+    private final RunDetails result;
+    private final Button stopRun = new Button("Stop Run");
     private final Button refreshResult = new Button("Refresh result");
     private final Button compareResult = new Button("Compare");
+    private final Button openConfigButton = new Button("Open configuration…");
 
     private final VBox reuseBar = new VBox(6);
     private final Label reuseMessage = new Label();
@@ -106,16 +126,20 @@ public class PlaygroundView extends BorderPane {
     private final Button operationDocumentation =
         new Button("Operation documentation");
 
-    private final RunComparison comparison = new RunComparison(this::reuseInput);
+    private final RunComparison comparison;
     private final TabPane workspace;
     private final Tab comparisonTab;
 
     private final Map<TypeDTO, Object> savedInputs = new HashMap<>();
+    private Set<String> authoredRoutines = Set.of();
     private OperationDTO activeOperation;
 
     private UUID runId;
     private boolean loaded;
     private boolean loadingOperations;
+    private String pendingSelectOperation;
+    private Consumer<String> onOpenConfigFile;
+    private String suggestedConfigFile;
     private RunDTO pendingInput;
     private JsonNode pendingReuseValue;
     private JsonNode choosingValue;
@@ -132,12 +156,40 @@ public class PlaygroundView extends BorderPane {
     );
 
     public PlaygroundView() {
+        this(new DashboardOrganization());
+    }
+
+    PlaygroundView(DashboardOrganization organization) {
+        this.organization = organization == null ? new DashboardOrganization() : organization;
+        this.labels = new RunLabels(this.organization);
+        this.result = new RunDetails(this.labels);
+        this.comparison = new RunComparison(this::reuseInput, this.organization);
+        this.organization.addListener(() -> {
+            operations.refresh();
+            if (activeOperation != null) {
+                title.setText(displayTitle(activeOperation));
+            }
+            rebuildOrganizeMenu();
+        });
+
         var css = PlaygroundView.class.getResource("direct-use.css");
         if (css != null) {
             getStylesheets().add(css.toExternalForm());
         }
 
         operations.setItems(available);
+
+        organizeMenu.setMinWidth(Region.USE_PREF_SIZE);
+        organizeMenu.setDisable(true);
+
+        openConfigButton.setMinWidth(Region.USE_PREF_SIZE);
+        openConfigButton.setVisible(false);
+        openConfigButton.setManaged(false);
+        openConfigButton.setOnAction(e -> {
+            if (onOpenConfigFile != null && suggestedConfigFile != null) {
+                onOpenConfigFile.accept(suggestedConfigFile);
+            }
+        });
 
         familyFilter.setPromptText("All families");
         familyFilter.setMaxWidth(Double.MAX_VALUE);
@@ -165,33 +217,64 @@ public class PlaygroundView extends BorderPane {
             ) {
                 super.updateItem(operation, empty);
 
-                String label = empty || operation == null
-                    ? null
-                    : (operation.title() != null && !operation.title().isBlank()
-                        ? operation.title()
-                        : ClassNames.display(operation.className()));
-                setText(label);
                 if (empty || operation == null) {
+                    setText(null);
+                    setGraphic(null);
                     setTooltip(null);
-                } else {
-                    String tip = operation.description() != null && !operation.description().isBlank()
-                        ? operation.description() + "\n(" + operation.className() + ")"
-                        : operation.className();
-                    setTooltip(new Tooltip(tip));
+                    return;
                 }
+
+                String group = groupName(operation);
+                int idx = getIndex();
+                boolean showGroupHeader = idx == 0
+                    || (idx > 0 && idx < available.size() && !group.equals(groupName(available.get(idx - 1))));
+
+                String prefix = organization.isShortcut(operation.className()) ? "★ " : "";
+                var titleLabel = new Label(prefix + displayTitle(operation));
+                titleLabel.setStyle("-fx-font-weight: bold;");
+
+                String desc = operation.description() != null && !operation.description().isBlank()
+                    ? firstSentence(operation.description())
+                    : ClassNames.display(operation.className());
+                var subLabel = new Label(desc);
+                subLabel.getStyleClass().add("dashboard-muted");
+                subLabel.setMaxWidth(Double.MAX_VALUE);
+
+                var box = new VBox(1);
+                if (showGroupHeader) {
+                    var groupLabel = new Label(group.toUpperCase(Locale.ROOT));
+                    groupLabel.getStyleClass().add("dashboard-group-header");
+                    box.getChildren().add(groupLabel);
+                }
+                box.getChildren().addAll(titleLabel, subLabel);
+                box.setPadding(new Insets(showGroupHeader ? 6 : 2, 0, 2, 0));
+                box.setMinWidth(0);
+                box.prefWidthProperty().bind(view.widthProperty().subtract(36));
+                box.setMaxWidth(Double.MAX_VALUE);
+
+                setText(null);
+                setGraphic(box);
+
+                String tip = operation.description() != null && !operation.description().isBlank()
+                    ? operation.description() + "\n(" + operation.className() + ")"
+                    : operation.className();
+                setTooltip(new Tooltip(tip));
             }
         });
+        run.getStyleClass().add("primary-action");
 
         operations.getSelectionModel()
             .selectedItemProperty()
             .addListener((observable, previous, selected) ->
                 showOperation(selected));
 
-        var refresh = new Button("Refresh");
+        var refresh = new Button("↻");
+        refresh.setTooltip(new Tooltip("Refresh discovered Operations"));
         refresh.setMinWidth(Region.USE_PREF_SIZE);
         refresh.setOnAction(event -> refresh());
 
-        var documentation = new Button("Documentation");
+        var documentation = new Button("Docs");
+        documentation.setTooltip(new Tooltip("Open Javadoc documentation"));
         documentation.setMinWidth(Region.USE_PREF_SIZE);
         documentation.setOnAction(event -> openDocumentation(null));
         operationDocumentation.setMinWidth(Region.USE_PREF_SIZE);
@@ -203,15 +286,18 @@ public class PlaygroundView extends BorderPane {
             }
         });
 
+        HBox.setHgrow(search, Priority.ALWAYS);
+        var searchRow = new HBox(6, search, refresh, documentation);
+        searchRow.setAlignment(Pos.CENTER_LEFT);
+        var filterRow = new HBox(6, familyFilter, clearFamily);
+        filterRow.setAlignment(Pos.CENTER_LEFT);
+
         var discovery = new BorderPane();
         discovery.setMinWidth(0);
         discovery.setMinHeight(0);
-        discovery.setTop(new VBox(
-            8,
-            new FlowPane(8, 4, refresh, documentation),
-            new HBox(8, familyFilter, clearFamily),
-            search
-        ));
+        var discoveryTop = new VBox(6, searchRow, filterRow);
+        discoveryTop.setPadding(new Insets(0, 0, 6, 0));
+        discovery.setTop(discoveryTop);
         discovery.setCenter(operations);
 
         run.setMinWidth(Region.USE_PREF_SIZE);
@@ -235,6 +321,11 @@ public class PlaygroundView extends BorderPane {
         comparison.setOnReuseValue(this::reuseValue);
 
         result.setMinHeight(0);
+
+        stopRun.setMinWidth(Region.USE_PREF_SIZE);
+        stopRun.setDisable(true);
+        stopRun.setTooltip(new Tooltip("Interrupt the active Run without affecting unrelated Runs."));
+        stopRun.setOnAction(event -> stopActiveRun());
 
         refreshResult.setMinWidth(Region.USE_PREF_SIZE);
         refreshResult.setDisable(true);
@@ -304,15 +395,18 @@ public class PlaygroundView extends BorderPane {
         reuseBar.managedProperty().bind(reuseBar.visibleProperty());
         reuseBar.setVisible(false);
 
-        var inputActions = new HBox(6, run, pasteInput, clearInput);
-        inputActions.setAlignment(Pos.CENTER_RIGHT);
-        inputActions.setMinWidth(Region.USE_PREF_SIZE);
+        var toggleCatalog = new Button("☰ List");
+        toggleCatalog.setMinWidth(Region.USE_PREF_SIZE);
+        toggleCatalog.setTooltip(new Tooltip("Show or hide the Operations list"));
 
-        var titleBar = new HBox(8, title, inputActions);
+        var titleBar = new HBox(8, toggleCatalog, title, organizeMenu);
         titleBar.setAlignment(Pos.CENTER_LEFT);
 
-        var headerBox = new VBox(6, titleBar, description, reuseBar);
-        headerBox.setPadding(new Insets(8, 8, 6, 8));
+        var inputActions = new FlowPane(6, 4, run, pasteInput, clearInput);
+        inputActions.setAlignment(Pos.CENTER_LEFT);
+
+        var headerBox = new VBox(6, titleBar, description, inputActions, reuseBar);
+        headerBox.setPadding(new Insets(8, 10, 6, 10));
 
         inputHeader.setStyle("-fx-font-weight: bold;");
         inputHeader.managedProperty().bind(inputHeader.visibleProperty());
@@ -330,18 +424,26 @@ public class PlaygroundView extends BorderPane {
         form.setMinHeight(0);
         form.setTop(headerBox);
 
-        var resultActions = new FlowPane(8, 6, refreshResult, compareResult);
+        var resultActions = new FlowPane(8, 6, stopRun, refreshResult, compareResult, openConfigButton);
         resultActions.setPadding(new Insets(6, 8, 6, 8));
         var results = new BorderPane(result);
         results.setMinHeight(0);
         results.setTop(resultActions);
 
         var execution = new SplitPane(form, results);
-        execution.setOrientation(Orientation.VERTICAL);
-        execution.setDividerPositions(0.46);
+        execution.setOrientation(Orientation.HORIZONTAL);
+        execution.setDividerPositions(0.48);
         execution.setMinWidth(0);
         var split = new SplitPane(discovery, execution);
-        split.setDividerPositions(0.35);
+        split.setDividerPositions(0.26);
+        toggleCatalog.setOnAction(event -> {
+            if (split.getItems().contains(discovery)) {
+                split.getItems().remove(discovery);
+            } else {
+                split.getItems().add(0, discovery);
+                split.setDividerPositions(0.26);
+            }
+        });
 
         setPadding(new Insets(8));
         var executionTab = new Tab("Execution", split);
@@ -377,6 +479,111 @@ public class PlaygroundView extends BorderPane {
         comparison.openRun(id);
     }
 
+    /** Selects the given Operation/Routine in Playground, loading discovery if needed. */
+    public void selectOperation(String opClass) {
+        if (opClass == null || opClass.isBlank()) return;
+        workspace.getSelectionModel().selectFirst();
+        familyFilter.setValue(null);
+        search.clear();
+        for (OperationDTO op : discovered) {
+            if (opClass.equals(op.className())) {
+                operations.getSelectionModel().select(op);
+                operations.scrollTo(op);
+                pendingSelectOperation = null;
+                return;
+            }
+        }
+        pendingSelectOperation = opClass;
+        refresh();
+    }
+
+    void setOnOpenConfigFile(Consumer<String> handler) {
+        this.onOpenConfigFile = handler;
+        updateConfigRecoveryButton(suggestedConfigFile);
+    }
+
+    private void rebuildOrganizeMenu() {
+        organizeMenu.getItems().clear();
+        if (activeOperation == null) {
+            organizeMenu.setDisable(true);
+            return;
+        }
+        organizeMenu.setDisable(false);
+        String opClass = activeOperation.className();
+        boolean shortcut = organization.isShortcut(opClass);
+
+        var toggleShortcut = new MenuItem(shortcut ? "Remove from Home shortcuts" : "Add to Home shortcuts");
+        toggleShortcut.setOnAction(e -> organization.toggleShortcut(opClass));
+
+        var renameItem = new MenuItem("Rename display title…");
+        renameItem.setOnAction(e -> promptRename(activeOperation));
+
+        organizeMenu.getItems().addAll(toggleShortcut, renameItem, new SeparatorMenuItem());
+
+        for (String listName : organization.listNames()) {
+            var addToExisting = new MenuItem("Add to list \"" + listName + "\"");
+            addToExisting.setOnAction(e -> organization.addToList(listName, opClass));
+            organizeMenu.getItems().add(addToExisting);
+        }
+
+        var newListItem = new MenuItem("Add to new favorite list…");
+        newListItem.setOnAction(e -> promptAddToNewList(opClass));
+        organizeMenu.getItems().add(newListItem);
+    }
+
+    private void promptRename(OperationDTO op) {
+        var dialog = new TextInputDialog(displayTitle(op));
+        dialog.setTitle("Rename display title");
+        dialog.setHeaderText("Display title for " + ClassNames.display(op.className()));
+        dialog.setContentText("New title (leave blank to restore default):");
+        if (getScene() != null) dialog.initOwner(getScene().getWindow());
+        dialog.showAndWait().ifPresent(newTitle -> organization.setCustomName(op.className(), newTitle));
+    }
+
+    private void promptAddToNewList(String opClass) {
+        var dialog = new TextInputDialog();
+        dialog.setTitle("New favorite list");
+        dialog.setHeaderText("Add " + organization.displayName(opClass, null) + " to a Home list");
+        dialog.setContentText("List name:");
+        if (getScene() != null) dialog.initOwner(getScene().getWindow());
+        dialog.showAndWait().ifPresent(name -> {
+            if (!name.isBlank()) organization.addToList(name.strip(), opClass);
+        });
+    }
+
+    private void updateConfigRecoveryButton(String fileName) {
+        suggestedConfigFile = fileName;
+        boolean show = onOpenConfigFile != null && fileName != null && !fileName.isBlank();
+        openConfigButton.setText(show ? "Open " + fileName + " in Configuration" : "Open configuration…");
+        openConfigButton.setVisible(show);
+        openConfigButton.setManaged(show);
+    }
+
+    static String extractConfigFileName(String exceptionText) {
+        if (exceptionText == null || exceptionText.isBlank()) return null;
+        Matcher matcher = CONFIG_FILE_PATTERN.matcher(exceptionText);
+        return matcher.find() ? matcher.group(1) : null;
+    }
+
+    private String groupName(OperationDTO operation) {
+        if (authoredRoutines.contains(operation.className())) {
+            return "My Routines";
+        }
+        if (operation.families() != null && !operation.families().isEmpty()) {
+            return OperationInput.humanizeFieldName(ClassNames.display(operation.families().getFirst()));
+        }
+        return "Standalone Operations";
+    }
+
+    private static String firstSentence(String text) {
+        String single = text.replaceAll("\\s+", " ").strip();
+        int dot = single.indexOf('.');
+        if (dot > 0 && dot < 90) {
+            return single.substring(0, dot + 1);
+        }
+        return single.length() > 80 ? single.substring(0, 77) + "…" : single;
+    }
+
     public void setObserving(boolean observing) {
         this.observing = observing;
         if (observing) {
@@ -395,7 +602,7 @@ public class PlaygroundView extends BorderPane {
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
-                setText(empty || item == null ? null : ClassNames.display(item));
+                setText(empty || item == null ? null : OperationInput.humanizeFieldName(ClassNames.display(item)));
                 setTooltip(empty || item == null ? null : new Tooltip(item));
             }
         };
@@ -445,14 +652,20 @@ public class PlaygroundView extends BorderPane {
         }
 
         operationDocumentation.setDisable(operation == null);
+        rebuildOrganizeMenu();
+        updateConfigRecoveryButton(null);
         run.setDisable(!input.isSupported());
         clearInput.setDisable(operation == null || !input.isSupported());
         pasteInput.setDisable(!input.isSupported() || operation == null || isVoidType(operation.inputType()));
         runId = null;
         finished = false;
+        stopRun.setDisable(true);
         refreshResult.setDisable(true);
         compareResult.setDisable(true);
         result.clear();
+        if (operation != null) {
+            result.showMessage("Run this Operation to see its result here.");
+        }
 
         if (pendingReuseValue != null) {
             if (operation != null) {
@@ -494,6 +707,7 @@ public class PlaygroundView extends BorderPane {
         available.setPredicate(operation ->
             (family == null || operation.families().contains(family))
                 && (operation.className().toLowerCase(Locale.ROOT).contains(query)
+                    || displayTitle(operation).toLowerCase(Locale.ROOT).contains(query)
                     || (operation.title() != null && operation.title().toLowerCase(Locale.ROOT).contains(query))
                     || (operation.description() != null && operation.description().toLowerCase(Locale.ROOT).contains(query)))
         );
@@ -502,7 +716,19 @@ public class PlaygroundView extends BorderPane {
     private void refresh() {
         if (loadingOperations) return;
         loadingOperations = true;
-        var task = CoreRequest.create(CoreClient::getOperations);
+        var task = CoreRequest.create(client -> {
+            List<OperationDTO> ops = client.getOperations();
+            Set<String> routines = Set.of();
+            try {
+                routines = client.getRoutines().stream()
+                    .map(RoutineSource::className)
+                    .filter(name -> name != null && !name.isBlank())
+                    .collect(Collectors.toSet());
+            } catch (Exception ignored) {
+                // Routine catalog is optional metadata for grouping; Operations still load cleanly.
+            }
+            return new Catalog(ops, routines);
+        });
 
         if (!loaded) {
             setDisable(true);
@@ -511,9 +737,18 @@ public class PlaygroundView extends BorderPane {
 
         task.setOnSucceeded(event -> {
             loadingOperations = false;
-            var found = task.getValue();
+            Catalog catalog = task.getValue();
+            boolean routinesChanged = !catalog.routineClasses().equals(authoredRoutines);
+            authoredRoutines = catalog.routineClasses();
+            var found = catalog.operations().stream()
+                .sorted(Comparator
+                    .comparing((OperationDTO op) -> "My Routines".equals(groupName(op)) ? 0
+                        : "Standalone Operations".equals(groupName(op)) ? 2 : 1)
+                    .thenComparing(this::groupName, String.CASE_INSENSITIVE_ORDER)
+                    .thenComparing(this::displayTitle, String.CASE_INSENSITIVE_ORDER))
+                .toList();
             labels.update(found);
-            if (!loaded || !found.equals(discovered)) {
+            if (!loaded || routinesChanged || !found.equals(discovered)) {
                 var selectedFamily = familyFilter.getValue();
                 var families = found.stream()
                     .flatMap(operation -> operation.families().stream())
@@ -532,6 +767,11 @@ public class PlaygroundView extends BorderPane {
             loaded = true;
             setDisable(false);
             status.setText("");
+            if (pendingSelectOperation != null) {
+                String target = pendingSelectOperation;
+                pendingSelectOperation = null;
+                selectOperation(target);
+            }
             applyRecordedInput();
             if (pendingReuseValue != null) {
                 if (activeOperation != null) {
@@ -549,7 +789,7 @@ public class PlaygroundView extends BorderPane {
             loadingOperations = false;
             pendingInput = null;
             setDisable(false);
-            status.setText(task.getException().toString());
+            status.setText("Core is not reachable. Start Core from Home to discover Operations.");
         });
 
         CoreRequest.execute(task);
@@ -811,10 +1051,8 @@ public class PlaygroundView extends BorderPane {
         reuseBar.setVisible(false);
     }
 
-    private static String displayTitle(OperationDTO operation) {
-        return operation.title() != null && !operation.title().isBlank()
-            ? operation.title()
-            : ClassNames.display(operation.className());
+    private String displayTitle(OperationDTO operation) {
+        return organization.displayName(operation.className(), operation.title());
     }
 
     private static boolean isVoidType(TypeDTO type) {
@@ -901,8 +1139,10 @@ public class PlaygroundView extends BorderPane {
         task.setOnSucceeded(event -> {
             runId = task.getValue();
             finished = false;
+            updateConfigRecoveryButton(null);
             result.showMessage("Run submitted");
 
+            stopRun.setDisable(false);
             refreshResult.setDisable(false);
             compareResult.setDisable(false);
             setDisable(false);
@@ -912,7 +1152,7 @@ public class PlaygroundView extends BorderPane {
 
         task.setOnFailed(event -> {
             setDisable(false);
-            status.setText(task.getException().toString());
+            status.setText("Could not submit Run: " + task.getException().getMessage());
         });
 
         CoreRequest.execute(task);
@@ -938,9 +1178,12 @@ public class PlaygroundView extends BorderPane {
             var recorded = task.getValue();
             if (recorded == null) {
                 result.showMessage("Run: " + id + "\nRun information not available.");
+                stopRun.setDisable(true);
             } else {
                 result.show(recorded);
                 finished = recorded.finishedAt() != null;
+                stopRun.setDisable(finished);
+                updateConfigRecoveryButton(extractConfigFileName(recorded.exception()));
             }
 
             status.setText("");
@@ -949,10 +1192,26 @@ public class PlaygroundView extends BorderPane {
         task.setOnFailed(event -> {
             loadingResult = false;
             if (id.equals(runId)) {
-                status.setText(task.getException().toString());
+                status.setText("Could not refresh Run result: " + task.getException().getMessage());
             }
         });
 
+        CoreRequest.execute(task);
+    }
+
+    private void stopActiveRun() {
+        UUID id = runId;
+        if (id == null || finished) return;
+        stopRun.setDisable(true);
+        var task = CoreRequest.create(client -> client.stopRun(id));
+        task.setOnSucceeded(event -> {
+            status.setText(task.getValue() ? "Stop requested for Run " + id : "Run " + id + " is no longer running.");
+            refreshResult();
+        });
+        task.setOnFailed(event -> {
+            status.setText("Could not stop Run: " + task.getException().getMessage());
+            stopRun.setDisable(finished);
+        });
         CoreRequest.execute(task);
     }
 }

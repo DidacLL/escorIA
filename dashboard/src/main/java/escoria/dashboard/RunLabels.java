@@ -16,6 +16,15 @@ final class RunLabels {
         DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault());
 
     private final Map<String, OperationDTO> operations = new HashMap<>();
+    private final DashboardOrganization organization;
+
+    RunLabels() {
+        this(null);
+    }
+
+    RunLabels(DashboardOrganization organization) {
+        this.organization = organization;
+    }
 
     void update(List<OperationDTO> discovered) {
         operations.clear();
@@ -31,6 +40,9 @@ final class RunLabels {
     String title(String className) {
         var operation = operation(className);
         var title = operation == null ? null : operation.title();
+        if (organization != null) {
+            return organization.displayName(className, title);
+        }
         return title == null || title.isBlank() ? ClassNames.display(className) : title;
     }
 

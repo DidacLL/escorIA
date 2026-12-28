@@ -28,7 +28,10 @@ import javafx.util.Duration;
  */
 public class NotificationsBar extends VBox {
 
-    private final Map<UUID, HBox> rows = new HashMap<>();
+    private record NotificationRow(HBox box, Label messageLabel) {}
+
+    private final Map<UUID, NotificationRow> rows = new HashMap<>();
+    private final HashSet<UUID> submitting = new HashSet<>();
     private final VBox queue = new VBox(6);
     private final ScrollPane scroll = new ScrollPane(queue);
     private final Label connectionStatus = new Label();
@@ -43,7 +46,7 @@ public class NotificationsBar extends VBox {
     public NotificationsBar() {
         super(6);
         setPadding(new Insets(8));
-        setStyle("-fx-background-color: #f4f6f8; -fx-border-color: #cfd8dc; -fx-border-width: 1 0 0 0;");
+        getStyleClass().add("dashboard-notifications");
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setMinHeight(0);
@@ -51,7 +54,7 @@ public class NotificationsBar extends VBox {
         setMinHeight(0);
 
         connectionStatus.setWrapText(true);
-        connectionStatus.setStyle("-fx-text-fill: #a33;");
+        connectionStatus.getStyleClass().add("dashboard-error-text");
         connectionStatus.setVisible(false);
         connectionStatus.setManaged(false);
 
@@ -110,15 +113,18 @@ public class NotificationsBar extends VBox {
         CoreRequest.execute(task);
     }
 
-    private void sync(List<Notification> pending) {
+    void sync(List<Notification> pending) {
         var active = new HashSet<UUID>();
 
         for (var notification : pending) {
             active.add(notification.id());
-            if (!rows.containsKey(notification.id())) {
+            var existing = rows.get(notification.id());
+            if (existing == null) {
                 var row = buildRow(notification);
                 rows.put(notification.id(), row);
-                queue.getChildren().add(row);
+                queue.getChildren().add(row.box());
+            } else if (!java.util.Objects.equals(existing.messageLabel().getText(), notification.message())) {
+                existing.messageLabel().setText(notification.message());
             }
         }
 
@@ -126,7 +132,8 @@ public class NotificationsBar extends VBox {
             if (active.contains(entry.getKey())) {
                 return false;
             }
-            queue.getChildren().remove(entry.getValue());
+            submitting.remove(entry.getKey());
+            queue.getChildren().remove(entry.getValue().box());
             return true;
         });
 
@@ -134,7 +141,7 @@ public class NotificationsBar extends VBox {
         updateVisibility();
     }
 
-    private HBox buildRow(Notification notification) {
+    private NotificationRow buildRow(Notification notification) {
         var row = new HBox(8);
         row.setAlignment(Pos.CENTER_LEFT);
 
@@ -144,7 +151,7 @@ public class NotificationsBar extends VBox {
 
         if (notification.runId() != null) {
             var origin = new Label("Run " + notification.runId());
-            origin.setStyle("-fx-text-fill: #526371;");
+            origin.getStyleClass().add("dashboard-muted");
             content.getChildren().add(origin);
         }
 
@@ -170,12 +177,15 @@ public class NotificationsBar extends VBox {
         }
 
         row.getChildren().add(content);
-        return row;
+        return new NotificationRow(row, message);
     }
 
     private void respond(UUID id, String answer, HBox row) {
         if (!reachable) {
             setConnectionStatus("Core is not reachable; pending replies cannot currently be sent.");
+            return;
+        }
+        if (!submitting.add(id)) {
             return;
         }
 
@@ -186,12 +196,14 @@ public class NotificationsBar extends VBox {
         });
 
         task.setOnSucceeded(event -> {
+            submitting.remove(id);
             rows.remove(id);
             queue.getChildren().remove(row);
             setConnectionStatus(null);
             updateVisibility();
         });
         task.setOnFailed(event -> {
+            submitting.remove(id);
             reachable = false;
             setConnectionStatus("Reply could not be sent: " + task.getException().getMessage());
             setReplyControlsAvailable(false);
@@ -201,8 +213,8 @@ public class NotificationsBar extends VBox {
     }
 
     private void setReplyControlsAvailable(boolean available) {
-        for (var row : rows.values()) {
-            row.setDisable(!available);
+        for (var entry : rows.entrySet()) {
+            entry.getValue().box().setDisable(!available || submitting.contains(entry.getKey()));
         }
     }
 
