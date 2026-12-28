@@ -4,6 +4,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
@@ -29,8 +32,11 @@ public class Run {
     private final List<Object> intermediateOutputs = new ArrayList<>();
     private volatile Object output;
 
-    // Set by RunExecutor.start() before publishing the Run to runs or starting it.
-    volatile Thread thread;
+    private final CountDownLatch completed = new CountDownLatch(1);
+    private final Object threadLock = new Object();
+
+    // Attached while executing on a RunExecutor worker thread; cleared before completion signal.
+    private volatile Thread thread;
 
     /** Entry index and ordered retained values saved by a {@link ResumableRoutine}. */
     record Checkpoint(int position, Object[] values) {}
@@ -60,14 +66,19 @@ public class Run {
         this.intermediateOutputs.addAll(intermediateOutputs);
     }
 
-    /** Entry point invoked on the Run's platform thread by {@link RunExecutor}. */
-    void execute() {
-        execute(operation);
+    /** Entry point invoked on the Run's pooled platform thread by {@link RunExecutor}. */
+    CompletableFuture<Void> execute() {
+        return execute(operation, null);
+    }
+
+    /** Entry point invoked by {@link RunExecutor} with an optional callback once {@code startedAt} is set. */
+    CompletableFuture<Void> execute(Runnable onStarted) {
+        return execute(operation, onStarted);
     }
 
     // Wildcard-capture bridge so Operation<I, O> receives its typed Consumer<O> cleanly.
     @SuppressWarnings("unchecked")
-    private <I, O> void execute(Operation<I, O> operation) {
+    private <I, O> CompletableFuture<Void> execute(Operation<I, O> operation, Runnable onStarted) {
         var database = operation.core.getDatabase();
 
         Consumer<O> publish = value -> {
@@ -86,6 +97,9 @@ public class Run {
         if (startedAt == null) {
             startedAt = Instant.now();
             database.recordRun(this);
+        }
+        if (onStarted != null) {
+            onStarted.run();
         }
 
         try {
@@ -109,8 +123,31 @@ public class Run {
             exception = failure;
         } finally {
             finishedAt = Instant.now();
-            database.finishRun(this);
         }
+        return database.finishRun(this);
+    }
+
+    void attachThread(Thread thread) {
+        synchronized (threadLock) {
+            this.thread = thread;
+        }
+    }
+
+    void detachThreadAndComplete() {
+        synchronized (threadLock) {
+            this.thread = null;
+        }
+        // Clear any interrupt delivered before detachment so it never leaks to the next pooled Run.
+        Thread.interrupted();
+        completed.countDown();
+    }
+
+    boolean isCompleted() {
+        return completed.getCount() == 0;
+    }
+
+    boolean awaitCompletion(long millis) throws InterruptedException {
+        return completed.await(millis, TimeUnit.MILLISECONDS);
     }
 
     public UUID getId() {
@@ -158,12 +195,13 @@ public class Run {
      *         {@code false} if the Run had not started yet or had already finished
      */
     public boolean stop() {
-        Thread current = thread;
-        if (finishedAt != null || current == null || !current.isAlive()) {
-            return false;
+        synchronized (threadLock) {
+            if (finishedAt != null || thread == null) {
+                return false;
+            }
+            thread.interrupt();
+            return true;
         }
-        current.interrupt();
-        return true;
     }
 
     Checkpoint getCheckpoint() {
@@ -179,7 +217,7 @@ public class Run {
     @SuppressWarnings("unchecked")
     public <O> O await() {
         try {
-            thread.join();
+            completed.await();
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new RuntimeException(interrupted);

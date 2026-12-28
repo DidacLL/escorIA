@@ -36,9 +36,12 @@ public final class CompanionCoreGateway {
 
     private final Supplier<CoreClient> clientFactory;
     private final ExecutorService executor;
+    private final Object clientLock = new Object();
     private final AtomicBoolean polling = new AtomicBoolean(false);
     private final AtomicBoolean stopEmitInFlight = new AtomicBoolean(false);
 
+    private volatile CoreClient persistentClient;
+    private volatile boolean closed;
     private volatile boolean eventsDeclared;
     private volatile List<OperationDTO> cachedOperations;
     private volatile long lastCatalogRefreshNanos;
@@ -205,60 +208,54 @@ public final class CompanionCoreGateway {
     }
 
     /**
-     * Connects a fresh {@link CoreClient}, declares Companion events if needed, polls notifications
-     * and session Runs, refreshes the cached catalog when due, and disconnects cleanly.
+     * Reuses the persistent {@link CoreClient} (connecting if needed), declares Companion events
+     * if needed, polls notifications and session Runs, and refreshes the cached catalog when due.
      */
     public PollSnapshot fetchSnapshot() throws IOException {
-        CoreClient client = newClient();
-        Throwable primary = null;
-        try {
-            client.connect();
-            if (!eventsDeclared) {
-                for (CompanionEvents.EventSpec spec : CompanionEvents.all()) {
-                    client.declareEvent(spec.name(), spec.description());
+        synchronized (clientLock) {
+            CoreClient client = null;
+            try {
+                client = ensureConnected();
+                if (!eventsDeclared) {
+                    for (CompanionEvents.EventSpec spec : CompanionEvents.all()) {
+                        client.declareEvent(spec.name(), spec.description());
+                    }
+                    eventsDeclared = true;
                 }
-                eventsDeclared = true;
+
+                List<Notification> notifications = safeCopy(client.getNotifications());
+                List<RunSummary> sessionRuns = safeCopy(client.getSessionRunSummaries());
+
+                List<OperationDTO> operations = cachedOperations;
+                long now = System.nanoTime();
+                if (operations == null || (now - lastCatalogRefreshNanos) >= CATALOG_REFRESH_INTERVAL_NANOS) {
+                    operations = safeCopy(client.getOperations());
+                    cachedOperations = operations;
+                    lastCatalogRefreshNanos = now;
+                }
+
+                return new PollSnapshot(notifications, sessionRuns, operations);
+            } catch (IOException failure) {
+                discardConnection(client, failure);
+                throw failure;
             }
-
-            List<Notification> notifications = safeCopy(client.getNotifications());
-            List<RunSummary> sessionRuns = safeCopy(client.getSessionRunSummaries());
-
-            List<OperationDTO> operations = cachedOperations;
-            long now = System.nanoTime();
-            if (operations == null || (now - lastCatalogRefreshNanos) >= CATALOG_REFRESH_INTERVAL_NANOS) {
-                operations = safeCopy(client.getOperations());
-                cachedOperations = operations;
-                lastCatalogRefreshNanos = now;
-            }
-
-            return new PollSnapshot(notifications, sessionRuns, operations);
-        } catch (Throwable failure) {
-            eventsDeclared = false;
-            cachedOperations = null;
-            lastCatalogRefreshNanos = 0L;
-            primary = failure;
-            throw failure;
-        } finally {
-            disconnectCleanly(client, primary);
         }
     }
 
-    /** Connects a fresh {@link CoreClient}, refreshes Operations, and disconnects. */
+    /** Reuses the persistent {@link CoreClient} (connecting if needed) and refreshes Operations. */
     public List<OperationDTO> refreshCatalog() throws IOException {
-        CoreClient client = newClient();
-        Throwable primary = null;
-        try {
-            client.connect();
-            List<OperationDTO> fresh = safeCopy(client.getOperations());
-            cachedOperations = fresh;
-            lastCatalogRefreshNanos = System.nanoTime();
-            return fresh;
-        } catch (Throwable failure) {
-            eventsDeclared = false;
-            primary = failure;
-            throw failure;
-        } finally {
-            disconnectCleanly(client, primary);
+        synchronized (clientLock) {
+            CoreClient client = null;
+            try {
+                client = ensureConnected();
+                List<OperationDTO> fresh = safeCopy(client.getOperations());
+                cachedOperations = fresh;
+                lastCatalogRefreshNanos = System.nanoTime();
+                return fresh;
+            } catch (IOException failure) {
+                discardConnection(client, failure);
+                throw failure;
+            }
         }
     }
 
@@ -269,71 +266,68 @@ public final class CompanionCoreGateway {
         }
     }
 
-    /** Connects a fresh {@link CoreClient}, emits one named event, and disconnects cleanly. */
+    /** Reuses the persistent {@link CoreClient} (connecting if needed) and emits one named event. */
     public List<UUID> emitEvent(String eventName, Object payload) throws IOException {
         Objects.requireNonNull(eventName, "eventName");
-        CoreClient client = newClient();
-        Throwable primary = null;
-        try {
+        synchronized (clientLock) {
+            CoreClient client;
             try {
-                client.connect();
+                client = ensureConnected();
             } catch (IOException connectionFailure) {
+                discardConnection(null, connectionFailure);
                 throw new EventConnectionException(connectionFailure);
             }
-            return safeCopy(client.emitEvent(eventName, payload));
-        } catch (Throwable failure) {
-            primary = failure;
-            throw failure;
-        } finally {
-            disconnectCleanly(client, primary);
+            try {
+                return safeCopy(client.emitEvent(eventName, payload));
+            } catch (IOException failure) {
+                discardConnection(client, failure);
+                throw failure;
+            }
         }
     }
 
-    /** Connects a fresh {@link CoreClient}, starts an Operation as {@code "companion"}, and disconnects. */
+    /** Reuses the persistent {@link CoreClient} (connecting if needed) and starts an Operation as {@code "companion"}. */
     public UUID runOperation(String operationClass, Object input) throws IOException {
         Objects.requireNonNull(operationClass, "operationClass");
-        CoreClient client = newClient();
-        Throwable primary = null;
-        try {
-            client.connect();
-            return client.run(operationClass, input, CALLER_ID);
-        } catch (Throwable failure) {
-            primary = failure;
-            throw failure;
-        } finally {
-            disconnectCleanly(client, primary);
+        synchronized (clientLock) {
+            CoreClient client = null;
+            try {
+                client = ensureConnected();
+                return client.run(operationClass, input, CALLER_ID);
+            } catch (IOException failure) {
+                discardConnection(client, failure);
+                throw failure;
+            }
         }
     }
 
-    /** Connects a fresh {@link CoreClient}, fetches one {@link RunDTO}, and disconnects cleanly. */
+    /** Reuses the persistent {@link CoreClient} (connecting if needed) and fetches one {@link RunDTO}. */
     public RunDTO fetchRun(UUID runId) throws IOException {
         Objects.requireNonNull(runId, "runId");
-        CoreClient client = newClient();
-        Throwable primary = null;
-        try {
-            client.connect();
-            return client.getRun(runId);
-        } catch (Throwable failure) {
-            primary = failure;
-            throw failure;
-        } finally {
-            disconnectCleanly(client, primary);
+        synchronized (clientLock) {
+            CoreClient client = null;
+            try {
+                client = ensureConnected();
+                return client.getRun(runId);
+            } catch (IOException failure) {
+                discardConnection(client, failure);
+                throw failure;
+            }
         }
     }
 
-    /** Connects a fresh {@link CoreClient}, sends an owner reply or dismissal, and disconnects cleanly. */
+    /** Reuses the persistent {@link CoreClient} (connecting if needed) and sends an owner reply or dismissal. */
     public void respond(UUID notificationId, String replyOrNull) throws IOException {
         Objects.requireNonNull(notificationId, "notificationId");
-        CoreClient client = newClient();
-        Throwable primary = null;
-        try {
-            client.connect();
-            client.respondNotification(notificationId, replyOrNull);
-        } catch (Throwable failure) {
-            primary = failure;
-            throw failure;
-        } finally {
-            disconnectCleanly(client, primary);
+        synchronized (clientLock) {
+            CoreClient client = null;
+            try {
+                client = ensureConnected();
+                client.respondNotification(notificationId, replyOrNull);
+            } catch (IOException failure) {
+                discardConnection(client, failure);
+                throw failure;
+            }
         }
     }
 
@@ -347,11 +341,56 @@ public final class CompanionCoreGateway {
         return executor.isShutdown();
     }
 
-    /** Immediately stops accepting new work and interrupts any active worker task. */
+    /** Immediately stops accepting new work, interrupts any active worker task, and closes the persistent client. */
     public void shutdown() {
+        closed = true;
         for (Runnable cancelled : executor.shutdownNow()) {
             if (cancelled instanceof PollTask) {
                 polling.set(false);
+            }
+        }
+        CoreClient client = persistentClient;
+        persistentClient = null;
+        disconnectQuietly(client);
+    }
+
+    private CoreClient ensureConnected() throws IOException {
+        CoreClient client = persistentClient;
+        if (client == null) {
+            if (closed) {
+                throw new IOException("Gateway is shut down");
+            }
+            client = newClient();
+            try {
+                client.connect();
+            } catch (IOException | RuntimeException | Error failure) {
+                disconnectQuietly(client);
+                throw failure;
+            }
+            persistentClient = client;
+            if (closed) {
+                persistentClient = null;
+                disconnectQuietly(client);
+                throw new IOException("Gateway is shut down");
+            }
+        }
+        return client;
+    }
+
+    private void discardConnection(CoreClient failedClient, Throwable primary) {
+        if (failedClient != null && persistentClient == failedClient) {
+            persistentClient = null;
+        }
+        eventsDeclared = false;
+        cachedOperations = null;
+        lastCatalogRefreshNanos = 0L;
+        if (failedClient != null) {
+            try {
+                failedClient.disconnect();
+            } catch (IOException | RuntimeException | Error closeFailure) {
+                if (primary != null) {
+                    primary.addSuppressed(closeFailure);
+                }
             }
         }
     }
@@ -393,18 +432,6 @@ public final class CompanionCoreGateway {
 
     private static <T> List<T> safeCopy(List<T> items) {
         return items == null ? List.of() : List.copyOf(items);
-    }
-
-    private static void disconnectCleanly(CoreClient client, Throwable primary) throws IOException {
-        try {
-            client.disconnect();
-        } catch (IOException | RuntimeException | Error closeFailure) {
-            if (primary != null) {
-                primary.addSuppressed(closeFailure);
-            } else {
-                throw closeFailure;
-            }
-        }
     }
 
     private static void disconnectQuietly(CoreClient client) {

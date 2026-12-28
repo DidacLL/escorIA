@@ -215,9 +215,7 @@ public class HomeView extends BorderPane {
             stopCore.setDisable(true);
         });
 
-        var thread = new Thread(task, "Home overview");
-        thread.setDaemon(true);
-        thread.start();
+        CoreRequest.execute(task);
     }
 
     private void restartCore() {
