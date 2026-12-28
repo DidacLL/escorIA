@@ -47,6 +47,8 @@ public class Dashboard extends Application {
     private ActivityView activity;
     private ConfigurationView configuration;
     private RoutineEditor routineEditor;
+    private KeyBindings keyBindings;
+    private DashboardOrganization organization;
     private boolean visible;
 
     public static void main(String[] args) {
@@ -55,11 +57,8 @@ public class Dashboard extends Application {
 
     @Override
     public void start(Stage stage) {
-        var keyBindings = new KeyBindings();
-        var organization = new DashboardOrganization();
-
-        routineEditor = new RoutineEditor(keyBindings);
-        configuration = new ConfigurationView(keyBindings, organization);
+        keyBindings = new KeyBindings();
+        organization = new DashboardOrganization();
         playground = new PlaygroundView(organization);
 
         activity = new ActivityView(
@@ -96,14 +95,6 @@ public class Dashboard extends Application {
             }
         );
 
-        routineEditor.setOnOpenInPlayground(opClass -> {
-            navigate(Destination.PLAYGROUND);
-            playground.selectOperation(opClass);
-        });
-        routineEditor.setOnRestartCore(() -> {
-            navigate(Destination.HOME);
-            home.requestRestartCore();
-        });
         playground.setOnOpenConfigFile(fileName -> {
             navigate(Destination.CONFIGURATION);
             configuration.openConfigFile(fileName);
@@ -112,8 +103,6 @@ public class Dashboard extends Application {
         views.put(Destination.HOME, home);
         views.put(Destination.PLAYGROUND, playground);
         views.put(Destination.ACTIVITY, activity);
-        views.put(Destination.CONFIGURATION, configuration);
-        views.put(Destination.ROUTINES, routineEditor);
 
         var topBar = buildTopBar();
         var notifications = new NotificationsBar();
@@ -140,23 +129,27 @@ public class Dashboard extends Application {
                 stage.toFront();
                 stage.requestFocus();
                 if (exit) {
-                    if (configuration.mayExit()) routineEditor.resolveClose(decision::complete);
-                    else decision.complete(false);
+                    if (configuration != null && !configuration.mayExit()) decision.complete(false);
+                    else if (routineEditor != null) routineEditor.resolveClose(decision::complete);
+                    else decision.complete(true);
                 } else decision.complete(true);
             });
             return decision;
         });
 
         stage.setOnCloseRequest(event -> {
-            if (!hideToTray && !configuration.mayExit()) {
+            if (hideToTray) {
+                // The Dashboard remains alive, including any unsaved editor state.
+                event.consume();
+                stage.hide();
+                return;
+            }
+            if (configuration != null && !configuration.mayExit()) {
                 event.consume();
                 return;
             }
-            if (!routineEditor.mayClose(stage::hide)) {
+            if (routineEditor != null && !routineEditor.mayClose(stage::hide)) {
                 event.consume();
-            } else if (hideToTray) {
-                event.consume();
-                stage.hide();
             }
         });
 
@@ -266,10 +259,33 @@ public class Dashboard extends Application {
         activity.setObserving(visible && activeDestination == Destination.ACTIVITY);
     }
 
+    private Node createDeferredView(Destination destination) {
+        return switch (destination) {
+            case CONFIGURATION -> {
+                configuration = new ConfigurationView(keyBindings, organization);
+                yield configuration;
+            }
+            case ROUTINES -> {
+                routineEditor = new RoutineEditor(keyBindings);
+                routineEditor.setOnOpenInPlayground(opClass -> {
+                    navigate(Destination.PLAYGROUND);
+                    playground.selectOperation(opClass);
+                });
+                routineEditor.setOnRestartCore(() -> {
+                    navigate(Destination.HOME);
+                    home.requestRestartCore();
+                });
+                yield routineEditor;
+            }
+            default -> throw new IllegalStateException("Dashboard view has not been initialized: " + destination);
+        };
+    }
+
     void navigate(Destination destination) {
         if (destination == activeDestination) return;
+        Node view = views.computeIfAbsent(destination, this::createDeferredView);
         activeDestination = destination;
-        contentHost.setCenter(views.get(destination));
+        contentHost.setCenter(view);
 
         for (var entry : navButtons.entrySet()) {
             entry.getValue().getStyleClass().remove("nav-active");
