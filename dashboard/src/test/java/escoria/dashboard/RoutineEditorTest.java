@@ -436,6 +436,22 @@ class RoutineEditorTest {
         }
     }
 
+    @Test
+    void reportsMalformedJavadocIndexesWithoutDiscardingValidTypes(@TempDir Path tempDocs) throws Exception {
+        syntheticToolkitIndex(tempDocs);
+        Files.writeString(tempDocs.resolve("member-search-index.js"), "memberSearchIndex=[broken];");
+        ToolkitJavadocIndex partial = ToolkitJavadocIndex.load(tempDocs);
+        assertFalse(partial.isEmpty());
+        assertTrue(partial.warning().contains("member index could not be read"));
+        assertTrue(partial.findType("SampleTool").isPresent());
+        assertTrue(partial.findType("SampleTool").orElseThrow().members().isEmpty());
+
+        Files.writeString(tempDocs.resolve("type-search-index.js"), "typeSearchIndex=broken;");
+        ToolkitJavadocIndex invalid = ToolkitJavadocIndex.load(tempDocs);
+        assertTrue(invalid.isEmpty());
+        assertTrue(invalid.warning().contains("type index could not be read"));
+    }
+
     private static Map<String, String> suggestionsByText(RoutineEditor editor) {
         var map = new HashMap<String, String>();
         for (var suggestion : editor.suggestionsForTest()) {

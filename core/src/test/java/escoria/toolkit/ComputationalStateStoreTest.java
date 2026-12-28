@@ -11,6 +11,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -22,6 +24,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -32,6 +36,116 @@ class ComputationalStateStoreTest {
 
     private static final class NotSerializablePayload {
         private final String value = "not-serializable";
+    }
+
+    @Test
+    void cacheEvictsLeastRecentlyUsedWeightAndCanReuseOneOversizedArtifact() throws IOException {
+        Metadata metadata = Metadata.format("cache-v1");
+        var cache = new ComputationalStateStore.ArtifactCache(2_048);
+        Path first = tempDir.resolve("first.bin");
+        Path second = tempDir.resolve("second.bin");
+        Path third = tempDir.resolve("third.bin");
+        Path large = tempDir.resolve("large.bin");
+        Files.writeString(first, "one");
+        Files.writeString(second, "two");
+        Files.writeString(third, "three");
+        Files.write(large, new byte[3_000]);
+        var one = new Artifact<>(metadata, "one");
+        var two = new Artifact<>(metadata, "two");
+        var three = new Artifact<>(metadata, "three");
+        var oversized = new Artifact<>(metadata, new byte[3_000]);
+        var firstAttrs = Files.readAttributes(first, BasicFileAttributes.class);
+        var secondAttrs = Files.readAttributes(second, BasicFileAttributes.class);
+        var thirdAttrs = Files.readAttributes(third, BasicFileAttributes.class);
+        var largeAttrs = Files.readAttributes(large, BasicFileAttributes.class);
+
+        cache.put(first, one, firstAttrs);
+        cache.put(second, two, secondAttrs);
+        assertSame(one, cache.get(first, firstAttrs)); // makes the first entry most recently used
+        cache.put(third, three, thirdAttrs);
+        assertNull(cache.get(second, secondAttrs));
+        assertSame(one, cache.get(first, firstAttrs));
+        assertSame(three, cache.get(third, thirdAttrs));
+        assertEquals("two", Files.readString(second));
+
+        cache.put(large, oversized, largeAttrs);
+        assertSame(oversized, cache.get(large, largeAttrs));
+        assertNull(cache.get(first, firstAttrs));
+        assertNull(cache.get(third, thirdAttrs));
+        cache.put(second, two, secondAttrs);
+        assertNull(cache.get(large, largeAttrs));
+        assertEquals(3_000, Files.size(large));
+
+        // A changed file invalidates its cached value, even when the file size is unchanged.
+        Files.writeString(second, "new");
+        Files.setLastModifiedTime(second, FileTime.fromMillis(secondAttrs.lastModifiedTime().toMillis() + 2_000));
+        assertNull(cache.get(second, Files.readAttributes(second, BasicFileAttributes.class)));
+        assertEquals("new", Files.readString(second));
+    }
+
+    @Test
+    void pathLeasesRetireAfterUseAndKeepWaitingAcquisitionsSerialized() throws Exception {
+        int initial = ToolkitFiles.activeLockCount();
+        Path first = tempDir.resolve("leased");
+        Path other = tempDir.resolve("other");
+        var firstAttempted = new CountDownLatch(1);
+        var firstAcquired = new CountDownLatch(1);
+        var releaseFirst = new CountDownLatch(1);
+        var secondAcquired = new CountDownLatch(1);
+
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            try {
+                Future<?> firstWriter;
+                try (var outer = ToolkitFiles.writeLock(first)) {
+                    assertEquals(initial + 1, ToolkitFiles.activeLockCount());
+                    try (var nestedWrite = ToolkitFiles.writeLock(first);
+                         var nestedRead = ToolkitFiles.readLock(first)) {
+                        assertEquals(initial + 1, ToolkitFiles.activeLockCount());
+                    }
+
+                    firstWriter = pool.submit(() -> {
+                        firstAttempted.countDown();
+                        try (var lock = ToolkitFiles.writeLock(first)) {
+                            firstAcquired.countDown();
+                            releaseFirst.await();
+                        }
+                        return null;
+                    });
+                    assertTrue(firstAttempted.await(2, TimeUnit.SECONDS));
+                    assertFalse(firstAcquired.await(50, TimeUnit.MILLISECONDS));
+
+                    // An unrelated path must remain accessible while the first path is held.
+                    pool.submit(() -> {
+                        try (var lock = ToolkitFiles.writeLock(other)) {
+                            return null;
+                        }
+                    }).get(2, TimeUnit.SECONDS);
+                }
+
+                assertTrue(firstAcquired.await(2, TimeUnit.SECONDS));
+                var secondReader = pool.submit(() -> {
+                    try (var lock = ToolkitFiles.readLock(first)) {
+                        secondAcquired.countDown();
+                        return null;
+                    }
+                });
+                assertFalse(secondAcquired.await(50, TimeUnit.MILLISECONDS));
+                releaseFirst.countDown();
+                firstWriter.get(2, TimeUnit.SECONDS);
+                secondReader.get(2, TimeUnit.SECONDS);
+                assertTrue(secondAcquired.await(2, TimeUnit.SECONDS));
+            } finally {
+                releaseFirst.countDown();
+            }
+        }
+        assertEquals(initial, ToolkitFiles.activeLockCount());
+
+        var store = new ComputationalStateStore(tempDir);
+        // Missing and distinct artifact paths must not accumulate permanent lock entries.
+        for (int i = 0; i < 1_000; i++) {
+            assertFalse(store.exists("missing", "item-" + i));
+        }
+        assertEquals(initial, ToolkitFiles.activeLockCount());
     }
 
     @Test

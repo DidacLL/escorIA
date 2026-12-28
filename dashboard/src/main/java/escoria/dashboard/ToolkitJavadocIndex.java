@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Dynamically discovers public {@code escoria.toolkit} types and members from the build's
@@ -25,7 +27,8 @@ import java.util.Set;
 final class ToolkitJavadocIndex {
 
     static final String TOOLKIT_PACKAGE = "escoria.toolkit";
-    static final ToolkitJavadocIndex EMPTY = new ToolkitJavadocIndex(Map.of());
+    static final ToolkitJavadocIndex EMPTY = new ToolkitJavadocIndex(Map.of(), "");
+    private static final Logger LOG = Logger.getLogger(ToolkitJavadocIndex.class.getName());
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -52,11 +55,13 @@ final class ToolkitJavadocIndex {
     }
 
     private final Map<String, ToolkitType> bySimpleName;
+    private final String warning;
     private final List<ToolkitType> allTypes;
     private final List<ToolkitType> topLevelTypes;
 
-    private ToolkitJavadocIndex(Map<String, ToolkitType> bySimpleName) {
+    private ToolkitJavadocIndex(Map<String, ToolkitType> bySimpleName, String warning) {
         this.bySimpleName = Map.copyOf(bySimpleName);
+        this.warning = warning;
         this.allTypes = bySimpleName.values().stream()
             .sorted(Comparator.comparing(ToolkitType::simpleName))
             .toList();
@@ -81,10 +86,6 @@ final class ToolkitJavadocIndex {
         }
         try {
             JsonNode typeArray = parseSearchIndex(typesFile);
-            if (typeArray == null || !typeArray.isArray()) {
-                return EMPTY;
-            }
-
             Map<String, String> typeKinds = new LinkedHashMap<>();
             for (JsonNode entry : typeArray) {
                 if (!TOOLKIT_PACKAGE.equals(entry.path("p").asString(""))) {
@@ -96,7 +97,7 @@ final class ToolkitJavadocIndex {
                 }
             }
             if (typeKinds.isEmpty()) {
-                return EMPTY;
+                return new ToolkitJavadocIndex(Map.of(), "No Toolkit entries found in " + typesFile.getFileName());
             }
 
             Map<String, Set<String>> nestedByParent = new LinkedHashMap<>();
@@ -111,9 +112,10 @@ final class ToolkitJavadocIndex {
 
             Map<String, List<ToolkitMember>> membersByType = new LinkedHashMap<>();
             Path membersFile = docsRoot.resolve("member-search-index.js");
+            String warning = "";
             if (Files.isRegularFile(membersFile)) {
-                JsonNode memberArray = parseSearchIndex(membersFile);
-                if (memberArray != null && memberArray.isArray()) {
+                try {
+                    JsonNode memberArray = parseSearchIndex(membersFile);
                     for (JsonNode entry : memberArray) {
                         if (!TOOLKIT_PACKAGE.equals(entry.path("p").asString(""))) {
                             continue;
@@ -128,7 +130,12 @@ final class ToolkitJavadocIndex {
                         ToolkitMember member = parseMember(label, kindCode, url);
                         membersByType.computeIfAbsent(owner, k -> new ArrayList<>()).add(member);
                     }
+                } catch (IOException | JacksonException failure) {
+                    LOG.log(Level.WARNING, "Could not read Toolkit Javadoc members from " + membersFile, failure);
+                    warning = "Toolkit member index could not be read. Type imports are still available.";
                 }
+            } else {
+                warning = "Toolkit member index not found. Type imports are still available.";
             }
 
             Map<String, ToolkitType> types = new LinkedHashMap<>();
@@ -149,10 +156,15 @@ final class ToolkitJavadocIndex {
 
                 types.put(simple, new ToolkitType(simple, qualified, topLevelImport, kind, members, nested));
             }
-            return new ToolkitJavadocIndex(types);
+            return new ToolkitJavadocIndex(types, warning);
         } catch (IOException | JacksonException failure) {
-            return EMPTY;
+            LOG.log(Level.WARNING, "Could not read Toolkit Javadoc types from " + typesFile, failure);
+            return new ToolkitJavadocIndex(Map.of(), "Toolkit type index could not be read. Open the installed Javadoc to inspect the available Toolkit API.");
         }
+    }
+
+    String warning() {
+        return warning;
     }
 
     boolean isEmpty() {
@@ -187,9 +199,13 @@ final class ToolkitJavadocIndex {
         int start = content.indexOf('[');
         int end = content.lastIndexOf(']');
         if (start < 0 || end <= start) {
-            return null;
+            throw new IOException("Missing search index array in " + file);
         }
-        return JSON.readTree(content.substring(start, end + 1));
+        JsonNode index = JSON.readTree(content.substring(start, end + 1));
+        if (index == null || !index.isArray()) {
+            throw new IOException("Invalid search index array in " + file);
+        }
+        return index;
     }
 
     private static String decodeTypeKind(String kindCode) {

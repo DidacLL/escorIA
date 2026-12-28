@@ -1,7 +1,6 @@
 package escoria.dashboard;
 
 import escoria.protocol.CoreClient;
-import escoria.protocol.LocalProtocol;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -10,22 +9,36 @@ import java.util.concurrent.Executors;
 
 import javafx.concurrent.Task;
 
-/** Runs Dashboard requests sequentially over a persistent local Core connection. */
+/**
+ * The Dashboard keeps interactive requests separate from potentially large inspection and
+ * Routine Editor requests. Each worker uses a single persistent connection.
+ */
 public final class CoreRequest {
-    private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
-        var thread = new Thread(runnable, "dashboard-core-request");
-        thread.setDaemon(true);
-        return thread;
-    });
     private static final Object state = new Object();
-    private static CoreClient client;
+    private static final Connection INTERACTIVE = new Connection("dashboard-core-interactive");
+    private static final Connection INSPECTION = new Connection("dashboard-core-inspection");
     private static volatile long generation;
+    private static volatile long endpointEpoch;
     private static volatile Path socketPath;
 
     private CoreRequest() {}
 
+    private static final class Connection {
+        final ExecutorService executor;
+        CoreClient client;
+
+        Connection(String threadName) {
+            executor = Executors.newSingleThreadExecutor(runnable -> {
+                var thread = new Thread(runnable, threadName);
+                thread.setDaemon(true);
+                return thread;
+            });
+        }
+    }
+
     static void execute(Task<?> task) {
-        EXECUTOR.execute(task);
+        Connection connection = task instanceof RequestTask<?> request ? request.connection : INTERACTIVE;
+        connection.executor.execute(task);
     }
 
     /** Selects an explicit endpoint for subsequent connections. */
@@ -38,12 +51,21 @@ public final class CoreRequest {
     }
 
     private static void changeEndpoint(Path path) {
-        CoreClient previous;
+        resetConnections(path, true);
+    }
+
+    private static void resetConnections(Path path, boolean updateEndpoint) {
+        CoreClient interactive;
+        CoreClient inspection;
         synchronized (state) {
-            socketPath = path;
-            previous = detach();
+            if (updateEndpoint) socketPath = path;
+            endpointEpoch++;
+            generation++;
+            interactive = detach(INTERACTIVE);
+            inspection = detach(INSPECTION);
         }
-        disconnect(previous);
+        disconnect(interactive);
+        disconnect(inspection);
     }
 
     static void connectClient(CoreClient standalone) throws IOException {
@@ -55,20 +77,19 @@ public final class CoreRequest {
         else standalone.connect(path);
     }
 
-    private static CoreClient connectedClient() throws IOException {
-        long expected;
+    private static CoreClient connectedClient(Connection connection, long expectedEpoch) throws IOException {
         Path endpoint;
         synchronized (state) {
-            if (client != null) return client;
-            expected = generation;
+            if (endpointEpoch != expectedEpoch) throw new IOException("Core connection changed");
+            if (connection.client != null) return connection.client;
             endpoint = socketPath;
         }
 
         var next = new CoreClient();
         connectClient(next, endpoint);
         synchronized (state) {
-            if (generation == expected) {
-                client = next;
+            if (endpointEpoch == expectedEpoch) {
+                connection.client = next;
                 return next;
             }
         }
@@ -76,42 +97,61 @@ public final class CoreRequest {
         throw new IOException("Core connection changed");
     }
 
-    /** Identifies the current connection for incremental observers. */
+    /**
+     * A failed channel or explicit reconnect invalidates incremental cursors on the frontend.
+     * Failure on one connection does not interrupt an unrelated in-flight request.
+     */
     static long connectionGeneration() {
         return generation;
     }
 
     public static <T> Task<T> create(Request<T> request) {
-        return new Task<>() {
-            @Override
-            protected T call() throws Exception {
-                CoreClient current = connectedClient();
-                try {
-                    return request.execute(current);
-                } catch (IOException failure) {
-                    synchronized (state) {
-                        if (client == current) detach();
-                    }
-                    disconnect(current);
-                    throw failure;
-                }
-            }
-        };
+        return new RequestTask<>(INTERACTIVE, request);
     }
 
-    /** Closes the current IPC channel without blocking on the in-flight request. */
-    public static void close() {
-        CoreClient previous;
-        synchronized (state) {
-            previous = detach();
+    /** Heavy inspection and all ordered Routine Editor requests use the independent worker. */
+    static <T> Task<T> createInspection(Request<T> request) {
+        return new RequestTask<>(INSPECTION, request);
+    }
+
+    private static final class RequestTask<T> extends Task<T> {
+        final Connection connection;
+        final Request<T> request;
+        final long expectedEpoch = endpointEpoch;
+
+        RequestTask(Connection connection, Request<T> request) {
+            this.connection = connection;
+            this.request = request;
         }
-        disconnect(previous);
+
+        @Override
+        protected T call() throws Exception {
+            CoreClient current = connectedClient(connection, expectedEpoch);
+            try {
+                T result = request.execute(current);
+                if (endpointEpoch != expectedEpoch) throw new IOException("Core connection changed");
+                return result;
+            } catch (IOException failure) {
+                synchronized (state) {
+                    if (connection.client == current) {
+                        detach(connection);
+                        generation++;
+                    }
+                }
+                disconnect(current);
+                throw failure;
+            }
+        }
     }
 
-    private static CoreClient detach() {
-        var previous = client;
-        client = null;
-        generation++;
+    /** Closes current channels and invalidates queued requests from the previous connection scope. */
+    public static void close() {
+        resetConnections(null, false);
+    }
+
+    private static CoreClient detach(Connection connection) {
+        var previous = connection.client;
+        connection.client = null;
         return previous;
     }
 

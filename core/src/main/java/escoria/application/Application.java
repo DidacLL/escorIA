@@ -21,6 +21,12 @@ public final class Application {
             LOG.info("escorIA Core is already running at " + core.getSocketPath() + ".");
             return;
         }
+        try {
+            ApplicationConfiguration.ensureTemplate(core.getRoot());
+        } catch (IOException failure) {
+            core.stop();
+            throw failure;
+        }
         Runtime.getRuntime().addShutdownHook(new Thread(core::stop));
     }
 }

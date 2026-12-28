@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * Read-only observations of Core's host. Sizes are in bytes and CPU load is a fraction in [0, 1].
  * A null measurement is unavailable. An empty GPU list means no devices were observed by the current probe.
- * GPU observations may be briefly cached to avoid repeated driver queries.
+ * Host and GPU observations may be briefly cached to keep resource queries independent of native sampling.
  */
 public record SystemResources(Installed installed, Available available, List<Gpu> gpus) {
 

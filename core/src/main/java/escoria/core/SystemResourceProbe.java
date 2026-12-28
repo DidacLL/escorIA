@@ -20,16 +20,20 @@ final class SystemResourceProbe implements AutoCloseable {
     }
 
     private static final long GPU_CACHE_NANOS = Duration.ofSeconds(5).toNanos();
+    private static final long HOST_CACHE_NANOS = Duration.ofSeconds(1).toNanos();
 
     private final Path diskPath;
     private final GpuProbe gpuProbe;
     private final OperatingSystemMXBean os;
     private final SystemResources.Installed installed;
     private record GpuObservation(List<Gpu> gpus, long sampledAt) {}
+    private record HostObservation(SystemResources.Available available, long sampledAt) {}
 
     private volatile GpuObservation gpuObservation = new GpuObservation(List.of(), 0L);
-    private final Object gpuLock = new Object();
+    private volatile HostObservation hostObservation;
+    private final Object observationLock = new Object();
     private Thread gpuWorker;
+    private Thread hostWorker;
     private boolean closed;
     private final FileStore disk;
 
@@ -51,16 +55,21 @@ final class SystemResourceProbe implements AutoCloseable {
         os = bean instanceof OperatingSystemMXBean extended ? extended : null;
         installed = new SystemResources.Installed(
             bean.getAvailableProcessors(), os == null ? null : measurement(os.getTotalMemorySize()));
+        // Initial host data is captured during Core startup. Refreshes can involve native OS
+        // counters or a slow filesystem, so callers of read subsequently use cached observations.
+        hostObservation = new HostObservation(readHost(), System.nanoTime());
     }
 
     SystemResources read() {
-        var gpus = sampleGpus();
+        return new SystemResources(installed, sampleHost(), sampleGpus());
+    }
+
+    private SystemResources.Available readHost() {
         double load = os == null ? -1 : os.getCpuLoad();
-        var available = new SystemResources.Available(
+        return new SystemResources.Available(
             load >= 0 && load <= 1 ? load : null,
             os == null ? null : measurement(os.getFreeMemorySize()),
             new SystemResources.Disk(diskPath.toString(), usableDiskSpace()));
-        return new SystemResources(installed, available, gpus);
     }
 
     private Long usableDiskSpace() {
@@ -71,10 +80,33 @@ final class SystemResourceProbe implements AutoCloseable {
         }
     }
 
+    private SystemResources.Available sampleHost() {
+        HostObservation current = hostObservation;
+        if (System.nanoTime() - current.sampledAt() >= HOST_CACHE_NANOS) {
+            synchronized (observationLock) {
+                if (!closed && hostWorker == null && current == hostObservation) {
+                    hostWorker = Thread.ofPlatform().daemon().name("escoria-host-probe").unstarted(this::refreshHost);
+                    hostWorker.start();
+                }
+            }
+        }
+        return current.available();
+    }
+
+    private void refreshHost() {
+        try {
+            hostObservation = new HostObservation(readHost(), System.nanoTime());
+        } finally {
+            synchronized (observationLock) {
+                hostWorker = null;
+            }
+        }
+    }
+
     private List<Gpu> sampleGpus() {
         GpuObservation current = gpuObservation;
         if (current.sampledAt() == 0L || System.nanoTime() - current.sampledAt() >= GPU_CACHE_NANOS) {
-            synchronized (gpuLock) {
+            synchronized (observationLock) {
                 if (!closed && gpuWorker == null && current == gpuObservation) {
                     // A driver utility can be slow or absent. Refresh on demand in a daemon
                     // worker; callers always receive the latest available observation immediately.
@@ -95,7 +127,7 @@ final class SystemResourceProbe implements AutoCloseable {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         } finally {
-            synchronized (gpuLock) {
+            synchronized (observationLock) {
                 gpuObservation = new GpuObservation(gpus, System.nanoTime());
                 gpuWorker = null;
             }
@@ -104,11 +136,10 @@ final class SystemResourceProbe implements AutoCloseable {
 
     @Override
     public void close() {
-        synchronized (gpuLock) {
+        synchronized (observationLock) {
             closed = true;
-            if (gpuWorker != null) {
-                gpuWorker.interrupt();
-            }
+            if (gpuWorker != null) gpuWorker.interrupt();
+            if (hostWorker != null) hostWorker.interrupt();
         }
     }
 

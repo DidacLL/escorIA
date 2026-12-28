@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class DashboardUsabilityTest {
 
@@ -114,6 +115,44 @@ class DashboardUsabilityTest {
         reloaded.setCustomName("escoria.operations.ocr.OcrRecognize", "Quick OCR");
         var labels = new RunLabels(reloaded);
         assertEquals("Quick OCR", labels.title("escoria.operations.ocr.OcrRecognize"));
+    }
+
+    @Test
+    void organizationFailedSaveDoesNotPublishOrNotify() throws Exception {
+        Path parent = tempDir.resolve("not-a-directory");
+        java.nio.file.Files.writeString(parent, "owner data");
+        var org = new DashboardOrganization(parent.resolve("organization.properties"));
+        var notifications = new java.util.concurrent.atomic.AtomicInteger();
+        org.addListener(notifications::incrementAndGet);
+
+        assertThrows(java.io.UncheckedIOException.class,
+            () -> org.toggleShortcut("Example"));
+        assertFalse(org.isShortcut("Example"));
+        assertTrue(org.shortcuts().isEmpty());
+        assertEquals(0, notifications.get());
+        assertEquals("owner data", java.nio.file.Files.readString(parent));
+    }
+
+    @Test
+    void organizationMergeRetainsOwnerEditsAndDoesNotOverwriteMalformedFile() throws Exception {
+        Path file = tempDir.resolve("organization.properties");
+        var org = new DashboardOrganization(file);
+        org.addToList("Documents", "First");
+        java.nio.file.Files.writeString(file,
+            "# owner note\nlist.Documents=First,External\nowner.preference=preserved\n");
+
+        org.addToList("Documents", "Second");
+        assertEquals(List.of("First", "External", "Second"), org.favoriteLists().get("Documents"));
+        assertEquals("preserved", ConfigFileStore.readProperties(file).get("owner.preference"));
+        assertTrue(java.nio.file.Files.readString(file).contains("# owner note"));
+
+        String malformed = "list.Documents=\\uINVALID\n";
+        java.nio.file.Files.writeString(file, malformed);
+        assertThrows(java.io.UncheckedIOException.class,
+            () -> org.removeFromList("Documents", "First"));
+        assertEquals(List.of("First", "External", "Second"), org.favoriteLists().get("Documents"));
+        assertEquals(malformed, java.nio.file.Files.readString(file));
+        assertFalse(new DashboardOrganization(file).loadNotice().isEmpty());
     }
 
     @Test
