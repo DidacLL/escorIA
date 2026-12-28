@@ -65,6 +65,7 @@ public class HomeView extends BorderPane {
         "Pin any Operation or Routine in Playground to keep quick launch buttons here."
     );
     private final VBox favoriteListsBox = new VBox(6);
+    private final Label organizationNotice = new Label();
 
     private final ListView<TriggerDTO> automations = new ListView<>();
     private final ListView<RunSummary> recentRuns = new ListView<>();
@@ -150,7 +151,10 @@ public class HomeView extends BorderPane {
         shortcutsEmpty.getStyleClass().add("dashboard-muted");
         shortcutsEmpty.setWrapText(true);
 
-        var shortcutsContent = new VBox(10, shortcutsHeader, shortcutsFlow, shortcutsEmpty, favoriteListsBox);
+        organizationNotice.setWrapText(true);
+        organizationNotice.getStyleClass().add("dashboard-muted");
+        var shortcutsContent = new VBox(10, shortcutsHeader, organizationNotice, shortcutsFlow, shortcutsEmpty,
+            favoriteListsBox);
         shortcutsContent.setPadding(new Insets(10));
         var shortcutsScroll = new ScrollPane(shortcutsContent);
         shortcutsScroll.setFitToWidth(true);
@@ -309,6 +313,9 @@ public class HomeView extends BorderPane {
     }
 
     private void rebuildOwnerShortcutsAndLists() {
+        organizationNotice.setText(organization.loadNotice());
+        organizationNotice.setManaged(!organizationNotice.getText().isEmpty());
+        organizationNotice.setVisible(organizationNotice.isManaged());
         shortcutsFlow.getChildren().clear();
         List<String> shortcuts = organization.shortcuts();
         boolean hasShortcuts = !shortcuts.isEmpty();
@@ -322,7 +329,7 @@ public class HomeView extends BorderPane {
             btn.getStyleClass().add("pinned-tile");
             if (missing) {
                 btn.setTooltip(new Tooltip(opClass + " is not currently loaded. Click to remove shortcut."));
-                btn.setOnAction(e -> organization.removeShortcut(opClass));
+                btn.setOnAction(e -> changeOrganization(() -> organization.removeShortcut(opClass)));
             } else {
                 btn.setTooltip(new Tooltip("Open " + opClass + " in Playground"));
                 btn.setOnAction(e -> {
@@ -354,7 +361,7 @@ public class HomeView extends BorderPane {
                 removeBtn.getStyleClass().add("subtle-action");
                 removeBtn.setTooltip(new Tooltip("Remove from " + listName));
                 removeBtn.setMinWidth(Region.USE_PREF_SIZE);
-                removeBtn.setOnAction(e -> organization.removeFromList(listName, opClass));
+                removeBtn.setOnAction(e -> changeOrganization(() -> organization.removeFromList(listName, opClass)));
 
                 var row = new HBox(6, openBtn, removeBtn);
                 row.setAlignment(Pos.CENTER_LEFT);
@@ -369,6 +376,17 @@ public class HomeView extends BorderPane {
         boolean showEmptyHint = !hasShortcuts && lists.isEmpty();
         shortcutsEmpty.setVisible(showEmptyHint);
         shortcutsEmpty.setManaged(showEmptyHint);
+    }
+
+    private void changeOrganization(Runnable change) {
+        try {
+            change.run();
+        } catch (java.io.UncheckedIOException failure) {
+            var alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR,
+                failure.getMessage());
+            if (getScene() != null) alert.initOwner(getScene().getWindow());
+            alert.show();
+        }
     }
 
     private String operationDisplayName(String className) {
@@ -424,7 +442,7 @@ public class HomeView extends BorderPane {
     private void refresh() {
         if (!observing || loading || transitioning) return;
         var runRequest = runObservation.request(false, false);
-        var task = CoreRequest.create(client -> new HomeSnapshot(
+        var task = CoreRequest.createInspection(client -> new HomeSnapshot(
             runRequest.execute(client),
             client.getTriggers(),
             client.getOperations(),

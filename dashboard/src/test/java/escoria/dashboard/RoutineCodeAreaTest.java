@@ -248,15 +248,15 @@ class RoutineCodeAreaTest {
     }
 
     @Test
-    void translatesCommonCompilerErrorsIntoPlainHints() {
-        String hint = RoutineEditor.friendlyCompilerSummary(
-            "error: cannot find symbol\nerror: missing return statement\nerror: ';' expected"
-        );
-        assertTrue(hint.contains("Quick hint:"));
-        assertTrue(hint.contains("wasn't recognized"));
-        assertTrue(hint.contains("return"));
-        assertTrue(hint.contains("semicolon"));
-        assertEquals("", RoutineEditor.friendlyCompilerSummary(""));
+    void displaysCompilerMessagesWithoutInferringTheirMeaningFromEnglishText() {
+        String messages = "Body line 2, column 5: no se encuentra el símbolo\n"
+            + "Body line 3, column 8: incompatible types";
+        String display = RoutineEditor.compilationDiagnostics(false, messages);
+        assertTrue(display.startsWith("Compilation failed"));
+        assertTrue(display.endsWith(messages));
+        assertFalse(display.contains("Quick hint:"));
+        assertEquals("Compiled! Restart Core to run this Routine in Playground.",
+            RoutineEditor.compilationDiagnostics(true, ""));
     }
 
     @Test

@@ -239,7 +239,7 @@ public class ActivityView extends BorderPane {
     private void refreshLabels() {
         if (loadingLabels) return;
         loadingLabels = true;
-        var task = CoreRequest.create(CoreClient::getOperations);
+        var task = CoreRequest.createInspection(CoreClient::getOperations);
         task.setOnSucceeded(event -> {
             loadingLabels = false;
             labels.update(task.getValue());
@@ -260,7 +260,7 @@ public class ActivityView extends BorderPane {
         reloadRequested = false;
         boolean history = "All Runs".equals(runSelection.getValue());
 
-        var task = CoreRequest.create(runObservation.request(history, replace));
+        var task = CoreRequest.createInspection(runObservation.request(history, replace));
 
         loadingRuns = true;
         task.setOnSucceeded(event -> {
@@ -453,7 +453,7 @@ public class ActivityView extends BorderPane {
             return;
         }
         UUID id = summary.id();
-        var task = CoreRequest.create(client -> client.getRun(id));
+        var task = CoreRequest.createInspection(client -> client.getRun(id));
         loadingDetails = true;
         task.setOnSucceeded(event -> {
             loadingDetails = false;

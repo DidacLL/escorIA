@@ -469,7 +469,7 @@ public class RunComparison extends BorderPane {
             return;
         }
         loadingRuns = true;
-        var task = CoreRequest.create(client -> new LoadedRuns(client.getRunSummaries(), client.getOperations()));
+        var task = CoreRequest.createInspection(client -> new LoadedRuns(client.getRunSummaries(), client.getOperations()));
 
         setDisable(true);
         status.setText("Loading Runs...");
@@ -595,7 +595,7 @@ public class RunComparison extends BorderPane {
             updateComparisonSummary();
         }
 
-        var task = CoreRequest.create(client -> client.getRun(id));
+        var task = CoreRequest.createInspection(client -> client.getRun(id));
 
         task.setOnSucceeded(event -> {
             if (slot.removed || slot.inspectGeneration != generation) {

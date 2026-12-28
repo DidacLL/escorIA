@@ -344,7 +344,7 @@ public class ConfigurationView extends BorderPane {
 
         Runnable load = () -> {
             refreshBtn.setDisable(true);
-            var task = CoreRequest.create(escoria.protocol.CoreClient::getSystemResources);
+            var task = CoreRequest.createInspection(escoria.protocol.CoreClient::getSystemResources);
             task.setOnSucceeded(e -> {
                 refreshBtn.setDisable(false);
                 var res = task.getValue();
