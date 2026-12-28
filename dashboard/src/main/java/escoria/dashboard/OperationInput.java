@@ -52,8 +52,10 @@ public class OperationInput extends VBox {
 
     enum FieldAffordance {
         PLAIN_TEXT,
+        SHORT_TEXT,
         LONG_TEXT,
-        FILE_PATH
+        FILE_PATH,
+        SHORTCUT
     }
 
     private record RecordField(FieldDTO field, OperationInput input, CheckBox omitToggle) {}
@@ -82,6 +84,7 @@ public class OperationInput extends VBox {
 
     private TypeDTO type;
     private boolean collectionElement;
+    private String fieldName;
 
     private TextInputControl text;
     private String restoredText;
@@ -101,17 +104,22 @@ public class OperationInput extends VBox {
     }
 
     public void show(TypeDTO type) {
-        showInternal(type, false);
+        showInternal(type, false, null);
     }
 
     /** Resets the current input form. */
     public void clear() {
-        showInternal(type, collectionElement);
+        showInternal(type, collectionElement, fieldName);
     }
 
     private void showInternal(TypeDTO type, boolean collectionElement) {
+        showInternal(type, collectionElement, null);
+    }
+
+    private void showInternal(TypeDTO type, boolean collectionElement, String fieldName) {
         this.type = type;
         this.collectionElement = collectionElement;
+        this.fieldName = fieldName;
 
         getChildren().clear();
         children.clear();
@@ -145,7 +153,7 @@ public class OperationInput extends VBox {
     private void showRecord() {
         for (var componentField : type.fields()) {
             var input = new OperationInput();
-            input.showInternal(componentField.type(), false);
+            input.showInternal(componentField.type(), false, componentField.name());
 
             children.add(input);
 
@@ -169,7 +177,7 @@ public class OperationInput extends VBox {
 
             CheckBox omitToggle = null;
             if (hasOmitToggle(componentField.type())) {
-                omitToggle = new CheckBox("Omit (null)");
+                omitToggle = new CheckBox("Optional (skip)");
                 omitToggle.getStyleClass().add("dashboard-muted");
                 omitToggle.setTooltip(new Tooltip("Leave this optional field unspecified"));
                 CheckBox toggleRef = omitToggle;
@@ -216,10 +224,13 @@ public class OperationInput extends VBox {
             recordFields.add(new RecordField(componentField, input, omitToggle));
             component.getChildren().add(header);
 
-            if (componentField.description() != null && !componentField.description().isBlank()) {
-                var hint = new Label(componentField.description());
+            String fieldHint = componentField.description() != null && !componentField.description().isBlank()
+                ? componentField.description()
+                : defaultFieldHint(componentField.type());
+            if (!fieldHint.isBlank()) {
+                var hint = new Label(fieldHint);
                 hint.setWrapText(true);
-                hint.setStyle("-fx-opacity: 0.75; -fx-font-size: 0.9em;");
+                hint.getStyleClass().add("dashboard-muted");
                 component.getChildren().add(hint);
             }
             component.getChildren().addAll(fieldStatus, input);
@@ -227,6 +238,20 @@ public class OperationInput extends VBox {
 
             getChildren().add(component);
         }
+    }
+
+    private static String defaultFieldHint(TypeDTO fieldType) {
+        if (fieldType == null) return "";
+        if (fieldType.description() != null && !fieldType.description().isBlank()) {
+            return fieldType.description();
+        }
+        if (fieldType.elementType() != null) {
+            return "List of " + ClassNames.display(fieldType.elementType().name()) + " values.";
+        }
+        if (fieldType.enumValues() != null && !fieldType.enumValues().isEmpty()) {
+            return "Choose one of: " + String.join(", ", fieldType.enumValues());
+        }
+        return "";
     }
 
     private void showCollection() {
@@ -588,7 +613,7 @@ public class OperationInput extends VBox {
     }
 
     private void showSupportedTextScalar() {
-        FieldAffordance affordance = classifyField(type, collectionElement);
+        FieldAffordance affordance = classifyField(type, collectionElement, fieldName);
         boolean preserveControlChars = "java.lang.String".equals(type.name());
 
 
@@ -673,6 +698,13 @@ public class OperationInput extends VBox {
 
                 getChildren().addAll(row, statusLabel);
             }
+            case SHORTCUT -> {
+                HBox.setHgrow(text, Priority.ALWAYS);
+                var recordBtn = ShortcutCapture.recordButton(text);
+                var row = new HBox(6, text, recordBtn);
+                row.setAlignment(Pos.CENTER_LEFT);
+                getChildren().add(row);
+            }
             default -> getChildren().add(text);
         }
     }
@@ -751,6 +783,8 @@ public class OperationInput extends VBox {
         }
         return switch (affordance) {
             case FILE_PATH -> "File or folder path (choose or drop)";
+            case SHORTCUT -> "Press Record or type (e.g. Ctrl+Alt+T)";
+            case SHORT_TEXT -> "Enter value…";
             default -> switch (typeName) {
                 case "java.lang.String" -> "Enter text…";
                 case "byte", "short", "int", "long", "java.math.BigInteger" -> "Enter whole number…";
@@ -763,10 +797,10 @@ public class OperationInput extends VBox {
     }
 
     static FieldAffordance classifyField(TypeDTO type) {
-        return classifyField(type, false);
+        return classifyField(type, false, null);
     }
 
-    private static FieldAffordance classifyField(TypeDTO type, boolean collectionElement) {
+    private static FieldAffordance classifyField(TypeDTO type, boolean collectionElement, String fieldName) {
         if (type == null) {
             return FieldAffordance.PLAIN_TEXT;
         }
@@ -774,6 +808,24 @@ public class OperationInput extends VBox {
             return FieldAffordance.FILE_PATH;
         }
         if ("java.lang.String".equals(type.name())) {
+            if (fieldName != null && !fieldName.isBlank()) {
+                String lower = fieldName.toLowerCase(java.util.Locale.ROOT);
+                if (lower.equals("shortcut") || lower.equals("hotkey")
+                    || lower.equals("keybind") || lower.equals("keybinding")) {
+                    return FieldAffordance.SHORTCUT;
+                }
+                if (lower.equals("directory") || lower.equals("folder")
+                    || lower.equals("filepath") || lower.equals("path")) {
+                    return FieldAffordance.FILE_PATH;
+                }
+                if (lower.equals("label") || lower.equals("dailytime")
+                    || lower.equals("processname") || lower.equals("titlecontains")
+                    || lower.equals("containstext") || lower.equals("eventname")
+                    || lower.equals("language") || lower.equals("rulesetname")
+                    || lower.equals("fieldname") || lower.equals("patternhint")) {
+                    return FieldAffordance.SHORT_TEXT;
+                }
+            }
             return collectionElement ? FieldAffordance.PLAIN_TEXT : FieldAffordance.LONG_TEXT;
         }
         return FieldAffordance.PLAIN_TEXT;

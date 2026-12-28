@@ -46,6 +46,9 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
+import javafx.scene.control.TreeCell;
+import javafx.scene.control.TreeItem;
+import javafx.scene.control.TreeView;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
@@ -64,23 +67,33 @@ public class RoutineEditor extends BorderPane {
         List<RoutineSource> routines
     ) {}
 
+    private record BuiltInCategory(String label, int count, boolean advanced) {}
+
     private static final RoutineSource EMPTY = new RoutineSource(
-        "", "", "", null, "", "", false, List.of(), List.of(), ""
+        "", "", "", null, "String", "String", false, List.of(), List.of(), ""
     );
 
     private static final String BODY_PLACEHOLDER = """
-        // Write plain Java instructions for what this Routine should do.
+        // Write plain Java — no extra boilerplate needed.
         //
-        //   • Read what was passed in with `input`
-        //   • Type `@` to find and insert an Operation by its name
-        //   • Click "Template" or "Insert call" above to start faster
-        //   • Finish with `return` to send back the result""";
+        //   • Use Toolkit static helpers directly (e.g. DesktopText, Documents, RetainedInformation)
+        //   • Read text passed in via `input` (or switch to "No input" above for standalone automations)
+        //   • Click "Template" for ready plain-Java examples, or pick any Built-in tool on the left
+        //   • Finish with `return ...;` to return a result""";
 
     private final List<RoutineSource> allRoutines = new ArrayList<>();
+    private final List<OperationDTO> allBuiltIns = new ArrayList<>();
     private final javafx.collections.ObservableList<RoutineSource> routineItems = FXCollections.observableArrayList();
     private final FilteredList<RoutineSource> filteredRoutines = new FilteredList<>(routineItems, r -> true);
     private final TextField routineFilter = new TextField();
     private final ListView<RoutineSource> routines = new ListView<>(filteredRoutines);
+    private final TreeItem<Object> builtInRoot = new TreeItem<>("root");
+    private final TreeView<Object> builtIns = new TreeView<>(builtInRoot);
+    private final BorderPane rightHost = new BorderPane();
+    private final ComboBox<String> signaturePreset = new ComboBox<>();
+    private boolean syncingPreset;
+    private VBox editorWorkspace;
+    private OperationDTO inspectedBuiltIn;
 
     private final TextField className = new TextField();
     private final TextField title = new TextField();
@@ -155,7 +168,7 @@ public class RoutineEditor extends BorderPane {
         body.setOnSave(this::save);
 
         // --- Sidebar ---
-        routineFilter.setPromptText("Search…");
+        routineFilter.setPromptText("Search all routines & tools…");
         routineFilter.textProperty().addListener((o, prev, value) -> {
             String needle = value == null ? "" : value.strip().toLowerCase(Locale.ROOT);
             filteredRoutines.setPredicate(src -> {
@@ -164,8 +177,14 @@ public class RoutineEditor extends BorderPane {
                 String c = src.className() == null ? "" : src.className().toLowerCase(Locale.ROOT);
                 return t.contains(needle) || c.contains(needle);
             });
+            rebuildBuiltInTree(needle);
         });
 
+        var emptyMine = new Label("No custom Routines yet.\nClick + New Routine to write plain Java, or pick any built-in tool below.");
+        emptyMine.setWrapText(true);
+        emptyMine.setStyle("-fx-text-fill: #656d76; -fx-font-size: 11.5px; -fx-padding: 8;");
+        routines.setPlaceholder(emptyMine);
+        routines.setPrefHeight(150);
         routines.setCellFactory(view -> new ListCell<>() {
             @Override
             protected void updateItem(RoutineSource source, boolean empty) {
@@ -192,27 +211,116 @@ public class RoutineEditor extends BorderPane {
         });
         routines.getSelectionModel().selectedItemProperty().addListener(
             (observable, previous, source) -> {
-                if (changingSelection || source == activeSource) return;
-                restoreSelection();
-                if (source != null) beforeLeaving(() -> presentSource(source));
+                if (changingSelection) return;
+                if (source != null) {
+                    changingSelection = true;
+                    try {
+                        builtIns.getSelectionModel().clearSelection();
+                    } finally {
+                        changingSelection = false;
+                    }
+                    inspectedBuiltIn = null;
+                    showEditorWorkspace();
+                    if (source == activeSource) return;
+                    restoreSelection();
+                    beforeLeaving(() -> presentSource(source));
+                }
             }
         );
 
-        var create = new Button("+ New");
+        builtIns.setShowRoot(false);
+        builtIns.setCellFactory(view -> new TreeCell<>() {
+            @Override
+            protected void updateItem(Object item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setGraphic(null);
+                    setTooltip(null);
+                    return;
+                }
+                if (item instanceof BuiltInCategory cat) {
+                    var label = new Label(cat.label() + " (" + cat.count() + ")");
+                    label.getStyleClass().add("dashboard-group-header");
+                    label.setStyle(cat.advanced()
+                        ? "-fx-font-weight: 600; -fx-opacity: 0.78;"
+                        : "-fx-font-weight: 700;");
+                    setText(null);
+                    setGraphic(label);
+                    setTooltip(new Tooltip(cat.label()));
+                    return;
+                }
+                if (item instanceof OperationDTO op) {
+                    String displayTitle = op.title() != null && !op.title().isBlank()
+                        ? op.title()
+                        : ClassNames.display(op.className());
+                    var nameLabel = new Label(displayTitle);
+                    nameLabel.setStyle("-fx-font-weight: 600; -fx-font-size: 12px;");
+                    var kindLabel = new Label(isShippedRoutine(op) ? "Shipped Routine" : "Built-in Operation");
+                    kindLabel.setStyle("-fx-text-fill: #656d76; -fx-font-size: 10.5px;");
+                    var cell = new VBox(1, nameLabel, kindLabel);
+                    cell.setPadding(new Insets(2, 0, 2, 0));
+                    setText(null);
+                    setGraphic(cell);
+                    setTooltip(new Tooltip(op.className()));
+                }
+            }
+        });
+        builtIns.getSelectionModel().selectedItemProperty().addListener(
+            (observable, previous, item) -> {
+                if (changingSelection || item == null || !(item.getValue() instanceof OperationDTO op)) return;
+                changingSelection = true;
+                try {
+                    routines.getSelectionModel().clearSelection();
+                } finally {
+                    changingSelection = false;
+                }
+                inspectedBuiltIn = op;
+                showBuiltInInspector(op);
+            }
+        );
+
+        var create = new Button("+ New Routine");
         create.setMinWidth(Region.USE_PREF_SIZE);
-        create.setOnAction(event -> beforeLeaving(() -> presentSource(null)));
+        create.setOnAction(event -> beforeLeaving(() -> {
+            changingSelection = true;
+            try {
+                builtIns.getSelectionModel().clearSelection();
+            } finally {
+                changingSelection = false;
+            }
+            inspectedBuiltIn = null;
+            showEditorWorkspace();
+            presentSource(null);
+        }));
 
         var refresh = new Button("Refresh");
         refresh.setMinWidth(Region.USE_PREF_SIZE);
         refresh.setOnAction(event -> refresh());
 
-        var sidebarTitle = new Label("Routines");
+        var sidebarTitle = new Label("My Routines (editable)");
         sidebarTitle.getStyleClass().add("routine-heading");
+        var builtInTitle = new Label("Built-in Routines & Operations");
+        builtInTitle.getStyleClass().add("routine-heading");
+        var builtInNote = new Label("Shipped with escorIA (read-only). Click any item to inspect, run in Playground, or compose.");
+        builtInNote.setWrapText(true);
+        builtInNote.setMinHeight(Region.USE_PREF_SIZE);
+        builtInNote.setStyle("-fx-text-fill: #656d76; -fx-font-size: 11px;");
+
         var listButtons = new HBox(6, create, refresh);
-        var sidebar = new VBox(8, sidebarTitle, listButtons, routineFilter, routines);
+        var sidebar = new VBox(
+            7,
+            sidebarTitle,
+            listButtons,
+            routineFilter,
+            routines,
+            builtInTitle,
+            builtInNote,
+            builtIns
+        );
         sidebar.getStyleClass().add("routine-sidebar");
-        sidebar.setMinWidth(180);
-        VBox.setVgrow(routines, Priority.ALWAYS);
+        sidebar.setMinWidth(220);
+        VBox.setVgrow(builtIns, Priority.ALWAYS);
 
         // --- Compact header card ---
         title.setPromptText("e.g. Summarize notes");
@@ -242,28 +350,58 @@ public class RoutineEditor extends BorderPane {
         clearFamily.setMinWidth(Region.USE_PREF_SIZE);
         clearFamily.setOnAction(event -> family.setValue(null));
 
+        signaturePreset.getItems().setAll(
+            "Text input → Text output",
+            "No input (runs on hotkey/schedule) → Text output",
+            "No input → No output (action only)",
+            "Custom Java types / Family…"
+        );
+        signaturePreset.setMaxWidth(Double.MAX_VALUE);
+        signaturePreset.setValue("Text input → Text output");
+        signaturePreset.valueProperty().addListener((o, prev, chosen) -> {
+            if (syncingPreset || chosen == null) return;
+            switch (chosen) {
+                case "Text input → Text output" -> {
+                    family.setValue(null);
+                    setTypeText(inputType, "String");
+                    setTypeText(outputType, "String");
+                }
+                case "No input (runs on hotkey/schedule) → Text output" -> {
+                    family.setValue(null);
+                    setTypeText(inputType, "Void");
+                    setTypeText(outputType, "String");
+                }
+                case "No input → No output (action only)" -> {
+                    family.setValue(null);
+                    setTypeText(inputType, "Void");
+                    setTypeText(outputType, "Void");
+                }
+                default -> {
+                    if (advancedPane != null) advancedPane.setExpanded(true);
+                }
+            }
+            updateContract();
+            updateAdvancedTitle();
+            body.recheck();
+        });
+
         var mainGrid = new GridPane();
         mainGrid.setHgap(10);
         mainGrid.setVgap(8);
         var m0 = new ColumnConstraints();
-        m0.setPercentWidth(34);
+        m0.setPercentWidth(58);
         var m1 = new ColumnConstraints();
-        m1.setPercentWidth(33);
-        var m2 = new ColumnConstraints();
-        m2.setPercentWidth(33);
-        mainGrid.getColumnConstraints().addAll(m0, m1, m2);
+        m1.setPercentWidth(42);
+        mainGrid.getColumnConstraints().addAll(m0, m1);
 
-        mainGrid.add(field("Title *", "Name for this Routine, e.g. Summarize notes. Used for display, @name insertion, and auto-generating the Java class name.", title), 0, 0, 3, 1);
+        mainGrid.add(field("Title *", "Name for this Routine, e.g. Summarize clipboard or Daily check.", title), 0, 0);
+        mainGrid.add(field("Takes & returns", "Choose a quick preset or open Contract & advanced below for custom Java types.", signaturePreset), 1, 0);
 
-        mainGrid.add(field("Family", "Optional group of interchangeable Operations. Picking one automatically fills Input and Output for you.", new HBox(4, family, clearFamily)), 0, 1);
-        mainGrid.add(field("Input type *", "What this Routine receives when it runs, e.g. String.", inputType), 1, 1);
-        mainGrid.add(field("Output type *", "What this Routine returns when it finishes, e.g. String.", outputType), 2, 1);
-
-        // --- Collapsed Advanced / Optional section ---
+        // --- Collapsed Contract & Advanced section ---
         imports.setPrefRowCount(2);
         imports.setMinHeight(48);
         imports.getStyleClass().add("routine-mono-area");
-        imports.setPromptText("One fully qualified class per line (auto-added when inserting Operations)");
+        imports.setPromptText("One fully qualified class per line (auto-added when inserting calls)");
 
         sharedOperations.setPrefRowCount(2);
         sharedOperations.setMinHeight(48);
@@ -274,10 +412,12 @@ public class RoutineEditor extends BorderPane {
         advGrid.setHgap(10);
         advGrid.setVgap(8);
         var a0 = new ColumnConstraints();
-        a0.setPercentWidth(50);
+        a0.setPercentWidth(34);
         var a1 = new ColumnConstraints();
-        a1.setPercentWidth(50);
-        advGrid.getColumnConstraints().addAll(a0, a1);
+        a1.setPercentWidth(33);
+        var a2 = new ColumnConstraints();
+        a2.setPercentWidth(33);
+        advGrid.getColumnConstraints().addAll(a0, a1, a2);
 
         var resumableRow = new HBox(6,
             resumable,
@@ -286,13 +426,16 @@ public class RoutineEditor extends BorderPane {
         );
         resumableRow.setAlignment(Pos.CENTER_LEFT);
 
-        advGrid.add(field("Class name", "Automatically generated from Title. Only edit if you need a specific Java identifier.", className), 0, 0);
-        advGrid.add(field("Description", "Short note explaining what this Routine does.", description), 1, 0);
-        advGrid.add(resumableRow, 0, 1, 2, 1);
-        advGrid.add(field("Imports", "Extra Java classes this Routine needs. Added automatically when you insert an Operation.", imports), 0, 2);
-        advGrid.add(field("Shared Operations", "Only needed for heavy Operations (like loaded AI models) you want to keep ready in memory instead of loading each time.\nFormat: <Type> <name>", sharedOperations), 1, 2);
+        advGrid.add(field("Family", "Optional group of interchangeable Operations. Picking one fills Input and Output automatically.", new HBox(4, family, clearFamily)), 0, 0);
+        advGrid.add(field("Input type *", "Java type passed into execute(input, output), e.g. String or Void.", inputType), 1, 0);
+        advGrid.add(field("Output type *", "Java type returned by execute(...), e.g. String or Void.", outputType), 2, 0);
+        advGrid.add(field("Class name", "Auto-generated from Title. Only edit if you need a specific Java identifier.", className), 0, 1);
+        advGrid.add(field("Description", "Short note explaining what this Routine does.", description), 1, 1, 2, 1);
+        advGrid.add(resumableRow, 0, 2, 3, 1);
+        advGrid.add(field("Imports", "Extra Java classes this Routine needs (auto-added for Toolkit & Operations).", imports), 0, 3, 2, 1);
+        advGrid.add(field("Shared Operations", "Keep heavy Operations ready in memory.\nFormat: <Type> <name>", sharedOperations), 2, 3);
 
-        advancedPane = new TitledPane("Advanced (optional)", advGrid);
+        advancedPane = new TitledPane("Contract & advanced (String → String)", advGrid);
         advancedPane.getStyleClass().add("routine-advanced-pane");
         advancedPane.setExpanded(false);
 
@@ -428,12 +571,13 @@ public class RoutineEditor extends BorderPane {
         editorSplit.setDividerPositions(0.80);
         editorSplit.setMinWidth(0);
 
-        var rightPane = new VBox(8, headerCard, editorSplit);
-        rightPane.setMinWidth(0);
+        editorWorkspace = new VBox(8, headerCard, editorSplit);
+        editorWorkspace.setMinWidth(0);
         VBox.setVgrow(editorSplit, Priority.ALWAYS);
+        rightHost.setCenter(editorWorkspace);
 
-        var split = new SplitPane(sidebar, rightPane);
-        split.setDividerPositions(0.21);
+        var split = new SplitPane(sidebar, rightHost);
+        split.setDividerPositions(0.24);
         setPadding(new Insets(10));
         setCenter(split);
 
@@ -469,6 +613,8 @@ public class RoutineEditor extends BorderPane {
         sharedOperations.textProperty().addListener((o, a, b) -> { updateDirty(); updateContract(); updateAdvancedTitle(); });
         body.textProperty().addListener((o, a, b) -> updateDirty());
 
+        showSource(EMPTY);
+        baseline = readForm();
         updateDirty();
         updateContract();
         updateAdvancedTitle();
@@ -663,8 +809,26 @@ public class RoutineEditor extends BorderPane {
         menu.setTooltip(new Tooltip("Insert a starter Java snippet into the body."));
 
         menu.getItems().addAll(
-            templateItem("Pass-through (return input)", () -> "return input;\n"),
-            templateItem("Run an Operation", () -> {
+            templateItem("Show desktop text notice (Toolkit)", () -> {
+                addEditorImport("escoria.toolkit.DesktopText");
+                addEditorImport("java.time.Duration");
+                return "DesktopText.showText(\"Hello from escorIA\", Duration.ofSeconds(3));\nreturn \"Shown\";\n";
+            }),
+            templateItem("Read selected text under pointer (Toolkit)", () -> {
+                addEditorImport("escoria.toolkit.DesktopSelection");
+                return "String selected = DesktopSelection.system()\n"
+                    + "    .flatMap(DesktopSelection::underPointer)\n"
+                    + "    .orElse(\"\");\n"
+                    + "return selected;\n";
+            }),
+            templateItem("Save a note to Retained Information (Toolkit)", () -> {
+                addEditorImport("escoria.toolkit.RetainedInformation");
+                return "RetainedInformation.writeText(\"notes\", \"quick-note\", input == null ? \"\" : input);\n"
+                    + "return \"Saved\";\n";
+            }),
+            templateItem("Ask owner & notify", () ->
+                "core.notifyOwner(\"Working...\");\nString answer = core.askOwner(\"Proceed?\");\nreturn answer;\n"),
+            templateItem("Run selected Operation", () -> {
                 var selected = operationPicker.getValue();
                 if (selected == null) {
                     diagnostics.setText("Pick an Operation from the dropdown next to Template first, then try again.");
@@ -676,10 +840,6 @@ public class RoutineEditor extends BorderPane {
                 String varName = uniqueVarName(ClassNames.display(selected.className()));
                 return operationCallSnippet(selected, varName) + "\nreturn " + varName + ";\n";
             }),
-            templateItem("Emit intermediate output", () ->
-                "output.accept(input);\nreturn input;\n"),
-            templateItem("Ask owner & notify", () ->
-                "core.notifyOwner(\"Working...\");\nString answer = core.askOwner(\"Proceed?\");\nreturn answer;\n"),
             templateItem("Resumable checkpoint", () -> {
                 resumable.setSelected(true);
                 return "var step1 = input;\ncheckpoint(step1);\nreturn step1;\n";
@@ -791,16 +951,40 @@ public class RoutineEditor extends BorderPane {
 
     private void updateAdvancedTitle() {
         if (advancedPane == null) return;
+        String inLabel = getTypeText(inputType);
+        String outLabel = getTypeText(outputType);
+        String sig = (inLabel.isEmpty() ? "?" : ClassNames.display(inLabel))
+            + " → " + (outLabel.isEmpty() ? "?" : ClassNames.display(outLabel));
+        syncPresetChoice(inLabel, outLabel);
         var summary = new ArrayList<String>();
+        summary.add(sig);
+        if (family.getValue() != null) summary.add(ClassNames.display(family.getValue().className()));
         if (resumable.isSelected()) summary.add("Resumable");
         int importCount = readLines(imports).size();
         if (importCount > 0) summary.add(importCount + (importCount == 1 ? " import" : " imports"));
         int sharedCount = readLines(sharedOperations).size();
         if (sharedCount > 0) summary.add(sharedCount + " shared");
-        if (!description.getText().isBlank()) summary.add("description");
-        advancedPane.setText(summary.isEmpty()
-            ? "Advanced (optional)"
-            : "Advanced — " + String.join(", ", summary));
+        advancedPane.setText("Contract & advanced — " + String.join(", ", summary));
+    }
+
+    private void syncPresetChoice(String inType, String outType) {
+        if (syncingPreset) return;
+        syncingPreset = true;
+        try {
+            if (family.getValue() != null) {
+                signaturePreset.setValue("Custom Java types / Family…");
+            } else if ("String".equals(inType) && "String".equals(outType)) {
+                signaturePreset.setValue("Text input → Text output");
+            } else if ("Void".equals(inType) && "String".equals(outType)) {
+                signaturePreset.setValue("No input (runs on hotkey/schedule) → Text output");
+            } else if ("Void".equals(inType) && "Void".equals(outType)) {
+                signaturePreset.setValue("No input → No output (action only)");
+            } else {
+                signaturePreset.setValue("Custom Java types / Family…");
+            }
+        } finally {
+            syncingPreset = false;
+        }
     }
 
     private static String defaultLiteral(TypeDTO type) {
@@ -1679,6 +1863,22 @@ public class RoutineEditor extends BorderPane {
                 allRoutines.addAll(data.routines());
                 routines.getSelectionModel().clearSelection();
                 routineItems.setAll(data.routines());
+
+                var userRoutineClasses = new HashSet<String>();
+                for (var r : data.routines()) {
+                    if (r.className() != null) userRoutineClasses.add(r.className());
+                }
+                var shipped = data.operations().stream()
+                    .filter(op -> !userRoutineClasses.contains(op.className()))
+                    .sorted(Comparator
+                        .comparing(OperationDTO::advanced)
+                        .thenComparing(op -> builtInCategory(op), String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(op -> op.title() == null || op.title().isBlank()
+                            ? ClassNames.display(op.className()) : op.title(), String.CASE_INSENSITIVE_ORDER))
+                    .toList();
+                allBuiltIns.clear();
+                allBuiltIns.addAll(shipped);
+                rebuildBuiltInTree(routineFilter.getText() == null ? "" : routineFilter.getText().strip().toLowerCase(Locale.ROOT));
             } finally {
                 changingSelection = false;
             }
@@ -1688,6 +1888,177 @@ public class RoutineEditor extends BorderPane {
                 .orElse(null);
             presentSource(selected);
         }));
+    }
+
+    private void rebuildBuiltInTree(String needle) {
+        boolean filtering = needle != null && !needle.isEmpty();
+        var primaryByGroup = new LinkedHashMap<String, List<OperationDTO>>();
+        var advancedList = new ArrayList<OperationDTO>();
+        for (OperationDTO op : allBuiltIns) {
+            if (filtering) {
+                String t = op.title() == null ? "" : op.title().toLowerCase(Locale.ROOT);
+                String c = op.className() == null ? "" : op.className().toLowerCase(Locale.ROOT);
+                String d = op.description() == null ? "" : op.description().toLowerCase(Locale.ROOT);
+                String cat = op.category() == null ? "" : op.category().toLowerCase(Locale.ROOT);
+                if (!t.contains(needle) && !c.contains(needle) && !d.contains(needle) && !cat.contains(needle)) {
+                    continue;
+                }
+            }
+            if (op.advanced()) {
+                advancedList.add(op);
+            } else {
+                primaryByGroup.computeIfAbsent(builtInCategory(op), ignored -> new ArrayList<>()).add(op);
+            }
+        }
+
+        builtInRoot.getChildren().clear();
+        for (var entry : primaryByGroup.entrySet()) {
+            var groupItem = new TreeItem<Object>(new BuiltInCategory(entry.getKey(), entry.getValue().size(), false));
+            groupItem.setExpanded(true);
+            for (OperationDTO op : entry.getValue()) {
+                groupItem.getChildren().add(new TreeItem<Object>(op));
+            }
+            builtInRoot.getChildren().add(groupItem);
+        }
+        if (!advancedList.isEmpty()) {
+            var advItem = new TreeItem<Object>(new BuiltInCategory("Advanced building blocks", advancedList.size(), true));
+            advItem.setExpanded(filtering);
+            for (OperationDTO op : advancedList) {
+                advItem.getChildren().add(new TreeItem<Object>(op));
+            }
+            builtInRoot.getChildren().add(advItem);
+        }
+    }
+
+    private static String builtInCategory(OperationDTO op) {
+        if (op.category() != null && !op.category().isBlank()) {
+            return op.category().strip();
+        }
+        if (op.families() != null && !op.families().isEmpty()) {
+            return OperationInput.humanizeFieldName(ClassNames.display(op.families().getFirst()));
+        }
+        return "General";
+    }
+
+    private static boolean isShippedRoutine(OperationDTO op) {
+        if (op == null || op.className() == null) return false;
+        String name = op.className();
+        return name.contains(".routines.") || name.endsWith("Routine");
+    }
+
+    private void showEditorWorkspace() {
+        if (rightHost.getCenter() != editorWorkspace) {
+            rightHost.setCenter(editorWorkspace);
+        }
+    }
+
+    private void showBuiltInInspector(OperationDTO op) {
+        String displayTitle = op.title() != null && !op.title().isBlank()
+            ? op.title() : ClassNames.display(op.className());
+        boolean shippedRoutine = isShippedRoutine(op);
+
+        var heading = new Label(displayTitle);
+        heading.getStyleClass().add("dashboard-heading");
+
+        var badge = new Label(shippedRoutine ? "Shipped Routine (built-in)" : "Built-in Operation");
+        badge.getStyleClass().addAll("result-summary-badge", "badge-neutral");
+
+        var explain = new Label(
+            "Routines and Operations share the exact same execution contract in escorIA. "
+                + "Built-in implementations ship compiled with escorIA so they are read-only here: "
+                + "run them directly in Playground, assign them to Triggers in Configuration, or "
+                + "compose them into your own editable Routine."
+        );
+        explain.getStyleClass().add("dashboard-muted");
+        explain.setWrapText(true);
+
+        var descText = op.description() == null || op.description().isBlank()
+            ? "No description provided." : op.description();
+        var desc = new Label(descText);
+        desc.setWrapText(true);
+
+        var details = new GridPane();
+        details.setHgap(12);
+        details.setVgap(6);
+        details.addRow(0, boldMeta("Class"), new Label(op.className()));
+        details.addRow(1, boldMeta("Input"), new Label(op.inputType() == null ? "Void" : ClassNames.display(op.inputType().name())));
+        details.addRow(2, boldMeta("Output"), new Label(op.outputType() == null ? "Void" : ClassNames.display(op.outputType().name())));
+        if (op.families() != null && !op.families().isEmpty()) {
+            String fams = String.join(", ", op.families().stream().map(ClassNames::display).toList());
+            details.addRow(3, boldMeta("Families"), new Label(fams));
+        }
+
+        var snippet = new TextArea(operationCallSnippet(op));
+        snippet.setEditable(false);
+        snippet.setPrefRowCount(3);
+        snippet.getStyleClass().add("routine-mono-area");
+
+        var runBtn = new Button("Run in Playground");
+        runBtn.getStyleClass().add("primary-action");
+        runBtn.setMinWidth(Region.USE_PREF_SIZE);
+        runBtn.setDisable(onOpenInPlayground == null);
+        runBtn.setOnAction(e -> {
+            if (onOpenInPlayground != null) onOpenInPlayground.accept(op.className());
+        });
+
+        var composeNewBtn = new Button("Compose into new Routine");
+        composeNewBtn.setMinWidth(Region.USE_PREF_SIZE);
+        composeNewBtn.setOnAction(e -> beforeLeaving(() -> {
+            changingSelection = true;
+            try {
+                builtIns.getSelectionModel().clearSelection();
+            } finally {
+                changingSelection = false;
+            }
+            inspectedBuiltIn = null;
+            showEditorWorkspace();
+            presentSource(null);
+            operationPicker.setValue(op);
+            insertSelectedOperationCall();
+        }));
+
+        var insertDraftBtn = new Button("Insert call into current draft");
+        insertDraftBtn.setMinWidth(Region.USE_PREF_SIZE);
+        insertDraftBtn.setOnAction(e -> {
+            changingSelection = true;
+            try {
+                builtIns.getSelectionModel().clearSelection();
+            } finally {
+                changingSelection = false;
+            }
+            inspectedBuiltIn = null;
+            showEditorWorkspace();
+            operationPicker.setValue(op);
+            insertSelectedOperationCall();
+        });
+
+        var actions = new javafx.scene.layout.FlowPane(8, 6, runBtn, composeNewBtn, insertDraftBtn);
+        var headerRow = new HBox(10, heading, badge);
+        headerRow.setAlignment(Pos.CENTER_LEFT);
+
+        var card = new VBox(
+            12,
+            headerRow,
+            explain,
+            desc,
+            details,
+            boldMeta("How to call from a custom Routine"),
+            snippet,
+            actions
+        );
+        card.getStyleClass().add("routine-card");
+        card.setPadding(new Insets(14));
+
+        var scroll = new javafx.scene.control.ScrollPane(card);
+        scroll.setFitToWidth(true);
+        rightHost.setCenter(scroll);
+    }
+
+    private static Label boldMeta(String text) {
+        var label = new Label(text);
+        label.setStyle("-fx-font-weight: 600;");
+        label.setMinWidth(Region.USE_PREF_SIZE);
+        return label;
     }
 
     private void save() {

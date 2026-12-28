@@ -76,6 +76,7 @@ final class TriggerConfigurationView extends BorderPane {
     private final ValueEditor genericConfig = new ValueEditor();
 
     private final TextField operationFilter = new TextField();
+    private final CheckBox showAdvancedOps = new CheckBox("Show advanced building blocks");
     private final ComboBox<OperationDTO> operationBox;
     private final Label operationDescription = new Label();
 
@@ -141,6 +142,14 @@ final class TriggerConfigurationView extends BorderPane {
                     setTooltip(null);
                     return;
                 }
+                var toggle = new CheckBox();
+                toggle.setSelected(trigger.enabled());
+                toggle.setTooltip(new Tooltip(trigger.enabled() ? "Disable trigger" : "Enable trigger"));
+                toggle.setOnAction(e -> {
+                    e.consume();
+                    toggleTriggerInline(trigger, toggle);
+                });
+
                 var nameLbl = new Label(trigger.name());
                 nameLbl.setStyle("-fx-font-weight: bold;");
 
@@ -150,9 +159,9 @@ final class TriggerConfigurationView extends BorderPane {
                     trigger.enabled() ? "badge-success" : "badge-neutral"
                 );
 
-                var topRow = new HBox(6, nameLbl, new Region(), badge);
+                var topRow = new HBox(6, toggle, nameLbl, new Region(), badge);
                 topRow.setAlignment(Pos.CENTER_LEFT);
-                HBox.setHgrow(topRow.getChildren().get(1), Priority.ALWAYS);
+                HBox.setHgrow(topRow.getChildren().get(2), Priority.ALWAYS);
 
                 var subLbl = new Label(TriggerLabels.describeRule(
                     trigger, triggerTypeTitle(trigger), operationTitle(trigger)
@@ -190,7 +199,7 @@ final class TriggerConfigurationView extends BorderPane {
         editorHint.getStyleClass().add("dashboard-muted");
         editorHint.setWrapText(true);
 
-        nameField.setPromptText("e.g. Companion click action or Inbox watcher");
+        nameField.setPromptText("e.g. Global hotkey Ctrl+Alt+T, Right-click summarize, or Inbox watcher");
         typeDescription.getStyleClass().add("dashboard-muted");
         typeDescription.setWrapText(true);
 
@@ -213,6 +222,8 @@ final class TriggerConfigurationView extends BorderPane {
 
         operationFilter.setPromptText("Filter Operations & Routines…");
         operationFilter.textProperty().addListener((o, old, query) -> filterOperationChoices(query));
+        showAdvancedOps.getStyleClass().add("dashboard-muted");
+        showAdvancedOps.selectedProperty().addListener((o, old, show) -> filterOperationChoices(operationFilter.getText()));
         operationDescription.getStyleClass().add("dashboard-muted");
         operationDescription.setWrapText(true);
         operationBox.valueProperty().addListener((o, old, selected) -> {
@@ -242,7 +253,7 @@ final class TriggerConfigurationView extends BorderPane {
             new Label("Name"), nameField,
             new Label("When (trigger source)"), typeBox, typeDescription,
             eventSection, genericConfig,
-            new Label("Do (Operation or Routine)"), operationFilter, operationBox, operationDescription,
+            new Label("Do (Operation or Routine)"), operationFilter, showAdvancedOps, operationBox, operationDescription,
             useInput, inputEditor,
             enabledCheck,
             actionRow,
@@ -450,8 +461,10 @@ final class TriggerConfigurationView extends BorderPane {
     private void filterOperationChoices(String query) {
         if (populating) return;
         String needle = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+        boolean includeAdvanced = showAdvancedOps.isSelected() || !needle.isEmpty();
         OperationDTO current = operationBox.getValue();
         var filtered = sortedOperations.stream()
+            .filter(op -> includeAdvanced || !op.advanced() || (current != null && op.className().equals(current.className())))
             .filter(op -> needle.isEmpty()
                 || organization.displayName(op.className(), op.title()).toLowerCase(Locale.ROOT).contains(needle)
                 || op.className().toLowerCase(Locale.ROOT).contains(needle)
@@ -637,8 +650,32 @@ final class TriggerConfigurationView extends BorderPane {
         return box;
     }
 
+    private void toggleTriggerInline(TriggerDTO trigger, CheckBox toggle) {
+        if (busy || trigger == null) {
+            return;
+        }
+        boolean desired = toggle.isSelected();
+        busy = true;
+        toggle.setDisable(true);
+        updateControlStates();
+        var task = CoreRequest.create(client -> client.setTriggerEnabled(trigger.id(), desired));
+        task.setOnSucceeded(e -> {
+            busy = false;
+            problemLabel.setText("");
+            refresh(trigger.id());
+        });
+        task.setOnFailed(e -> {
+            busy = false;
+            toggle.setSelected(!desired);
+            toggle.setDisable(false);
+            problemLabel.setText(task.getException().getMessage());
+            updateControlStates();
+        });
+        start(task);
+    }
+
     private static void start(Task<?> task) {
-        Thread.ofVirtual().name("Trigger configuration").start(task);
+        CoreRequest.execute(task);
     }
 
     private static final class ValueEditor extends VBox {

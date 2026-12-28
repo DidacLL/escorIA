@@ -96,4 +96,56 @@ class ConfigFileStoreTest {
         assertTrue(saved.contains("# owner note\nother : unchanged\n# model configuration\n"));
         assertEquals("new", ConfigFileStore.readProperties(file).get("model"));
     }
+
+    @Test
+    void readsAndUncommentsTemplatePropertyEntriesWhilePreservingNotes() throws Exception {
+        Path file = tempDir.resolve("escoria.properties");
+        Files.writeString(file, """
+            # --- Desktop Text Overlay ---
+            # Overlay color: Foreground color (#RRGGBB)
+            # desktop.text.color=#FFFFFF
+            # Overlay size: Font size (8..96)
+            # desktop.text.size=24
+
+            # --- ONNX Runtime ---
+            # Accelerator: Backend [CPU | CUDA | DIRECT_ML]
+            onnx.provider=CPU
+            onnx.threads=4
+            """);
+
+        var entries = ConfigFileStore.readPropertyEntries(file);
+        assertEquals(4, entries.size());
+        assertEquals("desktop.text.color", entries.get(0).key());
+        assertEquals("Desktop Text Overlay", entries.get(0).section());
+        assertEquals("Overlay color", entries.get(0).title());
+        assertEquals("Foreground color", entries.get(0).description());
+        assertEquals("#rrggbb", entries.get(0).hint());
+        assertEquals("#FFFFFF", entries.get(0).defaultValue());
+        assertEquals(false, entries.get(0).active());
+        assertEquals(8.0, entries.get(1).min());
+        assertEquals(96.0, entries.get(1).max());
+        assertEquals(java.util.List.of("CPU", "CUDA", "DIRECT_ML"), entries.get(2).choices());
+        assertEquals("Desktop · Text", ConfigFileStore.groupOf("desktop.text.color"));
+        assertEquals("ONNX", ConfigFileStore.groupOf("onnx.provider"));
+        assertEquals("Provider", ConfigFileStore.labelOf("onnx.provider"));
+
+        // Activate desktop.text.color and keep desktop.text.size commented.
+        var edited = new java.util.ArrayList<ConfigFileStore.PropertyEntry>();
+        for (var e : entries) {
+            if (e.key().equals("desktop.text.color")) {
+                edited.add(e.withValue("#00FFAA", true));
+            } else {
+                edited.add(e);
+            }
+        }
+        ConfigFileStore.writePropertyEntries(file, edited, "Dashboard");
+
+        String saved = Files.readString(file);
+        assertTrue(saved.contains("# --- Desktop Text Overlay ---"));
+        assertTrue(saved.contains("# desktop.text.size=24"));
+        var active = ConfigFileStore.readProperties(file);
+        assertEquals("#00FFAA", active.get("desktop.text.color"));
+        assertEquals("CPU", active.get("onnx.provider"));
+        assertEquals(null, active.get("desktop.text.size"));
+    }
 }

@@ -251,7 +251,7 @@ class OperationInputDirectUseTest {
             assertThrows(IllegalArgumentException.class, input::getValue);
 
             List<CheckBox> toggles = findAll(input, CheckBox.class).stream()
-                .filter(cb -> "Omit (null)".equals(cb.getText()))
+                .filter(cb -> "Optional (skip)".equals(cb.getText()))
                 .toList();
             // statement, structuredPredicate, extractionTarget (plus inner fields of nested records)
             assertTrue(toggles.size() >= 3);

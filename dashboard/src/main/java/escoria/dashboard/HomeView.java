@@ -62,7 +62,7 @@ public class HomeView extends BorderPane {
 
     private final FlowPane shortcutsFlow = new FlowPane(8, 6);
     private final Label shortcutsEmpty = new Label(
-        "Pin any Operation or Routine in Playground to keep quick shortcuts here."
+        "Pin any Operation or Routine in Playground to keep quick launch buttons here."
     );
     private final VBox favoriteListsBox = new VBox(6);
 
@@ -133,8 +133,8 @@ public class HomeView extends BorderPane {
         var statusCard = new VBox(6, statusRow, statusSummary);
         statusCard.getStyleClass().add("dashboard-card");
 
-        // Left column: Owner shortcuts & expandable favorite lists (#130)
-        var shortcutsHeading = new Label("Shortcuts & favorite lists");
+        // Left column: Owner pinned quick actions & expandable favorite lists (#130)
+        var shortcutsHeading = new Label("Pinned quick actions & lists");
         shortcutsHeading.getStyleClass().add("dashboard-section-title");
         var browseBtn = new Button("Browse all…");
         browseBtn.setMinWidth(Region.USE_PREF_SIZE);
@@ -579,25 +579,16 @@ public class HomeView extends BorderPane {
     }
 
     private Path findCoreLauncher() {
-        Path windowsCore = ApplicationPaths.ROOT.resolve("escorIA-core.exe");
-        if (Files.isRegularFile(windowsCore)) {
-            return windowsCore;
+        Path appDir = ApplicationPaths.launcherDirectory();
+        Path coreExe = ApplicationPaths.findExecutable(appDir, "escorIA-core");
+        if (coreExe != null) {
+            return coreExe;
         }
-        Path unixCore = ApplicationPaths.ROOT.resolve("bin").resolve("escorIA-core");
-        if (Files.isRegularFile(unixCore)) {
-            return unixCore;
-        }
-        Path windowsLauncher = ApplicationPaths.ROOT.resolve("escorIA.exe");
-        if (Files.isRegularFile(windowsLauncher)) return windowsLauncher;
-        Path unixLauncher = ApplicationPaths.ROOT.resolve("bin").resolve("escorIA");
-        return Files.isRegularFile(unixLauncher) ? unixLauncher : null;
+        return ApplicationPaths.findExecutable(appDir, "escorIA");
     }
 
     private Path findCompanionLauncher() {
-        Path windowsLauncher = ApplicationPaths.ROOT.resolve("escorIA-companion.exe");
-        if (Files.isRegularFile(windowsLauncher)) return windowsLauncher;
-        Path unixLauncher = ApplicationPaths.ROOT.resolve("bin").resolve("escorIA-companion");
-        return Files.isRegularFile(unixLauncher) ? unixLauncher : null;
+        return ApplicationPaths.findExecutable(ApplicationPaths.launcherDirectory(), "escorIA-companion");
     }
 
     private void launchCompanionApp() {

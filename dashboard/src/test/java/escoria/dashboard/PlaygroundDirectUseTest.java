@@ -431,8 +431,36 @@ class PlaygroundDirectUseTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static ListView<OperationDTO> operationsList(PlaygroundView view) {
-        return (ListView<OperationDTO>) findAll(view, ListView.class).getFirst();
+    private static TreeView<Object> operationsTree(PlaygroundView view) {
+        return (TreeView<Object>) findAll(view, TreeView.class).getFirst();
+    }
+
+    private static List<OperationDTO> discoveredOperations(PlaygroundView view) {
+        var result = new ArrayList<OperationDTO>();
+        collectTreeOperations(operationsTree(view).getRoot(), result);
+        return result;
+    }
+
+    private static void collectTreeOperations(TreeItem<Object> node, List<OperationDTO> out) {
+        if (node == null) return;
+        if (node.getValue() instanceof OperationDTO op) {
+            out.add(op);
+        }
+        for (TreeItem<Object> child : node.getChildren()) {
+            collectTreeOperations(child, out);
+        }
+    }
+
+    private static TreeItem<Object> findTreeOperation(TreeItem<Object> node, String className) {
+        if (node == null) return null;
+        if (node.getValue() instanceof OperationDTO op && className.equals(op.className())) {
+            return node;
+        }
+        for (TreeItem<Object> child : node.getChildren()) {
+            TreeItem<Object> found = findTreeOperation(child, className);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     private static OperationInput operationInput(PlaygroundView view) {
@@ -467,12 +495,15 @@ class PlaygroundDirectUseTest {
 
     private static void selectOperation(PlaygroundView view, String className) {
         onFxThread(() -> {
-            var list = operationsList(view);
-            OperationDTO target = list.getItems().stream()
-                .filter(op -> className.equals(op.className()))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("Operation not found: " + className));
-            list.getSelectionModel().select(target);
+            var tree = operationsTree(view);
+            TreeItem<Object> target = findTreeOperation(tree.getRoot(), className);
+            if (target == null) {
+                throw new AssertionError("Operation not found: " + className);
+            }
+            if (target.getParent() != null) {
+                target.getParent().setExpanded(true);
+            }
+            tree.getSelectionModel().select(target);
             return null;
         });
     }
@@ -488,7 +519,7 @@ class PlaygroundDirectUseTest {
             return null;
         });
 
-        waitUntil(() -> !playground.isDisabled() && operationsList(playground).getItems().size() == ops.size(),
+        waitUntil(() -> !playground.isDisabled() && discoveredOperations(playground).size() == ops.size(),
             "operations discovered in Playground");
 
         selectOperation(playground, OP_OCR);
@@ -551,7 +582,8 @@ class PlaygroundDirectUseTest {
             "null recorded input handled cleanly");
 
         onFxThread(() -> {
-            assertEquals(OP_OCR, operationsList(playground).getSelectionModel().getSelectedItem().className());
+            var selected = operationsTree(playground).getSelectionModel().getSelectedItem();
+            assertTrue(selected != null && selected.getValue() instanceof OperationDTO op && OP_OCR.equals(op.className()));
             var textInputs = formTextInputs(playground);
             assertEquals("", textInputs.get(0).getText(), "Stale filePath must be cleared when recorded input is null");
             return null;
@@ -568,7 +600,7 @@ class PlaygroundDirectUseTest {
             playground.setObserving(true);
             return null;
         });
-        waitUntil(() -> !playground.isDisabled() && operationsList(playground).getItems().size() == ops.size(),
+        waitUntil(() -> !playground.isDisabled() && discoveredOperations(playground).size() == ops.size(),
             "operations discovered");
 
         // 1) Single-match direct populate: List<String> -> LexicalRank.candidates, preserving query and topK.
@@ -710,7 +742,7 @@ class PlaygroundDirectUseTest {
         });
 
         // PlaygroundView queues the value and triggers Operation discovery.
-        waitUntil(() -> !playground.isDisabled() && operationsList(playground).getItems().size() == ops.size(),
+        waitUntil(() -> !playground.isDisabled() && discoveredOperations(playground).size() == ops.size(),
             "Playground cold-start discovery completed");
 
         onFxThread(() -> {
@@ -799,7 +831,7 @@ class PlaygroundDirectUseTest {
             playground.setObserving(true);
             return null;
         });
-        waitUntil(() -> !playground.isDisabled() && operationsList(playground).getItems().size() == ops.size(),
+        waitUntil(() -> !playground.isDisabled() && discoveredOperations(playground).size() == ops.size(),
             "operations discovered");
 
         selectOperation(playground, OP_OCR);
