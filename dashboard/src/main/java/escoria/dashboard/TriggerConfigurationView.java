@@ -107,7 +107,18 @@ final class TriggerConfigurationView extends BorderPane {
             op -> this.organization.displayName(op.className(), op.title()),
             OperationDTO::className
         );
-        this.organization.addListener(() -> bindings.refresh());
+        this.organization.addListener(() -> {
+            bindings.refresh();
+            if (discovery != null) {
+                sortedOperations = discovery.operations().stream()
+                    .sorted(Comparator.comparing(
+                        op -> this.organization.displayName(op.className(), op.title()),
+                        String.CASE_INSENSITIVE_ORDER
+                    ))
+                    .toList();
+                filterOperationChoices(operationFilter.getText());
+            }
+        });
 
         newTriggerBtn.getStyleClass().add("primary-action");
         newTriggerBtn.setMinWidth(Region.USE_PREF_SIZE);
@@ -196,13 +207,17 @@ final class TriggerConfigurationView extends BorderPane {
         genericConfig.visibleProperty().bind(eventSection.visibleProperty().not());
         genericConfig.managedProperty().bind(genericConfig.visibleProperty());
 
-        typeBox.valueProperty().addListener((o, old, selected) -> onTypeChanged(selected));
+        typeBox.valueProperty().addListener((o, old, selected) -> {
+            if (!populating) onTypeChanged(selected);
+        });
 
         operationFilter.setPromptText("Filter Operations & Routines…");
         operationFilter.textProperty().addListener((o, old, query) -> filterOperationChoices(query));
         operationDescription.getStyleClass().add("dashboard-muted");
         operationDescription.setWrapText(true);
-        operationBox.valueProperty().addListener((o, old, selected) -> onOperationChanged(selected));
+        operationBox.valueProperty().addListener((o, old, selected) -> {
+            if (!populating) onOperationChanged(selected);
+        });
 
         inputEditor.visibleProperty().bind(useInput.selectedProperty());
         inputEditor.managedProperty().bind(inputEditor.visibleProperty());
@@ -218,7 +233,7 @@ final class TriggerConfigurationView extends BorderPane {
         deleteBtn.setOnAction(e -> deleteSelected());
 
         problemLabel.setWrapText(true);
-        problemLabel.setStyle("-fx-text-fill: #ad5946;");
+        problemLabel.getStyleClass().add("dashboard-error-text");
 
         var actionRow = new FlowPane(8, 6, saveBtn, toggleEnabledBtn, deleteBtn);
 
@@ -442,9 +457,14 @@ final class TriggerConfigurationView extends BorderPane {
                 || op.className().toLowerCase(Locale.ROOT).contains(needle)
                 || (op.description() != null && op.description().toLowerCase(Locale.ROOT).contains(needle)))
             .toList();
-        operationBox.getItems().setAll(filtered);
-        if (current != null && filtered.contains(current)) {
-            operationBox.setValue(current);
+        populating = true;
+        try {
+            operationBox.getItems().setAll(filtered);
+            if (current != null && filtered.contains(current)) {
+                operationBox.setValue(current);
+            }
+        } finally {
+            populating = false;
         }
     }
 

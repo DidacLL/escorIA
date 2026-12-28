@@ -3,6 +3,7 @@ package escoria.dashboard;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import javafx.application.Application;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
@@ -176,13 +177,13 @@ public class Dashboard extends Application {
 
     private HBox buildTopBar() {
         var emblem = buildEmblem();
+        HBox.setMargin(emblem, new Insets(0, 8, 0, 0));
         var escorLbl = new Label("escor");
         escorLbl.getStyleClass().add("dashboard-brand-escor");
         var iaLbl = new Label("IA");
         iaLbl.getStyleClass().add("dashboard-brand-ia");
-        var brand = new HBox(0, emblem, new Pane(), escorLbl, iaLbl);
+        var brand = new HBox(0, emblem, escorLbl, iaLbl);
         brand.setAlignment(Pos.CENTER_LEFT);
-        ((Pane) brand.getChildren().get(1)).setMinWidth(8);
 
         var navRow = new HBox(2);
         navRow.setAlignment(Pos.CENTER_LEFT);

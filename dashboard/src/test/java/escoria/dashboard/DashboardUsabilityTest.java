@@ -108,6 +108,11 @@ class DashboardUsabilityTest {
         assertEquals("OCR Recognize", reloaded.displayName("escoria.operations.ocr.OcrRecognize", "OCR Recognize"));
         reloaded.removeFromList("Documents", "escoria.operations.ocr.OcrRecognize");
         assertEquals(1, new DashboardOrganization(file).favoriteLists().get("Documents").size());
+
+        // Verify RunLabels honors owner renames consistently across Activity, RunDetails, and RunComparison
+        reloaded.setCustomName("escoria.operations.ocr.OcrRecognize", "Quick OCR");
+        var labels = new RunLabels(reloaded);
+        assertEquals("Quick OCR", labels.title("escoria.operations.ocr.OcrRecognize"));
     }
 
     @Test

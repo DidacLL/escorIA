@@ -5,12 +5,15 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 /**
@@ -22,6 +25,7 @@ import java.util.stream.Collectors;
  */
 final class DashboardOrganization {
 
+    private static final Logger LOG = Logger.getLogger(DashboardOrganization.class.getName());
     static final Path DEFAULT_FILE = ApplicationPaths.CONFIGURATION.resolve("dashboard-organization.properties");
     private static final String KEY_SHORTCUTS = "home.shortcuts";
     private static final String PREFIX_RENAME = "rename.";
@@ -150,13 +154,6 @@ final class DashboardOrganization {
         }
     }
 
-    void deleteList(String listName) {
-        if (listName != null && lists.remove(listName) != null) {
-            save();
-            notifyListeners();
-        }
-    }
-
     private void load() {
         shortcuts.clear();
         renames.clear();
@@ -185,8 +182,8 @@ final class DashboardOrganization {
                     }
                 }
             }
-        } catch (IOException | IllegalArgumentException ignored) {
-            // Keep defaults if unreadable.
+        } catch (IOException | IllegalArgumentException failure) {
+            LOG.log(Level.WARNING, "Could not load Dashboard organization from " + file, failure);
         }
     }
 
@@ -203,16 +200,28 @@ final class DashboardOrganization {
                 props.setProperty(PREFIX_LIST + entry.getKey(), String.join(",", entry.getValue()));
             }
         }
+        Path tmp = null;
         try {
             Path parent = file.toAbsolutePath().getParent();
             if (parent != null) {
                 Files.createDirectories(parent);
             }
-            try (var writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+            tmp = Files.createTempFile(parent, "dashboard-org-", ".tmp");
+            try (var writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
                 props.store(writer, "escorIA Dashboard owner organization (renames, shortcuts, lists)");
             }
-        } catch (IOException ignored) {
-            // Best-effort local UI persistence.
+            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+            tmp = null;
+        } catch (IOException failure) {
+            LOG.log(Level.WARNING, "Could not save Dashboard organization to " + file, failure);
+        } finally {
+            if (tmp != null) {
+                try {
+                    Files.deleteIfExists(tmp);
+                } catch (IOException ignored) {
+                    // Best-effort temp cleanup.
+                }
+            }
         }
     }
 

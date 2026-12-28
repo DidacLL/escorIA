@@ -179,6 +179,7 @@ public class LogView extends BorderPane {
         var selected = files.getValue();
         if (selected == null) {
             closeReader();
+            rawBuffer.setLength(0);
             content.clear();
             status.setText("No log files.");
             return;
@@ -250,25 +251,29 @@ public class LogView extends BorderPane {
     }
 
     private void renderFilteredLog() {
+        double scrollTop = content.getScrollTop();
+        double scrollLeft = content.getScrollLeft();
         if (!isFiltering()) {
             content.setText(rawBuffer.toString());
-            if (follow.isSelected()) {
-                content.positionCaret(content.getLength());
+        } else {
+            String level = levelFilter.getValue();
+            String query = searchField.getText() == null ? "" : searchField.getText().strip().toLowerCase(Locale.ROOT);
+            var filtered = new StringBuilder();
+            String raw = rawBuffer.toString();
+            for (String line : raw.split("\n", -1)) {
+                if (line.isEmpty()) continue;
+                if ("SEVERE".equals(level) && !line.contains("SEVERE")) continue;
+                if ("WARNING+".equals(level) && !line.contains("WARNING") && !line.contains("SEVERE")) continue;
+                if (!query.isEmpty() && !line.toLowerCase(Locale.ROOT).contains(query)) continue;
+                filtered.append(line).append('\n');
             }
-            return;
+            content.setText(filtered.toString());
         }
-        String level = levelFilter.getValue();
-        String query = searchField.getText() == null ? "" : searchField.getText().strip().toLowerCase(Locale.ROOT);
-        var filtered = new StringBuilder();
-        for (String line : rawBuffer.toString().split("\n", -1)) {
-            if ("SEVERE".equals(level) && !line.contains("SEVERE")) continue;
-            if ("WARNING+".equals(level) && !line.contains("WARNING") && !line.contains("SEVERE")) continue;
-            if (!query.isEmpty() && !line.toLowerCase(Locale.ROOT).contains(query)) continue;
-            filtered.append(line).append('\n');
-        }
-        content.setText(filtered.toString());
         if (follow.isSelected()) {
             content.positionCaret(content.getLength());
+        } else {
+            content.setScrollTop(scrollTop);
+            content.setScrollLeft(scrollLeft);
         }
     }
 

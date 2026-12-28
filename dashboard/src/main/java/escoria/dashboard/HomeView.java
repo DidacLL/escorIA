@@ -386,9 +386,7 @@ public class HomeView extends BorderPane {
             toggle.setSelected(trigger.enabled());
             toggle.setDisable(false);
         });
-        var thread = new Thread(task, "Home toggle trigger");
-        thread.setDaemon(true);
-        thread.start();
+        CoreRequest.execute(task);
     }
 
     private void stopRunning(UUID runId, Button stopBtn) {
@@ -396,9 +394,7 @@ public class HomeView extends BorderPane {
         var task = CoreRequest.create(client -> client.stopRun(runId));
         task.setOnSucceeded(e -> refresh());
         task.setOnFailed(e -> stopBtn.setDisable(false));
-        var thread = new Thread(task, "Home stop run");
-        thread.setDaemon(true);
-        thread.start();
+        CoreRequest.execute(task);
     }
 
     private void inspectSelectedRun() {
@@ -531,7 +527,7 @@ public class HomeView extends BorderPane {
                 var client = new CoreClient();
                 long pid;
                 try {
-                    client.connect();
+                    CoreRequest.connectClient(client);
                     stopAttempted.set(true);
                     pid = client.stopCore();
                 } finally {
@@ -618,6 +614,7 @@ public class HomeView extends BorderPane {
                 javafx.scene.control.Alert.AlertType.ERROR,
                 "Could not open Companion: " + failure.getMessage()
             );
+            if (getScene() != null) alert.initOwner(getScene().getWindow());
             alert.show();
         }
     }

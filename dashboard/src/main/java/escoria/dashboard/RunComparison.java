@@ -89,7 +89,7 @@ public class RunComparison extends BorderPane {
     private final TextField search = new TextField();
     private final Label matchCount = new Label();
 
-    private final RunLabels labels = new RunLabels();
+    private final RunLabels labels;
     private final List<RunSlot> slots = new ArrayList<>();
     private final HBox slotsBox = new HBox(10);
     private final ScrollPane slotsScroll = new ScrollPane(slotsBox);
@@ -109,11 +109,23 @@ public class RunComparison extends BorderPane {
     private boolean observing;
 
     public RunComparison() {
-        this(null);
+        this(null, null);
     }
 
     public RunComparison(Consumer<RunDTO> reuseInput) {
+        this(reuseInput, null);
+    }
+
+    RunComparison(Consumer<RunDTO> reuseInput, DashboardOrganization organization) {
+        this.labels = new RunLabels(organization);
         this.onReuseInput = reuseInput;
+        if (organization != null) {
+            organization.addListener(() -> {
+                if (!allRuns.isEmpty()) {
+                    applyFilter();
+                }
+            });
+        }
 
         var css = RunComparison.class.getResource("direct-use.css");
         if (css != null) {

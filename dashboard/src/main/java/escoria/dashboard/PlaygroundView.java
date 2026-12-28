@@ -3,6 +3,7 @@ package escoria.dashboard;
 import escoria.protocol.CoreClient;
 import escoria.protocol.FieldDTO;
 import escoria.protocol.OperationDTO;
+import escoria.protocol.RoutineSource;
 import escoria.protocol.RunDTO;
 import escoria.protocol.TypeDTO;
 
@@ -14,10 +15,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -77,6 +80,8 @@ public class PlaygroundView extends BorderPane {
         }
     }
 
+    private record Catalog(List<OperationDTO> operations, Set<String> routineClasses) {}
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Pattern CONFIG_FILE_PATTERN =
         Pattern.compile("configuration[\\\\/]([A-Za-z0-9._-]+\\.(?:properties|json))", Pattern.CASE_INSENSITIVE);
@@ -121,11 +126,12 @@ public class PlaygroundView extends BorderPane {
     private final Button operationDocumentation =
         new Button("Operation documentation");
 
-    private final RunComparison comparison = new RunComparison(this::reuseInput);
+    private final RunComparison comparison;
     private final TabPane workspace;
     private final Tab comparisonTab;
 
     private final Map<TypeDTO, Object> savedInputs = new HashMap<>();
+    private Set<String> authoredRoutines = Set.of();
     private OperationDTO activeOperation;
 
     private UUID runId;
@@ -157,6 +163,7 @@ public class PlaygroundView extends BorderPane {
         this.organization = organization == null ? new DashboardOrganization() : organization;
         this.labels = new RunLabels(this.organization);
         this.result = new RunDetails(this.labels);
+        this.comparison = new RunComparison(this::reuseInput, this.organization);
         this.organization.addListener(() -> {
             operations.refresh();
             if (activeOperation != null) {
@@ -558,14 +565,14 @@ public class PlaygroundView extends BorderPane {
         return matcher.find() ? matcher.group(1) : null;
     }
 
-    private static String groupName(OperationDTO operation) {
-        if (operation.className().startsWith("escoria.custom.")) {
+    private String groupName(OperationDTO operation) {
+        if (authoredRoutines.contains(operation.className())) {
             return "My Routines";
         }
         if (operation.families() != null && !operation.families().isEmpty()) {
             return OperationInput.humanizeFieldName(ClassNames.display(operation.families().getFirst()));
         }
-        return operation.className().contains(".routines.") ? "Other Routines" : "Standalone Operations";
+        return "Standalone Operations";
     }
 
     private static String firstSentence(String text) {
@@ -709,7 +716,19 @@ public class PlaygroundView extends BorderPane {
     private void refresh() {
         if (loadingOperations) return;
         loadingOperations = true;
-        var task = CoreRequest.create(CoreClient::getOperations);
+        var task = CoreRequest.create(client -> {
+            List<OperationDTO> ops = client.getOperations();
+            Set<String> routines = Set.of();
+            try {
+                routines = client.getRoutines().stream()
+                    .map(RoutineSource::className)
+                    .filter(name -> name != null && !name.isBlank())
+                    .collect(Collectors.toSet());
+            } catch (Exception ignored) {
+                // Routine catalog is optional metadata for grouping; Operations still load cleanly.
+            }
+            return new Catalog(ops, routines);
+        });
 
         if (!loaded) {
             setDisable(true);
@@ -718,15 +737,18 @@ public class PlaygroundView extends BorderPane {
 
         task.setOnSucceeded(event -> {
             loadingOperations = false;
-            var found = task.getValue().stream()
+            Catalog catalog = task.getValue();
+            boolean routinesChanged = !catalog.routineClasses().equals(authoredRoutines);
+            authoredRoutines = catalog.routineClasses();
+            var found = catalog.operations().stream()
                 .sorted(Comparator
                     .comparing((OperationDTO op) -> "My Routines".equals(groupName(op)) ? 0
                         : "Standalone Operations".equals(groupName(op)) ? 2 : 1)
-                    .thenComparing(PlaygroundView::groupName, String.CASE_INSENSITIVE_ORDER)
+                    .thenComparing(this::groupName, String.CASE_INSENSITIVE_ORDER)
                     .thenComparing(this::displayTitle, String.CASE_INSENSITIVE_ORDER))
                 .toList();
             labels.update(found);
-            if (!loaded || !found.equals(discovered)) {
+            if (!loaded || routinesChanged || !found.equals(discovered)) {
                 var selectedFamily = familyFilter.getValue();
                 var families = found.stream()
                     .flatMap(operation -> operation.families().stream())
@@ -1130,7 +1152,7 @@ public class PlaygroundView extends BorderPane {
 
         task.setOnFailed(event -> {
             setDisable(false);
-            status.setText(task.getException().toString());
+            status.setText("Could not submit Run: " + task.getException().getMessage());
         });
 
         CoreRequest.execute(task);
@@ -1170,7 +1192,7 @@ public class PlaygroundView extends BorderPane {
         task.setOnFailed(event -> {
             loadingResult = false;
             if (id.equals(runId)) {
-                status.setText(task.getException().toString());
+                status.setText("Could not refresh Run result: " + task.getException().getMessage());
             }
         });
 
@@ -1190,8 +1212,6 @@ public class PlaygroundView extends BorderPane {
             status.setText("Could not stop Run: " + task.getException().getMessage());
             stopRun.setDisable(finished);
         });
-        var thread = new Thread(task, "Stop Playground Run");
-        thread.setDaemon(true);
-        thread.start();
+        CoreRequest.execute(task);
     }
 }

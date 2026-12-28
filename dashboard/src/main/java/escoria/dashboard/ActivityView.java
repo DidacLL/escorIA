@@ -56,6 +56,7 @@ public class ActivityView extends BorderPane {
     private final Button compare = new Button("Compare");
     private final Consumer<UUID> openInComparison;
     private List<RunSummary> lastFetched = List.of();
+    private List<RunSummary> lastDisplayed = List.of();
     private UUID pendingSelectRun;
 
     private boolean loadingRuns;
@@ -194,12 +195,17 @@ public class ActivityView extends BorderPane {
         details.setOnReuseValue(reuseValue);
     }
 
-    /** Selects the given Run in the Activity tree, refreshing if not yet loaded. */
+    /** Selects the given Run in the Activity tree, clearing active filters if needed. */
     public void selectRun(UUID id) {
         if (id == null) return;
         runsModeBtn.setSelected(true);
         pendingSelectRun = id;
         var existing = items.get(id.toString());
+        if (existing == null && isFiltering()) {
+            searchField.clear();
+            stateFilter.setValue("All states");
+            existing = items.get(id.toString());
+        }
         if (existing != null) {
             runs.getSelectionModel().select(existing);
             int row = runs.getRow(existing);
@@ -261,7 +267,11 @@ public class ActivityView extends BorderPane {
             loadingRuns = false;
             if (!reloadRequested) {
                 lastFetched = task.getValue();
-                updateRuns(filterSummaries(lastFetched), replace || isFiltering());
+                List<RunSummary> filtered = filterSummaries(lastFetched);
+                if (replace || !filtered.equals(lastDisplayed)) {
+                    updateRuns(filtered, replace || isFiltering());
+                    lastDisplayed = filtered;
+                }
                 if (pendingSelectRun != null) {
                     var target = items.get(pendingSelectRun.toString());
                     if (target != null) {
@@ -307,9 +317,7 @@ public class ActivityView extends BorderPane {
             status.setText("Could not stop Run: " + task.getException().getMessage());
             updateStopRunState();
         });
-        var thread = new Thread(task, "Stop Run");
-        thread.setDaemon(true);
-        thread.start();
+        CoreRequest.execute(task);
     }
 
     private boolean isFiltering() {
@@ -319,7 +327,9 @@ public class ActivityView extends BorderPane {
     }
 
     private void applyFilter() {
-        updateRuns(filterSummaries(lastFetched), true);
+        List<RunSummary> filtered = filterSummaries(lastFetched);
+        updateRuns(filtered, true);
+        lastDisplayed = filtered;
     }
 
     private List<RunSummary> filterSummaries(List<RunSummary> source) {
@@ -454,7 +464,7 @@ public class ActivityView extends BorderPane {
         });
         task.setOnFailed(event -> {
             loadingDetails = false;
-            status.setText(task.getException().toString());
+            status.setText("Could not load Run details: " + task.getException().getMessage());
         });
         CoreRequest.execute(task);
     }

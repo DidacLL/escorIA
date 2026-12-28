@@ -31,6 +31,7 @@ public class NotificationsBar extends VBox {
     private record NotificationRow(HBox box, Label messageLabel) {}
 
     private final Map<UUID, NotificationRow> rows = new HashMap<>();
+    private final HashSet<UUID> submitting = new HashSet<>();
     private final VBox queue = new VBox(6);
     private final ScrollPane scroll = new ScrollPane(queue);
     private final Label connectionStatus = new Label();
@@ -53,7 +54,7 @@ public class NotificationsBar extends VBox {
         setMinHeight(0);
 
         connectionStatus.setWrapText(true);
-        connectionStatus.setStyle("-fx-text-fill: #a33;");
+        connectionStatus.getStyleClass().add("dashboard-error-text");
         connectionStatus.setVisible(false);
         connectionStatus.setManaged(false);
 
@@ -131,6 +132,7 @@ public class NotificationsBar extends VBox {
             if (active.contains(entry.getKey())) {
                 return false;
             }
+            submitting.remove(entry.getKey());
             queue.getChildren().remove(entry.getValue().box());
             return true;
         });
@@ -183,6 +185,9 @@ public class NotificationsBar extends VBox {
             setConnectionStatus("Core is not reachable; pending replies cannot currently be sent.");
             return;
         }
+        if (!submitting.add(id)) {
+            return;
+        }
 
         row.setDisable(true);
         var task = CoreRequest.create(client -> {
@@ -191,12 +196,14 @@ public class NotificationsBar extends VBox {
         });
 
         task.setOnSucceeded(event -> {
+            submitting.remove(id);
             rows.remove(id);
             queue.getChildren().remove(row);
             setConnectionStatus(null);
             updateVisibility();
         });
         task.setOnFailed(event -> {
+            submitting.remove(id);
             reachable = false;
             setConnectionStatus("Reply could not be sent: " + task.getException().getMessage());
             setReplyControlsAvailable(false);
@@ -206,8 +213,8 @@ public class NotificationsBar extends VBox {
     }
 
     private void setReplyControlsAvailable(boolean available) {
-        for (var row : rows.values()) {
-            row.box().setDisable(!available);
+        for (var entry : rows.entrySet()) {
+            entry.getValue().box().setDisable(!available || submitting.contains(entry.getKey()));
         }
     }
 

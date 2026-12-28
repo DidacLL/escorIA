@@ -58,6 +58,7 @@ public class ConfigurationView extends BorderPane {
     private final BorderPane editorHost = new BorderPane();
     private final Label status = new Label();
     private final Map<String, TextField> shortcutFields = new LinkedHashMap<>();
+    private Runnable hardwareRefreshAction;
 
     public ConfigurationView() {
         this(new KeyBindings(), new DashboardOrganization());
@@ -103,7 +104,8 @@ public class ConfigurationView extends BorderPane {
                 var titleLbl = new Label(item.label());
                 titleLbl.setStyle("-fx-font-weight: 600; -fx-font-size: 12.5px;");
                 var groupLbl = new Label(item.group());
-                groupLbl.setStyle("-fx-text-fill: #656d76; -fx-font-size: 11px;");
+                groupLbl.getStyleClass().add("dashboard-muted");
+                groupLbl.setStyle("-fx-font-size: 11px;");
                 var cell = new VBox(1, titleLbl, groupLbl);
                 cell.setPadding(new Insets(2, 0, 2, 0));
                 setText(null);
@@ -135,11 +137,12 @@ public class ConfigurationView extends BorderPane {
     }
 
     private void refreshFiles(Path selectPath) {
-        boolean activationSelected = selectPath == null && fileList.getSelectionModel().getSelectedItem() != null
-            && fileList.getSelectionModel().getSelectedItem().path() == null;
+        Entry current = fileList.getSelectionModel().getSelectedItem();
+        boolean hardwareSelected = selectPath == null && current != null && current.hardware();
+        boolean activationSelected = selectPath == null && current != null
+            && !current.hardware() && !current.shortcuts() && current.path() == null;
         var previous = selectPath != null ? selectPath
-            : (fileList.getSelectionModel().getSelectedItem() == null ? null
-                : fileList.getSelectionModel().getSelectedItem().path());
+            : (current == null ? null : current.path());
         var entries = new java.util.ArrayList<Entry>();
         entries.add(Entry.activationEntry());
         entries.add(Entry.hardwareEntry());
@@ -156,7 +159,9 @@ public class ConfigurationView extends BorderPane {
         }
 
         fileList.getItems().setAll(entries);
-        Entry toSelect = activationSelected ? Entry.activationEntry() : entries.getFirst();
+        Entry toSelect = hardwareSelected ? Entry.hardwareEntry()
+            : activationSelected ? Entry.activationEntry()
+            : entries.getFirst();
         if (previous != null) {
             for (Entry e : entries) {
                 if (previous.equals(e.path())) {
@@ -198,7 +203,14 @@ public class ConfigurationView extends BorderPane {
     }
 
     void refreshSelected() {
-        if (editorHost.getCenter() == triggerConfiguration) triggerConfiguration.refresh();
+        if (editorHost.getCenter() == triggerConfiguration) {
+            triggerConfiguration.refresh();
+        } else {
+            Entry selected = fileList.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.hardware() && hardwareRefreshAction != null) {
+                hardwareRefreshAction.run();
+            }
+        }
     }
 
     private void createNewConfigFile() {
@@ -206,6 +218,7 @@ public class ConfigurationView extends BorderPane {
         dialog.setTitle("New configuration file");
         dialog.setHeaderText("Create a file under " + ApplicationPaths.CONFIGURATION);
         dialog.setContentText("File name (e.g. escoria.properties, dashboard.properties, or notes.txt):");
+        if (getScene() != null) dialog.initOwner(getScene().getWindow());
         dialog.showAndWait().ifPresent(rawName -> {
             String name = rawName.strip();
             if (name.isEmpty()) return;
@@ -294,6 +307,9 @@ public class ConfigurationView extends BorderPane {
                 var res = task.getValue();
                 if (res == null) {
                     cpuVal.setText("Unavailable");
+                    ramVal.setText("—");
+                    gpuVal.setText("—");
+                    diskVal.setText("—");
                     return;
                 }
                 if (res.installed() != null) {
@@ -301,6 +317,8 @@ public class ConfigurationView extends BorderPane {
                         ? String.format(" (%.0f%% load)", res.available().cpuLoad() * 100.0)
                         : "";
                     cpuVal.setText(res.installed().logicalProcessors() + " logical processors" + loadPct);
+                } else {
+                    cpuVal.setText("Unavailable");
                 }
                 if (res.installed() != null && res.installed().memoryBytes() != null) {
                     long totalGb = res.installed().memoryBytes() / (1024L * 1024L * 1024L);
@@ -308,6 +326,8 @@ public class ConfigurationView extends BorderPane {
                         ? (res.available().freeMemoryBytes() / (1024L * 1024L * 1024L)) + " GiB free / "
                         : "";
                     ramVal.setText(freePart + totalGb + " GiB total");
+                } else {
+                    ramVal.setText("Unavailable");
                 }
                 if (res.gpus() == null || res.gpus().isEmpty()) {
                     gpuVal.setText("None detected (CPU mode)");
@@ -332,11 +352,13 @@ public class ConfigurationView extends BorderPane {
             task.setOnFailed(e -> {
                 refreshBtn.setDisable(false);
                 cpuVal.setText("Core is not reachable");
+                ramVal.setText("—");
+                gpuVal.setText("—");
+                diskVal.setText("—");
             });
-            var thread = new Thread(task, "Hardware probe");
-            thread.setDaemon(true);
-            thread.start();
+            CoreRequest.execute(task);
         };
+        hardwareRefreshAction = load;
         refreshBtn.setOnAction(e -> load.run());
         load.run();
 
@@ -387,7 +409,7 @@ public class ConfigurationView extends BorderPane {
 
         var hint = new Label("Stored in " + keyBindings.file() + " (Dashboard settings; Core is independent).");
         hint.setWrapText(true);
-        hint.setStyle("-fx-text-fill: #57606a; -fx-font-size: 11.5px;");
+        hint.getStyleClass().add("dashboard-muted");
 
         var content = new VBox(12,
             new Label("Keybindings (e.g. Ctrl+Insert, Ctrl+Space, Alt+K)"),
@@ -405,10 +427,10 @@ public class ConfigurationView extends BorderPane {
         var rowsBox = new VBox(6);
         var rowFields = new java.util.ArrayList<TextField[]>();
         var rawArea = new TextArea();
-        rawArea.setStyle("-fx-font-family: \"Consolas\"; -fx-font-size: 12.5px;");
+        rawArea.getStyleClass().add("dashboard-mono");
         var commentNote = new Label();
         commentNote.setWrapText(true);
-        commentNote.setStyle("-fx-text-fill: #57606a; -fx-font-size: 11.5px; -fx-padding: 4 8 4 8; -fx-background-color: #f6f8fa; -fx-border-color: #d8dee4; -fx-border-radius: 4; -fx-background-radius: 4;");
+        commentNote.getStyleClass().add("dashboard-note");
         commentNote.managedProperty().bind(commentNote.textProperty().isNotEmpty());
         commentNote.visibleProperty().bind(commentNote.textProperty().isNotEmpty());
 
@@ -471,12 +493,11 @@ public class ConfigurationView extends BorderPane {
         openBtn.setOnAction(e -> open(file));
 
         var header = new Label(file.toString());
-        header.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #57606a;");
+        header.getStyleClass().add("dashboard-muted");
         var bar = new HBox(8, saveBtn, reloadBtn, openBtn, header);
         bar.setAlignment(Pos.CENTER_LEFT);
         var desc = new Label(ConfigFileStore.describe(file, ConfigFileStore.Kind.PROPERTIES));
         desc.setWrapText(true);
-        desc.setStyle("-fx-font-size: 12px; -fx-text-fill: #24292f;");
         var topBox = new VBox(4, bar, desc);
         topBox.setPadding(new Insets(8));
 
@@ -511,7 +532,7 @@ public class ConfigurationView extends BorderPane {
 
     private BorderPane buildTextEditor(Path file, boolean isJson) {
         var area = new TextArea();
-        area.setStyle("-fx-font-family: \"Consolas\"; -fx-font-size: 12.5px;");
+        area.getStyleClass().add("dashboard-mono");
         Runnable reload = () -> {
             try {
                 area.setText(ConfigFileStore.readText(file));
@@ -557,12 +578,11 @@ public class ConfigurationView extends BorderPane {
             bar.getChildren().add(formatBtn);
         }
         var header = new Label(file.toString());
-        header.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #57606a;");
+        header.getStyleClass().add("dashboard-muted");
         bar.getChildren().addAll(openBtn, header);
         bar.setAlignment(Pos.CENTER_LEFT);
         var desc = new Label(ConfigFileStore.describe(file, isJson ? ConfigFileStore.Kind.JSON : ConfigFileStore.Kind.TEXT));
         desc.setWrapText(true);
-        desc.setStyle("-fx-font-size: 12px; -fx-text-fill: #24292f;");
         var topBox = new VBox(4, bar, desc);
         topBox.setPadding(new Insets(8));
 
