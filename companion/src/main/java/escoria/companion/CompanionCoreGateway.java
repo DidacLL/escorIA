@@ -30,8 +30,6 @@ public final class CompanionCoreGateway {
 
     /** Caller identifier sent when the Companion starts an Operation directly. */
     public static final String CALLER_ID = "companion";
-
-    private static final long CATALOG_REFRESH_INTERVAL_NANOS = TimeUnit.SECONDS.toNanos(10);
     private static final long STOP_EMIT_TIMEOUT_MS = 1000L;
 
     private final Supplier<CoreClient> clientFactory;
@@ -44,21 +42,20 @@ public final class CompanionCoreGateway {
     private volatile boolean closed;
     private volatile boolean eventsDeclared;
     private volatile List<OperationDTO> cachedOperations;
-    private volatile long lastCatalogRefreshNanos;
 
     /**
      * Lightweight poll snapshot returned by {@link #submitPoll} and {@link #fetchSnapshot()}.
-     * Notifications and session Runs are fetched on every poll; Operations are cached
-     * and refreshed periodically or via {@link #submitRefreshCatalog}.
+     * Notifications and active Runs are fetched on every poll; Operations are cached
+     * for the connection, or refreshed explicitly via {@link #submitRefreshCatalog}.
      */
     public record PollSnapshot(
         List<Notification> notifications,
-        List<RunSummary> sessionRuns,
+        List<RunSummary> activeRuns,
         List<OperationDTO> operations
     ) {
         public PollSnapshot {
             notifications = safeCopy(notifications);
-            sessionRuns = safeCopy(sessionRuns);
+            activeRuns = safeCopy(activeRuns);
             operations = safeCopy(operations);
         }
     }
@@ -209,7 +206,7 @@ public final class CompanionCoreGateway {
 
     /**
      * Reuses the persistent {@link CoreClient} (connecting if needed), declares Companion events
-     * if needed, polls notifications and session Runs, and refreshes the cached catalog when due.
+     * if needed, polls notifications and active Runs, and loads the catalog once per connection.
      */
     public PollSnapshot fetchSnapshot() throws IOException {
         synchronized (clientLock) {
@@ -224,17 +221,15 @@ public final class CompanionCoreGateway {
                 }
 
                 List<Notification> notifications = safeCopy(client.getNotifications());
-                List<RunSummary> sessionRuns = safeCopy(client.getSessionRunSummaries());
+                List<RunSummary> activeRuns = safeCopy(client.getActiveRunSummaries());
 
                 List<OperationDTO> operations = cachedOperations;
-                long now = System.nanoTime();
-                if (operations == null || (now - lastCatalogRefreshNanos) >= CATALOG_REFRESH_INTERVAL_NANOS) {
+                if (operations == null) {
                     operations = safeCopy(client.getOperations());
                     cachedOperations = operations;
-                    lastCatalogRefreshNanos = now;
                 }
 
-                return new PollSnapshot(notifications, sessionRuns, operations);
+                return new PollSnapshot(notifications, activeRuns, operations);
             } catch (IOException failure) {
                 discardConnection(client, failure);
                 throw failure;
@@ -250,7 +245,6 @@ public final class CompanionCoreGateway {
                 client = ensureConnected();
                 List<OperationDTO> fresh = safeCopy(client.getOperations());
                 cachedOperations = fresh;
-                lastCatalogRefreshNanos = System.nanoTime();
                 return fresh;
             } catch (IOException failure) {
                 discardConnection(client, failure);
@@ -383,7 +377,6 @@ public final class CompanionCoreGateway {
         }
         eventsDeclared = false;
         cachedOperations = null;
-        lastCatalogRefreshNanos = 0L;
         if (failedClient != null) {
             try {
                 failedClient.disconnect();

@@ -90,6 +90,24 @@ class CompanionSettingsTest {
     }
 
     @Test
+    void positionChangePreservesOtherFrontendEditsAndContinuedOwnerValues() throws IOException {
+        Path file = tempDir.resolve("companion.properties");
+        String note = "custom.note=first" + '\\' + "\n  second\n";
+        Files.writeString(file, "opacity=0.55\n" + note);
+        var baseline = CompanionSettings.DEFAULT;
+        CompanionSettings.saveChanges(file, baseline, baseline.withAnchor(124.0, 680.0));
+        CompanionSettings loaded = CompanionSettings.load(file);
+        assertEquals(0.55, loaded.opacity(), 1e-9);
+        assertEquals(124.0, loaded.anchorX(), 1e-9);
+        assertTrue(Files.readString(file).contains(note));
+        var raw = new Properties();
+        try (var reader = Files.newBufferedReader(file)) {
+            raw.load(reader);
+        }
+        assertEquals("firstsecond", raw.getProperty("custom.note"));
+    }
+
+    @Test
     void malformedSettingsArePreservedWhenSaveCannotLoadThem() throws IOException {
         Path file = tempDir.resolve("companion.properties");
         String original = "broken=" + '\\' + "uZZZZ\ncustom.value=keep\n";

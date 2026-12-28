@@ -304,10 +304,10 @@ public final class UnfoldGeometry {
                 centerY
             );
         } else {
-            double localMinX = minX - padding;
-            double localMaxX = maxX + padding;
-            double localMinY = minY - padding;
-            double localMaxY = maxY + padding;
+            double localMinX = Math.floor(minX - padding);
+            double localMaxX = Math.ceil(maxX + padding);
+            double localMinY = Math.floor(minY - padding);
+            double localMaxY = Math.ceil(maxY + padding);
 
             double stageWidth = localMaxX - localMinX;
             double stageHeight = localMaxY - localMinY;

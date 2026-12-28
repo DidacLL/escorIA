@@ -75,6 +75,10 @@ public record WindowAssociation(
         return DETECTOR.windowAtCursor(excludedProcessId);
     }
 
+    Optional<WindowAssociation> refresh() {
+        return DETECTOR.refresh(this);
+    }
+
     static String resolveProcessName(long pid) {
         return ProcessHandle.of(pid)
             .flatMap(handle -> handle.info().command())

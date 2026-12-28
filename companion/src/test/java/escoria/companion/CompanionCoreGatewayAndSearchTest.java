@@ -267,7 +267,7 @@ class CompanionCoreGatewayAndSearchTest {
         }
 
         @Override
-        public List<RunSummary> getSessionRunSummaries() {
+        public List<RunSummary> getActiveRunSummaries() {
             return List.of();
         }
 

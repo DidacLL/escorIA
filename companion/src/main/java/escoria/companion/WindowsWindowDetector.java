@@ -14,6 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
@@ -23,6 +25,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
  * Windows (Win32 + DWM) implementation of {@link WindowDetector} using Java 25 Panama FFM.
  */
 final class WindowsWindowDetector implements WindowDetector {
+    private static final Logger LOG = Logger.getLogger(WindowsWindowDetector.class.getName());
 
     static boolean isSupported() {
         return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
@@ -35,7 +38,19 @@ final class WindowsWindowDetector implements WindowDetector {
         }
         try {
             return Win32.findWindowAtCursor(excludedProcessId);
-        } catch (Throwable ignored) {
+        } catch (Throwable failure) {
+            if (failure instanceof Error error && !(error instanceof LinkageError)) throw error;
+            LOG.log(Level.WARNING, "Cannot inspect desktop window", failure);
+            return Optional.empty();
+        }
+    }
+
+    @Override public Optional<WindowAssociation> refresh(WindowAssociation previous) {
+        try {
+            return Win32.refresh(previous);
+        } catch (Throwable failure) {
+            if (failure instanceof Error error && !(error instanceof LinkageError)) throw error;
+            LOG.log(Level.FINE, "Cannot refresh associated window", failure);
             return Optional.empty();
         }
     }
@@ -44,6 +59,7 @@ final class WindowsWindowDetector implements WindowDetector {
     private static final class Win32 {
         private static final int TITLE_CAPACITY = 1024;
         private static final int DWMWA_CLOAKED = 14;
+        private static final int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
 
         private static final MemoryLayout RECT_LAYOUT = MemoryLayout.structLayout(
             JAVA_INT.withName("left"),
@@ -118,7 +134,7 @@ final class WindowsWindowDetector implements WindowDetector {
                     if (pid == 0 || (excludedProcessId > 0 && pid == excludedProcessId)) {
                         continue;
                     }
-                    if ((int) GET_WINDOW_RECT.invokeExact(handle, rect) == 0) {
+                    if (!readFrameBounds(handle, rect)) {
                         continue;
                     }
                     int left = rect.get(JAVA_INT, RECT_LEFT);
@@ -132,32 +148,46 @@ final class WindowsWindowDetector implements WindowDetector {
                         continue;
                     }
 
-                    int titleLen = (int) GET_WINDOW_TEXT_W.invokeExact(handle, titleBuffer, TITLE_CAPACITY);
-                    if (titleLen <= 0) {
-                        continue;
-                    }
-                    String title = new String(
-                        titleBuffer.asSlice(0, titleLen * 2L).toArray(JAVA_BYTE),
-                        StandardCharsets.UTF_16LE
-                    );
-                    if (title.isBlank()) {
-                        continue;
-                    }
-
-                    var window = new WindowAssociation(
-                        handle.address(),
-                        pid,
-                        title,
-                        WindowAssociation.resolveProcessName(pid),
-                        left,
-                        top,
-                        right,
-                        bottom
-                    );
+                    var window = readWindow(handle, pid, rect, titleBuffer);
+                    if (window.windowTitle().isBlank()) continue;
                     return Optional.of(new WindowAssociation.CursorTarget(window, screenX, screenY));
                 }
                 return Optional.empty();
             }
+        }
+
+        static Optional<WindowAssociation> refresh(WindowAssociation previous) throws Throwable {
+            try (var arena = Arena.ofConfined()) {
+                var handle = MemorySegment.ofAddress(previous.windowHandle());
+                var pid = arena.allocate(JAVA_INT);
+                if ((int) GET_WINDOW_THREAD_PROCESS_ID.invokeExact(handle, pid) == 0
+                        || Integer.toUnsignedLong(pid.get(JAVA_INT, 0)) != previous.processId()) {
+                    return Optional.empty();
+                }
+                var rect = arena.allocate(RECT_LAYOUT);
+                if (!readFrameBounds(handle, rect)) return Optional.empty();
+                var titleBuffer = arena.allocate(TITLE_CAPACITY * 2L, 2);
+                return Optional.of(readWindow(handle, previous.processId(), rect, titleBuffer));
+            }
+        }
+
+        private static WindowAssociation readWindow(MemorySegment handle, long pid, MemorySegment rect,
+                                                    MemorySegment titleBuffer) throws Throwable {
+            int titleLen = (int) GET_WINDOW_TEXT_W.invokeExact(handle, titleBuffer, TITLE_CAPACITY);
+            String title = titleLen <= 0 ? "" : new String(titleBuffer.asSlice(0, titleLen * 2L)
+                .toArray(JAVA_BYTE), StandardCharsets.UTF_16LE);
+            return new WindowAssociation(handle.address(), pid, title, WindowAssociation.resolveProcessName(pid),
+                rect.get(JAVA_INT, RECT_LEFT), rect.get(JAVA_INT, RECT_TOP),
+                rect.get(JAVA_INT, RECT_RIGHT), rect.get(JAVA_INT, RECT_BOTTOM));
+        }
+
+        private static boolean readFrameBounds(MemorySegment handle, MemorySegment rect) throws Throwable {
+            if (DWM_GET_WINDOW_ATTRIBUTE != null) {
+                int result = (int) DWM_GET_WINDOW_ATTRIBUTE.invokeExact(handle,
+                    DWMWA_EXTENDED_FRAME_BOUNDS, rect, Math.toIntExact(RECT_LAYOUT.byteSize()));
+                if (result == 0) return true;
+            }
+            return (int) GET_WINDOW_RECT.invokeExact(handle, rect) != 0;
         }
 
         private static boolean isCloaked(MemorySegment handle, MemorySegment cloakedOut) throws Throwable {
