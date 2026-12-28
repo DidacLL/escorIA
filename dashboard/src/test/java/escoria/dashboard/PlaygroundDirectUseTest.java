@@ -330,8 +330,11 @@ class PlaygroundDirectUseTest {
                     }
                     Response resp = switch (req.method()) {
                         case "getOperations" -> new Response(JSON.valueToTree(operations), null);
+                        case "getRoutines" -> new Response(JSON.valueToTree(List.of()), null);
                         case "getSessionRunSummaries", "getRunSummaries" ->
                             new Response(JSON.valueToTree(List.copyOf(summaries)), null);
+                        case "getSessionRunSummaryUpdates" -> new Response(JSON.valueToTree(
+                            new escoria.protocol.RunSummaryUpdate(summaries.size(), List.copyOf(summaries))), null);
                         case "getRun" -> {
                             UUID id = JSON.treeToValue(req.arguments(), UUID.class);
                             yield new Response(JSON.valueToTree(runs.get(id)), null);

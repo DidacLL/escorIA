@@ -8,6 +8,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Region;
 
@@ -84,16 +86,12 @@ final class ShortcutCapture {
         if (event == null || event.getCode() == null || isModifierOnly(event.getCode())) {
             return "";
         }
-        var out = new StringBuilder();
-        if (event.isControlDown()) out.append("Ctrl+");
-        if (event.isAltDown()) out.append("Alt+");
-        if (event.isShiftDown()) out.append("Shift+");
-        if (event.isMetaDown()) {
-            boolean windows = System.getProperty("os.name", "").startsWith("Windows");
-            out.append(windows ? "Win+" : "Meta+");
-        }
-        out.append(keyName(event.getCode()));
-        return out.toString();
+        var modifiers = new java.util.ArrayList<KeyCombination.Modifier>();
+        if (event.isControlDown()) modifiers.add(KeyCombination.CONTROL_DOWN);
+        if (event.isAltDown()) modifiers.add(KeyCombination.ALT_DOWN);
+        if (event.isShiftDown()) modifiers.add(KeyCombination.SHIFT_DOWN);
+        if (event.isMetaDown()) modifiers.add(KeyCombination.META_DOWN);
+        return new KeyCodeCombination(event.getCode(), modifiers.toArray(KeyCombination.Modifier[]::new)).getName();
     }
 
     private static boolean isModifierOnly(KeyCode code) {
@@ -104,37 +102,6 @@ final class ShortcutCapture {
             || code == KeyCode.META
             || code == KeyCode.WINDOWS
             || code == KeyCode.COMMAND;
-    }
-
-    private static String keyName(KeyCode code) {
-        String name = code.name();
-        if (name.startsWith("DIGIT") && name.length() == 6) {
-            return name.substring(5);
-        }
-        return switch (code) {
-            case SPACE -> "Space";
-            case ENTER -> "Enter";
-            case TAB -> "Tab";
-            case ESCAPE -> "Esc";
-            case BACK_SPACE -> "Backspace";
-            case INSERT -> "Insert";
-            case DELETE -> "Delete";
-            case HOME -> "Home";
-            case END -> "End";
-            case PAGE_UP -> "PageUp";
-            case PAGE_DOWN -> "PageDown";
-            case UP -> "Up";
-            case DOWN -> "Down";
-            case LEFT -> "Left";
-            case RIGHT -> "Right";
-            case PRINTSCREEN -> "PrintScreen";
-            case PAUSE -> "Pause";
-            case PLUS, ADD -> "Plus";
-            case MINUS, SUBTRACT -> "Minus";
-            case COMMA -> "Comma";
-            case PERIOD -> "Period";
-            default -> name;
-        };
     }
 
     private static Scene findScene(Node a, Node b) {

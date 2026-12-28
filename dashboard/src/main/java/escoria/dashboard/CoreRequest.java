@@ -7,93 +7,121 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import javafx.concurrent.Task;
 
-/**
- * Runs background Dashboard requests over a shared persistent {@link CoreClient}.
- *
- * <p>Reusing one local {@code AF_UNIX} IPC connection avoids per-poll socket and thread churn
- * during fast observation. Connects by default to {@link LocalProtocol#defaultSocketPath()};
- * tests may redirect to an isolated socket path via {@link #useSocket(Path)}. On any
- * {@link IOException}, the broken connection is closed so the next call reconnects automatically
- * once Core is reachable again.
- */
+/** Runs Dashboard requests sequentially over a persistent local Core connection. */
 public final class CoreRequest {
-
-    private static final AtomicInteger THREAD_COUNTER = new AtomicInteger(1);
-    private static final ExecutorService EXECUTOR = Executors.newCachedThreadPool(runnable -> {
-        var thread = new Thread(runnable, "dashboard-core-request-" + THREAD_COUNTER.getAndIncrement());
+    private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
+        var thread = new Thread(runnable, "dashboard-core-request");
         thread.setDaemon(true);
         return thread;
     });
-    private static final CoreClient client = new CoreClient();
-    private static volatile boolean connected;
+    private static final Object state = new Object();
+    private static CoreClient client;
+    private static volatile long generation;
     private static volatile Path socketPath;
 
     private CoreRequest() {}
 
-    /** Runs a {@link CoreRequest} task on the shared daemon worker pool. */
     static void execute(Task<?> task) {
         EXECUTOR.execute(task);
     }
 
-    /** Selects an explicit {@code AF_UNIX} socket path for subsequent connections. */
+    /** Selects an explicit endpoint for subsequent connections. */
     static void useSocket(Path endpointSocket) {
-        close();
-        socketPath = endpointSocket;
+        changeEndpoint(endpointSocket);
     }
 
-    /** Restores default {@code AF_UNIX} endpoint resolution from {@link LocalProtocol#defaultSocketPath()}. */
     static void useDefault() {
-        close();
-        socketPath = null;
+        changeEndpoint(null);
     }
 
-    /** Connects a fresh standalone {@link CoreClient} using the currently active endpoint configuration. */
-    static void connectClient(CoreClient standalone) throws IOException {
-        Path currentSocket = socketPath;
-        if (currentSocket != null) {
-            standalone.connect(currentSocket);
-        } else {
-            standalone.connect();
+    private static void changeEndpoint(Path path) {
+        CoreClient previous;
+        synchronized (state) {
+            socketPath = path;
+            previous = detach();
         }
+        disconnect(previous);
     }
 
-    public static <T> Task<T> create(
-        Request<T> request
-    ) {
+    static void connectClient(CoreClient standalone) throws IOException {
+        connectClient(standalone, socketPath);
+    }
+
+    private static void connectClient(CoreClient standalone, Path path) throws IOException {
+        if (path == null) standalone.connect();
+        else standalone.connect(path);
+    }
+
+    private static CoreClient connectedClient() throws IOException {
+        long expected;
+        Path endpoint;
+        synchronized (state) {
+            if (client != null) return client;
+            expected = generation;
+            endpoint = socketPath;
+        }
+
+        var next = new CoreClient();
+        connectClient(next, endpoint);
+        synchronized (state) {
+            if (generation == expected) {
+                client = next;
+                return next;
+            }
+        }
+        disconnect(next);
+        throw new IOException("Core connection changed");
+    }
+
+    /** Identifies the current connection for incremental observers. */
+    static long connectionGeneration() {
+        return generation;
+    }
+
+    public static <T> Task<T> create(Request<T> request) {
         return new Task<>() {
             @Override
             protected T call() throws Exception {
-                synchronized (client) {
-                    if (!connected) {
-                        connectClient(client);
-                        connected = true;
+                CoreClient current = connectedClient();
+                try {
+                    return request.execute(current);
+                } catch (IOException failure) {
+                    synchronized (state) {
+                        if (client == current) detach();
                     }
-
-                    try {
-                        return request.execute(client);
-                    } catch (IOException failure) {
-                        close();
-                        throw failure;
-                    }
+                    disconnect(current);
+                    throw failure;
                 }
             }
         };
     }
 
-    /**
-     * Closes the shared IPC channel without waiting on the request lock so window shutdown
-     * never blocks the JavaFX Application Thread and any in-flight read unblocks immediately.
-     */
+    /** Closes the current IPC channel without blocking on the in-flight request. */
     public static void close() {
-        connected = false;
-        try {
-            client.disconnect();
-        } catch (IOException ignored) {
-            // Connection is already broken or closing.
+        CoreClient previous;
+        synchronized (state) {
+            previous = detach();
+        }
+        disconnect(previous);
+    }
+
+    private static CoreClient detach() {
+        var previous = client;
+        client = null;
+        generation++;
+        return previous;
+    }
+
+    private static void disconnect(CoreClient previous) {
+        if (previous != null) {
+            try {
+                previous.disconnect();
+            } catch (IOException ignored) {
+                // Already disconnected.
+            }
         }
     }
 

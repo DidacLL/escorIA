@@ -1,6 +1,7 @@
 package escoria.dashboard;
 
 import escoria.protocol.FieldDTO;
+import escoria.protocol.InputHint;
 import escoria.protocol.TypeDTO;
 
 import java.io.IOException;
@@ -84,7 +85,7 @@ public class OperationInput extends VBox {
 
     private TypeDTO type;
     private boolean collectionElement;
-    private String fieldName;
+    private InputHint inputHint;
 
     private TextInputControl text;
     private String restoredText;
@@ -104,22 +105,22 @@ public class OperationInput extends VBox {
     }
 
     public void show(TypeDTO type) {
-        showInternal(type, false, null);
+        showInternal(type, false, InputHint.NONE);
     }
 
     /** Resets the current input form. */
     public void clear() {
-        showInternal(type, collectionElement, fieldName);
+        showInternal(type, collectionElement, inputHint);
     }
 
     private void showInternal(TypeDTO type, boolean collectionElement) {
-        showInternal(type, collectionElement, null);
+        showInternal(type, collectionElement, InputHint.NONE);
     }
 
-    private void showInternal(TypeDTO type, boolean collectionElement, String fieldName) {
+    private void showInternal(TypeDTO type, boolean collectionElement, InputHint inputHint) {
         this.type = type;
         this.collectionElement = collectionElement;
-        this.fieldName = fieldName;
+        this.inputHint = inputHint == null ? InputHint.NONE : inputHint;
 
         getChildren().clear();
         children.clear();
@@ -153,7 +154,7 @@ public class OperationInput extends VBox {
     private void showRecord() {
         for (var componentField : type.fields()) {
             var input = new OperationInput();
-            input.showInternal(componentField.type(), false, componentField.name());
+            input.showInternal(componentField.type(), false, componentField.inputHint());
 
             children.add(input);
 
@@ -613,7 +614,7 @@ public class OperationInput extends VBox {
     }
 
     private void showSupportedTextScalar() {
-        FieldAffordance affordance = classifyField(type, collectionElement, fieldName);
+        FieldAffordance affordance = classifyField(type, collectionElement, inputHint);
         boolean preserveControlChars = "java.lang.String".equals(type.name());
 
 
@@ -689,7 +690,9 @@ public class OperationInput extends VBox {
                     }
                 });
                 HBox.setHgrow(text, Priority.ALWAYS);
-                var row = new HBox(6, text, choose, chooseFolder);
+                var row = new HBox(6, text);
+                if (inputHint != InputHint.DIRECTORY) row.getChildren().add(choose);
+                if (inputHint != InputHint.FILE) row.getChildren().add(chooseFolder);
                 row.setAlignment(Pos.CENTER_LEFT);
                 InputMediaSupport.attachDropTarget(row, path -> {
                     text.setText(path.toAbsolutePath().toString());
@@ -797,38 +800,19 @@ public class OperationInput extends VBox {
     }
 
     static FieldAffordance classifyField(TypeDTO type) {
-        return classifyField(type, false, null);
+        return classifyField(type, false, InputHint.NONE);
     }
 
-    private static FieldAffordance classifyField(TypeDTO type, boolean collectionElement, String fieldName) {
-        if (type == null) {
-            return FieldAffordance.PLAIN_TEXT;
-        }
-        if ("java.nio.file.Path".equals(type.name())) {
-            return FieldAffordance.FILE_PATH;
-        }
-        if ("java.lang.String".equals(type.name())) {
-            if (fieldName != null && !fieldName.isBlank()) {
-                String lower = fieldName.toLowerCase(java.util.Locale.ROOT);
-                if (lower.equals("shortcut") || lower.equals("hotkey")
-                    || lower.equals("keybind") || lower.equals("keybinding")) {
-                    return FieldAffordance.SHORTCUT;
-                }
-                if (lower.equals("directory") || lower.equals("folder")
-                    || lower.equals("filepath") || lower.equals("path")) {
-                    return FieldAffordance.FILE_PATH;
-                }
-                if (lower.equals("label") || lower.equals("dailytime")
-                    || lower.equals("processname") || lower.equals("titlecontains")
-                    || lower.equals("containstext") || lower.equals("eventname")
-                    || lower.equals("language") || lower.equals("rulesetname")
-                    || lower.equals("fieldname") || lower.equals("patternhint")) {
-                    return FieldAffordance.SHORT_TEXT;
-                }
-            }
-            return collectionElement ? FieldAffordance.PLAIN_TEXT : FieldAffordance.LONG_TEXT;
-        }
-        return FieldAffordance.PLAIN_TEXT;
+    private static FieldAffordance classifyField(TypeDTO type, boolean collectionElement, InputHint hint) {
+        if (type == null) return FieldAffordance.PLAIN_TEXT;
+        if (Path.class.getName().equals(type.name())) return FieldAffordance.FILE_PATH;
+        if (!String.class.getName().equals(type.name())) return FieldAffordance.PLAIN_TEXT;
+        return switch (hint == null ? InputHint.NONE : hint) {
+            case FILE, DIRECTORY -> FieldAffordance.FILE_PATH;
+            case SHORTCUT -> FieldAffordance.SHORTCUT;
+            case TIME, EVENT, SHORT_TEXT -> FieldAffordance.SHORT_TEXT;
+            case NONE -> collectionElement ? FieldAffordance.PLAIN_TEXT : FieldAffordance.LONG_TEXT;
+        };
     }
 
     /** Captures the current raw form state so compatible Operations can reuse it. */

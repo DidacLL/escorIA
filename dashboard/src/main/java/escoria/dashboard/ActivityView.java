@@ -55,7 +55,7 @@ public class ActivityView extends BorderPane {
     private final Button stopRun = new Button("Stop Run");
     private final Button compare = new Button("Compare");
     private final Consumer<UUID> openInComparison;
-    private List<RunSummary> lastFetched = List.of();
+    private final RunObservation runObservation = new RunObservation();
     private List<RunSummary> lastDisplayed = List.of();
     private UUID pendingSelectRun;
 
@@ -177,6 +177,7 @@ public class ActivityView extends BorderPane {
             boolean showLogs = sel == logsModeBtn;
             contentHost.setCenter(showLogs ? logs : runsWorkspace);
             logs.setObserving(observing && showLogs);
+            if (!showLogs) refresh();
         });
 
         var modeBar = new HBox(6, runsModeBtn, logsModeBtn);
@@ -251,26 +252,28 @@ public class ActivityView extends BorderPane {
     }
 
     private void refresh() {
-        if (!observing || loadingRuns) {
+        if (!observing || logsModeBtn.isSelected() || loadingRuns) {
             return;
         }
 
         boolean replace = reloadRequested;
         reloadRequested = false;
-        boolean history = replace && "All Runs".equals(runSelection.getValue());
+        boolean history = "All Runs".equals(runSelection.getValue());
 
-        var task = CoreRequest.create(client -> history
-            ? client.getRunSummaries() : client.getSessionRunSummaries());
+        var task = CoreRequest.create(runObservation.request(history, replace));
 
         loadingRuns = true;
         task.setOnSucceeded(event -> {
             loadingRuns = false;
             if (!reloadRequested) {
-                lastFetched = task.getValue();
-                List<RunSummary> filtered = filterSummaries(lastFetched);
-                if (replace || !filtered.equals(lastDisplayed)) {
-                    updateRuns(filtered, replace || isFiltering());
-                    lastDisplayed = filtered;
+                var update = task.getValue();
+                boolean changed = runObservation.apply(update, history);
+                if (changed) {
+                    List<RunSummary> filtered = filterSummaries(runObservation.runs());
+                    if (update.reset() || !filtered.equals(lastDisplayed)) {
+                        updateRuns(filtered, update.reset() || isFiltering());
+                        lastDisplayed = filtered;
+                    }
                 }
                 if (pendingSelectRun != null) {
                     var target = items.get(pendingSelectRun.toString());
@@ -327,7 +330,7 @@ public class ActivityView extends BorderPane {
     }
 
     private void applyFilter() {
-        List<RunSummary> filtered = filterSummaries(lastFetched);
+        List<RunSummary> filtered = filterSummaries(runObservation.runs());
         updateRuns(filtered, true);
         lastDisplayed = filtered;
     }
@@ -437,7 +440,7 @@ public class ActivityView extends BorderPane {
     }
 
     private void refreshDetails() {
-        if (!observing || loadingDetails) {
+        if (!observing || logsModeBtn.isSelected() || loadingDetails) {
             return;
         }
         var selected = runs.getSelectionModel().getSelectedItem();

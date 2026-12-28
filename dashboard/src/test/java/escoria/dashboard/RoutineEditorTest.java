@@ -477,4 +477,30 @@ class RoutineEditorTest {
             return null;
         });
     }
+    @Test
+    void toolkitTemplatesInsertUsableCallsAndHandleCheckedExceptions() {
+        onFxThread(() -> {
+            for (String menuItem : List.of("Show desktop text notice (Toolkit)",
+                "Read selected text under pointer (Toolkit)", "Save a note to Retained Information (Toolkit)")) {
+                var editor = new RoutineEditor();
+                editor.populateForTest(List.of(), List.of(), List.of());
+                editor.bodyArea().replaceText("");
+                editor.buildTemplateMenu().getItems().stream()
+                    .filter(item -> item.getText().equals(menuItem)).findFirst().orElseThrow().fire();
+                String body = editor.bodyArea().getText();
+                if (menuItem.startsWith("Save")) {
+                    assertTrue(body.contains("new RetainedInformation().writeText("));
+                    assertTrue(editor.importsText().contains("escoria.toolkit.RetainedInformation"));
+                } else {
+                    assertTrue(body.contains("catch (IOException"));
+                    assertTrue(body.contains("catch (InterruptedException"));
+                    assertTrue(body.contains("Thread.currentThread().interrupt()"));
+                    assertTrue(editor.importsText().contains("java.io.UncheckedIOException"));
+                    assertFalse(body.contains("DesktopSelection::underPointer"));
+                }
+            }
+            return null;
+        });
+    }
+
 }

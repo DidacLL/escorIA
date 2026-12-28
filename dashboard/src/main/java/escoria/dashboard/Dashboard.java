@@ -1,8 +1,10 @@
 package escoria.dashboard;
 
+import escoria.protocol.ApplicationPaths;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
@@ -45,9 +47,10 @@ public class Dashboard extends Application {
     private ActivityView activity;
     private ConfigurationView configuration;
     private RoutineEditor routineEditor;
+    private boolean visible;
 
     public static void main(String[] args) {
-        launch(args);
+        Main.main(args);
     }
 
     @Override
@@ -115,18 +118,58 @@ public class Dashboard extends Application {
         var topBar = buildTopBar();
         var notifications = new NotificationsBar();
 
+        boolean hideToTray = Main.activationAvailable()
+            && java.awt.SystemTray.isSupported()
+            && getParameters().getRaw().contains(ApplicationPaths.TRAY_ARGUMENT);
+        if (hideToTray) {
+            Platform.setImplicitExit(false);
+            stage.iconifiedProperty().addListener((o, previous, iconified) -> {
+                if (iconified) stage.hide();
+            });
+        }
+        Main.setActivationHandler(exit -> {
+            var decision = new java.util.concurrent.CompletableFuture<Boolean>();
+            var reachedApplicationThread = new java.util.concurrent.CompletableFuture<Void>();
+            reachedApplicationThread.orTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+                .exceptionally(failure -> { decision.complete(false); return null; });
+            Platform.runLater(() -> {
+                if (decision.isDone()) return;
+                reachedApplicationThread.complete(null);
+                stage.show();
+                stage.setIconified(false);
+                stage.toFront();
+                stage.requestFocus();
+                if (exit) {
+                    if (configuration.mayExit()) routineEditor.resolveClose(decision::complete);
+                    else decision.complete(false);
+                } else decision.complete(true);
+            });
+            return decision;
+        });
+
         stage.setOnCloseRequest(event -> {
+            if (!hideToTray && !configuration.mayExit()) {
+                event.consume();
+                return;
+            }
             if (!routineEditor.mayClose(stage::hide)) {
                 event.consume();
+            } else if (hideToTray) {
+                event.consume();
+                stage.hide();
             }
         });
 
         stage.setOnHidden(event -> {
-            home.setObserving(false);
-            activity.setObserving(false);
-            playground.setObserving(false);
+            visible = false;
+            updateObservation();
             notifications.setObserving(false);
-            CoreRequest.close();
+        });
+
+        stage.setOnShown(event -> {
+            visible = true;
+            updateObservation();
+            notifications.setObserving(true);
         });
 
         var root = new BorderPane(contentHost);
@@ -170,8 +213,6 @@ public class Dashboard extends Application {
         stage.setScene(scene);
 
         navigate(Destination.HOME);
-        notifications.setObserving(true);
-
         stage.show();
     }
 
@@ -213,6 +254,18 @@ public class Dashboard extends Application {
         return pane;
     }
 
+    @Override
+    public void stop() {
+        Main.setActivationHandler(null);
+        CoreRequest.close();
+    }
+
+    private void updateObservation() {
+        home.setObserving(visible && activeDestination == Destination.HOME);
+        playground.setObserving(visible && activeDestination == Destination.PLAYGROUND);
+        activity.setObserving(visible && activeDestination == Destination.ACTIVITY);
+    }
+
     void navigate(Destination destination) {
         if (destination == activeDestination) return;
         activeDestination = destination;
@@ -225,9 +278,7 @@ public class Dashboard extends Application {
             }
         }
 
-        home.setObserving(destination == Destination.HOME);
-        playground.setObserving(destination == Destination.PLAYGROUND);
-        activity.setObserving(destination == Destination.ACTIVITY);
+        updateObservation();
         if (destination == Destination.CONFIGURATION) {
             configuration.refreshSelected();
         }

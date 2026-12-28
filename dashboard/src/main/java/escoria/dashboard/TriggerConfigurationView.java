@@ -1,6 +1,8 @@
 package escoria.dashboard;
 
 import escoria.protocol.DeclaredEventDTO;
+import escoria.protocol.FieldDTO;
+import escoria.protocol.InputHint;
 import escoria.protocol.OperationDTO;
 import escoria.protocol.TriggerDTO;
 import escoria.protocol.TriggerTypeDTO;
@@ -43,8 +45,6 @@ import tools.jackson.databind.json.JsonMapper;
  * selected or new Trigger directly on the right without modal dialogs.
  */
 final class TriggerConfigurationView extends BorderPane {
-
-    private static final String EVENT_TRIGGER_CLASS = "escoria.core.EventTrigger";
 
     private record Discovery(
         List<TriggerDTO> triggers,
@@ -426,8 +426,17 @@ final class TriggerConfigurationView extends BorderPane {
         updateControlStates();
     }
 
+    private static FieldDTO declaredEventField(TriggerTypeDTO trigger) {
+        if (trigger == null || trigger.configType() == null || trigger.configType().fields() == null) return null;
+        var fields = trigger.configType().fields();
+        if (fields.size() != 1) return null;
+        FieldDTO field = fields.getFirst();
+        return field.inputHint() == InputHint.EVENT ? field : null;
+    }
+
     private void onTypeChanged(TriggerTypeDTO selected) {
-        boolean isEvent = selected != null && EVENT_TRIGGER_CLASS.equals(selected.className());
+        FieldDTO eventField = declaredEventField(selected);
+        boolean isEvent = eventField != null;
         eventSection.setVisible(isEvent);
         if (selected == null) {
             typeDescription.setText("");
@@ -437,7 +446,7 @@ final class TriggerConfigurationView extends BorderPane {
         JsonNode existingConfig = editingTrigger != null && selected.className().equals(editingTrigger.triggerClass())
             ? editingTrigger.config() : null;
         if (isEvent) {
-            JsonNode eventName = existingConfig == null ? null : existingConfig.get("eventName");
+            JsonNode eventName = existingConfig == null ? null : existingConfig.get(eventField.name());
             String savedName = eventName == null || eventName.isNull() ? "" : eventName.asString();
             eventBox.setValue(savedName.isEmpty() ? null : savedName);
             eventBox.getEditor().setText(savedName);
@@ -502,7 +511,7 @@ final class TriggerConfigurationView extends BorderPane {
             if (eventSection.isVisible()) {
                 String eventName = eventBox.getEditor().getText().strip();
                 if (eventName.isEmpty()) throw new IllegalArgumentException("Enter an event name.");
-                configValue = Map.of("eventName", eventName);
+                configValue = Map.of(declaredEventField(typeBox.getValue()).name(), eventName);
             } else {
                 configValue = genericConfig.value();
             }

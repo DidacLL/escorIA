@@ -803,7 +803,7 @@ public class RoutineEditor extends BorderPane {
         }
     }
 
-    private MenuButton buildTemplateMenu() {
+    MenuButton buildTemplateMenu() {
         var menu = new MenuButton("Template");
         menu.setMinWidth(Region.USE_PREF_SIZE);
         menu.setTooltip(new Tooltip("Insert a starter Java snippet into the body."));
@@ -812,18 +812,35 @@ public class RoutineEditor extends BorderPane {
             templateItem("Show desktop text notice (Toolkit)", () -> {
                 addEditorImport("escoria.toolkit.DesktopText");
                 addEditorImport("java.time.Duration");
-                return "DesktopText.showText(\"Hello from escorIA\", Duration.ofSeconds(3));\nreturn \"Shown\";\n";
+                addEditorImport("java.io.IOException");
+                addEditorImport("java.io.UncheckedIOException");
+                return "try {\n"
+                    + "    DesktopText.showText(\"Hello from escorIA\", Duration.ofSeconds(3));\n"
+                    + "    return \"Shown\";\n"
+                    + "} catch (IOException failure) {\n"
+                    + "    throw new UncheckedIOException(failure);\n"
+                    + "} catch (InterruptedException stopped) {\n"
+                    + "    Thread.currentThread().interrupt();\n"
+                    + "    throw new IllegalStateException(stopped);\n"
+                    + "}\n";
             }),
             templateItem("Read selected text under pointer (Toolkit)", () -> {
                 addEditorImport("escoria.toolkit.DesktopSelection");
-                return "String selected = DesktopSelection.system()\n"
-                    + "    .flatMap(DesktopSelection::underPointer)\n"
-                    + "    .orElse(\"\");\n"
-                    + "return selected;\n";
+                addEditorImport("java.io.IOException");
+                addEditorImport("java.io.UncheckedIOException");
+                return "try {\n"
+                    + "    var selection = DesktopSelection.system();\n"
+                    + "    return selection.isPresent() ? selection.get().underPointer().orElse(\"\") : \"\";\n"
+                    + "} catch (IOException failure) {\n"
+                    + "    throw new UncheckedIOException(failure);\n"
+                    + "} catch (InterruptedException stopped) {\n"
+                    + "    Thread.currentThread().interrupt();\n"
+                    + "    throw new IllegalStateException(stopped);\n"
+                    + "}\n";
             }),
             templateItem("Save a note to Retained Information (Toolkit)", () -> {
                 addEditorImport("escoria.toolkit.RetainedInformation");
-                return "RetainedInformation.writeText(\"notes\", \"quick-note\", input == null ? \"\" : input);\n"
+                return "new RetainedInformation().writeText(\"notes\", \"quick-note\", input == null ? \"\" : String.valueOf(input));\n"
                     + "return \"Saved\";\n";
             }),
             templateItem("Ask owner & notify", () ->
@@ -1764,12 +1781,23 @@ public class RoutineEditor extends BorderPane {
 
     public boolean mayClose(Runnable closeAfterResolution) {
         if (!isDirty()) return true;
+        resolveClose(accepted -> {
+            if (accepted) closeAfterResolution.run();
+        });
+        return false;
+    }
+
+    void resolveClose(Consumer<Boolean> decision) {
         if (requestInFlight) {
             diagnostics.setText("Finish the current Routine request before closing.");
-            return false;
+            decision.accept(false);
+            return;
         }
-        beforeLeaving(closeAfterResolution);
-        return false;
+        beforeLeaving(() -> decision.accept(true), () -> decision.accept(false), () -> {
+            showSource(baseline);
+            updateDirty();
+            decision.accept(true);
+        });
     }
 
     private void restoreSelection() {
@@ -1821,6 +1849,14 @@ public class RoutineEditor extends BorderPane {
     }
 
     private void beforeLeaving(Runnable proceed) {
+        beforeLeaving(proceed, () -> {});
+    }
+
+    private void beforeLeaving(Runnable proceed, Runnable cancel) {
+        beforeLeaving(proceed, cancel, proceed);
+    }
+
+    private void beforeLeaving(Runnable proceed, Runnable cancel, Runnable discard) {
         if (!isDirty()) {
             proceed.run();
             return;
@@ -1839,9 +1875,11 @@ public class RoutineEditor extends BorderPane {
 
         var decision = dialog.showAndWait().orElse(cancelChoice);
         if (decision == saveChoice) {
-            save(proceed);
+            save(proceed, cancel);
         } else if (decision == discardChoice) {
-            proceed.run();
+            discard.run();
+        } else {
+            cancel.run();
         }
     }
 
@@ -1941,9 +1979,7 @@ public class RoutineEditor extends BorderPane {
     }
 
     private static boolean isShippedRoutine(OperationDTO op) {
-        if (op == null || op.className() == null) return false;
-        String name = op.className();
-        return name.contains(".routines.") || name.endsWith("Routine");
+        return op != null && op.routine();
     }
 
     private void showEditorWorkspace() {
@@ -2066,11 +2102,16 @@ public class RoutineEditor extends BorderPane {
     }
 
     private void save(Runnable afterSave) {
+        save(afterSave, () -> {});
+    }
+
+    private void save(Runnable afterSave, Runnable onFailure) {
         var source = readForm();
         if (source.className().isBlank()) {
             diagnostics.setText("Cannot save: enter a Title first.");
             bottomTabs.getSelectionModel().select(diagnosticsTab);
             title.requestFocus();
+            onFailure.run();
             return;
         }
         request(client -> {
@@ -2080,7 +2121,7 @@ public class RoutineEditor extends BorderPane {
             showSaved(saved);
             diagnostics.setText("Saved.");
             if (afterSave != null) afterSave.run();
-        });
+        }, onFailure);
     }
 
     private void compile() {
@@ -2207,6 +2248,10 @@ public class RoutineEditor extends BorderPane {
     }
 
     private <T> void request(CoreRequest.Request<T> action, Consumer<T> onSuccess) {
+        request(action, onSuccess, () -> {});
+    }
+
+    private <T> void request(CoreRequest.Request<T> action, Consumer<T> onSuccess, Runnable onFailure) {
         var task = CoreRequest.create(action);
         requestInFlight = true;
         setDisable(true);
@@ -2220,6 +2265,7 @@ public class RoutineEditor extends BorderPane {
             setDisable(false);
             diagnostics.setText("Request failed: " + task.getException().getMessage());
             bottomTabs.getSelectionModel().select(diagnosticsTab);
+            onFailure.run();
         });
         CoreRequest.execute(task);
     }

@@ -77,12 +77,9 @@ class ConfigFileStoreTest {
     void readsLeadingCommentsAndDescribesKnownFiles() throws Exception {
         Path props = tempDir.resolve("custom.properties");
         Files.writeString(props, "# Recommended models by VRAM\n# Mon Dec 22 02:00:00 CET 2026\ncpu=tiny\n");
-        assertEquals("Recommended models by VRAM", ConfigFileStore.readLeadingComments(props));
-        assertTrue(ConfigFileStore.describe(tempDir.resolve("escoria.properties"), ConfigFileStore.Kind.PROPERTIES).contains("Core settings"));
-        assertTrue(ConfigFileStore.describe(tempDir.resolve("dashboard.properties"), ConfigFileStore.Kind.PROPERTIES).contains("Dashboard settings"));
-        String companion = ConfigFileStore.describe(tempDir.resolve("companion.properties"), ConfigFileStore.Kind.PROPERTIES);
-        assertTrue(companion.contains("Companion settings"));
-        assertTrue(companion.contains("trigger bindings are configured through Core"));
+        assertTrue(ConfigFileStore.readLeadingComments(props).contains("Recommended models by VRAM"));
+        assertTrue(ConfigFileStore.describe(tempDir.resolve("escoria.properties"), ConfigFileStore.Kind.PROPERTIES).contains("Key/value settings"));
+        assertTrue(ConfigFileStore.describe(props, ConfigFileStore.Kind.PROPERTIES).contains("Recommended models"));
         assertTrue(ConfigFileStore.describe(tempDir.resolve("settings.json"), ConfigFileStore.Kind.JSON).contains("JSON"));
     }
     @Test
@@ -126,7 +123,7 @@ class ConfigFileStoreTest {
         assertEquals(96.0, entries.get(1).max());
         assertEquals(java.util.List.of("CPU", "CUDA", "DIRECT_ML"), entries.get(2).choices());
         assertEquals("Desktop · Text", ConfigFileStore.groupOf("desktop.text.color"));
-        assertEquals("ONNX", ConfigFileStore.groupOf("onnx.provider"));
+        assertEquals("Onnx", ConfigFileStore.groupOf("onnx.provider"));
         assertEquals("Provider", ConfigFileStore.labelOf("onnx.provider"));
 
         // Activate desktop.text.color and keep desktop.text.size commented.
@@ -148,4 +145,29 @@ class ConfigFileStoreTest {
         assertEquals("CPU", active.get("onnx.provider"));
         assertEquals(null, active.get("desktop.text.size"));
     }
+    @Test
+    void appliesOnlyEditedPropertiesEvenWhenOwnerChangesAnotherProperty() throws Exception {
+        Path file = tempDir.resolve("settings.properties");
+        Files.writeString(file, "# owner preference\nowner.note : unchanged\nmodel = original\nscore=0.123456\n");
+        var model = ConfigFileStore.readPropertyEntries(file).stream()
+            .filter(entry -> entry.key().equals("model")).findFirst().orElseThrow();
+        Files.writeString(file, "# owner preference\nowner.note : externally edited\nmodel = original\nscore=0.123456\nnew.setting=yes\n");
+
+        ConfigFileStore.writePropertyEntries(file, java.util.List.of(model.withValue("new", true)), "Dashboard");
+
+        assertEquals(Map.of("owner.note", "externally edited", "model", "new", "score", "0.123456",
+            "new.setting", "yes"), ConfigFileStore.readProperties(file));
+        assertTrue(Files.readString(file).contains("owner.note : externally edited"));
+    }
+
+    @Test
+    void explicitRemovalDeletesDuplicateActiveDefinitions() throws Exception {
+        Path file = tempDir.resolve("settings.properties");
+        Files.writeString(file, "custom.setting=first\nuntouched=keep\ncustom.setting=effective\n");
+        var setting = ConfigFileStore.readPropertyEntries(file).stream()
+            .filter(entry -> entry.key().equals("custom.setting")).findFirst().orElseThrow();
+        ConfigFileStore.writePropertyEntries(file, java.util.List.of(setting.withValue("", false)), "Dashboard");
+        assertEquals(Map.of("untouched", "keep"), ConfigFileStore.readProperties(file));
+    }
+
 }

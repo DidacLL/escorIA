@@ -83,7 +83,7 @@ public class PlaygroundView extends BorderPane {
         }
     }
 
-    private record Catalog(List<OperationDTO> operations, Set<String> routineClasses) {}
+    private record Catalog(List<OperationDTO> operations, Set<String> routineClasses, long generation) {}
 
     private record CategoryNode(String label, int count, boolean advanced) {}
 
@@ -141,6 +141,8 @@ public class PlaygroundView extends BorderPane {
     private UUID runId;
     private boolean loaded;
     private boolean loadingOperations;
+    private long catalogGeneration = -1;
+    private long lastCatalogAttempt;
     private String pendingSelectOperation;
     private Consumer<String> onOpenConfigFile;
     private String suggestedConfigFile;
@@ -153,8 +155,12 @@ public class PlaygroundView extends BorderPane {
 
     private final Timeline resultTimer = new Timeline(
         new KeyFrame(Duration.millis(250), event -> {
-            if (observing && !finished) {
-                refreshResult();
+            if (observing) {
+                if (!finished) refreshResult();
+                if ((!loaded || catalogGeneration != CoreRequest.connectionGeneration())
+                    && System.nanoTime() - lastCatalogAttempt > java.util.concurrent.TimeUnit.SECONDS.toNanos(2)) {
+                    refresh();
+                }
             }
         })
     );
@@ -779,18 +785,14 @@ public class PlaygroundView extends BorderPane {
     private void refresh() {
         if (loadingOperations) return;
         loadingOperations = true;
+        lastCatalogAttempt = System.nanoTime();
         var task = CoreRequest.create(client -> {
             List<OperationDTO> ops = client.getOperations();
-            Set<String> routines = Set.of();
-            try {
-                routines = client.getRoutines().stream()
-                    .map(RoutineSource::className)
-                    .filter(name -> name != null && !name.isBlank())
-                    .collect(Collectors.toSet());
-            } catch (Exception ignored) {
-                // Routine catalog is optional metadata for grouping; Operations still load cleanly.
-            }
-            return new Catalog(ops, routines);
+            Set<String> routines = client.getRoutines().stream()
+                .map(RoutineSource::className)
+                .filter(name -> name != null && !name.isBlank())
+                .collect(Collectors.toSet());
+            return new Catalog(ops, routines, CoreRequest.connectionGeneration());
         });
 
         if (!loaded) {
@@ -801,6 +803,7 @@ public class PlaygroundView extends BorderPane {
         task.setOnSucceeded(event -> {
             loadingOperations = false;
             Catalog catalog = task.getValue();
+            catalogGeneration = catalog.generation();
             boolean routinesChanged = !catalog.routineClasses().equals(authoredRoutines);
             authoredRoutines = catalog.routineClasses();
             var found = catalog.operations().stream()
@@ -851,7 +854,6 @@ public class PlaygroundView extends BorderPane {
 
         task.setOnFailed(event -> {
             loadingOperations = false;
-            pendingInput = null;
             setDisable(false);
             status.setText("Core is not reachable. Start Core from Home to discover Operations.");
         });
@@ -1251,6 +1253,7 @@ public class PlaygroundView extends BorderPane {
             var recorded = task.getValue();
             if (recorded == null) {
                 result.showMessage("Run: " + id + "\nRun information not available.");
+                finished = true;
                 stopRun.setDisable(true);
             } else {
                 result.show(recorded);
