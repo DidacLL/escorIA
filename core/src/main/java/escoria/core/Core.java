@@ -8,15 +8,31 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.net.MalformedURLException;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
+import java.util.jar.Attributes;
+import java.util.jar.JarFile;
 import java.util.logging.FileHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -28,6 +44,7 @@ import escoria.protocol.Notification;
 import escoria.protocol.SystemResources;
 
 import io.github.classgraph.ClassGraph;
+import io.github.classgraph.ClassInfo;
 
 /**
  * Resident backend process of escorIA.
@@ -43,6 +60,7 @@ import io.github.classgraph.ClassGraph;
 public class Core {
 
     private static final Logger logger = Logger.getLogger(Core.class.getName());
+    private static final String DISCOVERY_CACHE_HEADER = "ESCORIA_DISCOVERY_CACHE_V1";
 
     /** Discovered concrete Operation class and its concrete {@code <I, O>} classes. */
     public record OperationInfo(
@@ -65,12 +83,29 @@ public class Core {
         Constructor<? extends Trigger> constructor
     ) {}
 
+    /** Discovered catalog snapshot and whether the JAR discovery cache was used. */
+    record DiscoveryResult(
+        Map<String, OperationInfo> operations,
+        Map<String, FamilyInfo> families,
+        Map<String, TriggerInfo> triggerTypes,
+        boolean usedCache
+    ) {}
+
+    private record ClasspathPartition(List<Path> jars, List<Path> directories) {}
+
+    private record CachedJarClasses(
+        List<String> operations,
+        List<String> families,
+        List<String> triggers
+    ) {}
+
     private final Path root;
     private final Path socketPath;
 
     private Map<String, OperationInfo> operations = Map.of();
     private Map<String, FamilyInfo> families = Map.of();
     private Map<String, TriggerInfo> triggerTypes = Map.of();
+    private volatile boolean lastDiscoveryUsedCache;
     private final OwnerNotifications ownerNotifications = new OwnerNotifications();
 
     private URLClassLoader routineClassLoader;
@@ -211,32 +246,307 @@ public class Core {
 
     /**
      * Scans the application classpath (shipped JARs + compiled Routines in {@code classes/}) once
-     * at startup, without instantiating Operations. Invalid candidates are logged and skipped so
-     * a broken class never blocks Core startup.
+     * at startup, without instantiating Operations. Classpath JAR discovery results are cached in
+     * {@code java.io.tmpdir} keyed by SHA-256 of the sorted JAR metadata so unchanged JARs skip
+     * ClassGraph scanning on subsequent startups. Non-JAR directories and {@code classes/} are
+     * always scanned directly. Invalid candidates are logged and skipped so a broken class never
+     * blocks Core startup.
      */
     private void discoverOperations(Path classes) {
-        var discoveredOperations = new HashMap<String, OperationInfo>();
-        var discoveredFamilies = new HashMap<String, FamilyInfo>();
-        var discoveredTriggers = new HashMap<String, TriggerInfo>();
+        String classpath = System.getProperty("java.class.path", "");
+        ClasspathPartition partition = partitionClasspath(classpath);
 
-        var graph = new ClassGraph().enableClassInfo();
-
-        // Include classes/ automatically when not already on java.class.path (e.g. IntelliJ / CLI runs).
-        Path classesDir = classes.toAbsolutePath().normalize();
-        if (Files.isDirectory(classesDir) && !isOnClasspath(classesDir)) {
+        Path classesDir = canonicalPath(classes);
+        if (Files.isDirectory(classesDir) && !partition.directories().contains(classesDir)) {
             try {
                 routineClassLoader = new URLClassLoader(
                     new URL[] { classesDir.toUri().toURL() },
                     Core.class.getClassLoader()
                 );
-                graph.addClassLoader(routineClassLoader);
             } catch (MalformedURLException failure) {
                 logger.log(Level.WARNING, "Cannot load compiled Routines from " + classesDir, failure);
             }
         }
 
-        try (var scan = graph.scan()) {
+        ClassLoader loader = routineClassLoader != null
+            ? routineClassLoader
+            : Core.class.getClassLoader();
+        Path cacheDir = Path.of(System.getProperty("java.io.tmpdir"));
 
+        DiscoveryResult result = discoverFromPartition(
+            partition, classesDir, loader, cacheDir, true
+        );
+
+        operations = result.operations();
+        families = result.families();
+        triggerTypes = result.triggerTypes();
+        lastDiscoveryUsedCache = result.usedCache();
+    }
+
+    /** Package-private test hook for verifying JAR discovery caching on an explicit classpath. */
+    static DiscoveryResult discoverFromClasspath(
+        String classpath,
+        Path classesDir,
+        ClassLoader loader,
+        Path cacheDir
+    ) {
+        ClasspathPartition partition = partitionClasspath(classpath);
+        Path normalizedClasses = classesDir == null ? null : canonicalPath(classesDir);
+        return discoverFromPartition(partition, normalizedClasses, loader, cacheDir, false);
+    }
+
+    boolean lastDiscoveryUsedCache() {
+        return lastDiscoveryUsedCache;
+    }
+
+    private static DiscoveryResult discoverFromPartition(
+        ClasspathPartition partition,
+        Path classesDir,
+        ClassLoader loader,
+        Path cacheDir,
+        boolean useDefaultClasspathOnFullScan
+    ) {
+        var dirEntriesToScan = new ArrayList<Path>(partition.directories());
+        if (classesDir != null && Files.isDirectory(classesDir) && !dirEntriesToScan.contains(classesDir)) {
+            dirEntriesToScan.add(classesDir);
+        }
+
+        Path cacheFile = null;
+        if (!partition.jars().isEmpty() && cacheDir != null) {
+            String fingerprint = computeJarFingerprint(partition.jars());
+            if (fingerprint != null) {
+                cacheFile = cacheDir.resolve("escoria-discovery-" + fingerprint + ".cache");
+            }
+        }
+
+        if (cacheFile != null) {
+            CachedJarClasses cached = readDiscoveryCache(cacheFile);
+            if (cached != null) {
+                var discoveredOperations = new HashMap<String, OperationInfo>();
+                var discoveredFamilies = new HashMap<String, FamilyInfo>();
+                var discoveredTriggers = new HashMap<String, TriggerInfo>();
+
+                if (loadCachedJarClasses(cached, loader, discoveredOperations, discoveredFamilies, discoveredTriggers)) {
+                    scanDirectories(dirEntriesToScan, loader, discoveredOperations, discoveredFamilies, discoveredTriggers);
+                    return new DiscoveryResult(
+                        Map.copyOf(discoveredOperations),
+                        Map.copyOf(discoveredFamilies),
+                        Map.copyOf(discoveredTriggers),
+                        true
+                    );
+                }
+            }
+        }
+
+        return fullScanAndCache(
+            partition, dirEntriesToScan, loader, cacheFile, useDefaultClasspathOnFullScan
+        );
+    }
+
+    private static boolean loadCachedJarClasses(
+        CachedJarClasses cached,
+        ClassLoader loader,
+        Map<String, OperationInfo> discoveredOperations,
+        Map<String, FamilyInfo> discoveredFamilies,
+        Map<String, TriggerInfo> discoveredTriggers
+    ) {
+        try {
+            for (String className : cached.operations()) {
+                Class<?> raw = Class.forName(className, false, loader);
+                if (!Operation.class.isAssignableFrom(raw)
+                    || Modifier.isAbstract(raw.getModifiers())
+                    || !Modifier.isPublic(raw.getModifiers())
+                    || raw.isLocalClass()) {
+                    return false;
+                }
+                @SuppressWarnings("unchecked")
+                var opType = (Class<? extends Operation<?, ?>>) raw;
+                opType.getConstructor(Core.class);
+                discoveredOperations.put(opType.getName(), resolveOperation(opType));
+            }
+
+            for (String className : cached.families()) {
+                Class<?> family = Class.forName(className, false, loader);
+                if (!family.isInterface()
+                    || !Modifier.isPublic(family.getModifiers())
+                    || family == Family.class
+                    || !Family.class.isAssignableFrom(family)) {
+                    return false;
+                }
+                var info = resolveFamily(family);
+                if (info == null) {
+                    return false;
+                }
+                discoveredFamilies.put(family.getName(), info);
+            }
+
+            for (String className : cached.triggers()) {
+                Class<?> raw = Class.forName(className, false, loader);
+                if (!Trigger.class.isAssignableFrom(raw)
+                    || Modifier.isAbstract(raw.getModifiers())
+                    || !Modifier.isPublic(raw.getModifiers())
+                    || raw.isLocalClass()) {
+                    return false;
+                }
+                @SuppressWarnings("unchecked")
+                var triggerType = (Class<? extends Trigger>) raw;
+                discoveredTriggers.put(triggerType.getName(), resolveTrigger(triggerType));
+            }
+            return true;
+        } catch (ClassNotFoundException | NoSuchMethodException | RuntimeException | LinkageError failure) {
+            logger.log(Level.FINE, "Discovery cache invalid; falling back to full scan", failure);
+            return false;
+        }
+    }
+
+    private static void scanDirectories(
+        List<Path> dirEntries,
+        ClassLoader loader,
+        Map<String, OperationInfo> discoveredOperations,
+        Map<String, FamilyInfo> discoveredFamilies,
+        Map<String, TriggerInfo> discoveredTriggers
+    ) {
+        if (dirEntries.isEmpty()) {
+            return;
+        }
+
+        var graph = new ClassGraph()
+            .enableClassInfo()
+            .enableExternalClasses()
+            .overrideClasspath(dirEntries.stream().map(Path::toFile).toList());
+
+        try (var scan = graph.scan()) {
+            for (var candidate : scan.getAllClasses()) {
+                if (candidate.isExternalClass()) {
+                    continue;
+                }
+
+                if (candidate.isInterface()) {
+                    if (!candidate.isPublic() || !mightExtendFamily(candidate)) {
+                        continue;
+                    }
+                    try {
+                        Class<?> family = Class.forName(candidate.getName(), false, loader);
+                        if (family != Family.class && Family.class.isAssignableFrom(family)) {
+                            var info = resolveFamily(family);
+                            if (info != null) {
+                                discoveredFamilies.put(family.getName(), info);
+                            }
+                        }
+                    } catch (ClassNotFoundException | RuntimeException | LinkageError failure) {
+                        logger.log(Level.WARNING,
+                            "Skipping unloadable or invalid Family: " + candidate.getName(), failure);
+                    }
+                    continue;
+                }
+
+                if (candidate.isAbstract()
+                    || !candidate.isPublic()
+                    || candidate.isAnonymousInnerClass()
+                    || (candidate.isInnerClass() && !candidate.isStatic())) {
+                    continue;
+                }
+
+                if (!mightExtendOperationOrTrigger(candidate)) {
+                    continue;
+                }
+
+                try {
+                    Class<?> clazz = Class.forName(candidate.getName(), false, loader);
+                    if (Modifier.isAbstract(clazz.getModifiers()) || clazz.isLocalClass()) {
+                        continue;
+                    }
+                    if (Operation.class.isAssignableFrom(clazz)) {
+                        @SuppressWarnings("unchecked")
+                        var opType = (Class<? extends Operation<?, ?>>) clazz;
+                        try {
+                            opType.getConstructor(Core.class);
+                            discoveredOperations.put(opType.getName(), resolveOperation(opType));
+                        } catch (NoSuchMethodException missing) {
+                            logger.log(Level.WARNING,
+                                "Skipping Operation without public (Core) constructor: " + candidate.getName());
+                        }
+                    } else if (Trigger.class.isAssignableFrom(clazz)) {
+                        @SuppressWarnings("unchecked")
+                        var triggerType = (Class<? extends Trigger>) clazz;
+                        discoveredTriggers.put(triggerType.getName(), resolveTrigger(triggerType));
+                    }
+                } catch (ClassNotFoundException | RuntimeException | LinkageError failure) {
+                    logger.log(Level.WARNING,
+                        "Skipping unloadable or invalid class: " + candidate.getName(), failure);
+                }
+            }
+        }
+    }
+
+    private static boolean mightExtendFamily(ClassInfo candidate) {
+        if (candidate.implementsInterface(Family.class.getName())) {
+            return true;
+        }
+        for (var iface : candidate.getInterfaces()) {
+            if (iface.isExternalClass()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean mightExtendOperationOrTrigger(ClassInfo candidate) {
+        if (candidate.extendsSuperclass(Operation.class.getName())
+            || candidate.extendsSuperclass(Trigger.class.getName())) {
+            return true;
+        }
+        for (var superClass : candidate.getSuperclasses()) {
+            if (superClass.isExternalClass() && !isUnrelatedJdkSuperclass(superClass.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isUnrelatedJdkSuperclass(String name) {
+        return "java.lang.Object".equals(name)
+            || "java.lang.Record".equals(name)
+            || "java.lang.Enum".equals(name)
+            || "java.lang.Throwable".equals(name)
+            || "java.lang.Exception".equals(name)
+            || "java.lang.RuntimeException".equals(name);
+    }
+
+    private static DiscoveryResult fullScanAndCache(
+        ClasspathPartition partition,
+        List<Path> dirEntriesToScan,
+        ClassLoader loader,
+        Path cacheFile,
+        boolean useDefaultClasspathOnFullScan
+    ) {
+        var discoveredOperations = new HashMap<String, OperationInfo>();
+        var discoveredFamilies = new HashMap<String, FamilyInfo>();
+        var discoveredTriggers = new HashMap<String, TriggerInfo>();
+
+        var jarSet = new HashSet<Path>(partition.jars());
+        var jarOperations = new TreeSet<String>();
+        var jarFamilies = new TreeSet<String>();
+        var jarTriggers = new TreeSet<String>();
+
+        var graph = new ClassGraph().enableClassInfo();
+        if (useDefaultClasspathOnFullScan) {
+            if (loader != Core.class.getClassLoader()) {
+                graph.addClassLoader(loader);
+            }
+        } else {
+            var allEntries = new ArrayList<File>(partition.jars().size() + dirEntriesToScan.size());
+            for (Path jar : partition.jars()) {
+                allEntries.add(jar.toFile());
+            }
+            for (Path dir : dirEntriesToScan) {
+                allEntries.add(dir.toFile());
+            }
+            graph.overrideClasspath(allEntries);
+            graph.overrideClassLoaders(loader);
+        }
+
+        try (var scan = graph.scan()) {
             for (var candidate : scan.getSubclasses(Operation.class.getName())) {
                 if (candidate.isAbstract()
                     || !candidate.isPublic()
@@ -254,6 +564,9 @@ public class Core {
                     // Class-based invocation and recovery require a public (Core) constructor.
                     type.getConstructor(Core.class);
                     discoveredOperations.put(type.getName(), resolveOperation(type));
+                    if (isFromJar(candidate, jarSet)) {
+                        jarOperations.add(type.getName());
+                    }
                 } catch (NoSuchMethodException missing) {
                     logger.log(Level.WARNING,
                         "Skipping Operation without public (Core) constructor: " + candidate.getName());
@@ -273,12 +586,16 @@ public class Core {
                     var info = resolveFamily(family);
                     if (info != null) {
                         discoveredFamilies.put(family.getName(), info);
+                        if (isFromJar(candidate, jarSet)) {
+                            jarFamilies.add(family.getName());
+                        }
                     }
                 } catch (RuntimeException | LinkageError failure) {
                     logger.log(Level.WARNING,
                         "Skipping unloadable or invalid Family: " + candidate.getName(), failure);
                 }
             }
+
             for (var candidate : scan.getSubclasses(Trigger.class.getName())) {
                 if (candidate.isAbstract()
                     || !candidate.isPublic()
@@ -294,6 +611,9 @@ public class Core {
                         continue;
                     }
                     discoveredTriggers.put(type.getName(), resolveTrigger(type));
+                    if (isFromJar(candidate, jarSet)) {
+                        jarTriggers.add(type.getName());
+                    }
                 } catch (RuntimeException | LinkageError failure) {
                     logger.log(
                         Level.WARNING,
@@ -304,9 +624,195 @@ public class Core {
             }
         }
 
-        operations = Map.copyOf(discoveredOperations);
-        families = Map.copyOf(discoveredFamilies);
-        triggerTypes = Map.copyOf(discoveredTriggers);
+        if (cacheFile != null) {
+            writeDiscoveryCache(cacheFile, new CachedJarClasses(
+                List.copyOf(jarOperations),
+                List.copyOf(jarFamilies),
+                List.copyOf(jarTriggers)
+            ));
+        }
+
+        return new DiscoveryResult(
+            Map.copyOf(discoveredOperations),
+            Map.copyOf(discoveredFamilies),
+            Map.copyOf(discoveredTriggers),
+            false
+        );
+    }
+
+    private static boolean isFromJar(ClassInfo candidate, Set<Path> jarSet) {
+        File element = candidate.getClasspathElementFile();
+        return element != null && jarSet.contains(canonicalPath(element.toPath()));
+    }
+
+    private static Path canonicalPath(Path path) {
+        try {
+            return path.toRealPath();
+        } catch (IOException ignored) {
+            return path.toAbsolutePath().normalize();
+        }
+    }
+
+    private static ClasspathPartition partitionClasspath(String classpath) {
+        var queue = new ArrayDeque<Path>();
+        for (String entry : classpath.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
+            if (entry.isBlank()) {
+                continue;
+            }
+            try {
+                queue.add(canonicalPath(Path.of(entry)));
+            } catch (RuntimeException ignored) {
+                // Ignore wildcard or malformed classpath entries.
+            }
+        }
+
+        var seen = new LinkedHashSet<Path>();
+        var jars = new ArrayList<Path>();
+        var directories = new ArrayList<Path>();
+
+        while (!queue.isEmpty()) {
+            Path path = canonicalPath(queue.poll());
+            if (!seen.add(path)) {
+                continue;
+            }
+            if (Files.isDirectory(path)) {
+                directories.add(path);
+            } else if (Files.isRegularFile(path) && isArchiveFile(path)) {
+                jars.add(path);
+                expandManifestClassPath(path, queue);
+            }
+        }
+
+        jars.sort(Comparator.comparing(Path::toString));
+        return new ClasspathPartition(List.copyOf(jars), List.copyOf(directories));
+    }
+
+    private static boolean isArchiveFile(Path path) {
+        String lower = path.getFileName().toString().toLowerCase(Locale.ROOT);
+        return lower.endsWith(".jar") || lower.endsWith(".zip");
+    }
+
+    private static void expandManifestClassPath(Path jarPath, ArrayDeque<Path> queue) {
+        try (var jar = new JarFile(jarPath.toFile())) {
+            var manifest = jar.getManifest();
+            if (manifest == null) {
+                return;
+            }
+            String classPath = manifest.getMainAttributes().getValue(Attributes.Name.CLASS_PATH);
+            if (classPath == null || classPath.isBlank()) {
+                return;
+            }
+            Path baseDir = jarPath.getParent();
+            for (String token : classPath.trim().split("\\s+")) {
+                if (token.isEmpty()) {
+                    continue;
+                }
+                try {
+                    Path resolved;
+                    if (token.startsWith("file:")) {
+                        resolved = Path.of(URI.create(token));
+                    } else if (baseDir != null) {
+                        resolved = baseDir.resolve(token);
+                    } else {
+                        resolved = Path.of(token);
+                    }
+                    queue.add(resolved.toAbsolutePath().normalize());
+                } catch (RuntimeException ignored) {
+                    // Ignore malformed manifest Class-Path entries.
+                }
+            }
+        } catch (IOException ignored) {
+            // Unreadable or non-JAR archive; skip manifest expansion.
+        }
+    }
+
+    static String computeJarFingerprint(List<Path> sortedJars) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            for (Path jar : sortedJars) {
+                Path normalized = jar.toAbsolutePath().normalize();
+                long size = Files.size(normalized);
+                long lastModified = Files.getLastModifiedTime(normalized).toMillis();
+                String entry = normalized + "\0" + size + "\0" + lastModified + "\n";
+                digest.update(entry.getBytes(StandardCharsets.UTF_8));
+            }
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new AssertionError("SHA-256 unavailable", impossible);
+        } catch (IOException failure) {
+            return null;
+        }
+    }
+
+    private static CachedJarClasses readDiscoveryCache(Path cacheFile) {
+        if (!Files.isRegularFile(cacheFile)) {
+            return null;
+        }
+        try {
+            List<String> lines = Files.readAllLines(cacheFile, StandardCharsets.UTF_8);
+            if (lines.isEmpty() || !DISCOVERY_CACHE_HEADER.equals(lines.getFirst())) {
+                return null;
+            }
+            var ops = new ArrayList<String>();
+            var fams = new ArrayList<String>();
+            var trigs = new ArrayList<String>();
+            for (int i = 1; i < lines.size(); i++) {
+                String line = lines.get(i);
+                if (line.isBlank()) {
+                    continue;
+                }
+                if (line.startsWith("O:")) {
+                    ops.add(line.substring(2));
+                } else if (line.startsWith("F:")) {
+                    fams.add(line.substring(2));
+                } else if (line.startsWith("T:")) {
+                    trigs.add(line.substring(2));
+                } else {
+                    return null;
+                }
+            }
+            return new CachedJarClasses(List.copyOf(ops), List.copyOf(fams), List.copyOf(trigs));
+        } catch (IOException failure) {
+            return null;
+        }
+    }
+
+    private static void writeDiscoveryCache(Path cacheFile, CachedJarClasses cached) {
+        Path parent = cacheFile.getParent();
+        if (parent == null) {
+            return;
+        }
+        Path tmp = null;
+        try {
+            Files.createDirectories(parent);
+            var lines = new ArrayList<String>(
+                1 + cached.operations().size() + cached.families().size() + cached.triggers().size()
+            );
+            lines.add(DISCOVERY_CACHE_HEADER);
+            for (String op : cached.operations()) {
+                lines.add("O:" + op);
+            }
+            for (String fam : cached.families()) {
+                lines.add("F:" + fam);
+            }
+            for (String trig : cached.triggers()) {
+                lines.add("T:" + trig);
+            }
+            tmp = Files.createTempFile(parent, "escoria-discovery-", ".tmp");
+            Files.write(tmp, lines, StandardCharsets.UTF_8);
+            Files.move(tmp, cacheFile, StandardCopyOption.REPLACE_EXISTING);
+            tmp = null;
+        } catch (IOException failure) {
+            logger.log(Level.FINE, "Unable to write discovery cache " + cacheFile, failure);
+        } finally {
+            if (tmp != null) {
+                try {
+                    Files.deleteIfExists(tmp);
+                } catch (IOException ignored) {
+                    // Best-effort cleanup.
+                }
+            }
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -353,23 +859,6 @@ public class Core {
             );
         }
         return new TriggerInfo(type, matchedConfigType, matched);
-    }
-
-    private static boolean isOnClasspath(Path directory) {
-        String classpath = System.getProperty("java.class.path", "");
-        for (String entry : classpath.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
-            if (entry.isBlank()) {
-                continue;
-            }
-            try {
-                if (directory.equals(Path.of(entry).toAbsolutePath().normalize())) {
-                    return true;
-                }
-            } catch (RuntimeException ignored) {
-                // Ignore wildcard or malformed classpath entries.
-            }
-        }
-        return false;
     }
 
     /**
@@ -595,7 +1084,7 @@ public class Core {
         return executor.run(type, input);
     }
 
-    /** Returns the in-memory session {@link Run} for {@code id}, or {@code null} if from an earlier session. */
+    /** Returns the active (or not-yet-persisted) in-memory {@link Run} for {@code id}, or {@code null} once persisted or from an earlier session. */
     public Run getRun(UUID id) {
         return executor.getRun(id);
     }

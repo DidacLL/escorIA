@@ -21,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public class CoreClient {
 
-    private final ObjectMapper mapper =
+    private static final ObjectMapper MAPPER =
         JsonMapper.builder().build();
 
     private volatile SocketChannel channel;
@@ -75,7 +75,7 @@ public class CoreClient {
         var response = request(new Request("getOperations", null));
 
         return List.of(
-            mapper.treeToValue(
+            MAPPER.treeToValue(
                 response.result(), OperationDTO[].class
             )
         );
@@ -86,7 +86,7 @@ public class CoreClient {
         var response = request(new Request("getFamilies", null));
 
         return List.of(
-            mapper.treeToValue(
+            MAPPER.treeToValue(
                 response.result(), FamilyDTO[].class
             )
         );
@@ -95,7 +95,7 @@ public class CoreClient {
     /** Reads Core's installed and currently available system resources on demand. */
     public SystemResources getSystemResources() throws IOException {
         var response = request(new Request("getSystemResources", null));
-        return mapper.treeToValue(response.result(), SystemResources.class);
+        return MAPPER.treeToValue(response.result(), SystemResources.class);
     }
 
     /** Returns lightweight summaries for all Runs retained in memory for the current session. */
@@ -103,7 +103,7 @@ public class CoreClient {
         var response = request(new Request("getSessionRunSummaries", null));
 
         return List.of(
-            mapper.treeToValue(response.result(), RunSummary[].class)
+            MAPPER.treeToValue(response.result(), RunSummary[].class)
         );
     }
 
@@ -112,14 +112,14 @@ public class CoreClient {
         var response = request(new Request("getRunSummaries", null));
 
         return List.of(
-            mapper.treeToValue(response.result(), RunSummary[].class)
+            MAPPER.treeToValue(response.result(), RunSummary[].class)
         );
     }
 
     /** Returns the recorded Run for the given UUID, or {@code null} if not found. */
     public RunDTO getRun(UUID id) throws IOException {
-        var response = request(new Request("getRun", mapper.valueToTree(id)));
-        return mapper.treeToValue(response.result(), RunDTO.class);
+        var response = request(new Request("getRun", MAPPER.valueToTree(id)));
+        return MAPPER.treeToValue(response.result(), RunDTO.class);
     }
 
     /**
@@ -128,58 +128,58 @@ public class CoreClient {
      * @return {@code true} if the Run was active and interruption was signaled, {@code false} otherwise
      */
     public boolean stopRun(UUID id) throws IOException {
-        var response = request(new Request("stopRun", mapper.valueToTree(id)));
+        var response = request(new Request("stopRun", MAPPER.valueToTree(id)));
         return response.result().asBoolean();
     }
 
     /** Returns all saved editable Routine sources stored in SQLite. */
     public List<RoutineSource> getRoutines() throws IOException {
         var response = request(new Request("getRoutines", null));
-        return List.of(mapper.treeToValue(response.result(), RoutineSource[].class));
+        return List.of(MAPPER.treeToValue(response.result(), RoutineSource[].class));
     }
 
     /** Saves an editable Routine source without compiling it. */
     public void saveRoutine(RoutineSource source) throws IOException {
-        request(new Request("saveRoutine", mapper.valueToTree(source)));
+        request(new Request("saveRoutine", MAPPER.valueToTree(source)));
     }
 
     /** Deletes a saved Routine. A compiled copy already loaded by Core stays available until restart. */
     public void deleteRoutine(String className) throws IOException {
-        request(new Request("deleteRoutine", mapper.valueToTree(className)));
+        request(new Request("deleteRoutine", MAPPER.valueToTree(className)));
     }
 
     /** Saves the Routine source and compiles it in the Core, returning compiler diagnostics. */
     public CompilationResult compileRoutine(RoutineSource source) throws IOException {
         var response = request(
-            new Request("compileRoutine", mapper.valueToTree(source))
+            new Request("compileRoutine", MAPPER.valueToTree(source))
         );
-        return mapper.treeToValue(response.result(), CompilationResult.class);
+        return MAPPER.treeToValue(response.result(), CompilationResult.class);
     }
 
     /** Returns all pending notifications and unanswered questions currently queued in the Core. */
     public List<Notification> getNotifications() throws IOException {
         var response = request(new Request("getNotifications", null));
-        return List.of(mapper.treeToValue(response.result(), Notification[].class));
+        return List.of(MAPPER.treeToValue(response.result(), Notification[].class));
     }
 
     /** Sends an owner reply (or dismissal with {@code null} answer) for a pending notification. */
     public void respondNotification(UUID id, String answer) throws IOException {
         request(new Request(
             "respondNotification",
-            mapper.valueToTree(new NotificationResponse(id, answer))
+            MAPPER.valueToTree(new NotificationResponse(id, answer))
         ));
     }
 
     /** Returns all Trigger types discovered by the Core at startup. */
     public List<TriggerTypeDTO> getTriggerTypes() throws IOException {
         var response = request(new Request("getTriggerTypes", null));
-        return List.of(mapper.treeToValue(response.result(), TriggerTypeDTO[].class));
+        return List.of(MAPPER.treeToValue(response.result(), TriggerTypeDTO[].class));
     }
 
     /** Returns all configured Triggers persisted in the Core. */
     public List<TriggerDTO> getTriggers() throws IOException {
         var response = request(new Request("getTriggers", null));
-        return List.of(mapper.treeToValue(response.result(), TriggerDTO[].class));
+        return List.of(MAPPER.treeToValue(response.result(), TriggerDTO[].class));
     }
 
     /** Creates and persists a new Trigger bound to an Operation, optionally enabling it immediately. */
@@ -195,12 +195,12 @@ public class CoreClient {
             triggerClass,
             name,
             operationClass,
-            input == null ? null : mapper.valueToTree(input),
-            config == null ? null : mapper.valueToTree(config),
+            input == null ? null : MAPPER.valueToTree(input),
+            config == null ? null : MAPPER.valueToTree(config),
             enabled
         );
-        var response = request(new Request("createTrigger", mapper.valueToTree(arguments)));
-        return mapper.treeToValue(response.result(), TriggerDTO.class);
+        var response = request(new Request("createTrigger", MAPPER.valueToTree(arguments)));
+        return MAPPER.treeToValue(response.result(), TriggerDTO.class);
     }
 
     /** Updates an existing Trigger's name, bound Operation, input, configuration and enabled state. */
@@ -216,46 +216,46 @@ public class CoreClient {
             id,
             name,
             operationClass,
-            input == null ? null : mapper.valueToTree(input),
-            config == null ? null : mapper.valueToTree(config),
+            input == null ? null : MAPPER.valueToTree(input),
+            config == null ? null : MAPPER.valueToTree(config),
             enabled
         );
-        var response = request(new Request("updateTrigger", mapper.valueToTree(arguments)));
-        return mapper.treeToValue(response.result(), TriggerDTO.class);
+        var response = request(new Request("updateTrigger", MAPPER.valueToTree(arguments)));
+        return MAPPER.treeToValue(response.result(), TriggerDTO.class);
     }
 
     /** Enables or disables a persisted Trigger live without restarting Core. */
     public TriggerDTO setTriggerEnabled(UUID id, boolean enabled) throws IOException {
         var arguments = new TriggerEnableRequest(id, enabled);
-        var response = request(new Request("setTriggerEnabled", mapper.valueToTree(arguments)));
-        return mapper.treeToValue(response.result(), TriggerDTO.class);
+        var response = request(new Request("setTriggerEnabled", MAPPER.valueToTree(arguments)));
+        return MAPPER.treeToValue(response.result(), TriggerDTO.class);
     }
 
     /** Deletes a Trigger from Core and SQLite, stopping any active listener for it. */
     public void deleteTrigger(UUID id) throws IOException {
-        request(new Request("deleteTrigger", mapper.valueToTree(id)));
+        request(new Request("deleteTrigger", MAPPER.valueToTree(id)));
     }
 
     /** Declares or updates a named event for discovery and {@code EventTrigger} binding. */
     public void declareEvent(String name, String description) throws IOException {
         var arguments = new DeclaredEventDTO(name, description);
-        request(new Request("declareEvent", mapper.valueToTree(arguments)));
+        request(new Request("declareEvent", MAPPER.valueToTree(arguments)));
     }
 
     /** Returns all declared named events ordered by name. */
     public List<DeclaredEventDTO> getDeclaredEvents() throws IOException {
         var response = request(new Request("getDeclaredEvents", null));
-        return List.of(mapper.treeToValue(response.result(), DeclaredEventDTO[].class));
+        return List.of(MAPPER.treeToValue(response.result(), DeclaredEventDTO[].class));
     }
 
     /** Emits a named event with an optional payload, returning the UUIDs of any started Runs. */
     public List<UUID> emitEvent(String eventName, Object payload) throws IOException {
         var arguments = new EventEmissionDTO(
             eventName,
-            payload == null ? null : mapper.valueToTree(payload)
+            payload == null ? null : MAPPER.valueToTree(payload)
         );
-        var response = request(new Request("emitEvent", mapper.valueToTree(arguments)));
-        return List.of(mapper.treeToValue(response.result(), UUID[].class));
+        var response = request(new Request("emitEvent", MAPPER.valueToTree(arguments)));
+        return List.of(MAPPER.treeToValue(response.result(), UUID[].class));
     }
 
     /** Requests orderly shutdown and returns the identity of the stopping process. */
@@ -276,18 +276,18 @@ public class CoreClient {
 
         var arguments = new RunRequest(
             operationClass,
-            mapper.valueToTree(input),
+            MAPPER.valueToTree(input),
             callerId
         );
 
         var request = new Request(
             "run",
-            mapper.valueToTree(arguments)
+            MAPPER.valueToTree(arguments)
         );
 
         Response response = request(request);
 
-        return mapper.treeToValue(
+        return MAPPER.treeToValue(
             response.result(),
             UUID.class
         );

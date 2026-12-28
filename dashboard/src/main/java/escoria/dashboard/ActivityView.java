@@ -160,9 +160,7 @@ public class ActivityView extends BorderPane {
             refreshDetails();
         });
         task.setOnFailed(event -> loadingLabels = false);
-        var thread = new Thread(task, "Run labels");
-        thread.setDaemon(true);
-        thread.start();
+        CoreRequest.execute(task);
     }
 
     private void refresh() {
@@ -196,9 +194,7 @@ public class ActivityView extends BorderPane {
             status.setText(task.getException().toString());
         });
 
-        var thread = new Thread(task, "Run observation");
-        thread.setDaemon(true);
-        thread.start();
+        CoreRequest.execute(task);
     }
 
     private void updateRuns(List<RunSummary> available, boolean replace) {
@@ -318,8 +314,6 @@ public class ActivityView extends BorderPane {
             loadingDetails = false;
             status.setText(task.getException().toString());
         });
-        var thread = new Thread(task, "Run details");
-        thread.setDaemon(true);
-        thread.start();
+        CoreRequest.execute(task);
     }
 }

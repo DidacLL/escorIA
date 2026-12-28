@@ -9,6 +9,7 @@ import escoria.operations.support.ModelConfig;
 import escoria.operations.support.OnnxSupport;
 import escoria.toolkit.TextProcessing;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -32,6 +33,7 @@ public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEval
     implements EvidenceEvaluate, AutoCloseable {
 
     private static final String SETTINGS = "nli.onnx";
+    private static final ObjectMapper JSON = JsonMapper.builder().build();
     private OnnxSupport.LoadedModel model;
     private boolean closed;
     private String logitsOutput;
@@ -90,7 +92,7 @@ public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEval
             if (!Files.isRegularFile(metadata)) {
                 throw new IllegalArgumentException("Set nli.onnx.labels in model output order or supply config.json with id2label.");
             }
-            var idToLabel = JsonMapper.builder().build().readTree(metadata.toFile()).path("id2label");
+            var idToLabel = JSON.readTree(metadata.toFile()).path("id2label");
             if (!idToLabel.isObject() || idToLabel.size() != 3) {
                 throw new IllegalArgumentException("Expected three entries in config.json id2label or an explicit nli.onnx.labels override.");
             }

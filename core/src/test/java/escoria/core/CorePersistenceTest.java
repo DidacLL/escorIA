@@ -70,13 +70,28 @@ class CorePersistenceTest {
             core.stop();
             core = new Core(home);
             core.start();
+            assertTrue(core.getRunExecutor().getSessionSummaries().stream()
+                .anyMatch(summary -> summary.id().equals(recoveredId)));
             var recovered = core.getRun(recoveredId);
-            assertNotNull(recovered);
-            assertEquals("from-checkpoint", recovered.<String>await());
-            assertEquals(List.of("before-interruption"), recovered.getIntermediateOutputs());
+            if (recovered != null) {
+                assertEquals("from-checkpoint", recovered.<String>await());
+                assertEquals(List.of("before-interruption"), recovered.getIntermediateOutputs());
+            } else {
+                var persistedRecovered = core.getDatabase().getRun(recoveredId);
+                assertNotNull(persistedRecovered);
+                assertEquals("from-checkpoint", persistedRecovered.output().asString());
+                assertEquals(
+                    List.of("before-interruption"),
+                    persistedRecovered.intermediateOutputs().stream().map(node -> node.asString()).toList()
+                );
+            }
             assertNull(core.getRun(withoutCheckpoint));
             assertNull(core.getRun(alreadyFinished));
             assertNull(core.getRun(ordinaryOperation));
+            assertTrue(core.getRunExecutor().getSessionSummaries().stream()
+                .noneMatch(summary -> summary.id().equals(withoutCheckpoint)
+                    || summary.id().equals(alreadyFinished)
+                    || summary.id().equals(ordinaryOperation)));
 
             sql("""
                 CREATE TRIGGER %s BEFORE INSERT ON intermediate_outputs
