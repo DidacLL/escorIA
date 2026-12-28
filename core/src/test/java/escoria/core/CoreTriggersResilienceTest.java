@@ -59,10 +59,10 @@ class CoreTriggersResilienceTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        core = new Core(tempDir, 0);
+        core = new Core(tempDir);
         core.start();
         client = new CoreClient();
-        client.connect(core.getPort());
+        client.connect(core.getSocketPath());
     }
 
     @AfterEach
@@ -136,10 +136,10 @@ class CoreTriggersResilienceTest {
         }
 
         // Restart Core: must succeed despite orphaned rows and broken directory.
-        core = new Core(tempDir, 0);
+        core = new Core(tempDir);
         core.start();
         client = new CoreClient();
-        client.connect(core.getPort());
+        client.connect(core.getSocketPath());
 
         var loaded = client.getTriggers();
         assertEquals(5, loaded.size());
@@ -187,10 +187,10 @@ class CoreTriggersResilienceTest {
 
         client.disconnect();
         core.stop();
-        core = new Core(tempDir, 0);
+        core = new Core(tempDir);
         core.start();
         client = new CoreClient();
-        client.connect(core.getPort());
+        client.connect(core.getSocketPath());
         assertTrue(client.getTriggers().stream().noneMatch(t -> t.id().equals(orphanTrigger.id())));
         var recoveredRepair = client.getTriggers().stream().filter(t -> t.id().equals(repaired.id())).findFirst().orElseThrow();
         assertEquals(repaired.operationClass(), recoveredRepair.operationClass());
@@ -334,10 +334,10 @@ class CoreTriggersResilienceTest {
         // Concurrency stress: repeat emitEvent + setTriggerEnabled + updateTrigger + Core.stop() across 5 rounds
         for (int round = 0; round < 5; round++) {
             if (round > 0) {
-                core = new Core(tempDir, 0);
+                core = new Core(tempDir);
                 core.start();
                 client = new CoreClient();
-                client.connect(core.getPort());
+                client.connect(core.getSocketPath());
             }
             AtomicBoolean stopping = new AtomicBoolean(false);
             CountDownLatch startGate = new CountDownLatch(1);
@@ -462,10 +462,10 @@ class CoreTriggersResilienceTest {
         client.disconnect();
         core.stop();
 
-        core = new Core(tempDir, 0);
+        core = new Core(tempDir);
         core.start();
         client = new CoreClient();
-        client.connect(core.getPort());
+        client.connect(core.getSocketPath());
 
         List<UUID> afterRestart = client.emitEvent("shared.event", Map.of("note", "post-restart"));
         assertEquals(1, afterRestart.size());

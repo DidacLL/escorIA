@@ -1,10 +1,7 @@
 package escoria.protocol;
 
-import java.io.DataInputStream;
 import java.io.EOFException;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.GatheringByteChannel;
 import java.nio.channels.ReadableByteChannel;
@@ -23,10 +20,10 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Local IPC framing and endpoint resolution between the resident Core and local clients.
  *
- * <p>Uses OS-native Unix domain sockets ({@code AF_UNIX}) scoped to the escorIA root directory
- * rather than a hardcoded TCP port. Each message is transmitted in a single framed write:
- * a 4-byte big-endian length prefix followed by that many UTF-8 JSON bytes. JSON conversion
- * happens strictly at the Core/client boundary, never during in-memory Operation execution.
+ * <p>Uses OS-native Unix domain sockets ({@code AF_UNIX}) scoped to the escorIA root directory.
+ * Each message is transmitted in a single framed gathering write: a 4-byte big-endian length
+ * prefix followed by that many UTF-8 JSON bytes. JSON conversion happens strictly at the
+ * Core/client boundary, never during in-memory Operation execution.
  */
 public class LocalProtocol {
 
@@ -102,37 +99,6 @@ public class LocalProtocol {
         while (frame.hasRemaining()) {
             channel.write(frame);
         }
-    }
-
-    /** Reads one length-prefixed JSON message from {@code input} and decodes it as {@code type}. */
-    public static <T> T read(
-        InputStream input,
-        Class<T> type
-    ) throws IOException {
-        var stream = new DataInputStream(input);
-        int length = stream.readInt();
-        if (length < 0) {
-            throw new IOException("Invalid message length");
-        }
-        byte[] data = new byte[length];
-        stream.readFully(data);
-        return mapper.readValue(data, type);
-    }
-
-    /** Encodes {@code message} as UTF-8 JSON and writes length + payload in one single write call. */
-    public static void write(
-        OutputStream output,
-        Object message
-    ) throws IOException {
-        byte[] data = mapper.writeValueAsBytes(message);
-        byte[] frame = new byte[4 + data.length];
-        frame[0] = (byte) (data.length >>> 24);
-        frame[1] = (byte) (data.length >>> 16);
-        frame[2] = (byte) (data.length >>> 8);
-        frame[3] = (byte) data.length;
-        System.arraycopy(data, 0, frame, 4, data.length);
-        output.write(frame);
-        output.flush();
     }
 
     private static void readFully(ReadableByteChannel channel, ByteBuffer buffer) throws IOException {

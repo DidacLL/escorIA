@@ -34,10 +34,12 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.EOFException;
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.ServerSocket;
-import java.net.Socket;
+import java.net.StandardProtocolFamily;
+import java.net.UnixDomainSocketAddress;
+import java.nio.channels.ServerSocketChannel;
+import java.nio.channels.SocketChannel;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -243,8 +245,9 @@ class PlaygroundDirectUseTest {
     }
 
     private static final class MockCoreServer implements AutoCloseable {
-        private final ServerSocket server;
-        private final List<Socket> clientSockets = Collections.synchronizedList(new ArrayList<>());
+        private final Path socketPath;
+        private final ServerSocketChannel server;
+        private final List<SocketChannel> clientSockets = Collections.synchronizedList(new ArrayList<>());
         private final Thread acceptThread;
         private volatile boolean closed;
 
@@ -255,10 +258,12 @@ class PlaygroundDirectUseTest {
 
         MockCoreServer(List<OperationDTO> operations) throws IOException {
             this.operations = operations;
-            this.server = new ServerSocket();
-            this.server.setReuseAddress(true);
-            this.server.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 16);
-            CoreRequest.usePort(this.server.getLocalPort());
+            this.socketPath = Path.of(System.getProperty("java.io.tmpdir"))
+                .resolve("escoria-pg-" + UUID.randomUUID().toString().substring(0, 8) + ".sock");
+            Files.deleteIfExists(this.socketPath);
+            this.server = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
+            this.server.bind(UnixDomainSocketAddress.of(this.socketPath));
+            CoreRequest.useSocket(this.socketPath);
             this.acceptThread = new Thread(this::acceptLoop, "playground-mock-server");
             this.acceptThread.setDaemon(true);
             this.acceptThread.start();
@@ -299,9 +304,9 @@ class PlaygroundDirectUseTest {
         }
 
         private void acceptLoop() {
-            while (!closed && !server.isClosed()) {
+            while (!closed && server.isOpen()) {
                 try {
-                    Socket socket = server.accept();
+                    SocketChannel socket = server.accept();
                     clientSockets.add(socket);
                     Thread handler = new Thread(() -> handleClient(socket), "playground-mock-client");
                     handler.setDaemon(true);
@@ -314,14 +319,12 @@ class PlaygroundDirectUseTest {
             }
         }
 
-        private void handleClient(Socket socket) {
+        private void handleClient(SocketChannel socket) {
             try (socket) {
-                var in = socket.getInputStream();
-                var out = socket.getOutputStream();
-                while (!closed && !socket.isClosed()) {
+                while (!closed && socket.isOpen()) {
                     Request req;
                     try {
-                        req = LocalProtocol.read(in, Request.class);
+                        req = LocalProtocol.read(socket, Request.class);
                     } catch (EOFException eof) {
                         break;
                     }
@@ -355,7 +358,7 @@ class PlaygroundDirectUseTest {
                         }
                         default -> new Response(null, "Unsupported method: " + req.method());
                     };
-                    LocalProtocol.write(out, resp);
+                    LocalProtocol.write(socket, resp);
                 }
             } catch (IOException ignored) {
                 // Closed on teardown.
@@ -366,7 +369,7 @@ class PlaygroundDirectUseTest {
         public void close() throws Exception {
             closed = true;
             synchronized (clientSockets) {
-                for (Socket s : clientSockets) {
+                for (SocketChannel s : clientSockets) {
                     try {
                         s.close();
                     } catch (IOException ignored) {
@@ -377,6 +380,7 @@ class PlaygroundDirectUseTest {
             }
             server.close();
             acceptThread.join(2000);
+            Files.deleteIfExists(socketPath);
         }
     }
 

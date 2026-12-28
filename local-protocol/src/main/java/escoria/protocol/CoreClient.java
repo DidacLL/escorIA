@@ -1,10 +1,6 @@
 package escoria.protocol;
 
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.StandardProtocolFamily;
-import java.net.StandardSocketOptions;
 import java.net.UnixDomainSocketAddress;
 import java.nio.channels.SocketChannel;
 import java.nio.file.Path;
@@ -18,14 +14,12 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Local IPC client used by frontends (Dashboard, Companion, tools) to talk to the resident Core.
  *
- * <p>Connects by default over the OS-native {@code AF_UNIX} socket resolved by
- * {@link LocalProtocol#defaultSocketPath()} (no hardcoded TCP port). Requests are sequential over
- * a single channel ({@link #request(Request)} is synchronized). Disconnecting a client never
- * interrupts ongoing Runs in the Core.
+ * <p>Connects over the OS-native {@code AF_UNIX} socket resolved by
+ * {@link LocalProtocol#defaultSocketPath()}. Requests are sequential over a single channel
+ * ({@link #request(Request)} is synchronized). Disconnecting a client never interrupts ongoing
+ * Runs in the Core.
  */
 public class CoreClient {
-
-    private static final int CONNECT_TIMEOUT_MS = 1000;
 
     private final ObjectMapper mapper =
         JsonMapper.builder().build();
@@ -42,26 +36,6 @@ public class CoreClient {
         Objects.requireNonNull(socketPath, "socketPath");
         var next = SocketChannel.open(UnixDomainSocketAddress.of(socketPath));
         channel = next;
-    }
-
-    /** Opens a loopback TCP connection to a Core explicitly bound to {@code port} (e.g. test fixtures). */
-    public void connect(int port) throws IOException {
-        var next = SocketChannel.open(StandardProtocolFamily.INET);
-        try {
-            next.setOption(StandardSocketOptions.TCP_NODELAY, true);
-            next.socket().connect(
-                new InetSocketAddress(InetAddress.getLoopbackAddress(), port),
-                CONNECT_TIMEOUT_MS
-            );
-            channel = next;
-        } catch (IOException failure) {
-            try {
-                next.close();
-            } catch (IOException ignored) {
-                // Best-effort cleanup.
-            }
-            throw failure;
-        }
     }
 
     /** Closes the connection to the Core without waiting on in-flight requests or interrupting Runs. */

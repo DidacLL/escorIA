@@ -31,7 +31,7 @@ class CoreLifecycleAndNotificationsTest {
         var loopStarted = new CountDownLatch(1);
         var allowIndependentFinish = new CountDownLatch(1);
 
-        var core = new Core(home, 0);
+        var core = new Core(home);
         core.start();
         try {
             Run looping = core.run(new Operation<Void, String>(core) {
@@ -65,7 +65,7 @@ class CoreLifecycleAndNotificationsTest {
             assertTrue(loopStarted.await(5, TimeUnit.SECONDS));
 
             var client = new CoreClient();
-            client.connect(core.getPort());
+            client.connect(core.getSocketPath());
             try {
                 assertTrue(client.stopRun(looping.getId()));
                 assertEquals("stopped-cleanly", looping.<String>await());
@@ -86,7 +86,7 @@ class CoreLifecycleAndNotificationsTest {
 
     @Test
     void stopRunUnblocksWaitingQuestionAndClearsPendingNotification() throws Exception {
-        var core = new Core(home, 0);
+        var core = new Core(home);
         core.start();
         try {
             Run asking = core.run(new Operation<Void, String>(core) {
@@ -114,7 +114,7 @@ class CoreLifecycleAndNotificationsTest {
     @Test
     void stopRunMarksCheckpointedResumableRoutineFinishedSoRestartDoesNotResumeIt() throws Exception {
         String className = "escoria.custom.StopResumable_" + UUID.randomUUID().toString().replace("-", "");
-        Core core = new Core(home, 0);
+        Core core = new Core(home);
         core.start();
         try {
             var source = new RoutineSource(
@@ -145,7 +145,7 @@ class CoreLifecycleAndNotificationsTest {
             assertTrue(compiled.successful(), compiled.diagnostics()::toString);
 
             core.stop();
-            core = new Core(home, 0);
+            core = new Core(home);
             core.start();
 
             var opType = core.getOperations().get(className).type();
@@ -162,7 +162,7 @@ class CoreLifecycleAndNotificationsTest {
             assertNotNull(running.getFinishedAt());
 
             core.stop();
-            core = new Core(home, 0);
+            core = new Core(home);
             core.start();
 
             assertNull(core.getRun(running.getId()));
@@ -180,7 +180,7 @@ class CoreLifecycleAndNotificationsTest {
         var loopStarted = new CountDownLatch(1);
         var loopExited = new AtomicBoolean(false);
 
-        var core = new Core(home, 0);
+        var core = new Core(home);
         core.start();
         core.run(new Operation<Void, String>(core) {
             @Override
@@ -206,7 +206,7 @@ class CoreLifecycleAndNotificationsTest {
         // Verify bounded stopAll returns promptly even if a Run ignores interruption.
         var stubbornStarted = new CountDownLatch(1);
         var releaseStubborn = new CountDownLatch(1);
-        var boundedCore = new Core(home.resolve("bounded"), 0);
+        var boundedCore = new Core(home.resolve("bounded"));
         boundedCore.start();
         try {
             boundedCore.run(new Operation<Void, String>(boundedCore) {
@@ -240,7 +240,7 @@ class CoreLifecycleAndNotificationsTest {
 
     @Test
     void publisherCanUpdateAndDismissOwnNotification() throws Exception {
-        var core = new Core(home, 0);
+        var core = new Core(home);
         core.start();
         try {
             UUID id = core.notifyOwner("Step 1");

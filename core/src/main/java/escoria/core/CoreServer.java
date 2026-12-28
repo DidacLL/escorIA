@@ -3,10 +3,7 @@ package escoria.core;
 import java.io.EOFException;
 import java.io.IOException;
 import java.net.BindException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.net.StandardProtocolFamily;
-import java.net.StandardSocketOptions;
 import java.net.UnixDomainSocketAddress;
 import java.nio.channels.AsynchronousCloseException;
 import java.nio.channels.ClosedChannelException;
@@ -28,10 +25,10 @@ import escoria.protocol.Request;
 /**
  * Local IPC server exposing {@link CoreEndpoints} to local frontends (Dashboard, Companion, tools).
  *
- * <p>Binds by default to an OS-native {@code AF_UNIX} socket scoped to the Core root directory
- * (no hardcoded TCP port, no Nagle delay, OS user-permission scoped). Each client connection runs
- * on its own platform thread and processes requests sequentially; disconnecting a client never
- * interrupts ongoing Runs in the Core.
+ * <p>Binds exclusively to an OS-native {@code AF_UNIX} socket scoped to the Core root directory
+ * (no TCP port, no Nagle delay, OS user-permission scoped). Each client connection runs on its own
+ * platform thread and processes requests sequentially; disconnecting a client never interrupts
+ * ongoing Runs in the Core.
  */
 public class CoreServer {
 
@@ -41,7 +38,6 @@ public class CoreServer {
     private final CoreEndpoints endpoints;
     private final Core core;
     private final Path socketPath;
-    private final int port;
     private final AtomicBoolean stopping = new AtomicBoolean();
 
     private ServerSocketChannel serverChannel;
@@ -59,63 +55,19 @@ public class CoreServer {
     public CoreServer(Core core, Path socketPath) {
         this.core = Objects.requireNonNull(core, "core");
         this.socketPath = Objects.requireNonNull(socketPath, "socketPath").toAbsolutePath().normalize();
-        this.port = -1;
         this.endpoints = new CoreEndpoints(core);
     }
 
-    /** Creates a loopback TCP server bound to {@code port} (or ephemeral port when {@code 0}). */
-    public CoreServer(Core core, int port) {
-        if (port < 0) {
-            throw new IllegalArgumentException("Port must be >= 0: " + port);
-        }
-        this.core = Objects.requireNonNull(core, "core");
-        this.socketPath = null;
-        this.port = port;
-        this.endpoints = new CoreEndpoints(core);
-    }
-
-    /** Returns the bound {@code AF_UNIX} socket path, or {@code null} when bound via TCP port. */
+    /** Returns the bound {@code AF_UNIX} socket path. */
     public Path getSocketPath() {
         return socketPath;
     }
 
-    /** Returns the bound loopback TCP port, or {@code -1} when bound via {@code AF_UNIX}. */
-    public int getPort() {
-        if (socketPath != null) {
-            return -1;
-        }
-        if (serverChannel != null) {
-            try {
-                if (serverChannel.getLocalAddress() instanceof InetSocketAddress addr) {
-                    return addr.getPort();
-                }
-            } catch (IOException ignored) {
-                // Fall back to configured port.
-            }
-        }
-        return port;
-    }
-
-    /** Binds the IPC endpoint early so a duplicate Core fails before opening storage or resuming Runs. */
+    /** Binds the {@code AF_UNIX} socket early so a duplicate Core fails before opening storage or resuming Runs. */
     public void bind() throws IOException {
         if (serverChannel != null) {
             return;
         }
-        if (socketPath != null) {
-            bindUnixSocket();
-        } else {
-            var ch = ServerSocketChannel.open(StandardProtocolFamily.INET);
-            try {
-                ch.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), port));
-                serverChannel = ch;
-            } catch (IOException failure) {
-                close(ch);
-                throw failure;
-            }
-        }
-    }
-
-    private void bindUnixSocket() throws IOException {
         Path parent = socketPath.getParent();
         if (parent != null) {
             Files.createDirectories(parent);
@@ -145,7 +97,7 @@ public class CoreServer {
         }
     }
 
-    /** Starts accepting local IPC connections on a dedicated thread. */
+    /** Starts accepting local {@code AF_UNIX} connections on a dedicated thread. */
     public void start() throws IOException {
         bind();
 
@@ -153,7 +105,7 @@ public class CoreServer {
         listener.start();
     }
 
-    /** Stops accepting connections, closes clients, awaits handlers, and removes any socket file. */
+    /** Stops accepting connections, closes clients, awaits handlers, and removes the socket file. */
     public void stop() {
         if (serverChannel != null) {
             close(serverChannel);
@@ -186,12 +138,10 @@ public class CoreServer {
             }
         }
 
-        if (socketPath != null) {
-            try {
-                Files.deleteIfExists(socketPath);
-            } catch (IOException ignored) {
-                // Best-effort socket file cleanup.
-            }
+        try {
+            Files.deleteIfExists(socketPath);
+        } catch (IOException ignored) {
+            // Best-effort socket file cleanup.
         }
 
         if (interrupted) {
@@ -203,13 +153,6 @@ public class CoreServer {
         while (serverChannel != null && serverChannel.isOpen()) {
             try {
                 var client = serverChannel.accept();
-                if (socketPath == null) {
-                    try {
-                        client.setOption(StandardSocketOptions.TCP_NODELAY, true);
-                    } catch (IOException ignored) {
-                        // Best-effort low-latency option on TCP fallback.
-                    }
-                }
 
                 // Platform threads rather than virtual threads: Windows Java 25 tests in RESEARCH.md
                 // observed virtual-thread socket workers stalling on large (16 MB) payloads.

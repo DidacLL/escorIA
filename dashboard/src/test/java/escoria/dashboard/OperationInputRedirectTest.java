@@ -20,9 +20,12 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.EOFException;
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.ServerSocket;
-import java.net.Socket;
+import java.net.StandardProtocolFamily;
+import java.net.UnixDomainSocketAddress;
+import java.nio.channels.ServerSocketChannel;
+import java.nio.channels.SocketChannel;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -290,15 +293,17 @@ class OperationInputRedirectTest {
         var prepRunId = UUID.randomUUID();
         var now = Instant.now();
 
-        try (var server = new ServerSocket(0, 0, InetAddress.getLoopbackAddress())) {
+        Path sock = Path.of(System.getProperty("java.io.tmpdir"))
+            .resolve("escoria-redir-" + UUID.randomUUID().toString().substring(0, 8) + ".sock");
+        Files.deleteIfExists(sock);
+        try (var server = ServerSocketChannel.open(StandardProtocolFamily.UNIX)) {
+            server.bind(UnixDomainSocketAddress.of(sock));
             Thread worker = new Thread(() -> {
-                try (Socket clientSocket = server.accept()) {
-                    var in = clientSocket.getInputStream();
-                    var out = clientSocket.getOutputStream();
-                    while (!clientSocket.isClosed()) {
+                try (SocketChannel clientSocket = server.accept()) {
+                    while (clientSocket.isOpen()) {
                         Request req;
                         try {
-                            req = LocalProtocol.read(in, Request.class);
+                            req = LocalProtocol.read(clientSocket, Request.class);
                         } catch (EOFException eof) {
                             break;
                         }
@@ -325,17 +330,17 @@ class OperationInputRedirectTest {
                             }
                             default -> new Response(null, "Unknown method");
                         };
-                        LocalProtocol.write(out, resp);
+                        LocalProtocol.write(clientSocket, resp);
                     }
                 } catch (IOException ignored) {
                     // Server closed on test teardown.
                 }
-            }, "dashboard-loopback-test");
+            }, "dashboard-ipc-test");
             worker.setDaemon(true);
             worker.start();
 
             var client = new CoreClient();
-            client.connect(server.getLocalPort());
+            client.connect(sock);
             try {
                 List<OperationDTO> fetchedOps = client.getOperations();
                 assertEquals(ops.size(), fetchedOps.size());
@@ -366,6 +371,8 @@ class OperationInputRedirectTest {
             } finally {
                 client.disconnect();
             }
+        } finally {
+            Files.deleteIfExists(sock);
         }
     }
 }

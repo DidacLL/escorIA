@@ -67,7 +67,6 @@ public class Core {
 
     private final Path root;
     private final Path socketPath;
-    private final int port;
 
     private Map<String, OperationInfo> operations = Map.of();
     private Map<String, FamilyInfo> families = Map.of();
@@ -91,19 +90,13 @@ public class Core {
 
     /** Creates a Core rooted at {@code root} using an {@code AF_UNIX} socket derived from {@code root}. */
     public Core(Path root) {
-        this.root = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();
-        this.socketPath = LocalProtocol.socketPath(this.root);
-        this.port = -1;
+        this(root, LocalProtocol.socketPath(Objects.requireNonNull(root, "root")));
     }
 
-    /** Creates a Core rooted at {@code root} binding an explicit loopback TCP server to {@code port}. */
-    public Core(Path root, int port) {
-        if (port < 0) {
-            throw new IllegalArgumentException("Port must be >= 0: " + port);
-        }
+    /** Creates a Core rooted at {@code root} binding an explicit {@code AF_UNIX} socket at {@code socketPath}. */
+    public Core(Path root, Path socketPath) {
         this.root = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();
-        this.socketPath = null;
-        this.port = port;
+        this.socketPath = Objects.requireNonNull(socketPath, "socketPath").toAbsolutePath().normalize();
     }
 
     /** Returns the normalized writable root directory for this Core instance. */
@@ -111,14 +104,9 @@ public class Core {
         return root;
     }
 
-    /** Returns the bound {@code AF_UNIX} socket path, or {@code null} when bound via TCP port. */
+    /** Returns the bound {@code AF_UNIX} socket path. */
     public Path getSocketPath() {
         return server != null ? server.getSocketPath() : socketPath;
-    }
-
-    /** Returns the bound loopback TCP port, or {@code -1} when bound via {@code AF_UNIX}. */
-    public int getPort() {
-        return server != null ? server.getPort() : port;
     }
 
     public static void main(String[] args) throws IOException {
@@ -134,7 +122,7 @@ public class Core {
     public synchronized void start() throws IOException {
         try {
             // Bind the IPC endpoint first so a duplicate Core fails before opening SQLite or resuming Runs.
-            server = socketPath != null ? new CoreServer(this, socketPath) : new CoreServer(this, port);
+            server = new CoreServer(this, socketPath);
             server.bind();
 
             Path directory = root;

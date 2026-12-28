@@ -756,7 +756,7 @@ class DesktopFormsTest {
     public static final class Probe {
         public static void main(String[] args) {
             int exitCode = 1;
-            Core core = new Core(ApplicationPaths.ROOT, 0);
+            Core core = new Core(ApplicationPaths.ROOT);
             try {
                 core.start();
 

@@ -30,7 +30,6 @@ class LocalIpcTransportTest {
         Path socketPath = core.getSocketPath();
         try {
             assertNotNull(socketPath);
-            assertEquals(-1, core.getPort());
             assertTrue(Files.exists(socketPath), "AF_UNIX socket file should exist while Core is running");
 
             var client = new CoreClient();
