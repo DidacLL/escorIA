@@ -6,7 +6,7 @@ import java.io.IOException;
 import java.net.BindException;
 import java.util.logging.Logger;
 
-/** Assembles and runs the headless resident escorIA Core engine. */
+/** Runs the resident escorIA application and its installed desktop presence. */
 public final class Application {
 
     private static final Logger LOG = Logger.getLogger(Application.class.getName());
@@ -21,6 +21,19 @@ public final class Application {
             LOG.info("escorIA Core is already running at " + core.getSocketPath() + ".");
             return;
         }
-        Runtime.getRuntime().addShutdownHook(new Thread(core::stop));
+        try {
+            ApplicationConfiguration.ensureTemplate(core.getRoot());
+        } catch (IOException failure) {
+            core.stop();
+            throw failure;
+        }
+        var shutdownHook = new Thread(core::stop, "escoria-shutdown");
+        Runtime.getRuntime().addShutdownHook(shutdownHook);
+        try (var tray = ResidentTray.install(core)) {
+            core.awaitStopped();
+        } catch (InterruptedException interrupted) {
+            core.stop();
+            Thread.currentThread().interrupt();
+        }
     }
 }

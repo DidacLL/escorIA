@@ -70,16 +70,16 @@ The application structure is independent of the particular Operations, families,
 
 ```mermaid
 flowchart LR
-    Dashboard <-->|TCP / JSON| Core
-    Companion <-->|TCP / JSON| Core
-    OtherFrontends[Other frontends] <-.->|TCP / JSON| Core
+    Dashboard <-->|AF_UNIX / JSON| Core
+    Companion <-->|AF_UNIX / JSON| Core
+    OtherFrontends[Other frontends] <-.->|AF_UNIX / JSON| Core
 ```
 
 The Core is resident. It runs independently of the Dashboard, Companion and other frontends.
 
-The Dashboard and Companion are independent JavaFX applications. Neither depends on the other.
+The Dashboard and Companion are independent JavaFX applications. Neither depends on the other. The installed application launcher starts Core as needed and opens Dashboard. On supported desktops the resident application exposes a system tray icon, allowing the Dashboard to hide and reopen without restarting Core. The tray can open the Companion and explicitly exit the application. Frontend activation belongs to the application entry points, not to Core execution.
 
-Communication with the running Core uses local TCP and JSON. Inside each process, code uses ordinary Java objects and methods.
+Communication with the running Core uses local Unix-domain sockets (AF_UNIX) and JSON. Inside each process, code uses ordinary Java objects and methods.
 
 All processes can access the owner's computing environment directly.
 
@@ -139,7 +139,7 @@ sequenceDiagram
     participant O as Operation
     A->>C: Execute Operation
     C->>R: Create Run and start thread
-    C-->>A: Run (or Run ID over TCP)
+    C-->>A: Run (or Run ID over local IPC)
     R->>O: execute
     Note over R,O: Outputs become available during execution
     A->>R: await / read outputs in memory
@@ -187,7 +187,7 @@ classDiagram
 
 `CoreClient` and `LocalProtocol` belong to `local-protocol`. `CoreServer` belongs to `core`.
 
-Java DTOs carry the information exchanged through TCP/JSON using ordinary Java types. Conversion takes place at the process boundary. Calls between Operations inside the Core use their ordinary Java input and output types.
+Java DTOs carry the information exchanged through AF_UNIX/JSON using ordinary Java types. Conversion takes place at the process boundary. Calls between Operations inside the Core use their ordinary Java input and output types.
 
 CoreServer provides the common execution endpoint: a local consumer identifies the Operation and provides its input, and the Core returns the Run ID. The same execution capability is available regardless of the caller. The connection provides discovery, access to Run information and available outputs, interaction, application data, and saving and compiling Routine code. Communication proceeds independently of ongoing computations.
 

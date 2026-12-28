@@ -2,13 +2,20 @@ param(
     [Parameter(Mandatory)][string]$Jdk,
     [string]$Mvn = 'mvn.cmd',
     [switch]$SkipMsi,
-    [string]$AppVersion = '1.0.1'
+    [string]$AppVersion = '1.0.1',
+    [string]$OutputDirectory
 )
 $ErrorActionPreference = 'Stop'
 $Jdk = (Resolve-Path $Jdk).Path
 $env:JAVA_HOME = $Jdk
 $root = Split-Path $PSScriptRoot -Parent
-$build = Join-Path $root 'target\distribution'
+$build = if ($OutputDirectory) { [IO.Path]::GetFullPath($OutputDirectory) } else { Join-Path $root 'target\distribution' }
+if (Test-Path -LiteralPath $build) {
+    if ($OutputDirectory) { throw "Output directory already exists: $build" }
+    $build = Join-Path $root ('target\distribution-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+}
+$icon = (Join-Path $PSScriptRoot 'escoria.ico').Replace('\', '/')
+Write-Host "Building escorIA in $build"
 $inputDir = Join-Path $build 'input'
 $javafxDir = Join-Path $build 'javafx'
 $runtime = Join-Path $build 'runtime'
@@ -21,7 +28,6 @@ function Run([string]$exe, [string[]]$arguments) {
     if ($LASTEXITCODE -ne 0) { throw "$exe failed with exit code $LASTEXITCODE" }
 }
 
-if (Test-Path $build) { Remove-Item $build -Recurse -Force }
 New-Item -ItemType Directory $inputDir -Force | Out-Null
 New-Item -ItemType Directory $javafxDir -Force | Out-Null
 Push-Location $root
@@ -29,15 +35,15 @@ try {
     Run $Mvn @('install','-DskipTests')
     Run $Mvn @('-pl','core','dependency:copy-dependencies',
         '-DincludeScope=runtime',"-DoutputDirectory=$inputDir")
-    Run $Mvn @('-pl','dashboard','dependency:copy-dependencies',
-        '-DincludeScope=runtime','-DincludeGroupIds=org.openjfx',
-        "-DoutputDirectory=$javafxDir")
+    foreach ($frontend in @('dashboard', 'companion')) {
+        Run $Mvn @('-pl',$frontend,'dependency:copy-dependencies',
+            '-DincludeScope=runtime','-DincludeGroupIds=org.openjfx',
+            "-DoutputDirectory=$javafxDir")
+        Run $Mvn @('-pl',$frontend,'dependency:copy-dependencies',
+            '-DincludeScope=runtime','-DexcludeGroupIds=org.openjfx',
+            "-DoutputDirectory=$inputDir")
+    }
 
-    # Dashboard editor dependencies belong on the application classpath.
-    # JavaFX stays on the separately assembled module path above.
-    Run $Mvn @('-pl','dashboard','dependency:copy-dependencies',
-        '-DincludeScope=runtime','-DexcludeGroupIds=org.openjfx',
-        "-DoutputDirectory=$inputDir")
 
     $pom = [xml](Get-Content 'pom.xml' -Raw)
     $version = $pom.project.version
@@ -64,22 +70,25 @@ try {
 main-jar=$coreJar
 main-class=escoria.application.Application
 win-console=false
+icon=$icon
 java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED
 "@, $utf8NoBom)
 
     $dashboardLauncher = Join-Path $build 'dashboard.properties'
     [System.IO.File]::WriteAllText($dashboardLauncher, @"
 main-jar=$dashboardJar
-main-class=escoria.dashboard.Dashboard
+main-class=escoria.dashboard.Main
 win-console=false
+icon=$icon
 java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enable-native-access=javafx.graphics --module-path `$APPDIR/javafx --add-modules javafx.controls
 "@, $utf8NoBom)
 
     $companionLauncher = Join-Path $build 'companion.properties'
     [System.IO.File]::WriteAllText($companionLauncher, @"
 main-jar=$companionJar
-main-class=escoria.companion.Companion
+main-class=escoria.companion.Main
 win-console=false
+icon=$icon
 java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enable-native-access=javafx.graphics --module-path `$APPDIR/javafx --add-modules javafx.controls
 "@, $utf8NoBom)
 
@@ -88,7 +97,7 @@ java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enabl
         '--add-launcher',"escorIA-core=$coreLauncher",
         '--add-launcher',"escorIA-dashboard=$dashboardLauncher",
         '--add-launcher',"escorIA-companion=$companionLauncher",
-        '--runtime-image',$runtime,
+        '--runtime-image',$runtime,'--icon',$icon,
         '--java-options','-Descoria.root=$ROOTDIR',
         '--java-options','--enable-native-access=ALL-UNNAMED','--dest',$image)
 

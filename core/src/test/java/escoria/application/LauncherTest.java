@@ -2,10 +2,14 @@ package escoria.application;
 
 import escoria.core.Core;
 
+import java.net.StandardProtocolFamily;
+import java.net.UnixDomainSocketAddress;
+import java.nio.channels.ServerSocketChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Test;
@@ -20,98 +24,61 @@ class LauncherTest {
     @TempDir Path tempDir;
 
     @Test
-    void launchesCoreFirstWhenUnreachableThenOpensCompanion() throws Exception {
+    void startsCoreThenOpensDashboardInTrayMode() throws Exception {
         Path coreExe = tempDir.resolve("escorIA-core.exe");
         Path companionExe = tempDir.resolve("escorIA-companion.exe");
         Path dashboardExe = tempDir.resolve("escorIA-dashboard.exe");
-        Files.createFile(coreExe);
-        Files.createFile(companionExe);
-        Files.createFile(dashboardExe);
-
         var started = new ArrayList<Path>();
+        var flags = new ArrayList<List<String>>();
         var coreReady = new AtomicBoolean(false);
 
         boolean launched = Launcher.launch(
-            tempDir,
-            coreExe,
-            companionExe,
-            dashboardExe,
-            false,
-            false,
+            tempDir, coreExe, companionExe, dashboardExe, false, false,
             coreReady::get,
-            (exe, dir) -> {
+            (exe, dir, args) -> {
                 started.add(exe);
-                if (exe.equals(coreExe)) {
-                    coreReady.set(true);
-                }
+                flags.add(List.of(args));
+                if (exe.equals(coreExe)) coreReady.set(true);
             },
-            Duration.ofSeconds(2),
-            Duration.ofMillis(10)
+            Duration.ofSeconds(2), Duration.ofMillis(10)
         );
 
         assertTrue(launched);
-        assertEquals(java.util.List.of(coreExe, companionExe), started);
+        assertEquals(List.of(coreExe, dashboardExe), started);
+        assertEquals(List.of(List.of(), List.of("--tray")), flags);
     }
 
     @Test
-    void skipsCoreStartWhenAlreadyRunningAndSupportsDashboardAndCoreOnlyFlags() throws Exception {
+    void alreadyRunningCoreCanOpenCompanionOrDashboardIndependently() throws Exception {
         Path coreExe = tempDir.resolve("escorIA-core.exe");
         Path companionExe = tempDir.resolve("escorIA-companion.exe");
         Path dashboardExe = tempDir.resolve("escorIA-dashboard.exe");
-
         var started = new ArrayList<Path>();
-        boolean launched = Launcher.launch(
-            tempDir,
-            coreExe,
-            companionExe,
-            dashboardExe,
-            false,
-            true,
-            () -> true,
-            (exe, dir) -> started.add(exe),
-            Duration.ofSeconds(1),
-            Duration.ofMillis(10)
-        );
-        assertTrue(launched);
-        assertEquals(java.util.List.of(dashboardExe), started);
+        Launcher.ProcessStarter starter = (exe, dir, args) -> started.add(exe);
 
-        started.clear();
-        boolean coreOnly = Launcher.launch(
-            tempDir,
-            coreExe,
-            companionExe,
-            dashboardExe,
-            true,
-            false,
-            () -> false,
-            (exe, dir) -> started.add(exe),
-            Duration.ofMillis(60),
-            Duration.ofMillis(10)
-        );
-        assertTrue(coreOnly);
-        assertEquals(java.util.List.of(coreExe), started);
+        assertTrue(Launcher.launch(tempDir, coreExe, companionExe, dashboardExe,
+            false, true, () -> true, starter, Duration.ofSeconds(1), Duration.ofMillis(10)));
+        assertTrue(Launcher.launch(tempDir, coreExe, companionExe, dashboardExe,
+            false, false, () -> true, starter, Duration.ofSeconds(1), Duration.ofMillis(10)));
+        assertTrue(Launcher.launch(tempDir, coreExe, companionExe, dashboardExe,
+            true, false, () -> true, starter, Duration.ofSeconds(1), Duration.ofMillis(10)));
+        assertEquals(List.of(companionExe, dashboardExe), started);
     }
 
     @Test
-    void fallsBackToDashboardWhenCompanionIsAbsentAndProbesLiveCore() throws Exception {
+    void failedCoreStartupDoesNotLaunchFrontendOrClaimSuccess() throws Exception {
+        Path coreExe = tempDir.resolve("escorIA-core.exe");
         Path dashboardExe = tempDir.resolve("escorIA-dashboard.exe");
         var started = new ArrayList<Path>();
+        boolean launched = Launcher.launch(tempDir, coreExe, null, dashboardExe,
+            false, false, () -> false, (exe, dir, args) -> started.add(exe),
+            Duration.ofMillis(60), Duration.ofMillis(10));
+        assertFalse(launched);
+        assertEquals(List.of(coreExe), started);
+    }
 
-        boolean launched = Launcher.launch(
-            tempDir,
-            null,
-            null,
-            dashboardExe,
-            false,
-            false,
-            () -> true,
-            (exe, dir) -> started.add(exe),
-            Duration.ofSeconds(1),
-            Duration.ofMillis(10)
-        );
-        assertTrue(launched);
-        assertEquals(java.util.List.of(dashboardExe), started);
-
+    @Test
+    void probesLiveCoreAndBoundsProbeOfEndpointThatDoesNotRespond() throws Exception {
         var core = new Core(tempDir.resolve("live-core"));
         core.start();
         try {
@@ -120,5 +87,15 @@ class LauncherTest {
             core.stop();
         }
         assertFalse(Launcher.probeCore(core.getSocketPath()));
+
+        Path socket = core.getSocketPath();
+        try (var server = ServerSocketChannel.open(StandardProtocolFamily.UNIX)) {
+            server.bind(UnixDomainSocketAddress.of(socket));
+            long begin = System.nanoTime();
+            assertFalse(Launcher.probeCore(socket));
+            assertTrue(System.nanoTime() - begin < Duration.ofSeconds(4).toNanos());
+        } finally {
+            Files.deleteIfExists(socket);
+        }
     }
 }

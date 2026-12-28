@@ -59,4 +59,4 @@ Compare the live target and head before writing. From a checkout with current re
 - The Distribution head at `c5a5ab0` changes an installer design note. Verify the actual installed application independently.
 - The experimental lineage through `757e2b8` includes unrelated application history. Leave active experiments alone. For any later authorized transfer, inspect the exact commits and paths. Keep the experimental model server out of product code.
 
-For an isolated Windows check use a fresh Core root and verify the configured port is free. Do not share an owner installation or stop another session's Core. Report the observed outcome, revision and any unverified dependency directly in the working contribution.
+For an isolated Windows check use a fresh Core root and its own local IPC endpoint. Do not share an owner installation or stop another session's Core. Report the observed outcome, revision and any unverified dependency directly in the working contribution.
