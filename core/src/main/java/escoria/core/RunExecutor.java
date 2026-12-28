@@ -175,7 +175,6 @@ class RunExecutor {
                             // Best-effort cleanup of ephemeral Operation resources.
                         }
                     }
-                    run.detachThreadAndComplete();
                     if (finishFuture != null) {
                         finishFuture.whenComplete((ignored, error) -> {
                             sessionSummaries.put(id, toSummary(run));
@@ -184,6 +183,7 @@ class RunExecutor {
                             }
                         });
                     }
+                    run.detachThreadAndComplete();
                 }
             }));
         } catch (RuntimeException | Error failure) {
