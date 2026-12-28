@@ -147,6 +147,25 @@ public class Run {
         return thread;
     }
 
+    /**
+     * Requests interruption of this Run's execution thread if it is still active.
+     *
+     * <p>Uses ordinary Java thread interruption ({@link Thread#interrupt()}). Cooperative
+     * Operations and Routines observe the interrupt flag or {@link InterruptedException},
+     * clean up and exit normally. Does not affect unrelated Runs.
+     *
+     * @return {@code true} if the Run was still active and interruption was signaled,
+     *         {@code false} if the Run had not started yet or had already finished
+     */
+    public boolean stop() {
+        Thread current = thread;
+        if (finishedAt != null || current == null || !current.isAlive()) {
+            return false;
+        }
+        current.interrupt();
+        return true;
+    }
+
     Checkpoint getCheckpoint() {
         return checkpoint;
     }

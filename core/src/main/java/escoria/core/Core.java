@@ -601,11 +601,43 @@ public class Core {
     }
 
     /**
-     * Queues a one-way notification for any connected UI (Dashboard, Companion) and returns
-     * immediately. Automatically attributes the enclosing Run UUID when called inside a Run.
+     * Requests interruption of a single active Run in this session without affecting unrelated Runs.
+     *
+     * @param id UUID of the Run to stop
+     * @return {@code true} if the Run was active and interruption was signaled, {@code false} otherwise
      */
-    public void notifyOwner(String message) {
-        ownerNotifications.post(currentRunId(), message);
+    public boolean stopRun(UUID id) {
+        return executor != null && id != null && executor.stop(id);
+    }
+
+    /**
+     * Queues a one-way notification for any connected UI (Dashboard, Companion) and returns
+     * its identifier immediately (or {@code null} if Core is not accepting notifications).
+     * Automatically attributes the enclosing Run UUID when called inside a Run.
+     */
+    public UUID notifyOwner(String message) {
+        return ownerNotifications.post(currentRunId(), message);
+    }
+
+    /**
+     * Updates the message of a pending notification previously published via {@link #notifyOwner(String)}.
+     *
+     * @param id      notification identifier returned by {@link #notifyOwner(String)}
+     * @param message replacement message text
+     * @return {@code true} if the notification was still pending and updated, {@code false} otherwise
+     */
+    public boolean updateNotification(UUID id, String message) {
+        return ownerNotifications.update(id, message);
+    }
+
+    /**
+     * Withdraws a pending notification previously published via {@link #notifyOwner(String)}.
+     *
+     * @param id notification identifier returned by {@link #notifyOwner(String)}
+     * @return {@code true} if the notification was still pending and removed, {@code false} otherwise
+     */
+    public boolean dismissNotification(UUID id) {
+        return ownerNotifications.dismiss(id);
     }
 
     /**

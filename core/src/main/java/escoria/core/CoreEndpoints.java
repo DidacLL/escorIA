@@ -67,6 +67,10 @@ public class CoreEndpoints {
                     mapper.treeToValue(request.arguments(), UUID.class)
                 );
 
+                case "stopRun" -> core.stopRun(
+                    mapper.treeToValue(request.arguments(), UUID.class)
+                );
+
                 case "getSessionRunSummaries" -> getSessionRunSummaries();
 
                 case "getRunSummaries" -> getRunSummaries();
