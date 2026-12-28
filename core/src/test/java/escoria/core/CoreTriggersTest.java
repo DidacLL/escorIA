@@ -233,7 +233,7 @@ class CoreTriggersTest {
         client.declareEvent("zeta.event", "Zeta event");
         client.declareEvent("alpha.event", "Alpha event");
         List<DeclaredEventDTO> declared = client.getDeclaredEvents();
-        assertEquals(List.of("alpha.event", "zeta.event"),
+        assertEquals(List.of("alpha.event", Core.EVENT_CORE_SHUTDOWN, Core.EVENT_CORE_STARTUP, "zeta.event"),
             declared.stream().map(DeclaredEventDTO::name).toList());
 
         // 1. Void operation
@@ -393,8 +393,7 @@ class CoreTriggersTest {
         client = new CoreClient();
         client.connect(core.getSocketPath());
 
-        assertEquals(List.of(new DeclaredEventDTO("persist.event", "Persisted event")),
-            client.getDeclaredEvents());
+        assertTrue(client.getDeclaredEvents().contains(new DeclaredEventDTO("persist.event", "Persisted event")));
         List<TriggerDTO> reloaded = client.getTriggers();
         assertEquals(2, reloaded.size());
         assertTrue(core.getDirectoryWatcher().isWatching());

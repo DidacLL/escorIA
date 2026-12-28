@@ -145,6 +145,7 @@ public final class Companion extends Application {
 
         boolean settingsLoadFailed = false;
         try {
+            CompanionSettings.ensureTemplate(settingsPath);
             settings = CompanionSettings.load(settingsPath);
         } catch (IOException | IllegalArgumentException ignored) {
             settings = CompanionSettings.DEFAULT;
@@ -960,18 +961,13 @@ public final class Companion extends Application {
     }
 
     private static Path resolveDashboardLauncher() {
-        String appPath = System.getProperty("jpackage.app-path");
-        if (appPath != null && !appPath.isBlank()) {
-            Path sibling = Path.of(appPath).toAbsolutePath().getParent();
-            if (sibling != null) {
-                Path candidate = sibling.resolve("escorIA-dashboard.exe");
-                if (Files.isRegularFile(candidate)) {
-                    return candidate;
-                }
-            }
+        Path fromLauncherDir = ApplicationPaths.findExecutable(
+            ApplicationPaths.launcherDirectory(), "escorIA-dashboard"
+        );
+        if (fromLauncherDir != null) {
+            return fromLauncherDir;
         }
-        Path rootCandidate = ApplicationPaths.ROOT.resolve("escorIA-dashboard.exe");
-        return Files.isRegularFile(rootCandidate) ? rootCandidate : null;
+        return ApplicationPaths.findExecutable(ApplicationPaths.ROOT, "escorIA-dashboard");
     }
 
     private void updateStageBounds() {

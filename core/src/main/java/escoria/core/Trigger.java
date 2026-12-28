@@ -103,6 +103,16 @@ public abstract class Trigger implements AutoCloseable {
     /** Deactivates any listener or registration held by this Trigger. */
     protected void onDisable() {}
 
+    /**
+     * Releases transient in-process listeners when {@link Core} stops cleanly.
+     *
+     * <p>Defaults to {@link #onDisable()}. Persistent external registrations (such as Windows
+     * Explorer context menu entries) may override this to remain registered across restarts.
+     */
+    protected void onShutdown() {
+        onDisable();
+    }
+
     /** Deactivates this Trigger and releases any held listener resources. */
     @Override
     public void close() {
@@ -117,6 +127,11 @@ public abstract class Trigger implements AutoCloseable {
      */
     protected final void fire(Object eventData) {
         fireAndReturnRun(eventData);
+    }
+
+    /** Handles direct activation (e.g. from {@link Core#fireTrigger(UUID, Object)} or CLI). */
+    Run onManualActivation(Object eventData) {
+        return fireAndReturnRun(eventData);
     }
 
     final Run fireAndReturnRun(Object eventData) {

@@ -59,6 +59,11 @@ import io.github.classgraph.ClassInfo;
  */
 public class Core {
 
+    /** Declared Core lifecycle event emitted once Triggers and IPC are ready on startup. */
+    public static final String EVENT_CORE_STARTUP = "core.startup";
+    /** Declared Core lifecycle event emitted when Core begins an orderly shutdown. */
+    public static final String EVENT_CORE_SHUTDOWN = "core.shutdown";
+
     private static final Logger logger = Logger.getLogger(Core.class.getName());
     private static final String DISCOVERY_CACHE_HEADER = "ESCORIA_DISCOVERY_CACHE_V1";
 
@@ -170,6 +175,7 @@ public class Core {
             Files.createDirectories(information);
             Files.createDirectories(classes);
             Files.createDirectories(logs);
+            escoria.operations.support.ModelConfig.ensureTemplate(directory);
 
             // Append ordinary java.util.logging output to files the Dashboard can read directly.
             logHandler = new FileHandler(
@@ -190,11 +196,14 @@ public class Core {
             discoverOperations(classes);
 
             ownerNotifications.open();
+            declareEvent(EVENT_CORE_STARTUP, "Emitted automatically when escorIA Core finishes starting up.");
+            declareEvent(EVENT_CORE_SHUTDOWN, "Emitted automatically when escorIA Core begins shutting down.");
             triggerRegistry = new TriggerRegistry(this);
             triggerRegistry.loadPersistedTriggers();
             resumeInterruptedRuns();
 
             server.start();
+            emitEvent(EVENT_CORE_STARTUP, null);
         } catch (IOException | RuntimeException | Error failure) {
             stop();
             throw failure;
@@ -203,6 +212,13 @@ public class Core {
 
     /** Stops frontend requests, deactivates Triggers, awaits active computation and drains database writes. */
     public synchronized void stop() {
+        if (triggerRegistry != null) {
+            try {
+                triggerRegistry.emitEvent(EVENT_CORE_SHUTDOWN, null);
+            } catch (RuntimeException ignored) {
+                // Best-effort lifecycle notification during shutdown.
+            }
+        }
         ownerNotifications.close();
 
         if (server != null) {
@@ -1058,6 +1074,23 @@ public class Core {
         return requireTriggerRegistry().emitEvent(eventName, payload);
     }
 
+    /** Activates a specific enabled Trigger by ID with optional event data, returning its Run UUID or null. */
+    public UUID fireTrigger(UUID id, Object eventData) {
+        return requireTriggerRegistry().fireTrigger(id, eventData);
+    }
+
+    UUID fireTriggerPayload(UUID id, EventPayload payload) {
+        return requireTriggerRegistry().fireTrigger(id, payload);
+    }
+
+    boolean isDefaultRoot() {
+        try {
+            return root.toAbsolutePath().normalize().equals(ApplicationPaths.ROOT.toAbsolutePath().normalize());
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
     private TriggerRegistry requireTriggerRegistry() {
         TriggerRegistry registry = triggerRegistry;
         if (registry == null) {
@@ -1072,6 +1105,14 @@ public class Core {
 
     DirectoryWatcher getDirectoryWatcher() {
         return requireTriggerRegistry().getDirectoryWatcher();
+    }
+
+    DesktopTriggerMonitor getDesktopTriggerMonitor() {
+        return requireTriggerRegistry().getDesktopTriggerMonitor();
+    }
+
+    ContextMenuRegistry getContextMenuRegistry() {
+        return requireTriggerRegistry().getContextMenuRegistry();
     }
 
     /** Starts {@code operation} on a new platform thread and returns its {@link Run} immediately. */

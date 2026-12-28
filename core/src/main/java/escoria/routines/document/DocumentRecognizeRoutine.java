@@ -19,11 +19,15 @@ import java.util.function.Consumer;
  * <p>Kept standalone rather than wrapped in a single-implementation family until multiple
  * interchangeable document-recognition strategies exist.
  */
-@Describe(title = "Document Recognize", value = "Reads text directly from digital PDF/Word pages and automatically uses OCR only on scanned pages.")
+@Describe(title = "Document Recognize", category = "Documents & Media", value = "Reads text directly from digital PDF/Word pages and automatically uses OCR only on scanned pages.")
 public class DocumentRecognizeRoutine
         extends Routine<DocumentRecognizeRoutine.Input, DocumentRecognizeRoutine.Result> {
 
-    public record Input(String filePath, String language) {}
+    @Describe("PDF or Word (.docx) file to read and optional OCR language for scanned pages.")
+    public record Input(
+        @Describe("Path to the PDF or Word (.docx) file to read.") String filePath,
+        @Describe("Optional OCR language code for scanned pages (for example eng, cat, spa); leave blank to use default.") String language
+    ) {}
 
     public record RecognizedPage(int page, String text, boolean hasNativeText, List<TextBox> boxes) {}
 

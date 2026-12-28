@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -40,6 +41,27 @@ public final class Launcher {
 
     public static void main(String[] args) throws IOException {
         List<String> flags = args == null ? List.of() : List.of(args);
+        int fireIndex = flags.indexOf("--fire-trigger");
+        if (fireIndex >= 0) {
+            if (fireIndex + 1 >= flags.size()) {
+                throw new IllegalArgumentException("--fire-trigger requires a Trigger UUID");
+            }
+            UUID triggerId = UUID.fromString(flags.get(fireIndex + 1).strip());
+            String payload = fireIndex + 2 < flags.size() ? flags.get(fireIndex + 2) : null;
+            Path appDir = resolveLauncherDirectory();
+            Path coreExe = findExecutable(appDir, "escorIA-core");
+            fireTrigger(
+                ApplicationPaths.ROOT,
+                LocalProtocol.defaultSocketPath(),
+                coreExe,
+                triggerId,
+                payload,
+                Launcher::startDetached,
+                STARTUP_TIMEOUT,
+                POLL_INTERVAL
+            );
+            return;
+        }
         if (flags.contains("--core")) {
             Application.main(args);
             return;
@@ -103,6 +125,31 @@ public final class Launcher {
         return true;
     }
 
+    static UUID fireTrigger(
+        Path workingDirectory,
+        Path socketPath,
+        Path coreExecutable,
+        UUID triggerId,
+        Object payload,
+        ProcessStarter starter,
+        Duration startupTimeout,
+        Duration pollInterval
+    ) throws IOException {
+        if (!probeCore(socketPath) && coreExecutable != null) {
+            starter.start(coreExecutable, workingDirectory);
+            waitForCore(() -> probeCore(socketPath), startupTimeout, pollInterval);
+        }
+        var client = new CoreClient();
+        try {
+            client.connect(socketPath);
+            return client.fireTrigger(triggerId, payload);
+        } finally {
+            try {
+                client.disconnect();
+            } catch (IOException ignored) {}
+        }
+    }
+
     private static boolean waitForCore(CoreProbe probe, Duration timeout, Duration interval) {
         long deadlineNanos = System.nanoTime() + timeout.toNanos();
         long sleepMillis = Math.max(10L, interval.toMillis());
@@ -154,29 +201,10 @@ public final class Launcher {
     }
 
     private static Path resolveLauncherDirectory() {
-        String appPath = System.getProperty("jpackage.app-path");
-        if (appPath != null && !appPath.isBlank()) {
-            Path parent = Path.of(appPath).toAbsolutePath().getParent();
-            if (parent != null && Files.isDirectory(parent)) {
-                return parent;
-            }
-        }
-        return ApplicationPaths.ROOT;
+        return ApplicationPaths.launcherDirectory();
     }
 
     static Path findExecutable(Path appDir, String baseName) {
-        if (appDir == null || baseName == null || baseName.isBlank()) {
-            return null;
-        }
-        Path windows = appDir.resolve(baseName + ".exe");
-        if (Files.isRegularFile(windows)) {
-            return windows;
-        }
-        Path direct = appDir.resolve(baseName);
-        if (Files.isRegularFile(direct)) {
-            return direct;
-        }
-        Path unixBin = appDir.resolve("bin").resolve(baseName);
-        return Files.isRegularFile(unixBin) ? unixBin : null;
+        return ApplicationPaths.findExecutable(appDir, baseName);
     }
 }

@@ -13,7 +13,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Minimal insertions and deletions between the lines of two texts. */
-@Describe(title = "Line Diff", value = "Shows which lines were added, removed, or kept unchanged between two versions of text.")
+@Describe(title = "Line Diff", category = "Documents & Media", value = "Shows which lines were added, removed, or kept unchanged between two versions of text.")
 public class LineDiff extends Operation<LineDiff.Input, LineDiff.Result> {
 
     public enum Kind { EQUAL, INSERT, DELETE }
@@ -22,7 +22,11 @@ public class LineDiff extends Operation<LineDiff.Input, LineDiff.Result> {
     public record Edit(Kind kind, int originalLine, int revisedLine, String text) {}
 
     /** A null text is treated as empty. */
-    public record Input(String original, String revised) {}
+    @Describe("Two text versions to compare line by line.")
+    public record Input(
+        @Describe("Original text before changes.") String original,
+        @Describe("Revised text after changes.") String revised
+    ) {}
 
     public record Result(int unchanged, int inserted, int deleted, List<Edit> edits) {}
 

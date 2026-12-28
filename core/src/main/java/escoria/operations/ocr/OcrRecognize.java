@@ -27,12 +27,13 @@ import java.util.function.Consumer;
  * Reads {@code tesseract.tessdata} and {@code tesseract.language} from {@code escoria.properties}
  * when not overridden in the input.
  */
-@Describe(title = "OCR Recognize", value = "Recognizes printed text and word positions from an image or scanned PDF.")
+@Describe(title = "OCR Recognize", category = "Documents & Media", value = "Recognizes printed text and word positions from an image or scanned PDF.")
 public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Result> {
 
+    @Describe("Image or PDF file to scan with Tesseract OCR.")
     public record Input(
-        String filePath,
-        String language,
+        @Describe("Path to the image (PNG, JPG, TIFF) or PDF file to scan.") String filePath,
+        @Describe("Optional Tesseract language code (for example eng, cat, spa); leave blank to use default.") String language,
         @Describe("PDF page number, starting at 1. Leave blank for all pages or for an image.")
         Integer page
     ) {

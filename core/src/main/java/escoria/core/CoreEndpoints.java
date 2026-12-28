@@ -16,6 +16,7 @@ import escoria.protocol.DeclaredEventDTO;
 import escoria.protocol.EventEmissionDTO;
 import escoria.protocol.FamilyDTO;
 import escoria.protocol.FieldDTO;
+import escoria.protocol.FireTriggerRequest;
 import escoria.protocol.NotificationResponse;
 import escoria.protocol.OperationDTO;
 import escoria.protocol.Request;
@@ -143,6 +144,10 @@ public class CoreEndpoints {
                     MAPPER.treeToValue(request.arguments(), EventEmissionDTO.class)
                 );
 
+                case "fireTrigger" -> fireTrigger(
+                    MAPPER.treeToValue(request.arguments(), FireTriggerRequest.class)
+                );
+
                 case "stop" -> {
                     // CoreServer initiates shutdown after writing this process identity.
                     yield ProcessHandle.current().pid();
@@ -179,7 +184,9 @@ public class CoreEndpoints {
                         .filter(family -> family.isAssignableFrom(info.type()))
                         .map(Class::getName)
                         .sorted()
-                        .toList()
+                        .toList(),
+                    Operation.categoryOf(info.type()),
+                    Operation.isAdvanced(info.type())
                 ))
                 .sorted(Comparator.comparing(OperationDTO::className))
                 .toList();
@@ -440,6 +447,16 @@ public class CoreEndpoints {
             return core.emitEvent(request.eventName(), null);
         }
         return core.emitEventPayload(request.eventName(), new JsonEventPayload(request.payload(), MAPPER));
+    }
+
+    private UUID fireTrigger(FireTriggerRequest request) {
+        if (request.payload() == null || request.payload().isNull()) {
+            return core.fireTrigger(request.id(), null);
+        }
+        if (request.payload().isString()) {
+            return core.fireTrigger(request.id(), request.payload().asString());
+        }
+        return core.fireTriggerPayload(request.id(), new JsonEventPayload(request.payload(), MAPPER));
     }
 
     private Object decodeNode(JsonNode node, Class<?> targetType) {

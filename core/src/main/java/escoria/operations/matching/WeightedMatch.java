@@ -15,7 +15,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /** Solves the maximum-weight one-to-one assignment with bipartite graph matching. */
-@Describe(title = "Weighted Assignment", value = "Finds the one-to-one pairing between two lists that achieves the highest possible total score.")
+@Describe(title = "Weighted Assignment", advanced = true, value = "Finds the one-to-one pairing between two lists that achieves the highest possible total score.")
 public class WeightedMatch extends Operation<PairAssignment.Input, PairAssignment.Result> implements PairAssignment {
 
     private record Vertex(String item, boolean left) {}

@@ -21,4 +21,13 @@ public @interface Describe {
 
     /** Short human-friendly label for an Operation or Routine (falls back to its simple class name). */
     String title() default "";
+
+    /** Optional user-facing category name (for example "Documents &amp; Media") for grouping in UIs. */
+    String category() default "";
+
+    /**
+     * Marks low-level algorithmic building blocks, fitters, or prepared-index steps that should
+     * remain collapsed by default in user-facing catalogs until expanded or searched.
+     */
+    boolean advanced() default false;
 }

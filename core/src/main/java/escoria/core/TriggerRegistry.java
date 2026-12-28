@@ -3,12 +3,15 @@ package escoria.core;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -22,8 +25,12 @@ final class TriggerRegistry implements AutoCloseable {
 
     private final Core core;
     private final DirectoryWatcher directoryWatcher = new DirectoryWatcher();
+    private final DesktopTriggerMonitor desktopTriggerMonitor = DesktopTriggerMonitor.platformDefault();
+    private ContextMenuRegistry contextMenuRegistry = ContextMenuRegistry.platformDefault();
     private final Map<UUID, Trigger> triggers = new LinkedHashMap<>();
     private final Map<String, Set<EventTrigger>> eventIndex = new LinkedHashMap<>();
+    private ScheduledExecutorService scheduler;
+    private int activeSchedules;
     private boolean closed;
     private int activeEmissions;
 
@@ -33,6 +40,45 @@ final class TriggerRegistry implements AutoCloseable {
 
     DirectoryWatcher getDirectoryWatcher() {
         return directoryWatcher;
+    }
+
+    DesktopTriggerMonitor getDesktopTriggerMonitor() {
+        return desktopTriggerMonitor;
+    }
+
+    ContextMenuRegistry getContextMenuRegistry() {
+        return contextMenuRegistry;
+    }
+
+    synchronized void setContextMenuRegistryForTests(ContextMenuRegistry customRegistry) {
+        this.contextMenuRegistry = customRegistry;
+    }
+
+    synchronized ScheduledExecutorService acquireScheduler() {
+        ensureOpen();
+        if (scheduler == null || scheduler.isShutdown()) {
+            scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
+                Thread t = new Thread(runnable, "escoria-schedule-triggers");
+                t.setDaemon(true);
+                return t;
+            });
+        }
+        activeSchedules++;
+        return scheduler;
+    }
+
+    synchronized void releaseScheduler() {
+        if (activeSchedules > 0) {
+            activeSchedules--;
+        }
+        if (activeSchedules == 0 && scheduler != null) {
+            scheduler.shutdownNow();
+            scheduler = null;
+        }
+    }
+
+    synchronized boolean isSchedulerRunning() {
+        return scheduler != null && !scheduler.isShutdown();
     }
 
     synchronized void loadPersistedTriggers() {
@@ -113,6 +159,20 @@ final class TriggerRegistry implements AutoCloseable {
                         logger.log(Level.WARNING, "Cannot persist disabled state for Trigger " + trigger.getId(), dbFailure);
                     }
                 }
+            }
+        }
+
+        if (core.isDefaultRoot()) {
+            var activeContextMenus = new HashSet<UUID>();
+            for (Trigger trigger : triggers.values()) {
+                if (trigger instanceof ContextMenuTrigger && trigger.isEnabled()) {
+                    activeContextMenus.add(trigger.getId());
+                }
+            }
+            try {
+                contextMenuRegistry.reconcile(activeContextMenus);
+            } catch (RuntimeException failure) {
+                logger.log(Level.WARNING, "Could not reconcile OS context menu entries", failure);
             }
         }
     }
@@ -423,9 +483,39 @@ final class TriggerRegistry implements AutoCloseable {
         }
     }
 
+    UUID fireTrigger(UUID id, Object eventData) {
+        if (id == null) {
+            throw new IllegalArgumentException("Trigger id must not be null");
+        }
+        Trigger target;
+        synchronized (this) {
+            ensureOpen();
+            target = triggers.get(id);
+            if (target == null) {
+                throw new IllegalArgumentException("Unknown Trigger: " + id);
+            }
+            if (!target.isEnabled()) {
+                return null;
+            }
+            activeEmissions++;
+        }
+        try {
+            Run started = target.onManualActivation(eventData);
+            return started == null ? null : started.getId();
+        } finally {
+            synchronized (this) {
+                activeEmissions--;
+                if (activeEmissions == 0) {
+                    notifyAll();
+                }
+            }
+        }
+    }
+
     @Override
     public void close() {
         List<Trigger> snapshot;
+        ScheduledExecutorService schedulerToStop;
         boolean interrupted = false;
         synchronized (this) {
             boolean firstClose = !closed;
@@ -446,14 +536,21 @@ final class TriggerRegistry implements AutoCloseable {
             snapshot = List.copyOf(triggers.values());
             triggers.clear();
             eventIndex.clear();
+            schedulerToStop = scheduler;
+            scheduler = null;
+            activeSchedules = 0;
         }
         if (interrupted) {
             Thread.currentThread().interrupt();
         }
         for (Trigger trigger : snapshot) {
             trigger.setEnabled(false);
-            safeDisable(trigger);
+            safeShutdown(trigger);
         }
+        if (schedulerToStop != null) {
+            schedulerToStop.shutdownNow();
+        }
+        desktopTriggerMonitor.close();
         directoryWatcher.close();
     }
 
@@ -544,6 +641,14 @@ final class TriggerRegistry implements AutoCloseable {
             trigger.close();
         } catch (RuntimeException failure) {
             logger.log(Level.WARNING, "Cannot disable Trigger " + trigger.getId(), failure);
+        }
+    }
+
+    private static void safeShutdown(Trigger trigger) {
+        try {
+            trigger.onShutdown();
+        } catch (RuntimeException failure) {
+            logger.log(Level.WARNING, "Cannot shut down Trigger " + trigger.getId(), failure);
         }
     }
 
