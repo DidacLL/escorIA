@@ -5,330 +5,601 @@ import escoria.protocol.OperationDTO;
 import escoria.protocol.TriggerDTO;
 import escoria.protocol.TriggerTypeDTO;
 import escoria.protocol.TypeDTO;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.SplitPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Edits established assistance bindings through the resident Core. */
+/**
+ * Inline Master-Detail view for managing established assistance (Core Triggers, #171).
+ * Lists configured rules on the left with plain "When ... → ..." summaries and edits the
+ * selected or new Trigger directly on the right without modal dialogs.
+ */
 final class TriggerConfigurationView extends BorderPane {
-    private static final String EVENT_TRIGGER_CLASS = "escoria.core.EventTrigger";
-    private record Discovery(List<TriggerDTO> triggers, List<TriggerTypeDTO> types,
-                             List<OperationDTO> operations, List<DeclaredEventDTO> events) {}
 
+    private static final String EVENT_TRIGGER_CLASS = "escoria.core.EventTrigger";
+
+    private record Discovery(
+        List<TriggerDTO> triggers,
+        List<TriggerTypeDTO> types,
+        List<OperationDTO> operations,
+        List<DeclaredEventDTO> events
+    ) {}
+
+    private final DashboardOrganization organization;
+
+    private final TextField triggerFilter = new TextField();
     private final ListView<TriggerDTO> bindings = new ListView<>();
-    private final Button add = new Button("Add trigger");
-    private final Button edit = new Button("Edit");
-    private final Button activation = new Button("Enable");
-    private final Button remove = new Button("Delete");
-    private final Button refresh = new Button("Refresh");
+    private final Button newTriggerBtn = new Button("+ New trigger");
+    private final Button refreshBtn = new Button("Refresh");
+
+    private final Label editorHeading = new Label("Select a trigger or create a new one");
+    private final Label editorHint = new Label(
+        "Each trigger defines when an Operation or Routine runs automatically. "
+            + "Disabling a trigger stops future activation without interrupting already running work."
+    );
+    private final TextField nameField = new TextField();
+    private final ComboBox<TriggerTypeDTO> typeBox = choice(TriggerTypeDTO::title, TriggerTypeDTO::className);
+    private final Label typeDescription = new Label();
+
+    private final ComboBox<String> eventBox = new ComboBox<>();
+    private final Label eventDescription = new Label();
+    private final VBox eventSection;
+
+    private final ValueEditor genericConfig = new ValueEditor();
+
+    private final TextField operationFilter = new TextField();
+    private final ComboBox<OperationDTO> operationBox;
+    private final Label operationDescription = new Label();
+
+    private final CheckBox useInput = new CheckBox("Supply configured input");
+    private final ValueEditor inputEditor = new ValueEditor();
+    private final CheckBox enabledCheck = new CheckBox("Enabled");
+
+    private final Button saveBtn = new Button("Save trigger");
+    private final Button toggleEnabledBtn = new Button("Disable");
+    private final Button deleteBtn = new Button("Delete");
+    private final Label problemLabel = new Label();
+    private final VBox editorForm;
     private final Label status = new Label();
+
     private Discovery discovery;
+    private List<OperationDTO> sortedOperations = List.of();
+    private TriggerDTO editingTrigger;
+    private boolean creatingNew;
     private boolean busy;
+    private boolean populating;
 
     TriggerConfigurationView() {
-        bindings.setPlaceholder(new Label("No configured triggers"));
+        this(new DashboardOrganization());
+    }
+
+    TriggerConfigurationView(DashboardOrganization organization) {
+        this.organization = organization == null ? new DashboardOrganization() : organization;
+        this.operationBox = choice(
+            op -> this.organization.displayName(op.className(), op.title()),
+            OperationDTO::className
+        );
+        this.organization.addListener(() -> bindings.refresh());
+
+        newTriggerBtn.getStyleClass().add("primary-action");
+        newTriggerBtn.setMinWidth(Region.USE_PREF_SIZE);
+        newTriggerBtn.setOnAction(e -> startNewTrigger());
+
+        refreshBtn.setMinWidth(Region.USE_PREF_SIZE);
+        refreshBtn.setOnAction(e -> refresh());
+
+        triggerFilter.setPromptText("Filter triggers…");
+        triggerFilter.textProperty().addListener((o, prev, val) -> applyTriggerFilter(selectedId()));
+
+        bindings.setPlaceholder(new Label("No triggers configured yet."));
         bindings.setCellFactory(view -> new ListCell<>() {
             @Override
             protected void updateItem(TriggerDTO trigger, boolean empty) {
                 super.updateItem(trigger, empty);
                 if (empty || trigger == null) {
                     setText(null);
+                    setGraphic(null);
                     setTooltip(null);
                     return;
                 }
-                setText(trigger.name() + " · " + (trigger.enabled() ? "Enabled" : "Disabled")
-                    + "\n" + triggerTypeTitle(trigger) + " → " + operationTitle(trigger));
-                setTooltip(new Tooltip(trigger.operationClass()));
+                var nameLbl = new Label(trigger.name());
+                nameLbl.setStyle("-fx-font-weight: bold;");
+
+                var badge = new Label(trigger.enabled() ? "ON" : "OFF");
+                badge.getStyleClass().addAll(
+                    "result-summary-badge",
+                    trigger.enabled() ? "badge-success" : "badge-neutral"
+                );
+
+                var topRow = new HBox(6, nameLbl, new Region(), badge);
+                topRow.setAlignment(Pos.CENTER_LEFT);
+                HBox.setHgrow(topRow.getChildren().get(1), Priority.ALWAYS);
+
+                var subLbl = new Label(TriggerLabels.describeRule(
+                    trigger, triggerTypeTitle(trigger), operationTitle(trigger)
+                ));
+                subLbl.getStyleClass().add("dashboard-muted");
+                subLbl.setWrapText(true);
+
+                var cell = new VBox(2, topRow, subLbl);
+                cell.setPadding(new Insets(4, 2, 4, 2));
+                cell.prefWidthProperty().bind(view.widthProperty().subtract(24));
+                cell.setMaxWidth(Double.MAX_VALUE);
+                setText(null);
+                setGraphic(cell);
+                String fullCfg = TriggerLabels.fullSummary(trigger);
+                setTooltip(new Tooltip(
+                    trigger.name()
+                        + (fullCfg.isEmpty() ? "" : "\n" + fullCfg)
+                        + "\n" + trigger.triggerClass() + " → " + trigger.operationClass()
+                ));
             }
         });
-        var heading = new Label("Established assistance");
-        heading.setStyle("-fx-font-weight: bold;");
-        var hint = new Label("Each trigger has its own source, Operation or Routine, input and enabled state. "
-            + "Disabling a trigger prevents future activation; already running work is independent.");
-        hint.setWrapText(true);
-        setTop(new VBox(8, heading, hint, new FlowPane(6, 6, add, edit, activation, remove, refresh)));
-        setCenter(bindings);
+        bindings.getSelectionModel().selectedItemProperty().addListener((o, prev, current) -> {
+            if (!populating && current != null) {
+                creatingNew = false;
+                loadTriggerIntoForm(current);
+            }
+        });
+
+        var railHeader = new FlowPane(6, 4, newTriggerBtn, refreshBtn);
+        var rail = new VBox(8, railHeader, triggerFilter, bindings);
+        rail.setPadding(new Insets(8));
+        VBox.setVgrow(bindings, Priority.ALWAYS);
+
+        editorHeading.getStyleClass().add("dashboard-heading");
+        editorHint.getStyleClass().add("dashboard-muted");
+        editorHint.setWrapText(true);
+
+        nameField.setPromptText("e.g. Companion click action or Inbox watcher");
+        typeDescription.getStyleClass().add("dashboard-muted");
+        typeDescription.setWrapText(true);
+
+        eventBox.setEditable(true);
+        eventBox.setMaxWidth(Double.MAX_VALUE);
+        eventBox.setPromptText("Select or enter an event name");
+        eventDescription.getStyleClass().add("dashboard-muted");
+        eventDescription.setWrapText(true);
+        eventBox.getEditor().textProperty().addListener((o, old, text) -> updateEventDescription(text));
+        eventSection = new VBox(4, new Label("Event name"), eventBox, eventDescription);
+        eventSection.setVisible(false);
+        eventSection.managedProperty().bind(eventSection.visibleProperty());
+
+        genericConfig.visibleProperty().bind(eventSection.visibleProperty().not());
+        genericConfig.managedProperty().bind(genericConfig.visibleProperty());
+
+        typeBox.valueProperty().addListener((o, old, selected) -> onTypeChanged(selected));
+
+        operationFilter.setPromptText("Filter Operations & Routines…");
+        operationFilter.textProperty().addListener((o, old, query) -> filterOperationChoices(query));
+        operationDescription.getStyleClass().add("dashboard-muted");
+        operationDescription.setWrapText(true);
+        operationBox.valueProperty().addListener((o, old, selected) -> onOperationChanged(selected));
+
+        inputEditor.visibleProperty().bind(useInput.selectedProperty());
+        inputEditor.managedProperty().bind(inputEditor.visibleProperty());
+
+        saveBtn.getStyleClass().add("primary-action");
+        saveBtn.setMinWidth(Region.USE_PREF_SIZE);
+        saveBtn.setOnAction(e -> saveCurrent());
+
+        toggleEnabledBtn.setMinWidth(Region.USE_PREF_SIZE);
+        toggleEnabledBtn.setOnAction(e -> toggleSelectedEnabled());
+
+        deleteBtn.setMinWidth(Region.USE_PREF_SIZE);
+        deleteBtn.setOnAction(e -> deleteSelected());
+
+        problemLabel.setWrapText(true);
+        problemLabel.setStyle("-fx-text-fill: #ad5946;");
+
+        var actionRow = new FlowPane(8, 6, saveBtn, toggleEnabledBtn, deleteBtn);
+
+        editorForm = new VBox(
+            8,
+            new Label("Name"), nameField,
+            new Label("When (trigger source)"), typeBox, typeDescription,
+            eventSection, genericConfig,
+            new Label("Do (Operation or Routine)"), operationFilter, operationBox, operationDescription,
+            useInput, inputEditor,
+            enabledCheck,
+            actionRow,
+            problemLabel
+        );
+        editorForm.setPadding(new Insets(8, 12, 12, 12));
+        editorForm.setVisible(false);
+        editorForm.managedProperty().bind(editorForm.visibleProperty());
+
+        var editorTop = new VBox(3, editorHeading, editorHint);
+        editorTop.setPadding(new Insets(8, 12, 4, 12));
+
+        var editorScroll = new ScrollPane(editorForm);
+        editorScroll.setFitToWidth(true);
+        var editorPane = new BorderPane(editorScroll);
+        editorPane.setTop(editorTop);
+
+        var split = new SplitPane(rail, editorPane);
+        split.setDividerPositions(0.36);
+
+        status.setPadding(new Insets(4, 10, 6, 10));
+        status.getStyleClass().add("dashboard-muted");
         status.setWrapText(true);
+
+        setCenter(split);
         setBottom(status);
-        setPadding(new Insets(10));
-        BorderPane.setMargin(bindings, new Insets(8, 0, 8, 0));
-        refresh.setOnAction(event -> refresh());
-        add.setOnAction(event -> openEditor(null));
-        edit.setOnAction(event -> openEditor(selected()));
-        activation.setOnAction(event -> {
-            TriggerDTO trigger = selected();
-            if (trigger != null) {
-                mutate(client -> client.setTriggerEnabled(trigger.id(), !trigger.enabled()), trigger.id());
-            }
-        });
-        remove.setOnAction(event -> removeSelected());
-        bindings.getSelectionModel().selectedItemProperty().addListener((o, previous, current) -> updateActions());
-        updateActions();
+        updateControlStates();
     }
 
     void refresh() {
         if (busy) return;
-        TriggerDTO trigger = selected();
-        refresh(trigger == null ? null : trigger.id());
+        refresh(selectedId());
     }
 
     private void refresh(UUID selectId) {
         busy = true;
-        updateActions();
-        status.setText("Loading established assistance…");
-        var task = CoreRequest.create(client -> new Discovery(client.getTriggers(), client.getTriggerTypes(),
-            client.getOperations(), client.getDeclaredEvents()));
+        updateControlStates();
+        status.setText("Loading triggers…");
+        var task = CoreRequest.create(client -> new Discovery(
+            client.getTriggers(),
+            client.getTriggerTypes(),
+            client.getOperations(),
+            client.getDeclaredEvents()
+        ));
         task.setOnSucceeded(event -> {
             discovery = task.getValue();
-            bindings.getItems().setAll(discovery.triggers());
-            if (selectId != null) {
-                discovery.triggers().stream().filter(trigger -> selectId.equals(trigger.id())).findFirst()
-                    .ifPresent(bindings.getSelectionModel()::select);
+            sortedOperations = discovery.operations().stream()
+                .sorted(Comparator.comparing(
+                    op -> organization.displayName(op.className(), op.title()),
+                    String.CASE_INSENSITIVE_ORDER
+                ))
+                .toList();
+
+            populating = true;
+            try {
+                typeBox.getItems().setAll(discovery.types());
+                eventBox.getItems().setAll(discovery.events().stream().map(DeclaredEventDTO::name).toList());
+                operationBox.getItems().setAll(sortedOperations);
+                applyTriggerFilter(selectId);
+            } finally {
+                populating = false;
             }
+
             busy = false;
             status.setText("");
-            updateActions();
-        });
-        task.setOnFailed(event -> failed(task.getException()));
-        start(task);
-    }
 
-    private TriggerDTO selected() {
-        return bindings.getSelectionModel().getSelectedItem();
-    }
-
-    private void updateActions() {
-        TriggerDTO trigger = selected();
-        boolean available = discovery != null && !busy;
-        boolean knownType = available && trigger != null && discovery.types().stream()
-            .anyMatch(type -> type.className().equals(trigger.triggerClass()));
-        boolean knownOperation = available && trigger != null && discovery.operations().stream()
-            .anyMatch(operation -> operation.className().equals(trigger.operationClass()));
-        add.setDisable(!available || discovery.types().isEmpty() || discovery.operations().isEmpty());
-        edit.setDisable(!knownType || discovery.operations().isEmpty());
-        edit.setTooltip(trigger != null && available && !knownType
-            ? new Tooltip("The saved trigger type is unavailable.") : null);
-        activation.setDisable(!available || trigger == null || (!knownType || !knownOperation) && !trigger.enabled());
-        activation.setText(trigger != null && trigger.enabled() ? "Disable" : "Enable");
-        activation.setTooltip(trigger != null && available && (!knownType || !knownOperation)
-            ? new Tooltip("The saved trigger needs a discovered trigger type and Operation before it can be enabled.") : null);
-        remove.setDisable(!available || trigger == null);
-        refresh.setDisable(busy);
-        bindings.setDisable(busy);
-    }
-
-    private void failed(Throwable failure) {
-        busy = false;
-        discovery = null;
-        status.setText("Could not access trigger configuration: " + failure.getMessage());
-        updateActions();
-    }
-
-    private void mutate(CoreRequest.Request<?> request, UUID selectId) {
-        busy = true;
-        updateActions();
-        var task = CoreRequest.create(request);
-        task.setOnSucceeded(event -> refresh(selectId));
-        task.setOnFailed(event -> failed(task.getException()));
-        start(task);
-    }
-
-    private void removeSelected() {
-        TriggerDTO trigger = selected();
-        if (trigger == null) return;
-        var dialog = new Alert(Alert.AlertType.CONFIRMATION, "Delete trigger \"" + trigger.name() + "\"?",
-            ButtonType.OK, ButtonType.CANCEL);
-        if (getScene() != null) dialog.initOwner(getScene().getWindow());
-        dialog.showAndWait().filter(ButtonType.OK::equals).ifPresent(button -> mutate(client -> {
-            client.deleteTrigger(trigger.id());
-            return null;
-        }, null));
-    }
-
-    private void openEditor(TriggerDTO existing) {
-        var dialog = new Dialog<ButtonType>();
-        if (getScene() != null) dialog.initOwner(getScene().getWindow());
-        dialog.setTitle(existing == null ? "Add trigger" : "Edit trigger");
-        dialog.setResizable(true);
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-
-        var name = new TextField(existing == null ? "" : existing.name());
-        var type = choice(discovery.types(), TriggerTypeDTO::title, TriggerTypeDTO::className);
-        var operation = choice(discovery.operations(), OperationDTO::title, OperationDTO::className);
-        var enabled = new CheckBox("Enabled");
-        enabled.setSelected(existing == null || existing.enabled());
-        var config = new ValueEditor();
-        var input = new ValueEditor();
-        var useInput = new CheckBox("Supply configured input");
-        useInput.setSelected(existing != null && existing.input() != null);
-        input.visibleProperty().bind(useInput.selectedProperty());
-        input.managedProperty().bind(input.visibleProperty());
-        var typeDescription = new Label();
-        typeDescription.setWrapText(true);
-        var operationDescription = new Label();
-        operationDescription.setWrapText(true);
-        var problem = new Label();
-        problem.setWrapText(true);
-
-        var events = new ComboBox<String>();
-        events.getItems().setAll(discovery.events().stream().map(DeclaredEventDTO::name).toList());
-        events.setEditable(true);
-        events.setPromptText("Select or enter an event name");
-        events.setMaxWidth(Double.MAX_VALUE);
-        var eventDescription = new Label();
-        eventDescription.setWrapText(true);
-        events.getEditor().textProperty().addListener((o, old, selected) -> {
-            String eventName = selected == null ? "" : selected.strip();
-            String description = discovery.events().stream()
-                .filter(item -> item.name().equals(eventName)).map(item -> item.description() == null ? "" : item.description())
-                .findFirst().orElse(eventName.isEmpty() ? "" : "This event name has not been declared yet.");
-            eventDescription.setText(description);
-        });
-        var eventHint = new Label("Event data may supply a compatible input or matching record fields. "
-            + "Use configured input for values needed by the selected Operation.");
-        eventHint.setWrapText(true);
-        var eventBox = new VBox(4, new Label("Event name"), events, eventDescription, eventHint);
-        eventBox.setVisible(false);
-        eventBox.managedProperty().bind(eventBox.visibleProperty());
-        config.visibleProperty().bind(eventBox.visibleProperty().not());
-        config.managedProperty().bind(config.visibleProperty());
-
-        type.valueProperty().addListener((o, old, selected) -> {
-            eventBox.setVisible(selected != null && EVENT_TRIGGER_CLASS.equals(selected.className()));
-            if (selected == null) return;
-            typeDescription.setText(selected.description());
-            JsonNode existingConfig = existing != null && selected.className().equals(existing.triggerClass())
-                ? existing.config() : null;
-            if (eventBox.isVisible()) {
-                JsonNode eventName = existingConfig == null ? null : existingConfig.get("eventName");
-                String savedName = eventName == null || eventName.isNull() ? "" : eventName.asString();
-                events.setValue(savedName.isEmpty() ? null : savedName);
-                events.getEditor().setText(savedName);
-            } else {
-                config.show(selected.configType(), existingConfig);
+            TriggerDTO current = bindings.getSelectionModel().getSelectedItem();
+            if (current != null) {
+                creatingNew = false;
+                loadTriggerIntoForm(current);
+            } else if (!creatingNew) {
+                editingTrigger = null;
+                editorForm.setVisible(false);
+                editorHeading.setText(discovery.triggers().isEmpty()
+                    ? "No triggers configured yet — click \"+ New trigger\""
+                    : "Select a trigger to inspect or edit");
             }
+            updateControlStates();
         });
-        operation.valueProperty().addListener((o, old, selected) -> {
-            if (selected == null) return;
-            operationDescription.setText(selected.description());
-            input.show(selected.inputType(), existing != null && selected.className().equals(existing.operationClass())
-                ? existing.input() : null);
+        task.setOnFailed(event -> {
+            busy = false;
+            discovery = null;
+            status.setText("Core is not reachable. Start Core from Home to manage triggers.");
+            updateControlStates();
         });
-        if (existing != null) {
-            type.setValue(discovery.types().stream().filter(item -> item.className().equals(existing.triggerClass()))
-                .findFirst().orElse(null));
-            operation.setValue(discovery.operations().stream().filter(item -> item.className().equals(existing.operationClass()))
-                .findFirst().orElse(null));
-            type.setDisable(true);
-            if (type.getValue() == null) problem.setText("Trigger type unavailable: " + existing.triggerClass());
-            else if (operation.getValue() == null) problem.setText("Operation unavailable: " + existing.operationClass()
-                + ". Select a discovered replacement.");
-        } else {
-            type.getSelectionModel().selectFirst();
+        start(task);
+    }
+
+    private void applyTriggerFilter(UUID selectId) {
+        if (discovery == null) return;
+        String needle = triggerFilter.getText() == null ? "" : triggerFilter.getText().strip().toLowerCase(Locale.ROOT);
+        var filtered = discovery.triggers().stream()
+            .filter(t -> needle.isEmpty()
+                || t.name().toLowerCase(Locale.ROOT).contains(needle)
+                || TriggerLabels.sourceSummary(t).toLowerCase(Locale.ROOT).contains(needle)
+                || operationTitle(t).toLowerCase(Locale.ROOT).contains(needle)
+                || t.operationClass().toLowerCase(Locale.ROOT).contains(needle))
+            .toList();
+        bindings.getItems().setAll(filtered);
+        if (selectId != null) {
+            filtered.stream().filter(t -> selectId.equals(t.id())).findFirst()
+                .ifPresent(bindings.getSelectionModel()::select);
+        } else if (!filtered.isEmpty() && !creatingNew) {
+            bindings.getSelectionModel().selectFirst();
         }
-        var form = new VBox(8, new Label("Name"), name, new Label("Trigger type"), type, typeDescription,
-            eventBox, config, new Label("Operation or Routine"), operation, operationDescription,
-            useInput, input, enabled, problem);
-        form.setPadding(new Insets(8));
-        var scroll = new ScrollPane(form);
-        scroll.setFitToWidth(true);
-        scroll.setPrefViewportWidth(520);
-        scroll.setPrefViewportHeight(560);
-        dialog.getDialogPane().setContent(scroll);
+    }
 
-        var save = dialog.getDialogPane().lookupButton(ButtonType.OK);
-        var cancel = dialog.getDialogPane().lookupButton(ButtonType.CANCEL);
-        save.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
-            event.consume();
-            Object configValue;
-            Object inputValue;
-            try {
-                if (name.getText().isBlank() || type.getValue() == null || operation.getValue() == null) {
-                    throw new IllegalArgumentException("Choose a trigger type and Operation and supply a name.");
-                }
-                if (eventBox.isVisible()) {
-                    String eventName = events.getEditor().getText().strip();
-                    if (eventName.isEmpty()) throw new IllegalArgumentException("Enter an event name.");
-                    configValue = Map.of("eventName", eventName);
-                } else {
-                    configValue = config.value();
-                }
-                inputValue = useInput.isSelected() ? input.value() : null;
-            } catch (RuntimeException failure) {
-                problem.setText(failure.getMessage());
-                return;
+    private void startNewTrigger() {
+        if (discovery == null || discovery.types().isEmpty() || sortedOperations.isEmpty()) return;
+        creatingNew = true;
+        editingTrigger = null;
+        populating = true;
+        try {
+            bindings.getSelectionModel().clearSelection();
+            editorHeading.setText("New trigger");
+            nameField.clear();
+            typeBox.setDisable(false);
+            typeBox.getSelectionModel().selectFirst();
+            operationFilter.clear();
+            operationBox.getItems().setAll(sortedOperations);
+            operationBox.getSelectionModel().clearSelection();
+            operationDescription.setText("");
+            useInput.setSelected(false);
+            enabledCheck.setSelected(true);
+            problemLabel.setText("");
+            editorForm.setVisible(true);
+        } finally {
+            populating = false;
+        }
+        onTypeChanged(typeBox.getValue());
+        updateControlStates();
+        nameField.requestFocus();
+    }
+
+    private void loadTriggerIntoForm(TriggerDTO trigger) {
+        if (discovery == null || trigger == null) return;
+        editingTrigger = trigger;
+        populating = true;
+        try {
+            editorHeading.setText(trigger.name());
+            nameField.setText(trigger.name());
+            typeBox.setDisable(true);
+            TriggerTypeDTO matchedType = discovery.types().stream()
+                .filter(t -> t.className().equals(trigger.triggerClass()))
+                .findFirst().orElse(null);
+            typeBox.setValue(matchedType);
+
+            operationFilter.clear();
+            operationBox.getItems().setAll(sortedOperations);
+            OperationDTO matchedOp = sortedOperations.stream()
+                .filter(op -> op.className().equals(trigger.operationClass()))
+                .findFirst().orElse(null);
+            operationBox.setValue(matchedOp);
+
+            useInput.setSelected(trigger.input() != null && !trigger.input().isNull());
+            enabledCheck.setSelected(trigger.enabled());
+            problemLabel.setText("");
+            if (matchedType == null) {
+                problemLabel.setText("Trigger type unavailable: " + trigger.triggerClass());
+            } else if (matchedOp == null) {
+                problemLabel.setText("Operation unavailable: " + trigger.operationClass()
+                    + ". Select a discovered replacement and save.");
             }
-            String newName = name.getText().strip();
-            String triggerClass = type.getValue().className();
-            String operationClass = operation.getValue().className();
-            boolean newEnabled = enabled.isSelected();
-            var task = CoreRequest.create(client -> existing == null
-                ? client.createTrigger(triggerClass, newName, operationClass, inputValue, configValue, newEnabled)
-                : client.updateTrigger(existing.id(), newName, operationClass, inputValue, configValue, newEnabled));
-            form.setDisable(true);
-            save.setDisable(true);
-            cancel.setDisable(true);
-            problem.setText("Saving…");
-            dialog.setOnCloseRequest(close -> close.consume());
-            task.setOnSucceeded(done -> {
-                dialog.setOnCloseRequest(null);
-                dialog.setResult(ButtonType.OK);
-                dialog.close();
-                refresh(task.getValue().id());
+            editorForm.setVisible(true);
+        } finally {
+            populating = false;
+        }
+        onTypeChanged(typeBox.getValue());
+        onOperationChanged(operationBox.getValue());
+        updateControlStates();
+    }
+
+    private void onTypeChanged(TriggerTypeDTO selected) {
+        boolean isEvent = selected != null && EVENT_TRIGGER_CLASS.equals(selected.className());
+        eventSection.setVisible(isEvent);
+        if (selected == null) {
+            typeDescription.setText("");
+            return;
+        }
+        typeDescription.setText(selected.description() == null ? "" : selected.description());
+        JsonNode existingConfig = editingTrigger != null && selected.className().equals(editingTrigger.triggerClass())
+            ? editingTrigger.config() : null;
+        if (isEvent) {
+            JsonNode eventName = existingConfig == null ? null : existingConfig.get("eventName");
+            String savedName = eventName == null || eventName.isNull() ? "" : eventName.asString();
+            eventBox.setValue(savedName.isEmpty() ? null : savedName);
+            eventBox.getEditor().setText(savedName);
+            updateEventDescription(savedName);
+        } else {
+            genericConfig.show(selected.configType(), existingConfig);
+        }
+    }
+
+    private void onOperationChanged(OperationDTO selected) {
+        if (selected == null) {
+            operationDescription.setText("");
+            return;
+        }
+        operationDescription.setText(selected.description() == null ? "" : selected.description());
+        JsonNode existingInput = editingTrigger != null && selected.className().equals(editingTrigger.operationClass())
+            ? editingTrigger.input() : null;
+        inputEditor.show(selected.inputType(), existingInput);
+    }
+
+    private void filterOperationChoices(String query) {
+        if (populating) return;
+        String needle = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+        OperationDTO current = operationBox.getValue();
+        var filtered = sortedOperations.stream()
+            .filter(op -> needle.isEmpty()
+                || organization.displayName(op.className(), op.title()).toLowerCase(Locale.ROOT).contains(needle)
+                || op.className().toLowerCase(Locale.ROOT).contains(needle)
+                || (op.description() != null && op.description().toLowerCase(Locale.ROOT).contains(needle)))
+            .toList();
+        operationBox.getItems().setAll(filtered);
+        if (current != null && filtered.contains(current)) {
+            operationBox.setValue(current);
+        }
+    }
+
+    private void updateEventDescription(String raw) {
+        if (discovery == null) return;
+        String eventName = raw == null ? "" : raw.strip();
+        String desc = discovery.events().stream()
+            .filter(item -> item.name().equals(eventName))
+            .map(item -> item.description() == null ? "" : item.description())
+            .findFirst()
+            .orElse(eventName.isEmpty() ? "" : "Custom event name (not yet declared by a frontend).");
+        eventDescription.setText(desc);
+    }
+
+    private void saveCurrent() {
+        Object configValue;
+        Object inputValue;
+        try {
+            if (nameField.getText().isBlank() || typeBox.getValue() == null || operationBox.getValue() == null) {
+                throw new IllegalArgumentException("Choose a trigger source and Operation and enter a name.");
+            }
+            if (eventSection.isVisible()) {
+                String eventName = eventBox.getEditor().getText().strip();
+                if (eventName.isEmpty()) throw new IllegalArgumentException("Enter an event name.");
+                configValue = Map.of("eventName", eventName);
+            } else {
+                configValue = genericConfig.value();
+            }
+            inputValue = useInput.isSelected() ? inputEditor.value() : null;
+        } catch (RuntimeException failure) {
+            problemLabel.setText(failure.getMessage());
+            return;
+        }
+
+        String newName = nameField.getText().strip();
+        String triggerClass = typeBox.getValue().className();
+        String operationClass = operationBox.getValue().className();
+        boolean newEnabled = enabledCheck.isSelected();
+        TriggerDTO existing = editingTrigger;
+
+        busy = true;
+        problemLabel.setText("Saving…");
+        updateControlStates();
+
+        var task = CoreRequest.create(client -> existing == null
+            ? client.createTrigger(triggerClass, newName, operationClass, inputValue, configValue, newEnabled)
+            : client.updateTrigger(existing.id(), newName, operationClass, inputValue, configValue, newEnabled));
+        task.setOnSucceeded(e -> {
+            creatingNew = false;
+            busy = false;
+            problemLabel.setText("");
+            refresh(task.getValue().id());
+        });
+        task.setOnFailed(e -> {
+            busy = false;
+            problemLabel.setText(task.getException().getMessage());
+            updateControlStates();
+        });
+        start(task);
+    }
+
+    private void toggleSelectedEnabled() {
+        TriggerDTO trigger = editingTrigger;
+        if (trigger == null) return;
+        busy = true;
+        updateControlStates();
+        var task = CoreRequest.create(client -> client.setTriggerEnabled(trigger.id(), !trigger.enabled()));
+        task.setOnSucceeded(e -> {
+            busy = false;
+            refresh(trigger.id());
+        });
+        task.setOnFailed(e -> {
+            busy = false;
+            problemLabel.setText(task.getException().getMessage());
+            updateControlStates();
+        });
+        start(task);
+    }
+
+    private void deleteSelected() {
+        TriggerDTO trigger = editingTrigger;
+        if (trigger == null) return;
+        var dialog = new Alert(
+            Alert.AlertType.CONFIRMATION,
+            "Delete trigger \"" + trigger.name() + "\"?",
+            ButtonType.OK,
+            ButtonType.CANCEL
+        );
+        if (getScene() != null) dialog.initOwner(getScene().getWindow());
+        dialog.showAndWait().filter(ButtonType.OK::equals).ifPresent(button -> {
+            busy = true;
+            updateControlStates();
+            var task = CoreRequest.create(client -> {
+                client.deleteTrigger(trigger.id());
+                return null;
             });
-            task.setOnFailed(done -> {
-                dialog.setOnCloseRequest(null);
-                form.setDisable(false);
-                save.setDisable(false);
-                cancel.setDisable(false);
-                problem.setText(task.getException().getMessage());
+            task.setOnSucceeded(e -> {
+                editingTrigger = null;
+                creatingNew = false;
+                busy = false;
+                refresh(null);
+            });
+            task.setOnFailed(e -> {
+                busy = false;
+                problemLabel.setText(task.getException().getMessage());
+                updateControlStates();
             });
             start(task);
         });
-        dialog.showAndWait();
+    }
+
+    private UUID selectedId() {
+        TriggerDTO selected = bindings.getSelectionModel().getSelectedItem();
+        return selected == null ? null : selected.id();
+    }
+
+    private void updateControlStates() {
+        boolean ready = discovery != null && !busy;
+        newTriggerBtn.setDisable(!ready || discovery.types().isEmpty() || sortedOperations.isEmpty());
+        refreshBtn.setDisable(busy);
+        bindings.setDisable(busy);
+        saveBtn.setDisable(!ready || !editorForm.isVisible());
+        toggleEnabledBtn.setVisible(editingTrigger != null);
+        toggleEnabledBtn.setManaged(editingTrigger != null);
+        if (editingTrigger != null) {
+            toggleEnabledBtn.setText(editingTrigger.enabled() ? "Disable" : "Enable");
+            toggleEnabledBtn.setDisable(!ready);
+        }
+        deleteBtn.setVisible(editingTrigger != null);
+        deleteBtn.setManaged(editingTrigger != null);
+        deleteBtn.setDisable(!ready || editingTrigger == null);
     }
 
     private String triggerTypeTitle(TriggerDTO trigger) {
         if (discovery == null) return ClassNames.display(trigger.triggerClass());
-        return discovery.types().stream().filter(type -> type.className().equals(trigger.triggerClass()))
-            .map(type -> label(type.title(), type.className())).findFirst().orElse("Unavailable: " + trigger.triggerClass());
+        return discovery.types().stream()
+            .filter(type -> type.className().equals(trigger.triggerClass()))
+            .map(type -> label(type.title(), type.className()))
+            .findFirst().orElse("Unavailable: " + trigger.triggerClass());
     }
 
     private String operationTitle(TriggerDTO trigger) {
-        if (discovery == null) return ClassNames.display(trigger.operationClass());
-        return discovery.operations().stream().filter(operation -> operation.className().equals(trigger.operationClass()))
-            .map(operation -> label(operation.title(), operation.className())).findFirst().orElse("Unavailable: " + trigger.operationClass());
+        if (discovery == null) return organization.displayName(trigger.operationClass(), null);
+        return discovery.operations().stream()
+            .filter(op -> op.className().equals(trigger.operationClass()))
+            .map(op -> organization.displayName(op.className(), op.title()))
+            .findFirst().orElse("Unavailable: " + trigger.operationClass());
     }
 
     private static String label(String title, String identifier) {
         return title == null || title.isBlank() ? identifier : title;
     }
 
-    private static <T> ComboBox<T> choice(List<T> values, Function<T, String> title, Function<T, String> identifier) {
+    private static <T> ComboBox<T> choice(Function<T, String> title, Function<T, String> identifier) {
         var box = new ComboBox<T>();
-        box.getItems().setAll(values);
         box.setMaxWidth(Double.MAX_VALUE);
         box.setConverter(new StringConverter<>() {
             @Override public String toString(T item) {
@@ -350,7 +621,6 @@ final class TriggerConfigurationView extends BorderPane {
         Thread.ofVirtual().name("Trigger configuration").start(task);
     }
 
-    /** The same reflective input form used in Playground, with raw JSON for older or unsupported contracts. */
     private static final class ValueEditor extends VBox {
         private static final JsonMapper JSON = JsonMapper.builder().build();
         private final OperationInput input = new OperationInput();
@@ -360,7 +630,7 @@ final class TriggerConfigurationView extends BorderPane {
         ValueEditor() {
             setSpacing(4);
             raw.setPromptText("JSON value");
-            raw.setPrefRowCount(5);
+            raw.setPrefRowCount(4);
         }
 
         void show(TypeDTO type, JsonNode value) {

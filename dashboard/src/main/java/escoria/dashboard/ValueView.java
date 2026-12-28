@@ -166,7 +166,7 @@ public class ValueView extends VBox {
             return;
         }
         int rows = Math.max(1, tree.getExpandedItemCount());
-        tree.setPrefHeight(Math.clamp(rows * TREE_ROW_HEIGHT + 12.0, 72.0, 320.0));
+        tree.setPrefHeight(Math.clamp(rows * TREE_ROW_HEIGHT + 10.0, 36.0, 190.0));
     }
 
     private void updateSelection() {
@@ -182,7 +182,8 @@ public class ValueView extends VBox {
             boolean truncated = fullText.length() > PREVIEW_CHAR_LIMIT;
             String display = truncated ? fullText.substring(0, PREVIEW_CHAR_LIMIT) : fullText;
             text.setText(display);
-            text.setPrefRowCount(estimatePreviewRows(display));
+            int rows = estimatePreviewRows(display);
+            text.setPrefRowCount(tree.isVisible() ? Math.min(rows, 5) : rows);
             text.setVisible(true);
             if (truncated) {
                 previewHint.setText("Preview truncated at " + PREVIEW_CHAR_LIMIT + " of " + fullText.length()

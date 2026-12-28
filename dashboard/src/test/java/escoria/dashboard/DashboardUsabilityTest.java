@@ -1,0 +1,181 @@
+package escoria.dashboard;
+
+import escoria.protocol.Notification;
+import escoria.protocol.SystemResources;
+import escoria.protocol.TriggerDTO;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import javafx.application.Platform;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.json.JsonMapper;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class DashboardUsabilityTest {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @TempDir Path tempDir;
+
+    @BeforeAll
+    static void startFx() throws Exception {
+        try {
+            var latch = new CountDownLatch(1);
+            Platform.startup(latch::countDown);
+            assertTrue(latch.await(10, TimeUnit.SECONDS));
+        } catch (IllegalStateException alreadyStarted) {
+            // Toolkit already running in this JVM.
+        }
+    }
+
+    @Test
+    void notificationsBarUpdatesMessageInPlaceWithoutClearingTypedReply() throws Exception {
+        runOnFx(() -> {
+            var bar = new NotificationsBar();
+            UUID id = UUID.randomUUID();
+            UUID runId = UUID.randomUUID();
+            Instant created = Instant.now();
+
+            bar.sync(List.of(new Notification(id, runId, "Step 1", true, created)));
+            TextField reply = findFirst(bar, TextField.class);
+            reply.setText("draft answer");
+
+            bar.sync(List.of(new Notification(id, runId, "Step 2", true, created)));
+            assertEquals("draft answer", reply.getText());
+            assertTrue(hasLabelText(bar, "Step 2"));
+        });
+    }
+
+    @Test
+    void triggerLabelsSummarizesEventDirectoryAndGenericConfigs() {
+        var eventTrigger = new TriggerDTO(
+            UUID.randomUUID(), "escoria.core.EventTrigger", "Click",
+            "escoria.operations.document.DocumentTextExtract", null,
+            JSON.readTree("{\"eventName\":\"companion.click\"}"), true
+        );
+        assertEquals("companion.click", TriggerLabels.sourceSummary(eventTrigger));
+        assertEquals("When companion.click → Extract", TriggerLabels.describeRule(eventTrigger, "Event", "Extract"));
+
+        var dirTrigger = new TriggerDTO(
+            UUID.randomUUID(), "escoria.core.DirectoryTrigger", "Inbox",
+            "escoria.operations.document.DocumentTextExtract", null,
+            JSON.readTree("{\"directory\":\"C:\\\\Users\\\\Owner\\\\Documents\\\\Incoming\\\\inbox\",\"extensions\":[\".pdf\",\".docx\"]}"), true
+        );
+        assertEquals("…\\inbox (.pdf, .docx)", TriggerLabels.sourceSummary(dirTrigger));
+        assertTrue(TriggerLabels.fullSummary(dirTrigger).contains("Incoming\\inbox"));
+
+        var genericTrigger = new TriggerDTO(
+            UUID.randomUUID(), "escoria.custom.CustomTrigger", "Custom",
+            "escoria.operations.document.DocumentTextExtract", null,
+            JSON.readTree("{\"interval\":\"5m\",\"scope\":\"notes\"}"), true
+        );
+        assertEquals("interval=5m, scope=notes", TriggerLabels.sourceSummary(genericTrigger));
+    }
+
+    @Test
+    void dashboardOrganizationPersistsRenamesShortcutsAndFavoriteLists() {
+        Path file = tempDir.resolve("dashboard-organization.properties");
+        var org = new DashboardOrganization(file);
+
+        org.setCustomName("escoria.operations.ocr.OcrRecognize", "Scan text from image");
+        assertEquals("Scan text from image", org.displayName("escoria.operations.ocr.OcrRecognize", "OCR Recognize"));
+
+        assertTrue(org.toggleShortcut("escoria.operations.ocr.OcrRecognize"));
+        org.addToList("Documents", "escoria.operations.ocr.OcrRecognize");
+        org.addToList("Documents", "escoria.operations.document.DocumentTextExtract");
+
+        var reloaded = new DashboardOrganization(file);
+        assertEquals("Scan text from image", reloaded.displayName("escoria.operations.ocr.OcrRecognize", "OCR Recognize"));
+        assertTrue(reloaded.isShortcut("escoria.operations.ocr.OcrRecognize"));
+        assertEquals(2, reloaded.favoriteLists().get("Documents").size());
+
+        reloaded.setCustomName("escoria.operations.ocr.OcrRecognize", "");
+        assertEquals("OCR Recognize", reloaded.displayName("escoria.operations.ocr.OcrRecognize", "OCR Recognize"));
+        reloaded.removeFromList("Documents", "escoria.operations.ocr.OcrRecognize");
+        assertEquals(1, new DashboardOrganization(file).favoriteLists().get("Documents").size());
+    }
+
+    @Test
+    void operationInputHumanizesFieldNamesAndPlaygroundExtractsConfigFiles() {
+        assertEquals("File path", OperationInput.humanizeFieldName("filePath"));
+        assertEquals("Source text", OperationInput.humanizeFieldName("sourceText"));
+        assertEquals("Max results", OperationInput.humanizeFieldName("max_results"));
+
+        assertEquals(
+            "models.properties",
+            PlaygroundView.extractConfigFileName("Configure qa.onnx.model in C:\\escorIA\\configuration\\models.properties")
+        );
+        assertNull(PlaygroundView.extractConfigFileName("NullPointerException: no file mentioned"));
+
+        var resources = new SystemResources(
+            new SystemResources.Installed(8, 16L * 1024 * 1024 * 1024),
+            new SystemResources.Available(0.25, 9L * 1024 * 1024 * 1024, null),
+            List.of()
+        );
+        String formatted = HomeView.formatResources(resources);
+        assertTrue(formatted.contains("8 CPUs"));
+        assertTrue(formatted.contains("9/16 GiB RAM free"));
+        assertTrue(formatted.contains("CPU only"));
+    }
+
+    private static void runOnFx(Runnable action) throws Exception {
+        var latch = new CountDownLatch(1);
+        var error = new AtomicReference<Throwable>();
+        Platform.runLater(() -> {
+            try {
+                action.run();
+            } catch (Throwable t) {
+                error.set(t);
+            } finally {
+                latch.countDown();
+            }
+        });
+        assertTrue(latch.await(10, TimeUnit.SECONDS));
+        if (error.get() != null) throw new AssertionError(error.get());
+    }
+
+    private static <T extends Node> T findFirst(Parent root, Class<T> type) {
+        for (Node child : root.getChildrenUnmodifiable()) {
+            if (type.isInstance(child)) return type.cast(child);
+            if (child instanceof ScrollPane scroll && scroll.getContent() != null) {
+                if (type.isInstance(scroll.getContent())) return type.cast(scroll.getContent());
+                if (scroll.getContent() instanceof Parent content) {
+                    T found = findFirst(content, type);
+                    if (found != null) return found;
+                }
+            }
+            if (child instanceof Parent parent) {
+                T found = findFirst(parent, type);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasLabelText(Parent root, String expected) {
+        for (Node child : root.getChildrenUnmodifiable()) {
+            if (child instanceof Label label && expected.equals(label.getText())) return true;
+            if (child instanceof ScrollPane scroll && scroll.getContent() instanceof Parent content
+                && hasLabelText(content, expected)) {
+                return true;
+            }
+            if (child instanceof Parent parent && hasLabelText(parent, expected)) return true;
+        }
+        return false;
+    }
+}

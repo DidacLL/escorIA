@@ -152,7 +152,7 @@ public class RunDetails extends ScrollPane {
         outcomeMeta.getStyleClass().add("run-outcome-meta");
         outcomeMeta.managedProperty().bind(outcomeMeta.visibleProperty());
 
-        var bannerHeader = new HBox(8, message, outcomeDuration);
+        var bannerHeader = new HBox(8, message, outcomeDuration, reuseInput);
         bannerHeader.setAlignment(Pos.CENTER_LEFT);
         outcomeBanner.getStyleClass().add("run-outcome-banner");
         outcomeBanner.getChildren().addAll(bannerHeader, outcomeMeta);
@@ -168,11 +168,10 @@ public class RunDetails extends ScrollPane {
         content = new VBox(
             8,
             summary,
-            reuseInput,
             exceptionSection,
             outputSection,
             intermediateSection,
-            section("Run details", metadata, false),
+            section("Technical details", metadata, false),
             section("Input", input, false),
             section("Checkpoint", checkpoint, false)
         );
@@ -246,10 +245,9 @@ public class RunDetails extends ScrollPane {
         }
 
         String callerLabel = run.callerId() == null ? "" : " · Called by " + run.callerId();
-        outcomeMeta.setText(title + callerLabel);
-        outcomeMeta.setVisible(true);
-
         summary.show(run, operationInfo);
+        outcomeMeta.setText(title + callerLabel);
+        outcomeMeta.setVisible(!summary.isVisible());
 
         content.setVisible(true);
         content.setManaged(true);

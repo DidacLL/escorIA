@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -19,6 +20,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
@@ -28,8 +30,11 @@ import javafx.scene.layout.Region;
 public class LogView extends BorderPane {
 
     private final ComboBox<Path> files = new ComboBox<>();
+    private final ComboBox<String> levelFilter = new ComboBox<>();
+    private final TextField searchField = new TextField();
     private final TextArea content = new TextArea();
     private final Label status = new Label();
+    private final StringBuilder rawBuffer = new StringBuilder();
 
     private final CheckBox follow = new CheckBox("Follow");
     private BufferedReader reader;
@@ -58,7 +63,16 @@ public class LogView extends BorderPane {
         refresh.setMinWidth(Region.USE_PREF_SIZE);
         refresh.setOnAction(event -> refresh());
 
-        var toolbar = new HBox(8, files, refresh, follow);
+        levelFilter.getItems().addAll("All levels", "WARNING+", "SEVERE");
+        levelFilter.setValue("All levels");
+        levelFilter.setMinWidth(Region.USE_PREF_SIZE);
+        levelFilter.setOnAction(event -> renderFilteredLog());
+
+        searchField.setPromptText("Filter logs…");
+        searchField.setPrefColumnCount(16);
+        searchField.textProperty().addListener((o, prev, val) -> renderFilteredLog());
+
+        var toolbar = new HBox(8, files, levelFilter, searchField, refresh, follow);
         toolbar.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         toolbar.setPadding(new Insets(0, 0, 6, 0));
 
@@ -204,9 +218,16 @@ public class LogView extends BorderPane {
                 return;
             }
             if (replace) {
-                content.setText(task.getValue());
+                rawBuffer.setLength(0);
+                rawBuffer.append(task.getValue());
+                renderFilteredLog();
             } else if (!task.getValue().isEmpty()) {
-                append(task.getValue());
+                rawBuffer.append(task.getValue());
+                if (isFiltering()) {
+                    renderFilteredLog();
+                } else {
+                    append(task.getValue());
+                }
             }
             if (follow.isSelected()) {
                 content.positionCaret(content.getLength());
@@ -220,6 +241,35 @@ public class LogView extends BorderPane {
             status.setText(task.getException().toString());
         });
         start(task);
+    }
+
+    private boolean isFiltering() {
+        String level = levelFilter.getValue();
+        String query = searchField.getText() == null ? "" : searchField.getText().strip();
+        return !query.isEmpty() || (level != null && !"All levels".equals(level));
+    }
+
+    private void renderFilteredLog() {
+        if (!isFiltering()) {
+            content.setText(rawBuffer.toString());
+            if (follow.isSelected()) {
+                content.positionCaret(content.getLength());
+            }
+            return;
+        }
+        String level = levelFilter.getValue();
+        String query = searchField.getText() == null ? "" : searchField.getText().strip().toLowerCase(Locale.ROOT);
+        var filtered = new StringBuilder();
+        for (String line : rawBuffer.toString().split("\n", -1)) {
+            if ("SEVERE".equals(level) && !line.contains("SEVERE")) continue;
+            if ("WARNING+".equals(level) && !line.contains("WARNING") && !line.contains("SEVERE")) continue;
+            if (!query.isEmpty() && !line.toLowerCase(Locale.ROOT).contains(query)) continue;
+            filtered.append(line).append('\n');
+        }
+        content.setText(filtered.toString());
+        if (follow.isSelected()) {
+            content.positionCaret(content.getLength());
+        }
     }
 
     private void append(String text) {

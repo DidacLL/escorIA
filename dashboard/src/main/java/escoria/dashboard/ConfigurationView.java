@@ -38,29 +38,38 @@ import javafx.scene.layout.VBox;
  */
 public class ConfigurationView extends BorderPane {
 
-    private record Entry(String group, String label, Path path, boolean shortcuts) {
+    private record Entry(String group, String label, Path path, boolean shortcuts, boolean hardware) {
         static Entry activationEntry() {
-            return new Entry("Assistance", "Triggers", null, false);
+            return new Entry("Assistance", "Triggers", null, false, false);
+        }
+
+        static Entry hardwareEntry() {
+            return new Entry("System", "System & Hardware", null, false, true);
         }
 
         static Entry shortcutsEntry() {
-            return new Entry("Shortcuts", "Keybindings", KeyBindings.DEFAULT_FILE, true);
+            return new Entry("Shortcuts", "Keybindings", KeyBindings.DEFAULT_FILE, true, false);
         }
     }
 
     private final KeyBindings keyBindings;
-    private final TriggerConfigurationView triggerConfiguration = new TriggerConfigurationView();
+    private final TriggerConfigurationView triggerConfiguration;
     private final ListView<Entry> fileList = new ListView<>();
     private final BorderPane editorHost = new BorderPane();
     private final Label status = new Label();
     private final Map<String, TextField> shortcutFields = new LinkedHashMap<>();
 
     public ConfigurationView() {
-        this(new KeyBindings());
+        this(new KeyBindings(), new DashboardOrganization());
     }
 
     ConfigurationView(KeyBindings keyBindings) {
+        this(keyBindings, new DashboardOrganization());
+    }
+
+    ConfigurationView(KeyBindings keyBindings, DashboardOrganization organization) {
         this.keyBindings = keyBindings == null ? new KeyBindings() : keyBindings;
+        this.triggerConfiguration = new TriggerConfigurationView(organization);
 
         var refreshBtn = new Button("Refresh");
         refreshBtn.setMinWidth(Region.USE_PREF_SIZE);
@@ -132,17 +141,18 @@ public class ConfigurationView extends BorderPane {
             : (fileList.getSelectionModel().getSelectedItem() == null ? null
                 : fileList.getSelectionModel().getSelectedItem().path());
         var entries = new java.util.ArrayList<Entry>();
-        entries.add(Entry.shortcutsEntry());
         entries.add(Entry.activationEntry());
+        entries.add(Entry.hardwareEntry());
+        entries.add(Entry.shortcutsEntry());
 
         for (Path p : ConfigFileStore.discover(ApplicationPaths.CONFIGURATION)) {
-            if (p.equals(keyBindings.file())) continue;
+            if (p.equals(keyBindings.file()) || p.equals(DashboardOrganization.DEFAULT_FILE)) continue;
             entries.add(new Entry("Configuration",
-                ApplicationPaths.CONFIGURATION.relativize(p).toString(), p, false));
+                ApplicationPaths.CONFIGURATION.relativize(p).toString(), p, false, false));
         }
         for (Path p : ConfigFileStore.discover(ApplicationPaths.INFORMATION)) {
             entries.add(new Entry("Retained info",
-                ApplicationPaths.INFORMATION.relativize(p).toString(), p, false));
+                ApplicationPaths.INFORMATION.relativize(p).toString(), p, false, false));
         }
 
         fileList.getItems().setAll(entries);
@@ -156,6 +166,35 @@ public class ConfigurationView extends BorderPane {
             }
         }
         fileList.getSelectionModel().select(toSelect);
+    }
+
+    void selectTriggers() {
+        for (Entry entry : fileList.getItems()) {
+            if (!entry.shortcuts() && !entry.hardware() && entry.path() == null) {
+                fileList.getSelectionModel().select(entry);
+                return;
+            }
+        }
+    }
+
+    /** Opens an existing configuration file by relative name under {@link ApplicationPaths#CONFIGURATION}. */
+    void openConfigFile(String fileName) {
+        if (fileName == null || fileName.isBlank()) {
+            refreshFiles(null);
+            return;
+        }
+        Path candidate = ApplicationPaths.CONFIGURATION.resolve(fileName.strip()).normalize();
+        if (!candidate.startsWith(ApplicationPaths.CONFIGURATION.normalize())) {
+            refreshFiles(null);
+            return;
+        }
+        if (Files.isRegularFile(candidate)) {
+            refreshFiles(candidate);
+            status.setText("Opened " + fileName);
+        } else {
+            refreshFiles(null);
+            status.setText("Configuration file not found yet: " + fileName);
+        }
     }
 
     void refreshSelected() {
@@ -189,6 +228,10 @@ public class ConfigurationView extends BorderPane {
     }
 
     private void showEntry(Entry entry) {
+        if (entry.hardware()) {
+            editorHost.setCenter(buildHardwarePane());
+            return;
+        }
         if (entry.shortcuts()) {
             editorHost.setCenter(buildShortcutsPane());
             return;
@@ -206,6 +249,111 @@ public class ConfigurationView extends BorderPane {
             case TEXT -> editorHost.setCenter(buildTextEditor(file, false));
             case BINARY -> editorHost.setCenter(buildBinaryInfo(file));
         }
+    }
+
+    private ScrollPane buildHardwarePane() {
+        var heading = new Label("System & Hardware");
+        heading.getStyleClass().add("dashboard-heading");
+        var hint = new Label(
+            "Observed host capabilities reported by Core. Adaptive family selectors read these "
+                + "observations without gating or disabling any Operation."
+        );
+        hint.getStyleClass().add("dashboard-muted");
+        hint.setWrapText(true);
+
+        var grid = new GridPane();
+        grid.setHgap(14);
+        grid.setVgap(8);
+        var cpuVal = new Label("Querying Core…");
+        var ramVal = new Label("—");
+        var gpuVal = new Label("—");
+        var diskVal = new Label("—");
+        var rootVal = new Label(ApplicationPaths.ROOT.toString());
+        rootVal.setWrapText(true);
+        var configVal = new Label(ApplicationPaths.CONFIGURATION.toString());
+        configVal.setWrapText(true);
+        var infoVal = new Label(ApplicationPaths.INFORMATION.toString());
+        infoVal.setWrapText(true);
+
+        grid.addRow(0, boldLabel("Processors"), cpuVal);
+        grid.addRow(1, boldLabel("Memory"), ramVal);
+        grid.addRow(2, boldLabel("GPUs"), gpuVal);
+        grid.addRow(3, boldLabel("Disk usable"), diskVal);
+        grid.addRow(4, boldLabel("Application root"), rootVal);
+        grid.addRow(5, boldLabel("Configuration"), configVal);
+        grid.addRow(6, boldLabel("Retained info"), infoVal);
+
+        var refreshBtn = new Button("Refresh hardware");
+        refreshBtn.setMinWidth(Region.USE_PREF_SIZE);
+
+        Runnable load = () -> {
+            refreshBtn.setDisable(true);
+            var task = CoreRequest.create(escoria.protocol.CoreClient::getSystemResources);
+            task.setOnSucceeded(e -> {
+                refreshBtn.setDisable(false);
+                var res = task.getValue();
+                if (res == null) {
+                    cpuVal.setText("Unavailable");
+                    return;
+                }
+                if (res.installed() != null) {
+                    String loadPct = res.available() != null && res.available().cpuLoad() != null
+                        ? String.format(" (%.0f%% load)", res.available().cpuLoad() * 100.0)
+                        : "";
+                    cpuVal.setText(res.installed().logicalProcessors() + " logical processors" + loadPct);
+                }
+                if (res.installed() != null && res.installed().memoryBytes() != null) {
+                    long totalGb = res.installed().memoryBytes() / (1024L * 1024L * 1024L);
+                    String freePart = res.available() != null && res.available().freeMemoryBytes() != null
+                        ? (res.available().freeMemoryBytes() / (1024L * 1024L * 1024L)) + " GiB free / "
+                        : "";
+                    ramVal.setText(freePart + totalGb + " GiB total");
+                }
+                if (res.gpus() == null || res.gpus().isEmpty()) {
+                    gpuVal.setText("None detected (CPU mode)");
+                } else {
+                    gpuVal.setText(String.join(", ", res.gpus().stream().map(g -> {
+                        if (g.totalMemoryBytes() != null && g.freeMemoryBytes() != null) {
+                            long freeMb = g.freeMemoryBytes() / (1024L * 1024L);
+                            long totalMb = g.totalMemoryBytes() / (1024L * 1024L);
+                            return g.name() + " (" + freeMb + "/" + totalMb + " MiB free)";
+                        }
+                        return g.name();
+                    }).toList()));
+                }
+                if (res.available() != null && res.available().disk() != null
+                    && res.available().disk().usableBytes() != null) {
+                    long gb = res.available().disk().usableBytes() / (1024L * 1024L * 1024L);
+                    diskVal.setText(gb + " GiB usable on " + res.available().disk().path());
+                } else {
+                    diskVal.setText("Unavailable");
+                }
+            });
+            task.setOnFailed(e -> {
+                refreshBtn.setDisable(false);
+                cpuVal.setText("Core is not reachable");
+            });
+            var thread = new Thread(task, "Hardware probe");
+            thread.setDaemon(true);
+            thread.start();
+        };
+        refreshBtn.setOnAction(e -> load.run());
+        load.run();
+
+        var card = new VBox(12, heading, hint, grid, refreshBtn);
+        card.getStyleClass().add("dashboard-card");
+        var wrap = new VBox(card);
+        wrap.setPadding(new Insets(10));
+        var scroll = new ScrollPane(wrap);
+        scroll.setFitToWidth(true);
+        return scroll;
+    }
+
+    private static Label boldLabel(String text) {
+        var l = new Label(text);
+        l.setStyle("-fx-font-weight: bold;");
+        l.setMinWidth(Region.USE_PREF_SIZE);
+        return l;
     }
 
     private ScrollPane buildShortcutsPane() {
