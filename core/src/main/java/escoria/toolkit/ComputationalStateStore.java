@@ -8,14 +8,16 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
+import java.lang.ref.SoftReference;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -23,16 +25,71 @@ import java.util.stream.Stream;
  * File-backed binary storage for named computational artifacts, not an Operation.
  *
  * <p>Writes are durable and atomic ({@code .tmp} → replace {@code .bin}) so preparation Operations
- * only report success once the artifact is on disk. Reads hit an in-memory cache validated against
- * on-disk modification time and file size, avoiding repeated binary deserialization on hot paths.
+ * only report success once the artifact is on disk. Reads reuse a memory-sensitive cache validated
+ * against on-disk modification time, file identity, and size. Eviction never changes persisted state.
  */
 public final class ComputationalStateStore {
 
     private static final int IO_BUFFER_BYTES = 65_536;
 
-    private record CacheEntry(Artifact<?> artifact, long diskMtime, long diskSize) {}
+    // Serialized size is a practical estimate for retained computational data; leave most of
+    // the configured heap free for active Operations, and let the JVM reclaim payloads if needed.
+    private static final long CACHE_BUDGET_BYTES = Runtime.getRuntime().maxMemory() / 8;
+    private static final long MIN_ENTRY_WEIGHT_BYTES = 1_024;
+    private static final ArtifactCache CACHE = new ArtifactCache(CACHE_BUDGET_BYTES);
 
-    private static final ConcurrentHashMap<Path, CacheEntry> CACHE = new ConcurrentHashMap<>();
+    private record CacheEntry(
+        SoftReference<Artifact<?>> artifact, FileTime mtime, long size, Object fileKey, long weight
+    ) {
+        private boolean matches(BasicFileAttributes attrs) {
+            return size == attrs.size() && mtime.equals(attrs.lastModifiedTime())
+                && Objects.equals(fileKey, attrs.fileKey());
+        }
+    }
+
+    /** Access-ordered cache; the monitor covers metadata only, never filesystem access. */
+    static final class ArtifactCache {
+        private final long budget;
+        private long estimatedBytes;
+        private final LinkedHashMap<Path, CacheEntry> entries = new LinkedHashMap<>(16, 0.75f, true);
+
+        ArtifactCache(long budget) {
+            this.budget = budget;
+        }
+
+        synchronized Artifact<?> get(Path path, BasicFileAttributes attrs) {
+            CacheEntry entry = entries.get(path);
+            if (entry == null) {
+                return null;
+            }
+            Artifact<?> artifact = entry.artifact().get();
+            if (artifact == null || !entry.matches(attrs)) {
+                remove(path);
+                return null;
+            }
+            return artifact;
+        }
+
+        synchronized void put(Path path, Artifact<?> artifact, BasicFileAttributes attrs) {
+            remove(path);
+            long weight = Math.max(MIN_ENTRY_WEIGHT_BYTES, attrs.size());
+            // Keep at most one oversized entry as a soft reference so a working computation
+            // can still reuse a large artifact when there is enough actual heap.
+            while (!entries.isEmpty() && (weight > budget || estimatedBytes > budget - weight)) {
+                estimatedBytes -= entries.pollFirstEntry().getValue().weight();
+            }
+            entries.put(path, new CacheEntry(new SoftReference<>(artifact), attrs.lastModifiedTime(),
+                attrs.size(), attrs.fileKey(), weight));
+            estimatedBytes += weight;
+        }
+
+        synchronized void remove(Path path) {
+            CacheEntry previous = entries.remove(path);
+            if (previous != null) {
+                estimatedBytes -= previous.weight();
+            }
+        }
+    }
 
     private final Path root;
 
@@ -116,16 +173,10 @@ public final class ComputationalStateStore {
             }
 
             // Atomically replace the target file and refresh the cache under the per-path write lock.
-            var writeLock = ToolkitFiles.lockFor(target).writeLock();
-            writeLock.lock();
-            try {
+            try (var lock = ToolkitFiles.writeLock(target)) {
                 ToolkitFiles.moveReplacing(temporary, target);
                 BasicFileAttributes attrs = Files.readAttributes(target, BasicFileAttributes.class);
-                CACHE.put(target, new CacheEntry(
-                    artifact, attrs.lastModifiedTime().toMillis(), attrs.size()
-                ));
-            } finally {
-                writeLock.unlock();
+                CACHE.put(target, artifact, attrs);
             }
         } catch (Throwable failure) {
             primary = failure;
@@ -141,16 +192,12 @@ public final class ComputationalStateStore {
             return false;
         }
         Path target = normalizedPath(kind, name);
-        var readLock = ToolkitFiles.lockFor(target).readLock();
-        readLock.lock();
-        try {
+        try (var lock = ToolkitFiles.readLock(target)) {
             if (Files.isRegularFile(target)) {
                 return true;
             }
             CACHE.remove(target);
             return false;
-        } finally {
-            readLock.unlock();
         }
     }
 
@@ -175,13 +222,9 @@ public final class ComputationalStateStore {
 
         // Hold the per-path read lock across stat, cache check, and fallback deserialization so
         // a cold read can never overwrite a fresher concurrent save.
-        var readLock = ToolkitFiles.lockFor(target).readLock();
-        readLock.lock();
-        try {
+        try (var lock = ToolkitFiles.readLock(target)) {
             return readArtifactUnderLock(target, kind, name, payloadType)
                     .orElseThrow(() -> new NoSuchFileException(target.toString()));
-        } finally {
-            readLock.unlock();
         }
     }
 
@@ -225,12 +268,8 @@ public final class ComputationalStateStore {
         Objects.requireNonNull(payloadType);
         Path target = normalizedPath(kind, name);
 
-        var readLock = ToolkitFiles.lockFor(target).readLock();
-        readLock.lock();
-        try {
+        try (var lock = ToolkitFiles.readLock(target)) {
             return readArtifactUnderLock(target, kind, name, payloadType);
-        } finally {
-            readLock.unlock();
         }
     }
 
@@ -262,9 +301,7 @@ public final class ComputationalStateStore {
         Objects.requireNonNull(payloadType);
         Objects.requireNonNull(updater);
 
-        var writeLock = ToolkitFiles.lockFor(target).writeLock();
-        writeLock.lock();
-        try {
+        try (var lock = ToolkitFiles.writeLock(target)) {
             Optional<Artifact<T>> existing = readArtifactUnderLock(target, kind, name, payloadType);
             if (existing.isPresent() && !metadata.equals(existing.get().metadata())) {
                 throw new IOException("Incompatible computational state: " + kind + "/" + name);
@@ -289,9 +326,7 @@ public final class ComputationalStateStore {
                     }
                     ToolkitFiles.moveReplacing(temporary, target);
                     BasicFileAttributes attrs = Files.readAttributes(target, BasicFileAttributes.class);
-                    CACHE.put(target, new CacheEntry(
-                            artifact, attrs.lastModifiedTime().toMillis(), attrs.size()
-                    ));
+                    CACHE.put(target, artifact, attrs);
                     persisted = true;
                     return updated;
                 } catch (Throwable failure) {
@@ -305,8 +340,6 @@ public final class ComputationalStateStore {
                     CACHE.remove(target);
                 }
             }
-        } finally {
-            writeLock.unlock();
         }
     }
 
@@ -320,14 +353,10 @@ public final class ComputationalStateStore {
      */
     public boolean delete(String kind, String name) throws IOException {
         Path target = normalizedPath(kind, name);
-        var writeLock = ToolkitFiles.lockFor(target).writeLock();
-        writeLock.lock();
-        try {
+        try (var lock = ToolkitFiles.writeLock(target)) {
             boolean deleted = Files.deleteIfExists(target);
             CACHE.remove(target);
             return deleted;
-        } finally {
-            writeLock.unlock();
         }
     }
 
@@ -371,11 +400,9 @@ public final class ComputationalStateStore {
             return Optional.empty();
         }
 
-        long mtime = attrs.lastModifiedTime().toMillis();
-        long size = attrs.size();
-        CacheEntry cached = CACHE.get(target);
-        if (cached != null && cached.diskMtime() == mtime && cached.diskSize() == size) {
-            return Optional.of(castArtifact(cached.artifact(), kind, name, payloadType));
+        Artifact<?> cached = CACHE.get(target, attrs);
+        if (cached != null) {
+            return Optional.of(castArtifact(cached, kind, name, payloadType));
         }
 
         // Cache miss (cold start or external file edit): deserialize from .bin on disk.
@@ -392,7 +419,7 @@ public final class ComputationalStateStore {
         }
 
         Artifact<T> typed = castArtifact(loaded, kind, name, payloadType);
-        CACHE.put(target, new CacheEntry(loaded, mtime, size));
+        CACHE.put(target, loaded, attrs);
         return Optional.of(typed);
     }
 

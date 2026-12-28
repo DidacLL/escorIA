@@ -28,6 +28,9 @@ import static java.net.StandardProtocolFamily.UNIX;
 /** Local single-instance frontend activation and graceful exit request. */
 public final class FrontendActivation implements AutoCloseable {
     private static final Logger LOG = Logger.getLogger(FrontendActivation.class.getName());
+    private static final byte DECLINED = 0;
+    private static final byte ACCEPTED = 1;
+    private static final byte AWAITING_EXIT_DECISION = 2;
     private final AtomicBoolean closed = new AtomicBoolean();
     private final Path endpoint;
     private final FileChannel lockChannel;
@@ -50,6 +53,7 @@ public final class FrontendActivation implements AutoCloseable {
                     boolean accepted;
                     try {
                         var decision = activate.apply(exit);
+                        if (exit) writeByte(connection, AWAITING_EXIT_DECISION);
                         accepted = Boolean.TRUE.equals(exit ? decision.get() : decision.get(5, TimeUnit.SECONDS));
                     } catch (RuntimeException | ExecutionException | TimeoutException failure) {
                         accepted = false;
@@ -57,8 +61,7 @@ public final class FrontendActivation implements AutoCloseable {
                         Thread.currentThread().interrupt();
                         break;
                     }
-                    var reply = ByteBuffer.wrap(new byte[]{(byte) (accepted ? 1 : 0)});
-                    while (reply.hasRemaining()) connection.write(reply);
+                    writeByte(connection, accepted ? ACCEPTED : DECLINED);
                     if (accepted && exit) {
                         try {
                             exitAccepted.run();
@@ -116,7 +119,11 @@ public final class FrontendActivation implements AutoCloseable {
                     connected = true;
                     var command = ByteBuffer.wrap(new byte[]{(byte) (exit ? 1 : 0)});
                     while (command.hasRemaining()) connection.write(command);
-                    if (readByte(connection, !exit) != 1) throw new ActivationDeclined();
+                    byte reply = readByte(connection, true);
+                    // A responsive frontend has begun processing the exit. It may now ask the
+                    // owner to resolve unsaved changes without imposing a deadline on that choice.
+                    if (exit && reply == AWAITING_EXIT_DECISION) reply = readByte(connection, false);
+                    if (reply != ACCEPTED) throw new ActivationDeclined();
                     if (exit) awaitClosure(lockChannel);
                     lockChannel.close();
                     return null;
@@ -147,6 +154,11 @@ public final class FrontendActivation implements AutoCloseable {
             }
             throw failure;
         }
+    }
+
+    private static void writeByte(SocketChannel connection, byte value) throws IOException {
+        var buffer = ByteBuffer.wrap(new byte[]{value});
+        while (buffer.hasRemaining()) connection.write(buffer);
     }
 
     /** Bound ordinary activation reads, including a peer that connects but never sends a command. */
