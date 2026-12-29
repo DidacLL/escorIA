@@ -76,6 +76,7 @@ public final class Launcher {
 
         boolean coreOnly = flags.contains(ApplicationPaths.CORE_ONLY_ARGUMENT);
         boolean openCompanion = flags.contains(ApplicationPaths.COMPANION_ARGUMENT);
+        boolean openSetup = flags.contains(ApplicationPaths.SETUP_ARGUMENT);
         Path companionExe = findExecutable(appDir, ApplicationPaths.COMPANION_LAUNCHER);
         Path dashboardExe = findExecutable(appDir, ApplicationPaths.DASHBOARD_LAUNCHER);
 
@@ -86,6 +87,7 @@ public final class Launcher {
             dashboardExe,
             coreOnly,
             openCompanion,
+            openSetup,
             () -> probeCore(LocalProtocol.defaultSocketPath()),
             Launcher::startDetached,
             STARTUP_TIMEOUT,
@@ -106,6 +108,7 @@ public final class Launcher {
         Path dashboardExecutable,
         boolean coreOnly,
         boolean openCompanion,
+        boolean openSetup,
         CoreProbe probe,
         ProcessStarter starter,
         Duration startupTimeout,
@@ -120,11 +123,13 @@ public final class Launcher {
             return true;
         }
 
-        Path frontend = openCompanion ? companionExecutable : dashboardExecutable;
+        Path frontend = openCompanion && !openSetup ? companionExecutable : dashboardExecutable;
         if (frontend == null) {
             return false;
         }
-        if (openCompanion) {
+        if (openSetup) {
+            starter.start(frontend, workingDirectory, ApplicationPaths.TRAY_ARGUMENT, ApplicationPaths.SETUP_ARGUMENT);
+        } else if (openCompanion) {
             starter.start(frontend, workingDirectory);
         } else {
             starter.start(frontend, workingDirectory, ApplicationPaths.TRAY_ARGUMENT);
