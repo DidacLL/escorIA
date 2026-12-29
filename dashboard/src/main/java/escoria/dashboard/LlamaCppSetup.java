@@ -149,7 +149,7 @@ final class LlamaCppSetup {
 
     static RuntimeOption recommendedRuntime(List<RuntimeOption> options, SystemResources resources) {
         if (options == null || options.isEmpty()) return null;
-        if (resources != null && resources.gpuObservationComplete()) {
+        if (resources != null) {
             var cuda = options.stream()
                 .filter(option -> option.cudaCompatibility() != null && "CUDA".equalsIgnoreCase(option.backend()))
                 .filter(option -> resources.gpus().stream().anyMatch(option.cudaCompatibility()::matches))

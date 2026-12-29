@@ -285,7 +285,8 @@ final class ResourceSetupWindow {
 
     private void loadRecommendations(SystemResources snapshot, long generation) {
         hardware.setText(formatHardware(snapshot));
-        if (!snapshot.gpuObservationComplete() && System.nanoTime() < gpuObservationDeadline) {
+        if (!snapshot.gpuObservationComplete() && snapshot.gpus().isEmpty()
+                && System.nanoTime() < gpuObservationDeadline) {
             status.setText("Detecting available graphics hardware…");
             gpuRetry.setOnFinished(event -> {
                 if (generation == loadGeneration) requestSnapshot(generation);
