@@ -86,10 +86,15 @@ public final class FrontendActivation implements AutoCloseable {
                         try {
                             exitAccepted.run();
                             server.close();
-                            break;
                         } catch (RuntimeException failure) {
                             LOG.log(Level.WARNING, "Frontend exit failed", failure);
+                            try {
+                                close();
+                            } catch (IOException cleanup) {
+                                LOG.log(Level.WARNING, "Failed to close activation after exit failure", cleanup);
+                            }
                         }
+                        break;
                     }
                 } catch (IOException failure) {
                     if (!server.isOpen()) break;
@@ -150,14 +155,25 @@ public final class FrontendActivation implements AutoCloseable {
                     // A responsive frontend has begun processing the exit. It may now ask the
                     // owner to resolve unsaved changes without imposing a deadline on that choice.
                     if (exit && reply == AWAITING_EXIT_DECISION) reply = readByte(connection, false);
-                    if (reply != ACCEPTED) throw new ActivationDeclined();
+                    if (reply != ACCEPTED) throw new ActivationDeclined(command);
                     if (exit) awaitClosure(lockChannel);
                     lockChannel.close();
                     return null;
                 } catch (ActivationDeclined | ExitIncomplete failure) {
                     throw failure;
                 } catch (IOException starting) {
-                    if (connected && exit) throw starting;
+                    if (connected && exit) {
+                        try (FileLock released = lockChannel.tryLock()) {
+                            if (released != null) {
+                                Files.deleteIfExists(endpoint);
+                                lockChannel.close();
+                                return null;
+                            }
+                        } catch (OverlappingFileLockException ignored) {
+                            // Still held in-process.
+                        }
+                        throw starting;
+                    }
                     Thread.sleep(100);
                 }
             }
@@ -233,8 +249,8 @@ public final class FrontendActivation implements AutoCloseable {
     }
 
     public static final class ActivationDeclined extends IOException {
-        ActivationDeclined() {
-            super("Frontend declined the exit request.");
+        ActivationDeclined(Command command) {
+            super("Frontend declined the " + command.name().toLowerCase(java.util.Locale.ROOT) + " request.");
         }
     }
 

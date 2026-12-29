@@ -71,15 +71,12 @@ public class CoreClient {
             throw new IOException("Not connected to Core");
         }
 
-        LocalProtocol.write(current, request);
         Response response;
         try {
+            LocalProtocol.write(current, request);
             response = LocalProtocol.read(current, Response.class);
-        } catch (IOException failure) {
-            throw failure;
-        } catch (RuntimeException failure) {
-            // If decoding failed partway through a framed reply, close the channel rather than
-            // risking a desynchronized socket on subsequent calls.
+        } catch (IOException | RuntimeException failure) {
+            // Close the channel on any write/read/framing failure rather than reusing a desynchronized socket.
             try {
                 disconnect();
             } catch (IOException cleanup) {

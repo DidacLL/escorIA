@@ -10,7 +10,7 @@ import java.util.Locale;
  * <p>Installed binaries and immutable documentation live in the installation directory
  * ({@link #launcherDirectory()}). Owner-editable configuration, retained information, compiled
  * Routine classes, models, logs and SQLite data live separately under {@link #ROOT}, defaulting
- * to the OS per-user application data directory for packaged installs (and {@code ./.escoria}
+ * to the OS per-user local application data directory for packaged installs (and {@code ./.escoria}
  * during development runs), overridable via {@code -Descoria.root} or {@code ESCORIA_ROOT}.
  */
 public final class ApplicationPaths {
@@ -29,21 +29,36 @@ public final class ApplicationPaths {
     public static final String DASHBOARD_ACTIVATION_DIRECTORY = ".dashboard";
     public static final String COMPANION_ACTIVATION_DIRECTORY = ".companion";
 
+    record Environment(
+        String propertyRoot,
+        String envRoot,
+        String jpackageAppPath,
+        String osName,
+        String userHome,
+        String userDir,
+        String appData,
+        String xdgDataHome
+    ) {
+        static Environment current() {
+            return new Environment(
+                System.getProperty("escoria.root"),
+                System.getenv("ESCORIA_ROOT"),
+                System.getProperty("jpackage.app-path"),
+                System.getProperty("os.name", ""),
+                System.getProperty("user.home", ""),
+                System.getProperty("user.dir", "."),
+                System.getenv("APPDATA"),
+                System.getenv("XDG_DATA_HOME")
+            );
+        }
+    }
+
     /**
      * Owner data root: explicit {@code -Descoria.root} property, {@code ESCORIA_ROOT} environment
-     * variable, standard OS user-data directory when launched from a packaged install, or
-     * {@code ./.escoria} during development runs.
+     * variable, standard OS per-user local data directory when launched from a packaged install,
+     * or {@code ./.escoria} during development runs.
      */
-    public static final Path ROOT = resolveRoot(
-        System.getProperty("escoria.root"),
-        System.getenv("ESCORIA_ROOT"),
-        System.getProperty("jpackage.app-path"),
-        System.getProperty("os.name", ""),
-        System.getProperty("user.home", ""),
-        System.getProperty("user.dir", "."),
-        System.getenv("APPDATA"),
-        System.getenv("XDG_DATA_HOME")
-    );
+    public static final Path ROOT = resolveRoot(Environment.current());
 
     /** Editable configuration files (settings, prompts, defaults). */
     public static final Path CONFIGURATION =
@@ -66,45 +81,36 @@ public final class ApplicationPaths {
 
     /** Installed static Javadoc documentation (immutable asset under the installation directory). */
     public static final Path DOCUMENTATION =
-        launcherDirectory().resolve("documentation");
+        resolveDocumentationDirectory(launcherDirectory());
 
-    static Path resolveRoot(
-        String propertyRoot,
-        String envRoot,
-        String jpackageAppPath,
-        String osName,
-        String userHome,
-        String userDir,
-        String appData,
-        String xdgDataHome
-    ) {
-        if (propertyRoot != null && !propertyRoot.isBlank()) {
-            return Path.of(propertyRoot.strip());
+    static Path resolveRoot(Environment env) {
+        if (env.propertyRoot() != null && !env.propertyRoot().isBlank()) {
+            return Path.of(env.propertyRoot().strip());
         }
-        if (envRoot != null && !envRoot.isBlank()) {
-            return Path.of(envRoot.strip());
+        if (env.envRoot() != null && !env.envRoot().isBlank()) {
+            return Path.of(env.envRoot().strip());
         }
-        if (jpackageAppPath != null && !jpackageAppPath.isBlank()) {
-            return defaultUserDataDirectory(osName, userHome, appData, xdgDataHome);
+        if (env.jpackageAppPath() != null && !env.jpackageAppPath().isBlank()) {
+            return defaultUserDataDirectory(env);
         }
-        return Path.of(userDir, ".escoria");
+        return Path.of(env.userDir(), ".escoria");
     }
 
-    private static Path defaultUserDataDirectory(String osName, String userHome, String appData, String xdgDataHome) {
-        String os = osName == null ? "" : osName.toLowerCase(Locale.ROOT);
+    private static Path defaultUserDataDirectory(Environment env) {
+        String os = env.osName() == null ? "" : env.osName().toLowerCase(Locale.ROOT);
         if (os.contains("win")) {
-            if (appData != null && !appData.isBlank()) {
-                return Path.of(appData.strip(), "escorIA");
+            if (env.appData() != null && !env.appData().isBlank()) {
+                return Path.of(env.appData().strip(), "escorIA");
             }
-            return Path.of(userHome, "AppData", "Roaming", "escorIA");
+            return Path.of(env.userHome(), "AppData", "Roaming", "escorIA");
         }
         if (os.contains("mac")) {
-            return Path.of(userHome, "Library", "Application Support", "escorIA");
+            return Path.of(env.userHome(), "Library", "Application Support", "escorIA");
         }
-        if (xdgDataHome != null && !xdgDataHome.isBlank()) {
-            return Path.of(xdgDataHome.strip(), "escorIA");
+        if (env.xdgDataHome() != null && !env.xdgDataHome().isBlank()) {
+            return Path.of(env.xdgDataHome().strip(), "escorIA");
         }
-        return Path.of(userHome, ".local", "share", "escorIA");
+        return Path.of(env.userHome(), ".local", "share", "escorIA");
     }
 
     /**
@@ -120,6 +126,27 @@ public final class ApplicationPaths {
             }
         }
         return ROOT;
+    }
+
+    /**
+     * Locates the installed immutable {@code documentation/} directory across Windows
+     * ({@code <app>/documentation}), Linux {@code jpackage} ({@code <app>/bin/../lib/documentation}),
+     * and macOS {@code .app} bundles ({@code Contents/MacOS/../documentation}).
+     */
+    static Path resolveDocumentationDirectory(Path launcherDir) {
+        Path direct = launcherDir.resolve("documentation");
+        if (Files.isDirectory(direct)) {
+            return direct;
+        }
+        Path linuxLib = launcherDir.resolve("..").resolve("lib").resolve("documentation").normalize();
+        if (Files.isDirectory(linuxLib)) {
+            return linuxLib;
+        }
+        Path macContents = launcherDir.resolve("..").resolve("documentation").normalize();
+        if (Files.isDirectory(macContents)) {
+            return macContents;
+        }
+        return direct;
     }
 
     /**

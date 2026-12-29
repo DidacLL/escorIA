@@ -105,8 +105,8 @@ java-options=--enable-native-access=ALL-UNNAMED --enable-native-access=javafx.gr
         '--add-launcher',"escorIA-dashboard=$dashboardLauncher",
         '--add-launcher',"escorIA-companion=$companionLauncher",
         '--runtime-image',$runtime,'--icon',$icon,
-        '--app-content',('"'+$javafxDir+'"'),
-        '--app-content',('"'+$documentation+'"'),
+        '--app-content',$javafxDir,
+        '--app-content',$documentation,
         '--java-options','--enable-native-access=ALL-UNNAMED')
     Run "$bin\jpackage.exe" (@('--type','app-image') + $applicationOptions + @('--dest',$image))
 
@@ -117,10 +117,8 @@ java-options=--enable-native-access=ALL-UNNAMED --enable-native-access=javafx.gr
     }
 
     if (-not $SkipMsi) {
-        $resources = Join-Path $build 'wix-resources'
-        & (Join-Path $PSScriptRoot 'prepare-wix-resources.ps1') -Jdk $Jdk -Output $resources
         Run "$bin\jpackage.exe" (@('--type','msi') + $applicationOptions + @(
-            '--resource-dir',$resources,'--win-per-user-install',
+            '--win-per-user-install',
             '--win-menu','--win-menu-group','escorIA','--win-shortcut','--win-shortcut-prompt',
             '--install-dir','escorIA','--dest',$package))
     }
