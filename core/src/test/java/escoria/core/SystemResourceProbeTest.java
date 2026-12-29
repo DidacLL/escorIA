@@ -70,8 +70,8 @@ class SystemResourceProbeTest {
     @Test
     void keepsGpuMemoryInBytesAndDistinguishesZeroFromUnknown() {
         assertEquals(List.of(
-            new Gpu("GPU-1", "NVIDIA first", 4294967296L, 0L),
-            new Gpu("GPU-2", "NVIDIA second, example", 8589934592L, null)
+            new Gpu("GPU-1", "NVIDIA first", 4294967296L, 0L, Gpu.Vendor.NVIDIA),
+            new Gpu("GPU-2", "NVIDIA second, example", 8589934592L, null, Gpu.Vendor.NVIDIA)
         ), NvidiaGpuProbe.parse("""
             GPU-1, NVIDIA first, 4096, 0
             GPU-2, "NVIDIA second, example", 8192, [N/A]

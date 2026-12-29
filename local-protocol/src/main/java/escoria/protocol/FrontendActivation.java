@@ -31,6 +31,25 @@ public final class FrontendActivation implements AutoCloseable {
     private static final byte DECLINED = 0;
     private static final byte ACCEPTED = 1;
     private static final byte AWAITING_EXIT_DECISION = 2;
+
+    public enum Command {
+        OPEN((byte) 0), EXIT((byte) 1), SETUP((byte) 2);
+
+        private final byte code;
+
+        Command(byte code) {
+            this.code = code;
+        }
+
+        static Command decode(byte code) throws IOException {
+            return switch (code) {
+                case 0 -> OPEN;
+                case 1 -> EXIT;
+                case 2 -> SETUP;
+                default -> throw new IOException("Unrecognized frontend activation command");
+            };
+        }
+    }
     private final AtomicBoolean closed = new AtomicBoolean();
     private final Path endpoint;
     private final FileChannel lockChannel;
@@ -39,7 +58,7 @@ public final class FrontendActivation implements AutoCloseable {
     private volatile SocketChannel active;
 
     private FrontendActivation(Path endpoint, FileChannel lockChannel, FileLock lock,
-                                ServerSocketChannel server, Function<Boolean, CompletableFuture<Boolean>> activate, Runnable exitAccepted) {
+                                ServerSocketChannel server, Function<Command, CompletableFuture<Boolean>> activate, Runnable exitAccepted) {
         this.endpoint = endpoint;
         this.lockChannel = lockChannel;
         this.lock = lock;
@@ -49,10 +68,11 @@ public final class FrontendActivation implements AutoCloseable {
                 try (var connection = server.accept()) {
                     active = connection;
                     if (!server.isOpen()) break;
-                    boolean exit = readByte(connection, true) == 1;
+                    Command command = Command.decode(readByte(connection, true));
+                    boolean exit = command == Command.EXIT;
                     boolean accepted;
                     try {
-                        var decision = activate.apply(exit);
+                        var decision = activate.apply(command);
                         if (exit) writeByte(connection, AWAITING_EXIT_DECISION);
                         accepted = Boolean.TRUE.equals(exit ? decision.get() : decision.get(5, TimeUnit.SECONDS));
                     } catch (RuntimeException | ExecutionException | TimeoutException failure) {
@@ -89,6 +109,14 @@ public final class FrontendActivation implements AutoCloseable {
     public static FrontendActivation open(Path activationDirectory, boolean exit,
                                           Function<Boolean, CompletableFuture<Boolean>> activate,
                                           Runnable exitAccepted) throws IOException, InterruptedException {
+        return open(activationDirectory, exit ? Command.EXIT : Command.OPEN,
+            command -> activate.apply(command == Command.EXIT), exitAccepted);
+    }
+
+    public static FrontendActivation open(Path activationDirectory, Command command,
+                                          Function<Command, CompletableFuture<Boolean>> activate,
+                                          Runnable exitAccepted) throws IOException, InterruptedException {
+        boolean exit = command == Command.EXIT;
         Path directory = activationDirectory.toAbsolutePath().normalize();
         Files.createDirectories(directory);
         Path endpoint = LocalProtocol.socketPath(directory);
@@ -117,8 +145,7 @@ public final class FrontendActivation implements AutoCloseable {
                 boolean connected = false;
                 try (var connection = SocketChannel.open(UnixDomainSocketAddress.of(endpoint))) {
                     connected = true;
-                    var command = ByteBuffer.wrap(new byte[]{(byte) (exit ? 1 : 0)});
-                    while (command.hasRemaining()) connection.write(command);
+                    writeByte(connection, command.code);
                     byte reply = readByte(connection, true);
                     // A responsive frontend has begun processing the exit. It may now ask the
                     // owner to resolve unsaved changes without imposing a deadline on that choice.

@@ -38,7 +38,8 @@ final class SystemResourceProbe implements AutoCloseable {
     private final FileStore disk;
 
     SystemResourceProbe(Path diskPath) {
-        this(diskPath, new NvidiaGpuProbe());
+        this(diskPath, System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).startsWith("windows")
+            ? new WindowsGpuProbe() : new NvidiaGpuProbe());
     }
 
     SystemResourceProbe(Path diskPath, GpuProbe gpuProbe) {
@@ -61,7 +62,8 @@ final class SystemResourceProbe implements AutoCloseable {
     }
 
     SystemResources read() {
-        return new SystemResources(installed, sampleHost(), sampleGpus());
+        var gpus = sampleGpus();
+        return new SystemResources(installed, sampleHost(), gpus.gpus(), gpus.sampledAt() != 0L);
     }
 
     private SystemResources.Available readHost() {
@@ -103,7 +105,7 @@ final class SystemResourceProbe implements AutoCloseable {
         }
     }
 
-    private List<Gpu> sampleGpus() {
+    private GpuObservation sampleGpus() {
         GpuObservation current = gpuObservation;
         if (current.sampledAt() == 0L || System.nanoTime() - current.sampledAt() >= GPU_CACHE_NANOS) {
             synchronized (observationLock) {
@@ -115,7 +117,7 @@ final class SystemResourceProbe implements AutoCloseable {
                 }
             }
         }
-        return current.gpus();
+        return current;
     }
 
     private void refreshGpus() {
