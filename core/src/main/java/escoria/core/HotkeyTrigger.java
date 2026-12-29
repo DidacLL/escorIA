@@ -115,9 +115,6 @@ public class HotkeyTrigger extends Trigger {
     protected void onDisable() {
         int id = registrationId;
         registrationId = -1;
-        synchronized (this) {
-            activeToggleRunId = null;
-        }
         if (id >= 0) {
             core.getDesktopTriggerMonitor().unregisterHotkey(id);
         }

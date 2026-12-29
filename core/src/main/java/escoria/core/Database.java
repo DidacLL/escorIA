@@ -1,5 +1,6 @@
 package escoria.core;
 
+import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
@@ -7,6 +8,8 @@ import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.net.URI;
+import java.net.URL;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.nio.charset.StandardCharsets;
@@ -19,16 +22,21 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Currency;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -37,6 +45,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 import org.jdbi.v3.core.Handle;
 import org.jdbi.v3.core.Jdbi;
@@ -572,51 +581,40 @@ public class Database {
         @Override
         protected RecordAccess computeValue(Class<?> type) {
             RecordComponent[] components = type.getRecordComponents();
-            Method[] accessors = Arrays.stream(components).map(RecordComponent::getAccessor).toArray(Method[]::new);
-            for (Method accessor : accessors) {
+            Method[] accessors = new Method[components.length];
+            boolean scalar = true;
+            for (int i = 0; i < components.length; i++) {
+                Method accessor = components[i].getAccessor();
                 accessor.setAccessible(true);
+                accessors[i] = accessor;
+                if (scalar && !isScalarType(components[i].getType())) {
+                    scalar = false;
+                }
             }
-            boolean scalar = Arrays.stream(components)
-                .allMatch(component -> isScalarType(component.getType()));
             return new RecordAccess(components, accessors, scalar);
         }
     };
 
     private static boolean isScalarType(Class<?> type) {
-        return type.isPrimitive() || type.isEnum()
-            || type == String.class || type == Integer.class || type == Long.class
-            || type == Double.class || type == Float.class || type == Boolean.class
-            || type == Byte.class || type == Short.class || type == Character.class
+        return type.isPrimitive()
+            || Enum.class.isAssignableFrom(type)
+            || type == String.class
+            || type == Integer.class || type == Long.class || type == Double.class
+            || type == Float.class || type == Boolean.class || type == Byte.class
+            || type == Short.class || type == Character.class
             || type == UUID.class || type == BigDecimal.class || type == BigInteger.class
-            || type == java.net.URI.class || type == java.net.URL.class
-            || type == java.io.File.class || type == java.util.Locale.class
-            || type == java.util.Currency.class || type == java.util.regex.Pattern.class;
+            || Path.class.isAssignableFrom(type)
+            || TemporalAccessor.class.isAssignableFrom(type)
+            || TemporalAmount.class.isAssignableFrom(type)
+            || type == URI.class || type == URL.class
+            || type == File.class || type == Locale.class
+            || type == Currency.class || type == Pattern.class;
     }
-
-    private static final Set<Class<?>> IMMUTABLE_CONTAINERS = Set.copyOf(Arrays.asList(
-        List.of().getClass(),
-        List.of(1).getClass(),
-        List.of(1, 2).getClass(),
-        List.of(1, 2, 3).getClass(),
-        Set.of().getClass(),
-        Set.of(1).getClass(),
-        Set.of(1, 2).getClass(),
-        Set.of(1, 2, 3).getClass(),
-        Map.of().getClass(),
-        Map.of(1, 2).getClass(),
-        Map.of(1, 2, 3, 4).getClass(),
-        java.util.Collections.emptyList().getClass(),
-        java.util.Collections.emptySet().getClass(),
-        java.util.Collections.emptyMap().getClass(),
-        java.util.Collections.singletonList(1).getClass(),
-        java.util.Collections.singleton(1).getClass(),
-        java.util.Collections.singletonMap(1, 2).getClass()
-    ));
 
     @SuppressWarnings("unchecked")
     private static Collection<Object> newMutableCollection(Collection<?> collection, boolean typed) {
         if (typed && collection instanceof SortedSet<?> sorted) {
-            return new TreeSet<>((java.util.Comparator<Object>) sorted.comparator());
+            return new TreeSet<>((Comparator<Object>) sorted.comparator());
         }
         if (typed && collection instanceof Set<?>) {
             return LinkedHashSet.newLinkedHashSet(collection.size());
@@ -626,91 +624,62 @@ public class Database {
 
     @SuppressWarnings("unchecked")
     private static Object copyValue(Object value, boolean typed) throws ReflectiveOperationException {
-        if (value == null || isScalarType(value.getClass()) || value instanceof Enum<?>
-                || value instanceof Path || value instanceof TemporalAccessor || value instanceof TemporalAmount) {
+        if (value == null || isScalarType(value.getClass())) {
             return value;
         }
-        if (value instanceof java.util.Optional<?> optional) {
-            if (optional.isEmpty()) return optional;
+        if (value instanceof Optional<?> optional) {
+            if (optional.isEmpty()) {
+                return optional;
+            }
             Object inner = optional.get();
             Object copied = copyValue(inner, typed);
-            return copied == inner ? optional : java.util.Optional.of(copied);
+            return copied == inner ? optional : Optional.of(copied);
+        }
+        if (value instanceof Date date) {
+            return date.clone();
         }
 
         Class<?> type = value.getClass();
         if (type.isArray()) {
             int length = Array.getLength(value);
             Class<?> component = type.getComponentType();
-            Object result = Array.newInstance(typed || component.isPrimitive() ? component : Object.class, length);
             if (component.isPrimitive()) {
+                Object result = Array.newInstance(component, length);
                 System.arraycopy(value, 0, result, 0, length);
-            } else {
-                for (int i = 0; i < length; i++) {
-                    Array.set(result, i, copyValue(Array.get(value, i), typed));
-                }
+                return result;
+            }
+            Object result = Array.newInstance(typed ? component : Object.class, length);
+            for (int i = 0; i < length; i++) {
+                Array.set(result, i, copyValue(Array.get(value, i), typed));
             }
             return result;
         }
         if (value instanceof Map<?, ?> map) {
-            boolean immutable = IMMUTABLE_CONTAINERS.contains(type);
-            Map<Object, Object> result = immutable ? null : (
-                typed && map instanceof SortedMap<?, ?> sorted
-                    ? new TreeMap<>((java.util.Comparator<Object>) sorted.comparator())
-                    : LinkedHashMap.newLinkedHashMap(map.size())
-            );
-            int index = 0;
+            Map<Object, Object> result = typed && map instanceof SortedMap<?, ?> sorted
+                ? new TreeMap<>((Comparator<Object>) sorted.comparator())
+                : LinkedHashMap.newLinkedHashMap(map.size());
             for (var entry : map.entrySet()) {
-                // Ordinary Map keys are stable while present in the Map. Preserve their type and
-                // key encoding, including scalar and immutable record keys.
-                Object original = entry.getValue();
-                Object copied = copyValue(original, typed);
-                if (result == null && copied != original) {
-                    result = LinkedHashMap.newLinkedHashMap(map.size());
-                    int replay = 0;
-                    for (var prev : map.entrySet()) {
-                        if (replay++ == index) break;
-                        result.put(prev.getKey(), prev.getValue());
-                    }
-                }
-                if (result != null) result.put(entry.getKey(), copied);
-                index++;
+                result.put(entry.getKey(), copyValue(entry.getValue(), typed));
             }
-            return result != null ? result : map;
+            return result;
         }
         if (value instanceof Collection<?> collection) {
-            boolean immutable = IMMUTABLE_CONTAINERS.contains(type);
-            Collection<Object> result = immutable ? null : newMutableCollection(collection, typed);
-            int index = 0;
+            Collection<Object> result = newMutableCollection(collection, typed);
             for (Object element : collection) {
-                Object copied = copyValue(element, typed);
-                if (result == null && copied != element) {
-                    result = newMutableCollection(collection, typed);
-                    int replay = 0;
-                    for (Object prev : collection) {
-                        if (replay++ == index) break;
-                        result.add(prev);
-                    }
-                }
-                if (result != null) result.add(copied);
-                index++;
+                result.add(copyValue(element, typed));
             }
-            return result != null ? result : collection;
-        }
-        if (value instanceof Date date) {
-            return date.clone();
-        }
-        if (value instanceof JsonNode node) {
-            return node.deepCopy();
+            return result;
         }
         if (type.isRecord()) {
             RecordAccess access = RECORD_ACCESS.get(type);
             if (access.scalar()) {
                 return value;
             }
-            Object[] arguments = new Object[access.accessors().length];
+            Method[] accessors = access.accessors();
+            Object[] arguments = new Object[accessors.length];
             boolean changed = false;
             for (int i = 0; i < arguments.length; i++) {
-                Object original = access.accessors()[i].invoke(value);
+                Object original = accessors[i].invoke(value);
                 arguments[i] = copyValue(original, typed);
                 changed |= original != arguments[i];
             }
@@ -718,32 +687,20 @@ public class Database {
                 return value;
             }
             if (!typed) {
-                var fields = new LinkedHashMap<String, Object>();
+                RecordComponent[] components = access.components();
+                var fields = LinkedHashMap.<String, Object>newLinkedHashMap(arguments.length);
                 for (int i = 0; i < arguments.length; i++) {
-                    fields.put(access.components()[i].getName(), arguments[i]);
+                    fields.put(components[i].getName(), arguments[i]);
                 }
                 return fields;
             }
-            Class<?>[] types = Arrays.stream(access.components())
+            Class<?>[] componentTypes = Arrays.stream(access.components())
                 .map(RecordComponent::getType).toArray(Class<?>[]::new);
-            boolean assignable = true;
-            for (int i = 0; i < types.length; i++) {
-                if (arguments[i] != null && !types[i].isPrimitive() && !types[i].isInstance(arguments[i])) {
-                    assignable = false;
-                    break;
-                }
-            }
-            if (!assignable) {
-                return CHECKPOINT_MAPPER.treeToValue(CHECKPOINT_MAPPER.valueToTree(value), type);
-            }
-            Constructor<?> constructor = type.getDeclaredConstructor(types);
+            Constructor<?> constructor = type.getDeclaredConstructor(componentTypes);
             constructor.setAccessible(true);
             return constructor.newInstance(arguments);
         }
-        if (!typed) {
-            return MAPPER.valueToTree(value);
-        }
-        return CHECKPOINT_MAPPER.treeToValue(CHECKPOINT_MAPPER.valueToTree(value), type);
+        throw new IllegalArgumentException("Unsupported recording value: " + type.getName());
     }
 
     // --- Startup recovery helpers ---
@@ -898,7 +855,7 @@ public class Database {
         for (String json : raw) {
             result.add(json == null ? null : MAPPER.readValue(json, type));
         }
-        return List.copyOf(result);
+        return Collections.unmodifiableList(result);
     }
 
     /** Submits an ordered write task to the persistent single-writer thread. */
