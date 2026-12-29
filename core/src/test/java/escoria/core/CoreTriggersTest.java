@@ -489,6 +489,16 @@ class CoreTriggersTest {
         assertEquals(1, BlockingOp.executions.get());
     }
 
+    @Test
+    void installedExplorerContextMenuCommandPropagatesApplicationRoot() {
+        UUID triggerId = UUID.randomUUID();
+        Path launcher = tempDir.resolve("escorIA.exe");
+        Path customRoot = tempDir.resolve("custom-root");
+        String command = WindowsContextMenuRegistry.buildCommand(launcher, customRoot, triggerId, "%1");
+        assertTrue(command.contains("--root \"" + customRoot.toAbsolutePath().normalize() + "\""), command);
+        assertTrue(command.contains("--fire-trigger " + triggerId + " \"%1\""), command);
+    }
+
     private static void writeMinimalDocx(Path target, String text) throws IOException {
         try (var doc = new XWPFDocument();
              OutputStream out = Files.newOutputStream(target)) {

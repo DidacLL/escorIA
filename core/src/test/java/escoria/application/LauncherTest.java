@@ -111,4 +111,14 @@ class LauncherTest {
             Files.deleteIfExists(socket);
         }
     }
+
+    @Test
+    void parsesExplicitRootArgumentToAbsolutePath() {
+        Path expected = tempDir.resolve("custom-root").toAbsolutePath().normalize();
+        assertEquals(
+            expected,
+            Launcher.parseRootArgument(List.of("--root", expected.toString(), "--fire-trigger", "id", "path")).orElseThrow()
+        );
+        assertTrue(Launcher.parseRootArgument(List.of("--fire-trigger", "id")).isEmpty());
+    }
 }

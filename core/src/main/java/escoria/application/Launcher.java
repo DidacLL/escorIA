@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
@@ -47,6 +48,7 @@ public final class Launcher {
 
     public static void main(String[] args) throws IOException {
         List<String> flags = args == null ? List.of() : List.of(args);
+        Path effectiveRoot = parseRootArgument(flags).orElse(ApplicationPaths.ROOT);
         int fireIndex = flags.indexOf(ApplicationPaths.FIRE_TRIGGER_ARGUMENT);
         if (fireIndex >= 0) {
             if (fireIndex + 1 >= flags.size()) {
@@ -56,8 +58,8 @@ public final class Launcher {
             String payload = fireIndex + 2 < flags.size() ? normalizeTriggerPayload(flags.get(fireIndex + 2)) : null;
             Path appDir = resolveLauncherDirectory();
             fireTrigger(
-                ApplicationPaths.ROOT,
-                LocalProtocol.defaultSocketPath(),
+                effectiveRoot,
+                LocalProtocol.socketPath(effectiveRoot),
                 findExecutable(appDir, ApplicationPaths.CORE_LAUNCHER),
                 triggerId,
                 payload,
@@ -87,24 +89,39 @@ public final class Launcher {
         Path dashboardExe = findExecutable(appDir, ApplicationPaths.DASHBOARD_LAUNCHER);
 
         if (!launch(
-            ApplicationPaths.ROOT,
+            effectiveRoot,
             coreExe,
             companionExe,
             dashboardExe,
             coreOnly,
             openCompanion,
             openSetup,
-            () -> probeCore(LocalProtocol.defaultSocketPath()),
+            () -> probeCore(LocalProtocol.socketPath(effectiveRoot)),
             Launcher::startDetached,
             STARTUP_TIMEOUT,
             POLL_INTERVAL
         )) {
-            String message = "Could not start escorIA. Check the logs in " + ApplicationPaths.LOGS + " and try opening it again.";
+            String message = "Could not start escorIA. Check the logs in " + effectiveRoot.resolve("logs") + " and try opening it again.";
             if (!coreOnly && !java.awt.GraphicsEnvironment.isHeadless()) {
                 javax.swing.JOptionPane.showMessageDialog(null, message, "escorIA", javax.swing.JOptionPane.ERROR_MESSAGE);
             }
             throw new IOException(message);
         }
+    }
+
+    static Optional<Path> parseRootArgument(List<String> flags) {
+        if (flags == null || flags.isEmpty()) {
+            return Optional.empty();
+        }
+        int index = flags.indexOf(ApplicationPaths.ROOT_ARGUMENT);
+        if (index < 0) {
+            return Optional.empty();
+        }
+        if (index + 1 >= flags.size() || flags.get(index + 1) == null || flags.get(index + 1).isBlank()) {
+            throw new IllegalArgumentException(ApplicationPaths.ROOT_ARGUMENT + " requires a directory path");
+        }
+        String raw = normalizeTriggerPayload(flags.get(index + 1).strip());
+        return Optional.of(Path.of(raw).toAbsolutePath().normalize());
     }
 
     static boolean launch(

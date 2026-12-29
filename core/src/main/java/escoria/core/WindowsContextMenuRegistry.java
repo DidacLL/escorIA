@@ -338,9 +338,15 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
     }
 
     static String buildCommand(Path launcherExe, Path root, UUID triggerId, String pathToken) {
+        Path normalizedRoot = root.toAbsolutePath().normalize();
+        String rootArg = normalizedRoot.toString();
+        if (rootArg.endsWith("\\")) {
+            rootArg = rootArg + "\\";
+        }
         String arguments = " " + ApplicationPaths.FIRE_TRIGGER_ARGUMENT + " " + triggerId + " \"" + pathToken + "\"";
         if (launcherExe != null) {
-            return "\"" + launcherExe.toAbsolutePath() + "\"" + arguments;
+            return "\"" + launcherExe.toAbsolutePath() + "\" "
+                + ApplicationPaths.ROOT_ARGUMENT + " \"" + rootArg + "\"" + arguments;
         }
         // Development command: Explorer may use an unrelated working directory.
         Path javaw = Path.of(System.getProperty("java.home"), "bin", "javaw.exe");
@@ -351,7 +357,7 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
             Arrays.stream(System.getProperty("java.class.path", "").split(Pattern.quote(File.pathSeparator), -1))
                 .map(entry -> Path.of(entry).toAbsolutePath().normalize().toString())
                 .toList());
-        return "\"" + javaBin + "\" \"-Descoria.root=" + root.toAbsolutePath().normalize()
+        return "\"" + javaBin + "\" \"-Descoria.root=" + rootArg
             + "\" -cp \"" + cp + "\" escoria.application.Launcher" + arguments;
     }
 

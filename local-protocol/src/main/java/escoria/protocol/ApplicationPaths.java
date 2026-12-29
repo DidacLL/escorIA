@@ -25,6 +25,7 @@ public final class ApplicationPaths {
     public static final String SETUP_ARGUMENT = "--setup";
     public static final String EXIT_ARGUMENT = "--exit";
     public static final String ONNX_CUDA_PROBE_ARGUMENT = "--probe-onnx-cuda";
+    public static final String ROOT_ARGUMENT = "--root";
     public static final String FIRE_TRIGGER_ARGUMENT = "--fire-trigger";
     public static final String DASHBOARD_ACTIVATION_DIRECTORY = ".dashboard";
     public static final String COMPANION_ACTIVATION_DIRECTORY = ".companion";
