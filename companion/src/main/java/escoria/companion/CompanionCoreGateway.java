@@ -3,7 +3,6 @@ package escoria.companion;
 import escoria.protocol.CoreClient;
 import escoria.protocol.Notification;
 import escoria.protocol.OperationDTO;
-import escoria.protocol.RunDTO;
 import escoria.protocol.RunSummary;
 import java.io.IOException;
 import java.util.List;
@@ -12,7 +11,6 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -20,7 +18,7 @@ import java.util.function.Supplier;
 
 /**
  * Thread-safe background gateway encapsulating Core polling, event declaration/emission,
- * Operation execution, Run inspection, and notification replies for the Companion.
+ * Operation execution, and notification replies for the Companion.
  *
  * <p>Callbacks are invoked on the gateway executor thread; JavaFX callers must marshal UI updates
  * onto the FX application thread. This gateway never stores or duplicates trigger-to-Operation
@@ -34,12 +32,10 @@ public final class CompanionCoreGateway {
 
     private final Supplier<CoreClient> clientFactory;
     private final ExecutorService executor;
-    private final ExecutorService resultExecutor = createExecutor("companion-core-results");
     private final PersistentConnection interaction = new PersistentConnection(() -> {
         eventsDeclared = false;
         cachedOperations = null;
     });
-    private final PersistentConnection results = new PersistentConnection(() -> {});
     private final AtomicBoolean polling = new AtomicBoolean(false);
     private final AtomicBoolean stopEmitInFlight = new AtomicBoolean(false);
 
@@ -64,12 +60,12 @@ public final class CompanionCoreGateway {
         }
     }
 
-    /** Creates a gateway using {@link CoreClient#CoreClient()} and background workers for interaction and result retrieval. */
+    /** Creates a gateway using {@link CoreClient#CoreClient()} and a single background worker. */
     public CompanionCoreGateway() {
         this(CoreClient::new);
     }
 
-    /** Creates a gateway using the given {@link CoreClient} factory and background workers for interaction and result retrieval. */
+    /** Creates a gateway using the given {@link CoreClient} factory and a single background worker. */
     public CompanionCoreGateway(Supplier<CoreClient> clientFactory) {
         this(clientFactory, createExecutor("companion-core"));
     }
@@ -115,7 +111,7 @@ public final class CompanionCoreGateway {
         Consumer<List<OperationDTO>> onSuccess,
         Consumer<Throwable> onError
     ) {
-        return submitTask(executor, this::refreshCatalog, onSuccess, onError);
+        return submitTask(this::refreshCatalog, onSuccess, onError);
     }
 
     /** Emits a named Core event with an optional plain Java payload asynchronously. */
@@ -126,7 +122,7 @@ public final class CompanionCoreGateway {
         Consumer<Throwable> onError
     ) {
         Objects.requireNonNull(eventName, "eventName");
-        return submitTask(executor, () -> emitEvent(eventName, payload), onSuccess, onError);
+        return submitTask(() -> emitEvent(eventName, payload), onSuccess, onError);
     }
 
     /** Starts an Operation by class name asynchronously with {@code callerId = "companion"}. */
@@ -137,17 +133,7 @@ public final class CompanionCoreGateway {
         Consumer<Throwable> onError
     ) {
         Objects.requireNonNull(operationClass, "operationClass");
-        return submitTask(executor, () -> runOperation(operationClass, input), onSuccess, onError);
-    }
-
-    /** Fetches a full {@link RunDTO} snapshot asynchronously by UUID. */
-    public boolean submitFetchRun(
-        UUID runId,
-        Consumer<RunDTO> onSuccess,
-        Consumer<Throwable> onError
-    ) {
-        Objects.requireNonNull(runId, "runId");
-        return submitTask(resultExecutor, () -> fetchRun(runId), onSuccess, onError);
+        return submitTask(() -> runOperation(operationClass, input), onSuccess, onError);
     }
 
     /** Sends an owner reply (or {@code null} dismissal) for a pending notification asynchronously. */
@@ -159,7 +145,7 @@ public final class CompanionCoreGateway {
     ) {
         Objects.requireNonNull(notificationId, "notificationId");
         return submitTask(
-            executor, () -> {
+            () -> {
                 respond(notificationId, replyOrNull);
                 return null;
             },
@@ -254,12 +240,6 @@ public final class CompanionCoreGateway {
         return interaction.call(client -> client.run(operationClass, input, CALLER_ID), false);
     }
 
-    /** Full Run payloads use a separate connection so large results never hold up interaction. */
-    public RunDTO fetchRun(UUID runId) throws IOException {
-        Objects.requireNonNull(runId, "runId");
-        return results.call(client -> client.getRun(runId), false);
-    }
-
     /** Sends an owner reply or dismissal. */
     public void respond(UUID notificationId, String replyOrNull) throws IOException {
         Objects.requireNonNull(notificationId, "notificationId");
@@ -276,10 +256,10 @@ public final class CompanionCoreGateway {
 
     /** Returns {@code true} once {@link #shutdown()} has been requested. */
     public boolean isShutdown() {
-        return closed || executor.isShutdown() || resultExecutor.isShutdown();
+        return closed || executor.isShutdown();
     }
 
-    /** Immediately stops accepting new work, interrupts active worker tasks, and closes both persistent connections. */
+    /** Immediately stops accepting new work, interrupts active worker tasks, and closes the persistent connection. */
     public void shutdown() {
         closed = true;
         for (Runnable cancelled : executor.shutdownNow()) {
@@ -287,9 +267,7 @@ public final class CompanionCoreGateway {
                 polling.set(false);
             }
         }
-        resultExecutor.shutdownNow();
         interaction.close();
-        results.close();
     }
 
     private final class PersistentConnection {
@@ -360,16 +338,15 @@ public final class CompanionCoreGateway {
     }
 
     private <T> boolean submitTask(
-        ExecutorService worker,
         IoTask<T> action,
         Consumer<T> onSuccess,
         Consumer<Throwable> onError
     ) {
-        if (worker.isShutdown()) {
+        if (executor.isShutdown()) {
             return false;
         }
         try {
-            worker.execute(() -> {
+            executor.execute(() -> {
                 T result = null;
                 Throwable failure = null;
                 try {

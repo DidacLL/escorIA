@@ -55,8 +55,8 @@ import javafx.util.Duration;
  *
  * <p>Emits configurable lifecycle, interaction, window-association and prompt events through
  * {@link CompanionCoreGateway} without duplicating Core trigger bindings, reacts expressively to
- * real Core activity and outcomes, and unfolds its own geometry for compact menu, search/prompt,
- * notifications, results, and local appearance preferences. Closing the Companion never stops Core
+ * real Core activity and notifications, and unfolds its own geometry for compact menu, search/prompt,
+ * notifications, and local appearance preferences. Closing the Companion never stops Core
  * or unrelated Runs.
  */
 public final class Companion extends Application {
@@ -470,7 +470,7 @@ public final class Companion extends Application {
         view.getBriefHitArea().setCursor(Cursor.HAND);
         view.getBriefHitArea().setOnMouseClicked(event -> {
             if (event.getButton() == MouseButton.PRIMARY) {
-                if (surfaceContent.hasRunResult() || !latestPending.isEmpty()) {
+                if (!latestPending.isEmpty()) {
                     openPresentSurface();
                 } else {
                     retractSurface();
