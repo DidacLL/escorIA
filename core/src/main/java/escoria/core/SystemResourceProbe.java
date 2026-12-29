@@ -15,8 +15,18 @@ import escoria.protocol.SystemResources.Gpu;
 /** Samples portable host metrics and uses an optional platform probe for GPUs. */
 final class SystemResourceProbe implements AutoCloseable {
 
+    record GpuSample(List<Gpu> gpus, boolean complete) {
+        GpuSample {
+            gpus = List.copyOf(gpus);
+        }
+    }
+
     interface GpuProbe {
         List<Gpu> read() throws IOException, InterruptedException;
+
+        default GpuSample readSample() throws IOException, InterruptedException {
+            return new GpuSample(read(), true);
+        }
     }
 
     private static final long GPU_CACHE_NANOS = Duration.ofSeconds(5).toNanos();
@@ -121,10 +131,10 @@ final class SystemResourceProbe implements AutoCloseable {
     }
 
     private void refreshGpus() {
-        List<Gpu> observed = null;
+        GpuSample sample = null;
         boolean wasInterrupted = false;
         try {
-            observed = List.copyOf(gpuProbe.read());
+            sample = gpuProbe.readSample();
         } catch (IOException unavailable) {
             // A GPU driver utility is optional; preserve device identity without stale free VRAM.
         } catch (InterruptedException interrupted) {
@@ -132,8 +142,8 @@ final class SystemResourceProbe implements AutoCloseable {
             Thread.currentThread().interrupt();
         } finally {
             synchronized (observationLock) {
-                if (observed != null) {
-                    gpuObservation = new GpuObservation(observed, System.nanoTime(), true, true);
+                if (sample != null) {
+                    gpuObservation = new GpuObservation(sample.gpus(), System.nanoTime(), true, sample.complete());
                 } else {
                     GpuObservation current = gpuObservation;
                     List<Gpu> retained = stripAvailableMemory(current.gpus());

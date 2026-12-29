@@ -32,6 +32,11 @@ final class WindowsGpuProbe implements SystemResourceProbe.GpuProbe {
 
     @Override
     public synchronized List<Gpu> read() throws IOException, InterruptedException {
+        return readSample().gpus();
+    }
+
+    @Override
+    public synchronized SystemResourceProbe.GpuSample readSample() throws IOException, InterruptedException {
         boolean inventoryKnown = inventory != null;
         IOException dxgiFailure = null;
         if (!inventoryKnown) {
@@ -69,7 +74,8 @@ final class WindowsGpuProbe implements SystemResourceProbe.GpuProbe {
                 : nvidiaFailure != null ? nvidiaFailure
                 : new IOException("Could not observe graphics hardware.");
         }
-        return merge(knownInventory, observed);
+        // Only mark the observation complete when full DXGI hardware inventory succeeded.
+        return new SystemResourceProbe.GpuSample(merge(knownInventory, observed), inventoryKnown);
     }
 
     /**

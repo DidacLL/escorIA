@@ -158,5 +158,30 @@ class SystemResourceProbeTest {
             assertFalse(afterFailure.gpuObservationComplete());
             assertTrue(afterFailure.gpus().isEmpty());
         }
+
+        // A partial observation preserves known devices without marking full inventory complete.
+        var partialSampled = new CountDownLatch(1);
+        try (var partialProbe = new SystemResourceProbe(directory, new SystemResourceProbe.GpuProbe() {
+            @Override
+            public List<Gpu> read() {
+                return List.of(initial);
+            }
+
+            @Override
+            public SystemResourceProbe.GpuSample readSample() {
+                partialSampled.countDown();
+                return new SystemResourceProbe.GpuSample(List.of(initial), false);
+            }
+        })) {
+            partialProbe.read();
+            assertTrue(partialSampled.await(2, TimeUnit.SECONDS));
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            while (partialProbe.read().gpus().isEmpty() && System.nanoTime() < deadline) {
+                Thread.sleep(5);
+            }
+            var snapshot = partialProbe.read();
+            assertEquals(List.of(initial), snapshot.gpus());
+            assertFalse(snapshot.gpuObservationComplete());
+        }
     }
 }
