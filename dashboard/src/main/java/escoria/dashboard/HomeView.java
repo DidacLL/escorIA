@@ -458,6 +458,7 @@ public class HomeView extends BorderPane {
         task.setOnSucceeded(event -> {
             loading = false;
             if (transitioning) return;
+            launchingUntilNanos = 0L;
             shutdownUnconfirmed = false;
             var snap = task.getValue();
 
@@ -628,20 +629,14 @@ public class HomeView extends BorderPane {
     private void launchCompanionApp() {
         Path launcher = findCompanionLauncher();
         if (launcher == null) return;
-        try {
-            new ProcessBuilder(launcher.toString())
-                .directory(ApplicationPaths.ROOT.toFile())
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .redirectError(ProcessBuilder.Redirect.DISCARD)
-                .start();
-        } catch (IOException failure) {
+        startProcessAsync("companion-launch", List.of(launcher.toString()), null, failure -> {
             var alert = new javafx.scene.control.Alert(
                 javafx.scene.control.Alert.AlertType.ERROR,
                 "Could not open Companion: " + failure.getMessage()
             );
             if (getScene() != null) alert.initOwner(getScene().getWindow());
             alert.show();
-        }
+        });
     }
 
     private long launchingUntilNanos;
@@ -649,28 +644,47 @@ public class HomeView extends BorderPane {
     private void launchCore() {
         Path launcher = findCoreLauncher();
         if (launcher == null) {
-            coreStatus.setText("Launcher not found in " + ApplicationPaths.ROOT);
+            coreStatus.setText("Launcher not found in " + ApplicationPaths.launcherDirectory());
             setCoreBadgeStyle("status-offline");
             startCore.setDisable(false);
             return;
         }
-        try {
-            Path application = ApplicationPaths.findExecutable(ApplicationPaths.launcherDirectory(), ApplicationPaths.APPLICATION_LAUNCHER);
-            var command = application == null ? List.of(launcher.toString())
-                : List.of(application.toString(), ApplicationPaths.CORE_ONLY_ARGUMENT);
-            new ProcessBuilder(command)
-                .directory(ApplicationPaths.ROOT.toFile())
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .redirectError(ProcessBuilder.Redirect.DISCARD)
-                .start();
-            launchingUntilNanos = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
-            coreStatus.setText("Starting escorIA…");
-            setCoreBadgeStyle("status-pending");
-            startCore.setDisable(true);
-        } catch (IOException failure) {
+        Path application = ApplicationPaths.findExecutable(ApplicationPaths.launcherDirectory(), ApplicationPaths.APPLICATION_LAUNCHER);
+        var command = application == null ? List.of(launcher.toString())
+            : List.of(application.toString(), ApplicationPaths.CORE_ONLY_ARGUMENT);
+        launchingUntilNanos = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+        coreStatus.setText("Starting escorIA…");
+        setCoreBadgeStyle("status-pending");
+        startCore.setDisable(true);
+        startProcessAsync("core-launch", command, null, failure -> {
+            launchingUntilNanos = 0L;
             coreStatus.setText("Failed to start (" + failure.getMessage() + ")");
             setCoreBadgeStyle("status-offline");
             startCore.setDisable(false);
-        }
+        });
+    }
+
+    static ProcessBuilder processBuilder(List<String> command) {
+        Path root = ApplicationPaths.ROOT.toAbsolutePath().normalize();
+        var builder = new ProcessBuilder(command)
+            .directory(root.toFile())
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.DISCARD);
+        builder.environment().put("ESCORIA_ROOT", root.toString());
+        return builder;
+    }
+
+    private static void startProcessAsync(String threadName, List<String> command,
+                                          Runnable onStarted, Consumer<IOException> onFailed) {
+        Thread.ofPlatform().daemon().name(threadName).start(() -> {
+            try {
+                Path root = ApplicationPaths.ROOT.toAbsolutePath().normalize();
+                Files.createDirectories(root);
+                processBuilder(command).start();
+                if (onStarted != null) javafx.application.Platform.runLater(onStarted);
+            } catch (IOException failure) {
+                if (onFailed != null) javafx.application.Platform.runLater(() -> onFailed.accept(failure));
+            }
+        });
     }
 }

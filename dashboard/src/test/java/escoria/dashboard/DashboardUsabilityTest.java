@@ -210,6 +210,32 @@ class DashboardUsabilityTest {
             "score", "0.654321", "added", "yes"), ConfigFileStore.readProperties(file));
     }
 
+    @Test
+    void logTailReaderHandlesMidUtf8CodepointSeekWithoutCrashing() throws Exception {
+        Path log = tempDir.resolve("utf8.log");
+        // 3-byte UTF-8 characters ('…' = E2 80 A6) so seeking at an arbitrary byte offset lands mid-codepoint.
+        String line = "INFO escorIA · càlcul → resultat…\n";
+        var content = new StringBuilder();
+        for (int i = 0; i < 64; i++) {
+            content.append(line);
+        }
+        content.append("INFO final-line\n");
+        java.nio.file.Files.writeString(log, content.toString(), java.nio.charset.StandardCharsets.UTF_8);
+        long size = java.nio.file.Files.size(log);
+
+        // Try 4 consecutive tail offsets to guarantee hitting a multi-byte UTF-8 continuation byte.
+        for (long window = 200; window < 204; window++) {
+            try (var reader = LogView.openTailReader(log, size, window)) {
+                String last = null;
+                String current;
+                while ((current = reader.readLine()) != null) {
+                    last = current;
+                }
+                assertEquals("INFO final-line", last);
+            }
+        }
+    }
+
     private static <T extends Node> T findMatching(Parent root, Class<T> type,
                                                     java.util.function.Predicate<T> predicate) {
         for (Node node : root.getChildrenUnmodifiable()) {

@@ -255,6 +255,201 @@ class ResourceSetupBackendTest {
         }
     }
 
+    @Test
+    void stalledHttpBodyDownloadCancelsPromptlyViaTransferCancellation() throws Exception {
+        var server = fixtureServer();
+        var bodyStarted = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var cancellation = new ResourceFileTransfer.Cancellation();
+        try {
+            server.createContext("/stalled", exchange -> {
+                try (exchange) {
+                    exchange.sendResponseHeaders(200, 1024 * 1024);
+                    exchange.getResponseBody().write(MODEL);
+                    exchange.getResponseBody().flush();
+                    bodyStarted.countDown();
+                    release.await(30, TimeUnit.SECONDS);
+                } catch (IOException ignored) {
+                    // Closed when client aborts stalled transfer.
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            Path destination = root.resolve("stalled.bin");
+            var transfer = CompletableFuture.runAsync(() -> {
+                try (var client = ResourceFileTransfer.httpClient()) {
+                    ResourceFileTransfer.download(
+                        client,
+                        java.net.URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/stalled"),
+                        destination,
+                        1024 * 1024,
+                        null,
+                        bytes -> {},
+                        cancellation
+                    );
+                } catch (IOException failure) {
+                    throw new java.io.UncheckedIOException(failure);
+                }
+            });
+            assertTrue(bodyStarted.await(5, TimeUnit.SECONDS));
+            long cancelStart = System.nanoTime();
+            cancellation.cancel();
+            var failure = assertThrows(java.util.concurrent.ExecutionException.class,
+                () -> transfer.get(3, TimeUnit.SECONDS));
+            assertTrue(failure.getCause() instanceof java.util.concurrent.CancellationException
+                || failure.getCause() instanceof java.io.UncheckedIOException);
+            assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - cancelStart) < 3000);
+            assertFalse(Files.exists(destination));
+        } finally {
+            release.countDown();
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void localModelSelectionPreservesOwnerConfigurationAndExposesNliLabelConflicts() throws Exception {
+        var server = fixtureServer();
+        try {
+            byte[] nliConfig = "{\"id2label\":{\"0\":\"contradiction\",\"1\":\"entailment\",\"2\":\"neutral\"}}"
+                .getBytes(StandardCharsets.UTF_8);
+            serve(server, "/model", MODEL, new AtomicInteger());
+            serve(server, "/tokenizer", TOKENIZER, new AtomicInteger());
+            serve(server, "/config", nliConfig, new AtomicInteger());
+            var nliRec = recommendation(Capability.NLI, "rec-nli", List.of(
+                file(server, "/model", "model.onnx", MODEL, false, false),
+                file(server, "/tokenizer", "tokenizer.json", TOKENIZER, false, false),
+                file(server, "/config", "config.json", nliConfig, false, false)),
+                Map.of("nli.onnx.model", "model.onnx", "nli.onnx.tokenizer", "tokenizer.json",
+                    "nli.onnx.maxTokens", "512", "nli.onnx.output", "logits"));
+            writeCatalog(List.of(nliRec));
+
+            var backend = new ResourceSetupBackend(root);
+            backend.options(null);
+            assertTrue(backend.provision(List.of(download(Capability.NLI, "rec-nli")),
+                progress -> {}, () -> false).getFirst().success());
+            assertNull(ConfigFileStore.readProperties(settings()).get("nli.onnx.labels"));
+
+            // Replacing with a different local model that has its own config.json activates cleanly
+            // without carrying a recommendation-injected nli.onnx.labels override.
+            Path localWithConfig = Files.createDirectories(root.resolve("local-nli-config"));
+            Files.write(localWithConfig.resolve("model.onnx"), MODEL);
+            Files.write(localWithConfig.resolve("tokenizer.json"), TOKENIZER);
+            Files.writeString(localWithConfig.resolve("config.json"),
+                "{\"id2label\":{\"0\":\"entailment\",\"1\":\"neutral\",\"2\":\"contradiction\"}}");
+            var switchWithConfig = backend.provision(List.of(new Selection(Capability.NLI, Action.USE_LOCAL, null, Map.of(
+                "nli.onnx.model", localWithConfig.resolve("model.onnx"),
+                "nli.onnx.tokenizer", localWithConfig.resolve("tokenizer.json")))),
+                progress -> {}, () -> false).getFirst();
+            assertTrue(switchWithConfig.success(), switchWithConfig.message());
+            assertEquals("512", ConfigFileStore.readProperties(settings()).get("nli.onnx.maxTokens"));
+
+            // When an owner has an explicit nli.onnx.labels override and switches to a different model
+            // whose config.json differs, setup respects the override (matching OnnxNliJudge precedence)
+            // while surfacing the disagreement in the outcome message.
+            ConfigFileStore.writePropertyEntries(settings(), List.of(
+                new ConfigFileStore.PropertyEntry("nli.onnx.labels", "contradiction,entailment,neutral", "", "", true)),
+                "owner labels");
+            Path otherWithConfig = Files.createDirectories(root.resolve("local-nli-other"));
+            Files.write(otherWithConfig.resolve("model.onnx"), MODEL);
+            Files.write(otherWithConfig.resolve("tokenizer.json"), TOKENIZER);
+            Files.writeString(otherWithConfig.resolve("config.json"),
+                "{\"id2label\":{\"0\":\"entailment\",\"1\":\"neutral\",\"2\":\"contradiction\"}}");
+            var overrideOutcome = backend.provision(List.of(new Selection(Capability.NLI, Action.USE_LOCAL, null, Map.of(
+                "nli.onnx.model", otherWithConfig.resolve("model.onnx"),
+                "nli.onnx.tokenizer", otherWithConfig.resolve("tokenizer.json")))),
+                progress -> {}, () -> false).getFirst();
+            assertTrue(overrideOutcome.success(), overrideOutcome.message());
+            assertTrue(overrideOutcome.message().contains("differs"), overrideOutcome.message());
+            assertEquals("contradiction,entailment,neutral",
+                ConfigFileStore.readProperties(settings()).get("nli.onnx.labels"));
+
+            // Malformed config.json must not block activation when explicit nli.onnx.labels is valid.
+            Path malformedConfigDir = Files.createDirectories(root.resolve("local-nli-malformed-config"));
+            Files.write(malformedConfigDir.resolve("model.onnx"), MODEL);
+            Files.write(malformedConfigDir.resolve("tokenizer.json"), TOKENIZER);
+            Files.writeString(malformedConfigDir.resolve("config.json"), "{not valid json");
+            var malformedOutcome = backend.provision(List.of(new Selection(Capability.NLI, Action.USE_LOCAL, null, Map.of(
+                "nli.onnx.model", malformedConfigDir.resolve("model.onnx"),
+                "nli.onnx.tokenizer", malformedConfigDir.resolve("tokenizer.json")))),
+                progress -> {}, () -> false).getFirst();
+            assertTrue(malformedOutcome.success(), malformedOutcome.message());
+            assertEquals("contradiction,entailment,neutral",
+                ConfigFileStore.readProperties(settings()).get("nli.onnx.labels"));
+
+            // An owner-configured NLI model without config.json preserves explicit owner labels.
+            Path localNoConfig = Files.createDirectories(root.resolve("local-nli-custom"));
+            Files.write(localNoConfig.resolve("model.onnx"), MODEL);
+            Files.write(localNoConfig.resolve("tokenizer.json"), TOKENIZER);
+            ownerSettings("nli.onnx.labels=entailment,neutral,contradiction\n");
+            var customLocal = backend.provision(List.of(new Selection(Capability.NLI, Action.USE_LOCAL, null, Map.of(
+                "nli.onnx.model", localNoConfig.resolve("model.onnx"),
+                "nli.onnx.tokenizer", localNoConfig.resolve("tokenizer.json")))),
+                progress -> {}, () -> false).getFirst();
+            assertTrue(customLocal.success(), customLocal.message());
+            assertEquals("entailment,neutral,contradiction",
+                ConfigFileStore.readProperties(settings()).get("nli.onnx.labels"));
+
+            // Re-selecting the same local model preserves all owner-defined parameters.
+            ConfigFileStore.writePropertyEntries(settings(), List.of(
+                new ConfigFileStore.PropertyEntry("nli.onnx.maxTokens", "256", "", "", true)), "owner tune");
+            var reselect = backend.provision(List.of(new Selection(Capability.NLI, Action.USE_LOCAL, null, Map.of(
+                "nli.onnx.model", localNoConfig.resolve("model.onnx"),
+                "nli.onnx.tokenizer", localNoConfig.resolve("tokenizer.json")))),
+                progress -> {}, () -> false).getFirst();
+            assertTrue(reselect.success(), reselect.message());
+            assertEquals("256", ConfigFileStore.readProperties(settings()).get("nli.onnx.maxTokens"));
+            assertEquals("entailment,neutral,contradiction",
+                ConfigFileStore.readProperties(settings()).get("nli.onnx.labels"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void damagedCanonicalDirectoryDoesNotBlockRecoveryOrSubsequentReuse() throws Exception {
+        var server = fixtureServer();
+        var requests = new AtomicInteger();
+        try {
+            serve(server, "/model", MODEL, requests);
+            serve(server, "/tokenizer", TOKENIZER, requests);
+            var entry = recommendation(Capability.EMBEDDING, "recoverable", List.of(
+                file(server, "/model", "model.onnx", MODEL, false, false),
+                file(server, "/tokenizer", "tokenizer.json", TOKENIZER, false, false)),
+                modelSettings("embedding"));
+            writeCatalog(List.of(entry));
+            var backend = new ResourceSetupBackend(root);
+            backend.options(null);
+
+            // First install establishes the canonical directory; damage it in place.
+            assertTrue(backend.provision(List.of(download(Capability.EMBEDDING, "recoverable")),
+                progress -> {}, () -> false).getFirst().success());
+            Path canonical = root.resolve(ConfigFileStore.readProperties(settings()).get("embedding.onnx.model")).getParent();
+            Files.write(canonical.resolve("model.onnx"), new byte[]{9, 9, 9});
+            Files.deleteIfExists(settings());
+
+            // Next install preserves the damaged canonical dir, recovers into an alternative dir,
+            // and a subsequent run reuses that alternative dir without downloading again.
+            int beforeRecovery = requests.get();
+            var recovered = backend.provision(List.of(download(Capability.EMBEDDING, "recoverable")),
+                progress -> {}, () -> false).getFirst();
+            assertTrue(recovered.success(), recovered.message());
+            assertTrue(requests.get() > beforeRecovery);
+            Path alternative = root.resolve(ConfigFileStore.readProperties(settings()).get("embedding.onnx.model")).getParent();
+            assertNotEquals(canonical, alternative);
+            assertArrayEquals(new byte[]{9, 9, 9}, Files.readAllBytes(canonical.resolve("model.onnx")));
+
+            Files.deleteIfExists(settings());
+            int afterRecovery = requests.get();
+            var reused = backend.provision(List.of(download(Capability.EMBEDDING, "recoverable")),
+                progress -> {}, () -> false).getFirst();
+            assertTrue(reused.success(), reused.message());
+            assertEquals(afterRecovery, requests.get(), "Valid alternative installation should be reused");
+            assertEquals(alternative, root.resolve(ConfigFileStore.readProperties(settings()).get("embedding.onnx.model")).getParent());
+        } finally {
+            server.stop(0);
+        }
+    }
+
     private Path settings() { return root.resolve("configuration/escoria.properties"); }
 
     private void ownerSettings(String content) throws IOException {

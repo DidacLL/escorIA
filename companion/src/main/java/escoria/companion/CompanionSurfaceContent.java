@@ -66,11 +66,8 @@ public final class CompanionSurfaceContent extends VBox {
     private final ScrollPane menuScroll = new ScrollPane();
     private List<CompanionSearchIndex.Entry> currentSearchResults = List.of();
 
-    // PRESENT view (notifications + latest result)
+    // PRESENT view (pending Core notifications)
     private final VBox presentPane = new VBox(5);
-    private final VBox resultCard = new VBox(3);
-    private final Label resultTitleLabel = new Label();
-    private final Label resultBodyLabel = new Label();
     private final Label emptyMessagesLabel = new Label("No pending messages");
     private final VBox noticesBox = new VBox(5);
     private final ScrollPane presentScroll = new ScrollPane();
@@ -262,21 +259,10 @@ public final class CompanionSurfaceContent extends VBox {
         presentPane.setFillWidth(true);
         VBox.setVgrow(presentPane, Priority.ALWAYS);
 
-        resultCard.getStyleClass().add("companion-notice-row");
-        resultCard.setFillWidth(true);
-        resultTitleLabel.getStyleClass().add("companion-result-title");
-        resultBodyLabel.getStyleClass().add("companion-notice-message");
-        resultBodyLabel.setWrapText(true);
-        var clearResult = new Button("Clear");
-        clearResult.getStyleClass().add("companion-button");
-        clearResult.setOnAction(event -> clearRunResult());
-        resultCard.getChildren().addAll(resultTitleLabel, resultBodyLabel, clearResult);
-        setNodeVisible(resultCard, false);
-
         emptyMessagesLabel.getStyleClass().add("companion-muted");
         noticesBox.setFillWidth(true);
 
-        var scrollContent = new VBox(5, resultCard, emptyMessagesLabel, noticesBox);
+        var scrollContent = new VBox(5, emptyMessagesLabel, noticesBox);
         scrollContent.setFillWidth(true);
 
         configureScrollPane(presentScroll, scrollContent);
@@ -650,23 +636,6 @@ public final class CompanionSurfaceContent extends VBox {
         }
     }
 
-    /** Shows the latest Companion Run result summary inside {@link Mode#PRESENT}. */
-    public void showRunResult(String title, String body) {
-        resultTitleLabel.setText(title == null ? "Result" : title);
-        resultBodyLabel.setText(body == null ? "" : body);
-        setNodeVisible(resultCard, true);
-        updatePresentEmptyState();
-    }
-
-    public boolean hasRunResult() {
-        return resultCard.isVisible();
-    }
-
-    public void clearRunResult() {
-        setNodeVisible(resultCard, false);
-        updatePresentEmptyState();
-    }
-
     /**
      * Incrementally updates pending Core notifications by UUID while preserving in-progress reply
      * drafts across polls.
@@ -897,8 +866,7 @@ public final class CompanionSurfaceContent extends VBox {
     }
 
     private void updatePresentEmptyState() {
-        boolean empty = noticeRows.isEmpty() && !resultCard.isVisible();
-        setNodeVisible(emptyMessagesLabel, empty);
+        setNodeVisible(emptyMessagesLabel, noticeRows.isEmpty());
     }
 
     private static void configureScrollPane(ScrollPane scroll, Node content) {

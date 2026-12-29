@@ -193,22 +193,24 @@ final class DashboardOrganization {
     private void update(Consumer<State> change) {
         State next;
         try {
-            next = load();
-            var before = properties(next);
-            change.accept(next);
-            var after = properties(next);
-            var keys = new LinkedHashSet<>(before.keySet());
-            keys.addAll(after.keySet());
-            var patch = new ArrayList<ConfigFileStore.PropertyEntry>();
-            for (String key : keys) {
-                String value = after.get(key);
-                if (!Objects.equals(before.get(key), value)) {
-                    patch.add(new ConfigFileStore.PropertyEntry(key, value == null ? "" : value,
-                        "", "", value != null));
+            synchronized (ConfigFileStore.class) {
+                next = load();
+                var before = properties(next);
+                change.accept(next);
+                var after = properties(next);
+                var keys = new LinkedHashSet<>(before.keySet());
+                keys.addAll(after.keySet());
+                var patch = new ArrayList<ConfigFileStore.PropertyEntry>();
+                for (String key : keys) {
+                    String value = after.get(key);
+                    if (!Objects.equals(before.get(key), value)) {
+                        patch.add(new ConfigFileStore.PropertyEntry(key, value == null ? "" : value,
+                            "", "", value != null));
+                    }
                 }
-            }
-            if (!patch.isEmpty()) {
-                ConfigFileStore.writePropertyEntries(file, patch, "escorIA Dashboard owner organization");
+                if (!patch.isEmpty()) {
+                    ConfigFileStore.writePropertyEntries(file, patch, "escorIA Dashboard owner organization");
+                }
             }
         } catch (IOException failure) {
             LOG.log(Level.WARNING, "Could not save Dashboard organization to " + file, failure);

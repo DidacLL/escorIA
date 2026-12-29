@@ -297,10 +297,14 @@ final class TriggerConfigurationView extends BorderPane {
 
     void refresh() {
         if (busy) return;
-        refresh(selectedId());
+        refresh(selectedId(), true);
     }
 
     private void refresh(UUID selectId) {
+        refresh(selectId, false);
+    }
+
+    private void refresh(UUID selectId, boolean preserveDirty) {
         busy = true;
         updateControlStates();
         status.setText("Loading triggers…");
@@ -332,7 +336,7 @@ final class TriggerConfigurationView extends BorderPane {
             busy = false;
             status.setText("");
 
-            if (selectId == null && isFormDirty()) {
+            if (preserveDirty && isFormDirty()) {
                 status.setText("Unsaved trigger edits preserved. Save or select another trigger to discard.");
                 updateControlStates();
                 return;
@@ -448,7 +452,24 @@ final class TriggerConfigurationView extends BorderPane {
     boolean isFormDirty() {
         if (!editorForm.isVisible()) return false;
         if (creatingNew) {
-            return !nameField.getText().isBlank() || operationBox.getValue() != null || useInput.isSelected();
+            if (!nameField.getText().isBlank() || operationBox.getValue() != null || useInput.isSelected()) {
+                return true;
+            }
+            if (eventSection.isVisible()) {
+                String currentEvent = eventBox.getEditor().getText();
+                if (currentEvent != null && !currentEvent.isBlank()) return true;
+            } else {
+                try {
+                    Object cfg = genericConfig.value();
+                    if (cfg != null) {
+                        JsonNode node = MAPPER.valueToTree(cfg);
+                        if (node != null && !node.isNull() && (!node.isObject() || !node.isEmpty())) return true;
+                    }
+                } catch (RuntimeException invalidEdit) {
+                    return true;
+                }
+            }
+            return false;
         }
         if (editingTrigger == null) return false;
         if (!Objects.equals(nameField.getText().strip(), editingTrigger.name())) return true;
@@ -750,7 +771,6 @@ final class TriggerConfigurationView extends BorderPane {
     }
 
     private static final class ValueEditor extends VBox {
-        private static final JsonMapper JSON = JsonMapper.builder().build();
         private final OperationInput input = new OperationInput();
         private final TextArea raw = new TextArea();
         private boolean useRaw;
@@ -772,7 +792,7 @@ final class TriggerConfigurationView extends BorderPane {
                 }
             }
             if (useRaw) {
-                raw.setText(value == null ? "null" : JSON.writerWithDefaultPrettyPrinter().writeValueAsString(value));
+                raw.setText(value == null ? "null" : MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(value));
                 getChildren().setAll(new Label("Edit JSON (typed form unavailable)"), raw);
             } else {
                 getChildren().setAll(input);
@@ -780,7 +800,7 @@ final class TriggerConfigurationView extends BorderPane {
         }
 
         Object value() {
-            return useRaw ? JSON.readTree(raw.getText()) : input.getValue();
+            return useRaw ? MAPPER.readTree(raw.getText()) : input.getValue();
         }
     }
 }

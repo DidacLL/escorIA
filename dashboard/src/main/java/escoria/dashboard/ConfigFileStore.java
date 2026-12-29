@@ -90,14 +90,25 @@ final class ConfigFileStore {
         if (root == null || !Files.isDirectory(root)) {
             return List.of();
         }
-        try (Stream<Path> stream = Files.walk(root)) {
-            return stream
-                .filter(Files::isRegularFile)
-                .sorted(Comparator.comparing(p -> root.relativize(p).toString().toLowerCase(Locale.ROOT)))
-                .toList();
+        var found = new ArrayList<Path>();
+        try {
+            Files.walkFileTree(root, new java.nio.file.SimpleFileVisitor<>() {
+                @Override
+                public java.nio.file.FileVisitResult visitFile(Path file, java.nio.file.attribute.BasicFileAttributes attrs) {
+                    if (attrs.isRegularFile()) found.add(file);
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public java.nio.file.FileVisitResult visitFileFailed(Path file, IOException exc) {
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+            });
         } catch (IOException unreadable) {
             return List.of();
         }
+        found.sort(Comparator.comparing(p -> root.relativize(p).toString().toLowerCase(Locale.ROOT)));
+        return List.copyOf(found);
     }
 
     static Kind kindOf(Path file) {
@@ -343,7 +354,11 @@ final class ConfigFileStore {
                 block.add(lines.get(++i));
             }
             var parsed = new Properties();
-            parsed.load(new StringReader(String.join("\n", block)));
+            try {
+                parsed.load(new StringReader(String.join("\n", block)));
+            } catch (IllegalArgumentException malformed) {
+                throw new IOException("Invalid properties syntax", malformed);
+            }
             String key = parsed.stringPropertyNames().stream().findFirst().orElse(null);
             if (!byKey.containsKey(key)) {
                 updated.addAll(block);
@@ -393,7 +408,11 @@ final class ConfigFileStore {
             block.add(line);
             while (hasContinuation(lines.get(i)) && i + 1 < lines.size()) block.add(lines.get(++i));
             var parsed = new Properties();
-            parsed.load(new StringReader(String.join("\n", block)));
+            try {
+                parsed.load(new StringReader(String.join("\n", block)));
+            } catch (IllegalArgumentException malformed) {
+                throw new IOException("Invalid properties syntax", malformed);
+            }
             for (String key : parsed.stringPropertyNames()) {
                 if (entries.containsKey(key)) {
                     String value = entries.get(key);
@@ -460,7 +479,7 @@ final class ConfigFileStore {
         } catch (IOException impossible) {
             throw new java.io.UncheckedIOException(impossible);
         }
-        return writer.toString().lines().skip(1).findFirst().orElseThrow();
+        return writer.toString().lines().filter(line -> !line.startsWith("#")).findFirst().orElseThrow();
     }
 
     static String readLeadingComments(Path file) throws IOException {
@@ -513,7 +532,7 @@ final class ConfigFileStore {
         return Files.readString(file, StandardCharsets.UTF_8);
     }
 
-    static void writeText(Path file, String content) throws IOException {
+    static synchronized void writeText(Path file, String content) throws IOException {
         ensureParent(file);
         Path target = Files.exists(file) ? file.toRealPath() : file.toAbsolutePath();
         Path temporary = Files.createTempFile(target.getParent(), ".escoria-edit-", ".tmp");

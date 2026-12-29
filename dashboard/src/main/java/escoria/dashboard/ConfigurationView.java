@@ -284,6 +284,7 @@ public class ConfigurationView extends BorderPane {
             ApplicationPaths.ESCORIA_PROPERTIES.toAbsolutePath().normalize(),
             keyBindings.file().toAbsolutePath().normalize(),
             ApplicationPaths.CONFIGURATION.resolve(ResourceSetupBackend.CATALOG_FILE).toAbsolutePath().normalize(),
+            ApplicationPaths.CONFIGURATION.resolve(AccelerationSetup.CATALOG_FILE).toAbsolutePath().normalize(),
             ApplicationPaths.CONFIGURATION.resolve("llama-recommendations.json").toAbsolutePath().normalize()
         );
         for (Path file : managed) {
@@ -438,9 +439,15 @@ public class ConfigurationView extends BorderPane {
         grid.addRow(1, boldLabel("Memory"), ramVal);
         grid.addRow(2, boldLabel("GPUs"), gpuVal);
         grid.addRow(3, boldLabel("Disk usable"), diskVal);
-        grid.addRow(4, boldLabel("Application root"), rootVal);
+        grid.addRow(4, boldLabel("Owner data root"), rootVal);
         grid.addRow(5, boldLabel("Configuration"), configVal);
         grid.addRow(6, boldLabel("Retained info"), infoVal);
+        Path installDir = ApplicationPaths.launcherDirectory().toAbsolutePath().normalize();
+        if (!installDir.equals(ApplicationPaths.ROOT.toAbsolutePath().normalize())) {
+            var installVal = new Label(installDir.toString());
+            installVal.setWrapText(true);
+            grid.addRow(7, boldLabel("Installation"), installVal);
+        }
 
         var refreshBtn = new Button("Refresh hardware");
         refreshBtn.setMinWidth(Region.USE_PREF_SIZE);
@@ -476,7 +483,7 @@ public class ConfigurationView extends BorderPane {
                     ramVal.setText("Unavailable");
                 }
                 if (res.gpus() == null || res.gpus().isEmpty()) {
-                    gpuVal.setText("None detected (CPU mode)");
+                    gpuVal.setText(res.gpuObservationComplete() ? "None detected (CPU mode)" : "Graphics detection pending…");
                 } else {
                     gpuVal.setText(String.join(", ", res.gpus().stream().map(g -> {
                         if (g.totalMemoryBytes() != null && g.freeMemoryBytes() != null) {
@@ -903,7 +910,12 @@ public class ConfigurationView extends BorderPane {
                 binding = () -> {
                     String text = spinner.getEditor().getText();
                     if (text == null || text.isBlank()) return entry.withValue("", false);
-                    int val = Integer.parseInt(text.strip());
+                    int val;
+                    try {
+                        val = Integer.parseInt(text.strip());
+                    } catch (NumberFormatException invalid) {
+                        throw new IllegalArgumentException(entry.title() + " must be a whole number.");
+                    }
                     if (val < min || val > max) throw new IllegalArgumentException(entry.title() + " is outside its range.");
                     return entry.withValue(Integer.toString(val), touched[0] || val != initial);
                 };
@@ -1136,7 +1148,8 @@ public class ConfigurationView extends BorderPane {
             }
             try {
                 synchronized (ConfigFileStore.class) {
-                    if (!ConfigFileStore.readText(file).equals(original[0])) {
+                    String current = Files.exists(file) ? ConfigFileStore.readText(file) : "";
+                    if (!current.equals(original[0])) {
                         throw new IOException("File changed externally. Reload before saving.");
                     }
                     if (isJson) {

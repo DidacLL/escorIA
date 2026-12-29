@@ -402,25 +402,26 @@ class CompanionSceneGraphTest {
             assertTrue(bogus.refresh().isEmpty(), "Non-existent window handle must detach on refresh");
 
             if (WindowsWindowDetector.isSupported()) {
-                var monitor = WindowAssociation.monitorAt(0, 0);
+                var detector = new WindowsWindowDetector();
+                var monitor = detector.monitorAt(0, 0);
                 assertTrue(monitor.isPresent(), "Primary Windows monitor should be observable at origin");
                 assertTrue(monitor.get().width() > 0 && monitor.get().height() > 0);
                 assertTrue(monitor.get().scaleX() > 0 && monitor.get().scaleY() > 0);
             }
 
             var primary = javafx.stage.Screen.getPrimary();
+            var primaryGeom = Companion.toScreenGeometry(primary);
             var vb = primary.getVisualBounds();
-            double radius = CompanionMorphology.DEFAULT.radius();
-            double[] snapped = Companion.resolveCornerAnchor(
+            var snapped = WindowsWindowDetector.resolveCornerWithMonitors(
                 vb.getMinX() + 100, vb.getMinY() + 100,
                 100, 100,
                 (int) Math.round(100 + 50 * primary.getOutputScaleX()),
                 (int) Math.round(100 + 40 * primary.getOutputScaleY()),
-                primary, javafx.stage.Screen.getScreens(),
-                null, null, radius
+                primaryGeom, List.of(primaryGeom),
+                null, null
             );
-            assertEquals(vb.getMinX() + 150, snapped[0], 1.5);
-            assertEquals(vb.getMinY() + 140, snapped[1], 1.5);
+            assertEquals(vb.getMinX() + 150, snapped.x(), 1.5);
+            assertEquals(vb.getMinY() + 140, snapped.y(), 1.5);
             return null;
         });
     }

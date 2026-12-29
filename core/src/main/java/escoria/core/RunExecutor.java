@@ -333,11 +333,12 @@ class RunExecutor {
             .map(value -> (Object) database.restoreValue(value, info.outputType()))
             .toList();
         var operation = constructOperation(info.type());
+        Run run;
         try {
-            start(new Run(
+            run = new Run(
                 saved.id(), saved.callerId(), operation, input,
                 saved.startedAt(), outputs, checkpoint
-            ), true);
+            );
         } catch (RuntimeException | Error failure) {
             if (operation instanceof AutoCloseable closeable) {
                 try {
@@ -348,6 +349,8 @@ class RunExecutor {
             }
             throw failure;
         }
+        // start() closes AutoCloseable operations on failure when closeOnFinish is true.
+        start(run, true);
     }
 
     /** Returns active (or not-yet-persisted) Runs retained in memory for the current session. */

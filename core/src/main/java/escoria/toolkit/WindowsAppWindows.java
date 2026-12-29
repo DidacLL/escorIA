@@ -34,6 +34,8 @@ final class WindowsAppWindows {
 
     private static final int TITLE_CAPACITY = 2048;
     private static final int CLASS_NAME_CAPACITY = 128;
+    private static final int MAX_SELECTION_CHARS = 262_144;
+    private static final int MAX_PLAIN_EDIT_READ_CHARS = 4_194_304;
     private static final Duration CHILD_SELECTION_BUDGET = Duration.ofSeconds(1);
     private static final int SW_RESTORE = 9;
     private static final int DWMWA_CLOAKED = 14;
@@ -225,7 +227,8 @@ final class WindowsAppWindows {
             }
             long start = Integer.toUnsignedLong(startOut.get(JAVA_INT, 0));
             long end = Integer.toUnsignedLong(endOut.get(JAVA_INT, 0));
-            if (end <= start) {
+            long selectionLength = end - start;
+            if (selectionLength <= 0 || selectionLength > MAX_SELECTION_CHARS) {
                 return EditSelection.EMPTY;
             }
 
@@ -235,7 +238,7 @@ final class WindowsAppWindows {
                 return EditSelection.EMPTY;
             }
             long textLength = messageResult.get(ADDRESS, 0).address();
-            if (textLength <= 0 || end > textLength || end > 262_144) {
+            if (textLength <= 0 || end > textLength || end > MAX_PLAIN_EDIT_READ_CHARS) {
                 return EditSelection.EMPTY;
             }
 

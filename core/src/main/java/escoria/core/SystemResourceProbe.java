@@ -15,8 +15,15 @@ import escoria.protocol.SystemResources.Gpu;
 /** Samples portable host metrics and uses an optional platform probe for GPUs. */
 final class SystemResourceProbe implements AutoCloseable {
 
+    record GpuSample(List<Gpu> gpus, boolean complete) {
+        GpuSample {
+            gpus = List.copyOf(gpus);
+        }
+    }
+
+    @FunctionalInterface
     interface GpuProbe {
-        List<Gpu> read() throws IOException, InterruptedException;
+        GpuSample readSample() throws IOException, InterruptedException;
     }
 
     private static final long GPU_CACHE_NANOS = Duration.ofSeconds(5).toNanos();
@@ -26,10 +33,10 @@ final class SystemResourceProbe implements AutoCloseable {
     private final GpuProbe gpuProbe;
     private final OperatingSystemMXBean os;
     private final SystemResources.Installed installed;
-    private record GpuObservation(List<Gpu> gpus, long sampledAt) {}
+    private record GpuObservation(List<Gpu> gpus, long sampledAt, boolean attempted, boolean complete) {}
     private record HostObservation(SystemResources.Available available, long sampledAt) {}
 
-    private volatile GpuObservation gpuObservation = new GpuObservation(List.of(), 0L);
+    private volatile GpuObservation gpuObservation = new GpuObservation(List.of(), 0L, false, false);
     private volatile HostObservation hostObservation;
     private final Object observationLock = new Object();
     private Thread gpuWorker;
@@ -63,7 +70,7 @@ final class SystemResourceProbe implements AutoCloseable {
 
     SystemResources read() {
         var gpus = sampleGpus();
-        return new SystemResources(installed, sampleHost(), gpus.gpus(), gpus.sampledAt() != 0L);
+        return new SystemResources(installed, sampleHost(), gpus.gpus(), gpus.complete());
     }
 
     private SystemResources.Available readHost() {
@@ -107,7 +114,7 @@ final class SystemResourceProbe implements AutoCloseable {
 
     private GpuObservation sampleGpus() {
         GpuObservation current = gpuObservation;
-        if (current.sampledAt() == 0L || System.nanoTime() - current.sampledAt() >= GPU_CACHE_NANOS) {
+        if (!current.attempted() || System.nanoTime() - current.sampledAt() >= GPU_CACHE_NANOS) {
             synchronized (observationLock) {
                 if (!closed && gpuWorker == null && current == gpuObservation) {
                     // A driver utility can be slow or absent. Refresh on demand in a daemon
@@ -121,19 +128,46 @@ final class SystemResourceProbe implements AutoCloseable {
     }
 
     private void refreshGpus() {
-        List<Gpu> gpus = List.of();
+        GpuSample sample = null;
+        boolean wasInterrupted = false;
         try {
-            gpus = List.copyOf(gpuProbe.read());
+            sample = gpuProbe.readSample();
         } catch (IOException unavailable) {
-            // A GPU driver utility is optional.
+            // A GPU driver utility is optional; preserve device identity without stale free VRAM.
         } catch (InterruptedException interrupted) {
+            wasInterrupted = true;
             Thread.currentThread().interrupt();
         } finally {
             synchronized (observationLock) {
-                gpuObservation = new GpuObservation(gpus, System.nanoTime());
+                if (sample != null) {
+                    gpuObservation = new GpuObservation(sample.gpus(), System.nanoTime(), true, sample.complete());
+                } else {
+                    GpuObservation current = gpuObservation;
+                    List<Gpu> retained = stripAvailableMemory(current.gpus());
+                    gpuObservation = wasInterrupted
+                        ? new GpuObservation(retained, current.sampledAt(), current.attempted(), false)
+                        : new GpuObservation(retained, System.nanoTime(), true, false);
+                }
                 gpuWorker = null;
             }
         }
+    }
+
+    private static List<Gpu> stripAvailableMemory(List<Gpu> gpus) {
+        if (gpus.isEmpty()) {
+            return gpus;
+        }
+        return gpus.stream()
+            .map(gpu -> gpu.freeMemoryBytes() == null ? gpu : new Gpu(
+                gpu.id(),
+                gpu.name(),
+                gpu.totalMemoryBytes(),
+                null,
+                gpu.vendor(),
+                gpu.computeCapability(),
+                gpu.driverVersion()
+            ))
+            .toList();
     }
 
     @Override

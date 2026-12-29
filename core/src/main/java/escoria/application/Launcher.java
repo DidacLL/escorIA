@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
@@ -26,6 +27,12 @@ public final class Launcher {
     private static final Duration STARTUP_TIMEOUT = Duration.ofSeconds(30);
     private static final Duration POLL_INTERVAL = Duration.ofMillis(150);
     private static final long PROBE_TIMEOUT_MILLIS = 750;
+    private static final java.util.concurrent.ExecutorService PROBE_EXECUTOR =
+        java.util.concurrent.Executors.newCachedThreadPool(action -> {
+            var thread = new Thread(action, "escoria-core-probe");
+            thread.setDaemon(true);
+            return thread;
+        });
 
     @FunctionalInterface
     interface ProcessStarter {
@@ -46,12 +53,13 @@ public final class Launcher {
             if (fireIndex + 1 >= flags.size()) {
                 throw new IllegalArgumentException("--fire-trigger requires a Trigger UUID");
             }
+            Path effectiveRoot = parseRootArgument(flags).orElse(ApplicationPaths.ROOT);
             UUID triggerId = UUID.fromString(flags.get(fireIndex + 1).strip());
             String payload = fireIndex + 2 < flags.size() ? normalizeTriggerPayload(flags.get(fireIndex + 2)) : null;
             Path appDir = resolveLauncherDirectory();
             fireTrigger(
-                ApplicationPaths.ROOT,
-                LocalProtocol.defaultSocketPath(),
+                effectiveRoot,
+                LocalProtocol.socketPath(effectiveRoot),
                 findExecutable(appDir, ApplicationPaths.CORE_LAUNCHER),
                 triggerId,
                 payload,
@@ -60,6 +68,11 @@ public final class Launcher {
                 POLL_INTERVAL
             );
             return;
+        }
+        if (flags.contains(ApplicationPaths.ROOT_ARGUMENT)) {
+            throw new IllegalArgumentException(
+                ApplicationPaths.ROOT_ARGUMENT + " is only supported with " + ApplicationPaths.FIRE_TRIGGER_ARGUMENT
+                    + "; use -Descoria.root or ESCORIA_ROOT for application launches.");
         }
         if (flags.contains("--core")) {
             Application.main(args);
@@ -93,12 +106,27 @@ public final class Launcher {
             STARTUP_TIMEOUT,
             POLL_INTERVAL
         )) {
-            String message = "Could not start escorIA. Check the installation's logs directory and try opening it again.";
+            String message = "Could not start escorIA. Check the logs in " + ApplicationPaths.LOGS + " and try opening it again.";
             if (!coreOnly && !java.awt.GraphicsEnvironment.isHeadless()) {
                 javax.swing.JOptionPane.showMessageDialog(null, message, "escorIA", javax.swing.JOptionPane.ERROR_MESSAGE);
             }
             throw new IOException(message);
         }
+    }
+
+    static Optional<Path> parseRootArgument(List<String> flags) {
+        if (flags == null || flags.isEmpty()) {
+            return Optional.empty();
+        }
+        int index = flags.indexOf(ApplicationPaths.ROOT_ARGUMENT);
+        if (index < 0) {
+            return Optional.empty();
+        }
+        if (index + 1 >= flags.size() || flags.get(index + 1) == null || flags.get(index + 1).isBlank()) {
+            throw new IllegalArgumentException(ApplicationPaths.ROOT_ARGUMENT + " requires a directory path");
+        }
+        String raw = normalizeTriggerPayload(flags.get(index + 1).strip());
+        return Optional.of(Path.of(raw).toAbsolutePath().normalize());
     }
 
     static boolean launch(
@@ -114,7 +142,8 @@ public final class Launcher {
         Duration startupTimeout,
         Duration pollInterval
     ) throws IOException {
-        if (!ensureCore(workingDirectory, LocalProtocol.socketPath(workingDirectory), coreExecutable,
+        Path root = normalizeRoot(workingDirectory);
+        if (!ensureCore(root, LocalProtocol.socketPath(root), coreExecutable,
             probe, starter, startupTimeout, pollInterval)) {
             return false;
         }
@@ -128,11 +157,11 @@ public final class Launcher {
             return false;
         }
         if (openSetup) {
-            starter.start(frontend, workingDirectory, ApplicationPaths.TRAY_ARGUMENT, ApplicationPaths.SETUP_ARGUMENT);
+            starter.start(frontend, root, ApplicationPaths.TRAY_ARGUMENT, ApplicationPaths.SETUP_ARGUMENT);
         } else if (openCompanion) {
-            starter.start(frontend, workingDirectory);
+            starter.start(frontend, root);
         } else {
-            starter.start(frontend, workingDirectory, ApplicationPaths.TRAY_ARGUMENT);
+            starter.start(frontend, root, ApplicationPaths.TRAY_ARGUMENT);
         }
         return true;
     }
@@ -147,7 +176,8 @@ public final class Launcher {
         Duration startupTimeout,
         Duration pollInterval
     ) throws IOException {
-        if (!ensureCore(workingDirectory, socketPath, coreExecutable,
+        Path root = normalizeRoot(workingDirectory);
+        if (!ensureCore(root, socketPath, coreExecutable,
             () -> probeCore(socketPath), starter, startupTimeout, pollInterval)) {
             throw new IOException("Core did not respond before trigger activation.");
         }
@@ -202,7 +232,7 @@ public final class Launcher {
 
     static boolean probeCore(Path socketPath) {
         var client = new CoreClient();
-        var probe = new FutureTask<>(() -> {
+        var probe = PROBE_EXECUTOR.submit(() -> {
             try {
                 client.connect(socketPath);
                 return client.ping();
@@ -212,7 +242,6 @@ public final class Launcher {
                 disconnect(client);
             }
         });
-        Thread.ofPlatform().daemon().name("escoria-core-probe").start(probe);
         try {
             return probe.get(PROBE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException interrupted) {
@@ -241,8 +270,12 @@ public final class Launcher {
         var builder = new ProcessBuilder(command)
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
             .redirectError(ProcessBuilder.Redirect.DISCARD);
-        if (workingDirectory != null && Files.isDirectory(workingDirectory)) {
-            builder.directory(workingDirectory.toFile());
+        Path root = normalizeRoot(workingDirectory);
+        if (root != null) {
+            builder.environment().put("ESCORIA_ROOT", root.toString());
+            if (Files.isDirectory(root)) {
+                builder.directory(root.toFile());
+            }
         }
         try {
             return builder.start();
@@ -250,6 +283,10 @@ public final class Launcher {
             LOG.log(Level.SEVERE, "Could not launch " + executable, failure);
             throw failure;
         }
+    }
+
+    private static Path normalizeRoot(Path workingDirectory) {
+        return workingDirectory == null ? null : workingDirectory.toAbsolutePath().normalize();
     }
 
     private static Path resolveLauncherDirectory() {

@@ -11,12 +11,20 @@ import java.util.concurrent.CompletableFuture;
 
 /** Single-instance installed Companion entry point, independent of Dashboard and Core. */
 public final class Main {
-    private static final CompletableFuture<Runnable> ready = new CompletableFuture<>();
+    private static volatile Runnable openAction;
+    private static volatile boolean stopped;
+    private static final CompletableFuture<Runnable> startup = new CompletableFuture<>();
 
     private Main() {}
 
     static void setOpenAction(Runnable open) {
-        ready.complete(open);
+        openAction = open;
+        if (open != null) {
+            stopped = false;
+            startup.complete(open);
+        } else {
+            stopped = true;
+        }
     }
 
     public static void main(String[] args) {
@@ -24,10 +32,19 @@ public final class Main {
         FrontendActivation activation;
         try {
             activation = FrontendActivation.open(ApplicationPaths.ROOT.resolve(ApplicationPaths.COMPANION_ACTIVATION_DIRECTORY), exit,
-                requestExit -> ready.copy().orTimeout(10, java.util.concurrent.TimeUnit.SECONDS).thenApply(open -> {
-                    if (!requestExit) Platform.runLater(open);
-                    return true;
-                }),
+                requestExit -> {
+                    if (stopped) return CompletableFuture.completedFuture(false);
+                    Runnable current = openAction;
+                    if (current != null) {
+                        if (!requestExit) Platform.runLater(current);
+                        return CompletableFuture.completedFuture(true);
+                    }
+                    return startup.copy().orTimeout(10, java.util.concurrent.TimeUnit.SECONDS).thenApply(open -> {
+                        if (stopped) return false;
+                        if (!requestExit) Platform.runLater(open);
+                        return true;
+                    });
+                },
                 () -> Platform.runLater(Platform::exit));
             if (activation == null) return;
         } catch (UnsupportedOperationException unsupported) {
@@ -43,7 +60,9 @@ public final class Main {
             System.err.println("Cannot close Companion activation: " + failure.getMessage());
             System.exit(1);
         } finally {
-            ready.completeExceptionally(new IllegalStateException("Companion closed before opening"));
+            stopped = true;
+            openAction = null;
+            startup.completeExceptionally(new IllegalStateException("Companion closed before opening"));
         }
     }
 }

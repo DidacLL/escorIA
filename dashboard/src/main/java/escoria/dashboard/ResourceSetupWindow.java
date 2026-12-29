@@ -14,7 +14,6 @@ import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -56,7 +55,7 @@ final class ResourceSetupWindow {
 
     private final Path root;
     private final ResourceSetupBackend backend;
-    private final OnnxCudaSetup cudaSetup;
+    private final AccelerationSetup accelerationSetup;
     private final Stage stage = new Stage();
     private final Runnable configurationChanged;
     private final Runnable restartCore;
@@ -72,9 +71,9 @@ final class ResourceSetupWindow {
     private final VBox choices = new VBox(10);
     private final VBox acceleration = new VBox(7);
     private final ComboBox<Acceleration> accelerator = new ComboBox<>();
-    private final TextField cudaDirectory = new TextField();
-    private final Label cudaStatus = new Label();
-    private final HBox cudaLocal = new HBox(6);
+    private final TextField gpuDirectory = new TextField();
+    private final Label gpuStatus = new Label();
+    private final HBox gpuLocal = new HBox(6);
     private final Button restart = new Button("Restart escorIA to apply runtime settings");
     private final VBox optional = new VBox(8);
     private final Button start = new Button("Start setup");
@@ -85,7 +84,7 @@ final class ResourceSetupWindow {
     private final Button done = new Button("Close");
     private final List<CapabilityRow> rows = new ArrayList<>();
     private final List<Runnable> closeCallbacks = new ArrayList<>();
-    private final AtomicBoolean cancellation = new AtomicBoolean();
+    private final ResourceFileTransfer.Cancellation cancellation = new ResourceFileTransfer.Cancellation();
     private final Timeline closing = new Timeline(new KeyFrame(Duration.millis(100), event -> checkClose()));
 
     private final PauseTransition gpuRetry = new PauseTransition(Duration.millis(500));
@@ -104,18 +103,23 @@ final class ResourceSetupWindow {
         @Override public String toString() { return label; }
     }
 
-    private record SetupChoices(List<CapabilityOptions> capabilities, boolean supported, boolean installAvailable,
-                                Optional<Path> configured, Optional<Path> detected, String gpuError) {}
+    private record SetupChoices(List<CapabilityOptions> capabilities, boolean recommended, boolean installAvailable,
+                                long downloadBytes, Optional<Path> configured, Optional<Path> detected, String gpuError) {}
     private LlamaCppSetupPane llamaPane;
 
     ResourceSetupWindow(Stage owner, Path root, Runnable configurationChanged) {
-        this(owner, root, configurationChanged, null);
+        this(owner, root, configurationChanged, null, AccelerationSetup.platformDefault(root));
     }
 
     ResourceSetupWindow(Stage owner, Path root, Runnable configurationChanged, Runnable restartCore) {
+        this(owner, root, configurationChanged, restartCore, AccelerationSetup.platformDefault(root));
+    }
+
+    ResourceSetupWindow(Stage owner, Path root, Runnable configurationChanged, Runnable restartCore,
+                        AccelerationSetup accelerationSetup) {
         this.root = root.toAbsolutePath().normalize();
         this.backend = new ResourceSetupBackend(this.root);
-        this.cudaSetup = new OnnxCudaSetup(this.root);
+        this.accelerationSetup = accelerationSetup == null ? AccelerationSetup.platformDefault(this.root) : accelerationSetup;
         this.configurationChanged = configurationChanged;
         this.restartCore = restartCore;
         stage.initOwner(owner);
@@ -133,21 +137,21 @@ final class ResourceSetupWindow {
         optional.setId("resource-setup-optional");
         var gpuHeading = new Label("Computational acceleration");
         gpuHeading.getStyleClass().add("dashboard-section-title");
-        cudaStatus.setWrapText(true);
-        cudaDirectory.setPromptText("Existing compatible native runtime directory");
-        cudaDirectory.setEditable(false);
-        HBox.setHgrow(cudaDirectory, Priority.ALWAYS);
-        var browseCuda = new Button("Browse…");
-        browseCuda.setOnAction(event -> {
-            Path selected = InputMediaSupport.chooseDirectory(cudaDirectory, "Select ONNX CUDA runtime directory");
-            if (selected != null) cudaDirectory.setText(selected.toAbsolutePath().toString());
+        gpuStatus.setWrapText(true);
+        gpuDirectory.setPromptText("Existing compatible native runtime directory");
+        gpuDirectory.setEditable(false);
+        HBox.setHgrow(gpuDirectory, Priority.ALWAYS);
+        var browseGpu = new Button("Browse…");
+        browseGpu.setOnAction(event -> {
+            Path selected = InputMediaSupport.chooseDirectory(gpuDirectory, "Select compatible GPU runtime directory");
+            if (selected != null) gpuDirectory.setText(selected.toAbsolutePath().toString());
         });
-        cudaLocal.getChildren().setAll(cudaDirectory, browseCuda);
-        cudaLocal.managedProperty().bind(cudaLocal.visibleProperty());
-        cudaLocal.visibleProperty().bind(accelerator.valueProperty().isEqualTo(Acceleration.REUSE));
+        gpuLocal.getChildren().setAll(gpuDirectory, browseGpu);
+        gpuLocal.managedProperty().bind(gpuLocal.visibleProperty());
+        gpuLocal.visibleProperty().bind(accelerator.valueProperty().isEqualTo(Acceleration.REUSE));
         accelerator.setMaxWidth(Double.MAX_VALUE);
         acceleration.getStyleClass().add("dashboard-card");
-        acceleration.getChildren().setAll(gpuHeading, accelerator, cudaStatus, cudaLocal);
+        acceleration.getChildren().setAll(gpuHeading, accelerator, gpuStatus, gpuLocal);
         acceleration.setVisible(false);
         acceleration.managedProperty().bind(acceleration.visibleProperty());
         var content = new VBox(12, acceleration, choices, optional);
@@ -212,7 +216,7 @@ final class ResourceSetupWindow {
 
     static void rememberDecision(Path root) throws IOException {
         Path file = dashboardSettings(root);
-        new KeyBindings(file).ensureTemplate();
+        KeyBindings.ensureTemplate(file);
         ConfigFileStore.writePropertyEntries(file, List.of(new ConfigFileStore.PropertyEntry(
             COMPLETED_KEY, "true", "", "", true)), "escorIA Dashboard settings");
     }
@@ -246,7 +250,7 @@ final class ResourceSetupWindow {
         llamaPane = null;
         done.setText("Close");
         skip.setText("Skip setup");
-        cancellation.set(false);
+        cancellation.reset();
         status.setText("Reading Core's hardware observations…");
         hardware.setText("");
         showProgress(false);
@@ -281,7 +285,8 @@ final class ResourceSetupWindow {
 
     private void loadRecommendations(SystemResources snapshot, long generation) {
         hardware.setText(formatHardware(snapshot));
-        if (!snapshot.gpuObservationComplete() && System.nanoTime() < gpuObservationDeadline) {
+        if (!snapshot.gpuObservationComplete() && snapshot.gpus().isEmpty()
+                && System.nanoTime() < gpuObservationDeadline) {
             status.setText("Detecting available graphics hardware…");
             gpuRetry.setOnFinished(event -> {
                 if (generation == loadGeneration) requestSnapshot(generation);
@@ -291,24 +296,25 @@ final class ResourceSetupWindow {
             return;
         }
         status.setText("Reading local resource choices…");
-        llamaPane = new LlamaCppSetupPane(root, snapshot, configurationChanged);
+        llamaPane = new LlamaCppSetupPane(root, snapshot, configurationChanged, this::updateControls);
         var optionalHeading = new Label("Optional language model");
         optionalHeading.getStyleClass().add("dashboard-section-title");
         optional.getChildren().setAll(optionalHeading, llamaPane);
         var task = new Task<SetupChoices>() {
             @Override protected SetupChoices call() throws IOException {
-                boolean supported = OnnxCudaSetup.isSupported(snapshot);
+                boolean recommended = accelerationSetup.isRecommended(snapshot);
                 Optional<Path> configured = Optional.empty();
                 Optional<Path> detected = Optional.empty();
                 String gpuError = "";
                 try {
-                    configured = cudaSetup.configuredDirectory();
-                    detected = cudaSetup.detectDirectory();
+                    configured = accelerationSetup.configuredDirectory();
+                    detected = accelerationSetup.detectDirectory();
                 } catch (IOException failure) {
                     gpuError = message(failure);
                 }
-                return new SetupChoices(backend.options(snapshot, supported || configured.isPresent()),
-                    supported, OnnxCudaSetup.canOfferInstall(snapshot), configured, detected, gpuError);
+                return new SetupChoices(backend.options(snapshot, recommended || configured.isPresent()),
+                    recommended, accelerationSetup.canInstallManaged(snapshot), accelerationSetup.managedDownloadBytes(),
+                    configured, detected, gpuError);
             }
         };
         loadingTask = task;
@@ -342,21 +348,21 @@ final class ResourceSetupWindow {
         accelerator.getItems().setAll(Acceleration.KEEP, Acceleration.CPU);
         if (setup.installAvailable()) accelerator.getItems().add(Acceleration.INSTALL);
         accelerator.getItems().add(Acceleration.REUSE);
-        cudaDirectory.setText(setup.detected().map(Path::toString).orElse(""));
+        gpuDirectory.setText(setup.detected().map(Path::toString).orElse(""));
         if (setup.configured().isPresent()) {
             accelerator.setValue(Acceleration.KEEP);
-            cudaStatus.setText("Configured GPU runtime: " + setup.configured().get());
-        } else if (setup.supported()) {
+            gpuStatus.setText("Configured GPU runtime: " + setup.configured().get());
+        } else if (setup.recommended()) {
             accelerator.setValue(setup.detected().isPresent() ? Acceleration.REUSE : Acceleration.INSTALL);
-            cudaStatus.setText("Compatible graphics hardware detected. The managed ONNX runtime download is "
-                + formatBytes(OnnxCudaSetup.downloadBytes()) + ". The runtime is checked on this computer before activation.");
+            gpuStatus.setText("Compatible graphics hardware detected. The managed GPU runtime download is "
+                + formatBytes(setup.downloadBytes()) + ". The runtime is checked on this computer before activation.");
         } else {
             accelerator.setValue(Acceleration.KEEP);
-            cudaStatus.setText(setup.installAvailable()
-                ? "CPU runtime included. The NVIDIA GPU or driver compatibility could not be established. You can select GPU acceleration explicitly after checking the driver."
-                : "CPU runtime included. The managed CUDA runtime requires a compatible NVIDIA GPU and driver. You can also select an existing compatible runtime.");
+            gpuStatus.setText(setup.installAvailable()
+                ? "CPU runtime included. GPU compatibility could not be established automatically. You can install or select an existing compatible runtime explicitly."
+                : "CPU runtime included. Managed GPU download is not available for this hardware or operating system, or you can select an existing compatible runtime directory.");
         }
-        if (!setup.gpuError().isBlank()) cudaStatus.setText(cudaStatus.getText() + " " + setup.gpuError());
+        if (!setup.gpuError().isBlank()) gpuStatus.setText(gpuStatus.getText() + " " + setup.gpuError());
         acceleration.setVisible(true);
     }
 
@@ -371,15 +377,15 @@ final class ResourceSetupWindow {
         final Path selectedDirectory;
         try {
             selections = rows.stream().map(CapabilityRow::selection).toList();
-            if (selectedAcceleration == Acceleration.REUSE && cudaDirectory.getText().isBlank()) {
+            if (selectedAcceleration == Acceleration.REUSE && gpuDirectory.getText().isBlank()) {
                 throw new IllegalArgumentException("Select an existing GPU runtime directory.");
             }
-            selectedDirectory = selectedAcceleration == Acceleration.REUSE ? Path.of(cudaDirectory.getText()) : null;
+            selectedDirectory = selectedAcceleration == Acceleration.REUSE ? Path.of(gpuDirectory.getText()) : null;
         } catch (IllegalArgumentException invalid) {
             status.setText(invalid.getMessage());
             return;
         }
-        cancellation.set(false);
+        cancellation.reset();
         provisioning = true;
         status.setText("Preparing selected resources…");
         showProgress(true);
@@ -394,18 +400,23 @@ final class ResourceSetupWindow {
                 String gpuError = "";
                 try {
                     if (selectedAcceleration == Acceleration.INSTALL) {
-                        gpuDirectory = cudaSetup.install(this::updateMessage, cancellation::get);
+                        gpuDirectory = accelerationSetup.installManaged(this::updateMessage, cancellation);
                     } else if (selectedAcceleration == Acceleration.REUSE) {
                         updateMessage("Checking existing GPU acceleration…");
-                        gpuDirectory = cudaSetup.useDirectory(selectedDirectory, cancellation::get);
+                        gpuDirectory = accelerationSetup.useDirectory(selectedDirectory, cancellation);
                     } else if (selectedAcceleration == Acceleration.CPU) {
-                        cpuSelected = cudaSetup.useCpu(cancellation::get);
+                        cpuSelected = accelerationSetup.useCpu(cancellation);
                     }
+                } catch (java.util.concurrent.CancellationException cancelled) {
+                    return new ProvisionResult(List.of(), false, "", null, false, "");
                 } catch (IOException | RuntimeException failure) {
                     gpuError = message(failure);
                 }
+                if (cancellation.getAsBoolean()) {
+                    return new ProvisionResult(List.of(), false, "", gpuDirectory, cpuSelected, gpuError);
+                }
                 List<Outcome> outcomes = backend.provision(selections, item -> {
-                    if (cancellation.get()) return;
+                    if (cancellation.getAsBoolean()) return;
                     String detail = item.capability().title() + " · " + item.message();
                     if (item.totalBytes() > 0) {
                         updateProgress(item.completedBytes(), item.totalBytes());
@@ -413,8 +424,8 @@ final class ResourceSetupWindow {
                             + formatBytes(item.totalBytes()) + ")";
                     } else updateProgress(-1, -1);
                     updateMessage(detail);
-                }, cancellation::get);
-                boolean successful = !cancellation.get() && gpuError.isEmpty() && outcomes.size() == selections.size()
+                }, cancellation);
+                boolean successful = !cancellation.getAsBoolean() && gpuError.isEmpty() && outcomes.size() == selections.size()
                     && outcomes.stream().allMatch(Outcome::success);
                 if (successful) {
                     try {
@@ -429,7 +440,7 @@ final class ResourceSetupWindow {
         };
         progress.progressProperty().bind(task.progressProperty());
         task.messageProperty().addListener((o, previous, next) -> {
-            if (!cancellation.get() && next != null && !next.isBlank()) status.setText(next);
+            if (!cancellation.getAsBoolean() && next != null && !next.isBlank()) status.setText(next);
         });
         task.setOnSucceeded(event -> {
             provisioning = false;
@@ -437,16 +448,16 @@ final class ResourceSetupWindow {
             showProgress(false);
             ProvisionResult result = task.getValue();
             if (result.gpuDirectory() != null) {
-                cudaDirectory.setText(result.gpuDirectory().toString());
+                gpuDirectory.setText(result.gpuDirectory().toString());
                 accelerator.setValue(Acceleration.KEEP);
-                cudaStatus.setText("GPU acceleration configured. Restart escorIA to activate it.");
+                gpuStatus.setText("GPU acceleration configured. Restart escorIA to activate it.");
                 restartRequired = true;
             } else if (result.cpuSelected()) {
                 accelerator.setValue(Acceleration.KEEP);
-                cudaStatus.setText("Built-in CPU runtime selected. Restart escorIA to activate the change.");
+                gpuStatus.setText("Built-in CPU runtime selected. Restart escorIA to activate the change.");
                 restartRequired = true;
             } else if (!result.gpuError().isEmpty()) {
-                cudaStatus.setText("GPU setup needs attention: " + result.gpuError());
+                gpuStatus.setText("GPU setup needs attention: " + result.gpuError());
             }
             for (Outcome outcome : result.outcomes()) {
                 for (CapabilityRow row : rows) {
@@ -461,7 +472,7 @@ final class ResourceSetupWindow {
             } else if (!result.markerError().isEmpty()) {
                 status.setText("Resources configured, but setup completion could not be remembered. "
                     + result.markerError());
-            } else if (cancellation.get()) {
+            } else if (cancellation.getAsBoolean()) {
                 status.setText("Setup cancelled. Completed choices were kept. Retry or skip the remaining choices.");
             } else {
                 status.setText("Some choices need attention. Correct or skip them, then try Start setup again.");
@@ -514,9 +525,9 @@ final class ResourceSetupWindow {
     }
 
     private void requestCancellation() {
-        if (provisioning && cancellation.compareAndSet(false, true)) {
+        if (provisioning && cancellation.cancel()) {
             status.setText("Cancelling setup; completed choices will be kept…");
-            cudaSetup.cancelProcess();
+            accelerationSetup.cancelProcess();
             updateControls();
         }
         if (llamaPane != null && llamaPane.busy()) llamaPane.cancel();
@@ -554,6 +565,8 @@ final class ResourceSetupWindow {
         closing.stop();
         gpuRetry.stop();
         requestCancellation();
+        cancellation.cancel();
+        accelerationSetup.cancelProcess();
         if (loadingTask != null) loadingTask.cancel();
         worker.shutdownNow();
     }
@@ -561,19 +574,21 @@ final class ResourceSetupWindow {
     private void updateControls() {
         boolean loading = loadingTask != null || gpuRetry.getStatus() == javafx.animation.Animation.Status.RUNNING;
         boolean applying = provisioning || recordingDecision;
-        start.setDisable(!loaded || loading || applying);
-        skip.setDisable(loading || applying);
-        reload.setVisible(loaded && !loading && !applying);
+        boolean llamaBusy = llamaPane != null && llamaPane.busy();
+        boolean anyBusy = applying || llamaBusy;
+        start.setDisable(!loaded || loading || anyBusy);
+        skip.setDisable(loading || anyBusy);
+        reload.setVisible(loaded && !loading && !anyBusy);
         reload.setManaged(reload.isVisible());
-        retry.setVisible(!loaded && !loading && !applying);
+        retry.setVisible(!loaded && !loading && !anyBusy);
         retry.setManaged(retry.isVisible());
         cancel.setVisible(provisioning);
         cancel.setManaged(provisioning);
-        cancel.setDisable(cancellation.get());
+        cancel.setDisable(cancellation.getAsBoolean());
         choices.setDisable(applying);
         acceleration.setDisable(applying || loading);
         restart.setVisible(restartRequired && restartCore != null);
-        restart.setDisable(applying || loading);
+        restart.setDisable(anyBusy || loading);
         if (llamaPane != null) llamaPane.setDisable(applying);
     }
 

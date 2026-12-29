@@ -44,7 +44,6 @@ try {
             "-DoutputDirectory=$inputDir")
     }
 
-
     $pom = [xml](Get-Content 'pom.xml' -Raw)
     $version = $pom.project.version
     $coreJar = "core-$version.jar"
@@ -60,11 +59,8 @@ try {
         Remove-Item -Force
 
     Run $Mvn @('-pl','core','javadoc:javadoc')
-    # Supply non-classpath content before jpackage enumerates the native package files.
     $documentation = Join-Path $build 'documentation'
-    $classesDir = Join-Path $build 'classes'
     Copy-Item 'core\target\reports\apidocs' $documentation -Recurse
-    New-Item -ItemType Directory -Path $classesDir | Out-Null
     Run "$bin\jlink.exe" @('--add-modules',
         'java.se,jdk.management,jdk.compiler,jdk.charsets,jdk.localedata,jdk.zipfs,jdk.crypto.ec,jdk.unsupported',
         '--output',$runtime)
@@ -78,7 +74,7 @@ win-console=false
 win-menu=false
 win-shortcut=false
 icon=$icon
-java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED
+java-options=--enable-native-access=ALL-UNNAMED
 "@, $utf8NoBom)
 
     $dashboardLauncher = Join-Path $build 'dashboard.properties'
@@ -89,7 +85,7 @@ win-console=false
 win-menu=false
 win-shortcut=false
 icon=$icon
-java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enable-native-access=javafx.graphics --module-path `$ROOTDIR/javafx --add-modules javafx.controls
+java-options=--enable-native-access=ALL-UNNAMED --enable-native-access=javafx.graphics --module-path `$ROOTDIR/javafx --add-modules javafx.controls
 "@, $utf8NoBom)
 
     $companionLauncher = Join-Path $build 'companion.properties'
@@ -100,7 +96,7 @@ win-console=false
 win-menu=false
 win-shortcut=false
 icon=$icon
-java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enable-native-access=javafx.graphics --module-path `$ROOTDIR/javafx --add-modules javafx.controls
+java-options=--enable-native-access=ALL-UNNAMED --enable-native-access=javafx.graphics --module-path `$ROOTDIR/javafx --add-modules javafx.controls
 "@, $utf8NoBom)
 
     $applicationOptions = @('--name','escorIA','--app-version',$AppVersion,
@@ -109,42 +105,22 @@ java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enabl
         '--add-launcher',"escorIA-dashboard=$dashboardLauncher",
         '--add-launcher',"escorIA-companion=$companionLauncher",
         '--runtime-image',$runtime,'--icon',$icon,
-        '--app-content',('"'+$javafxDir+'"'),
-        '--app-content',('"'+$documentation+'"'),
-        '--app-content',('"'+$classesDir+'"'),
-        '--java-options','-Descoria.root=$ROOTDIR',
+        '--app-content',$javafxDir,
+        '--app-content',$documentation,
         '--java-options','--enable-native-access=ALL-UNNAMED')
     Run "$bin\jpackage.exe" (@('--type','app-image') + $applicationOptions + @('--dest',$image))
 
-    $imagePreparation = Join-Path $PSScriptRoot 'prepare-app-image.ps1'
-    & $imagePreparation -Image (Join-Path $image 'escorIA')
+    foreach ($relative in @('javafx', 'documentation\index.html')) {
+        if (-not (Test-Path -LiteralPath (Join-Path (Join-Path $image 'escorIA') $relative))) {
+            throw "Missing application content: $relative"
+        }
+    }
 
     if (-not $SkipMsi) {
-        $resources = Join-Path $build 'wix-resources'
-        & (Join-Path $PSScriptRoot 'prepare-windows-upgrade.ps1') -Jdk $Jdk -Output $resources
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'escorIA-post-image.wsf') -Destination $resources
-
-        # Build directly from the launcher definitions. JDK 25's application-image
-        # metadata does not retain explicit false hints for additional shortcuts.
-        $hookEnvironment = @{
-            ESCORIA_BUILD_POWERSHELL = (Get-Process -Id $PID).Path
-            ESCORIA_IMAGE_PREPARATION = $imagePreparation
-        }
-        $oldEnvironment = @{}
-        try {
-            foreach ($entry in $hookEnvironment.GetEnumerator()) {
-                $oldEnvironment[$entry.Key] = [Environment]::GetEnvironmentVariable($entry.Key)
-                [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value)
-            }
-            Run "$bin\jpackage.exe" (@('--type','msi') + $applicationOptions + @(
-                '--resource-dir',$resources,'--win-per-user-install',
-                '--win-menu','--win-menu-group','escorIA','--win-shortcut','--win-shortcut-prompt',
-                '--install-dir','escorIA','--dest',$package))
-        } finally {
-            foreach ($entry in $oldEnvironment.GetEnumerator()) {
-                [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value)
-            }
-        }
+        Run "$bin\jpackage.exe" (@('--type','msi') + $applicationOptions + @(
+            '--win-per-user-install',
+            '--win-menu','--win-menu-group','escorIA','--win-shortcut','--win-shortcut-prompt',
+            '--install-dir','escorIA','--dest',$package))
     }
 } finally {
     Pop-Location

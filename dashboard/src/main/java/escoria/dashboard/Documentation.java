@@ -48,7 +48,7 @@ public final class Documentation {
     private static void openPage(String relativePath) throws IOException {
         Path installed = ApplicationPaths.DOCUMENTATION.resolve(relativePath);
         if (Files.isRegularFile(installed)) {
-            Desktop.getDesktop().browse(installed.toUri());
+            browseAsync(installed);
             return;
         }
 
@@ -56,11 +56,25 @@ public final class Documentation {
         for (Path devRoot : DEV_ROOTS) {
             Path devPage = devRoot.resolve(relativePath);
             if (Files.isRegularFile(devPage)) {
-                Desktop.getDesktop().browse(devPage.toUri());
+                browseAsync(devPage);
                 return;
             }
         }
 
         throw new IOException("Documentation not available: " + installed);
+    }
+
+    private static void browseAsync(Path page) throws IOException {
+        if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+            throw new IOException("Desktop browser launch is unavailable for " + page);
+        }
+        Thread.ofPlatform().daemon().name("dashboard-open-docs").start(() -> {
+            try {
+                Desktop.getDesktop().browse(page.toUri());
+            } catch (IOException | RuntimeException failure) {
+                java.util.logging.Logger.getLogger(Documentation.class.getName())
+                    .log(java.util.logging.Level.WARNING, "Could not open documentation " + page, failure);
+            }
+        });
     }
 }

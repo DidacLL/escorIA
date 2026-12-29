@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
@@ -161,22 +162,39 @@ final class ResourceSetupBackend {
             }
             try {
                 var before = readSettings();
-                Map<String, String> replacement;
+                Map<String, String> setValues;
                 String message;
+                boolean replacingModel = false;
                 if (selection.action() == Action.DOWNLOAD) {
                     if (catalog == null) {
                         catalog = readCatalog();
                     }
                     CatalogEntry entry = findRecommendation(catalog, selection);
-                    Path installed = install(entry, progress, cancelled);
-                    replacement = installSettings(entry, installed, true);
+                    Path installed = install(entry, progress, cancelled, before);
+                    setValues = installSettings(entry, installed, true);
+                    replacingModel = !sameConfiguredPaths(capability, setValues, before);
                     message = "Installed " + entry.title() + ".";
                 } else {
-                    replacement = localSettings(selection, before);
-                    message = "Using existing local resources; existing model tuning was retained.";
+                    setValues = localSettings(selection, before);
+                    replacingModel = !sameConfiguredPaths(capability, setValues, before);
+                    boolean hasExistingParams = replacingModel && hasConfiguredCapabilityParameters(capability, before);
+                    message = hasExistingParams
+                        ? "Using existing local resources. Review model parameters in Configuration if this model requires different settings."
+                        : "Using existing local resources.";
                 }
                 ResourceFileTransfer.checkCancelled(cancelled);
-                activate(capability, before, replacement);
+                var effective = new LinkedHashMap<>(before);
+                effective.putAll(setValues);
+                validate(capability, effective);
+                ResourceFileTransfer.checkCancelled(cancelled);
+                activate(capability, before, setValues);
+                if (replacingModel && capability == Capability.NLI) {
+                    String notice = nliLabelDisagreementNotice(
+                        effective, resolvePath(effective.get("nli.onnx.model"), "NLI model"));
+                    if (!notice.isEmpty()) {
+                        message = message + " " + notice;
+                    }
+                }
                 outcomes.add(new Outcome(capability, true, message));
             } catch (CancellationException interrupted) {
                 stopped = true;
@@ -263,7 +281,7 @@ final class ResourceSetupBackend {
             }
         }
         for (String key : entry.settings().keySet()) {
-            if (!allowedSettings(entry.capability()).contains(key) || entry.settings().get(key) == null) {
+            if (key == null || key.isBlank() || entry.settings().get(key) == null) {
                 throw new IOException("Invalid setting " + key + " for recommendation " + entry.id());
             }
         }
@@ -338,9 +356,19 @@ final class ResourceSetupBackend {
         return Math.max(entry.downloadBytes(), expanded);
     }
 
-    private Path install(CatalogEntry entry, Consumer<Progress> progress, BooleanSupplier cancelled)
-            throws IOException {
+    private Path install(CatalogEntry entry, Consumer<Progress> progress, BooleanSupplier cancelled,
+                         Map<String, String> currentSettings) throws IOException {
         var capability = entry.capability();
+        Optional<Path> configured = resolveConfiguredDirectory(entry, currentSettings);
+        if (configured.isPresent()) {
+            try {
+                validateInstalled(entry, configured.get(), cancelled);
+                progress.accept(new Progress(capability, "Reusing configured local files.", 1, 1));
+                return configured.get();
+            } catch (IOException notMatching) {
+                // Configured path points to a different or incomplete resource; check managed installations.
+            }
+        }
         Path parent = resources.resolve(capability.name().toLowerCase(Locale.ROOT));
         Files.createDirectories(parent);
         Path target = parent.resolve(entry.id() + "-" + fingerprint(entry.files()));
@@ -349,12 +377,14 @@ final class ResourceSetupBackend {
                 validateInstalled(entry, target, cancelled);
                 progress.accept(new Progress(capability, "Reusing verified local files.", 1, 1));
                 return target;
-            } catch (IOException invalid) {
-                // A directory already owned or edited by the user is never overwritten.
-                target = parent.resolve(entry.id() + "-" + UUID.randomUUID());
+            } catch (IOException damagedOrIncomplete) {
+                // Preserve damaged or incomplete canonical directory; check alternatives or install fresh.
             }
-        } else if (Files.exists(target)) {
-            target = parent.resolve(entry.id() + "-" + UUID.randomUUID());
+        }
+        Optional<Path> reusable = findReusableInstallation(entry, parent, target, cancelled);
+        if (reusable.isPresent()) {
+            progress.accept(new Progress(capability, "Reusing verified local files.", 1, 1));
+            return reusable.get();
         }
 
         long free = Files.getFileStore(parent).getUsableSpace();
@@ -390,14 +420,17 @@ final class ResourceSetupBackend {
             ResourceFileTransfer.checkCancelled(cancelled);
             validate(entry.capability(), installSettings(entry, staging, false));
             // The complete resource directory is installed before any owner setting refers to it.
-            // Avoid replacing existing directories, even if a concurrent operation used the same ID.
+            // Preserve any existing damaged or concurrent directory by publishing to an alternative name.
+            Path destination = Files.exists(target)
+                ? parent.resolve(entry.id() + "-" + UUID.randomUUID())
+                : target;
             try {
-                Files.move(staging, target);
+                Files.move(staging, destination);
             } catch (FileAlreadyExistsException alreadyPresent) {
-                target = parent.resolve(entry.id() + "-" + UUID.randomUUID());
-                Files.move(staging, target);
+                destination = parent.resolve(entry.id() + "-" + UUID.randomUUID());
+                Files.move(staging, destination);
             }
-            return target;
+            return destination;
         } catch (RuntimeException | IOException failure) {
             try {
                 ResourceFileTransfer.deleteTree(staging);
@@ -420,8 +453,102 @@ final class ResourceSetupBackend {
         };
     }
 
+    private Optional<Path> resolveConfiguredDirectory(CatalogEntry entry, Map<String, String> currentSettings) {
+        if (currentSettings == null || currentSettings.isEmpty()) {
+            return Optional.empty();
+        }
+        Path candidateRoot = null;
+        for (LocalField field : localFields(entry.capability())) {
+            String configuredValue = currentSettings.get(field.key());
+            String entryRel = entry.settings().get(field.key());
+            if (blank(configuredValue) || blank(entryRel)) {
+                return Optional.empty();
+            }
+            final Path configuredPath;
+            final Path relPath;
+            try {
+                configuredPath = resolvePath(configuredValue, field.label());
+                relPath = Path.of(entryRel.replace('\\', '/')).normalize();
+            } catch (IOException | RuntimeException invalid) {
+                return Optional.empty();
+            }
+            if (relPath.toString().isEmpty() || relPath.toString().equals(".")) {
+                return Optional.empty();
+            }
+            if (!configuredPath.endsWith(relPath)) {
+                return Optional.empty();
+            }
+            Path rootForField = configuredPath;
+            for (int i = 0; i < relPath.getNameCount(); i++) {
+                rootForField = rootForField.getParent();
+                if (rootForField == null) {
+                    return Optional.empty();
+                }
+            }
+            if (candidateRoot == null) {
+                candidateRoot = rootForField;
+            } else if (!candidateRoot.equals(rootForField)) {
+                return Optional.empty();
+            }
+        }
+        if (candidateRoot == null || !Files.isDirectory(candidateRoot)
+                || isStagingDirectory(candidateRoot.getFileName())) {
+            return Optional.empty();
+        }
+        String dirName = candidateRoot.getFileName() == null ? "" : candidateRoot.getFileName().toString();
+        boolean matchesId = dirName.equals(entry.id()) || dirName.startsWith(entry.id() + "-");
+        boolean cryptographicallyVerifiable = !entry.files().isEmpty()
+            && entry.files().stream().allMatch(file ->
+                !file.archive() && file.sha256() != null && !file.sha256().isBlank());
+        if (!matchesId && !cryptographicallyVerifiable) {
+            return Optional.empty();
+        }
+        return Optional.of(candidateRoot);
+    }
+
+    private Optional<Path> findReusableInstallation(CatalogEntry entry, Path parent, Path primaryTarget,
+                                                    BooleanSupplier cancelled) throws IOException {
+        List<Path> candidates;
+        try (var stream = Files.list(parent)) {
+            candidates = stream.filter(Files::isDirectory)
+                .filter(dir -> !dir.equals(primaryTarget))
+                .filter(dir -> {
+                    String name = dir.getFileName().toString();
+                    return !isStagingName(name)
+                        && (name.equals(entry.id()) || name.startsWith(entry.id() + "-"));
+                })
+                .sorted(Comparator.comparing(dir -> dir.getFileName().toString()))
+                .toList();
+        }
+        for (Path candidate : candidates) {
+            ResourceFileTransfer.checkCancelled(cancelled);
+            try {
+                validateInstalled(entry, candidate, cancelled);
+                return Optional.of(candidate);
+            } catch (IOException invalid) {
+                // Skip damaged or incomplete candidate and continue scanning alternatives.
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static boolean isStagingDirectory(Path name) {
+        return name != null && isStagingName(name.toString());
+    }
+
+    private static boolean isStagingName(String name) {
+        return name.startsWith(".setup-") || name.startsWith("setup-");
+    }
+
     private void validateInstalled(CatalogEntry entry, Path directory, BooleanSupplier cancelled)
             throws IOException {
+        try (var entries = Files.list(directory)) {
+            boolean hasStaging = entries.anyMatch(path -> isStagingDirectory(path.getFileName()));
+            if (hasStaging) {
+                throw new IOException("Incomplete installation in " + directory.getFileName()
+                    + ": unfinished staging files present.");
+            }
+        }
         for (ResourceFile file : entry.files()) {
             ResourceFileTransfer.checkCancelled(cancelled);
             if (!file.archive()) {
@@ -438,15 +565,17 @@ final class ResourceSetupBackend {
             var value = settings.get(field.key());
             if (value != null && !value.isBlank()) {
                 Path target = ResourceFileTransfer.safeChild(directory, value);
-                settings.put(field.key(), relative ? root.relativize(target).toString() : target.toString());
+                settings.put(field.key(),
+                    relative && target.startsWith(root) ? root.relativize(target).toString() : target.toString());
             }
         }
         return settings;
     }
 
     private Map<String, String> localSettings(Selection selection, Map<String, String> current) throws IOException {
+        var capability = selection.capability();
         var result = new LinkedHashMap<String, String>();
-        for (LocalField field : localFields(selection.capability())) {
+        for (LocalField field : localFields(capability)) {
             Path selected = selection.localPaths().get(field.key());
             if (selected == null) {
                 if (field.required()) {
@@ -457,7 +586,7 @@ final class ResourceSetupBackend {
             Path absolute = selected.isAbsolute() ? selected.normalize() : root.resolve(selected).normalize();
             result.put(field.key(), absolute.toString());
         }
-        if (selection.capability() == Capability.OCR && blank(current.get("tesseract.language"))) {
+        if (capability == Capability.OCR && blank(current.get("tesseract.language"))) {
             var directory = resolvePath(result.get("tesseract.tessdata"), "Tesseract data folder");
             if (!Files.isRegularFile(directory.resolve("eng.traineddata")) && Files.isDirectory(directory)) {
                 try (var files = Files.list(directory)) {
@@ -465,34 +594,87 @@ final class ResourceSetupBackend {
                         .map(path -> path.getFileName().toString())
                         .filter(name -> name.endsWith(".traineddata") && !name.equals("osd.traineddata"))
                         .map(name -> name.substring(0, name.length() - ".traineddata".length()))
-                        .sorted().findFirst().orElse("eng");
-                    result.put("tesseract.language", detected);
+                        .sorted().findFirst().orElse(null);
+                    if (detected != null) {
+                        result.put("tesseract.language", detected);
+                    }
                 }
             }
         }
-        return result;
+        return Map.copyOf(result);
+    }
+
+    private boolean sameConfiguredPaths(Capability capability, Map<String, String> selectedValues,
+                                        Map<String, String> current) {
+        for (LocalField field : localFields(capability)) {
+            String selected = selectedValues.get(field.key());
+            String existing = current.get(field.key());
+            if (blank(selected) && blank(existing)) {
+                continue;
+            }
+            if (blank(selected) || blank(existing)) {
+                return false;
+            }
+            try {
+                if (!resolvePath(selected, field.label()).equals(resolvePath(existing, field.label()))) {
+                    return false;
+                }
+            } catch (IOException invalid) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean hasConfiguredCapabilityParameters(Capability capability, Map<String, String> current) {
+        if (current == null || current.isEmpty()) {
+            return false;
+        }
+        var pathKeys = new HashSet<String>();
+        for (LocalField field : localFields(capability)) {
+            pathKeys.add(field.key());
+        }
+        for (String key : allowedSettings(capability)) {
+            if (!pathKeys.contains(key) && !blank(current.get(key))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void activate(Capability capability, Map<String, String> original,
-                          Map<String, String> replacement) throws IOException {
+                          Map<String, String> setValues) throws IOException {
         // The Configuration editor uses the same class monitor when applying property patches.
         // Re-read immediately before activation so an intervening owner edit is preserved.
         synchronized (ConfigFileStore.class) {
             var current = readSettings();
-            for (var entry : replacement.entrySet()) {
-                if (!Objects.equals(original.get(entry.getKey()), current.get(entry.getKey()))
-                        && !Objects.equals(entry.getValue(), current.get(entry.getKey()))) {
-                    throw new IOException("Setting changed while setup was running: " + entry.getKey()
+            for (String key : allowedSettings(capability)) {
+                String origValue = original.get(key);
+                String currValue = current.get(key);
+                if (!Objects.equals(origValue, currValue)) {
+                    if (setValues.containsKey(key) && Objects.equals(setValues.get(key), currValue)) {
+                        continue;
+                    }
+                    throw new IOException("Setting changed while setup was running: " + key
                         + ". The local resource is available but the owner's newer setting was preserved.");
                 }
             }
-            var effective = new LinkedHashMap<>(current);
-            effective.putAll(replacement);
-            validate(capability, effective);
-            List<ConfigFileStore.PropertyEntry> changes = replacement.entrySet().stream()
-                .map(entry -> new ConfigFileStore.PropertyEntry(entry.getKey(), entry.getValue(), "", "", true))
-                .toList();
-            ConfigFileStore.writePropertyEntries(settingsFile, changes, "escorIA owner settings");
+            var existingByKey = new LinkedHashMap<String, ConfigFileStore.PropertyEntry>();
+            if (Files.isRegularFile(settingsFile)) {
+                for (ConfigFileStore.PropertyEntry entry : ConfigFileStore.readPropertyEntries(settingsFile)) {
+                    existingByKey.putIfAbsent(entry.key(), entry);
+                }
+            }
+            var changes = new ArrayList<ConfigFileStore.PropertyEntry>();
+            for (var entry : setValues.entrySet()) {
+                ConfigFileStore.PropertyEntry existing = existingByKey.get(entry.getKey());
+                changes.add(existing != null
+                    ? existing.withValue(entry.getValue(), true)
+                    : new ConfigFileStore.PropertyEntry(entry.getKey(), entry.getValue(), "", "", true));
+            }
+            if (!changes.isEmpty()) {
+                ConfigFileStore.writePropertyEntries(settingsFile, changes, "escorIA owner settings");
+            }
         }
     }
 
@@ -503,12 +685,17 @@ final class ResourceSetupBackend {
     private void validate(Capability capability, Map<String, String> settings) throws IOException {
         for (LocalField field : localFields(capability)) {
             Path path = resolvePath(settings.get(field.key()), field.label());
+            if (Files.notExists(path)) {
+                throw new IOException("Incomplete or missing " + field.label() + ": " + path);
+            }
             if (field.directory()) {
                 if (!Files.isDirectory(path)) {
-                    throw new IOException(field.label() + " is not a directory: " + path);
+                    throw new IOException("Damaged or incompatible " + field.label() + " (expected a directory): " + path);
                 }
-            } else if (!Files.isRegularFile(path) || Files.size(path) == 0) {
-                throw new IOException(field.label() + " is missing or empty: " + path);
+            } else if (!Files.isRegularFile(path)) {
+                throw new IOException("Damaged " + field.label() + " (not a regular file): " + path);
+            } else if (Files.size(path) == 0) {
+                throw new IOException("Damaged " + field.label() + " (0 bytes): " + path);
             }
         }
         switch (capability) {
@@ -527,8 +714,13 @@ final class ResourceSetupBackend {
                 }
                 for (String code : language.split("\\+")) {
                     Path trained = ResourceFileTransfer.safeChild(directory, code.strip() + ".traineddata");
+                    if (Files.notExists(trained)) {
+                        throw new IOException("Incompatible OCR resource: Tesseract language data is missing: "
+                            + trained.getFileName());
+                    }
                     if (!Files.isRegularFile(trained) || Files.size(trained) == 0) {
-                        throw new IOException("Tesseract language data is missing: " + trained.getFileName());
+                        throw new IOException("Damaged OCR resource (empty or invalid file): "
+                            + trained.getFileName());
                     }
                 }
             }
@@ -537,7 +729,7 @@ final class ResourceSetupBackend {
                 if (!Files.isRegularFile(directory.resolve("am/final.mdl"))
                         || !Files.isRegularFile(directory.resolve("conf/model.conf"))
                         || !Files.isDirectory(directory.resolve("graph"))) {
-                    throw new IOException("Choose an unpacked Vosk model containing am, conf and graph directories.");
+                    throw new IOException("Incompatible speech resource: choose an unpacked Vosk model containing am, conf and graph directories.");
                 }
             }
         }
@@ -547,44 +739,96 @@ final class ResourceSetupBackend {
         try {
             var json = JSON.readTree(tokenizer.toFile());
             if (!json.isObject() || !json.path("model").isObject()) {
-                throw new IOException("Expected a Hugging Face tokenizer.json file: " + tokenizer);
+                throw new IOException("Incompatible resource: expected a Hugging Face tokenizer.json file: " + tokenizer);
             }
         } catch (RuntimeException invalid) {
-            throw new IOException("Invalid tokenizer JSON: " + tokenizer, invalid);
+            throw new IOException("Incompatible resource: invalid tokenizer JSON: " + tokenizer, invalid);
         }
     }
 
+    /**
+     * Mirrors {@code OnnxNliJudge}: explicit {@code nli.onnx.labels} takes precedence over
+     * {@code config.json} without requiring {@code config.json} to be present or valid.
+     */
     private static void validateNliLabels(Map<String, String> settings, Path model) throws IOException {
         String override = settings.get("nli.onnx.labels");
-        var labels = new ArrayList<String>();
+        if (!blank(override)) {
+            if (normalizeNliLabels(List.of(override.split(",", -1))) == null) {
+                throw new IOException("Incompatible NLI model: requires distinct entailment, contradiction and neutral labels.");
+            }
+            return;
+        }
+        Path config = model.resolveSibling("config.json");
+        if (!Files.isRegularFile(config)) {
+            throw new IOException("Incompatible NLI model: choose an NLI model with config.json id2label metadata, or configure nli.onnx.labels.");
+        }
+        List<String> configLabels = readNliConfigLabels(config);
+        if (configLabels == null) {
+            throw new IOException("Incompatible NLI model: requires distinct entailment, contradiction and neutral labels.");
+        }
+    }
+
+    /** Best-effort notice when an explicit nli.onnx.labels override differs from a replaced model's config.json. */
+    private static String nliLabelDisagreementNotice(Map<String, String> settings, Path model) {
+        String override = settings.get("nli.onnx.labels");
         if (blank(override)) {
-            Path config = model.resolveSibling("config.json");
-            if (!Files.isRegularFile(config)) {
-                throw new IOException("Choose an NLI model with config.json id2label metadata, or configure nli.onnx.labels.");
+            return "";
+        }
+        List<String> configured = normalizeNliLabels(List.of(override.split(",", -1)));
+        if (configured == null) {
+            return "";
+        }
+        Path config = model.resolveSibling("config.json");
+        if (!Files.isRegularFile(config)) {
+            return "";
+        }
+        try {
+            List<String> configLabels = readNliConfigLabels(config);
+            if (configLabels != null && !configured.equals(configLabels)) {
+                return "Configured nli.onnx.labels (" + String.join(",", configured)
+                    + ") differs from this model's config.json id2label (" + String.join(",", configLabels)
+                    + "); update or remove nli.onnx.labels in Configuration if unintended.";
             }
-            try {
-                var values = JSON.readTree(config.toFile()).path("id2label");
-                if (values.isObject() && values.size() == 3) {
-                    for (int i = 0; i < 3; i++) labels.add(values.path(Integer.toString(i)).asString(""));
+        } catch (IOException ignored) {
+            // Malformed config.json does not affect an explicit nli.onnx.labels override.
+        }
+        return "";
+    }
+
+    private static List<String> readNliConfigLabels(Path config) throws IOException {
+        var raw = new ArrayList<String>(3);
+        try {
+            var values = JSON.readTree(config.toFile()).path("id2label");
+            if (values.isObject() && values.size() == 3) {
+                for (int i = 0; i < 3; i++) {
+                    raw.add(values.path(Integer.toString(i)).asString(""));
                 }
-            } catch (RuntimeException invalid) {
-                throw new IOException("Invalid NLI model config.json", invalid);
             }
-        } else {
-            labels.addAll(List.of(override.split(",", -1)));
+        } catch (RuntimeException invalid) {
+            throw new IOException("Incompatible NLI model: invalid config.json", invalid);
         }
-        var distinct = new HashSet<String>();
+        return normalizeNliLabels(raw);
+    }
+
+    private static List<String> normalizeNliLabels(List<String> labels) {
+        if (labels.size() != 3) {
+            return null;
+        }
+        var normalized = new ArrayList<String>(3);
+        var distinct = new HashSet<String>(3);
         for (String label : labels) {
-            switch (label.strip().toUpperCase(Locale.ROOT)) {
-                case "ENTAILMENT", "SUPPORTED" -> distinct.add("entailment");
-                case "CONTRADICTION", "CONTRADICTED" -> distinct.add("contradiction");
-                case "NEUTRAL" -> distinct.add("neutral");
-                default -> { }
+            String canonical = switch (label.strip().toUpperCase(Locale.ROOT)) {
+                case "ENTAILMENT", "SUPPORTED" -> "entailment";
+                case "CONTRADICTION", "CONTRADICTED" -> "contradiction";
+                case "NEUTRAL" -> "neutral";
+                default -> null;
+            };
+            if (canonical == null || !distinct.add(canonical)) {
+                return null;
             }
+            normalized.add(canonical);
         }
-        if (labels.size() != 3 || distinct.size() != 3) {
-            throw new IOException("The NLI model requires distinct entailment, contradiction and neutral labels.");
-        }
+        return normalized;
     }
 
     private Path resolvePath(String value, String label) throws IOException {

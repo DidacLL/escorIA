@@ -4,9 +4,15 @@ import escoria.protocol.ApplicationPaths;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -67,7 +73,7 @@ public class LogView extends BorderPane {
     private BufferedReader reader;
     private Path openedFile;
     private Object fileKey;
-    private java.nio.file.attribute.FileTime fileCreationTime;
+    private FileTime fileCreationTime;
     private long observedSize;
     private long readerRevision = -1;
     private volatile long revision;
@@ -214,15 +220,7 @@ public class LogView extends BorderPane {
                 || attributes.size() < observedSize;
             if (replace) {
                 closeReader();
-                var channel = java.nio.channels.FileChannel.open(selected, java.nio.file.StandardOpenOption.READ);
-                boolean truncated = attributes.size() > MAX_INITIAL_BYTES;
-                if (truncated) {
-                    channel.position(attributes.size() - MAX_INITIAL_BYTES);
-                }
-                reader = new BufferedReader(java.nio.channels.Channels.newReader(channel, java.nio.charset.StandardCharsets.UTF_8));
-                if (truncated) {
-                    reader.readLine(); // Skip partial leading line after seek.
-                }
+                reader = openTailReader(selected, attributes.size(), MAX_INITIAL_BYTES);
                 openedFile = selected;
                 fileKey = attributes.fileKey();
                 fileCreationTime = attributes.creationTime();
@@ -243,6 +241,31 @@ public class LogView extends BorderPane {
             return new LogUpdate(available, selected, text.toString(), replace);
         } catch (IOException failure) {
             closeReader();
+            throw failure;
+        }
+    }
+
+    static BufferedReader openTailReader(Path file, long fileSize, long maxInitialBytes) throws IOException {
+        FileChannel channel = FileChannel.open(file, StandardOpenOption.READ);
+        try {
+            boolean truncated = fileSize > maxInitialBytes;
+            if (truncated) {
+                channel.position(fileSize - maxInitialBytes);
+            }
+            var decoder = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPLACE)
+                .onUnmappableCharacter(CodingErrorAction.REPLACE);
+            var tailReader = new BufferedReader(Channels.newReader(channel, decoder, -1));
+            if (truncated) {
+                tailReader.readLine(); // Skip partial leading line after byte seek.
+            }
+            return tailReader;
+        } catch (IOException | RuntimeException failure) {
+            try {
+                channel.close();
+            } catch (IOException suppressed) {
+                failure.addSuppressed(suppressed);
+            }
             throw failure;
         }
     }
@@ -278,6 +301,11 @@ public class LogView extends BorderPane {
         }
     }
 
+    void dispose() {
+        setObserving(false);
+        readerExecutor.shutdown();
+    }
+
     private void closeReader() {
         try {
             if (reader != null) reader.close();
@@ -287,6 +315,7 @@ public class LogView extends BorderPane {
             reader = null;
             openedFile = null;
             fileKey = null;
+            fileCreationTime = null;
             observedSize = 0;
             readerRevision = -1;
         }

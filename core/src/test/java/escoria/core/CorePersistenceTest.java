@@ -15,9 +15,11 @@ import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CorePersistenceTest {
@@ -124,6 +126,42 @@ class CorePersistenceTest {
             recorder.removeHandler(handler);
 
         }
+    }
+
+    record MatrixRecord(String name, double[][] matrix) {}
+
+    @Test
+    void historicalIntermediateOutputsPreserveNullElementsAndSnapshotsDetachArrays() throws Exception {
+        var id = UUID.randomUUID();
+        var database = new Database(home.resolve("escoria.db"));
+        database.open();
+        try {
+            insert(id, DocumentTextExtract.class.getName(), Instant.now());
+            database.recordIntermediateOutput(id, 0, "first").join();
+            database.recordIntermediateOutput(id, 1, null).join();
+            database.recordIntermediateOutput(id, 2, "third").join();
+
+            List<String> outputs = database.getIntermediateOutputs(id, String.class);
+            assertEquals(3, outputs.size());
+            assertEquals("first", outputs.get(0));
+            assertNull(outputs.get(1));
+            assertEquals("third", outputs.get(2));
+        } finally {
+            database.close();
+        }
+
+        double[][] matrix = {{1.0, 2.0}, {3.0, 4.0}};
+        var record = new MatrixRecord("scores", matrix);
+        Object captured = Database.captureValue(record);
+        Object[] checkpoint = Database.captureCheckpointValues(new Object[]{record});
+        matrix[0][1] = 99.0;
+
+        @SuppressWarnings("unchecked")
+        var fields = (java.util.Map<String, Object>) captured;
+        assertArrayEquals(new double[]{1.0, 2.0}, (double[]) ((Object[]) fields.get("matrix"))[0]);
+        assertArrayEquals(new double[]{1.0, 2.0}, ((MatrixRecord) checkpoint[0]).matrix()[0]);
+
+        assertThrows(IllegalArgumentException.class, () -> Database.captureValue(new Object()));
     }
 
     private void insert(UUID id, String type, Instant finish) throws Exception {

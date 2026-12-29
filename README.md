@@ -42,25 +42,19 @@ Open `escorIA.exe` from the Start menu or its shortcut. It starts the resident C
 
 ### Local resource setup
 
-Choose **Launch escorIA** when the interactive installer finishes or open escorIA afterwards. The first application launch offers the local resource setup. It obtains the existing Core resource snapshot and suggests usable model sizes for text embeddings, evidence evaluation, extractive question answering, OCR and speech recognition. Choose the recommended downloads, alternative models, existing local resources or Skip. The owner can reopen the setup from Dashboard **Configuration → Resource setup…** or `escorIA.exe --setup`.
+Open escorIA after installation. The first application launch offers the local resource setup. It obtains the existing Core resource snapshot and suggests usable model sizes for text embeddings, evidence evaluation, extractive question answering, OCR and speech recognition. Choose the recommended downloads, alternative models, existing local resources or Skip. The owner can reopen the setup from Dashboard **Configuration → Resource setup…** or `escorIA.exe --setup`.
 
-The Windows package includes the CPU ONNX Runtime, Tesseract and Vosk runtime libraries. Setup can obtain the compatible ONNX CUDA runtime and NVIDIA redistributable libraries on Windows x64 when the GPU and driver support them. The downloaded native libraries are managed under `tools/onnx-cuda`, and setup checks actual CUDA execution in an isolated Core process before selecting them. Existing compatible native libraries can also be reused. Restart escorIA to activate a changed runtime selection.
+The Windows package includes the CPU ONNX Runtime, Tesseract and Vosk runtime libraries. Setup can obtain a compatible ONNX CUDA runtime and NVIDIA redistributable libraries on Windows x64 under `tools/onnx-cuda` in `ApplicationPaths.ROOT`, guided by observed GPU and driver support without locking out explicit owner installation. Setup checks actual CUDA execution in an isolated Core process before selecting them. Existing compatible native libraries can also be reused. Restart escorIA to activate a changed runtime selection.
 
-Model and language data are acquired when selected in setup. Downloaded non-LLM resources are stored under the application's `resources` directory and selected in `configuration/escoria.properties`. The owner-editable `resource-recommendations.json` records source URLs, licenses, CPU/GPU memory and disk estimates and settings for the suggested artifacts.
+Model and language data are acquired when selected in setup. Downloaded non-LLM resources are stored under `resources` in `ApplicationPaths.ROOT` and selected in `configuration/escoria.properties`. The owner-editable `resource-recommendations.json` records source URLs, licenses, CPU/GPU memory and disk estimates and settings for the suggested artifacts.
 
-The optional local language-model section detects existing llama.cpp binaries and can download an official Windows CPU, Vulkan or CUDA build selected according to the host architecture, observed graphics hardware and applicable driver compatibility. It also links existing GGUF models or uses `llama download` to acquire a selected Hugging Face model in llama.cpp's ordinary cache. Runtime binaries and selected model paths are recorded in `escoria.properties`, with suggestions in `configuration/llama-recommendations.json`. Local language-model resources are available for owner Routines and subsequent integrations.
+The optional local language-model section detects existing `llama.cpp` binaries (honoring explicit binary selections) and can download an official Windows CPU, Vulkan or CUDA build when host architecture and backend-specific hardware and driver evidence support it (defaulting to CPU otherwise). It also links existing GGUF models (recording the configured path after checking the GGUF header without claiming full inference verification) or uses `llama download` when supported by the selected binary to acquire a selected Hugging Face model in `llama.cpp`'s ordinary cache. Runtime binaries and selected model paths are recorded in `escoria.properties`, with suggestions in `configuration/llama-recommendations.json`. Local language-model resources are available for owner Routines and subsequent integrations.
 
 ### Windows upgrades
 
-Use **Exit escorIA** from the tray before upgrading, or close the frontends and stop Core explicitly. The Windows build script produces
-MSI version `1.0.2` by default. It backs up owner files before removing a
-previous installation and restores them to the replacement. The recovery copy
-is kept under `%LOCALAPPDATA%` in an `escorIA-upgrade-*` folder.
-Pass a higher `-AppVersion` to the [build script](distribution/build.ps1) for
-a later upgrade package. The build script creates fresh output when a previous build directory exists; `-OutputDirectory` can select an explicit new output directory.
+Use **Exit escorIA** from the tray before upgrading or uninstalling, or close the frontends and stop Core explicitly. The Windows build script produces a standard per-user MSI (`1.0.2` by default). Installed application binaries, runtime, JavaFX modules and static Javadoc live in `%LOCALAPPDATA%\escorIA` (`ApplicationPaths.launcherDirectory()`), while writable owner data (`configuration/`, `information/`, `classes/`, `resources/`, `tools/`, `logs/`, `escoria.db`) live separately under `ApplicationPaths.ROOT` (defaulting to `%APPDATA%\escorIA` on packaged Windows installs, overridable via `-Descoria.root` or `ESCORIA_ROOT`).
 
-Directly uninstalling a package still removes the installation directory.
-Before a standalone uninstall, back up owner files outside that directory.
+Because owner data lives outside `%LOCALAPPDATA%\escorIA`, standard MSI upgrades and standalone uninstalls preserve owner files in `ApplicationPaths.ROOT` without installer backup or restore scripts. Pass a higher `-AppVersion` to the [build script](distribution/build.ps1) for a later upgrade package. The build script creates fresh output when a previous build directory exists; `-OutputDirectory` can select an explicit new output directory.
 
 ## Working on an Operation
 
@@ -90,7 +84,9 @@ Each built-in implementation owns its computational behaviour.
 ### Local model settings
 
 For built-in model-backed Operations, editable settings are in
-`configuration/escoria.properties` under the escorIA installation root. This
+`configuration/escoria.properties` under the escorIA data root
+(`ApplicationPaths.ROOT`, defaulting to `%APPDATA%\escorIA` on packaged Windows
+installs or `./.escoria` during development runs). This
 UTF-8 file also holds shared desktop settings such as overlay text style.
 Dashboard shortcuts are stored separately in `configuration/dashboard.properties`.
 
@@ -114,7 +110,8 @@ In Dashboard Configuration, select Assistance / Triggers to create or edit an as
 For example, configure a directory Trigger bound to Document Text Extract,
 with the desired directory and PDF/DOCX extensions. Leave its input unset so
 the arrival supplies the file path. Relative directories resolve from the
-installation root. Move a completed document into that directory. The resulting
+escorIA data root (`ApplicationPaths.ROOT`). Move a completed document into that
+directory. The resulting
 Run is visible in Dashboard Activity. Existing files are left alone.
 
 The former fixed `document.inbox.directory` setting was replaced by these

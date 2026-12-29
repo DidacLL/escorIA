@@ -7,7 +7,6 @@ import javafx.scene.input.KeyCombination;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -61,17 +60,23 @@ final class KeyBindings {
     }
 
     void ensureTemplate() {
-        if (Files.exists(file)) {
-            return;
-        }
-        try {
-            Path parent = file.toAbsolutePath().getParent();
-            if (parent != null) {
-                Files.createDirectories(parent);
+        ensureTemplate(file);
+    }
+
+    static void ensureTemplate(Path target) {
+        synchronized (ConfigFileStore.class) {
+            if (Files.exists(target)) {
+                return;
             }
-            Files.writeString(file, TEMPLATE, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
-        } catch (IOException ignored) {
-            // Best-effort template initialization.
+            try {
+                Path parent = target.toAbsolutePath().getParent();
+                if (parent != null) {
+                    Files.createDirectories(parent);
+                }
+                Files.writeString(target, TEMPLATE, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+            } catch (IOException ignored) {
+                // Best-effort template initialization.
+            }
         }
     }
 

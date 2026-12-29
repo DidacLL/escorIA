@@ -11,14 +11,14 @@ final class TriggerLabels {
     private TriggerLabels() {}
 
     static String sourceSummary(TriggerDTO trigger) {
-        return formatConfig(trigger, true);
+        return formatConfig(trigger);
     }
 
     static String fullSummary(TriggerDTO trigger) {
-        return formatConfig(trigger, false);
+        return formatConfig(trigger);
     }
 
-    private static String formatConfig(TriggerDTO trigger, boolean compact) {
+    private static String formatConfig(TriggerDTO trigger) {
         if (trigger == null) {
             return "";
         }
@@ -27,7 +27,7 @@ final class TriggerLabels {
             return "";
         }
         if (cfg.isString()) {
-            return formatScalar(cfg.asString().strip(), compact);
+            return cfg.asString().strip();
         }
         if (cfg.isObject()) {
             var values = new ArrayList<String>();
@@ -37,7 +37,7 @@ final class TriggerLabels {
                 if (val == null || val.isNull()) {
                     continue;
                 }
-                String text = formatNode(val, compact);
+                String text = formatNode(val);
                 if (!text.isEmpty()) {
                     values.add(text);
                     pairs.add(entry.getKey() + "=" + text);
@@ -51,12 +51,12 @@ final class TriggerLabels {
             }
             return String.join(", ", pairs);
         }
-        return formatNode(cfg, compact);
+        return formatNode(cfg);
     }
 
-    private static String formatNode(JsonNode node, boolean compact) {
+    private static String formatNode(JsonNode node) {
         if (node.isString()) {
-            return formatScalar(node.asString().strip(), compact);
+            return node.asString().strip();
         }
         if (node.isArray()) {
             List<String> items = new ArrayList<>();
@@ -71,10 +71,6 @@ final class TriggerLabels {
             return String.join(", ", items);
         }
         return node.toString();
-    }
-
-    private static String formatScalar(String text, boolean compact) {
-        return text;
     }
 
     static String describeRule(TriggerDTO trigger, String triggerTypeTitle, String operationTitle) {
