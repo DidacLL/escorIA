@@ -37,17 +37,36 @@ final class WindowsWindowDetector implements WindowDetector {
     }
 
     @Override
-    public Optional<WindowAssociation.CursorTarget> windowAtCursor(long excludedProcessId) {
+    public Optional<NativePoint> cursorPosition() {
         if (!isSupported()) {
             return Optional.empty();
         }
         try {
-            return Win32.findWindowAtCursor(excludedProcessId);
+            return Win32.cursorPosition();
+        } catch (Throwable failure) {
+            if (failure instanceof Error error && !(error instanceof LinkageError)) throw error;
+            LOG.log(Level.FINE, "Cannot read desktop cursor position", failure);
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public Optional<WindowAssociation.CursorTarget> windowAt(int nativeX, int nativeY, long excludedProcessId) {
+        if (!isSupported()) {
+            return Optional.empty();
+        }
+        try {
+            return Win32.findWindowAt(nativeX, nativeY, excludedProcessId);
         } catch (Throwable failure) {
             if (failure instanceof Error error && !(error instanceof LinkageError)) throw error;
             LOG.log(Level.WARNING, "Cannot inspect desktop window", failure);
             return Optional.empty();
         }
+    }
+
+    @Override
+    public Optional<WindowAssociation.CursorTarget> windowAtCursor(long excludedProcessId) {
+        return cursorPosition().flatMap(pos -> windowAt(pos.x(), pos.y(), excludedProcessId));
     }
 
     @Override
@@ -104,9 +123,14 @@ final class WindowsWindowDetector implements WindowDetector {
         NativeMonitor cursorMonitor,
         NativeMonitor cornerMonitor
     ) {
-        boolean crossMonitor = cursorMonitor != null && cornerMonitor != null
-            && (cursorMonitor.left() != cornerMonitor.left() || cursorMonitor.top() != cornerMonitor.top());
-        if (crossMonitor) {
+        if (cursorMonitor != null && cornerMonitor != null) {
+            boolean sameMonitor = cursorMonitor.left() == cornerMonitor.left()
+                && cursorMonitor.top() == cornerMonitor.top();
+            if (sameMonitor) {
+                double logicalX = pointerLogicalX + (cornerNativeX - cursorNativeX) / cursorScreen.scaleX();
+                double logicalY = pointerLogicalY + (cornerNativeY - cursorNativeY) / cursorScreen.scaleY();
+                return new LogicalPoint(logicalX, logicalY, cursorScreen);
+            }
             ScreenGeometry matched = matchScreen(cursorScreen, cursorMonitor, cornerMonitor, allScreens);
             if (matched != null) {
                 double logicalX = matched.minX() + (cornerNativeX - cornerMonitor.left()) / matched.scaleX();
@@ -114,43 +138,72 @@ final class WindowsWindowDetector implements WindowDetector {
                 return new LogicalPoint(logicalX, logicalY, matched);
             }
         }
+        // Fallback when native-to-JavaFX monitor correspondence cannot be established uniquely.
         double logicalX = pointerLogicalX + (cornerNativeX - cursorNativeX) / cursorScreen.scaleX();
         double logicalY = pointerLogicalY + (cornerNativeY - cursorNativeY) / cursorScreen.scaleY();
         ScreenGeometry target = findContainingScreen(logicalX, logicalY, allScreens, cursorScreen);
         return new LogicalPoint(logicalX, logicalY, target);
     }
 
+    /**
+     * Associates {@code cornerMonitor} with a JavaFX {@link ScreenGeometry} using platform geometry
+     * (physical dimensions, effective DPI scale, primary-monitor origin, and relative side to
+     * {@code cursorMonitor}). Returns {@code null} when correspondence is ambiguous rather than
+     * guessing with weighted scores.
+     */
     private static ScreenGeometry matchScreen(
         ScreenGeometry cursorScreen,
         NativeMonitor cursorMonitor,
         NativeMonitor cornerMonitor,
         List<ScreenGeometry> allScreens
     ) {
-        if (cornerMonitor == null || allScreens == null || allScreens.isEmpty()) return null;
-        // Expected logical offset between monitor origins (using average scale across the seam).
-        double avgScaleX = 0.5 * (cursorMonitor.scaleX() + cornerMonitor.scaleX());
-        double avgScaleY = 0.5 * (cursorMonitor.scaleY() + cornerMonitor.scaleY());
-        double expectedMinX = cursorScreen.minX() + (cornerMonitor.left() - cursorMonitor.left()) / avgScaleX;
-        double expectedMinY = cursorScreen.minY() + (cornerMonitor.top() - cursorMonitor.top()) / avgScaleY;
-        ScreenGeometry best = null;
-        double bestScore = Double.MAX_VALUE;
+        if (cornerMonitor == null || allScreens == null || allScreens.isEmpty()) {
+            return null;
+        }
+        boolean cornerIsPrimary = cornerMonitor.left() == 0 && cornerMonitor.top() == 0;
+        boolean strictlyRight = cornerMonitor.left() >= cursorMonitor.right();
+        boolean strictlyLeft = cornerMonitor.right() <= cursorMonitor.left();
+        boolean strictlyBelow = cornerMonitor.top() >= cursorMonitor.bottom();
+        boolean strictlyAbove = cornerMonitor.bottom() <= cursorMonitor.top();
+
+        ScreenGeometry match = null;
+        int matches = 0;
         for (ScreenGeometry candidate : allScreens) {
-            if (candidate.equals(cursorScreen)) continue;
+            if (candidate.equals(cursorScreen)) {
+                continue;
+            }
             double physW = candidate.width() * candidate.scaleX();
             double physH = candidate.height() * candidate.scaleY();
-            double sizeAndDpiDiff = Math.abs(physW - cornerMonitor.width())
-                + Math.abs(physH - cornerMonitor.height())
-                + 200.0 * (Math.abs(candidate.scaleX() - cornerMonitor.scaleX())
-                    + Math.abs(candidate.scaleY() - cornerMonitor.scaleY()));
-            if (sizeAndDpiDiff > 32.0) continue;
-            double posDist = Math.hypot(candidate.minX() - expectedMinX, candidate.minY() - expectedMinY);
-            double score = sizeAndDpiDiff + posDist * 0.25;
-            if (score < bestScore) {
-                bestScore = score;
-                best = candidate;
+            if (Math.abs(physW - cornerMonitor.width()) > 2.0
+                    || Math.abs(physH - cornerMonitor.height()) > 2.0) {
+                continue;
             }
+            if (Math.abs(candidate.scaleX() - cornerMonitor.scaleX()) > 0.01
+                    || Math.abs(candidate.scaleY() - cornerMonitor.scaleY()) > 0.01) {
+                continue;
+            }
+            boolean candidateIsPrimary = Math.abs(candidate.minX()) < 1.0 && Math.abs(candidate.minY()) < 1.0;
+            if (cornerIsPrimary != candidateIsPrimary) {
+                continue;
+            }
+            if (cursorScreen != null) {
+                if (strictlyRight && candidate.minX() < cursorScreen.minX() + cursorScreen.width() - 1.0) {
+                    continue;
+                }
+                if (strictlyLeft && candidate.minX() + candidate.width() > cursorScreen.minX() + 1.0) {
+                    continue;
+                }
+                if (strictlyBelow && candidate.minY() < cursorScreen.minY() + cursorScreen.height() - 1.0) {
+                    continue;
+                }
+                if (strictlyAbove && candidate.minY() + candidate.height() > cursorScreen.minY() + 1.0) {
+                    continue;
+                }
+            }
+            match = candidate;
+            matches++;
         }
-        return best;
+        return matches == 1 ? match : null;
     }
 
     private static ScreenGeometry findContainingScreen(
@@ -269,14 +322,20 @@ final class WindowsWindowDetector implements WindowDetector {
         private static final MethodHandle DWM_GET_WINDOW_ATTRIBUTE = bindDwmAttribute();
         private static final MethodHandle GET_DPI_FOR_MONITOR = bindDpiForMonitor();
 
-        static Optional<WindowAssociation.CursorTarget> findWindowAtCursor(long excludedProcessId) throws Throwable {
+        static Optional<NativePoint> cursorPosition() throws Throwable {
             try (var arena = Arena.ofConfined()) {
                 var point = arena.allocate(POINT_LAYOUT);
                 if ((int) GET_CURSOR_POS.invokeExact(point) == 0) {
                     return Optional.empty();
                 }
-                int screenX = point.get(JAVA_INT, POINT_X);
-                int screenY = point.get(JAVA_INT, POINT_Y);
+                return Optional.of(new NativePoint(point.get(JAVA_INT, POINT_X), point.get(JAVA_INT, POINT_Y)));
+            }
+        }
+
+        static Optional<WindowAssociation.CursorTarget> findWindowAt(
+            int screenX, int screenY, long excludedProcessId
+        ) throws Throwable {
+            try (var arena = Arena.ofConfined()) {
                 var shellWindow = (MemorySegment) GET_SHELL_WINDOW.invokeExact();
                 var handles = new ArrayList<MemorySegment>();
                 var callback = LINKER.upcallStub(COLLECT.bindTo(handles), ENUM_CALLBACK, arena);
@@ -380,29 +439,33 @@ final class WindowsWindowDetector implements WindowDetector {
                 if (monitor == null || monitor.address() == 0L) {
                     return Optional.empty();
                 }
-                var info = arena.allocate(MONITORINFO_LAYOUT);
-                info.set(JAVA_INT, 0, Math.toIntExact(MONITORINFO_LAYOUT.byteSize()));
-                if ((int) GET_MONITOR_INFO_W.invokeExact(monitor, info) == 0) {
-                    return Optional.empty();
-                }
-                var rc = info.asSlice(MONITORINFO_RECT, RECT_LAYOUT.byteSize());
-                double scaleX = 1.0;
-                double scaleY = 1.0;
-                if (GET_DPI_FOR_MONITOR != null) {
-                    var dpiX = arena.allocate(JAVA_INT);
-                    var dpiY = arena.allocate(JAVA_INT);
-                    if ((int) GET_DPI_FOR_MONITOR.invokeExact(monitor, MDT_EFFECTIVE_DPI, dpiX, dpiY) == 0) {
-                        int x = dpiX.get(JAVA_INT, 0);
-                        int y = dpiY.get(JAVA_INT, 0);
-                        if (x > 0) scaleX = x / 96.0;
-                        if (y > 0) scaleY = y / 96.0;
-                    }
-                }
-                return Optional.of(new NativeMonitor(
-                    rc.get(JAVA_INT, RECT_LEFT), rc.get(JAVA_INT, RECT_TOP),
-                    rc.get(JAVA_INT, RECT_RIGHT), rc.get(JAVA_INT, RECT_BOTTOM),
-                    scaleX, scaleY));
+                return readMonitor(monitor, arena);
             }
+        }
+
+        private static Optional<NativeMonitor> readMonitor(MemorySegment monitor, Arena arena) throws Throwable {
+            var info = arena.allocate(MONITORINFO_LAYOUT);
+            info.set(JAVA_INT, 0, Math.toIntExact(MONITORINFO_LAYOUT.byteSize()));
+            if ((int) GET_MONITOR_INFO_W.invokeExact(monitor, info) == 0) {
+                return Optional.empty();
+            }
+            var rc = info.asSlice(MONITORINFO_RECT, RECT_LAYOUT.byteSize());
+            double scaleX = 1.0;
+            double scaleY = 1.0;
+            if (GET_DPI_FOR_MONITOR != null) {
+                var dpiX = arena.allocate(JAVA_INT);
+                var dpiY = arena.allocate(JAVA_INT);
+                if ((int) GET_DPI_FOR_MONITOR.invokeExact(monitor, MDT_EFFECTIVE_DPI, dpiX, dpiY) == 0) {
+                    int x = dpiX.get(JAVA_INT, 0);
+                    int y = dpiY.get(JAVA_INT, 0);
+                    if (x > 0) scaleX = x / 96.0;
+                    if (y > 0) scaleY = y / 96.0;
+                }
+            }
+            return Optional.of(new NativeMonitor(
+                rc.get(JAVA_INT, RECT_LEFT), rc.get(JAVA_INT, RECT_TOP),
+                rc.get(JAVA_INT, RECT_RIGHT), rc.get(JAVA_INT, RECT_BOTTOM),
+                scaleX, scaleY));
         }
 
         static int doubleClickTimeMillis() throws Throwable {

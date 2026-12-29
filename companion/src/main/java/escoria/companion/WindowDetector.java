@@ -8,6 +8,9 @@ import java.util.Optional;
  */
 interface WindowDetector {
 
+    /** Native desktop pointer position in platform screen coordinates. */
+    record NativePoint(int x, int y) {}
+
     /** OS-agnostic display geometry passed by JavaFX so platform detectors stay decoupled from JavaFX. */
     record ScreenGeometry(double minX, double minY, double width, double height,
                           double visualMinX, double visualMinY, double visualWidth, double visualHeight,
@@ -15,6 +18,16 @@ interface WindowDetector {
 
     /** Resolved logical corner snap coordinates (already mapped into JavaFX logical space). */
     record LogicalPoint(double x, double y, ScreenGeometry screen) {}
+
+    /** Captures only the current native pointer position without inspecting desktop windows. */
+    default Optional<NativePoint> cursorPosition() {
+        return Optional.empty();
+    }
+
+    /** Inspects the topmost visible desktop window at {@code (nativeX, nativeY)}, excluding {@code excludedProcessId}. */
+    default Optional<WindowAssociation.CursorTarget> windowAt(int nativeX, int nativeY, long excludedProcessId) {
+        return Optional.empty();
+    }
 
     Optional<WindowAssociation.CursorTarget> windowAtCursor(long excludedProcessId);
 

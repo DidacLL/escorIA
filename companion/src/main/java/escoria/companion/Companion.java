@@ -8,15 +8,18 @@ import escoria.protocol.OperationDTO;
 import escoria.protocol.RunDTO;
 import escoria.protocol.RunSummary;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -76,7 +79,7 @@ public final class Companion extends Application {
     private static final double DEFAULT_MULTI_CLICK_MS = 500.0;
     private static final double POLL_INTERVAL_SECONDS = 1.2;
 
-    private static final int MAX_RESULT_FETCH_RETRIES = 4;
+    private static final long RESULT_RETRY_DELAY_NANOS = TimeUnit.SECONDS.toNanos(5);
 
     private final CompanionCoreGateway gateway;
     private final Path settingsPath;
@@ -119,10 +122,10 @@ public final class Companion extends Application {
     private boolean shutdownDone;
     private List<Notification> latestPending = List.of();
     private List<OperationDTO> latestOperations = List.of();
-    private final Set<UUID> trackedRuns = new HashSet<>();
+    private final Set<UUID> activeEventRuns = new HashSet<>();
+    private final Set<UUID> trackedOperationRuns = new LinkedHashSet<>();
     private final Set<UUID> fetchingResults = new HashSet<>();
-    private final Map<UUID, Long> resultRetryAfter = new HashMap<>();
-    private final Map<UUID, Integer> resultRetryAttempts = new HashMap<>();
+    private final Map<UUID, Long> nextResultAttemptAt = new HashMap<>();
     private WindowAssociation associatedWindow;
 
     private double anchorScreenX;
@@ -490,6 +493,7 @@ public final class Companion extends Application {
     private void handleDropAssociation(double pointerX, double pointerY, boolean explicitAttachModifier) {
         if (shutdownDone) return;
         long generation = ++dropGeneration;
+        Optional<WindowDetector.NativePoint> capturedCursor = windowDetector.cursorPosition();
         Screen cursorScreen = resolveScreen(pointerX, pointerY);
         WindowDetector.ScreenGeometry cursorGeom = toScreenGeometry(cursorScreen);
         List<WindowDetector.ScreenGeometry> allScreens = Screen.getScreens().stream()
@@ -499,7 +503,9 @@ public final class Companion extends Application {
         long selfPid = ProcessHandle.current().pid();
         try {
             windowExecutor.execute(() -> {
-                var targetOpt = windowDetector.windowAtCursor(selfPid);
+                var targetOpt = capturedCursor.isPresent()
+                    ? windowDetector.windowAt(capturedCursor.get().x(), capturedCursor.get().y(), selfPid)
+                    : windowDetector.windowAtCursor(selfPid);
                 if (targetOpt.isEmpty()) {
                     Platform.runLater(() -> {
                         if (shutdownDone || generation != dropGeneration) return;
@@ -902,7 +908,7 @@ public final class Companion extends Application {
                 if (gateway.isShutdown()) {
                     return;
                 }
-                trackedRuns.add(runId);
+                trackedOperationRuns.add(runId);
                 pollCore();
             }),
             error -> Platform.runLater(() -> {
@@ -929,7 +935,7 @@ public final class Companion extends Application {
                     animator.playOnce(CompanionGesture.CURIOUS, 1.8, null);
                     showBriefMessage("No prompt Run started");
                 } else {
-                    trackedRuns.addAll(runIds);
+                    activeEventRuns.addAll(runIds);
                     animator.setAmbientGesture(CompanionGesture.ACTIVITY);
                     pollCore();
                 }
@@ -954,7 +960,7 @@ public final class Companion extends Application {
                     return;
                 }
                 if (!runIds.isEmpty()) {
-                    trackedRuns.addAll(runIds);
+                    activeEventRuns.addAll(runIds);
                     animator.setAmbientGesture(CompanionGesture.ACTIVITY);
                     pollCore();
                 }
@@ -986,6 +992,9 @@ public final class Companion extends Application {
                 }
                 boolean reconnected = !coreConnected;
                 coreConnected = true;
+                if (reconnected) {
+                    nextResultAttemptAt.clear();
+                }
                 latestPending = snapshot.notifications();
                 boolean operationsChanged = !latestOperations.equals(snapshot.operations());
                 latestOperations = snapshot.operations();
@@ -1030,12 +1039,16 @@ public final class Companion extends Application {
         for (RunSummary summary : activeRuns) {
             activeIds.add(summary.id());
         }
-        boolean anyTrackedRunning = false;
+        activeEventRuns.retainAll(activeIds);
+        boolean anyTrackedRunning = !activeEventRuns.isEmpty();
         long now = System.nanoTime();
-        for (UUID id : trackedRuns) {
+        for (UUID id : trackedOperationRuns) {
             if (activeIds.contains(id)) {
                 anyTrackedRunning = true;
-            } else if ((!resultRetryAfter.containsKey(id) || now - resultRetryAfter.get(id) >= 0)
+                nextResultAttemptAt.remove(id);
+            } else if (coreConnected
+                && fetchingResults.isEmpty()
+                && now - nextResultAttemptAt.getOrDefault(id, now) >= 0
                 && fetchingResults.add(id)) {
                 fetchCompletedTrackedRun(id);
             }
@@ -1065,7 +1078,7 @@ public final class Companion extends Application {
             id,
             dto -> Platform.runLater(() -> {
                 fetchingResults.remove(id);
-                if (gateway.isShutdown()) {
+                if (gateway.isShutdown() || shutdownDone || !trackedOperationRuns.contains(id)) {
                     return;
                 }
                 if (dto == null) {
@@ -1075,26 +1088,19 @@ public final class Companion extends Application {
                     retireTrackedRun(id);
                     presentRunOutcome(dto);
                 } else {
-                    int attempts = resultRetryAttempts.merge(id, 1, Integer::sum);
-                    if (attempts >= MAX_RESULT_FETCH_RETRIES) {
-                        retireTrackedRun(id);
-                    } else {
-                        resultRetryAfter.put(id, System.nanoTime() + TimeUnit.SECONDS.toNanos(5));
-                    }
+                    nextResultAttemptAt.put(id, System.nanoTime() + RESULT_RETRY_DELAY_NANOS);
                 }
             }),
             error -> Platform.runLater(() -> {
                 fetchingResults.remove(id);
-                if (gateway.isShutdown()) return;
-                int attempts = resultRetryAttempts.merge(id, 1, Integer::sum);
-                if (attempts == 1) {
+                if (gateway.isShutdown() || shutdownDone || !trackedOperationRuns.contains(id)) {
+                    return;
+                }
+                boolean firstFailure = !nextResultAttemptAt.containsKey(id);
+                nextResultAttemptAt.put(id, System.nanoTime() + RESULT_RETRY_DELAY_NANOS);
+                if (firstFailure) {
                     LOG.log(Level.WARNING, "Could not fetch Run " + id, error);
                     showBriefMessage("Could not retrieve Run result");
-                }
-                if (attempts >= MAX_RESULT_FETCH_RETRIES) {
-                    retireTrackedRun(id);
-                } else {
-                    resultRetryAfter.put(id, System.nanoTime() + TimeUnit.SECONDS.toNanos(5));
                 }
             })
         );
@@ -1104,9 +1110,8 @@ public final class Companion extends Application {
     }
 
     private void retireTrackedRun(UUID id) {
-        trackedRuns.remove(id);
-        resultRetryAfter.remove(id);
-        resultRetryAttempts.remove(id);
+        trackedOperationRuns.remove(id);
+        nextResultAttemptAt.remove(id);
     }
 
     private void presentRunOutcome(RunDTO dto) {
@@ -1156,10 +1161,15 @@ public final class Companion extends Application {
         Path launcher = resolveDashboardLauncher();
         if (launcher != null) {
             try {
-                new ProcessBuilder(launcher.toString())
+                Path root = ApplicationPaths.ROOT.toAbsolutePath().normalize();
+                var builder = new ProcessBuilder(launcher.toString())
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                    .redirectError(ProcessBuilder.Redirect.DISCARD)
-                    .start();
+                    .redirectError(ProcessBuilder.Redirect.DISCARD);
+                builder.environment().put("ESCORIA_ROOT", root.toString());
+                if (Files.isDirectory(root)) {
+                    builder.directory(root.toFile());
+                }
+                builder.start();
                 showBriefMessage("Opening Dashboard…");
                 return;
             } catch (IOException failure) {
@@ -1324,6 +1334,11 @@ public final class Companion extends Application {
         if (animator != null) {
             animator.stop();
         }
+        activeEventRuns.clear();
+        trackedOperationRuns.clear();
+        fetchingResults.clear();
+        nextResultAttemptAt.clear();
+        sessionRunsActive = false;
         if (coreConnected) {
             gateway.emitStopBestEffort(CompanionEvents.InteractionPayload.of("stop", associatedWindow));
         }
