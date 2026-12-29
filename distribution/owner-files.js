@@ -78,12 +78,23 @@ function ensureFolder(path) {
     rejectReparsePoint(fso.GetFolder(path));
 }
 
+function isTransientRuntimeFile(relativePath) {
+    var lower = relativePath.toLowerCase();
+    return lower === "core.sock"
+        || lower === ".dashboard\\core.sock"
+        || lower === ".dashboard\\instance.lock"
+        || lower === ".companion\\core.sock"
+        || lower === ".companion\\instance.lock";
+}
+
 function copyOwnerTree(source, destination, relative, owned, restoring) {
     rejectReparsePoint(source);
     for (var files = new Enumerator(source.Files); !files.atEnd(); files.moveNext()) {
         var file = files.item();
+        var relFile = childPath(relative, file.Name);
+        if (!restoring && isTransientRuntimeFile(relFile)) continue;
         rejectReparsePoint(file);
-        var key = "file:" + childPath(relative, file.Name).toLowerCase();
+        var key = "file:" + relFile.toLowerCase();
         if (owned[key]) continue;
         ensureFolder(destination);
         var target = childPath(destination, file.Name);
@@ -94,6 +105,7 @@ function copyOwnerTree(source, destination, relative, owned, restoring) {
     }
     for (var folders = new Enumerator(source.SubFolders); !folders.atEnd(); folders.moveNext()) {
         var folder = folders.item();
+        if (!restoring && folder.Name.indexOf(".setup-") === 0) continue;
         copyOwnerTree(folder, childPath(destination, folder.Name), childPath(relative, folder.Name), owned, restoring);
     }
 }
@@ -159,6 +171,11 @@ function restoreOwnerFiles() {
             throw new Error("The recovery folder or new installation is unavailable.");
         }
         copyOwnerTree(fso.GetFolder(parts[0]), parts[1], "", {}, true);
+        try {
+            fso.DeleteFolder(parts[0], true);
+        } catch (cleanupFailure) {
+            message("escorIA restored owner files but could not remove temporary recovery folder " + parts[0], 0x04000000);
+        }
         return SUCCESS;
     } catch (failure) {
         message("escorIA could not restore all owner files. The recovery copy is at " + parts[0] +

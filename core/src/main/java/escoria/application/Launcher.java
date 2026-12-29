@@ -47,7 +47,7 @@ public final class Launcher {
                 throw new IllegalArgumentException("--fire-trigger requires a Trigger UUID");
             }
             UUID triggerId = UUID.fromString(flags.get(fireIndex + 1).strip());
-            String payload = fireIndex + 2 < flags.size() ? flags.get(fireIndex + 2) : null;
+            String payload = fireIndex + 2 < flags.size() ? normalizeTriggerPayload(flags.get(fireIndex + 2)) : null;
             Path appDir = resolveLauncherDirectory();
             fireTrigger(
                 ApplicationPaths.ROOT,
@@ -258,5 +258,15 @@ public final class Launcher {
 
     static Path findExecutable(Path appDir, String baseName) {
         return ApplicationPaths.findExecutable(appDir, baseName);
+    }
+
+    /** Repairs Windows Explorer's {@code "D:\"} -> {@code D:"} quoting on drive-root shell menu invocations. */
+    static String normalizeTriggerPayload(String payload) {
+        if (payload != null && java.io.File.separatorChar == '\\'
+            && payload.length() == 3 && Character.isLetter(payload.charAt(0))
+            && payload.charAt(1) == ':' && payload.charAt(2) == '"') {
+            return payload.substring(0, 2) + "\\";
+        }
+        return payload;
     }
 }
