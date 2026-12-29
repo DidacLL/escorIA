@@ -14,7 +14,6 @@ import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -85,7 +84,7 @@ final class ResourceSetupWindow {
     private final Button done = new Button("Close");
     private final List<CapabilityRow> rows = new ArrayList<>();
     private final List<Runnable> closeCallbacks = new ArrayList<>();
-    private final AtomicBoolean cancellation = new AtomicBoolean();
+    private final ResourceFileTransfer.Cancellation cancellation = new ResourceFileTransfer.Cancellation();
     private final Timeline closing = new Timeline(new KeyFrame(Duration.millis(100), event -> checkClose()));
 
     private final PauseTransition gpuRetry = new PauseTransition(Duration.millis(500));
@@ -251,7 +250,7 @@ final class ResourceSetupWindow {
         llamaPane = null;
         done.setText("Close");
         skip.setText("Skip setup");
-        cancellation.set(false);
+        cancellation.reset();
         status.setText("Reading Core's hardware observations…");
         hardware.setText("");
         showProgress(false);
@@ -385,7 +384,7 @@ final class ResourceSetupWindow {
             status.setText(invalid.getMessage());
             return;
         }
-        cancellation.set(false);
+        cancellation.reset();
         provisioning = true;
         status.setText("Preparing selected resources…");
         showProgress(true);
@@ -400,23 +399,23 @@ final class ResourceSetupWindow {
                 String gpuError = "";
                 try {
                     if (selectedAcceleration == Acceleration.INSTALL) {
-                        gpuDirectory = accelerationSetup.installManaged(this::updateMessage, cancellation::get);
+                        gpuDirectory = accelerationSetup.installManaged(this::updateMessage, cancellation);
                     } else if (selectedAcceleration == Acceleration.REUSE) {
                         updateMessage("Checking existing GPU acceleration…");
-                        gpuDirectory = accelerationSetup.useDirectory(selectedDirectory, cancellation::get);
+                        gpuDirectory = accelerationSetup.useDirectory(selectedDirectory, cancellation);
                     } else if (selectedAcceleration == Acceleration.CPU) {
-                        cpuSelected = accelerationSetup.useCpu(cancellation::get);
+                        cpuSelected = accelerationSetup.useCpu(cancellation);
                     }
                 } catch (java.util.concurrent.CancellationException cancelled) {
                     return new ProvisionResult(List.of(), false, "", null, false, "");
                 } catch (IOException | RuntimeException failure) {
                     gpuError = message(failure);
                 }
-                if (cancellation.get()) {
+                if (cancellation.getAsBoolean()) {
                     return new ProvisionResult(List.of(), false, "", gpuDirectory, cpuSelected, gpuError);
                 }
                 List<Outcome> outcomes = backend.provision(selections, item -> {
-                    if (cancellation.get()) return;
+                    if (cancellation.getAsBoolean()) return;
                     String detail = item.capability().title() + " · " + item.message();
                     if (item.totalBytes() > 0) {
                         updateProgress(item.completedBytes(), item.totalBytes());
@@ -424,8 +423,8 @@ final class ResourceSetupWindow {
                             + formatBytes(item.totalBytes()) + ")";
                     } else updateProgress(-1, -1);
                     updateMessage(detail);
-                }, cancellation::get);
-                boolean successful = !cancellation.get() && gpuError.isEmpty() && outcomes.size() == selections.size()
+                }, cancellation);
+                boolean successful = !cancellation.getAsBoolean() && gpuError.isEmpty() && outcomes.size() == selections.size()
                     && outcomes.stream().allMatch(Outcome::success);
                 if (successful) {
                     try {
@@ -440,7 +439,7 @@ final class ResourceSetupWindow {
         };
         progress.progressProperty().bind(task.progressProperty());
         task.messageProperty().addListener((o, previous, next) -> {
-            if (!cancellation.get() && next != null && !next.isBlank()) status.setText(next);
+            if (!cancellation.getAsBoolean() && next != null && !next.isBlank()) status.setText(next);
         });
         task.setOnSucceeded(event -> {
             provisioning = false;
@@ -472,7 +471,7 @@ final class ResourceSetupWindow {
             } else if (!result.markerError().isEmpty()) {
                 status.setText("Resources configured, but setup completion could not be remembered. "
                     + result.markerError());
-            } else if (cancellation.get()) {
+            } else if (cancellation.getAsBoolean()) {
                 status.setText("Setup cancelled. Completed choices were kept. Retry or skip the remaining choices.");
             } else {
                 status.setText("Some choices need attention. Correct or skip them, then try Start setup again.");
@@ -525,7 +524,7 @@ final class ResourceSetupWindow {
     }
 
     private void requestCancellation() {
-        if (provisioning && cancellation.compareAndSet(false, true)) {
+        if (provisioning && cancellation.cancel()) {
             status.setText("Cancelling setup; completed choices will be kept…");
             accelerationSetup.cancelProcess();
             updateControls();
@@ -565,6 +564,8 @@ final class ResourceSetupWindow {
         closing.stop();
         gpuRetry.stop();
         requestCancellation();
+        cancellation.cancel();
+        accelerationSetup.cancelProcess();
         if (loadingTask != null) loadingTask.cancel();
         worker.shutdownNow();
     }
@@ -582,7 +583,7 @@ final class ResourceSetupWindow {
         retry.setManaged(retry.isVisible());
         cancel.setVisible(provisioning);
         cancel.setManaged(provisioning);
-        cancel.setDisable(cancellation.get());
+        cancel.setDisable(cancellation.getAsBoolean());
         choices.setDisable(applying);
         acceleration.setDisable(applying || loading);
         restart.setVisible(restartRequired && restartCore != null);

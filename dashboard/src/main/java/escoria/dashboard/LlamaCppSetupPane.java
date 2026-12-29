@@ -44,7 +44,7 @@ final class LlamaCppSetupPane extends VBox {
     private LlamaCppSetup.RuntimeOption pendingRuntime;
     private final Button installRuntime = new Button("Install selected runtime");
     private final Button downloadModel = new Button("Download selected model");
-    private final AtomicBoolean cancellation = new AtomicBoolean();
+    private final ResourceFileTransfer.Cancellation cancellation = new ResourceFileTransfer.Cancellation();
     private final AtomicReference<String> pendingProgress = new AtomicReference<>();
     private final AtomicBoolean progressQueued = new AtomicBoolean();
     private volatile Thread worker;
@@ -179,11 +179,11 @@ final class LlamaCppSetupPane extends VBox {
     }
 
     private void linkRuntime(Path binary) {
-        start("Checking llama.cpp compatibility…", cancelled -> setup.useBinary(binary, cancelled), path -> {
+        start("Configuring llama.cpp executable…", cancelled -> setup.useBinary(binary, cancelled), path -> {
             binaryPath.setText(path.toString());
             linkDetected.setVisible(false);
             pendingRuntime = null;
-            status.setText("Runtime verified and configured.");
+            status.setText("Runtime selected and configured.");
             configurationChanged.run();
         });
     }
@@ -197,12 +197,15 @@ final class LlamaCppSetupPane extends VBox {
         var runtime = pendingRuntime;
         Path binary = runtime == null ? null : Path.of(binaryPath.getText());
         start("Checking model…", cancelled -> runtime == null
-            ? new LlamaCppSetup.ModelActivation(setup.useModel(selected.toPath()), true)
+            ? new LlamaCppSetup.ModelActivation(setup.useModel(selected.toPath()), LlamaCppSetup.VerificationStatus.UNVERIFIED)
             : setup.useModel(selected.toPath(), binary, runtime, this::report, cancelled), result -> {
             pendingRuntime = null;
             modelPath.setText(result.model().toString());
-            status.setText(result.gpuOffloaded() ? "Model verified and configured."
-                : "Model configured (verified on CPU; GPU offload was not used).");
+            status.setText(switch (result.status()) {
+                case UNVERIFIED -> "GGUF model selected and configured (inference not verified).";
+                case CPU_VERIFIED -> "Model configured (verified on CPU; GPU offload was not used).";
+                case GPU_OFFLOADED -> "Model verified with GPU offload and configured.";
+            });
             configurationChanged.run();
         });
     }
@@ -229,9 +232,11 @@ final class LlamaCppSetupPane extends VBox {
             setup.downloadModelWithResult(binary, selectedRepository, file, this::report, cancelled, runtime), result -> {
             modelPath.setText(result.model().toString());
             pendingRuntime = null;
-            status.setText(result.gpuOffloaded()
-                ? "Model downloaded and configured. The local llama.cpp cache can be reused by other tools."
-                : "Model downloaded and configured (verified on CPU; GPU offload was not used).");
+            status.setText(switch (result.status()) {
+                case UNVERIFIED -> "Model downloaded and configured (inference not verified). The local llama.cpp cache can be reused by other tools.";
+                case CPU_VERIFIED -> "Model downloaded and configured (verified on CPU; GPU offload was not used). The local llama.cpp cache can be reused by other tools.";
+                case GPU_OFFLOADED -> "Model downloaded, verified with GPU offload, and configured. The local llama.cpp cache can be reused by other tools.";
+            });
             configurationChanged.run();
         });
     }
@@ -242,22 +247,25 @@ final class LlamaCppSetupPane extends VBox {
         String selectedRepository = repository.getText().strip();
         var option = models.getValue();
         String file = option != null && selectedRepository.equals(option.repository()) ? option.file() : null;
+        var verification = "CPU".equalsIgnoreCase(runtime.backend()) ? null : runtime;
         start("Installing " + runtime.title() + "…", cancelled -> {
             Path binary = setup.installRuntime(runtime, this::report, cancelled, true);
             // The verified runtime is now activated and reusable if the subsequent model action fails.
             Platform.runLater(() -> {
                 binaryPath.setText(binary.toString());
-                pendingRuntime = "CPU".equalsIgnoreCase(runtime.backend()) ? null : runtime;
+                pendingRuntime = verification;
                 linkDetected.setVisible(false);
                 configurationChanged.run();
             });
-            return setup.downloadModelWithResult(binary, selectedRepository, file, this::report, cancelled, runtime);
+            return setup.downloadModelWithResult(binary, selectedRepository, file, this::report, cancelled, verification);
         }, result -> {
             modelPath.setText(result.model().toString());
             pendingRuntime = null;
-            status.setText(result.gpuOffloaded()
-                ? "Runtime and model installed, configured and verified with a short inference."
-                : "Runtime and model installed and configured (verified on CPU; GPU offload was not used).");
+            status.setText(switch (result.status()) {
+                case UNVERIFIED -> "Runtime and model installed and configured (inference not verified).";
+                case CPU_VERIFIED -> "Runtime and model installed and configured (verified on CPU; GPU offload was not used).";
+                case GPU_OFFLOADED -> "Runtime and model installed, configured, and verified with GPU offload.";
+            });
             configurationChanged.run();
         });
     }
@@ -272,7 +280,7 @@ final class LlamaCppSetupPane extends VBox {
 
     private <T> void start(String message, SetupAction<T> action, Consumer<T> success) {
         if (busy()) return;
-        cancellation.set(false);
+        cancellation.reset();
         fields.setDisable(true);
         cancelButton.setDisable(false);
         progress.setVisible(true);
@@ -280,7 +288,7 @@ final class LlamaCppSetupPane extends VBox {
         worker = Thread.ofPlatform().daemon().name("escoria-llama-setup").unstarted(() -> {
             T result = null;
             Exception failure = null;
-            try { result = action.run(cancellation::get); }
+            try { result = action.run(cancellation); }
             catch (Exception problem) { failure = problem; }
             T completed = result;
             Exception problem = failure;
@@ -289,7 +297,7 @@ final class LlamaCppSetupPane extends VBox {
                 fields.setDisable(false);
                 progress.setVisible(false);
                 cancelButton.setDisable(true);
-                if (problem instanceof CancellationException || cancellation.get()) status.setText("Action cancelled.");
+                if (problem instanceof CancellationException || cancellation.getAsBoolean()) status.setText("Action cancelled.");
                 else if (problem != null) status.setText(problem.getMessage() == null ? problem.toString() : problem.getMessage());
                 else success.accept(completed);
                 refreshButtons();
@@ -306,7 +314,7 @@ final class LlamaCppSetupPane extends VBox {
             Platform.runLater(() -> {
                 progressQueued.set(false);
                 String latest = pendingProgress.getAndSet(null);
-                if (busy() && latest != null && !cancellation.get()) status.setText(latest);
+                if (busy() && latest != null && !cancellation.getAsBoolean()) status.setText(latest);
             });
         }
     }
@@ -316,7 +324,7 @@ final class LlamaCppSetupPane extends VBox {
     void cancel() {
         Thread running = worker;
         if (running == null) return;
-        cancellation.set(true);
+        cancellation.cancel();
         cancelButton.setDisable(true);
         status.setText("Cancelling…");
         setup.cancelProcess();

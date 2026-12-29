@@ -22,9 +22,11 @@ import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongConsumer;
@@ -41,6 +43,114 @@ final class ResourceFileTransfer {
 
     private ResourceFileTransfer() {}
 
+    /**
+     * Cooperative cancellation handle that also aborts an active HTTP request, response stream,
+     * and client so stalled network transfers unblock immediately on cancel or window disposal.
+     */
+    static final class Cancellation implements BooleanSupplier {
+        private final AtomicBoolean cancelled = new AtomicBoolean();
+        private final Object lock = new Object();
+        private HttpClient activeClient;
+        private CompletableFuture<?> activeFuture;
+        private InputStream activeBody;
+
+        @Override
+        public boolean getAsBoolean() {
+            return cancelled.get();
+        }
+
+        void reset() {
+            synchronized (lock) {
+                cancelled.set(false);
+                activeClient = null;
+                activeFuture = null;
+                activeBody = null;
+            }
+        }
+
+        boolean cancel() {
+            boolean transitioned = cancelled.compareAndSet(false, true);
+            HttpClient client;
+            CompletableFuture<?> future;
+            InputStream body;
+            synchronized (lock) {
+                client = activeClient;
+                future = activeFuture;
+                body = activeBody;
+                activeClient = null;
+                activeFuture = null;
+                activeBody = null;
+            }
+            if (future != null) {
+                future.cancel(true);
+            }
+            if (body != null) {
+                try {
+                    body.close();
+                } catch (IOException | RuntimeException ignored) {
+                    // Best-effort stream abort on cancellation.
+                }
+            }
+            if (client != null) {
+                try {
+                    client.shutdownNow();
+                } catch (RuntimeException ignored) {
+                    // Best-effort client abort on cancellation.
+                }
+            }
+            return transitioned;
+        }
+
+        private void registerClient(HttpClient client) {
+            boolean abort;
+            synchronized (lock) {
+                activeClient = client;
+                abort = cancelled.get();
+            }
+            if (abort && client != null) {
+                try {
+                    client.shutdownNow();
+                } catch (RuntimeException ignored) {
+                    // Best-effort client abort on cancellation.
+                }
+            }
+        }
+
+        private void registerFuture(CompletableFuture<?> future) {
+            boolean abort;
+            synchronized (lock) {
+                activeFuture = future;
+                abort = cancelled.get();
+            }
+            if (abort && future != null) {
+                future.cancel(true);
+            }
+        }
+
+        private void registerBody(InputStream body) {
+            boolean abort;
+            synchronized (lock) {
+                activeBody = body;
+                abort = cancelled.get();
+            }
+            if (abort && body != null) {
+                try {
+                    body.close();
+                } catch (IOException | RuntimeException ignored) {
+                    // Best-effort stream abort on cancellation.
+                }
+            }
+        }
+
+        private void clearTransfer() {
+            synchronized (lock) {
+                activeClient = null;
+                activeFuture = null;
+                activeBody = null;
+            }
+        }
+    }
+
     static HttpClient httpClient() {
         return HttpClient.newBuilder()
             .connectTimeout(CONNECT_TIMEOUT)
@@ -55,82 +165,139 @@ final class ResourceFileTransfer {
     static void download(HttpClient client, URI source, Path target, long expectedBytes,
                          String sha256, LongConsumer progress, BooleanSupplier cancelled) throws IOException {
         checkCancelled(cancelled);
-        Files.createDirectories(target.toAbsolutePath().normalize().getParent());
-        var request = HttpRequest.newBuilder(source)
-            .header("User-Agent", "escorIA resource setup")
-            .timeout(REQUEST_TIMEOUT)
-            .GET().build();
-        var pending = client.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream());
-        HttpResponse<InputStream> response;
+        Cancellation hook = cancelled instanceof Cancellation c ? c : null;
+        if (hook != null) hook.registerClient(client);
+        boolean targetCreated = false;
+        boolean completed = false;
+        Throwable primary = null;
         try {
-            while (true) {
-                checkCancelled(cancelled);
-                try {
-                    response = pending.get(100, TimeUnit.MILLISECONDS);
-                    break;
-                } catch (TimeoutException waiting) {
-                    // Continue polling for cancellation while awaiting response headers.
-                }
-            }
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new CancellationException("Resource setup cancelled");
-        } catch (ExecutionException failed) {
-            var cause = failed.getCause();
-            if (cause instanceof IOException io) throw io;
-            throw new IOException("Download failed from " + source.getHost(), cause);
-        } finally {
-            if (!pending.isDone()) pending.cancel(true);
-        }
-
-        try (InputStream body = response.body()) {
-            if (response.statusCode() != 200) {
-                throw new IOException("Download returned HTTP " + response.statusCode() + " for " + source.getHost());
-            }
-            MessageDigest digest = (sha256 != null && !sha256.isBlank()) ? sha256Digest() : null;
-            long written = 0L;
-            long lastReported = 0L;
-            try (var output = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
-                byte[] buffer = new byte[BUFFER_BYTES];
-                int read;
-                while ((read = body.read(buffer)) != -1) {
+            Files.createDirectories(target.toAbsolutePath().normalize().getParent());
+            var request = HttpRequest.newBuilder(source)
+                .header("User-Agent", "escorIA resource setup")
+                .timeout(REQUEST_TIMEOUT)
+                .GET().build();
+            var pending = client.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream());
+            if (hook != null) hook.registerFuture(pending);
+            HttpResponse<InputStream> response;
+            try {
+                while (true) {
                     checkCancelled(cancelled);
-                    output.write(buffer, 0, read);
-                    if (digest != null) digest.update(buffer, 0, read);
-                    written += read;
-                    if (written - lastReported >= 256 * 1024) {
-                        lastReported = written;
-                        progress.accept(written);
+                    try {
+                        response = pending.get(100, TimeUnit.MILLISECONDS);
+                        break;
+                    } catch (TimeoutException waiting) {
+                        // Continue polling for cancellation while awaiting response headers.
                     }
                 }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new CancellationException("Resource setup cancelled");
+            } catch (ExecutionException failed) {
+                if (cancelled.getAsBoolean() || Thread.currentThread().isInterrupted()) {
+                    throw new CancellationException("Resource setup cancelled");
+                }
+                var cause = failed.getCause();
+                if (cause instanceof IOException io) throw io;
+                throw new IOException("Download failed from " + source.getHost(), cause);
+            } finally {
+                if (!pending.isDone()) pending.cancel(true);
             }
-            if (written == 0L) {
-                throw new IOException("File is missing or empty: " + target.getFileName());
+
+            try (InputStream body = response.body()) {
+                if (hook != null) hook.registerBody(body);
+                checkCancelled(cancelled);
+                if (response.statusCode() != 200) {
+                    throw new IOException("Download returned HTTP " + response.statusCode() + " for " + source.getHost());
+                }
+                MessageDigest digest = (sha256 != null && !sha256.isBlank()) ? sha256Digest() : null;
+                long written = 0L;
+                long lastReported = 0L;
+                try (var output = Files.newOutputStream(target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+                    targetCreated = true;
+                    byte[] buffer = new byte[BUFFER_BYTES];
+                    int read;
+                    while (true) {
+                        try {
+                            read = body.read(buffer);
+                        } catch (IOException readFailure) {
+                            if (cancelled.getAsBoolean() || Thread.currentThread().isInterrupted()) {
+                                throw new CancellationException("Resource setup cancelled");
+                            }
+                            throw readFailure;
+                        }
+                        if (read == -1) break;
+                        checkCancelled(cancelled);
+                        output.write(buffer, 0, read);
+                        if (digest != null) digest.update(buffer, 0, read);
+                        written += read;
+                        if (written - lastReported >= 256 * 1024) {
+                            lastReported = written;
+                            progress.accept(written);
+                        }
+                    }
+                }
+                checkCancelled(cancelled);
+                if (written == 0L) {
+                    throw new IOException("Incomplete download (0 bytes received): " + target.getFileName());
+                }
+                if (expectedBytes > 0 && written < expectedBytes) {
+                    throw new IOException("Incomplete download (truncated): " + target.getFileName()
+                        + " (expected " + expectedBytes + ", received " + written + ")");
+                }
+                if (expectedBytes > 0 && written > expectedBytes) {
+                    throw new IOException("Damaged download (unexpected size): " + target.getFileName()
+                        + " (expected " + expectedBytes + ", received " + written + ")");
+                }
+                if (digest != null) {
+                    String actual = HexFormat.of().formatHex(digest.digest());
+                    if (!actual.equalsIgnoreCase(sha256)) {
+                        throw new IOException("Damaged download (SHA-256 mismatch): " + target.getFileName());
+                    }
+                }
+                progress.accept(written);
+                completed = true;
+            } catch (IOException streamFailure) {
+                if (cancelled.getAsBoolean() || Thread.currentThread().isInterrupted()) {
+                    throw new CancellationException("Resource setup cancelled");
+                }
+                throw streamFailure;
             }
-            if (expectedBytes > 0 && written != expectedBytes) {
-                throw new IOException("Unexpected file size for " + target.getFileName()
-                    + " (expected " + expectedBytes + ", received " + written + ")");
-            }
-            if (digest != null) {
-                String actual = HexFormat.of().formatHex(digest.digest());
-                if (!actual.equalsIgnoreCase(sha256)) {
-                    throw new IOException("SHA-256 mismatch for " + target.getFileName());
+        } catch (Throwable failure) {
+            primary = failure;
+            throw failure;
+        } finally {
+            if (hook != null) hook.clearTransfer();
+            if (targetCreated && !completed) {
+                try {
+                    Files.deleteIfExists(target);
+                } catch (IOException cleanup) {
+                    if (primary != null) primary.addSuppressed(cleanup);
+                    else LOG.log(Level.WARNING, "Could not clean up partial download " + target, cleanup);
                 }
             }
-            progress.accept(written);
         }
     }
 
     static void verifyFile(Path file, long expectedBytes, String sha256,
                            BooleanSupplier cancelled) throws IOException {
         checkCancelled(cancelled);
-        if (!Files.isRegularFile(file) || Files.size(file) == 0) {
-            throw new IOException("File is missing or empty: " + file.getFileName());
+        if (Files.notExists(file)) {
+            throw new IOException("Incomplete installation: missing file " + file.getFileName());
+        }
+        if (!Files.isRegularFile(file)) {
+            throw new IOException("Damaged installation: expected a file at " + file.getFileName());
         }
         long size = Files.size(file);
-        if (expectedBytes > 0 && size != expectedBytes) {
-            throw new IOException("Unexpected file size for " + file.getFileName()
-                + " (expected " + expectedBytes + ", received " + size + ")");
+        if (size == 0L) {
+            throw new IOException("Damaged file (0 bytes): " + file.getFileName());
+        }
+        if (expectedBytes > 0 && size < expectedBytes) {
+            throw new IOException("Incomplete file (truncated): " + file.getFileName()
+                + " (expected " + expectedBytes + ", found " + size + ")");
+        }
+        if (expectedBytes > 0 && size > expectedBytes) {
+            throw new IOException("Damaged file (size mismatch): " + file.getFileName()
+                + " (expected " + expectedBytes + ", found " + size + ")");
         }
         if (sha256 == null || sha256.isBlank()) {
             return;
@@ -146,7 +313,7 @@ final class ResourceFileTransfer {
         }
         String actual = HexFormat.of().formatHex(digest.digest());
         if (!actual.equalsIgnoreCase(sha256)) {
-            throw new IOException("SHA-256 mismatch for " + file.getFileName());
+            throw new IOException("Damaged file (SHA-256 mismatch): " + file.getFileName());
         }
     }
 
@@ -315,6 +482,7 @@ final class ResourceFileTransfer {
             builder.redirectErrorStream(true).redirectOutput(log.toFile());
             process = builder.start();
             if (activeProcess != null) activeProcess.set(process);
+            checkCancelled(cancelled);
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
             while (!process.waitFor(100, TimeUnit.MILLISECONDS)) {
                 checkCancelled(cancelled);

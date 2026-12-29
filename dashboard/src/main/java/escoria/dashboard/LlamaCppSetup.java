@@ -8,9 +8,12 @@ import java.io.InputStreamReader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -152,15 +155,29 @@ final class LlamaCppSetup {
                 .filter(option -> resources.gpus().stream().anyMatch(option.cudaCompatibility()::matches))
                 .findFirst();
             if (cuda.isPresent()) return cuda.get();
-            if (!resources.gpus().isEmpty()) {
-                var gpuOption = options.stream()
-                    .filter(option -> !"CPU".equalsIgnoreCase(option.backend()) && !"CUDA".equalsIgnoreCase(option.backend()))
-                    .findFirst();
-                if (gpuOption.isPresent()) return gpuOption.get();
-            }
+            var metal = options.stream()
+                .filter(option -> "Metal".equalsIgnoreCase(option.backend()))
+                .filter(option -> hasMetalEvidence(option, resources))
+                .findFirst();
+            if (metal.isPresent()) return metal.get();
         }
         return options.stream().filter(option -> "CPU".equalsIgnoreCase(option.backend())).findFirst()
             .orElse(options.getFirst());
+    }
+
+    private static boolean hasMetalEvidence(RuntimeOption option, SystemResources resources) {
+        if (!"macos".equals(normalizeOs(option.os()))) {
+            return false;
+        }
+        if ("macos".equals(normalizeOs(System.getProperty("os.name", "")))) {
+            return true;
+        }
+        return resources.gpus().stream().anyMatch(gpu -> {
+            String name = gpu.name();
+            if (name == null) return false;
+            String lower = name.toLowerCase(Locale.ROOT);
+            return lower.contains("apple") || lower.contains("metal");
+        });
     }
 
     static boolean prefersWindowsExecutableFilter() {
@@ -205,7 +222,7 @@ final class LlamaCppSetup {
 
     Optional<Path> detectBinary() throws IOException {
         var configured = configuredBinary();
-        if (configured.isPresent()) return configured.map(LlamaCppSetup::unifiedBinaryIfAvailable);
+        if (configured.isPresent()) return configured;
         Path managed = root.resolve("tools").resolve("llama.cpp");
         if (Files.isDirectory(managed)) {
             var installed = findUnified(managed);
@@ -228,38 +245,34 @@ final class LlamaCppSetup {
         return Optional.empty();
     }
 
-    private static Path unifiedBinaryIfAvailable(Path existing) {
-        Path parent = existing.toAbsolutePath().getParent();
-        if (parent == null) return existing;
-        for (String name : List.of("llama.exe", "llama")) {
-            Path sibling = parent.resolve(name);
-            if (Files.isRegularFile(sibling) && Files.isExecutable(sibling)) return sibling;
-        }
-        return existing;
-    }
-
     Path useBinary(Path binary) throws IOException {
         return useBinary(binary, () -> false);
     }
 
     Path useBinary(Path binary, BooleanSupplier cancelled) throws IOException {
         String original = readSettingValue(BINARY);
-        Path path = unifiedBinaryIfAvailable(binary.toAbsolutePath().normalize());
-        if (!Files.isRegularFile(path) || !Files.isExecutable(path)) {
+        Path path = binary.toAbsolutePath().normalize();
+        if (!Files.isRegularFile(path) || Files.size(path) == 0L || !Files.isExecutable(path)) {
             throw new IOException("Select an existing llama.cpp executable");
         }
-        checkExistingBinary(path, cancelled);
         ResourceFileTransfer.checkCancelled(cancelled);
         writeSettingIfUnchanged(BINARY, path, original);
         return path;
     }
 
-    record ModelActivation(Path model, boolean gpuOffloaded) {}
+    enum VerificationStatus { UNVERIFIED, CPU_VERIFIED, GPU_OFFLOADED }
+
+    record ModelActivation(Path model, VerificationStatus status) {
+        boolean gpuOffloaded() {
+            return status == VerificationStatus.GPU_OFFLOADED;
+        }
+    }
 
     Path useModel(Path model) throws IOException {
+        String original = readSettingValue(MODEL);
         Path path = model.toAbsolutePath().normalize();
         verifyModel(path);
-        writeSetting(MODEL, path);
+        writeSettingIfUnchanged(MODEL, path, original);
         return path;
     }
 
@@ -269,10 +282,10 @@ final class LlamaCppSetup {
         String originalBinary = readSettingValue(BINARY);
         String originalModel = readSettingValue(MODEL);
         verifyModel(path);
-        boolean offloaded = checkInference(runtime, binary, path, progress, cancelled);
+        VerificationStatus status = checkInference(runtime, binary, path, progress, cancelled);
         ResourceFileTransfer.checkCancelled(cancelled);
         writeVerifiedResources(binary, path, originalBinary, originalModel);
-        return new ModelActivation(path, offloaded);
+        return new ModelActivation(path, status);
     }
 
     private static void verifyModel(Path path) throws IOException {
@@ -292,24 +305,38 @@ final class LlamaCppSetup {
         String originalSetting = readSettingValue(BINARY);
         Path base = root.resolve("tools").resolve("llama.cpp");
         Files.createDirectories(base);
+        Optional<Path> configured = configuredBinary();
+        if (configured.isPresent() && isCompatibleConfiguredCandidate(configured.get(), base, option.id())) {
+            try {
+                checkRuntime(configured.get(), option, cancelled);
+                progress.accept("Reusing configured " + option.title());
+                return configured.get();
+            } catch (IncompatibleRuntimeException incompatible) {
+                throw incompatible;
+            } catch (IOException notReusable) {
+                // Configured binary does not satisfy this runtime option; inspect managed directories.
+            }
+        }
         Path destination = ResourceFileTransfer.safeChild(base, option.id());
         if (Files.isDirectory(destination)) {
-            var existing = findUnified(destination);
-            if (existing.isPresent()) {
-                progress.accept("Checking existing " + option.title());
-                try {
-                    checkRuntime(existing.get(), option, cancelled);
-                    if (activate) writeSettingIfUnchanged(BINARY, existing.get(), originalSetting);
-                    return existing.get();
-                } catch (IOException failed) {
-                    // Leave any damaged or incompatible existing directory untouched and install into a fresh folder.
-                    progress.accept("Existing runtime could not be verified. Preparing a fresh copy.");
-                }
+            try {
+                Path reused = verifyExistingManagedDirectory(destination, option, progress, cancelled);
+                if (activate) writeSettingIfUnchanged(BINARY, reused, originalSetting);
+                return reused;
+            } catch (IncompatibleRuntimeException incompatible) {
+                throw incompatible;
+            } catch (IOException damagedOrIncomplete) {
+                // Preserve damaged or incomplete canonical directory; check alternatives or install fresh.
             }
-            destination = ResourceFileTransfer.safeChild(base, option.id() + "-" + UUID.randomUUID());
-        } else if (Files.exists(destination)) {
-            destination = ResourceFileTransfer.safeChild(base, option.id() + "-" + UUID.randomUUID());
         }
+        Optional<Path> sibling = findReusableRuntime(base, option, progress, cancelled);
+        if (sibling.isPresent()) {
+            if (activate) writeSettingIfUnchanged(BINARY, sibling.get(), originalSetting);
+            return sibling.get();
+        }
+        Path target = Files.exists(destination)
+            ? ResourceFileTransfer.safeChild(base, option.id() + "-" + UUID.randomUUID())
+            : destination;
         Path staging = Files.createTempDirectory(base, "setup-");
         Path unpacked = Files.createDirectory(staging.resolve("runtime"));
         boolean published = false;
@@ -331,10 +358,15 @@ final class LlamaCppSetup {
             progress.accept("Checking " + option.title() + " compatibility");
             checkRuntime(executable, option, cancelled);
             Path relative = unpacked.relativize(executable);
-            ResourceFileTransfer.moveDirectory(unpacked, destination);
+            try {
+                ResourceFileTransfer.moveDirectory(unpacked, target);
+            } catch (FileAlreadyExistsException alreadyPresent) {
+                target = ResourceFileTransfer.safeChild(base, option.id() + "-" + UUID.randomUUID());
+                ResourceFileTransfer.moveDirectory(unpacked, target);
+            }
             published = true;
             ResourceFileTransfer.checkCancelled(cancelled);
-            Path installed = destination.resolve(relative);
+            Path installed = target.resolve(relative);
             if (activate) {
                 writeSettingIfUnchanged(BINARY, installed, originalSetting);
                 activated = true;
@@ -345,38 +377,134 @@ final class LlamaCppSetup {
             throw failure;
         } finally {
             ResourceFileTransfer.cleanupTree(staging, primary);
-            if (published && activate && !activated) ResourceFileTransfer.cleanupTree(destination, primary);
+            if (published && activate && !activated) ResourceFileTransfer.cleanupTree(target, primary);
         }
+    }
+
+    private static boolean isCompatibleConfiguredCandidate(Path configured, Path managedBase, String optionId) {
+        String executableName = configured.getFileName() == null ? "" : configured.getFileName().toString();
+        if (!executableName.equalsIgnoreCase("llama.exe") && !executableName.equals("llama")) {
+            return false;
+        }
+        if (!configured.startsWith(managedBase)) {
+            return true;
+        }
+        Path rel = managedBase.relativize(configured);
+        if (rel.getNameCount() == 0) return false;
+        String dirName = rel.getName(0).toString();
+        return !isStagingName(dirName) && (dirName.equals(optionId) || dirName.startsWith(optionId + "-"));
+    }
+
+    private Path verifyExistingManagedDirectory(Path directory, RuntimeOption option, Consumer<String> progress,
+                                                BooleanSupplier cancelled) throws IOException {
+        if (!Files.isDirectory(directory)) {
+            throw new IOException("Damaged installation at " + directory.getFileName() + ": expected a directory.");
+        }
+        try (var entries = Files.list(directory)) {
+            if (entries.anyMatch(path -> isStagingName(path.getFileName().toString()))) {
+                throw new IOException("Incomplete installation in " + directory.getFileName()
+                    + ": unfinished staging files present.");
+            }
+        }
+        Optional<Path> existing = findUnified(directory);
+        if (existing.isEmpty()) {
+            throw new IOException("Incomplete installation in " + directory.getFileName()
+                + ": missing llama executable.");
+        }
+        if (Files.size(existing.get()) == 0L) {
+            throw new IOException("Damaged installation in " + directory.getFileName()
+                + ": llama executable is empty (0 bytes).");
+        }
+        progress.accept("Checking existing " + option.title());
+        checkRuntime(existing.get(), option, cancelled);
+        return existing.get();
+    }
+
+    private Optional<Path> findReusableRuntime(Path base, RuntimeOption option, Consumer<String> progress,
+                                               BooleanSupplier cancelled) throws IOException {
+        List<Path> candidates;
+        try (var stream = Files.list(base)) {
+            candidates = stream.filter(Files::isDirectory)
+                .filter(dir -> {
+                    String name = dir.getFileName().toString();
+                    return !isStagingName(name) && name.startsWith(option.id() + "-");
+                })
+                .sorted(Comparator.comparing(dir -> dir.getFileName().toString()))
+                .toList();
+        }
+        for (Path candidate : candidates) {
+            ResourceFileTransfer.checkCancelled(cancelled);
+            try {
+                return Optional.of(verifyExistingManagedDirectory(candidate, option, progress, cancelled));
+            } catch (IncompatibleRuntimeException incompatible) {
+                throw incompatible;
+            } catch (IOException ignored) {
+                // Continue scanning other completed runtime copies.
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static boolean isStagingName(String name) {
+        return name.startsWith("setup-") || name.startsWith(".setup-");
     }
 
     private static Optional<Path> findUnified(Path base) throws IOException {
-        try (var files = Files.walk(base)) {
-            return files.filter(Files::isRegularFile).filter(path -> {
-                String name = path.getFileName().toString();
-                return name.equalsIgnoreCase("llama.exe") || name.equals("llama");
-            }).findFirst();
-        }
+        var found = new ArrayList<Path>();
+        Files.walkFileTree(base, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                if (!dir.equals(base) && isStagingName(dir.getFileName().toString())) {
+                    return FileVisitResult.SKIP_SUBTREE;
+                }
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path path, BasicFileAttributes attrs) {
+                if (attrs.isRegularFile()) {
+                    String name = path.getFileName().toString();
+                    if (name.equalsIgnoreCase("llama.exe") || name.equals("llama")) {
+                        found.add(path);
+                        return FileVisitResult.TERMINATE;
+                    }
+                }
+                return FileVisitResult.CONTINUE;
+            }
+        });
+        return found.isEmpty() ? Optional.empty() : Optional.of(found.getFirst());
     }
 
-    private void checkExistingBinary(Path binary, BooleanSupplier cancelled) throws IOException {
-        String version = runRuntimeCommand(binary, List.of("--version"), cancelled);
-        if (!version.toLowerCase(Locale.ROOT).contains("version:")) {
-            throw new IOException("The selected executable did not report a llama.cpp version: " + binary.getFileName());
+    private static final class IncompatibleRuntimeException extends IOException {
+        IncompatibleRuntimeException(String message) {
+            super(message);
         }
-        boolean legacyCli = binary.getFileName().toString().toLowerCase(Locale.ROOT).startsWith("llama-cli");
-        runRuntimeCommand(binary, legacyCli ? List.of("--list-devices") : List.of("cli", "--list-devices"), cancelled);
     }
 
     private void checkRuntime(Path binary, RuntimeOption option, BooleanSupplier cancelled) throws IOException {
-        String version = runRuntimeCommand(binary, List.of("--version"), cancelled);
+        String version;
+        try {
+            version = runRuntimeCommand(binary, List.of("--version"), cancelled);
+        } catch (IOException failure) {
+            throw new IOException("Damaged runtime (" + binary.getFileName() + "): " + failure.getMessage(), failure);
+        }
         if (!version.toLowerCase(Locale.ROOT).contains("version:")) {
-            throw new IOException("The selected llama.cpp release did not report a valid version");
+            throw new IOException("Damaged runtime (" + binary.getFileName()
+                + "): did not report a valid llama.cpp version.");
         }
         if (!"CPU".equalsIgnoreCase(option.backend())) {
-            String devices = runRuntimeCommand(binary, List.of("cli", "--list-devices"), cancelled);
+            String devices;
+            try {
+                devices = runRuntimeCommand(binary, List.of("cli", "--list-devices"), cancelled);
+            } catch (IOException failure) {
+                throw new IOException("Damaged or incompatible runtime (" + binary.getFileName()
+                    + "): " + failure.getMessage(), failure);
+            }
             String pattern = devicePattern(option.backend());
             if (!devices.lines().anyMatch(line -> line.strip().matches(pattern))) {
-                throw new IOException("The selected llama.cpp release could not access a compatible " + option.backend() + " device");
+                throw new IncompatibleRuntimeException(
+                    "Incompatible runtime: the selected llama.cpp release could not access a compatible "
+                        + option.backend() + " device");
             }
         }
     }
@@ -390,13 +518,18 @@ final class LlamaCppSetup {
         };
     }
 
-    /** Verifies a real 1-token completion; returns whether GPU offload occurred (always true for CPU). */
-    boolean checkInference(RuntimeOption option, Path binary, Path model, Consumer<String> progress,
-                           BooleanSupplier cancelled) throws IOException {
-        String label = option == null ? binary.getFileName().toString() : option.title();
-        progress.accept("Checking the model with " + label);
+    /**
+     * Verifies a short 1-token completion for managed catalog runtimes whose CLI contract is known.
+     * Arbitrary non-managed binaries ({@code option == null}) are not subjected to CLI flag assumptions.
+     */
+    VerificationStatus checkInference(RuntimeOption option, Path binary, Path model, Consumer<String> progress,
+                                      BooleanSupplier cancelled) throws IOException {
+        if (option == null) {
+            return VerificationStatus.UNVERIFIED;
+        }
+        progress.accept("Checking the model with " + option.title());
         boolean legacyCli = binary.getFileName().toString().toLowerCase(Locale.ROOT).startsWith("llama-cli");
-        boolean gpuBackend = option != null && !"CPU".equalsIgnoreCase(option.backend());
+        boolean gpuBackend = !"CPU".equalsIgnoreCase(option.backend());
         var arguments = new ArrayList<String>();
         if (!legacyCli) arguments.add("completion");
         arguments.addAll(List.of("-m", model.toString(), "-p", "Hello", "-c", "512", "-n", "1", "--no-warmup", "-no-cnv", "--verbose"));
@@ -404,8 +537,10 @@ final class LlamaCppSetup {
             arguments.addAll(List.of("-ngl", "auto"));
         }
         String output = runRuntimeCommand(binary, arguments, cancelled);
-        if (!gpuBackend) return true;
-        return output.matches("(?s).*offloaded [1-9]\\d*/\\d+ layers to GPU.*");
+        if (gpuBackend && output.matches("(?s).*offloaded [1-9]\\d*/\\d+ layers to GPU.*")) {
+            return VerificationStatus.GPU_OFFLOADED;
+        }
+        return VerificationStatus.CPU_VERIFIED;
     }
 
     private String runRuntimeCommand(Path binary, List<String> arguments, BooleanSupplier cancelled) throws IOException {
@@ -436,7 +571,7 @@ final class LlamaCppSetup {
         if (repository == null || repository.isBlank()) throw new IOException("Enter a Hugging Face model repository");
         String originalSetting = readSettingValue(MODEL);
         String originalBinary = readSettingValue(BINARY);
-        Path executable = unifiedBinaryIfAvailable(binary.toAbsolutePath().normalize());
+        Path executable = binary.toAbsolutePath().normalize();
         if (!Files.isRegularFile(executable)) throw new IOException("Select or install llama.cpp first");
         if (executable.getFileName().toString().toLowerCase(Locale.ROOT).startsWith("llama-cli")) {
             throw new IOException("This installation uses the older llama-cli executable. Install a release with the llama download command, or reuse a local GGUF.");
@@ -453,6 +588,7 @@ final class LlamaCppSetup {
             configureManagedPath(builder, executable);
             process = builder.start();
             activeProcess.set(process);
+            ResourceFileTransfer.checkCancelled(cancelled);
             Process started = process;
             stderrReader = Thread.ofPlatform().daemon().name("llama-download-stderr").start(() -> {
                 try (var err = new BufferedReader(new InputStreamReader(started.getErrorStream(),
@@ -469,7 +605,6 @@ final class LlamaCppSetup {
                     // Process exited or cancelled.
                 }
             });
-            ResourceFileTransfer.checkCancelled(cancelled);
             var stdoutResult = new AtomicReference<String>();
             Thread stdoutReader = Thread.ofPlatform().daemon().name("llama-download-stdout").start(() -> {
                 try (var out = new BufferedReader(new InputStreamReader(started.getInputStream(),
@@ -508,11 +643,11 @@ final class LlamaCppSetup {
                 throw new IOException("llama.cpp returned an invalid model path: " + result, invalid);
             }
             verifyModel(model);
-            boolean offloaded = verification == null || checkInference(verification, executable, model, progress, cancelled);
+            VerificationStatus status = checkInference(verification, executable, model, progress, cancelled);
             ResourceFileTransfer.checkCancelled(cancelled);
             if (verification == null) writeSettingIfUnchanged(MODEL, model, originalSetting);
             else writeVerifiedResources(executable, model, originalBinary, originalSetting);
-            return new ModelActivation(model, offloaded);
+            return new ModelActivation(model, status);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new CancellationException("Model download cancelled");

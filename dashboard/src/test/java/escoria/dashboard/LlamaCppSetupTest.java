@@ -33,11 +33,11 @@ class LlamaCppSetupTest {
         var modernNvidia = new SystemResources(reduced.installed(), reduced.available(), List.of(ampere));
         assertEquals("b13368-win-cuda12-x64", LlamaCppSetup.recommendedRuntime(catalog.runtimes(), modernNvidia).id());
 
-        // An NVIDIA GPU with an older/unreported driver falls back to Vulkan rather than CPU.
+        // Without backend-specific evidence (e.g., an incompatible/older CUDA driver), recommend CPU rather than falling back to Vulkan.
         var olderDriver = new SystemResources.Gpu("gpu", "Legacy", null, null,
             SystemResources.Gpu.Vendor.NVIDIA, "8.6", "535.0");
-        var vulkanFallback = new SystemResources(reduced.installed(), reduced.available(), List.of(olderDriver));
-        assertEquals("Vulkan", LlamaCppSetup.recommendedRuntime(catalog.runtimes(), vulkanFallback).backend());
+        var cpuFallback = new SystemResources(reduced.installed(), reduced.available(), List.of(olderDriver));
+        assertEquals("CPU", LlamaCppSetup.recommendedRuntime(catalog.runtimes(), cpuFallback).backend());
 
         // Pending GPU observation falls back safely to CPU rather than returning null.
         var pending = new SystemResources(reduced.installed(), reduced.available(), List.of(), false);
@@ -64,11 +64,30 @@ class LlamaCppSetupTest {
     }
 
     @Test
-    void existingRuntimeMustPassCompatibilityCheckBeforeActivation() throws IOException {
+    void existingRuntimeRejectsMissingOrEmptyFilesAndAcceptsExplicitExecutable() throws IOException {
         var setup = new LlamaCppSetup(root);
-        Path fakeBinary = Files.writeString(root.resolve("not-llama.bat"), "@echo not a llama binary\r\n");
-        assertThrows(IOException.class, () -> setup.useBinary(fakeBinary));
+        assertThrows(IOException.class, () -> setup.useBinary(root.resolve("missing.exe")));
+        Path empty = Files.write(root.resolve("empty.exe"), new byte[0]);
+        assertThrows(IOException.class, () -> setup.useBinary(empty));
         assertTrue(setup.configuredBinary().isEmpty());
+
+        Path explicitBinary = Files.writeString(root.resolve("custom-llama-cli.bat"), "@echo custom build\r\n");
+        explicitBinary.toFile().setExecutable(true);
+        assertEquals(explicitBinary.toAbsolutePath().normalize(), setup.useBinary(explicitBinary));
+        assertEquals(explicitBinary.toAbsolutePath().normalize(), setup.configuredBinary().orElseThrow());
+    }
+
+    @Test
+    void cudaManagedInstallIsNotGatedOnGpuProbeObservation() {
+        var cudaSetup = new WindowsOnnxCudaSetup(root);
+        var noGpus = new SystemResources(
+            new SystemResources.Installed(8, 16L * 1024 * 1024 * 1024),
+            new SystemResources.Available(null, 8L * 1024 * 1024 * 1024, null),
+            List.of(),
+            false
+        );
+        assertEquals(WindowsOnnxCudaSetup.isSupportedPlatform(), cudaSetup.canInstallManaged(noGpus));
+        assertFalse(cudaSetup.isRecommended(noGpus));
     }
 
     @Test

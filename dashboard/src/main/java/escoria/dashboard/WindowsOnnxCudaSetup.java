@@ -108,10 +108,9 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
 
     @Override
     public boolean canInstallManaged(SystemResources resources) {
-        if (!isSupportedPlatform() || resources == null) return false;
+        if (!isSupportedPlatform()) return false;
         BundleCatalog catalog = catalogOrDefault();
-        return catalog != null && !catalog.archives().isEmpty()
-            && resources.gpus().stream().anyMatch(gpu -> gpu.vendor() == SystemResources.Gpu.Vendor.NVIDIA);
+        return catalog != null && !catalog.archives().isEmpty();
     }
 
     @Override
@@ -141,6 +140,14 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
         }
         Map<String, String> original = settings();
         Files.createDirectories(managedBase);
+        Optional<Path> configured = settingsDirectory(original)
+            .filter(dir -> hasManagedBundleFiles(dir, catalog));
+        if (configured.isPresent()) {
+            progress.accept("Checking configured ONNX CUDA runtime");
+            probe(configured.get(), device(original), true, cancelled);
+            activate(configured.get(), original, cancelled);
+            return configured.get();
+        }
         Path destination = ResourceFileTransfer.safeChild(managedBase, catalog.runtimeId());
         if (hasManagedBundleFiles(destination, catalog)) {
             progress.accept("Checking existing ONNX CUDA runtime");
@@ -149,6 +156,13 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
             probe(destination, device(original), true, cancelled);
             activate(destination, original, cancelled);
             return destination;
+        }
+        Optional<Path> reusable = findReusableManagedBundle(catalog, destination);
+        if (reusable.isPresent()) {
+            progress.accept("Checking existing ONNX CUDA runtime");
+            probe(reusable.get(), device(original), true, cancelled);
+            activate(reusable.get(), original, cancelled);
+            return reusable.get();
         }
         if (Files.exists(destination)) {
             destination = ResourceFileTransfer.safeChild(managedBase, catalog.runtimeId() + "-" + UUID.randomUUID());
@@ -202,6 +216,30 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
         if (windows == null || windows.isBlank()) windows = "C:\\Windows";
         environment.put("PATH", directory + File.pathSeparator + Path.of(windows, "System32")
             + File.pathSeparator + windows);
+    }
+
+    private Optional<Path> findReusableManagedBundle(BundleCatalog catalog, Path primaryDestination) throws IOException {
+        if (!Files.isDirectory(managedBase)) {
+            return Optional.empty();
+        }
+        List<Path> candidates;
+        try (var stream = Files.list(managedBase)) {
+            candidates = stream.filter(Files::isDirectory)
+                .filter(dir -> !dir.equals(primaryDestination))
+                .filter(dir -> {
+                    String name = dir.getFileName().toString();
+                    return !name.startsWith("setup-") && !name.startsWith(".setup-")
+                        && name.startsWith(catalog.runtimeId() + "-");
+                })
+                .sorted(java.util.Comparator.comparing(dir -> dir.getFileName().toString()))
+                .toList();
+        }
+        for (Path candidate : candidates) {
+            if (hasManagedBundleFiles(candidate, catalog)) {
+                return Optional.of(candidate);
+            }
+        }
+        return Optional.empty();
     }
 
     private static boolean hasManagedBundleFiles(Path directory, BundleCatalog catalog) {
