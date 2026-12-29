@@ -283,7 +283,7 @@ final class ConfigFileStore {
      * Commented template lines ({@code # key=default}) are uncommented in place when activated, and
      * active template entries cleared by the user are commented back out cleanly.
      */
-    static void writePropertyEntries(Path file, List<PropertyEntry> entries, String comment) throws IOException {
+    static synchronized void writePropertyEntries(Path file, List<PropertyEntry> entries, String comment) throws IOException {
         var byKey = new LinkedHashMap<String, PropertyEntry>();
         for (PropertyEntry entry : entries) {
             if (entry != null && entry.key() != null && !entry.key().isBlank()) {
@@ -368,7 +368,7 @@ final class ConfigFileStore {
         writeText(file, String.join("\n", updated) + "\n");
     }
 
-    static void writeProperties(Path file, Map<String, String> entries, String comment) throws IOException {
+    static synchronized void writeProperties(Path file, Map<String, String> entries, String comment) throws IOException {
         var props = new Properties();
         entries.forEach(props::setProperty);
         if (!Files.exists(file)) {

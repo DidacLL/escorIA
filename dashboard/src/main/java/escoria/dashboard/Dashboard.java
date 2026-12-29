@@ -1,6 +1,12 @@
 package escoria.dashboard;
 
 import escoria.protocol.ApplicationPaths;
+import escoria.protocol.CoreClient;
+import escoria.protocol.FrontendActivation.Command;
+import escoria.protocol.SystemResources;
+import java.util.function.Consumer;
+import javafx.animation.PauseTransition;
+import javafx.util.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import javafx.application.Application;
@@ -50,6 +56,11 @@ public class Dashboard extends Application {
     private KeyBindings keyBindings;
     private DashboardOrganization organization;
     private boolean visible;
+    private Stage stage;
+    private ResourceSetupWindow resourceSetup;
+    private boolean setupOfferPending;
+    private boolean setupSnapshotLoading;
+    private final PauseTransition setupRetry = new PauseTransition(Duration.seconds(2));
 
     public static void main(String[] args) {
         Main.main(args);
@@ -57,6 +68,12 @@ public class Dashboard extends Application {
 
     @Override
     public void start(Stage stage) {
+        this.stage = stage;
+        boolean forceSetup = getParameters().getRaw().contains(ApplicationPaths.SETUP_ARGUMENT);
+        boolean packaged = getParameters().getRaw().contains(ApplicationPaths.TRAY_ARGUMENT)
+            || System.getProperty("jpackage.app-path") != null;
+        setupOfferPending = !forceSetup && packaged && !ResourceSetupWindow.completed(ApplicationPaths.ROOT);
+        setupRetry.setOnFinished(event -> requestInitialSetupIfNeeded());
         keyBindings = new KeyBindings();
         organization = new DashboardOrganization();
         playground = new PlaygroundView(organization);
@@ -95,6 +112,8 @@ public class Dashboard extends Application {
             }
         );
 
+        home.setOnResourcesAvailable(this::offerSetup);
+
         playground.setOnOpenConfigFile(fileName -> {
             navigate(Destination.CONFIGURATION);
             configuration.openConfigFile(fileName);
@@ -116,7 +135,7 @@ public class Dashboard extends Application {
                 if (iconified) stage.hide();
             });
         }
-        Main.setActivationHandler(exit -> {
+        Main.setActivationHandler(command -> {
             var decision = new java.util.concurrent.CompletableFuture<Boolean>();
             var reachedApplicationThread = new java.util.concurrent.CompletableFuture<Void>();
             reachedApplicationThread.orTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
@@ -128,11 +147,12 @@ public class Dashboard extends Application {
                 stage.setIconified(false);
                 stage.toFront();
                 stage.requestFocus();
-                if (exit) {
-                    if (configuration != null && !configuration.mayExit()) decision.complete(false);
-                    else if (routineEditor != null) routineEditor.resolveClose(decision::complete);
-                    else decision.complete(true);
-                } else decision.complete(true);
+                if (command == Command.EXIT) {
+                    resolveExit(decision::complete);
+                } else {
+                    if (command == Command.SETUP) openSetup(null);
+                    decision.complete(true);
+                }
             });
             return decision;
         });
@@ -144,17 +164,15 @@ public class Dashboard extends Application {
                 stage.hide();
                 return;
             }
-            if (configuration != null && !configuration.mayExit()) {
-                event.consume();
-                return;
-            }
-            if (routineEditor != null && !routineEditor.mayClose(stage::hide)) {
-                event.consume();
-            }
+            event.consume();
+            resolveExit(accepted -> {
+                if (accepted) Platform.exit();
+            });
         });
 
         stage.setOnHidden(event -> {
             visible = false;
+            setupRetry.stop();
             updateObservation();
             notifications.setObserving(false);
         });
@@ -163,6 +181,7 @@ public class Dashboard extends Application {
             visible = true;
             updateObservation();
             notifications.setObserving(true);
+            requestInitialSetupIfNeeded();
         });
 
         var root = new BorderPane(contentHost);
@@ -207,6 +226,60 @@ public class Dashboard extends Application {
 
         navigate(Destination.HOME);
         stage.show();
+        if (forceSetup) openSetup(null);
+    }
+
+    private void resolveExit(Consumer<Boolean> decision) {
+        if (configuration != null && !configuration.mayExit()) {
+            decision.accept(false);
+            return;
+        }
+        Consumer<Boolean> resolved = accepted -> {
+            if (!accepted) {
+                decision.accept(false);
+                return;
+            }
+            if (resourceSetup == null) decision.accept(true);
+            else resourceSetup.closeWhenIdle(() -> decision.accept(true));
+        };
+        if (routineEditor != null) routineEditor.resolveClose(resolved);
+        else resolved.accept(true);
+    }
+
+    private void offerSetup(SystemResources snapshot) {
+        if (setupOfferPending && visible && snapshot != null) openSetup(snapshot);
+    }
+
+    /** Home supplies its existing snapshot; only if the owner leaves Home before startup do we query once. */
+    private void requestInitialSetupIfNeeded() {
+        if (!setupOfferPending || !visible || setupSnapshotLoading || activeDestination == Destination.HOME) return;
+        setupSnapshotLoading = true;
+        var task = CoreRequest.createInspection(CoreClient::getSystemResources);
+        task.setOnSucceeded(event -> {
+            setupSnapshotLoading = false;
+            var snapshot = task.getValue();
+            if (snapshot != null) offerSetup(snapshot);
+            else if (setupOfferPending && visible) setupRetry.playFromStart();
+        });
+        task.setOnFailed(event -> {
+            setupSnapshotLoading = false;
+            if (setupOfferPending && visible) setupRetry.playFromStart();
+        });
+        CoreRequest.execute(task);
+    }
+
+    private void openSetup(SystemResources snapshot) {
+        setupOfferPending = false;
+        setupRetry.stop();
+        if (resourceSetup == null) {
+            resourceSetup = new ResourceSetupWindow(stage, ApplicationPaths.ROOT, () -> {
+                if (configuration != null) configuration.resourcesChanged();
+            }, () -> {
+                navigate(Destination.HOME);
+                home.requestRestartCore();
+            });
+        }
+        resourceSetup.show(snapshot);
     }
 
     private HBox buildTopBar() {
@@ -250,6 +323,9 @@ public class Dashboard extends Application {
     @Override
     public void stop() {
         Main.setActivationHandler(null);
+        setupRetry.stop();
+        if (resourceSetup != null) resourceSetup.dispose();
+        if (configuration != null) configuration.dispose();
         CoreRequest.close();
     }
 
@@ -262,7 +338,7 @@ public class Dashboard extends Application {
     private Node createDeferredView(Destination destination) {
         return switch (destination) {
             case CONFIGURATION -> {
-                configuration = new ConfigurationView(keyBindings, organization);
+                configuration = new ConfigurationView(keyBindings, organization, () -> openSetup(null));
                 yield configuration;
             }
             case ROUTINES -> {
@@ -295,6 +371,7 @@ public class Dashboard extends Application {
         }
 
         updateObservation();
+        requestInitialSetupIfNeeded();
         if (destination == Destination.CONFIGURATION) {
             configuration.refreshSelected();
         }
