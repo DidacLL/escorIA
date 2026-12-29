@@ -14,51 +14,58 @@ class ApplicationPathsTest {
     @Test
     void resolvesOwnerDataRootSeparatelyFromInstalledBinariesWithExplicitOverrides() {
         assertEquals(
-            Path.of("D:\\custom-root"),
+            Path.of("D:\\custom-root").toAbsolutePath().normalize(),
             ApplicationPaths.resolveRoot(new ApplicationPaths.Environment(
                 "D:\\custom-root", "E:\\env-root", "C:\\app\\escorIA.exe",
                 "Windows 11", "C:\\Users\\owner", "C:\\work", "C:\\Users\\owner\\AppData\\Local", null
             ))
         );
         assertEquals(
-            Path.of("E:\\env-root"),
+            Path.of("E:\\env-root").toAbsolutePath().normalize(),
             ApplicationPaths.resolveRoot(new ApplicationPaths.Environment(
                 null, "E:\\env-root", "C:\\app\\escorIA.exe",
                 "Windows 11", "C:\\Users\\owner", "C:\\work", "C:\\Users\\owner\\AppData\\Local", null
             ))
         );
         assertEquals(
-            Path.of("C:\\Users\\owner\\AppData\\Roaming", "escorIA"),
+            Path.of("C:\\Users\\owner\\AppData\\Roaming", "escorIA").toAbsolutePath().normalize(),
             ApplicationPaths.resolveRoot(new ApplicationPaths.Environment(
                 null, null, "C:\\Users\\owner\\AppData\\Local\\escorIA\\escorIA.exe",
                 "Windows 11", "C:\\Users\\owner", "C:\\work", "C:\\Users\\owner\\AppData\\Roaming", null
             ))
         );
         assertEquals(
-            Path.of("/home/owner", ".local", "share", "escorIA"),
+            Path.of("/home/owner", ".local", "share", "escorIA").toAbsolutePath().normalize(),
             ApplicationPaths.resolveRoot(new ApplicationPaths.Environment(
                 null, null, "/opt/escorIA/bin/escorIA",
                 "Linux", "/home/owner", "/tmp", null, null
             ))
         );
         assertEquals(
-            Path.of("/var/xdg", "escorIA"),
+            Path.of("/var/xdg", "escorIA").toAbsolutePath().normalize(),
             ApplicationPaths.resolveRoot(new ApplicationPaths.Environment(
                 null, null, "/opt/escorIA/bin/escorIA",
                 "Linux", "/home/owner", "/tmp", null, "/var/xdg"
             ))
         );
         assertEquals(
-            Path.of("/Users/owner", "Library", "Application Support", "escorIA"),
+            Path.of("/Users/owner", "Library", "Application Support", "escorIA").toAbsolutePath().normalize(),
             ApplicationPaths.resolveRoot(new ApplicationPaths.Environment(
                 null, null, "/Applications/escorIA.app/Contents/MacOS/escorIA",
                 "Mac OS X", "/Users/owner", "/tmp", null, null
             ))
         );
         assertEquals(
-            Path.of("C:\\work", ".escoria"),
+            Path.of("C:\\work", ".escoria").toAbsolutePath().normalize(),
             ApplicationPaths.resolveRoot(new ApplicationPaths.Environment(
                 null, null, null,
+                "Windows 11", "C:\\Users\\owner", "C:\\work", "C:\\Users\\owner\\AppData\\Local", null
+            ))
+        );
+        assertEquals(
+            Path.of("relative-root").toAbsolutePath().normalize(),
+            ApplicationPaths.resolveRoot(new ApplicationPaths.Environment(
+                "relative-root", null, null,
                 "Windows 11", "C:\\Users\\owner", "C:\\work", "C:\\Users\\owner\\AppData\\Local", null
             ))
         );

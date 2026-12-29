@@ -84,16 +84,17 @@ public final class ApplicationPaths {
         resolveDocumentationDirectory(launcherDirectory());
 
     static Path resolveRoot(Environment env) {
+        Path resolved;
         if (env.propertyRoot() != null && !env.propertyRoot().isBlank()) {
-            return Path.of(env.propertyRoot().strip());
+            resolved = Path.of(env.propertyRoot().strip());
+        } else if (env.envRoot() != null && !env.envRoot().isBlank()) {
+            resolved = Path.of(env.envRoot().strip());
+        } else if (env.jpackageAppPath() != null && !env.jpackageAppPath().isBlank()) {
+            resolved = defaultUserDataDirectory(env);
+        } else {
+            resolved = Path.of(env.userDir(), ".escoria");
         }
-        if (env.envRoot() != null && !env.envRoot().isBlank()) {
-            return Path.of(env.envRoot().strip());
-        }
-        if (env.jpackageAppPath() != null && !env.jpackageAppPath().isBlank()) {
-            return defaultUserDataDirectory(env);
-        }
-        return Path.of(env.userDir(), ".escoria");
+        return resolved.toAbsolutePath().normalize();
     }
 
     private static Path defaultUserDataDirectory(Environment env) {
@@ -120,9 +121,12 @@ public final class ApplicationPaths {
     public static Path launcherDirectory() {
         String appPath = System.getProperty("jpackage.app-path");
         if (appPath != null && !appPath.isBlank()) {
-            Path parent = Path.of(appPath).toAbsolutePath().getParent();
-            if (parent != null && Files.isDirectory(parent)) {
-                return parent;
+            Path parent = Path.of(appPath).toAbsolutePath().normalize().getParent();
+            if (parent != null) {
+                Path normalized = parent.toAbsolutePath().normalize();
+                if (Files.isDirectory(normalized)) {
+                    return normalized;
+                }
             }
         }
         return ROOT;

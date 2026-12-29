@@ -120,7 +120,8 @@ public final class Launcher {
         Duration startupTimeout,
         Duration pollInterval
     ) throws IOException {
-        if (!ensureCore(workingDirectory, LocalProtocol.socketPath(workingDirectory), coreExecutable,
+        Path root = normalizeRoot(workingDirectory);
+        if (!ensureCore(root, LocalProtocol.socketPath(root), coreExecutable,
             probe, starter, startupTimeout, pollInterval)) {
             return false;
         }
@@ -134,11 +135,11 @@ public final class Launcher {
             return false;
         }
         if (openSetup) {
-            starter.start(frontend, workingDirectory, ApplicationPaths.TRAY_ARGUMENT, ApplicationPaths.SETUP_ARGUMENT);
+            starter.start(frontend, root, ApplicationPaths.TRAY_ARGUMENT, ApplicationPaths.SETUP_ARGUMENT);
         } else if (openCompanion) {
-            starter.start(frontend, workingDirectory);
+            starter.start(frontend, root);
         } else {
-            starter.start(frontend, workingDirectory, ApplicationPaths.TRAY_ARGUMENT);
+            starter.start(frontend, root, ApplicationPaths.TRAY_ARGUMENT);
         }
         return true;
     }
@@ -153,7 +154,8 @@ public final class Launcher {
         Duration startupTimeout,
         Duration pollInterval
     ) throws IOException {
-        if (!ensureCore(workingDirectory, socketPath, coreExecutable,
+        Path root = normalizeRoot(workingDirectory);
+        if (!ensureCore(root, socketPath, coreExecutable,
             () -> probeCore(socketPath), starter, startupTimeout, pollInterval)) {
             throw new IOException("Core did not respond before trigger activation.");
         }
@@ -246,8 +248,12 @@ public final class Launcher {
         var builder = new ProcessBuilder(command)
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
             .redirectError(ProcessBuilder.Redirect.DISCARD);
-        if (workingDirectory != null && Files.isDirectory(workingDirectory)) {
-            builder.directory(workingDirectory.toFile());
+        Path root = normalizeRoot(workingDirectory);
+        if (root != null) {
+            builder.environment().put("ESCORIA_ROOT", root.toString());
+            if (Files.isDirectory(root)) {
+                builder.directory(root.toFile());
+            }
         }
         try {
             return builder.start();
@@ -255,6 +261,10 @@ public final class Launcher {
             LOG.log(Level.SEVERE, "Could not launch " + executable, failure);
             throw failure;
         }
+    }
+
+    private static Path normalizeRoot(Path workingDirectory) {
+        return workingDirectory == null ? null : workingDirectory.toAbsolutePath().normalize();
     }
 
     private static Path resolveLauncherDirectory() {

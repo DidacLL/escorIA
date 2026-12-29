@@ -664,16 +664,23 @@ public class HomeView extends BorderPane {
         });
     }
 
+    static ProcessBuilder processBuilder(List<String> command) {
+        Path root = ApplicationPaths.ROOT.toAbsolutePath().normalize();
+        var builder = new ProcessBuilder(command)
+            .directory(root.toFile())
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.DISCARD);
+        builder.environment().put("ESCORIA_ROOT", root.toString());
+        return builder;
+    }
+
     private static void startProcessAsync(String threadName, List<String> command,
                                           Runnable onStarted, Consumer<IOException> onFailed) {
         Thread.ofPlatform().daemon().name(threadName).start(() -> {
             try {
-                Files.createDirectories(ApplicationPaths.ROOT);
-                new ProcessBuilder(command)
-                    .directory(ApplicationPaths.ROOT.toFile())
-                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                    .redirectError(ProcessBuilder.Redirect.DISCARD)
-                    .start();
+                Path root = ApplicationPaths.ROOT.toAbsolutePath().normalize();
+                Files.createDirectories(root);
+                processBuilder(command).start();
                 if (onStarted != null) javafx.application.Platform.runLater(onStarted);
             } catch (IOException failure) {
                 if (onFailed != null) javafx.application.Platform.runLater(() -> onFailed.accept(failure));
