@@ -554,10 +554,13 @@ public class Database {
     }
 
     /**
-     * Detaches the mutable parts of plain Operation contract values. Immutable values are shared;
-     * arrays and ordinary Java containers are copied. At the recording boundary a mutable record
-     * is represented by its named components, preserving its JSON shape without invoking its
-     * constructor. Checkpoints retain their Java types for reconstruction on startup.
+     * Detaches the mutable parts of plain Operation contract values (scalars, arrays, ordinary
+     * Java collections/maps, {@code Optional}, {@code Date}, and {@code record}s). Immutable
+     * values are shared; arrays and containers are copied. At the recording boundary a mutable
+     * record is represented by its named components without invoking its constructor, while
+     * checkpoints retain Java types for startup reconstruction. Unsupported object types outside
+     * these contracts are rejected with {@link IllegalArgumentException} rather than invoking JSON
+     * conversion on the execution thread.
      */
     static Object captureValue(Object value) {
         return capture(value, false);
