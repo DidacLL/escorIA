@@ -436,6 +436,22 @@ class RoutineEditorTest {
         }
     }
 
+    @Test
+    void reportsMalformedJavadocIndexesWithoutDiscardingValidTypes(@TempDir Path tempDocs) throws Exception {
+        syntheticToolkitIndex(tempDocs);
+        Files.writeString(tempDocs.resolve("member-search-index.js"), "memberSearchIndex=[broken];");
+        ToolkitJavadocIndex partial = ToolkitJavadocIndex.load(tempDocs);
+        assertFalse(partial.isEmpty());
+        assertTrue(partial.warning().contains("member index could not be read"));
+        assertTrue(partial.findType("SampleTool").isPresent());
+        assertTrue(partial.findType("SampleTool").orElseThrow().members().isEmpty());
+
+        Files.writeString(tempDocs.resolve("type-search-index.js"), "typeSearchIndex=broken;");
+        ToolkitJavadocIndex invalid = ToolkitJavadocIndex.load(tempDocs);
+        assertTrue(invalid.isEmpty());
+        assertTrue(invalid.warning().contains("type index could not be read"));
+    }
+
     private static Map<String, String> suggestionsByText(RoutineEditor editor) {
         var map = new HashMap<String, String>();
         for (var suggestion : editor.suggestionsForTest()) {
@@ -477,4 +493,30 @@ class RoutineEditorTest {
             return null;
         });
     }
+    @Test
+    void toolkitTemplatesInsertUsableCallsAndHandleCheckedExceptions() {
+        onFxThread(() -> {
+            for (String menuItem : List.of("Show desktop text notice (Toolkit)",
+                "Read selected text under pointer (Toolkit)", "Save a note to Retained Information (Toolkit)")) {
+                var editor = new RoutineEditor();
+                editor.populateForTest(List.of(), List.of(), List.of());
+                editor.bodyArea().replaceText("");
+                editor.buildTemplateMenu().getItems().stream()
+                    .filter(item -> item.getText().equals(menuItem)).findFirst().orElseThrow().fire();
+                String body = editor.bodyArea().getText();
+                if (menuItem.startsWith("Save")) {
+                    assertTrue(body.contains("new RetainedInformation().writeText("));
+                    assertTrue(editor.importsText().contains("escoria.toolkit.RetainedInformation"));
+                } else {
+                    assertTrue(body.contains("catch (IOException"));
+                    assertTrue(body.contains("catch (InterruptedException"));
+                    assertTrue(body.contains("Thread.currentThread().interrupt()"));
+                    assertTrue(editor.importsText().contains("java.io.UncheckedIOException"));
+                    assertFalse(body.contains("DesktopSelection::underPointer"));
+                }
+            }
+            return null;
+        });
+    }
+
 }

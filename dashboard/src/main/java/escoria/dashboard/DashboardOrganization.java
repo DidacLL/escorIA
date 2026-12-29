@@ -2,19 +2,18 @@ package escoria.dashboard;
 
 import escoria.protocol.ApplicationPaths;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
+import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.stream.Collectors;
 
 /**
  * Local owner organization for the Dashboard: custom display names for Operations/Routines,
@@ -24,17 +23,22 @@ import java.util.stream.Collectors;
  * Trigger bindings and without altering Java class identities.
  */
 final class DashboardOrganization {
-
     private static final Logger LOG = Logger.getLogger(DashboardOrganization.class.getName());
     static final Path DEFAULT_FILE = ApplicationPaths.CONFIGURATION.resolve("dashboard-organization.properties");
     private static final String KEY_SHORTCUTS = "home.shortcuts";
     private static final String PREFIX_RENAME = "rename.";
     private static final String PREFIX_LIST = "list.";
 
+    private record State(LinkedHashSet<String> shortcuts, Map<String, String> renames,
+                         Map<String, LinkedHashSet<String>> lists) {
+        State() {
+            this(new LinkedHashSet<>(), new LinkedHashMap<>(), new LinkedHashMap<>());
+        }
+    }
+
     private final Path file;
-    private final LinkedHashSet<String> shortcuts = new LinkedHashSet<>();
-    private final Map<String, String> renames = new LinkedHashMap<>();
-    private final Map<String, LinkedHashSet<String>> lists = new LinkedHashMap<>();
+    private State state = new State();
+    private String loadNotice = "";
     private final List<Runnable> listeners = new ArrayList<>();
 
     DashboardOrganization() {
@@ -43,201 +47,186 @@ final class DashboardOrganization {
 
     DashboardOrganization(Path file) {
         this.file = file;
-        load();
-    }
-
-    void addListener(Runnable listener) {
-        if (listener != null) {
-            listeners.add(listener);
+        try {
+            state = load();
+        } catch (IOException failure) {
+            loadNotice = "Could not read Dashboard organization: " + failure.getMessage();
+            LOG.log(Level.WARNING, "Could not load Dashboard organization from " + file, failure);
         }
     }
 
-    // --- Owner display names (#131) ---
+    void addListener(Runnable listener) {
+        if (listener != null) listeners.add(listener);
+    }
+
+    Path file() {
+        return file;
+    }
+
+    void reload() {
+        try {
+            State next = load();
+            boolean changed = !properties(state).equals(properties(next)) || !loadNotice.isEmpty();
+            state = next;
+            loadNotice = "";
+            if (changed) {
+                for (var listener : List.copyOf(listeners)) listener.run();
+            }
+        } catch (IOException failure) {
+            loadNotice = "Could not read Dashboard organization: " + failure.getMessage();
+            LOG.log(Level.WARNING, "Could not reload Dashboard organization from " + file, failure);
+        }
+    }
+
+    String loadNotice() {
+        return loadNotice;
+    }
 
     String customName(String className) {
-        return className == null ? null : renames.get(className);
+        return className == null ? null : state.renames().get(className);
     }
 
     /** Resolves owner rename -> Operation title -> simple class name while preserving class identity. */
     String displayName(String className, String discoveredTitle) {
         String custom = customName(className);
-        if (custom != null && !custom.isBlank()) {
-            return custom;
-        }
-        if (discoveredTitle != null && !discoveredTitle.isBlank()) {
-            return discoveredTitle;
-        }
+        if (custom != null && !custom.isBlank()) return custom;
+        if (discoveredTitle != null && !discoveredTitle.isBlank()) return discoveredTitle;
         return ClassNames.display(className);
     }
 
     void setCustomName(String className, String newTitle) {
-        if (className == null || className.isBlank()) {
-            return;
-        }
+        if (className == null || className.isBlank()) return;
         String trimmed = newTitle == null ? "" : newTitle.strip();
-        if (trimmed.isEmpty()) {
-            if (renames.remove(className) != null) {
-                save();
-                notifyListeners();
-            }
-        } else if (!trimmed.equals(renames.put(className, trimmed))) {
-            save();
-            notifyListeners();
-        }
+        update(next -> {
+            if (trimmed.isEmpty()) next.renames().remove(className);
+            else next.renames().put(className, trimmed);
+        });
     }
 
-    // --- Home shortcuts (#130) ---
-
     boolean isShortcut(String className) {
-        return className != null && shortcuts.contains(className);
+        return className != null && state.shortcuts().contains(className);
     }
 
     List<String> shortcuts() {
-        return List.copyOf(shortcuts);
+        return List.copyOf(state.shortcuts());
     }
 
     boolean toggleShortcut(String className) {
-        if (className == null || className.isBlank()) {
-            return false;
-        }
-        boolean added = shortcuts.contains(className)
-            ? !shortcuts.remove(className)
-            : shortcuts.add(className);
-        save();
-        notifyListeners();
-        return added;
+        if (className == null || className.isBlank()) return false;
+        boolean add = !isShortcut(className);
+        update(next -> {
+            if (add) next.shortcuts().add(className);
+            else next.shortcuts().remove(className);
+        });
+        return isShortcut(className);
     }
 
     void removeShortcut(String className) {
-        if (className != null && shortcuts.remove(className)) {
-            save();
-            notifyListeners();
-        }
+        if (className != null) update(next -> next.shortcuts().remove(className));
     }
-
-    // --- Named expandable favorite lists (#130) ---
 
     Map<String, List<String>> favoriteLists() {
         var copy = new LinkedHashMap<String, List<String>>();
-        for (var entry : lists.entrySet()) {
+        for (var entry : state.lists().entrySet()) {
             copy.put(entry.getKey(), List.copyOf(entry.getValue()));
         }
         return copy;
     }
 
     List<String> listNames() {
-        return List.copyOf(lists.keySet());
+        return List.copyOf(state.lists().keySet());
     }
 
     void addToList(String listName, String className) {
-        if (listName == null || listName.isBlank() || className == null || className.isBlank()) {
-            return;
-        }
+        if (listName == null || listName.isBlank() || className == null || className.isBlank()) return;
         String cleanList = listName.strip();
-        if (lists.computeIfAbsent(cleanList, k -> new LinkedHashSet<>()).add(className)) {
-            save();
-            notifyListeners();
-        }
+        update(next -> next.lists().computeIfAbsent(cleanList, k -> new LinkedHashSet<>()).add(className));
     }
 
     void removeFromList(String listName, String className) {
-        if (listName == null || className == null) {
-            return;
-        }
-        var items = lists.get(listName);
-        if (items != null && items.remove(className)) {
-            if (items.isEmpty()) {
-                lists.remove(listName);
-            }
-            save();
-            notifyListeners();
-        }
+        if (listName == null || className == null) return;
+        update(next -> {
+            var items = next.lists().get(listName);
+            if (items != null && items.remove(className) && items.isEmpty()) next.lists().remove(listName);
+        });
     }
 
-    private void load() {
-        shortcuts.clear();
-        renames.clear();
-        lists.clear();
-        if (!Files.isRegularFile(file)) {
-            return;
-        }
-        var props = new Properties();
-        try (var reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            props.load(reader);
-            for (String item : parseCsv(props.getProperty(KEY_SHORTCUTS))) {
-                shortcuts.add(item);
-            }
-            for (String key : props.stringPropertyNames()) {
-                if (key.startsWith(PREFIX_RENAME)) {
-                    String cls = key.substring(PREFIX_RENAME.length()).strip();
-                    String val = props.getProperty(key, "").strip();
-                    if (!cls.isEmpty() && !val.isEmpty()) {
-                        renames.put(cls, val);
-                    }
-                } else if (key.startsWith(PREFIX_LIST)) {
-                    String listName = key.substring(PREFIX_LIST.length()).strip();
-                    var items = parseCsv(props.getProperty(key));
-                    if (!listName.isEmpty() && !items.isEmpty()) {
-                        lists.put(listName, new LinkedHashSet<>(items));
-                    }
+    private State load() throws IOException {
+        State loaded = new State();
+        if (!Files.exists(file)) return loaded;
+        var props = ConfigFileStore.readProperties(file);
+        loaded.shortcuts().addAll(parseCsv(props.get(KEY_SHORTCUTS)));
+        for (String key : props.keySet()) {
+            if (key.startsWith(PREFIX_RENAME)) {
+                String cls = key.substring(PREFIX_RENAME.length()).strip();
+                String val = props.get(key).strip();
+                if (!cls.isEmpty() && !val.isEmpty()) loaded.renames().put(cls, val);
+            } else if (key.startsWith(PREFIX_LIST)) {
+                String listName = key.substring(PREFIX_LIST.length()).strip();
+                var items = parseCsv(props.get(key));
+                if (!listName.isEmpty() && !items.isEmpty()) {
+                    loaded.lists().put(listName, new LinkedHashSet<>(items));
                 }
             }
-        } catch (IOException | IllegalArgumentException failure) {
-            LOG.log(Level.WARNING, "Could not load Dashboard organization from " + file, failure);
         }
+        return loaded;
     }
 
-    private void save() {
-        var props = new Properties();
-        if (!shortcuts.isEmpty()) {
-            props.setProperty(KEY_SHORTCUTS, String.join(",", shortcuts));
+    private static Map<String, String> properties(State source) {
+        var props = new LinkedHashMap<String, String>();
+        if (!source.shortcuts().isEmpty()) props.put(KEY_SHORTCUTS, String.join(",", source.shortcuts()));
+        for (var entry : source.renames().entrySet()) {
+            props.put(PREFIX_RENAME + entry.getKey(), entry.getValue());
         }
-        for (var entry : renames.entrySet()) {
-            props.setProperty(PREFIX_RENAME + entry.getKey(), entry.getValue());
-        }
-        for (var entry : lists.entrySet()) {
+        for (var entry : source.lists().entrySet()) {
             if (!entry.getValue().isEmpty()) {
-                props.setProperty(PREFIX_LIST + entry.getKey(), String.join(",", entry.getValue()));
+                props.put(PREFIX_LIST + entry.getKey(), String.join(",", entry.getValue()));
             }
         }
-        Path tmp = null;
+        return props;
+    }
+
+    /**
+     * Apply the requested change to the current file, then publish the persisted state. A failed
+     * read or write leaves the displayed state unchanged, and unrelated owner properties survive.
+     */
+    private void update(Consumer<State> change) {
+        State next;
         try {
-            Path parent = file.toAbsolutePath().getParent();
-            if (parent != null) {
-                Files.createDirectories(parent);
+            next = load();
+            var before = properties(next);
+            change.accept(next);
+            var after = properties(next);
+            var keys = new LinkedHashSet<>(before.keySet());
+            keys.addAll(after.keySet());
+            var patch = new ArrayList<ConfigFileStore.PropertyEntry>();
+            for (String key : keys) {
+                String value = after.get(key);
+                if (!Objects.equals(before.get(key), value)) {
+                    patch.add(new ConfigFileStore.PropertyEntry(key, value == null ? "" : value,
+                        "", "", value != null));
+                }
             }
-            tmp = Files.createTempFile(parent, "dashboard-org-", ".tmp");
-            try (var writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
-                props.store(writer, "escorIA Dashboard owner organization (renames, shortcuts, lists)");
+            if (!patch.isEmpty()) {
+                ConfigFileStore.writePropertyEntries(file, patch, "escorIA Dashboard owner organization");
             }
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
-            tmp = null;
         } catch (IOException failure) {
             LOG.log(Level.WARNING, "Could not save Dashboard organization to " + file, failure);
-        } finally {
-            if (tmp != null) {
-                try {
-                    Files.deleteIfExists(tmp);
-                } catch (IOException ignored) {
-                    // Best-effort temp cleanup.
-                }
-            }
+            throw new UncheckedIOException("Could not save Dashboard organization: " + failure.getMessage(), failure);
+        }
+        boolean changed = !properties(state).equals(properties(next)) || !loadNotice.isEmpty();
+        state = next;
+        loadNotice = "";
+        if (changed) {
+            for (var listener : List.copyOf(listeners)) listener.run();
         }
     }
 
     private static List<String> parseCsv(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return List.of();
-        }
+        if (raw == null || raw.isBlank()) return List.of();
         return java.util.Arrays.stream(raw.split(","))
             .map(String::strip)
             .filter(s -> !s.isEmpty())
-            .collect(Collectors.toList());
-    }
-
-    private void notifyListeners() {
-        for (var listener : List.copyOf(listeners)) {
-            listener.run();
-        }
+            .toList();
     }
 }

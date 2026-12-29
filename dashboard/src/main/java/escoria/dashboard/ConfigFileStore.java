@@ -152,9 +152,6 @@ final class ConfigFileStore {
                     pendingComments.clear();
                     continue;
                 }
-                if (body.matches("[A-Z][a-z]{2} [A-Z][a-z]{2} \\d{2} .*")) {
-                    continue;
-                }
                 Matcher sectionMatcher = SECTION_HEADER.matcher(body);
                 if (sectionMatcher.matches()) {
                     String header = sectionMatcher.group(1).strip();
@@ -282,11 +279,11 @@ final class ConfigFileStore {
     }
 
     /**
-     * Persists structured {@link PropertyEntry} rows while preserving all comments and formatting.
+     * Applies changed structured {@link PropertyEntry} rows, retaining unrelated properties and comments.
      * Commented template lines ({@code # key=default}) are uncommented in place when activated, and
      * active template entries cleared by the user are commented back out cleanly.
      */
-    static void writePropertyEntries(Path file, List<PropertyEntry> entries, String comment) throws IOException {
+    static synchronized void writePropertyEntries(Path file, List<PropertyEntry> entries, String comment) throws IOException {
         var byKey = new LinkedHashMap<String, PropertyEntry>();
         for (PropertyEntry entry : entries) {
             if (entry != null && entry.key() != null && !entry.key().isBlank()) {
@@ -306,7 +303,16 @@ final class ConfigFileStore {
         }
 
         var oldActive = readProperties(file);
-        var remaining = new LinkedHashMap<String, PropertyEntry>(byKey);
+        // Only supplied keys are edited. A key omitted from an editor's patch belongs
+        // to the current file, including edits made externally since the editor loaded.
+        byKey.entrySet().removeIf(item -> {
+            var entry = item.getValue();
+            return entry.active()
+                ? java.util.Objects.equals(oldActive.get(item.getKey()), entry.value())
+                : !oldActive.containsKey(item.getKey());
+        });
+        if (byKey.isEmpty()) return;
+        var remaining = new LinkedHashMap<>(byKey);
         var lines = Files.readAllLines(file, StandardCharsets.UTF_8);
         var updated = new ArrayList<String>();
         for (int i = 0; i < lines.size(); i++) {
@@ -317,19 +323,17 @@ final class ConfigFileStore {
                 continue;
             }
             if (stripped.startsWith("#") || stripped.startsWith("!")) {
-                String body = stripped.substring(1).strip();
-                Matcher matcher = COMMENTED_PROPERTY.matcher(body);
+                Matcher matcher = COMMENTED_PROPERTY.matcher(stripped.substring(1).strip());
                 if (matcher.matches()) {
                     String key = matcher.group(1).strip();
-                    PropertyEntry target = remaining.remove(key);
-                    if (target != null && target.active()) {
-                        updated.add(propertyLine(key, target.value() == null ? "" : target.value()));
-                    } else {
-                        updated.add(line);
+                    PropertyEntry target = remaining.get(key);
+                    if (target != null && target.active() && !oldActive.containsKey(key)) {
+                        updated.add(propertyLine(key, target.value()));
+                        remaining.remove(key);
+                        continue;
                     }
-                } else {
-                    updated.add(line);
                 }
+                updated.add(line);
                 continue;
             }
 
@@ -340,32 +344,31 @@ final class ConfigFileStore {
             }
             var parsed = new Properties();
             parsed.load(new StringReader(String.join("\n", block)));
-            for (String key : parsed.stringPropertyNames()) {
-                PropertyEntry target = remaining.remove(key);
-                if (target == null) {
-                    continue;
-                }
-                if (target.active()) {
-                    String newValue = target.value() == null ? "" : target.value();
-                    if (newValue.equals(oldActive.get(key))) {
-                        updated.addAll(block);
-                    } else {
-                        updated.add(propertyLine(key, newValue));
-                    }
-                } else if (target.defaultValue() != null) {
-                    updated.add("# " + key + "=" + target.defaultValue());
-                }
+            String key = parsed.stringPropertyNames().stream().findFirst().orElse(null);
+            if (!byKey.containsKey(key)) {
+                updated.addAll(block);
+                continue;
+            }
+            // Replace deliberately edited duplicate definitions once, so an earlier
+            // definition cannot silently become effective after a removal.
+            PropertyEntry target = remaining.remove(key);
+            if (target == null) continue;
+            if (target.active()) {
+                updated.add(propertyLine(key, target.value()));
+            } else if (target.defaultValue() != null
+                && (!target.defaultValue().isEmpty() || !target.description().isEmpty())) {
+                updated.add("# " + key + "=" + target.defaultValue());
             }
         }
         for (PropertyEntry entry : remaining.values()) {
             if (entry.active()) {
-                updated.add(propertyLine(entry.key().strip(), entry.value() == null ? "" : entry.value()));
+                updated.add(propertyLine(entry.key().strip(), entry.value()));
             }
         }
         writeText(file, String.join("\n", updated) + "\n");
     }
 
-    static void writeProperties(Path file, Map<String, String> entries, String comment) throws IOException {
+    static synchronized void writeProperties(Path file, Map<String, String> entries, String comment) throws IOException {
         var props = new Properties();
         entries.forEach(props::setProperty);
         if (!Files.exists(file)) {
@@ -433,35 +436,13 @@ final class ConfigFileStore {
     }
 
     static String humanizeToken(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return "";
-        }
-        if (raw.equals("CPU") || raw.equals("CUDA") || raw.equals("ONNX")) {
-            return raw;
-        }
-        if (raw.equals("DIRECT_ML")) {
-            return "DirectML";
-        }
-        if (raw.equals("HEX")) {
-            return "Hexagon";
-        }
-        String cleaned = raw.replace('_', ' ').replace('-', ' ').toLowerCase(Locale.ROOT).strip();
-        if (cleaned.isEmpty()) {
-            return raw;
-        }
-        return Character.toUpperCase(cleaned.charAt(0)) + cleaned.substring(1);
+        if (raw == null || raw.isBlank()) return "";
+        // These are actual configured tokens; display them without changing their meaning.
+        return raw;
     }
 
     private static String humanizeSegment(String raw) {
-        String lower = raw.toLowerCase(Locale.ROOT);
-        return switch (lower) {
-            case "onnx" -> "ONNX";
-            case "nli" -> "NLI";
-            case "qa" -> "QA";
-            case "djl" -> "DJL";
-            case "ocr" -> "OCR";
-            default -> OperationInput.humanizeFieldName(raw);
-        };
+        return OperationInput.humanizeFieldName(raw);
     }
 
     private static boolean hasContinuation(String line) {
@@ -502,9 +483,7 @@ final class ConfigFileStore {
                 if (SECTION_HEADER.matcher(text).matches() || COMMENTED_PROPERTY.matcher(text).matches()) {
                     break;
                 }
-                if (!text.matches("[A-Z][a-z]{2} [A-Z][a-z]{2} \\d{2} .*")) {
-                    comments.add(text);
-                }
+                comments.add(text);
             } else {
                 break;
             }
@@ -518,22 +497,9 @@ final class ConfigFileStore {
                 String leading = readLeadingComments(file);
                 if (!leading.isBlank()) {
                     var lines = leading.lines().map(String::strip).filter(s -> !s.isEmpty()).toList();
-                    if (lines.size() > 1) {
-                        return String.join(" ", lines.subList(1, lines.size()));
-                    }
-                    return lines.getFirst();
+                    return String.join(" ", lines);
                 }
             } catch (IOException ignored) {}
-        }
-        String name = file == null || file.getFileName() == null ? "" : file.getFileName().toString().toLowerCase(Locale.ROOT);
-        if (name.equals("escoria.properties")) {
-            return "Core settings (local models, binaries, and shared escorIA options).";
-        }
-        if (name.equals("dashboard.properties")) {
-            return "Dashboard settings (keyboard shortcuts, Home buttons, and UI preferences).";
-        }
-        if (name.equals("companion.properties")) {
-            return "Companion settings (presentation and interaction preferences). Established trigger bindings are configured through Core.";
         }
         return switch (kind) {
             case PROPERTIES -> "Key/value settings file discovered from disk. Edit settings below or switch to Raw file.";

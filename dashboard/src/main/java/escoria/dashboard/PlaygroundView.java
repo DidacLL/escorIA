@@ -83,7 +83,7 @@ public class PlaygroundView extends BorderPane {
         }
     }
 
-    private record Catalog(List<OperationDTO> operations, Set<String> routineClasses) {}
+    private record Catalog(List<OperationDTO> operations, Set<String> routineClasses, long generation) {}
 
     private record CategoryNode(String label, int count, boolean advanced) {}
 
@@ -141,6 +141,8 @@ public class PlaygroundView extends BorderPane {
     private UUID runId;
     private boolean loaded;
     private boolean loadingOperations;
+    private long catalogGeneration = -1;
+    private long lastCatalogAttempt;
     private String pendingSelectOperation;
     private Consumer<String> onOpenConfigFile;
     private String suggestedConfigFile;
@@ -150,11 +152,16 @@ public class PlaygroundView extends BorderPane {
     private boolean observing;
     private boolean loadingResult;
     private boolean finished;
+    private boolean rebuildingTree;
 
     private final Timeline resultTimer = new Timeline(
         new KeyFrame(Duration.millis(250), event -> {
-            if (observing && !finished) {
-                refreshResult();
+            if (observing) {
+                if (!finished) refreshResult();
+                if ((!loaded || catalogGeneration != CoreRequest.connectionGeneration())
+                    && System.nanoTime() - lastCatalogAttempt > java.util.concurrent.TimeUnit.SECONDS.toNanos(2)) {
+                    refresh();
+                }
             }
         })
     );
@@ -269,6 +276,7 @@ public class PlaygroundView extends BorderPane {
         catalogTree.getSelectionModel()
             .selectedItemProperty()
             .addListener((observable, previous, selectedItem) -> {
+                if (rebuildingTree) return;
                 if (selectedItem != null && selectedItem.getValue() instanceof OperationDTO op) {
                     showOperation(op);
                 }
@@ -277,7 +285,7 @@ public class PlaygroundView extends BorderPane {
         var refresh = new Button("↻");
         refresh.setTooltip(new Tooltip("Refresh discovered Operations"));
         refresh.setMinWidth(Region.USE_PREF_SIZE);
-        refresh.setOnAction(event -> refresh());
+        refresh.setOnAction(event -> refresh(true));
 
         var documentation = new Button("Docs");
         documentation.setTooltip(new Tooltip("Open Javadoc documentation"));
@@ -522,7 +530,7 @@ public class PlaygroundView extends BorderPane {
         boolean shortcut = organization.isShortcut(opClass);
 
         var toggleShortcut = new MenuItem(shortcut ? "Remove from Home shortcuts" : "Add to Home shortcuts");
-        toggleShortcut.setOnAction(e -> organization.toggleShortcut(opClass));
+        toggleShortcut.setOnAction(e -> changeOrganization(() -> organization.toggleShortcut(opClass)));
 
         var renameItem = new MenuItem("Rename display title…");
         renameItem.setOnAction(e -> promptRename(activeOperation));
@@ -531,7 +539,7 @@ public class PlaygroundView extends BorderPane {
 
         for (String listName : organization.listNames()) {
             var addToExisting = new MenuItem("Add to list \"" + listName + "\"");
-            addToExisting.setOnAction(e -> organization.addToList(listName, opClass));
+            addToExisting.setOnAction(e -> changeOrganization(() -> organization.addToList(listName, opClass)));
             organizeMenu.getItems().add(addToExisting);
         }
 
@@ -546,7 +554,7 @@ public class PlaygroundView extends BorderPane {
         dialog.setHeaderText("Display title for " + ClassNames.display(op.className()));
         dialog.setContentText("New title (leave blank to restore default):");
         if (getScene() != null) dialog.initOwner(getScene().getWindow());
-        dialog.showAndWait().ifPresent(newTitle -> organization.setCustomName(op.className(), newTitle));
+        dialog.showAndWait().ifPresent(newTitle -> changeOrganization(() -> organization.setCustomName(op.className(), newTitle)));
     }
 
     private void promptAddToNewList(String opClass) {
@@ -556,8 +564,19 @@ public class PlaygroundView extends BorderPane {
         dialog.setContentText("List name:");
         if (getScene() != null) dialog.initOwner(getScene().getWindow());
         dialog.showAndWait().ifPresent(name -> {
-            if (!name.isBlank()) organization.addToList(name.strip(), opClass);
+            if (!name.isBlank()) changeOrganization(() -> organization.addToList(name.strip(), opClass));
         });
+    }
+
+    private void changeOrganization(Runnable change) {
+        try {
+            change.run();
+        } catch (java.io.UncheckedIOException failure) {
+            var alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR,
+                failure.getMessage());
+            if (getScene() != null) alert.initOwner(getScene().getWindow());
+            alert.show();
+        }
     }
 
     private void updateConfigRecoveryButton(String fileName) {
@@ -772,35 +791,41 @@ public class PlaygroundView extends BorderPane {
             if (item.getParent() != null && filtering) {
                 item.getParent().setExpanded(true);
             }
-            catalogTree.getSelectionModel().select(item);
+            rebuildingTree = true;
+            try {
+                catalogTree.getSelectionModel().select(item);
+            } finally {
+                rebuildingTree = false;
+            }
         }
     }
 
     private void refresh() {
+        refresh(false);
+    }
+
+    private void refresh(boolean userInitiated) {
         if (loadingOperations) return;
         loadingOperations = true;
-        var task = CoreRequest.create(client -> {
+        lastCatalogAttempt = System.nanoTime();
+        var task = CoreRequest.createInspection(client -> {
             List<OperationDTO> ops = client.getOperations();
-            Set<String> routines = Set.of();
-            try {
-                routines = client.getRoutines().stream()
-                    .map(RoutineSource::className)
-                    .filter(name -> name != null && !name.isBlank())
-                    .collect(Collectors.toSet());
-            } catch (Exception ignored) {
-                // Routine catalog is optional metadata for grouping; Operations still load cleanly.
-            }
-            return new Catalog(ops, routines);
+            Set<String> routines = client.getRoutines().stream()
+                .map(RoutineSource::className)
+                .filter(name -> name != null && !name.isBlank())
+                .collect(Collectors.toSet());
+            return new Catalog(ops, routines, CoreRequest.connectionGeneration());
         });
 
         if (!loaded) {
-            setDisable(true);
+            if (userInitiated) setDisable(true);
             status.setText("Loading Operations...");
         }
 
         task.setOnSucceeded(event -> {
             loadingOperations = false;
             Catalog catalog = task.getValue();
+            catalogGeneration = catalog.generation();
             boolean routinesChanged = !catalog.routineClasses().equals(authoredRoutines);
             authoredRoutines = catalog.routineClasses();
             var found = catalog.operations().stream()
@@ -834,7 +859,15 @@ public class PlaygroundView extends BorderPane {
             if (pendingSelectOperation != null) {
                 String target = pendingSelectOperation;
                 pendingSelectOperation = null;
-                selectOperation(target);
+                OperationDTO foundTarget = discovered.stream()
+                    .filter(op -> target.equals(op.className()))
+                    .findFirst().orElse(null);
+                if (foundTarget != null) {
+                    selectOperationInList(foundTarget);
+                } else {
+                    status.setText("Operation is not currently loaded in Core: " + ClassNames.display(target)
+                        + ". Restart Core if it was just compiled.");
+                }
             }
             applyRecordedInput();
             if (pendingReuseValue != null) {
@@ -851,7 +884,6 @@ public class PlaygroundView extends BorderPane {
 
         task.setOnFailed(event -> {
             loadingOperations = false;
-            pendingInput = null;
             setDisable(false);
             status.setText("Core is not reachable. Start Core from Home to discover Operations.");
         });
@@ -1237,7 +1269,7 @@ public class PlaygroundView extends BorderPane {
         }
 
         var id = runId;
-        var task = CoreRequest.create(client -> client.getRun(id));
+        var task = CoreRequest.createInspection(client -> client.getRun(id));
         loadingResult = true;
 
         task.setOnSucceeded(event -> {
@@ -1251,6 +1283,7 @@ public class PlaygroundView extends BorderPane {
             var recorded = task.getValue();
             if (recorded == null) {
                 result.showMessage("Run: " + id + "\nRun information not available.");
+                finished = true;
                 stopRun.setDisable(true);
             } else {
                 result.show(recorded);

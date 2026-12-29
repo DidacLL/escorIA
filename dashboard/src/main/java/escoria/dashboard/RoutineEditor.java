@@ -144,13 +144,24 @@ public class RoutineEditor extends BorderPane {
     private boolean updatingClassName;
     private boolean requestInFlight;
     private boolean loaded;
+    private long loadedGeneration = -1;
 
     public RoutineEditor() {
-        this(new KeyBindings(), ToolkitJavadocIndex.load());
+        this(new KeyBindings());
     }
 
     RoutineEditor(KeyBindings keyBindings) {
-        this(keyBindings, ToolkitJavadocIndex.load());
+        this(keyBindings, ToolkitJavadocIndex.EMPTY);
+        loadToolkitIndexAsync();
+    }
+
+    private void loadToolkitIndexAsync() {
+        Thread.ofPlatform().daemon().name("dashboard-javadoc-index").start(() -> {
+            ToolkitJavadocIndex index = ToolkitJavadocIndex.load();
+            javafx.application.Platform.runLater(() -> {
+                toolkitItems.setAll(index.topLevelTypes());
+            });
+        });
     }
 
     RoutineEditor(KeyBindings keyBindings, ToolkitJavadocIndex toolkitIndex) {
@@ -732,12 +743,8 @@ public class RoutineEditor extends BorderPane {
             boolean has = selected != null;
             importBtn.setDisable(!has);
             if (!has) {
-                titleLbl.setText(toolkitIndex.isEmpty()
-                    ? "Toolkit Javadoc index not found"
-                    : "Select a Toolkit type");
-                membersArea.setText(toolkitIndex.isEmpty()
-                    ? "Generate or install Javadoc to browse discovered escoria.toolkit types here, or click \"Open Toolkit Javadoc\"."
-                    : "");
+                titleLbl.setText(toolkitIndex.isEmpty() ? "Toolkit index unavailable" : "Select a Toolkit type");
+                membersArea.setText(toolkitIndex.isEmpty() ? emptyToolkitMessage() : "");
                 return;
             }
             titleLbl.setText(selected.simpleName() + "  (" + selected.qualifiedName() + ")");
@@ -747,8 +754,8 @@ public class RoutineEditor extends BorderPane {
             toolkitList.getSelectionModel().selectFirst();
         } else {
             importBtn.setDisable(true);
-            titleLbl.setText("Toolkit Javadoc index not found");
-            membersArea.setText("Generate or install Javadoc to browse discovered escoria.toolkit types here, or click \"Open Toolkit Javadoc\".");
+            titleLbl.setText("Toolkit index unavailable");
+            membersArea.setText(emptyToolkitMessage());
         }
 
         var split = new SplitPane(toolkitList, detail);
@@ -760,9 +767,20 @@ public class RoutineEditor extends BorderPane {
         topBar.setAlignment(Pos.CENTER_LEFT);
 
         var root = new VBox(6, topBar, split);
+        if (!toolkitIndex.isEmpty() && !toolkitIndex.warning().isBlank()) {
+            var warning = new Label(toolkitIndex.warning());
+            warning.setWrapText(true);
+            warning.getStyleClass().add("dashboard-muted");
+            root.getChildren().add(1, warning);
+        }
         root.setPadding(new Insets(6));
         root.setMinHeight(0);
         return new Tab("Toolkit", root);
+    }
+
+    private String emptyToolkitMessage() {
+        if (!toolkitIndex.warning().isBlank()) return toolkitIndex.warning();
+        return "Generate or install Javadoc to browse discovered escoria.toolkit types here, or click \"Open Toolkit Javadoc\".";
     }
 
     private String formatToolkitTypeDetails(ToolkitJavadocIndex.ToolkitType type) {
@@ -803,7 +821,7 @@ public class RoutineEditor extends BorderPane {
         }
     }
 
-    private MenuButton buildTemplateMenu() {
+    MenuButton buildTemplateMenu() {
         var menu = new MenuButton("Template");
         menu.setMinWidth(Region.USE_PREF_SIZE);
         menu.setTooltip(new Tooltip("Insert a starter Java snippet into the body."));
@@ -812,18 +830,35 @@ public class RoutineEditor extends BorderPane {
             templateItem("Show desktop text notice (Toolkit)", () -> {
                 addEditorImport("escoria.toolkit.DesktopText");
                 addEditorImport("java.time.Duration");
-                return "DesktopText.showText(\"Hello from escorIA\", Duration.ofSeconds(3));\nreturn \"Shown\";\n";
+                addEditorImport("java.io.IOException");
+                addEditorImport("java.io.UncheckedIOException");
+                return "try {\n"
+                    + "    DesktopText.showText(\"Hello from escorIA\", Duration.ofSeconds(3));\n"
+                    + "    return \"Shown\";\n"
+                    + "} catch (IOException failure) {\n"
+                    + "    throw new UncheckedIOException(failure);\n"
+                    + "} catch (InterruptedException stopped) {\n"
+                    + "    Thread.currentThread().interrupt();\n"
+                    + "    throw new IllegalStateException(stopped);\n"
+                    + "}\n";
             }),
             templateItem("Read selected text under pointer (Toolkit)", () -> {
                 addEditorImport("escoria.toolkit.DesktopSelection");
-                return "String selected = DesktopSelection.system()\n"
-                    + "    .flatMap(DesktopSelection::underPointer)\n"
-                    + "    .orElse(\"\");\n"
-                    + "return selected;\n";
+                addEditorImport("java.io.IOException");
+                addEditorImport("java.io.UncheckedIOException");
+                return "try {\n"
+                    + "    var selection = DesktopSelection.system();\n"
+                    + "    return selection.isPresent() ? selection.get().underPointer().orElse(\"\") : \"\";\n"
+                    + "} catch (IOException failure) {\n"
+                    + "    throw new UncheckedIOException(failure);\n"
+                    + "} catch (InterruptedException stopped) {\n"
+                    + "    Thread.currentThread().interrupt();\n"
+                    + "    throw new IllegalStateException(stopped);\n"
+                    + "}\n";
             }),
             templateItem("Save a note to Retained Information (Toolkit)", () -> {
                 addEditorImport("escoria.toolkit.RetainedInformation");
-                return "RetainedInformation.writeText(\"notes\", \"quick-note\", input == null ? \"\" : input);\n"
+                return "new RetainedInformation().writeText(\"notes\", \"quick-note\", input == null ? \"\" : String.valueOf(input));\n"
                     + "return \"Saved\";\n";
             }),
             templateItem("Ask owner & notify", () ->
@@ -1142,7 +1177,7 @@ public class RoutineEditor extends BorderPane {
     }
 
     public void ensureLoaded() {
-        if (!loaded) {
+        if (!loaded || loadedGeneration != CoreRequest.connectionGeneration()) {
             refresh();
         }
     }
@@ -1764,12 +1799,23 @@ public class RoutineEditor extends BorderPane {
 
     public boolean mayClose(Runnable closeAfterResolution) {
         if (!isDirty()) return true;
+        resolveClose(accepted -> {
+            if (accepted) closeAfterResolution.run();
+        });
+        return false;
+    }
+
+    void resolveClose(Consumer<Boolean> decision) {
         if (requestInFlight) {
             diagnostics.setText("Finish the current Routine request before closing.");
-            return false;
+            decision.accept(false);
+            return;
         }
-        beforeLeaving(closeAfterResolution);
-        return false;
+        beforeLeaving(() -> decision.accept(true), () -> decision.accept(false), () -> {
+            showSource(baseline);
+            updateDirty();
+            decision.accept(true);
+        });
     }
 
     private void restoreSelection() {
@@ -1821,6 +1867,14 @@ public class RoutineEditor extends BorderPane {
     }
 
     private void beforeLeaving(Runnable proceed) {
+        beforeLeaving(proceed, () -> {});
+    }
+
+    private void beforeLeaving(Runnable proceed, Runnable cancel) {
+        beforeLeaving(proceed, cancel, proceed);
+    }
+
+    private void beforeLeaving(Runnable proceed, Runnable cancel, Runnable discard) {
         if (!isDirty()) {
             proceed.run();
             return;
@@ -1839,9 +1893,11 @@ public class RoutineEditor extends BorderPane {
 
         var decision = dialog.showAndWait().orElse(cancelChoice);
         if (decision == saveChoice) {
-            save(proceed);
+            save(proceed, cancel);
         } else if (decision == discardChoice) {
-            proceed.run();
+            discard.run();
+        } else {
+            cancel.run();
         }
     }
 
@@ -1852,7 +1908,9 @@ public class RoutineEditor extends BorderPane {
             client.getRoutines()
         ), data -> {
             loaded = true;
+            loadedGeneration = CoreRequest.connectionGeneration();
             String selectedName = activeSource == null ? null : activeSource.className();
+            String inspectedName = inspectedBuiltIn == null ? null : inspectedBuiltIn.className();
             changingSelection = true;
             try {
                 family.getItems().setAll(data.families());
@@ -1887,6 +1945,17 @@ public class RoutineEditor extends BorderPane {
                 .findFirst()
                 .orElse(null);
             presentSource(selected);
+            if (inspectedName != null) {
+                OperationDTO refreshedBuiltIn = allBuiltIns.stream()
+                    .filter(op -> inspectedName.equals(op.className()))
+                    .findFirst().orElse(null);
+                inspectedBuiltIn = refreshedBuiltIn;
+                if (refreshedBuiltIn != null) {
+                    showBuiltInInspector(refreshedBuiltIn);
+                } else {
+                    showEditorWorkspace();
+                }
+            }
         }));
     }
 
@@ -1941,9 +2010,7 @@ public class RoutineEditor extends BorderPane {
     }
 
     private static boolean isShippedRoutine(OperationDTO op) {
-        if (op == null || op.className() == null) return false;
-        String name = op.className();
-        return name.contains(".routines.") || name.endsWith("Routine");
+        return op != null && op.routine();
     }
 
     private void showEditorWorkspace() {
@@ -2066,11 +2133,16 @@ public class RoutineEditor extends BorderPane {
     }
 
     private void save(Runnable afterSave) {
+        save(afterSave, () -> {});
+    }
+
+    private void save(Runnable afterSave, Runnable onFailure) {
         var source = readForm();
         if (source.className().isBlank()) {
             diagnostics.setText("Cannot save: enter a Title first.");
             bottomTabs.getSelectionModel().select(diagnosticsTab);
             title.requestFocus();
+            onFailure.run();
             return;
         }
         request(client -> {
@@ -2080,7 +2152,7 @@ public class RoutineEditor extends BorderPane {
             showSaved(saved);
             diagnostics.setText("Saved.");
             if (afterSave != null) afterSave.run();
-        });
+        }, onFailure);
     }
 
     private void compile() {
@@ -2098,22 +2170,17 @@ public class RoutineEditor extends BorderPane {
         request(client -> client.compileRoutine(source), result -> {
             showSaved(source);
             String messages = String.join("\n\n", result.diagnostics());
-            String status = result.successful()
-                ? "Compiled! Restart Core to run this Routine in Playground."
-                : "Compilation failed (draft saved).";
             boolean showRestart = result.successful() && onRestartCore != null;
             restartCoreBtn.setVisible(showRestart);
             restartCoreBtn.setManaged(showRestart);
-            boolean showOpen = onOpenInPlayground != null && activeSource != null;
+            boolean alreadyLoaded = activeSource != null && operationPicker.getItems().stream()
+                .anyMatch(op -> activeSource.className().equals(op.className()));
+            boolean showOpen = onOpenInPlayground != null && alreadyLoaded;
             openInPlayground.setVisible(showOpen);
             openInPlayground.setManaged(showOpen);
             var matcher = Pattern.compile("(?m)^Body line (\\d+), column (\\d+):").matcher(messages);
             boolean hasBodyLine = matcher.find();
-            String summary = !result.successful() ? friendlyCompilerSummary(messages) : "";
-            String note = !result.successful() && !messages.isEmpty() && !hasBodyLine && summary.isEmpty()
-                ? "\n\nCheck the Title/Class name, Input/Output types, and Imports (under Advanced) for the issue shown below."
-                : "";
-            diagnostics.setText(status + summary + note + (messages.isEmpty() ? "" : "\n\n--- Compiler output ---\n" + messages));
+            diagnostics.setText(compilationDiagnostics(result.successful(), messages));
             bottomTabs.getSelectionModel().select(diagnosticsTab);
             if (!result.successful() && hasBodyLine) {
                 int line = Integer.parseInt(matcher.group(1));
@@ -2184,30 +2251,20 @@ public class RoutineEditor extends BorderPane {
         presentSource(source);
     }
 
-    static String friendlyCompilerSummary(String messages) {
-        if (messages == null || messages.isBlank()) return "";
-        var hints = new ArrayList<String>();
-        if (messages.contains("cannot find symbol")) {
-            hints.add("• A name wasn't recognized — check spelling, or add the missing import under Advanced.");
-        }
-        if (messages.contains("incompatible types")) {
-            hints.add("• A value has the wrong type — check the Operation's expected input or this Routine's return type.");
-        }
-        if (messages.contains("missing return statement")) {
-            hints.add("• Add a `return <value>;` statement at the end of your instructions.");
-        }
-        if (messages.contains("is already defined")) {
-            hints.add("• A variable with that name already exists — rename one of them.");
-        }
-        if (messages.contains("';' expected")) {
-            hints.add("• A statement is missing a semicolon (`;`) at the end.");
-        }
-        if (hints.isEmpty()) return "";
-        return "\n\nQuick hint:\n" + String.join("\n", hints);
+    static String compilationDiagnostics(boolean successful, String messages) {
+        String status = successful
+            ? "Compiled! Restart Core to run this Routine in Playground."
+            : "Compilation failed (draft saved).";
+        return messages == null || messages.isBlank()
+            ? status : status + "\n\n--- Compiler output ---\n" + messages;
     }
 
     private <T> void request(CoreRequest.Request<T> action, Consumer<T> onSuccess) {
-        var task = CoreRequest.create(action);
+        request(action, onSuccess, () -> {});
+    }
+
+    private <T> void request(CoreRequest.Request<T> action, Consumer<T> onSuccess, Runnable onFailure) {
+        var task = CoreRequest.createInspection(action);
         requestInFlight = true;
         setDisable(true);
         task.setOnSucceeded(event -> {
@@ -2220,6 +2277,7 @@ public class RoutineEditor extends BorderPane {
             setDisable(false);
             diagnostics.setText("Request failed: " + task.getException().getMessage());
             bottomTabs.getSelectionModel().select(diagnosticsTab);
+            onFailure.run();
         });
         CoreRequest.execute(task);
     }

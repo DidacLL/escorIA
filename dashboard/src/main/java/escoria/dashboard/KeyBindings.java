@@ -109,14 +109,10 @@ final class KeyBindings {
         if (value == null || value.isBlank()) {
             return null;
         }
-        String trimmed = value.strip();
-        String[] parts = trimmed.split("\\+");
-        String keyPart = parts[parts.length - 1].strip();
-        if (keyPart.length() > 1 && KeyCode.getKeyCode(keyPart) == null) {
-            return null;
-        }
+        String raw = value.strip().replaceAll("(?i)(^|\\+)Win(?=\\+)", "$1Meta");
         try {
-            return KeyCombination.valueOf(trimmed);
+            var combination = KeyCombination.valueOf(raw);
+            return combination instanceof KeyCodeCombination ? combination : null;
         } catch (IllegalArgumentException invalid) {
             return null;
         }
@@ -127,19 +123,24 @@ final class KeyBindings {
     }
 
     void load() {
-        values.clear();
-        values.putAll(DEFAULTS);
-        if (!Files.exists(file)) {
-            return;
-        }
-        try {
-            for (var entry : ConfigFileStore.readProperties(file).entrySet()) {
-                if (DEFAULTS.containsKey(entry.getKey()) && !entry.getValue().isBlank()) {
-                    values.put(entry.getKey(), entry.getValue().strip());
+        var loaded = new LinkedHashMap<>(DEFAULTS);
+        if (Files.exists(file)) {
+            try {
+                for (var entry : ConfigFileStore.readProperties(file).entrySet()) {
+                    if (DEFAULTS.containsKey(entry.getKey()) && !entry.getValue().isBlank()) {
+                        loaded.put(entry.getKey(), entry.getValue().strip());
+                    }
                 }
+            } catch (IOException failure) {
+                java.util.logging.Logger.getLogger(KeyBindings.class.getName()).log(
+                    java.util.logging.Level.WARNING, "Cannot reload Dashboard shortcuts", failure);
+                return;
             }
-        } catch (IOException ignored) {
-            // Keep defaults when the file cannot be read.
+        }
+        if (!loaded.equals(values)) {
+            values.clear();
+            values.putAll(loaded);
+            for (var listener : List.copyOf(listeners)) listener.run();
         }
     }
 
@@ -158,9 +159,6 @@ final class KeyBindings {
         saved.putAll(updated);
         ConfigFileStore.writeProperties(file, saved, "escorIA Dashboard settings");
         load();
-        for (var listener : listeners) {
-            listener.run();
-        }
     }
 
     void resetToDefaults() throws IOException {

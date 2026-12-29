@@ -9,13 +9,22 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.BooleanSupplier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
 import escoria.protocol.ApplicationPaths;
+import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBox;
@@ -53,6 +62,13 @@ import javafx.util.StringConverter;
  */
 public class ConfigurationView extends BorderPane {
 
+    private static final ExecutorService FILE_SCANS = Executors.newSingleThreadExecutor(action -> {
+        var thread = new Thread(action, "dashboard-configuration-files");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private static final String SCANNING = "Finding local configuration and information files…";
+    private static final long MAX_INLINE_TEXT_BYTES = 2L * 1024 * 1024;
     private static final Pattern HEX_COLOR = Pattern.compile("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$");
 
     private record Entry(String group, String label, Path path, boolean hardware) {
@@ -71,11 +87,18 @@ public class ConfigurationView extends BorderPane {
 
     private final KeyBindings keyBindings;
     private final DashboardOrganization organization;
+    private final Runnable openSetup;
     private final TriggerConfigurationView triggerConfiguration;
     private final ListView<Entry> fileList = new ListView<>();
     private final BorderPane editorHost = new BorderPane();
     private final Label status = new Label();
+    private final Map<Path, Node> editors = new LinkedHashMap<>();
+    private final Map<Path, BooleanSupplier> dirtyEditors = new LinkedHashMap<>();
     private Runnable hardwareRefreshAction;
+    private Task<List<Entry>> scanTask;
+    private long scanGeneration;
+    private long selectionGeneration;
+    private boolean replacingFiles;
 
     public ConfigurationView() {
         this(new KeyBindings(), new DashboardOrganization());
@@ -86,10 +109,16 @@ public class ConfigurationView extends BorderPane {
     }
 
     ConfigurationView(KeyBindings keyBindings, DashboardOrganization organization) {
+        this(keyBindings, organization, null);
+    }
+
+    ConfigurationView(KeyBindings keyBindings, DashboardOrganization organization, Runnable openSetup) {
         this.keyBindings = keyBindings == null ? new KeyBindings() : keyBindings;
         this.organization = organization == null ? new DashboardOrganization() : organization;
+        this.openSetup = openSetup;
         this.keyBindings.ensureTemplate();
         this.triggerConfiguration = new TriggerConfigurationView(this.organization);
+        this.organization.addListener(() -> evictCleanEditor(this.organization.file()));
 
         var refreshBtn = new Button("Refresh");
         refreshBtn.setMinWidth(Region.USE_PREF_SIZE);
@@ -108,6 +137,12 @@ public class ConfigurationView extends BorderPane {
         openInfoBtn.setOnAction(e -> open(ApplicationPaths.INFORMATION));
 
         var topBar = new FlowPane(8, 6, refreshBtn, newFileBtn, openConfigBtn, openInfoBtn);
+        if (openSetup != null) {
+            var setupBtn = new Button("Resource setup…");
+            setupBtn.setMinWidth(Region.USE_PREF_SIZE);
+            setupBtn.setOnAction(event -> openSetup.run());
+            topBar.getChildren().add(1, setupBtn);
+        }
         topBar.setPadding(new Insets(8));
 
         fileList.setCellFactory(view -> new ListCell<>() {
@@ -133,9 +168,9 @@ public class ConfigurationView extends BorderPane {
             }
         });
         fileList.getSelectionModel().selectedItemProperty().addListener((obs, prev, selected) -> {
-            if (selected != null) {
-                showEntry(selected);
-            }
+            if (replacingFiles) return;
+            selectionGeneration++;
+            if (selected != null) showEntry(selected);
         });
 
         var sidebar = new VBox(6, fileList);
@@ -152,48 +187,130 @@ public class ConfigurationView extends BorderPane {
         setCenter(split);
         setBottom(status);
 
+        fileList.getItems().setAll(Entry.activationEntry(), Entry.hardwareEntry());
+        fileList.getSelectionModel().selectFirst();
         refreshFiles(null);
     }
 
     private void refreshFiles(Path selectPath) {
-        Entry current = fileList.getSelectionModel().getSelectedItem();
-        boolean hardwareSelected = selectPath == null && current != null && current.hardware();
-        boolean activationSelected = selectPath == null && current != null
-            && !current.hardware() && current.path() == null;
-        var previous = selectPath != null ? selectPath
-            : (current == null ? null : current.path());
-
-        var entries = new ArrayList<Entry>();
-        entries.add(Entry.activationEntry());
-        entries.add(Entry.hardwareEntry());
-
-        // Discover every configuration and retained information file purely from disk.
-        for (Path p : ConfigFileStore.discover(ApplicationPaths.CONFIGURATION)) {
-            String rel = ApplicationPaths.CONFIGURATION.relativize(p).toString();
-            String label = ConfigFileStore.kindOf(p) == ConfigFileStore.Kind.PROPERTIES
-                ? displayPropertiesTitle(p, rel)
-                : rel;
-            entries.add(new Entry("Configuration", label, p, false));
-        }
-        for (Path p : ConfigFileStore.discover(ApplicationPaths.INFORMATION)) {
-            entries.add(new Entry("Retained info",
-                ApplicationPaths.INFORMATION.relativize(p).toString(), p, false));
-        }
-
-        fileList.getItems().setAll(entries);
-        Entry toSelect = hardwareSelected ? Entry.hardwareEntry()
-            : activationSelected ? Entry.activationEntry()
-            : entries.getFirst();
-        if (previous != null) {
-            Path prevNorm = previous.toAbsolutePath().normalize();
-            for (Entry e : entries) {
-                if (e.path() != null && prevNorm.equals(e.path().toAbsolutePath().normalize())) {
-                    toSelect = e;
-                    break;
+        long generation = ++scanGeneration;
+        long previousSelection = selectionGeneration;
+        if (scanTask != null) scanTask.cancel();
+        status.setText(SCANNING);
+        var task = new Task<List<Entry>>() {
+            @Override
+            protected List<Entry> call() {
+                var entries = new ArrayList<Entry>();
+                entries.add(Entry.activationEntry());
+                entries.add(Entry.hardwareEntry());
+                for (Path path : ConfigFileStore.discover(ApplicationPaths.CONFIGURATION)) {
+                    if (isCancelled()) return List.of();
+                    String relative = ApplicationPaths.CONFIGURATION.relativize(path).toString();
+                    String title = ConfigFileStore.kindOf(path) == ConfigFileStore.Kind.PROPERTIES
+                        ? displayPropertiesTitle(path, relative) : relative;
+                    entries.add(new Entry("Configuration", title, path, false));
                 }
+                for (Path path : ConfigFileStore.discover(ApplicationPaths.INFORMATION)) {
+                    if (isCancelled()) return List.of();
+                    entries.add(new Entry("Retained info",
+                        ApplicationPaths.INFORMATION.relativize(path).toString(), path, false));
+                }
+                return entries;
+            }
+        };
+        scanTask = task;
+        task.setOnSucceeded(event -> {
+            if (generation != scanGeneration) return;
+            scanTask = null;
+            var entries = new ArrayList<>(task.getValue());
+            Entry current = fileList.getSelectionModel().getSelectedItem();
+            // A file removed externally while the owner edits it remains reachable until
+            // that draft is saved or reloaded. Do not lose drafts by replacing the file list.
+            var discoveredPaths = entries.stream().map(Entry::path).filter(Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet());
+            for (Entry previous : fileList.getItems()) {
+                if (previous.path() == null || discoveredPaths.contains(previous.path())) continue;
+                BooleanSupplier dirty = dirtyEditors.get(previous.path());
+                if (dirty != null && dirty.getAsBoolean()) entries.add(previous);
+            }
+
+            Entry selected = null;
+            boolean requested = selectPath != null && selectionGeneration == previousSelection;
+            if (requested) {
+                Path target = selectPath.toAbsolutePath().normalize();
+                selected = entries.stream().filter(entry -> entry.path() != null
+                    && target.equals(entry.path().toAbsolutePath().normalize())).findFirst().orElse(null);
+            }
+            if (selected == null && current != null) {
+                selected = entries.stream().filter(entry -> sameEntry(current, entry)).findFirst().orElse(null);
+            }
+            if (selected == null) selected = entries.getFirst();
+
+            replacingFiles = true;
+            try {
+                fileList.getItems().setAll(entries);
+                fileList.getSelectionModel().select(selected);
+            } finally {
+                replacingFiles = false;
+            }
+            if (!sameEntry(current, selected)) showEntry(selected);
+            if (requested && selectPath != null) {
+                boolean found = selected.path() != null && selected.path().toAbsolutePath().normalize()
+                    .equals(selectPath.toAbsolutePath().normalize());
+                if (!found) status.setText("Configuration file not found: " + selectPath.getFileName());
+                else if (SCANNING.equals(status.getText())) status.setText("Opened " + selectPath.getFileName());
+            } else if (SCANNING.equals(status.getText())) status.setText("");
+        });
+        task.setOnFailed(event -> {
+            if (generation != scanGeneration) return;
+            scanTask = null;
+            status.setText("Could not discover local files: " + task.getException().getMessage());
+        });
+        FILE_SCANS.execute(task);
+    }
+
+    private static boolean sameEntry(Entry first, Entry second) {
+        if (first == null || second == null) return false;
+        if (first.path() != null || second.path() != null) {
+            return first.path() != null && second.path() != null
+                && first.path().toAbsolutePath().normalize().equals(second.path().toAbsolutePath().normalize());
+        }
+        return first.hardware() == second.hardware();
+    }
+
+    /** Setup may update resource paths or recommendation catalogs. Reload clean cached forms and keep unsaved owner edits. */
+    void resourcesChanged() {
+        var managed = java.util.Set.of(
+            ApplicationPaths.ESCORIA_PROPERTIES.toAbsolutePath().normalize(),
+            keyBindings.file().toAbsolutePath().normalize(),
+            ApplicationPaths.CONFIGURATION.resolve(ResourceSetupBackend.CATALOG_FILE).toAbsolutePath().normalize(),
+            ApplicationPaths.CONFIGURATION.resolve("llama-recommendations.json").toAbsolutePath().normalize()
+        );
+        for (Path file : managed) {
+            evictCleanEditor(file);
+        }
+        refreshFiles(null);
+    }
+
+    private void evictCleanEditor(Path target) {
+        Path normalizedTarget = target.toAbsolutePath().normalize();
+        Entry selected = fileList.getSelectionModel().getSelectedItem();
+        for (Path file : List.copyOf(editors.keySet())) {
+            if (!file.toAbsolutePath().normalize().equals(normalizedTarget)) continue;
+            BooleanSupplier dirty = dirtyEditors.get(file);
+            if (dirty != null && dirty.getAsBoolean()) continue;
+            editors.remove(file);
+            dirtyEditors.remove(file);
+            if (selected != null && selected.path() != null
+                && file.toAbsolutePath().normalize().equals(selected.path().toAbsolutePath().normalize())) {
+                showEntry(selected);
             }
         }
-        fileList.getSelectionModel().select(toSelect);
+    }
+
+    void dispose() {
+        ++scanGeneration;
+        if (scanTask != null) scanTask.cancel();
     }
 
     private static String displayPropertiesTitle(Path file, String relativePath) {
@@ -232,13 +349,7 @@ public class ConfigurationView extends BorderPane {
             refreshFiles(null);
             return;
         }
-        if (Files.isRegularFile(candidate)) {
-            refreshFiles(candidate);
-            status.setText("Opened " + fileName);
-        } else {
-            refreshFiles(null);
-            status.setText("Configuration file not found yet: " + fileName);
-        }
+        refreshFiles(candidate);
     }
 
     void refreshSelected() {
@@ -248,8 +359,6 @@ public class ConfigurationView extends BorderPane {
             Entry selected = fileList.getSelectionModel().getSelectedItem();
             if (selected != null && selected.hardware() && hardwareRefreshAction != null) {
                 hardwareRefreshAction.run();
-            } else {
-                refreshFiles(selected == null ? null : selected.path());
             }
         }
     }
@@ -293,12 +402,12 @@ public class ConfigurationView extends BorderPane {
             return;
         }
         Path file = entry.path();
-        switch (ConfigFileStore.kindOf(file)) {
-            case PROPERTIES -> editorHost.setCenter(buildPropertiesEditor(file, entry.label()));
-            case JSON -> editorHost.setCenter(buildTextEditor(file, true));
-            case TEXT -> editorHost.setCenter(buildTextEditor(file, false));
-            case BINARY -> editorHost.setCenter(buildBinaryInfo(file));
-        }
+        editorHost.setCenter(editors.computeIfAbsent(file, path -> switch (ConfigFileStore.kindOf(path)) {
+            case PROPERTIES -> buildPropertiesEditor(path, entry.label());
+            case JSON -> buildTextEditor(path, true);
+            case TEXT -> buildTextEditor(path, false);
+            case BINARY -> buildBinaryInfo(path);
+        }));
     }
 
     private ScrollPane buildHardwarePane() {
@@ -338,7 +447,7 @@ public class ConfigurationView extends BorderPane {
 
         Runnable load = () -> {
             refreshBtn.setDisable(true);
-            var task = CoreRequest.create(escoria.protocol.CoreClient::getSystemResources);
+            var task = CoreRequest.createInspection(escoria.protocol.CoreClient::getSystemResources);
             task.setOnSucceeded(e -> {
                 refreshBtn.setDisable(false);
                 var res = task.getValue();
@@ -399,7 +508,14 @@ public class ConfigurationView extends BorderPane {
         refreshBtn.setOnAction(e -> load.run());
         load.run();
 
-        var card = new VBox(12, heading, hint, grid, refreshBtn);
+        var actions = new FlowPane(8, 6, refreshBtn);
+        if (openSetup != null) {
+            var setupBtn = new Button("Manage models & runtimes…");
+            setupBtn.setMinWidth(Region.USE_PREF_SIZE);
+            setupBtn.setOnAction(e -> openSetup.run());
+            actions.getChildren().add(setupBtn);
+        }
+        var card = new VBox(12, heading, hint, grid, actions);
         card.getStyleClass().add("dashboard-card");
         var wrap = new VBox(card);
         wrap.setPadding(new Insets(10));
@@ -415,11 +531,14 @@ public class ConfigurationView extends BorderPane {
         return l;
     }
 
-    private BorderPane buildPropertiesEditor(Path file, String headingText) {
+    BorderPane buildPropertiesEditor(Path file, String headingText) {
         var sectionsBox = new VBox(12);
         var customRowsBox = new VBox(6);
         var bindings = new ArrayList<PropertyRowBinding>();
         var rawArea = new TextArea();
+        var originalText = new String[]{""};
+        var originalDisplay = new String[]{""};
+        var originalProperties = new LinkedHashMap<String, String>();
         rawArea.getStyleClass().add("dashboard-mono");
 
         var filterField = new TextField();
@@ -432,18 +551,18 @@ public class ConfigurationView extends BorderPane {
             bindings.clear();
             try {
                 boolean exists = Files.isRegularFile(file);
-                rawArea.setText(exists ? ConfigFileStore.readText(file) : "");
+                originalText[0] = exists ? ConfigFileStore.readText(file) : "";
+                rawArea.setText(originalText[0]);
+                originalDisplay[0] = rawArea.getText();
+                originalProperties.clear();
+                if (exists) originalProperties.putAll(ConfigFileStore.readProperties(file));
                 var entries = ConfigFileStore.readPropertyEntries(file);
-                String query = filterField.getText() == null ? "" : filterField.getText().strip().toLowerCase(Locale.ROOT);
 
                 var primaryBySection = new LinkedHashMap<String, List<ConfigFileStore.PropertyEntry>>();
                 var advancedBySection = new LinkedHashMap<String, List<ConfigFileStore.PropertyEntry>>();
 
                 for (var entry : entries) {
-                    if (!query.isEmpty() && !matchesSearch(entry, query)) {
-                        continue;
-                    }
-                    if (entry.advanced() && !entry.active() && query.isEmpty()) {
+                    if (entry.advanced() && !entry.active()) {
                         advancedBySection.computeIfAbsent(entry.section(), ignored -> new ArrayList<>()).add(entry);
                     } else {
                         primaryBySection.computeIfAbsent(entry.section(), ignored -> new ArrayList<>()).add(entry);
@@ -471,18 +590,17 @@ public class ConfigurationView extends BorderPane {
                 }
 
                 if (primaryBySection.isEmpty() && advancedBySection.isEmpty()) {
-                    var empty = new Label(query.isEmpty()
-                        ? "No entries yet. Click \"+ Add custom setting\" below to add a setting."
-                        : "No settings match \"" + filterField.getText().strip() + "\".");
+                    var empty = new Label("No entries yet. Click \"+ Add custom setting\" below to add a setting.");
                     empty.getStyleClass().add("dashboard-muted");
                     sectionsBox.getChildren().add(empty);
                 }
+                filterSettings(sectionsBox, filterField.getText());
                 status.setText("Loaded " + file.getFileName());
             } catch (IOException failure) {
                 status.setText("Failed to read " + file.getFileName() + ": " + failure.getMessage());
             }
         };
-        filterField.textProperty().addListener((o, prev, cur) -> reload.run());
+        filterField.textProperty().addListener((o, prev, cur) -> filterSettings(sectionsBox, cur));
         reload.run();
 
         var addBtn = new Button("+ Add custom setting");
@@ -500,22 +618,47 @@ public class ConfigurationView extends BorderPane {
         var rawTab = new Tab("Raw file", rawArea);
         tabs.getTabs().addAll(formTab, rawTab);
 
+        BooleanSupplier formDirty = () -> {
+            try {
+                return !changedEntries(bindings).isEmpty();
+            } catch (IllegalArgumentException invalid) {
+                return true;
+            }
+        };
+        BooleanSupplier rawDirty = () -> !rawArea.getText().equals(originalDisplay[0]);
+        dirtyEditors.put(file, () -> formDirty.getAsBoolean() || rawDirty.getAsBoolean());
+
         var saveBtn = new Button("Save changes");
         saveBtn.getStyleClass().add("primary-action");
         saveBtn.setMinWidth(Region.USE_PREF_SIZE);
         saveBtn.setOnAction(e -> {
             try {
                 if (tabs.getSelectionModel().getSelectedItem() == rawTab) {
-                    ConfigFileStore.writeText(file, rawArea.getText());
-                } else {
-                    var updated = new ArrayList<ConfigFileStore.PropertyEntry>(bindings.size());
-                    for (var binding : bindings) {
-                        var entry = binding.toEntry();
-                        if (entry != null && entry.key() != null && !entry.key().isBlank()) {
-                            updated.add(entry);
+                    if (formDirty.getAsBoolean() && !confirmDiscard("Discard pending Settings edits and save the raw file?")) return;
+                    if (rawDirty.getAsBoolean()) {
+                        synchronized (ConfigFileStore.class) {
+                            String current = Files.exists(file) ? ConfigFileStore.readText(file) : "";
+                            if (!current.equals(originalText[0])) {
+                                throw new IOException("File changed externally. Reload before saving raw edits.");
+                            }
+                            ConfigFileStore.writeText(file, rawArea.getText());
                         }
                     }
-                    ConfigFileStore.writePropertyEntries(file, updated, "Updated from escorIA Dashboard");
+                } else {
+                    if (rawDirty.getAsBoolean() && !confirmDiscard("Discard pending raw edits and save Settings?")) return;
+                    var updated = changedEntries(bindings);
+                    synchronized (ConfigFileStore.class) {
+                        Map<String, String> current = Files.exists(file) ? ConfigFileStore.readProperties(file) : Map.of();
+                        for (var entry : updated) {
+                            String observed = current.get(entry.key());
+                            String proposed = entry.active() ? entry.value() : null;
+                            if (!Objects.equals(observed, originalProperties.get(entry.key()))
+                                && !Objects.equals(observed, proposed)) {
+                                throw new IOException("Property " + entry.key() + " changed externally. Reload before saving.");
+                            }
+                        }
+                        ConfigFileStore.writePropertyEntries(file, updated, "Updated from escorIA Dashboard");
+                    }
                 }
                 reloadLiveDashboardState(file);
                 reload.run();
@@ -527,7 +670,9 @@ public class ConfigurationView extends BorderPane {
 
         var reloadBtn = new Button("Reload");
         reloadBtn.setMinWidth(Region.USE_PREF_SIZE);
-        reloadBtn.setOnAction(e -> reload.run());
+        reloadBtn.setOnAction(e -> {
+            if (!dirtyEditors.get(file).getAsBoolean() || confirmDiscard("Discard unsaved changes and reload?")) reload.run();
+        });
 
         var openBtn = new Button("Open file");
         openBtn.setMinWidth(Region.USE_PREF_SIZE);
@@ -553,6 +698,84 @@ public class ConfigurationView extends BorderPane {
         return pane;
     }
 
+    private static List<ConfigFileStore.PropertyEntry> changedEntries(List<PropertyRowBinding> bindings) {
+        var changed = new ArrayList<ConfigFileStore.PropertyEntry>();
+        for (var binding : bindings) {
+            var entry = binding.toEntry();
+            if (entry == null) continue;
+            if (entry.key() == null || entry.key().isBlank()) {
+                if (entry.value() == null || entry.value().isBlank()) continue;
+                throw new IllegalArgumentException("Enter a key for the custom setting.");
+            }
+            changed.add(entry);
+        }
+        return changed;
+    }
+
+    private boolean confirmDiscard(String message) {
+        var discard = new ButtonType("Discard");
+        var cancel = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        var alert = new Alert(Alert.AlertType.CONFIRMATION, message, discard, cancel);
+        alert.setTitle("Unsaved settings changes");
+        if (getScene() != null && getScene().getWindow() != null) alert.initOwner(getScene().getWindow());
+        return alert.showAndWait().orElse(cancel) == discard;
+    }
+
+    boolean mayExit() {
+        var dirtyItems = new ArrayList<String>();
+        for (var entry : dirtyEditors.entrySet()) {
+            if (entry.getValue().getAsBoolean()) dirtyItems.add(entry.getKey().getFileName().toString());
+        }
+        if (triggerConfiguration.isFormDirty()) dirtyItems.add("Triggers");
+        return dirtyItems.isEmpty()
+            || confirmDiscard("Discard unsaved changes in " + String.join(", ", dirtyItems) + " and exit?");
+    }
+
+    private record PropertyEntryValue(String value, boolean active) {
+        static PropertyEntryValue of(ConfigFileStore.PropertyEntry entry) {
+            return new PropertyEntryValue(entry.value(), entry.active());
+        }
+    }
+
+    private void filterSettings(VBox sections, String rawQuery) {
+        String query = rawQuery == null ? "" : rawQuery.strip().toLowerCase(Locale.ROOT);
+        for (Node section : sections.getChildren()) {
+            VBox rows;
+            if (section instanceof TitledPane advanced) {
+                rows = (VBox) advanced.getContent();
+                if (!query.isEmpty()) advanced.setExpanded(true);
+            } else if (section instanceof VBox card) {
+                if (!(card.getUserData() instanceof VBox body)) continue;
+                rows = body;
+            } else {
+                continue;
+            }
+            boolean first = true;
+            Node separator = null;
+            for (Node node : rows.getChildren()) {
+                if (node instanceof Separator) {
+                    separator = node;
+                    node.setManaged(false);
+                    node.setVisible(false);
+                    continue;
+                }
+                boolean matches = node.getUserData() instanceof ConfigFileStore.PropertyEntry entry
+                    && matchesSearch(entry, query);
+                node.setManaged(matches);
+                node.setVisible(matches);
+                if (matches) {
+                    if (!first && separator != null) {
+                        separator.setManaged(true);
+                        separator.setVisible(true);
+                    }
+                    first = false;
+                }
+            }
+            section.setVisible(!first);
+            section.setManaged(!first);
+        }
+    }
+
     private VBox buildSectionCard(
         String title,
         List<ConfigFileStore.PropertyEntry> entries,
@@ -568,6 +791,7 @@ public class ConfigurationView extends BorderPane {
         }
 
         var card = new VBox(10, sectionHeading, rows);
+        card.setUserData(rows);
         card.getStyleClass().add("dashboard-card");
         return card;
     }
@@ -585,7 +809,6 @@ public class ConfigurationView extends BorderPane {
         VBox parentGroup
     ) {
         String key = entry.key();
-        String lower = key.toLowerCase(Locale.ROOT);
         String effective = entry.active() ? entry.value() : entry.defaultValue();
 
         var titleLbl = new Label(entry.title());
@@ -632,7 +855,7 @@ public class ConfigurationView extends BorderPane {
                 boolean active = touched[0] && val != null && !val.isBlank();
                 return entry.withValue(val == null ? "" : val, active);
             };
-        } else if (isBooleanSetting(lower, effective)) {
+        } else if (isBooleanSetting(effective)) {
             var toggle = new CheckBox();
             boolean initial = "true".equalsIgnoreCase(effective == null ? "" : effective.strip());
             toggle.setSelected(initial);
@@ -665,7 +888,7 @@ public class ConfigurationView extends BorderPane {
                 var box = new HBox(8, slider, readout);
                 box.setAlignment(Pos.CENTER_LEFT);
                 control = box;
-                binding = () -> entry.withValue(String.format(Locale.ROOT, "%.2f", slider.getValue()), touched[0]);
+                binding = () -> entry.withValue(Double.toString(slider.getValue()), touched[0]);
             } else {
                 int min = (int) Math.round(entry.min());
                 int max = (int) Math.round(entry.max());
@@ -678,11 +901,14 @@ public class ConfigurationView extends BorderPane {
                 spinner.valueProperty().addListener((o, prev, cur) -> touched[0] = true);
                 control = spinner;
                 binding = () -> {
-                    Integer val = spinner.getValue();
-                    return entry.withValue(val == null ? "" : Integer.toString(val), touched[0] && val != null);
+                    String text = spinner.getEditor().getText();
+                    if (text == null || text.isBlank()) return entry.withValue("", false);
+                    int val = Integer.parseInt(text.strip());
+                    if (val < min || val > max) throw new IllegalArgumentException(entry.title() + " is outside its range.");
+                    return entry.withValue(Integer.toString(val), touched[0] || val != initial);
                 };
             }
-        } else if ("#rrggbb".equals(entry.hint()) || isColorSetting(lower, effective)) {
+        } else if ("#rrggbb".equals(entry.hint())) {
             var hexField = new TextField(entry.active() ? entry.value() : "");
             hexField.setPromptText(entry.defaultValue().isEmpty() ? "#FFFFFF" : entry.defaultValue());
             hexField.setPrefWidth(100);
@@ -703,8 +929,8 @@ public class ConfigurationView extends BorderPane {
                 String text = hexField.getText() == null ? "" : hexField.getText().strip();
                 return entry.withValue(text, !text.isEmpty());
             };
-        } else if ("folder".equals(entry.hint()) || "file".equals(entry.hint()) || isPathSetting(lower)) {
-            boolean isFolder = "folder".equals(entry.hint()) || lower.endsWith(".dir") || lower.endsWith(".directory");
+        } else if ("folder".equals(entry.hint()) || "file".equals(entry.hint())) {
+            boolean isFolder = "folder".equals(entry.hint());
             var pathField = new TextField(entry.active() ? entry.value() : "");
             pathField.setPromptText(entry.defaultValue().isEmpty()
                 ? (isFolder ? "Select folder…" : "Select file…")
@@ -726,7 +952,7 @@ public class ConfigurationView extends BorderPane {
                 String text = pathField.getText() == null ? "" : pathField.getText().strip();
                 return entry.withValue(text, !text.isEmpty());
             };
-        } else if ("shortcut".equals(entry.hint()) || isShortcutSetting(lower)) {
+        } else if ("shortcut".equals(entry.hint())) {
             var keyField = new TextField(entry.active() ? entry.value() : "");
             keyField.setPromptText(entry.defaultValue().isEmpty() ? "Press Record…" : entry.defaultValue());
             HBox.setHgrow(keyField, Priority.ALWAYS);
@@ -748,7 +974,13 @@ public class ConfigurationView extends BorderPane {
             };
         }
 
-        bindings.add(binding);
+        PropertyRowBinding readControl = binding;
+        PropertyEntryValue initial = PropertyEntryValue.of(readControl.toEntry());
+        PropertyRowBinding change = () -> {
+            var value = readControl.toEntry();
+            return initial.equals(PropertyEntryValue.of(value)) ? null : value;
+        };
+        bindings.add(change);
 
         var rightCol = new HBox(6, control);
         rightCol.setAlignment(Pos.CENTER_LEFT);
@@ -761,13 +993,15 @@ public class ConfigurationView extends BorderPane {
 
         var row = new HBox(16, leftCol, rightCol);
         row.setAlignment(Pos.CENTER_LEFT);
+        row.setUserData(entry);
 
         if (entry.defaultValue().isEmpty() && entry.description().isEmpty() && entry.active()) {
             var removeBtn = new Button("Remove");
             removeBtn.getStyleClass().add("subtle-action");
             removeBtn.setMinWidth(Region.USE_PREF_SIZE);
             removeBtn.setOnAction(e -> {
-                bindings.remove(binding);
+                bindings.remove(change);
+                bindings.add(() -> entry.withValue("", false));
                 parentGroup.getChildren().remove(row);
             });
             rightCol.getChildren().add(removeBtn);
@@ -782,27 +1016,8 @@ public class ConfigurationView extends BorderPane {
         return effective != null && effective.contains(".");
     }
 
-    private static boolean isBooleanSetting(String lowerKey, String value) {
-        if ("true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value)) {
-            return true;
-        }
-        return lowerKey.endsWith(".enabled") || lowerKey.equals("enabled");
-    }
-
-    private static boolean isColorSetting(String lowerKey, String value) {
-        if (value != null && HEX_COLOR.matcher(value.strip()).matches()) {
-            return true;
-        }
-        return lowerKey.endsWith("color");
-    }
-
-    private static boolean isPathSetting(String lowerKey) {
-        return lowerKey.endsWith(".path") || lowerKey.endsWith(".dir")
-            || lowerKey.endsWith(".directory") || lowerKey.endsWith(".file");
-    }
-
-    private static boolean isShortcutSetting(String lowerKey) {
-        return lowerKey.contains("shortcut") || lowerKey.contains("hotkey") || lowerKey.contains("keybind");
+    private static boolean isBooleanSetting(String value) {
+        return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value);
     }
 
     private static void addCustomPropertyRow(VBox rowsBox, List<PropertyRowBinding> bindings) {
@@ -835,6 +1050,9 @@ public class ConfigurationView extends BorderPane {
         Path normalized = file.toAbsolutePath().normalize();
         if (normalized.equals(keyBindings.file().toAbsolutePath().normalize())) {
             keyBindings.load();
+        }
+        if (normalized.equals(organization.file().toAbsolutePath().normalize())) {
+            organization.reload();
         }
     }
 
@@ -881,10 +1099,28 @@ public class ConfigurationView extends BorderPane {
 
     private BorderPane buildTextEditor(Path file, boolean isJson) {
         var area = new TextArea();
+        var original = new String[]{""};
+        var displayed = new String[]{""};
+        var tooLarge = new boolean[]{false};
+        dirtyEditors.put(file, () -> !tooLarge[0] && !area.getText().equals(displayed[0]));
         area.getStyleClass().add("dashboard-mono");
         Runnable reload = () -> {
             try {
-                area.setText(ConfigFileStore.readText(file));
+                long size = Files.isRegularFile(file) ? Files.size(file) : 0L;
+                if (size > MAX_INLINE_TEXT_BYTES) {
+                    tooLarge[0] = true;
+                    area.setEditable(false);
+                    area.setText("File is " + ResourceFileTransfer.formatBytes(size)
+                        + " — too large for inline editing. Use \"Open externally\" to view or edit it.");
+                    displayed[0] = area.getText();
+                    status.setText("File exceeds inline editor limit: " + file.getFileName());
+                    return;
+                }
+                tooLarge[0] = false;
+                area.setEditable(true);
+                original[0] = ConfigFileStore.readText(file);
+                area.setText(original[0]);
+                displayed[0] = area.getText();
                 status.setText("Loaded " + file.getFileName());
             } catch (IOException failure) {
                 status.setText("Failed to read " + file.getFileName() + ": " + failure.getMessage());
@@ -894,13 +1130,22 @@ public class ConfigurationView extends BorderPane {
 
         var saveBtn = new Button("Save");
         saveBtn.setOnAction(e -> {
+            if (tooLarge[0]) {
+                status.setText("Open externally to edit large files.");
+                return;
+            }
             try {
-                if (isJson) {
-                    ConfigFileStore.writeJson(file, area.getText());
-                    area.setText(ConfigFileStore.readText(file));
-                } else {
-                    ConfigFileStore.writeText(file, area.getText());
+                synchronized (ConfigFileStore.class) {
+                    if (!ConfigFileStore.readText(file).equals(original[0])) {
+                        throw new IOException("File changed externally. Reload before saving.");
+                    }
+                    if (isJson) {
+                        ConfigFileStore.writeJson(file, area.getText());
+                    } else {
+                        ConfigFileStore.writeText(file, area.getText());
+                    }
                 }
+                reload.run();
                 status.setText("Saved " + file.getFileName());
             } catch (Exception failure) {
                 status.setText("Cannot save " + file.getFileName() + ": " + failure.getMessage());
@@ -908,7 +1153,9 @@ public class ConfigurationView extends BorderPane {
         });
 
         var reloadBtn = new Button("Reload");
-        reloadBtn.setOnAction(e -> reload.run());
+        reloadBtn.setOnAction(e -> {
+            if (!dirtyEditors.get(file).getAsBoolean() || confirmDiscard("Discard unsaved changes and reload?")) reload.run();
+        });
 
         var openBtn = new Button("Open externally");
         openBtn.setOnAction(e -> open(file));
@@ -961,14 +1208,16 @@ public class ConfigurationView extends BorderPane {
     }
 
     private void open(Path target) {
-        try {
-            if (target.equals(ApplicationPaths.CONFIGURATION) || target.equals(ApplicationPaths.INFORMATION)) {
-                Files.createDirectories(target);
+        status.setText("");
+        Thread.ofPlatform().daemon().name("dashboard-open-external").start(() -> {
+            try {
+                if (target.equals(ApplicationPaths.CONFIGURATION) || target.equals(ApplicationPaths.INFORMATION)) {
+                    Files.createDirectories(target);
+                }
+                Desktop.getDesktop().open(target.toFile());
+            } catch (IOException | IllegalArgumentException | UnsupportedOperationException failure) {
+                javafx.application.Platform.runLater(() -> status.setText(failure.toString()));
             }
-            Desktop.getDesktop().open(target.toFile());
-            status.setText("");
-        } catch (IOException | IllegalArgumentException | UnsupportedOperationException failure) {
-            status.setText(failure.toString());
-        }
+        });
     }
 }

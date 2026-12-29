@@ -616,47 +616,68 @@ final class RoutineCodeArea extends CodeArea {
         return immutable;
     }
 
+    private String styledText = "";
+    private List<Problem> styledProblems = List.of();
+    private int[] baseMasks = new int[0];
+    private int previousBracket = -1;
+    private int previousMatch = -1;
+
     private void applyStyles() {
         String text = getText();
         int len = text.length();
-        if (len == 0) return;
-        int[] masks = new int[len];
-        var matcher = TOKENS.matcher(text);
-        while (matcher.find()) {
-            int bit = matcher.group("COMMENT") != null ? STYLE_COMMENT
-                : matcher.group("STRING") != null ? STYLE_STRING
-                : matcher.group("ANNOTATION") != null ? STYLE_ANNOTATION
-                : matcher.group("NUMBER") != null ? STYLE_NUMBER
-                : STYLE_KEYWORD;
-            int end = matcher.end();
-            for (int i = matcher.start(); i < end; i++) masks[i] |= bit;
+        if (len == 0) {
+            styledText = "";
+            baseMasks = new int[0];
+            previousBracket = previousMatch = -1;
+            return;
         }
-        for (Problem p : problems) {
-            int end = Math.min(p.end(), len);
-            for (int i = p.start(); i < end; i++) masks[i] |= STYLE_SYNTAX_ERROR;
+        if (!text.equals(styledText) || !problems.equals(styledProblems)) {
+            styledText = text;
+            styledProblems = List.copyOf(problems);
+            baseMasks = new int[len];
+            var matcher = TOKENS.matcher(text);
+            while (matcher.find()) {
+                int bit = matcher.group("COMMENT") != null ? STYLE_COMMENT
+                    : matcher.group("STRING") != null ? STYLE_STRING
+                    : matcher.group("ANNOTATION") != null ? STYLE_ANNOTATION
+                    : matcher.group("NUMBER") != null ? STYLE_NUMBER
+                    : STYLE_KEYWORD;
+                for (int i = matcher.start(); i < matcher.end(); i++) baseMasks[i] |= bit;
+            }
+            for (Problem p : problems) {
+                int end = Math.min(p.end(), len);
+                for (int i = Math.max(0, p.start()); i < end; i++) baseMasks[i] |= STYLE_SYNTAX_ERROR;
+            }
+            var spans = new StyleSpansBuilder<Collection<String>>();
+            int runStart = 0;
+            for (int i = 1; i < len; i++) {
+                if (baseMasks[i] != baseMasks[runStart]) {
+                    spans.add(stylesForMask(baseMasks[runStart]), i - runStart);
+                    runStart = i;
+                }
+            }
+            spans.add(stylesForMask(baseMasks[runStart]), len - runStart);
+            setStyleSpans(0, spans.create());
+        } else {
+            restoreBracketStyle(previousBracket);
+            restoreBracketStyle(previousMatch);
         }
-        int caret = getCaretPosition();
+        previousBracket = previousMatch = -1;
+        int caret = Math.min(getCaretPosition(), len);
         int index = caret > 0 && "()[]{}".indexOf(text.charAt(caret - 1)) >= 0 ? caret - 1 : caret;
-        if (index < len && "()[]{}".indexOf(text.charAt(index)) >= 0
-            && (masks[index] & (STYLE_COMMENT | STYLE_STRING)) == 0) {
-            int match = matchingBracket(text, index, masks);
-            if (match >= 0) {
-                masks[index] |= STYLE_MATCHING_BRACKET;
-                masks[match] |= STYLE_MATCHING_BRACKET;
-            } else {
-                masks[index] |= STYLE_UNMATCHED_BRACKET;
-            }
+        if (index >= len || "()[]{}".indexOf(text.charAt(index)) < 0
+                || (baseMasks[index] & (STYLE_COMMENT | STYLE_STRING)) != 0) return;
+        previousBracket = index;
+        previousMatch = matchingBracket(text, index, baseMasks);
+        int style = previousMatch >= 0 ? STYLE_MATCHING_BRACKET : STYLE_UNMATCHED_BRACKET;
+        setStyle(index, index + 1, stylesForMask(baseMasks[index] | style));
+        if (previousMatch >= 0) {
+            setStyle(previousMatch, previousMatch + 1, stylesForMask(baseMasks[previousMatch] | style));
         }
-        var spans = new StyleSpansBuilder<Collection<String>>();
-        int runStart = 0;
-        for (int i = 1; i < len; i++) {
-            if (masks[i] != masks[runStart]) {
-                spans.add(stylesForMask(masks[runStart]), i - runStart);
-                runStart = i;
-            }
-        }
-        spans.add(stylesForMask(masks[runStart]), len - runStart);
-        setStyleSpans(0, spans.create());
+    }
+
+    private void restoreBracketStyle(int index) {
+        if (index >= 0 && index < baseMasks.length) setStyle(index, index + 1, stylesForMask(baseMasks[index]));
     }
 
     private static int matchingBracket(String text, int index, int[] masks) {

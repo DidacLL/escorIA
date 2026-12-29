@@ -1,0 +1,50 @@
+{
+  "runtimes": [
+    {
+      "id": "b13368-win-cuda13-x64", "title": "Windows x64 CUDA 13.5 (NVIDIA)", "architecture": "x64", "backend": "CUDA",
+      "cudaCompatibility": { "minimumComputeCapability": "7.5", "maximumComputeCapability": "12.1", "minimumDriverVersion": "620.0" }, "archives": [
+        { "name": "llama-b13368-bin-win-cuda-13.5-x64.zip", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-cuda-13.5-x64.zip", "bytes": 229711961, "sha256": "587ec596e095bfdfa796197e47a8cd7116e580bf654d853f46fa5dd6e4efe70e" },
+        { "name": "cudart-llama-bin-win-cuda-13.5-x64.zip", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/cudart-llama-bin-win-cuda-13.5-x64.zip", "bytes": 426314199, "sha256": "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba" }
+      ]
+    },
+    {
+      "id": "b13368-win-cuda12-x64", "title": "Windows x64 CUDA 12.4 (NVIDIA)", "architecture": "x64", "backend": "CUDA",
+      "cudaCompatibility": { "minimumComputeCapability": "7.5", "maximumComputeCapability": "12.1", "minimumDriverVersion": "551.78" }, "archives": [
+        { "name": "llama-b13368-bin-win-cuda-12.4-x64.zip", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-cuda-12.4-x64.zip", "bytes": 389543210, "sha256": "3295675782a69300436556f588fc56c3bd09200c6c9a259aca1114c0bcd56654" },
+        { "name": "cudart-llama-bin-win-cuda-12.4-x64.zip", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/cudart-llama-bin-win-cuda-12.4-x64.zip", "bytes": 391443627, "sha256": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6" }
+      ]
+    },
+    {
+      "id": "b10964-win-cuda12-x64", "title": "Windows x64 CUDA 12.4 (NVIDIA Maxwell/Pascal)", "architecture": "x64", "backend": "CUDA",
+      "cudaCompatibility": { "minimumComputeCapability": "5.0", "maximumComputeCapability": "9.0", "minimumDriverVersion": "551.78" }, "archives": [
+        { "name": "llama-b10964-bin-win-cuda-12.4-x64.zip", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b10964/llama-b10964-bin-win-cuda-12.4-x64.zip", "bytes": 254067651, "sha256": "264f20d7ee3860aecca9ec12418357a9f3e80349a2b186f66c63859ded1a9593" },
+        { "name": "cudart-llama-bin-win-cuda-12.4-x64.zip", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b10964/cudart-llama-bin-win-cuda-12.4-x64.zip", "bytes": 391443627, "sha256": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6" }
+      ]
+    },
+    {
+      "id": "b13368-win-vulkan-x64", "title": "Windows x64 Vulkan (GPU)", "architecture": "x64", "backend": "Vulkan", "archives": [
+        { "name": "llama-b13368-bin-win-vulkan-x64.zip", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-vulkan-x64.zip", "bytes": 30696248, "sha256": "77549767d85ad0fa04d8c5823394baad7b24ee032e2f444b065c65d51e125a07" }
+      ]
+    },
+    {
+      "id": "b13368-win-cpu-x64", "title": "Windows x64 CPU", "architecture": "x64", "backend": "CPU", "archives": [
+        { "name": "llama-b13368-bin-win-cpu-x64.zip", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-cpu-x64.zip", "bytes": 27446602, "sha256": "6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f" }
+      ]
+    },
+    {
+      "id": "b13368-win-cpu-arm64", "title": "Windows ARM64 CPU", "architecture": "arm64", "backend": "CPU", "archives": [
+        { "name": "llama-b13368-bin-win-cpu-arm64.zip", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-cpu-arm64.zip", "bytes": 15285060, "sha256": "657c75770f99e64ad1be8714244af0889e68fa77cb12fc080867e497286c7598" }
+      ]
+    },
+    {
+      "id": "b13368-win-vulkan-arm64", "title": "Windows ARM64 Vulkan (GPU)", "architecture": "arm64", "backend": "Vulkan", "archives": [
+        { "name": "llama-b13368-bin-win-vulkan-arm64.zip", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-vulkan-arm64.zip", "bytes": 18888251, "sha256": "2ec662c8493b390b331fd7ac5162a7841f8c41555422f30767326817c0947400" }
+      ]
+    }
+  ],
+  "models": [
+    { "title": "Qwen3 0.6B (compact)", "repository": "Qwen/Qwen3-0.6B-GGUF:Q8_0", "file": "Qwen3-0.6B-Q8_0.gguf", "bytes": 639446688, "minimumAvailableMemoryBytes": 2147483648, "minimumAvailableGpuMemoryBytes": 1342177280, "license": "Apache-2.0" },
+    { "title": "Qwen3 4B (balanced)", "repository": "Qwen/Qwen3-4B-GGUF:Q4_K_M", "file": "Qwen3-4B-Q4_K_M.gguf", "bytes": 2497280256, "minimumAvailableMemoryBytes": 6442450944, "minimumAvailableGpuMemoryBytes": 3758096384, "license": "Apache-2.0" },
+    { "title": "Qwen3 8B (larger)", "repository": "Qwen/Qwen3-8B-GGUF:Q4_K_M", "file": "Qwen3-8B-Q4_K_M.gguf", "bytes": 5027783488, "minimumAvailableMemoryBytes": 12884901888, "minimumAvailableGpuMemoryBytes": 6979321856, "license": "Apache-2.0" }
+  ]
+}

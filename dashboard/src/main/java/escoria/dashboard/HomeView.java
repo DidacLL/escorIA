@@ -46,7 +46,7 @@ import javafx.util.Duration;
 public class HomeView extends BorderPane {
 
     private record HomeSnapshot(
-        List<RunSummary> runs,
+        RunObservation.Update runs,
         List<TriggerDTO> triggers,
         List<OperationDTO> operations,
         SystemResources resources
@@ -65,14 +65,18 @@ public class HomeView extends BorderPane {
         "Pin any Operation or Routine in Playground to keep quick launch buttons here."
     );
     private final VBox favoriteListsBox = new VBox(6);
+    private final Label organizationNotice = new Label();
 
     private final ListView<TriggerDTO> automations = new ListView<>();
     private final ListView<RunSummary> recentRuns = new ListView<>();
 
     private final Consumer<UUID> openRun;
     private final Consumer<String> openOperation;
+    private Consumer<SystemResources> onResourcesAvailable;
     private Map<String, OperationDTO> knownOperations = Map.of();
     private boolean operationsLoaded;
+    private final RunObservation runObservation = new RunObservation();
+    private long activeRuns;
 
     private boolean observing;
     private boolean loading;
@@ -148,7 +152,10 @@ public class HomeView extends BorderPane {
         shortcutsEmpty.getStyleClass().add("dashboard-muted");
         shortcutsEmpty.setWrapText(true);
 
-        var shortcutsContent = new VBox(10, shortcutsHeader, shortcutsFlow, shortcutsEmpty, favoriteListsBox);
+        organizationNotice.setWrapText(true);
+        organizationNotice.getStyleClass().add("dashboard-muted");
+        var shortcutsContent = new VBox(10, shortcutsHeader, organizationNotice, shortcutsFlow, shortcutsEmpty,
+            favoriteListsBox);
         shortcutsContent.setPadding(new Insets(10));
         var shortcutsScroll = new ScrollPane(shortcutsContent);
         shortcutsScroll.setFitToWidth(true);
@@ -302,11 +309,18 @@ public class HomeView extends BorderPane {
         timer.setCycleCount(Timeline.INDEFINITE);
     }
 
+    void setOnResourcesAvailable(Consumer<SystemResources> handler) {
+        onResourcesAvailable = handler;
+    }
+
     public void requestRestartCore() {
         restartCore();
     }
 
     private void rebuildOwnerShortcutsAndLists() {
+        organizationNotice.setText(organization.loadNotice());
+        organizationNotice.setManaged(!organizationNotice.getText().isEmpty());
+        organizationNotice.setVisible(organizationNotice.isManaged());
         shortcutsFlow.getChildren().clear();
         List<String> shortcuts = organization.shortcuts();
         boolean hasShortcuts = !shortcuts.isEmpty();
@@ -320,7 +334,7 @@ public class HomeView extends BorderPane {
             btn.getStyleClass().add("pinned-tile");
             if (missing) {
                 btn.setTooltip(new Tooltip(opClass + " is not currently loaded. Click to remove shortcut."));
-                btn.setOnAction(e -> organization.removeShortcut(opClass));
+                btn.setOnAction(e -> changeOrganization(() -> organization.removeShortcut(opClass)));
             } else {
                 btn.setTooltip(new Tooltip("Open " + opClass + " in Playground"));
                 btn.setOnAction(e -> {
@@ -352,7 +366,7 @@ public class HomeView extends BorderPane {
                 removeBtn.getStyleClass().add("subtle-action");
                 removeBtn.setTooltip(new Tooltip("Remove from " + listName));
                 removeBtn.setMinWidth(Region.USE_PREF_SIZE);
-                removeBtn.setOnAction(e -> organization.removeFromList(listName, opClass));
+                removeBtn.setOnAction(e -> changeOrganization(() -> organization.removeFromList(listName, opClass)));
 
                 var row = new HBox(6, openBtn, removeBtn);
                 row.setAlignment(Pos.CENTER_LEFT);
@@ -367,6 +381,17 @@ public class HomeView extends BorderPane {
         boolean showEmptyHint = !hasShortcuts && lists.isEmpty();
         shortcutsEmpty.setVisible(showEmptyHint);
         shortcutsEmpty.setManaged(showEmptyHint);
+    }
+
+    private void changeOrganization(Runnable change) {
+        try {
+            change.run();
+        } catch (java.io.UncheckedIOException failure) {
+            var alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.ERROR,
+                failure.getMessage());
+            if (getScene() != null) alert.initOwner(getScene().getWindow());
+            alert.show();
+        }
     }
 
     private String operationDisplayName(String className) {
@@ -421,8 +446,9 @@ public class HomeView extends BorderPane {
 
     private void refresh() {
         if (!observing || loading || transitioning) return;
-        var task = CoreRequest.create(client -> new HomeSnapshot(
-            client.getSessionRunSummaries(),
+        var runRequest = runObservation.request(false, false);
+        var task = CoreRequest.createInspection(client -> new HomeSnapshot(
+            runRequest.execute(client),
             client.getTriggers(),
             client.getOperations(),
             client.getSystemResources()
@@ -444,7 +470,10 @@ public class HomeView extends BorderPane {
                 rebuildOwnerShortcutsAndLists();
             }
 
-            long active = snap.runs().stream().filter(r -> r.finishedAt() == null).count();
+            boolean runsChanged = runObservation.apply(snap.runs(), false);
+            if (runsChanged) {
+                activeRuns = runObservation.runs().stream().filter(r -> r.finishedAt() == null).count();
+            }
             long enabledTriggers = snap.triggers().stream().filter(TriggerDTO::enabled).count();
 
             coreStatus.setText("escorIA is running");
@@ -455,27 +484,31 @@ public class HomeView extends BorderPane {
 
             String hw = formatResources(snap.resources());
             int totalRules = snap.triggers().size();
-            int totalRuns = snap.runs().size();
+            int totalRuns = runObservation.runs().size();
             statusSummary.setText(
                 enabledTriggers + " of " + totalRules
                     + (totalRules == 1 ? " automatic rule active" : " automatic rules active")
                     + " · " + totalRuns + (totalRuns == 1 ? " run this session" : " runs this session")
-                    + (active > 0 ? " (" + active + " running)" : "")
+                    + (activeRuns > 0 ? " (" + activeRuns + " running)" : "")
                     + (hw.isEmpty() ? "" : " · " + hw)
             );
 
             if (!snap.triggers().equals(automations.getItems())) {
                 automations.getItems().setAll(snap.triggers());
             }
-            var recent = snap.runs().stream().limit(15).toList();
-            if (!recent.equals(recentRuns.getItems())) {
-                recentRuns.getItems().setAll(recent);
+            if (runsChanged) {
+                var recent = runObservation.runs().stream().limit(15).toList();
+                if (!recent.equals(recentRuns.getItems())) recentRuns.getItems().setAll(recent);
+            }
+            if (onResourcesAvailable != null && snap.resources() != null) {
+                onResourcesAvailable.accept(snap.resources());
             }
         });
 
         task.setOnFailed(event -> {
             loading = false;
             if (transitioning || shutdownUnconfirmed) return;
+            if (System.nanoTime() < launchingUntilNanos) return;
             coreStatus.setText("escorIA is not running");
             setCoreBadgeStyle("status-offline");
             startCore.setDisable(false);
@@ -500,9 +533,10 @@ public class HomeView extends BorderPane {
             long totalGb = installed.memoryBytes() / (1024L * 1024L * 1024L);
             parts.add(freeGb + "/" + totalGb + " GiB RAM free");
         }
-        String gpu = resources.gpus() == null || resources.gpus().isEmpty()
-            ? "CPU only"
-            : resources.gpus().getFirst().name();
+        String gpu = resources.gpus().isEmpty()
+            ? (resources.gpuObservationComplete() ? "CPU only" : "Graphics detection pending")
+            : resources.gpus().stream().map(SystemResources.Gpu::name)
+                .collect(java.util.stream.Collectors.joining(" / "));
         parts.add(gpu);
         return String.join(" · ", parts);
     }
@@ -538,7 +572,7 @@ public class HomeView extends BorderPane {
                 }
                 var process = ProcessHandle.of(pid);
                 if (process.isPresent()) {
-                    process.get().onExit().get();
+                    process.get().onExit().get(30, java.util.concurrent.TimeUnit.SECONDS);
                 }
                 return null;
             }
@@ -563,7 +597,7 @@ public class HomeView extends BorderPane {
                 shutdownUnconfirmed = true;
                 coreStatus.setText("Shutdown not confirmed (" + task.getException().getMessage() + ")");
                 setCoreBadgeStyle("status-pending");
-                startCore.setDisable(true);
+                startCore.setDisable(false);
             } else {
                 shutdownUnconfirmed = false;
                 coreStatus.setText("escorIA is not running");
@@ -580,15 +614,15 @@ public class HomeView extends BorderPane {
 
     private Path findCoreLauncher() {
         Path appDir = ApplicationPaths.launcherDirectory();
-        Path coreExe = ApplicationPaths.findExecutable(appDir, "escorIA-core");
+        Path coreExe = ApplicationPaths.findExecutable(appDir, ApplicationPaths.CORE_LAUNCHER);
         if (coreExe != null) {
             return coreExe;
         }
-        return ApplicationPaths.findExecutable(appDir, "escorIA");
+        return ApplicationPaths.findExecutable(appDir, ApplicationPaths.APPLICATION_LAUNCHER);
     }
 
     private Path findCompanionLauncher() {
-        return ApplicationPaths.findExecutable(ApplicationPaths.launcherDirectory(), "escorIA-companion");
+        return ApplicationPaths.findExecutable(ApplicationPaths.launcherDirectory(), ApplicationPaths.COMPANION_LAUNCHER);
     }
 
     private void launchCompanionApp() {
@@ -610,6 +644,8 @@ public class HomeView extends BorderPane {
         }
     }
 
+    private long launchingUntilNanos;
+
     private void launchCore() {
         Path launcher = findCoreLauncher();
         if (launcher == null) {
@@ -619,11 +655,15 @@ public class HomeView extends BorderPane {
             return;
         }
         try {
-            new ProcessBuilder(launcher.toString())
+            Path application = ApplicationPaths.findExecutable(ApplicationPaths.launcherDirectory(), ApplicationPaths.APPLICATION_LAUNCHER);
+            var command = application == null ? List.of(launcher.toString())
+                : List.of(application.toString(), ApplicationPaths.CORE_ONLY_ARGUMENT);
+            new ProcessBuilder(command)
                 .directory(ApplicationPaths.ROOT.toFile())
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .redirectError(ProcessBuilder.Redirect.DISCARD)
                 .start();
+            launchingUntilNanos = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
             coreStatus.setText("Starting escorIA…");
             setCoreBadgeStyle("status-pending");
             startCore.setDisable(true);

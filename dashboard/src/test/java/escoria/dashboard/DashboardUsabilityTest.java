@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class DashboardUsabilityTest {
 
@@ -76,7 +77,8 @@ class DashboardUsabilityTest {
             "escoria.operations.document.DocumentTextExtract", null,
             JSON.readTree("{\"directory\":\"C:\\\\Users\\\\Owner\\\\Documents\\\\Incoming\\\\inbox\",\"extensions\":[\".pdf\",\".docx\"]}"), true
         );
-        assertEquals("…\\inbox (.pdf, .docx)", TriggerLabels.sourceSummary(dirTrigger));
+        assertTrue(TriggerLabels.sourceSummary(dirTrigger).contains("directory="));
+        assertTrue(TriggerLabels.sourceSummary(dirTrigger).contains("extensions=.pdf, .docx"));
         assertTrue(TriggerLabels.fullSummary(dirTrigger).contains("Incoming\\inbox"));
 
         var genericTrigger = new TriggerDTO(
@@ -116,6 +118,44 @@ class DashboardUsabilityTest {
     }
 
     @Test
+    void organizationFailedSaveDoesNotPublishOrNotify() throws Exception {
+        Path parent = tempDir.resolve("not-a-directory");
+        java.nio.file.Files.writeString(parent, "owner data");
+        var org = new DashboardOrganization(parent.resolve("organization.properties"));
+        var notifications = new java.util.concurrent.atomic.AtomicInteger();
+        org.addListener(notifications::incrementAndGet);
+
+        assertThrows(java.io.UncheckedIOException.class,
+            () -> org.toggleShortcut("Example"));
+        assertFalse(org.isShortcut("Example"));
+        assertTrue(org.shortcuts().isEmpty());
+        assertEquals(0, notifications.get());
+        assertEquals("owner data", java.nio.file.Files.readString(parent));
+    }
+
+    @Test
+    void organizationMergeRetainsOwnerEditsAndDoesNotOverwriteMalformedFile() throws Exception {
+        Path file = tempDir.resolve("organization.properties");
+        var org = new DashboardOrganization(file);
+        org.addToList("Documents", "First");
+        java.nio.file.Files.writeString(file,
+            "# owner note\nlist.Documents=First,External\nowner.preference=preserved\n");
+
+        org.addToList("Documents", "Second");
+        assertEquals(List.of("First", "External", "Second"), org.favoriteLists().get("Documents"));
+        assertEquals("preserved", ConfigFileStore.readProperties(file).get("owner.preference"));
+        assertTrue(java.nio.file.Files.readString(file).contains("# owner note"));
+
+        String malformed = "list.Documents=\\uINVALID\n";
+        java.nio.file.Files.writeString(file, malformed);
+        assertThrows(java.io.UncheckedIOException.class,
+            () -> org.removeFromList("Documents", "First"));
+        assertEquals(List.of("First", "External", "Second"), org.favoriteLists().get("Documents"));
+        assertEquals(malformed, java.nio.file.Files.readString(file));
+        assertFalse(new DashboardOrganization(file).loadNotice().isEmpty());
+    }
+
+    @Test
     void operationInputHumanizesFieldNamesAndPlaygroundExtractsConfigFiles() {
         assertEquals("File path", OperationInput.humanizeFieldName("filePath"));
         assertEquals("Source text", OperationInput.humanizeFieldName("sourceText"));
@@ -136,6 +176,50 @@ class DashboardUsabilityTest {
         assertTrue(formatted.contains("8 CPUs"));
         assertTrue(formatted.contains("9/16 GiB RAM free"));
         assertTrue(formatted.contains("CPU only"));
+    }
+
+    @Test
+    void settingsSearchPreservesHiddenDraftsAndUneditedOwnerValues() throws Exception {
+        Path file = tempDir.resolve("owner.properties");
+        java.nio.file.Files.writeString(file, "model=original\nowner.note=original-note\nscore=0.123456\n");
+        runOnFx(() -> {
+            var view = new ConfigurationView(new KeyBindings(tempDir.resolve("dashboard.properties")),
+                new DashboardOrganization(tempDir.resolve("organization.properties")));
+            var editor = view.buildPropertiesEditor(file, "Owner");
+            var tabPane = (javafx.scene.control.TabPane) editor.getCenter();
+            var content = (Parent) ((ScrollPane) tabPane.getTabs().getFirst().getContent()).getContent();
+            var filter = findFirst((Parent) editor.getTop(), TextField.class);
+            var model = findMatching(content, TextField.class, field -> field.getText().equals("original"));
+            model.setText("replacement");
+            filter.setText("owner.note");
+            var note = findMatching(content, TextField.class, field -> field.getText().equals("original-note"));
+            note.setText("edited-note");
+            filter.setText("model");
+            assertEquals("replacement", model.getText());
+
+            try {
+                java.nio.file.Files.writeString(file, "model=original\nowner.note=original-note\nscore=0.654321\nadded=yes\n");
+            } catch (java.io.IOException failure) {
+                throw new AssertionError(failure);
+            }
+            var save = findMatching((Parent) editor.getTop(), javafx.scene.control.Button.class,
+                button -> button.getText().equals("Save changes"));
+            save.fire();
+        });
+        assertEquals(java.util.Map.of("model", "replacement", "owner.note", "edited-note",
+            "score", "0.654321", "added", "yes"), ConfigFileStore.readProperties(file));
+    }
+
+    private static <T extends Node> T findMatching(Parent root, Class<T> type,
+                                                    java.util.function.Predicate<T> predicate) {
+        for (Node node : root.getChildrenUnmodifiable()) {
+            if (type.isInstance(node) && predicate.test(type.cast(node))) return type.cast(node);
+            if (node instanceof Parent parent) {
+                T result = findMatching(parent, type, predicate);
+                if (result != null) return result;
+            }
+        }
+        return null;
     }
 
     private static void runOnFx(Runnable action) throws Exception {

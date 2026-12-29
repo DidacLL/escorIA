@@ -49,22 +49,9 @@ final class TriggerLabels {
             if (values.size() == 1) {
                 return values.getFirst();
             }
-            if (compact && values.size() == 2 && isPathLike(firstRawString(cfg))) {
-                return values.get(0) + " (" + values.get(1) + ")";
-            }
             return String.join(", ", pairs);
         }
         return formatNode(cfg, compact);
-    }
-
-    private static String firstRawString(JsonNode obj) {
-        for (var entry : obj.properties()) {
-            JsonNode val = entry.getValue();
-            if (val != null && val.isString()) {
-                return val.asString().strip();
-            }
-        }
-        return "";
     }
 
     private static String formatNode(JsonNode node, boolean compact) {
@@ -87,20 +74,7 @@ final class TriggerLabels {
     }
 
     private static String formatScalar(String text, boolean compact) {
-        if (!compact || text.length() <= 28 || !isPathLike(text)) {
-            return text;
-        }
-        int sep = Math.max(text.lastIndexOf('\\'), text.lastIndexOf('/'));
-        if (sep >= 0 && sep + 1 < text.length()) {
-            String leaf = text.substring(sep + 1);
-            char slash = text.charAt(sep);
-            return "…" + slash + leaf;
-        }
         return text;
-    }
-
-    private static boolean isPathLike(String text) {
-        return text != null && (text.contains("\\") || text.contains("/"));
     }
 
     static String describeRule(TriggerDTO trigger, String triggerTypeTitle, String operationTitle) {
