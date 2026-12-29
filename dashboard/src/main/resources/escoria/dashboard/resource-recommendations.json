@@ -158,8 +158,7 @@
         "nli.onnx.model": "model.onnx",
         "nli.onnx.tokenizer": "tokenizer.json",
         "nli.onnx.maxTokens": "512",
-        "nli.onnx.output": "logits",
-        "nli.onnx.labels": "contradiction,entailment,neutral"
+        "nli.onnx.output": "logits"
       }
     },
     {
@@ -210,8 +209,7 @@
         "nli.onnx.model": "model.onnx",
         "nli.onnx.tokenizer": "tokenizer.json",
         "nli.onnx.maxTokens": "512",
-        "nli.onnx.output": "logits",
-        "nli.onnx.labels": "contradiction,entailment,neutral"
+        "nli.onnx.output": "logits"
       }
     },
     {

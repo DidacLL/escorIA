@@ -17,7 +17,6 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -64,17 +63,11 @@ final class ResourceSetupBackend {
         }
     }
 
-    record Selection(Capability capability, Action action, String recommendationId, Map<String, Path> localPaths,
-                     Map<String, String> parameters) {
+    record Selection(Capability capability, Action action, String recommendationId, Map<String, Path> localPaths) {
         Selection {
             Objects.requireNonNull(capability);
             Objects.requireNonNull(action);
             localPaths = localPaths == null ? Map.of() : Map.copyOf(localPaths);
-            parameters = parameters == null ? Map.of() : Map.copyOf(parameters);
-        }
-
-        Selection(Capability capability, Action action, String recommendationId, Map<String, Path> localPaths) {
-            this(capability, action, recommendationId, localPaths, Map.of());
         }
     }
 
@@ -95,7 +88,6 @@ final class ResourceSetupBackend {
     }
 
     private record ResourceFile(String url, String path, long size, String sha256, boolean archive) {}
-    private record SettingPatch(Map<String, String> setValues, Set<String> clearKeys) {}
 
     private final Path root;
     private final Path settingsFile;
@@ -170,48 +162,32 @@ final class ResourceSetupBackend {
             }
             try {
                 var before = readSettings();
-                SettingPatch patch;
+                Map<String, String> setValues;
                 String message;
+                boolean replacingModel = false;
                 if (selection.action() == Action.DOWNLOAD) {
                     if (catalog == null) {
                         catalog = readCatalog();
                     }
                     CatalogEntry entry = findRecommendation(catalog, selection);
-                    CatalogEntry previousEntry = findConfiguredRecommendation(catalog, capability, before).orElse(null);
                     Path installed = install(entry, progress, cancelled, before);
-                    Map<String, String> setValues = installSettings(entry, installed, true);
-                    Set<String> clearKeys = new LinkedHashSet<>();
-                    if (previousEntry != null && !previousEntry.id().equals(entry.id())) {
-                        for (String key : modelParameterKeys(capability)) {
-                            if (!entry.settings().containsKey(key)
-                                    && previousEntry.settings().containsKey(key)
-                                    && Objects.equals(before.get(key), previousEntry.settings().get(key))) {
-                                clearKeys.add(key);
-                            }
-                        }
-                    }
-                    patch = new SettingPatch(setValues, Set.copyOf(clearKeys));
+                    setValues = installSettings(entry, installed, true);
+                    replacingModel = !sameConfiguredPaths(capability, setValues, before);
                     message = "Installed " + entry.title() + ".";
                 } else {
-                    if (catalog == null) {
-                        try {
-                            catalog = readCatalog();
-                        } catch (IOException unreadable) {
-                            catalog = List.of();
-                        }
-                    }
-                    patch = localSettings(selection, before, catalog);
-                    message = patch.clearKeys().isEmpty()
-                        ? "Using existing local resources."
-                        : "Using existing local resources; predecessor model settings were cleared.";
+                    setValues = localSettings(selection, before);
+                    replacingModel = !sameConfiguredPaths(capability, setValues, before);
+                    boolean hasExistingParams = replacingModel && hasConfiguredCapabilityParameters(capability, before);
+                    message = hasExistingParams
+                        ? "Using existing local resources. Review model parameters in Configuration if this model requires different settings."
+                        : "Using existing local resources.";
                 }
                 ResourceFileTransfer.checkCancelled(cancelled);
                 var effective = new LinkedHashMap<>(before);
-                effective.keySet().removeAll(patch.clearKeys());
-                effective.putAll(patch.setValues());
-                validate(capability, effective);
+                effective.putAll(setValues);
+                validate(capability, effective, replacingModel);
                 ResourceFileTransfer.checkCancelled(cancelled);
-                activate(capability, before, patch.setValues(), patch.clearKeys());
+                activate(capability, before, setValues);
                 outcomes.add(new Outcome(capability, true, message));
             } catch (CancellationException interrupted) {
                 stopped = true;
@@ -589,11 +565,9 @@ final class ResourceSetupBackend {
         return settings;
     }
 
-    private SettingPatch localSettings(Selection selection, Map<String, String> current,
-                                       List<CatalogEntry> catalog) throws IOException {
+    private Map<String, String> localSettings(Selection selection, Map<String, String> current) throws IOException {
         var capability = selection.capability();
         var result = new LinkedHashMap<String, String>();
-        var clearKeys = new LinkedHashSet<String>();
         for (LocalField field : localFields(capability)) {
             Path selected = selection.localPaths().get(field.key());
             if (selected == null) {
@@ -605,68 +579,22 @@ final class ResourceSetupBackend {
             Path absolute = selected.isAbsolute() ? selected.normalize() : root.resolve(selected).normalize();
             result.put(field.key(), absolute.toString());
         }
-
-        Set<String> paramKeys = modelParameterKeys(capability);
-        for (var param : selection.parameters().entrySet()) {
-            if (!paramKeys.contains(param.getKey())) {
-                continue;
-            }
-            if (blank(param.getValue())) {
-                clearKeys.add(param.getKey());
-            } else {
-                result.put(param.getKey(), param.getValue().strip());
-            }
-        }
-
-        boolean sameResource = sameConfiguredPaths(capability, result, current);
-        if (!sameResource) {
-            // Only clear predecessor settings that still match a replaced catalog recommendation,
-            // preserving owner-defined parameters.
-            Optional<CatalogEntry> previousEntry = findConfiguredRecommendation(catalog, capability, current);
-            if (previousEntry.isPresent()) {
-                Map<String, String> prevDefaults = previousEntry.get().settings();
-                for (String key : paramKeys) {
-                    if (!selection.parameters().containsKey(key)
-                            && prevDefaults.containsKey(key)
-                            && Objects.equals(current.get(key), prevDefaults.get(key))) {
-                        clearKeys.add(key);
+        if (capability == Capability.OCR && blank(current.get("tesseract.language"))) {
+            var directory = resolvePath(result.get("tesseract.tessdata"), "Tesseract data folder");
+            if (!Files.isRegularFile(directory.resolve("eng.traineddata")) && Files.isDirectory(directory)) {
+                try (var files = Files.list(directory)) {
+                    String detected = files.filter(Files::isRegularFile)
+                        .map(path -> path.getFileName().toString())
+                        .filter(name -> name.endsWith(".traineddata") && !name.equals("osd.traineddata"))
+                        .map(name -> name.substring(0, name.length() - ".traineddata".length()))
+                        .sorted().findFirst().orElse(null);
+                    if (detected != null) {
+                        result.put("tesseract.language", detected);
                     }
                 }
             }
-            // When switching from a different NLI model to one that ships its own valid config.json
-            // id2label metadata, do not let the predecessor model's nli.onnx.labels override it.
-            if (capability == Capability.NLI
-                    && !selection.parameters().containsKey("nli.onnx.labels")
-                    && !blank(current.get("nli.onnx.model"))
-                    && !blank(current.get("nli.onnx.labels"))) {
-                Path selectedModel = resolvePath(result.get("nli.onnx.model"), "NLI model");
-                if (hasValidNliConfigJson(selectedModel)) {
-                    clearKeys.add("nli.onnx.labels");
-                }
-            }
-            if (capability == Capability.OCR && !selection.parameters().containsKey("tesseract.language")) {
-                var directory = resolvePath(result.get("tesseract.tessdata"), "Tesseract data folder");
-                String existingLanguage = current.get("tesseract.language");
-                if (!blank(existingLanguage) && isValidOcrLanguage(directory, existingLanguage)) {
-                    clearKeys.remove("tesseract.language");
-                } else if (!Files.isRegularFile(directory.resolve("eng.traineddata")) && Files.isDirectory(directory)) {
-                    try (var files = Files.list(directory)) {
-                        String detected = files.filter(Files::isRegularFile)
-                            .map(path -> path.getFileName().toString())
-                            .filter(name -> name.endsWith(".traineddata") && !name.equals("osd.traineddata"))
-                            .map(name -> name.substring(0, name.length() - ".traineddata".length()))
-                            .sorted().findFirst().orElse(null);
-                        if (detected != null) {
-                            result.put("tesseract.language", detected);
-                            clearKeys.remove("tesseract.language");
-                        }
-                    }
-                } else if (!blank(existingLanguage)) {
-                    clearKeys.add("tesseract.language");
-                }
-            }
         }
-        return new SettingPatch(Map.copyOf(result), Set.copyOf(clearKeys));
+        return Map.copyOf(result);
     }
 
     private boolean sameConfiguredPaths(Capability capability, Map<String, String> selectedValues,
@@ -691,47 +619,24 @@ final class ResourceSetupBackend {
         return true;
     }
 
-    private Optional<CatalogEntry> findConfiguredRecommendation(List<CatalogEntry> catalog, Capability capability,
-                                                                Map<String, String> current) {
-        if (catalog == null || catalog.isEmpty() || current == null || current.isEmpty()) {
-            return Optional.empty();
-        }
-        for (CatalogEntry entry : catalog) {
-            if (entry.capability() == capability && resolveConfiguredDirectory(entry, current).isPresent()) {
-                return Optional.of(entry);
-            }
-        }
-        return Optional.empty();
-    }
-
-    private static boolean hasValidNliConfigJson(Path model) {
-        try {
-            validateNliLabels(Map.of(), model);
-            return true;
-        } catch (IOException invalid) {
+    private static boolean hasConfiguredCapabilityParameters(Capability capability, Map<String, String> current) {
+        if (current == null || current.isEmpty()) {
             return false;
         }
-    }
-
-    private static boolean isValidOcrLanguage(Path directory, String language) {
-        if (!Files.isDirectory(directory) || blank(language)) {
-            return false;
+        var pathKeys = new HashSet<String>();
+        for (LocalField field : localFields(capability)) {
+            pathKeys.add(field.key());
         }
-        for (String code : language.split("\\+")) {
-            try {
-                Path trained = ResourceFileTransfer.safeChild(directory, code.strip() + ".traineddata");
-                if (!Files.isRegularFile(trained) || Files.size(trained) == 0) {
-                    return false;
-                }
-            } catch (IOException invalid) {
-                return false;
+        for (String key : allowedSettings(capability)) {
+            if (!pathKeys.contains(key) && !blank(current.get(key))) {
+                return true;
             }
         }
-        return true;
+        return false;
     }
 
     private void activate(Capability capability, Map<String, String> original,
-                          Map<String, String> setValues, Set<String> clearKeys) throws IOException {
+                          Map<String, String> setValues) throws IOException {
         // The Configuration editor uses the same class monitor when applying property patches.
         // Re-read immediately before activation so an intervening owner edit is preserved.
         synchronized (ConfigFileStore.class) {
@@ -741,9 +646,6 @@ final class ResourceSetupBackend {
                 String currValue = current.get(key);
                 if (!Objects.equals(origValue, currValue)) {
                     if (setValues.containsKey(key) && Objects.equals(setValues.get(key), currValue)) {
-                        continue;
-                    }
-                    if (clearKeys.contains(key) && currValue == null) {
                         continue;
                     }
                     throw new IOException("Setting changed while setup was running: " + key
@@ -763,17 +665,6 @@ final class ResourceSetupBackend {
                     ? existing.withValue(entry.getValue(), true)
                     : new ConfigFileStore.PropertyEntry(entry.getKey(), entry.getValue(), "", "", true));
             }
-            for (String key : clearKeys) {
-                if (setValues.containsKey(key)) {
-                    continue;
-                }
-                ConfigFileStore.PropertyEntry existing = existingByKey.get(key);
-                if (existing != null && existing.active()) {
-                    changes.add(existing.withValue("", false));
-                } else if (current.containsKey(key)) {
-                    changes.add(new ConfigFileStore.PropertyEntry(key, "", "", "", false));
-                }
-            }
             if (!changes.isEmpty()) {
                 ConfigFileStore.writePropertyEntries(settingsFile, changes, "escorIA owner settings");
             }
@@ -785,6 +676,10 @@ final class ResourceSetupBackend {
     }
 
     private void validate(Capability capability, Map<String, String> settings) throws IOException {
+        validate(capability, settings, false);
+    }
+
+    private void validate(Capability capability, Map<String, String> settings, boolean replacingModel) throws IOException {
         for (LocalField field : localFields(capability)) {
             Path path = resolvePath(settings.get(field.key()), field.label());
             if (Files.notExists(path)) {
@@ -806,7 +701,7 @@ final class ResourceSetupBackend {
                 "Tokenizer"));
             case NLI -> {
                 validateTokenizer(resolvePath(settings.get("nli.onnx.tokenizer"), "NLI tokenizer"));
-                validateNliLabels(settings, resolvePath(settings.get("nli.onnx.model"), "NLI model"));
+                validateNliLabels(settings, resolvePath(settings.get("nli.onnx.model"), "NLI model"), replacingModel);
             }
             case OCR -> {
                 Path directory = resolvePath(settings.get("tesseract.tessdata"), "Tesseract data folder");
@@ -848,37 +743,64 @@ final class ResourceSetupBackend {
         }
     }
 
-    private static void validateNliLabels(Map<String, String> settings, Path model) throws IOException {
+    private static void validateNliLabels(Map<String, String> settings, Path model, boolean replacingModel) throws IOException {
         String override = settings.get("nli.onnx.labels");
-        var labels = new ArrayList<String>();
+        List<String> configLabels = readNliConfigLabels(model);
         if (blank(override)) {
-            Path config = model.resolveSibling("config.json");
-            if (!Files.isRegularFile(config)) {
+            if (configLabels == null) {
                 throw new IOException("Incompatible NLI model: choose an NLI model with config.json id2label metadata, or configure nli.onnx.labels.");
             }
-            try {
-                var values = JSON.readTree(config.toFile()).path("id2label");
-                if (values.isObject() && values.size() == 3) {
-                    for (int i = 0; i < 3; i++) labels.add(values.path(Integer.toString(i)).asString(""));
-                }
-            } catch (RuntimeException invalid) {
-                throw new IOException("Incompatible NLI model: invalid config.json", invalid);
-            }
-        } else {
-            labels.addAll(List.of(override.split(",", -1)));
+            return;
         }
-        var distinct = new HashSet<String>();
-        for (String label : labels) {
-            switch (label.strip().toUpperCase(Locale.ROOT)) {
-                case "ENTAILMENT", "SUPPORTED" -> distinct.add("entailment");
-                case "CONTRADICTION", "CONTRADICTED" -> distinct.add("contradiction");
-                case "NEUTRAL" -> distinct.add("neutral");
-                default -> { }
-            }
-        }
-        if (labels.size() != 3 || distinct.size() != 3) {
+        List<String> configured = normalizeNliLabels(List.of(override.split(",", -1)));
+        if (configured == null) {
             throw new IOException("Incompatible NLI model: requires distinct entailment, contradiction and neutral labels.");
         }
+        if (replacingModel && configLabels != null && !configured.equals(configLabels)) {
+            throw new IOException("Configured nli.onnx.labels (" + String.join(",", configured)
+                + ") disagrees with the selected model's config.json id2label (" + String.join(",", configLabels)
+                + "). Update or remove nli.onnx.labels in Configuration before activating this model.");
+        }
+    }
+
+    private static List<String> readNliConfigLabels(Path model) throws IOException {
+        Path config = model.resolveSibling("config.json");
+        if (!Files.isRegularFile(config)) {
+            return null;
+        }
+        var raw = new ArrayList<String>(3);
+        try {
+            var values = JSON.readTree(config.toFile()).path("id2label");
+            if (values.isObject() && values.size() == 3) {
+                for (int i = 0; i < 3; i++) {
+                    raw.add(values.path(Integer.toString(i)).asString(""));
+                }
+            }
+        } catch (RuntimeException invalid) {
+            throw new IOException("Incompatible NLI model: invalid config.json", invalid);
+        }
+        return normalizeNliLabels(raw);
+    }
+
+    private static List<String> normalizeNliLabels(List<String> labels) {
+        if (labels.size() != 3) {
+            return null;
+        }
+        var normalized = new ArrayList<String>(3);
+        var distinct = new HashSet<String>(3);
+        for (String label : labels) {
+            String canonical = switch (label.strip().toUpperCase(Locale.ROOT)) {
+                case "ENTAILMENT", "SUPPORTED" -> "entailment";
+                case "CONTRADICTION", "CONTRADICTED" -> "contradiction";
+                case "NEUTRAL" -> "neutral";
+                default -> null;
+            };
+            if (canonical == null || !distinct.add(canonical)) {
+                return null;
+            }
+            normalized.add(canonical);
+        }
+        return normalized;
     }
 
     private Path resolvePath(String value, String label) throws IOException {
@@ -914,18 +836,6 @@ final class ResourceSetupBackend {
                 new LocalField("qa.onnx.tokenizer", "QA tokenizer.json", false, true));
             case OCR -> List.of(new LocalField("tesseract.tessdata", "Tesseract data folder", true, true));
             case SPEECH -> List.of(new LocalField("vosk.model", "Unpacked Vosk model folder", true, true));
-        };
-    }
-
-    private static Set<String> modelParameterKeys(Capability capability) {
-        return switch (capability) {
-            case EMBEDDING -> Set.of("embedding.onnx.maxTokens", "embedding.onnx.output", "embedding.onnx.pooling",
-                "embedding.onnx.queryPrefix", "embedding.onnx.passagePrefix");
-            case NLI -> Set.of("nli.onnx.maxTokens", "nli.onnx.output", "nli.onnx.labels");
-            case QUESTION_ANSWERING -> Set.of("qa.onnx.maxTokens", "qa.onnx.startOutput", "qa.onnx.endOutput",
-                "qa.onnx.noAnswerTokenIndex", "qa.onnx.windowChars", "qa.onnx.overlapChars", "qa.onnx.maxAnswerTokens");
-            case OCR -> Set.of("tesseract.language");
-            case SPEECH -> Set.of();
         };
     }
 

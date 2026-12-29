@@ -9,6 +9,12 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -26,6 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final String CHECKSUMS_FILE = "checksums.sha256";
 
     record Archive(String name, String url, long bytes, String sha256, List<String> dlls) {
         Archive {
@@ -140,29 +147,36 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
         }
         Map<String, String> original = settings();
         Files.createDirectories(managedBase);
-        Optional<Path> configured = settingsDirectory(original)
-            .filter(dir -> hasManagedBundleFiles(dir, catalog));
-        if (configured.isPresent()) {
-            progress.accept("Checking configured ONNX CUDA runtime");
-            probe(configured.get(), device(original), true, cancelled);
-            activate(configured.get(), original, cancelled);
-            return configured.get();
-        }
         Path destination = ResourceFileTransfer.safeChild(managedBase, catalog.runtimeId());
-        if (hasManagedBundleFiles(destination, catalog)) {
+        var candidates = new LinkedHashSet<Path>();
+        settingsDirectory(original).ifPresent(candidates::add);
+        candidates.add(destination);
+        candidates.addAll(alternativeManagedDirectories(catalog, destination));
+
+        for (Path candidate : candidates) {
+            ResourceFileTransfer.checkCancelled(cancelled);
+            if (!hasManagedBundleFiles(candidate, catalog)) {
+                continue;
+            }
+            Boolean checksumStatus = checkBundleChecksums(candidate, cancelled);
+            if (Boolean.FALSE.equals(checksumStatus)) {
+                // Recorded checksums do not match: damaged bundle; skip and continue recovery.
+                continue;
+            }
             progress.accept("Checking existing ONNX CUDA runtime");
-            // Complete bundle already present: verify directly and surface any real driver/GPU error
-            // rather than silently re-downloading gigabytes on a driver mismatch.
-            probe(destination, device(original), true, cancelled);
-            activate(destination, original, cancelled);
-            return destination;
-        }
-        Optional<Path> reusable = findReusableManagedBundle(catalog, destination);
-        if (reusable.isPresent()) {
-            progress.accept("Checking existing ONNX CUDA runtime");
-            probe(reusable.get(), device(original), true, cancelled);
-            activate(reusable.get(), original, cancelled);
-            return reusable.get();
+            try {
+                probe(candidate, device(original), true, cancelled);
+                activate(candidate, original, cancelled);
+                return candidate;
+            } catch (IOException probeFailure) {
+                if (Boolean.TRUE.equals(checksumStatus)) {
+                    // Files are cryptographically intact: surface real driver/GPU incompatibility
+                    // rather than silently re-downloading gigabytes.
+                    throw probeFailure;
+                }
+                // Unverified directory failed probing (possibly corrupted DLLs); try remaining
+                // candidates or install fresh without overwriting existing files.
+            }
         }
         if (Files.exists(destination)) {
             destination = ResourceFileTransfer.safeChild(managedBase, catalog.runtimeId() + "-" + UUID.randomUUID());
@@ -173,6 +187,7 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
         }
         Path staging = Files.createTempDirectory(managedBase, "setup-");
         Path nativeFiles = Files.createDirectory(staging.resolve("native"));
+        var extractedChecksums = new LinkedHashMap<String, String>();
         boolean published = false;
         boolean activated = false;
         Throwable primary = null;
@@ -185,12 +200,13 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
                     bytes -> progress.accept("Downloading " + archive.name() + " — " + ResourceFileTransfer.formatBytes(bytes)
                         + (archive.bytes() > 0 ? " / " + ResourceFileTransfer.formatBytes(archive.bytes()) : "")), cancelled);
                 progress.accept("Extracting " + archive.name());
-                extractRuntimeFiles(archive, packed, nativeFiles, cancelled);
+                extractRuntimeFiles(archive, packed, nativeFiles, extractedChecksums, cancelled);
                 Files.delete(packed);
             }
             if (!hasManagedBundleFiles(nativeFiles, catalog)) {
                 throw new IOException("Managed ONNX CUDA bundle is incomplete after extraction");
             }
+            writeBundleChecksums(nativeFiles, extractedChecksums);
             progress.accept("Checking ONNX CUDA runtime on this GPU");
             probe(nativeFiles, device(original), true, cancelled);
             ResourceFileTransfer.checkCancelled(cancelled);
@@ -218,13 +234,12 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
             + File.pathSeparator + windows);
     }
 
-    private Optional<Path> findReusableManagedBundle(BundleCatalog catalog, Path primaryDestination) throws IOException {
+    private List<Path> alternativeManagedDirectories(BundleCatalog catalog, Path primaryDestination) throws IOException {
         if (!Files.isDirectory(managedBase)) {
-            return Optional.empty();
+            return List.of();
         }
-        List<Path> candidates;
         try (var stream = Files.list(managedBase)) {
-            candidates = stream.filter(Files::isDirectory)
+            return stream.filter(Files::isDirectory)
                 .filter(dir -> !dir.equals(primaryDestination))
                 .filter(dir -> {
                     String name = dir.getFileName().toString();
@@ -234,22 +249,65 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
                 .sorted(java.util.Comparator.comparing(dir -> dir.getFileName().toString()))
                 .toList();
         }
-        for (Path candidate : candidates) {
-            if (hasManagedBundleFiles(candidate, catalog)) {
-                return Optional.of(candidate);
+    }
+
+    /**
+     * Returns {@code Boolean.TRUE} when recorded checksums exist and match every file,
+     * {@code Boolean.FALSE} when checksums exist and detect damage, or {@code null} when no
+     * checksum manifest is present.
+     */
+    static Boolean checkBundleChecksums(Path directory, BooleanSupplier cancelled) throws IOException {
+        Path manifest = directory.resolve(CHECKSUMS_FILE);
+        if (!Files.isRegularFile(manifest)) {
+            return null;
+        }
+        List<String> lines = Files.readAllLines(manifest);
+        int verified = 0;
+        for (String line : lines) {
+            String trimmed = line.strip();
+            if (trimmed.isEmpty()) continue;
+            int sep = trimmed.indexOf('=');
+            if (sep <= 0 || sep >= trimmed.length() - 1) {
+                return Boolean.FALSE;
+            }
+            String fileName = trimmed.substring(0, sep).strip();
+            String expectedSha = trimmed.substring(sep + 1).strip();
+            try {
+                Path file = ResourceFileTransfer.safeChild(directory, fileName);
+                ResourceFileTransfer.verifyFile(file, 0L, expectedSha, cancelled);
+                verified++;
+            } catch (IOException damaged) {
+                return Boolean.FALSE;
             }
         }
-        return Optional.empty();
+        return verified > 0 ? Boolean.TRUE : Boolean.FALSE;
+    }
+
+    private static void writeBundleChecksums(Path directory, Map<String, String> checksums) throws IOException {
+        var lines = new ArrayList<String>(checksums.size());
+        for (var entry : checksums.entrySet()) {
+            lines.add(entry.getKey() + "=" + entry.getValue());
+        }
+        Files.write(directory.resolve(CHECKSUMS_FILE), lines,
+            StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
     }
 
     private static boolean hasManagedBundleFiles(Path directory, BundleCatalog catalog) {
         if (!Files.isDirectory(directory)) return false;
         if (catalog.requiredLibraries().isEmpty()) return hasCoreRuntimeFiles(directory);
-        return catalog.requiredLibraries().stream().allMatch(name -> Files.isRegularFile(directory.resolve(name)));
+        return catalog.requiredLibraries().stream().allMatch(name -> {
+            Path file = directory.resolve(name);
+            try {
+                return Files.isRegularFile(file) && Files.size(file) > 0L;
+            } catch (IOException unreadable) {
+                return false;
+            }
+        });
     }
 
     /** Keep native binaries and notices only. The GPU Java binding is the same API as Core's existing binding. */
     private static void extractRuntimeFiles(Archive archive, Path packed, Path destination,
+                                            Map<String, String> checksums,
                                             BooleanSupplier cancelled) throws IOException {
         boolean javaPackage = archive.name().endsWith(".jar");
         Path notices = Files.createDirectories(destination.resolve("licenses").resolve(archive.name()));
@@ -272,6 +330,7 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
                 StandardOpenOption[] options = nativeDll
                     ? new StandardOpenOption[]{StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE}
                     : new StandardOpenOption[]{StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE};
+                MessageDigest digest = nativeDll ? sha256Digest() : null;
                 try (var input = zip.getInputStream(entry);
                      var output = Files.newOutputStream(target, options)) {
                     byte[] buffer = new byte[64 * 1024];
@@ -279,9 +338,13 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
                     while ((count = input.read(buffer)) != -1) {
                         ResourceFileTransfer.checkCancelled(cancelled);
                         output.write(buffer, 0, count);
+                        if (digest != null) digest.update(buffer, 0, count);
                     }
                 }
-                if (nativeDll) extracted++;
+                if (nativeDll) {
+                    checksums.put(leaf, HexFormat.of().formatHex(digest.digest()));
+                    extracted++;
+                }
             }
         }
         if (extracted == 0) throw new IOException("No native runtime libraries found in " + archive.name());
@@ -292,5 +355,13 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
             }
         }
         Files.writeString(notices.resolve("source.txt"), archive.url() + "\nSHA-256: " + archive.sha256() + "\n");
+    }
+
+    private static MessageDigest sha256Digest() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new AssertionError("SHA-256 unavailable", impossible);
+        }
     }
 }

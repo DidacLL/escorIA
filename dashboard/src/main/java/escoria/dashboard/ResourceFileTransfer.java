@@ -1,6 +1,5 @@
 package escoria.dashboard;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -352,14 +351,6 @@ final class ResourceFileTransfer {
                             output.write(buffer, 0, read);
                             total += read;
                             unpackedBytes.accept(total);
-                        }
-                    }
-                    // ZipInputStream does not preserve Unix external attributes; ensure extracted
-                    // extensionless native launchers remain executable on Unix hosts.
-                    if (File.separatorChar != '\\') {
-                        String leaf = target.getFileName().toString();
-                        if (leaf.equals("llama") || leaf.equals("llama-cli")) {
-                            target.toFile().setExecutable(true, false);
                         }
                     }
                 }

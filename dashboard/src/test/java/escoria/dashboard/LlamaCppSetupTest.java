@@ -91,6 +91,35 @@ class LlamaCppSetupTest {
     }
 
     @Test
+    void externalConfiguredLlamaBinaryIsNotTreatedAsManagedRuntimeCandidate() throws IOException {
+        Path externalDir = Files.createDirectories(root.resolve("external-llama"));
+        Path externalBinary = Files.writeString(externalDir.resolve("llama.exe"), "cpu-only");
+        Path managedBase = root.resolve("tools").resolve("llama.cpp");
+        assertFalse(LlamaCppSetup.isCompatibleConfiguredCandidate(externalBinary, managedBase, "cuda-opt"));
+
+        Path otherManaged = Files.createDirectories(managedBase.resolve("cpu-opt")).resolve("llama.exe");
+        assertFalse(LlamaCppSetup.isCompatibleConfiguredCandidate(otherManaged, managedBase, "cuda-opt"));
+
+        Path matchingManaged = Files.createDirectories(managedBase.resolve("cuda-opt-alt")).resolve("llama.exe");
+        assertTrue(LlamaCppSetup.isCompatibleConfiguredCandidate(matchingManaged, managedBase, "cuda-opt"));
+    }
+
+    @Test
+    void onnxCudaChecksumManifestDetectsDamagedDlls() throws IOException {
+        Path bundle = Files.createDirectories(root.resolve("tools/onnx-cuda/ort-cuda"));
+        Files.write(bundle.resolve("onnxruntime.dll"), new byte[]{1, 2, 3, 4});
+        assertNull(WindowsOnnxCudaSetup.checkBundleChecksums(bundle, () -> false));
+
+        String validSha = "9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a";
+        Files.writeString(bundle.resolve("checksums.sha256"), "onnxruntime.dll=" + validSha + "\n");
+        assertEquals(Boolean.TRUE, WindowsOnnxCudaSetup.checkBundleChecksums(bundle, () -> false));
+
+        // Corrupting the DLL content while keeping the filename intact must mark it damaged.
+        Files.write(bundle.resolve("onnxruntime.dll"), new byte[]{9, 9, 9, 9});
+        assertEquals(Boolean.FALSE, WindowsOnnxCudaSetup.checkBundleChecksums(bundle, () -> false));
+    }
+
+    @Test
     void onnxAccelerationSetupRecognizesOwnerProvidedRuntimeWithoutManagedDependencyBundle() throws IOException {
         Path customRuntime = Files.createDirectories(root.resolve("owner-ort"));
         Files.write(customRuntime.resolve(System.mapLibraryName("onnxruntime")), new byte[]{1});

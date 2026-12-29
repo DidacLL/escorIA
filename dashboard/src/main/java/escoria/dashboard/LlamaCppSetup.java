@@ -355,6 +355,9 @@ final class LlamaCppSetup {
                 Files.delete(downloaded);
             }
             Path executable = findUnified(unpacked).orElseThrow(() -> new IOException("The selected release does not contain a llama executable"));
+            if (java.io.File.separatorChar != '\\') {
+                executable.toFile().setExecutable(true, false);
+            }
             progress.accept("Checking " + option.title() + " compatibility");
             checkRuntime(executable, option, cancelled);
             Path relative = unpacked.relativize(executable);
@@ -381,13 +384,13 @@ final class LlamaCppSetup {
         }
     }
 
-    private static boolean isCompatibleConfiguredCandidate(Path configured, Path managedBase, String optionId) {
+    static boolean isCompatibleConfiguredCandidate(Path configured, Path managedBase, String optionId) {
         String executableName = configured.getFileName() == null ? "" : configured.getFileName().toString();
         if (!executableName.equalsIgnoreCase("llama.exe") && !executableName.equals("llama")) {
             return false;
         }
         if (!configured.startsWith(managedBase)) {
-            return true;
+            return false;
         }
         Path rel = managedBase.relativize(configured);
         if (rel.getNameCount() == 0) return false;

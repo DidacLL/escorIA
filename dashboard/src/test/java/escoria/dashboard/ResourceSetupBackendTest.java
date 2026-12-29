@@ -307,7 +307,7 @@ class ResourceSetupBackendTest {
     }
 
     @Test
-    void localModelSelectionClearsPredecessorRecommendationDefaultsWithoutDiscardingOwnerConfiguration() throws Exception {
+    void localModelSelectionPreservesOwnerConfigurationAndExposesNliLabelConflicts() throws Exception {
         var server = fixtureServer();
         try {
             byte[] nliConfig = "{\"id2label\":{\"0\":\"contradiction\",\"1\":\"entailment\",\"2\":\"neutral\"}}"
@@ -320,19 +320,17 @@ class ResourceSetupBackendTest {
                 file(server, "/tokenizer", "tokenizer.json", TOKENIZER, false, false),
                 file(server, "/config", "config.json", nliConfig, false, false)),
                 Map.of("nli.onnx.model", "model.onnx", "nli.onnx.tokenizer", "tokenizer.json",
-                    "nli.onnx.maxTokens", "512", "nli.onnx.output", "logits",
-                    "nli.onnx.labels", "contradiction,entailment,neutral"));
+                    "nli.onnx.maxTokens", "512", "nli.onnx.output", "logits"));
             writeCatalog(List.of(nliRec));
 
             var backend = new ResourceSetupBackend(root);
             backend.options(null);
             assertTrue(backend.provision(List.of(download(Capability.NLI, "rec-nli")),
                 progress -> {}, () -> false).getFirst().success());
-            assertEquals("contradiction,entailment,neutral",
-                ConfigFileStore.readProperties(settings()).get("nli.onnx.labels"));
+            assertNull(ConfigFileStore.readProperties(settings()).get("nli.onnx.labels"));
 
-            // Replacing with a different local model that has its own config.json clears the
-            // predecessor recommendation's nli.onnx.labels so the new model's id2label applies.
+            // Replacing with a different local model that has its own config.json activates cleanly
+            // without carrying a recommendation-injected nli.onnx.labels override.
             Path localWithConfig = Files.createDirectories(root.resolve("local-nli-config"));
             Files.write(localWithConfig.resolve("model.onnx"), MODEL);
             Files.write(localWithConfig.resolve("tokenizer.json"), TOKENIZER);
@@ -343,7 +341,26 @@ class ResourceSetupBackendTest {
                 "nli.onnx.tokenizer", localWithConfig.resolve("tokenizer.json")))),
                 progress -> {}, () -> false).getFirst();
             assertTrue(switchWithConfig.success(), switchWithConfig.message());
-            assertNull(ConfigFileStore.readProperties(settings()).get("nli.onnx.labels"));
+            assertEquals("512", ConfigFileStore.readProperties(settings()).get("nli.onnx.maxTokens"));
+
+            // When an owner has nli.onnx.labels configured and switches to a different model whose
+            // config.json disagrees, setup exposes the conflict rather than silently corrupting or deleting it.
+            ConfigFileStore.writePropertyEntries(settings(), List.of(
+                new ConfigFileStore.PropertyEntry("nli.onnx.labels", "contradiction,entailment,neutral", "", "", true)),
+                "owner labels");
+            Path otherWithConfig = Files.createDirectories(root.resolve("local-nli-other"));
+            Files.write(otherWithConfig.resolve("model.onnx"), MODEL);
+            Files.write(otherWithConfig.resolve("tokenizer.json"), TOKENIZER);
+            Files.writeString(otherWithConfig.resolve("config.json"),
+                "{\"id2label\":{\"0\":\"entailment\",\"1\":\"neutral\",\"2\":\"contradiction\"}}");
+            var conflict = backend.provision(List.of(new Selection(Capability.NLI, Action.USE_LOCAL, null, Map.of(
+                "nli.onnx.model", otherWithConfig.resolve("model.onnx"),
+                "nli.onnx.tokenizer", otherWithConfig.resolve("tokenizer.json")))),
+                progress -> {}, () -> false).getFirst();
+            assertFalse(conflict.success());
+            assertTrue(conflict.message().contains("disagrees"), conflict.message());
+            assertEquals("contradiction,entailment,neutral",
+                ConfigFileStore.readProperties(settings()).get("nli.onnx.labels"));
 
             // An owner-configured NLI model without config.json preserves explicit owner labels.
             Path localNoConfig = Files.createDirectories(root.resolve("local-nli-custom"));
