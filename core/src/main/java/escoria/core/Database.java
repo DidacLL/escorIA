@@ -338,10 +338,18 @@ public class Database {
 
     private <T> T withReadHandle(Function<Handle, T> work) {
         Reader reader = acquireReader();
+        boolean failed = false;
         try {
             return work.apply(reader.handle);
+        } catch (Throwable failure) {
+            failed = true;
+            throw failure;
         } finally {
-            releaseReader(reader);
+            if (failed || reader.handle.isClosed()) {
+                reader.close();
+            } else {
+                releaseReader(reader);
+            }
         }
     }
 
@@ -579,7 +587,41 @@ public class Database {
             || type == String.class || type == Integer.class || type == Long.class
             || type == Double.class || type == Float.class || type == Boolean.class
             || type == Byte.class || type == Short.class || type == Character.class
-            || type == UUID.class || type == BigDecimal.class || type == BigInteger.class;
+            || type == UUID.class || type == BigDecimal.class || type == BigInteger.class
+            || type == java.net.URI.class || type == java.net.URL.class
+            || type == java.io.File.class || type == java.util.Locale.class
+            || type == java.util.Currency.class || type == java.util.regex.Pattern.class;
+    }
+
+    private static final Set<Class<?>> IMMUTABLE_CONTAINERS = Set.copyOf(Arrays.asList(
+        List.of().getClass(),
+        List.of(1).getClass(),
+        List.of(1, 2).getClass(),
+        List.of(1, 2, 3).getClass(),
+        Set.of().getClass(),
+        Set.of(1).getClass(),
+        Set.of(1, 2).getClass(),
+        Set.of(1, 2, 3).getClass(),
+        Map.of().getClass(),
+        Map.of(1, 2).getClass(),
+        Map.of(1, 2, 3, 4).getClass(),
+        java.util.Collections.emptyList().getClass(),
+        java.util.Collections.emptySet().getClass(),
+        java.util.Collections.emptyMap().getClass(),
+        java.util.Collections.singletonList(1).getClass(),
+        java.util.Collections.singleton(1).getClass(),
+        java.util.Collections.singletonMap(1, 2).getClass()
+    ));
+
+    @SuppressWarnings("unchecked")
+    private static Collection<Object> newMutableCollection(Collection<?> collection, boolean typed) {
+        if (typed && collection instanceof SortedSet<?> sorted) {
+            return new TreeSet<>((java.util.Comparator<Object>) sorted.comparator());
+        }
+        if (typed && collection instanceof Set<?>) {
+            return LinkedHashSet.newLinkedHashSet(collection.size());
+        }
+        return new ArrayList<>(collection.size());
     }
 
     @SuppressWarnings("unchecked")
@@ -587,6 +629,12 @@ public class Database {
         if (value == null || isScalarType(value.getClass()) || value instanceof Enum<?>
                 || value instanceof Path || value instanceof TemporalAccessor || value instanceof TemporalAmount) {
             return value;
+        }
+        if (value instanceof java.util.Optional<?> optional) {
+            if (optional.isEmpty()) return optional;
+            Object inner = optional.get();
+            Object copied = copyValue(inner, typed);
+            return copied == inner ? optional : java.util.Optional.of(copied);
         }
 
         Class<?> type = value.getClass();
@@ -604,28 +652,49 @@ public class Database {
             return result;
         }
         if (value instanceof Map<?, ?> map) {
-            Map<Object, Object> result = typed && map instanceof SortedMap<?, ?> sorted
-                ? new TreeMap<>((java.util.Comparator<Object>) sorted.comparator()) : new LinkedHashMap<>();
+            boolean immutable = IMMUTABLE_CONTAINERS.contains(type);
+            Map<Object, Object> result = immutable ? null : (
+                typed && map instanceof SortedMap<?, ?> sorted
+                    ? new TreeMap<>((java.util.Comparator<Object>) sorted.comparator())
+                    : LinkedHashMap.newLinkedHashMap(map.size())
+            );
+            int index = 0;
             for (var entry : map.entrySet()) {
                 // Ordinary Map keys are stable while present in the Map. Preserve their type and
                 // key encoding, including scalar and immutable record keys.
-                result.put(entry.getKey(), copyValue(entry.getValue(), typed));
+                Object original = entry.getValue();
+                Object copied = copyValue(original, typed);
+                if (result == null && copied != original) {
+                    result = LinkedHashMap.newLinkedHashMap(map.size());
+                    int replay = 0;
+                    for (var prev : map.entrySet()) {
+                        if (replay++ == index) break;
+                        result.put(prev.getKey(), prev.getValue());
+                    }
+                }
+                if (result != null) result.put(entry.getKey(), copied);
+                index++;
             }
-            return result;
+            return result != null ? result : map;
         }
         if (value instanceof Collection<?> collection) {
-            Collection<Object> result;
-            if (typed && collection instanceof SortedSet<?> sorted) {
-                result = new TreeSet<>((java.util.Comparator<Object>) sorted.comparator());
-            } else if (typed && collection instanceof Set<?>) {
-                result = new LinkedHashSet<>();
-            } else {
-                result = new ArrayList<>(collection.size());
-            }
+            boolean immutable = IMMUTABLE_CONTAINERS.contains(type);
+            Collection<Object> result = immutable ? null : newMutableCollection(collection, typed);
+            int index = 0;
             for (Object element : collection) {
-                result.add(copyValue(element, typed));
+                Object copied = copyValue(element, typed);
+                if (result == null && copied != element) {
+                    result = newMutableCollection(collection, typed);
+                    int replay = 0;
+                    for (Object prev : collection) {
+                        if (replay++ == index) break;
+                        result.add(prev);
+                    }
+                }
+                if (result != null) result.add(copied);
+                index++;
             }
-            return result;
+            return result != null ? result : collection;
         }
         if (value instanceof Date date) {
             return date.clone();
@@ -657,11 +726,24 @@ public class Database {
             }
             Class<?>[] types = Arrays.stream(access.components())
                 .map(RecordComponent::getType).toArray(Class<?>[]::new);
+            boolean assignable = true;
+            for (int i = 0; i < types.length; i++) {
+                if (arguments[i] != null && !types[i].isPrimitive() && !types[i].isInstance(arguments[i])) {
+                    assignable = false;
+                    break;
+                }
+            }
+            if (!assignable) {
+                return CHECKPOINT_MAPPER.treeToValue(CHECKPOINT_MAPPER.valueToTree(value), type);
+            }
             Constructor<?> constructor = type.getDeclaredConstructor(types);
             constructor.setAccessible(true);
             return constructor.newInstance(arguments);
         }
-        throw new IllegalArgumentException("Unsupported recording value: " + type.getName());
+        if (!typed) {
+            return MAPPER.valueToTree(value);
+        }
+        return CHECKPOINT_MAPPER.treeToValue(CHECKPOINT_MAPPER.valueToTree(value), type);
     }
 
     // --- Startup recovery helpers ---

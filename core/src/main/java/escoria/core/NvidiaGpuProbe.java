@@ -39,10 +39,15 @@ final class NvidiaGpuProbe implements SystemResourceProbe.GpuProbe {
         });
         Thread.ofVirtual().name("Read GPU observations").start(output);
         try {
-            if (!process.waitFor(2, TimeUnit.SECONDS)) return List.of();
+            if (!process.waitFor(2, TimeUnit.SECONDS)) {
+                throw new IOException("Timed out reading NVIDIA GPU observations.");
+            }
             if (process.exitValue() != 0) return null;
             byte[] data = output.get(250, TimeUnit.MILLISECONDS);
-            return data.length == OUTPUT_LIMIT ? List.of() : parse(new String(data, StandardCharsets.UTF_8), detailed);
+            if (data.length == OUTPUT_LIMIT) {
+                throw new IOException("NVIDIA GPU observations exceeded output limit.");
+            }
+            return parse(new String(data, StandardCharsets.UTF_8), detailed);
         } catch (ExecutionException | TimeoutException unavailable) {
             throw new IOException("Could not read NVIDIA GPU observations.", unavailable);
         } finally {

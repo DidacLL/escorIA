@@ -67,7 +67,7 @@ public class HotkeyTrigger extends Trigger {
     private final KeyChord chord;
     private final boolean toggleMode;
     private int registrationId = -1;
-    private Run activeToggleRun;
+    private UUID activeToggleRunId;
 
     public HotkeyTrigger(
         Core core,
@@ -115,6 +115,9 @@ public class HotkeyTrigger extends Trigger {
     protected void onDisable() {
         int id = registrationId;
         registrationId = -1;
+        synchronized (this) {
+            activeToggleRunId = null;
+        }
         if (id >= 0) {
             core.getDesktopTriggerMonitor().unregisterHotkey(id);
         }
@@ -133,14 +136,16 @@ public class HotkeyTrigger extends Trigger {
     }
 
     private synchronized Run activate(Object eventData) {
-        if (toggleMode && activeToggleRun != null && activeToggleRun.getFinishedAt() == null) {
-            activeToggleRun.stop();
-            activeToggleRun = null;
-            return null;
+        if (toggleMode && activeToggleRunId != null) {
+            UUID previousId = activeToggleRunId;
+            activeToggleRunId = null;
+            if (core.stopRun(previousId)) {
+                return null;
+            }
         }
         Run started = fireAndReturnRun(eventData);
         if (toggleMode) {
-            activeToggleRun = started;
+            activeToggleRunId = started == null ? null : started.getId();
         }
         return started;
     }

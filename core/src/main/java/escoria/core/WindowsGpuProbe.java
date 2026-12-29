@@ -83,7 +83,12 @@ final class WindowsGpuProbe implements SystemResourceProbe.GpuProbe {
                         $device = Get-ItemProperty -LiteralPath ('HKLM:\\SYSTEM\\CurrentControlSet\\Enum\\' + $id)
                         $driver = Get-ItemProperty -LiteralPath ('HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\' + $device.Driver)
                         $value = $driver.'HardwareInformation.qwMemorySize'
-                        if ($value -is [long] -and $value -gt 0) { $memory = $value }
+                        if ($value -is [long] -and $value -gt 0) {
+                            $memory = $value
+                        } elseif ($value -is [byte[]] -and $value.Length -ge 8) {
+                            $parsed = [BitConverter]::ToInt64($value, 0)
+                            if ($parsed -gt 0) { $memory = $parsed }
+                        }
                     } catch { }
                     [pscustomobject]@{ id = $id; name = $_.Name; memory = $memory; driver = $_.DriverVersion }
                 }

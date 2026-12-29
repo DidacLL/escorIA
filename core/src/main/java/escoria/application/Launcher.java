@@ -26,6 +26,12 @@ public final class Launcher {
     private static final Duration STARTUP_TIMEOUT = Duration.ofSeconds(30);
     private static final Duration POLL_INTERVAL = Duration.ofMillis(150);
     private static final long PROBE_TIMEOUT_MILLIS = 750;
+    private static final java.util.concurrent.ExecutorService PROBE_EXECUTOR =
+        java.util.concurrent.Executors.newCachedThreadPool(action -> {
+            var thread = new Thread(action, "escoria-core-probe");
+            thread.setDaemon(true);
+            return thread;
+        });
 
     @FunctionalInterface
     interface ProcessStarter {
@@ -93,7 +99,7 @@ public final class Launcher {
             STARTUP_TIMEOUT,
             POLL_INTERVAL
         )) {
-            String message = "Could not start escorIA. Check the installation's logs directory and try opening it again.";
+            String message = "Could not start escorIA. Check the logs in " + ApplicationPaths.LOGS + " and try opening it again.";
             if (!coreOnly && !java.awt.GraphicsEnvironment.isHeadless()) {
                 javax.swing.JOptionPane.showMessageDialog(null, message, "escorIA", javax.swing.JOptionPane.ERROR_MESSAGE);
             }
@@ -202,7 +208,7 @@ public final class Launcher {
 
     static boolean probeCore(Path socketPath) {
         var client = new CoreClient();
-        var probe = new FutureTask<>(() -> {
+        var probe = PROBE_EXECUTOR.submit(() -> {
             try {
                 client.connect(socketPath);
                 return client.ping();
@@ -212,7 +218,6 @@ public final class Launcher {
                 disconnect(client);
             }
         });
-        Thread.ofPlatform().daemon().name("escoria-core-probe").start(probe);
         try {
             return probe.get(PROBE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException interrupted) {

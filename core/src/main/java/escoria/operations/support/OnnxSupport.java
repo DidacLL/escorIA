@@ -235,24 +235,33 @@ public final class OnnxSupport {
 
     private static synchronized HuggingFaceTokenizer openTokenizer(Path tokenizerJson, int maxTokens, Path library)
         throws IOException {
+        boolean setProperty = false;
         if (library != null) {
             Path requested = library.toAbsolutePath().normalize();
             String current = System.getProperty("RUST_LIBRARY_PATH");
             if (current == null && !tokenizerOpened) {
                 System.setProperty("RUST_LIBRARY_PATH", requested.toString());
+                setProperty = true;
             } else if (current == null || !Path.of(current).toAbsolutePath().normalize().equals(requested)) {
                 throw new IllegalStateException("The tokenizer native library is already selected for this JVM. "
                     + "Restart Core with the desired djl.tokenizer.library setting.");
             }
         }
-        HuggingFaceTokenizer tokenizer = HuggingFaceTokenizer.builder()
-            .optTokenizerPath(tokenizerJson)
-            .optMaxLength(maxTokens)
-            .optTruncation(true)
-            .optPadding(false)
-            .build();
-        tokenizerOpened = true;
-        return tokenizer;
+        try {
+            HuggingFaceTokenizer tokenizer = HuggingFaceTokenizer.builder()
+                .optTokenizerPath(tokenizerJson)
+                .optMaxLength(maxTokens)
+                .optTruncation(true)
+                .optPadding(false)
+                .build();
+            tokenizerOpened = true;
+            return tokenizer;
+        } catch (IOException | RuntimeException | Error failure) {
+            if (setProperty && !tokenizerOpened) {
+                System.clearProperty("RUST_LIBRARY_PATH");
+            }
+            throw failure;
+        }
     }
 
     private static OrtSession.SessionOptions sessionOptions(int threads, OrtProvider requestedProvider, int device)

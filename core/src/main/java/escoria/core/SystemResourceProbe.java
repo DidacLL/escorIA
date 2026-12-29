@@ -26,10 +26,10 @@ final class SystemResourceProbe implements AutoCloseable {
     private final GpuProbe gpuProbe;
     private final OperatingSystemMXBean os;
     private final SystemResources.Installed installed;
-    private record GpuObservation(List<Gpu> gpus, long sampledAt) {}
+    private record GpuObservation(List<Gpu> gpus, long sampledAt, boolean sampled) {}
     private record HostObservation(SystemResources.Available available, long sampledAt) {}
 
-    private volatile GpuObservation gpuObservation = new GpuObservation(List.of(), 0L);
+    private volatile GpuObservation gpuObservation = new GpuObservation(List.of(), 0L, false);
     private volatile HostObservation hostObservation;
     private final Object observationLock = new Object();
     private Thread gpuWorker;
@@ -63,7 +63,7 @@ final class SystemResourceProbe implements AutoCloseable {
 
     SystemResources read() {
         var gpus = sampleGpus();
-        return new SystemResources(installed, sampleHost(), gpus.gpus(), gpus.sampledAt() != 0L);
+        return new SystemResources(installed, sampleHost(), gpus.gpus(), gpus.sampled());
     }
 
     private SystemResources.Available readHost() {
@@ -107,7 +107,7 @@ final class SystemResourceProbe implements AutoCloseable {
 
     private GpuObservation sampleGpus() {
         GpuObservation current = gpuObservation;
-        if (current.sampledAt() == 0L || System.nanoTime() - current.sampledAt() >= GPU_CACHE_NANOS) {
+        if (!current.sampled() || System.nanoTime() - current.sampledAt() >= GPU_CACHE_NANOS) {
             synchronized (observationLock) {
                 if (!closed && gpuWorker == null && current == gpuObservation) {
                     // A driver utility can be slow or absent. Refresh on demand in a daemon
@@ -121,16 +121,17 @@ final class SystemResourceProbe implements AutoCloseable {
     }
 
     private void refreshGpus() {
-        List<Gpu> gpus = List.of();
+        List<Gpu> observed = null;
         try {
-            gpus = List.copyOf(gpuProbe.read());
+            observed = List.copyOf(gpuProbe.read());
         } catch (IOException unavailable) {
-            // A GPU driver utility is optional.
+            // A GPU driver utility is optional; preserve any previously observed GPUs on transient failure.
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         } finally {
             synchronized (observationLock) {
-                gpuObservation = new GpuObservation(gpus, System.nanoTime());
+                List<Gpu> gpus = observed != null ? observed : gpuObservation.gpus();
+                gpuObservation = new GpuObservation(gpus, System.nanoTime(), true);
                 gpuWorker = null;
             }
         }

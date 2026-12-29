@@ -210,8 +210,13 @@ public final class ComputationalStateStore {
             // Atomically replace the target file and refresh the cache under the per-path write lock.
             try (var lock = ToolkitFiles.writeLock(target)) {
                 ToolkitFiles.moveReplacing(temporary, target);
-                BasicFileAttributes attrs = Files.readAttributes(target, BasicFileAttributes.class);
-                CACHE.put(target, artifact, attrs);
+                try {
+                    BasicFileAttributes attrs = Files.readAttributes(target, BasicFileAttributes.class);
+                    CACHE.put(target, artifact, attrs);
+                } catch (IOException | RuntimeException failure) {
+                    CACHE.remove(target);
+                    throw failure;
+                }
             }
         } catch (Throwable failure) {
             primary = failure;
