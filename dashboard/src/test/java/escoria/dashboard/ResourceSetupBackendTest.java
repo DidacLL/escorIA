@@ -343,8 +343,9 @@ class ResourceSetupBackendTest {
             assertTrue(switchWithConfig.success(), switchWithConfig.message());
             assertEquals("512", ConfigFileStore.readProperties(settings()).get("nli.onnx.maxTokens"));
 
-            // When an owner has nli.onnx.labels configured and switches to a different model whose
-            // config.json disagrees, setup exposes the conflict rather than silently corrupting or deleting it.
+            // When an owner has an explicit nli.onnx.labels override and switches to a different model
+            // whose config.json differs, setup respects the override (matching OnnxNliJudge precedence)
+            // while surfacing the disagreement in the outcome message.
             ConfigFileStore.writePropertyEntries(settings(), List.of(
                 new ConfigFileStore.PropertyEntry("nli.onnx.labels", "contradiction,entailment,neutral", "", "", true)),
                 "owner labels");
@@ -353,12 +354,25 @@ class ResourceSetupBackendTest {
             Files.write(otherWithConfig.resolve("tokenizer.json"), TOKENIZER);
             Files.writeString(otherWithConfig.resolve("config.json"),
                 "{\"id2label\":{\"0\":\"entailment\",\"1\":\"neutral\",\"2\":\"contradiction\"}}");
-            var conflict = backend.provision(List.of(new Selection(Capability.NLI, Action.USE_LOCAL, null, Map.of(
+            var overrideOutcome = backend.provision(List.of(new Selection(Capability.NLI, Action.USE_LOCAL, null, Map.of(
                 "nli.onnx.model", otherWithConfig.resolve("model.onnx"),
                 "nli.onnx.tokenizer", otherWithConfig.resolve("tokenizer.json")))),
                 progress -> {}, () -> false).getFirst();
-            assertFalse(conflict.success());
-            assertTrue(conflict.message().contains("disagrees"), conflict.message());
+            assertTrue(overrideOutcome.success(), overrideOutcome.message());
+            assertTrue(overrideOutcome.message().contains("differs"), overrideOutcome.message());
+            assertEquals("contradiction,entailment,neutral",
+                ConfigFileStore.readProperties(settings()).get("nli.onnx.labels"));
+
+            // Malformed config.json must not block activation when explicit nli.onnx.labels is valid.
+            Path malformedConfigDir = Files.createDirectories(root.resolve("local-nli-malformed-config"));
+            Files.write(malformedConfigDir.resolve("model.onnx"), MODEL);
+            Files.write(malformedConfigDir.resolve("tokenizer.json"), TOKENIZER);
+            Files.writeString(malformedConfigDir.resolve("config.json"), "{not valid json");
+            var malformedOutcome = backend.provision(List.of(new Selection(Capability.NLI, Action.USE_LOCAL, null, Map.of(
+                "nli.onnx.model", malformedConfigDir.resolve("model.onnx"),
+                "nli.onnx.tokenizer", malformedConfigDir.resolve("tokenizer.json")))),
+                progress -> {}, () -> false).getFirst();
+            assertTrue(malformedOutcome.success(), malformedOutcome.message());
             assertEquals("contradiction,entailment,neutral",
                 ConfigFileStore.readProperties(settings()).get("nli.onnx.labels"));
 

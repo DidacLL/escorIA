@@ -185,9 +185,16 @@ final class ResourceSetupBackend {
                 ResourceFileTransfer.checkCancelled(cancelled);
                 var effective = new LinkedHashMap<>(before);
                 effective.putAll(setValues);
-                validate(capability, effective, replacingModel);
+                validate(capability, effective);
                 ResourceFileTransfer.checkCancelled(cancelled);
                 activate(capability, before, setValues);
+                if (replacingModel && capability == Capability.NLI) {
+                    String notice = nliLabelDisagreementNotice(
+                        effective, resolvePath(effective.get("nli.onnx.model"), "NLI model"));
+                    if (!notice.isEmpty()) {
+                        message = message + " " + notice;
+                    }
+                }
                 outcomes.add(new Outcome(capability, true, message));
             } catch (CancellationException interrupted) {
                 stopped = true;
@@ -676,10 +683,6 @@ final class ResourceSetupBackend {
     }
 
     private void validate(Capability capability, Map<String, String> settings) throws IOException {
-        validate(capability, settings, false);
-    }
-
-    private void validate(Capability capability, Map<String, String> settings, boolean replacingModel) throws IOException {
         for (LocalField field : localFields(capability)) {
             Path path = resolvePath(settings.get(field.key()), field.label());
             if (Files.notExists(path)) {
@@ -701,7 +704,7 @@ final class ResourceSetupBackend {
                 "Tokenizer"));
             case NLI -> {
                 validateTokenizer(resolvePath(settings.get("nli.onnx.tokenizer"), "NLI tokenizer"));
-                validateNliLabels(settings, resolvePath(settings.get("nli.onnx.model"), "NLI model"), replacingModel);
+                validateNliLabels(settings, resolvePath(settings.get("nli.onnx.model"), "NLI model"));
             }
             case OCR -> {
                 Path directory = resolvePath(settings.get("tesseract.tessdata"), "Tesseract data folder");
@@ -743,31 +746,56 @@ final class ResourceSetupBackend {
         }
     }
 
-    private static void validateNliLabels(Map<String, String> settings, Path model, boolean replacingModel) throws IOException {
+    /**
+     * Mirrors {@code OnnxNliJudge}: explicit {@code nli.onnx.labels} takes precedence over
+     * {@code config.json} without requiring {@code config.json} to be present or valid.
+     */
+    private static void validateNliLabels(Map<String, String> settings, Path model) throws IOException {
         String override = settings.get("nli.onnx.labels");
-        List<String> configLabels = readNliConfigLabels(model);
-        if (blank(override)) {
-            if (configLabels == null) {
-                throw new IOException("Incompatible NLI model: choose an NLI model with config.json id2label metadata, or configure nli.onnx.labels.");
+        if (!blank(override)) {
+            if (normalizeNliLabels(List.of(override.split(",", -1))) == null) {
+                throw new IOException("Incompatible NLI model: requires distinct entailment, contradiction and neutral labels.");
             }
             return;
         }
-        List<String> configured = normalizeNliLabels(List.of(override.split(",", -1)));
-        if (configured == null) {
-            throw new IOException("Incompatible NLI model: requires distinct entailment, contradiction and neutral labels.");
+        Path config = model.resolveSibling("config.json");
+        if (!Files.isRegularFile(config)) {
+            throw new IOException("Incompatible NLI model: choose an NLI model with config.json id2label metadata, or configure nli.onnx.labels.");
         }
-        if (replacingModel && configLabels != null && !configured.equals(configLabels)) {
-            throw new IOException("Configured nli.onnx.labels (" + String.join(",", configured)
-                + ") disagrees with the selected model's config.json id2label (" + String.join(",", configLabels)
-                + "). Update or remove nli.onnx.labels in Configuration before activating this model.");
+        List<String> configLabels = readNliConfigLabels(config);
+        if (configLabels == null) {
+            throw new IOException("Incompatible NLI model: requires distinct entailment, contradiction and neutral labels.");
         }
     }
 
-    private static List<String> readNliConfigLabels(Path model) throws IOException {
+    /** Best-effort notice when an explicit nli.onnx.labels override differs from a replaced model's config.json. */
+    private static String nliLabelDisagreementNotice(Map<String, String> settings, Path model) {
+        String override = settings.get("nli.onnx.labels");
+        if (blank(override)) {
+            return "";
+        }
+        List<String> configured = normalizeNliLabels(List.of(override.split(",", -1)));
+        if (configured == null) {
+            return "";
+        }
         Path config = model.resolveSibling("config.json");
         if (!Files.isRegularFile(config)) {
-            return null;
+            return "";
         }
+        try {
+            List<String> configLabels = readNliConfigLabels(config);
+            if (configLabels != null && !configured.equals(configLabels)) {
+                return "Configured nli.onnx.labels (" + String.join(",", configured)
+                    + ") differs from this model's config.json id2label (" + String.join(",", configLabels)
+                    + "); update or remove nli.onnx.labels in Configuration if unintended.";
+            }
+        } catch (IOException ignored) {
+            // Malformed config.json does not affect an explicit nli.onnx.labels override.
+        }
+        return "";
+    }
+
+    private static List<String> readNliConfigLabels(Path config) throws IOException {
         var raw = new ArrayList<String>(3);
         try {
             var values = JSON.readTree(config.toFile()).path("id2label");
