@@ -1,6 +1,10 @@
 package escoria.core;
 
+import escoria.protocol.ApplicationPaths;
+
+import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -8,14 +12,20 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.HashSet;
 import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 /**
  * Safe, user-scoped Windows Explorer context menu registry manager using Java 25 Panama FFM
@@ -26,18 +36,23 @@ import java.util.UUID;
  */
 final class WindowsContextMenuRegistry implements ContextMenuRegistry {
 
+    private static final Logger logger = Logger.getLogger(WindowsContextMenuRegistry.class.getName());
+
     static final String DEFAULT_BASE_PREFIX = "Software\\Classes";
     static final String KEY_PREFIX = "escorIA_";
 
-    private static final MemorySegment HKEY_CURRENT_USER = MemorySegment.ofAddress(0x80000001L);
+    // Win32 defines predefined HKEYs as signed LONGs converted to pointer-sized values.
+    private static final MemorySegment HKEY_CURRENT_USER = MemorySegment.ofAddress((long) 0x80000001);
     private static final int KEY_READ = 0x20019;
     private static final int KEY_WRITE = 0x20006;
     private static final int REG_SZ = 1;
     private static final int ERROR_SUCCESS = 0;
     private static final int ERROR_FILE_NOT_FOUND = 2;
+    private static final int ERROR_PATH_NOT_FOUND = 3;
     private static final int ERROR_NO_MORE_ITEMS = 259;
 
     private final String basePrefix;
+    private final Set<UUID> registeredIds = new HashSet<>();
 
     WindowsContextMenuRegistry() {
         this(DEFAULT_BASE_PREFIX);
@@ -55,49 +70,60 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
     public void register(
         UUID triggerId,
         String label,
-        ContextMenuTrigger.Target target,
+        Target target,
         List<String> normalizedExtensions,
         Path coreRoot
     ) throws IOException {
         ensureSupported();
         Objects.requireNonNull(triggerId, "triggerId");
         Objects.requireNonNull(target, "target");
+        Objects.requireNonNull(coreRoot, "coreRoot");
+        if (label == null || label.isBlank() || label.indexOf(0) >= 0) {
+            throw new IllegalArgumentException("Invalid Explorer menu label.");
+        }
+        if (DEFAULT_BASE_PREFIX.equals(basePrefix)
+                && !coreRoot.toAbsolutePath().normalize().equals(ApplicationPaths.ROOT.toAbsolutePath().normalize())) {
+            throw new IOException("Explorer context menus require the default application root.");
+        }
 
-        // Clean any prior target entries for this trigger before writing the new set.
-        unregister(triggerId);
-
-        String displayLabel = label.startsWith("escorIA") ? label : "escorIA: " + label;
         Path launcherExe = findLauncherExecutable(coreRoot);
         String iconValue = launcherExe != null ? launcherExe + ",0" : null;
         String appliesTo = buildAppliesTo(normalizedExtensions);
 
         try {
+            // Remove all previous placements before publishing the replacement.
+            removeEntries(triggerId);
             switch (target) {
                 case FILES -> writeEntry(
-                    filesShellBase(), triggerId, displayLabel, iconValue, appliesTo,
-                    buildCommand(launcherExe, triggerId, "%1")
+                    filesShellBase(), triggerId, label, iconValue, appliesTo,
+                    buildCommand(launcherExe, coreRoot, triggerId, "%1")
                 );
                 case DIRECTORIES -> writeEntry(
-                    directoriesShellBase(), triggerId, displayLabel, iconValue, null,
-                    buildCommand(launcherExe, triggerId, "%1")
+                    directoriesShellBase(), triggerId, label, iconValue, null,
+                    buildCommand(launcherExe, coreRoot, triggerId, "%1")
                 );
                 case DIRECTORY_BACKGROUND -> writeEntry(
-                    directoryBackgroundShellBase(), triggerId, displayLabel, iconValue, null,
-                    buildCommand(launcherExe, triggerId, "%V")
+                    directoryBackgroundShellBase(), triggerId, label, iconValue, null,
+                    buildCommand(launcherExe, coreRoot, triggerId, "%V")
                 );
                 case FILES_AND_DIRECTORIES -> {
                     writeEntry(
-                        filesShellBase(), triggerId, displayLabel, iconValue, appliesTo,
-                        buildCommand(launcherExe, triggerId, "%1")
+                        filesShellBase(), triggerId, label, iconValue, appliesTo,
+                        buildCommand(launcherExe, coreRoot, triggerId, "%1")
                     );
                     writeEntry(
-                        directoriesShellBase(), triggerId, displayLabel, iconValue, null,
-                        buildCommand(launcherExe, triggerId, "%1")
+                        directoriesShellBase(), triggerId, label, iconValue, null,
+                        buildCommand(launcherExe, coreRoot, triggerId, "%1")
                     );
                 }
             }
+            registeredIds.add(triggerId);
         } catch (IOException | RuntimeException failure) {
-            unregister(triggerId);
+            try {
+                removeEntries(triggerId);
+            } catch (IOException | RuntimeException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
             throw failure;
         }
     }
@@ -107,36 +133,70 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
         if (!isSupported() || triggerId == null) {
             return;
         }
+        try {
+            removeEntries(triggerId);
+        } catch (IOException failure) {
+            throw new UncheckedIOException("Could not remove Explorer entries for Trigger " + triggerId, failure);
+        }
+    }
+
+    private void removeEntries(UUID triggerId) throws IOException {
         String keyName = KEY_PREFIX + triggerId;
-        deleteTreeQuietly(filesShellBase() + "\\" + keyName);
-        deleteTreeQuietly(directoriesShellBase() + "\\" + keyName);
-        deleteTreeQuietly(directoryBackgroundShellBase() + "\\" + keyName);
+        IOException failure = null;
+        for (String base : List.of(filesShellBase(), directoriesShellBase(), directoryBackgroundShellBase())) {
+            try {
+                deleteTree(base + "\\" + keyName);
+            } catch (IOException error) {
+                if (failure == null) {
+                    failure = error;
+                } else {
+                    failure.addSuppressed(error);
+                }
+            }
+        }
+        if (failure != null) {
+            throw failure;
+        }
+        registeredIds.remove(triggerId);
     }
 
     @Override
-    public void reconcile(Set<UUID> activeIds) {
+    public void reconcile() {
         if (!isSupported()) {
             return;
         }
         for (String base : List.of(filesShellBase(), directoriesShellBase(), directoryBackgroundShellBase())) {
-            for (String subkey : listSubkeys(base)) {
+            List<String> keys;
+            try {
+                keys = listSubkeys(base);
+            } catch (IOException failure) {
+                logger.log(Level.WARNING, "Could not enumerate Explorer context menu entries", failure);
+                continue;
+            }
+            for (String subkey : keys) {
                 if (!subkey.startsWith(KEY_PREFIX)) {
                     continue;
                 }
                 String rawId = subkey.substring(KEY_PREFIX.length());
+                UUID id;
                 try {
-                    UUID id = UUID.fromString(rawId);
-                    if (!activeIds.contains(id)) {
-                        deleteTreeQuietly(base + "\\" + subkey);
-                    }
+                    id = UUID.fromString(rawId);
                 } catch (IllegalArgumentException ignored) {
-                    // Leave unexpected non-UUID keys untouched.
+                    continue;
+                }
+                if (!rawId.equalsIgnoreCase(id.toString()) || registeredIds.contains(id)) {
+                    continue;
+                }
+                try {
+                    deleteTree(base + "\\" + subkey);
+                } catch (IOException failure) {
+                    logger.log(Level.WARNING, "Could not remove orphaned Explorer context menu entry", failure);
                 }
             }
         }
     }
 
-    List<String> listSubkeys(String subKeyPath) {
+    List<String> listSubkeys(String subKeyPath) throws IOException {
         if (!isSupported()) {
             return List.of();
         }
@@ -144,8 +204,11 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
         try (var arena = Arena.ofConfined()) {
             var hKeyOut = arena.allocate(ValueLayout.ADDRESS);
             int openRes = Native.regOpenKeyEx(HKEY_CURRENT_USER, allocUtf16(arena, subKeyPath), KEY_READ, hKeyOut);
-            if (openRes != ERROR_SUCCESS) {
+            if (isMissing(openRes)) {
                 return List.of();
+            }
+            if (openRes != ERROR_SUCCESS) {
+                throw registryError("open", subKeyPath, openRes);
             }
             MemorySegment hKey = hKeyOut.get(ValueLayout.ADDRESS, 0);
             try {
@@ -159,7 +222,7 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
                         break;
                     }
                     if (enumRes != ERROR_SUCCESS) {
-                        break;
+                        throw registryError("enumerate", subKeyPath, enumRes);
                     }
                     int len = nameLen.get(ValueLayout.JAVA_INT, 0);
                     result.add(readUtf16(nameBuf, len));
@@ -225,13 +288,27 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
         }
     }
 
-    private void deleteTreeQuietly(String subKeyPath) {
+    private void deleteTree(String subKeyPath) throws IOException {
         try (var arena = Arena.ofConfined()) {
-            int res = Native.regDeleteTree(HKEY_CURRENT_USER, allocUtf16(arena, subKeyPath));
-            if (res != ERROR_SUCCESS && res != ERROR_FILE_NOT_FOUND) {
-                // Best-effort cleanup; avoid leaving partially failing teardown.
+            var keyPath = allocUtf16(arena, subKeyPath);
+            var handle = arena.allocate(ValueLayout.ADDRESS);
+            int open = Native.regOpenKeyEx(HKEY_CURRENT_USER, keyPath, KEY_READ, handle);
+            if (isMissing(open)) return;
+            if (open != ERROR_SUCCESS) throw registryError("inspect", subKeyPath, open);
+            Native.regCloseKey(handle.get(ValueLayout.ADDRESS, 0));
+            int result = Native.regDeleteTree(HKEY_CURRENT_USER, keyPath);
+            if (result != ERROR_SUCCESS && !isMissing(result)) {
+                throw registryError("remove", subKeyPath, result);
             }
         }
+    }
+
+    private static boolean isMissing(int result) {
+        return result == ERROR_FILE_NOT_FOUND || result == ERROR_PATH_NOT_FOUND;
+    }
+
+    private static IOException registryError(String action, String path, int result) {
+        return new IOException("Could not " + action + " Windows registry key HKCU\\" + path + " (error " + result + ")");
     }
 
     String filesShellBase() {
@@ -252,45 +329,38 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
         }
         var clauses = new ArrayList<String>(normalizedExtensions.size());
         for (String ext : normalizedExtensions) {
-            String safe = ext.replace("\"", "");
-            if (!safe.isEmpty()) {
-                clauses.add("System.FileExtension:=\"" + safe + "\"");
+            if (ext == null || ext.isBlank() || ext.chars().anyMatch(c -> c < 32 || "<>:\"/\\|?*".indexOf(c) >= 0)) {
+                throw new IllegalArgumentException("Invalid Windows file extension: " + ext);
             }
+            clauses.add("System.FileExtension:=\"" + ext + "\"");
         }
         return clauses.isEmpty() ? null : String.join(" OR ", clauses);
     }
 
-    static String buildCommand(Path launcherExe, UUID triggerId, String pathToken) {
+    static String buildCommand(Path launcherExe, Path root, UUID triggerId, String pathToken) {
+        String arguments = " " + ApplicationPaths.FIRE_TRIGGER_ARGUMENT + " " + triggerId + " \"" + pathToken + "\"";
         if (launcherExe != null) {
-            return "\"" + launcherExe.toAbsolutePath() + "\" --fire-trigger " + triggerId + " \"" + pathToken + "\"";
+            return "\"" + launcherExe.toAbsolutePath() + "\"" + arguments;
         }
+        // Development command: Explorer may use an unrelated working directory.
         Path javaw = Path.of(System.getProperty("java.home"), "bin", "javaw.exe");
         String javaBin = Files.isRegularFile(javaw)
             ? javaw.toAbsolutePath().toString()
             : Path.of(System.getProperty("java.home"), "bin", "java.exe").toAbsolutePath().toString();
-        String cp = System.getProperty("java.class.path", "");
-        return "\"" + javaBin + "\" -cp \"" + cp + "\" escoria.application.Launcher --fire-trigger "
-            + triggerId + " \"" + pathToken + "\"";
+        String cp = String.join(File.pathSeparator,
+            Arrays.stream(System.getProperty("java.class.path", "").split(Pattern.quote(File.pathSeparator), -1))
+                .map(entry -> Path.of(entry).toAbsolutePath().normalize().toString())
+                .toList());
+        return "\"" + javaBin + "\" \"-Descoria.root=" + root.toAbsolutePath().normalize()
+            + "\" -cp \"" + cp + "\" escoria.application.Launcher" + arguments;
     }
 
     private static Path findLauncherExecutable(Path coreRoot) {
-        String appPath = System.getProperty("jpackage.app-path");
-        if (appPath != null && !appPath.isBlank()) {
-            Path dir = Path.of(appPath).toAbsolutePath().getParent();
-            if (dir != null) {
-                Path launcher = dir.resolve("escorIA.exe");
-                if (Files.isRegularFile(launcher)) {
-                    return launcher;
-                }
-            }
-        }
-        if (coreRoot != null) {
-            Path launcher = coreRoot.resolve("escorIA.exe");
-            if (Files.isRegularFile(launcher)) {
-                return launcher;
-            }
-        }
-        return null;
+        Path launcher = ApplicationPaths.findExecutable(
+            ApplicationPaths.launcherDirectory(), ApplicationPaths.APPLICATION_LAUNCHER);
+        return launcher == null
+            ? ApplicationPaths.findExecutable(coreRoot, ApplicationPaths.APPLICATION_LAUNCHER)
+            : launcher;
     }
 
     private static void ensureSupported() throws IOException {
@@ -300,11 +370,7 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
     }
 
     private static MemorySegment allocUtf16(Arena arena, String value) {
-        char[] chars = value.toCharArray();
-        MemorySegment segment = arena.allocate((long) (chars.length + 1) * Character.BYTES, Character.BYTES);
-        MemorySegment.copy(chars, 0, segment, ValueLayout.JAVA_CHAR, 0, chars.length);
-        segment.setAtIndex(ValueLayout.JAVA_CHAR, chars.length, (char) 0);
-        return segment;
+        return arena.allocateFrom(value, StandardCharsets.UTF_16LE);
     }
 
     private static String readUtf16(MemorySegment buffer, int length) {
@@ -402,8 +468,13 @@ final class WindowsContextMenuRegistry implements ContextMenuRegistry {
 
         private static void regCloseKey(MemorySegment hKey) {
             try {
-                int ignored = (int) REG_CLOSE_KEY.invokeExact(hKey);
-            } catch (Throwable ignored) {}
+                int result = (int) REG_CLOSE_KEY.invokeExact(hKey);
+                if (result != ERROR_SUCCESS) {
+                    logger.warning("Could not close Windows registry key handle (error " + result + ").");
+                }
+            } catch (Throwable failure) {
+                logger.log(Level.WARNING, "Could not close Windows registry key handle", failure);
+            }
         }
     }
 }

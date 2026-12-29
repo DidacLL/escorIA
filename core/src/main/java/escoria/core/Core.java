@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Duration;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayDeque;
@@ -31,6 +32,11 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.TimeUnit;
 import java.util.jar.Attributes;
 import java.util.jar.JarFile;
 import java.util.logging.FileHandler;
@@ -122,6 +128,9 @@ public class Core {
     private CoreServer server;
     private SystemResourceProbe resourceProbe;
     private TriggerRegistry triggerRegistry;
+    private boolean startingOrRunning;
+    private boolean ready;
+    private volatile CountDownLatch stopped = new CountDownLatch(1);
 
     /** Creates a Core rooted at {@link ApplicationPaths#ROOT} using an {@code AF_UNIX} socket. */
     public Core() {
@@ -160,6 +169,22 @@ public class Core {
 
     /** Initializes storage, discovery, Triggers, crash recovery and the local IPC server. */
     public synchronized void start() throws IOException {
+        if (startingOrRunning) {
+            throw new IllegalStateException("Core is already started");
+        }
+        if (stopped.getCount() == 0) {
+            stopped = new CountDownLatch(1);
+        }
+        startingOrRunning = true;
+        ready = false;
+        database = null;
+        executor = null;
+        resourceProbe = null;
+        routineCompiler = null;
+        routineAuthoring = null;
+        operations = Map.of();
+        families = Map.of();
+        triggerTypes = Map.of();
         try {
             // Bind the IPC endpoint first so a duplicate Core fails before opening SQLite or resuming Runs.
             server = new CoreServer(this, socketPath);
@@ -175,7 +200,6 @@ public class Core {
             Files.createDirectories(information);
             Files.createDirectories(classes);
             Files.createDirectories(logs);
-            escoria.operations.support.ModelConfig.ensureTemplate(directory);
 
             // Append ordinary java.util.logging output to files the Dashboard can read directly.
             logHandler = new FileHandler(
@@ -203,6 +227,7 @@ public class Core {
             resumeInterruptedRuns();
 
             server.start();
+            ready = true;
             emitEvent(EVENT_CORE_STARTUP, null);
         } catch (IOException | RuntimeException | Error failure) {
             stop();
@@ -212,41 +237,92 @@ public class Core {
 
     /** Stops frontend requests, deactivates Triggers, awaits active computation and drains database writes. */
     public synchronized void stop() {
-        if (triggerRegistry != null) {
-            try {
-                triggerRegistry.emitEvent(EVENT_CORE_SHUTDOWN, null);
-            } catch (RuntimeException ignored) {
-                // Best-effort lifecycle notification during shutdown.
-            }
+        if (!startingOrRunning) {
+            stopped.countDown();
+            return;
         }
-        ownerNotifications.close();
+        startingOrRunning = false;
+        try {
+            if (server != null) {
+                stopResource(server::stopAccepting);
+            }
 
-        if (server != null) {
-            server.stop();
-        }
-        if (triggerRegistry != null) {
-            triggerRegistry.close();
-            triggerRegistry = null;
-        }
-        if (executor != null) {
-            executor.awaitCompletion();
-        }
-        if (database != null) {
-            database.close();
-        }
-        if (logHandler != null) {
-            Logger.getLogger("").removeHandler(logHandler);
-            logHandler.close();
-            logHandler = null;
-        }
-        if (routineClassLoader != null) {
-            try {
-                routineClassLoader.close();
-            } catch (IOException ignored) {
-                // Best-effort cleanup on shutdown.
+            List<UUID> shutdownRuns = List.of();
+            if (ready && triggerRegistry != null) {
+                shutdownRuns = emitShutdownEvent(triggerRegistry);
             }
-            routineClassLoader = null;
+            ready = false;
+
+            if (executor != null) {
+                executor.closeExternalAdmission();
+            }
+            if (triggerRegistry != null) {
+                stopResource(triggerRegistry::close);
+                triggerRegistry = null;
+            }
+
+            stopResource(ownerNotifications::close);
+            if (server != null) {
+                stopResource(server::drainConnections);
+            }
+            if (executor != null) {
+                // A configured shutdown Routine can make ordinary nested calls and complete
+                // within a bounded grace period, before remaining Runs are interrupted.
+                executor.awaitRuns(shutdownRuns, Duration.ofSeconds(2));
+                stopResource(executor::awaitCompletion);
+            }
+            if (resourceProbe != null) {
+                stopResource(resourceProbe::close);
+            }
+            if (database != null) {
+                stopResource(database::close);
+            }
+            if (logHandler != null) {
+                Logger.getLogger("").removeHandler(logHandler);
+                stopResource(logHandler::close);
+                logHandler = null;
+            }
+            if (routineClassLoader != null) {
+                stopResource(routineClassLoader);
+                routineClassLoader = null;
+            }
+        } finally {
+            // Hold the endpoint's ownership lock through database and runtime shutdown.
+            if (server != null) {
+                stopResource(server::stop);
+            }
+            stopped.countDown();
         }
+    }
+
+    private List<UUID> emitShutdownEvent(TriggerRegistry registry) {
+        var occurrence = new FutureTask<>(() -> registry.emitEvent(EVENT_CORE_SHUTDOWN, null));
+        var dispatcher = new Thread(occurrence, "core-shutdown-event");
+        dispatcher.setDaemon(true);
+        dispatcher.start();
+        try {
+            return occurrence.get(2, TimeUnit.SECONDS);
+        } catch (InterruptedException interrupted) {
+            occurrence.cancel(true);
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException | TimeoutException failure) {
+            occurrence.cancel(true);
+            logger.log(Level.WARNING, "Cannot complete Core shutdown event dispatch", failure);
+        }
+        return List.of();
+    }
+
+    private void stopResource(AutoCloseable resource) {
+        try {
+            resource.close();
+        } catch (Exception failure) {
+            logger.log(Level.WARNING, "Core shutdown cleanup failed", failure);
+        }
+    }
+
+    /** Blocks until the current Core lifecycle terminates, including shutdown after failed startup. */
+    public void awaitStopped() throws InterruptedException {
+        stopped.await();
     }
 
     /** Restarts only interrupted Runs that recorded a checkpoint; others remain historical rows. */
@@ -1107,7 +1183,7 @@ public class Core {
         return requireTriggerRegistry().getDirectoryWatcher();
     }
 
-    DesktopTriggerMonitor getDesktopTriggerMonitor() {
+    escoria.toolkit.DesktopEvents getDesktopTriggerMonitor() {
         return requireTriggerRegistry().getDesktopTriggerMonitor();
     }
 

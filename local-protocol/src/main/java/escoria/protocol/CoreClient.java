@@ -24,6 +24,7 @@ public class CoreClient {
     private static final ObjectMapper MAPPER =
         JsonMapper.builder().build();
 
+    private final Object connectionLock = new Object();
     private volatile SocketChannel channel;
 
     /** Opens an {@code AF_UNIX} connection to the resident Core for {@link ApplicationPaths#ROOT}. */
@@ -35,13 +36,23 @@ public class CoreClient {
     public void connect(Path socketPath) throws IOException {
         Objects.requireNonNull(socketPath, "socketPath");
         var next = SocketChannel.open(UnixDomainSocketAddress.of(socketPath));
-        channel = next;
+        SocketChannel previous;
+        synchronized (connectionLock) {
+            previous = channel;
+            channel = next;
+        }
+        if (previous != null) {
+            previous.close();
+        }
     }
 
     /** Closes the connection to the Core without waiting on in-flight requests or interrupting Runs. */
     public void disconnect() throws IOException {
-        SocketChannel current = channel;
-        channel = null;
+        SocketChannel current;
+        synchronized (connectionLock) {
+            current = channel;
+            channel = null;
+        }
         if (current != null) {
             current.close();
         }
@@ -61,13 +72,32 @@ public class CoreClient {
         }
 
         LocalProtocol.write(current, request);
-        Response response = LocalProtocol.read(current, Response.class);
+        Response response;
+        try {
+            response = LocalProtocol.read(current, Response.class);
+        } catch (IOException failure) {
+            throw failure;
+        } catch (RuntimeException failure) {
+            // If decoding failed partway through a framed reply, close the channel rather than
+            // risking a desynchronized socket on subsequent calls.
+            try {
+                disconnect();
+            } catch (IOException cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            throw failure;
+        }
 
         if (response.error() != null) {
             throw new IllegalStateException(response.error());
         }
 
         return response;
+    }
+
+    /** Checks whether the resident Core is responding to requests. */
+    public boolean ping() throws IOException {
+        return request(new Request(Request.PING, null)).result().asBoolean();
     }
 
     /** Returns all Operations discovered by the Core at startup. */
@@ -105,6 +135,24 @@ public class CoreClient {
         return List.of(
             MAPPER.treeToValue(response.result(), RunSummary[].class)
         );
+    }
+
+    /** Returns summaries of Runs currently active in Core. */
+    public List<RunSummary> getActiveRunSummaries() throws IOException {
+        var response = request(new Request("getActiveRunSummaries", null));
+        return List.of(MAPPER.treeToValue(response.result(), RunSummary[].class));
+    }
+
+    /** Returns changed session summaries. Supply zero for the first request after connecting. */
+    public RunSummaryUpdate getSessionRunSummaries(long afterRevision) throws IOException {
+        var response = request(new Request("getSessionRunSummaryUpdates", MAPPER.valueToTree(afterRevision)));
+        return MAPPER.treeToValue(response.result(), RunSummaryUpdate.class);
+    }
+
+    /** Returns the latest session summaries by most recent lifecycle change. */
+    public List<RunSummary> getRecentSessionRunSummaries(int limit) throws IOException {
+        var response = request(new Request("getRecentSessionRunSummaries", MAPPER.valueToTree(limit)));
+        return List.of(MAPPER.treeToValue(response.result(), RunSummary[].class));
     }
 
     /** Returns lightweight summaries for all Runs (SQLite history overlaid with current session Runs). */
@@ -273,7 +321,7 @@ public class CoreClient {
 
     /** Requests orderly shutdown and returns the identity of the stopping process. */
     public long stopCore() throws IOException {
-        return request(new Request("stop", null)).result().asLong();
+        return request(new Request(Request.STOP, null)).result().asLong();
     }
 
     /**

@@ -1,5 +1,7 @@
 package escoria.core;
 
+import escoria.protocol.InputHint;
+
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -30,4 +32,7 @@ public @interface Describe {
      * remain collapsed by default in user-facing catalogs until expanded or searched.
      */
     boolean advanced() default false;
+
+    /** Optional semantic information for a record component. */
+    InputHint inputHint() default InputHint.NONE;
 }

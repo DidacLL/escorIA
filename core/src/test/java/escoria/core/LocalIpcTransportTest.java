@@ -31,11 +31,20 @@ class LocalIpcTransportTest {
         try {
             assertNotNull(socketPath);
             assertTrue(Files.exists(socketPath), "AF_UNIX socket file should exist while Core is running");
+            assertTrue(CoreServer.isEndpointOwned(socketPath));
 
             var client = new CoreClient();
             client.connect(socketPath);
             try {
+                assertTrue(client.ping());
                 assertFalse(client.getOperations().isEmpty());
+                var document = client.getOperations().stream()
+                    .filter(op -> op.className().equals("escoria.operations.document.DocumentTextExtract")).findFirst().orElseThrow();
+                assertEquals(escoria.protocol.InputHint.FILE, document.inputType().fields().getFirst().inputHint());
+                assertFalse(document.routine());
+                var routine = client.getOperations().stream()
+                    .filter(op -> op.className().equals("escoria.routines.extraction.LocateAndExtractRoutine")).findFirst().orElseThrow();
+                assertTrue(routine.routine());
                 var runId = client.run(
                     "escoria.operations.similarity.EditDistanceSimilarity",
                     Map.of("left", "escorIA", "right", "escoria"),
@@ -49,6 +58,7 @@ class LocalIpcTransportTest {
             core.stop();
         }
         assertFalse(Files.exists(socketPath), "AF_UNIX socket file should be deleted on clean Core stop");
+        assertFalse(CoreServer.isEndpointOwned(socketPath));
     }
 
     @Test
@@ -60,6 +70,16 @@ class LocalIpcTransportTest {
         try {
             var duplicate = new Core(root);
             assertThrows(BindException.class, duplicate::start);
+            assertTrue(Files.exists(socketPath));
+            var client = new CoreClient();
+            client.connect(socketPath);
+            try {
+                assertNotNull(client.getOperations());
+            } finally {
+                client.disconnect();
+            }
+            duplicate.stop();
+            assertTrue(Files.exists(socketPath));
         } finally {
             first.stop();
         }

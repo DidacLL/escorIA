@@ -11,4 +11,7 @@ import tools.jackson.databind.JsonNode;
 public record Request(
     String method,
     JsonNode arguments
-) {}
+) {
+    public static final String PING = "ping";
+    public static final String STOP = "stop";
+}

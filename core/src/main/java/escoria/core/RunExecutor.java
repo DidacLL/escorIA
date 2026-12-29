@@ -4,17 +4,22 @@ import java.lang.reflect.Constructor;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
+import java.util.NavigableMap;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import escoria.protocol.RunDTO;
 import escoria.protocol.RunSummary;
+import escoria.protocol.RunSummaryUpdate;
 
 /**
  * Manages Run threads, the in-memory session Run map, caller attribution and startup recovery.
@@ -51,8 +56,17 @@ class RunExecutor {
     // Active Runs (and finished Runs awaiting asynchronous SQLite persistence).
     private final Map<UUID, Run> runs = new ConcurrentHashMap<>();
 
-    // Lightweight session-wide Run summaries (~80 bytes per Run, zero payload) so summary queries never hit SQLite.
-    private final Map<UUID, RunSummary> sessionSummaries = new ConcurrentHashMap<>();
+    private final Object admissionLock = new Object();
+    private volatile boolean accepting = true;
+    private volatile boolean acceptingExternal = true;
+
+    // Each Run has one latest revision. Updating the revision moves it to the end of the ordered
+    // summary index, so an observation cursor only visits changed Runs.
+    private final Object summaryLock = new Object();
+    private final Map<UUID, Long> summaryRevisions = new HashMap<>();
+    private final NavigableMap<Long, RunSummary> sessionSummaries = new TreeMap<>();
+    private final Map<UUID, RunSummary> activeSummaries = new HashMap<>();
+    private long revision;
 
     RunExecutor(Core core) {
         this.core = core;
@@ -60,16 +74,19 @@ class RunExecutor {
 
     /** Constructs a fresh instance of {@code type} via its {@code (Core)} constructor and runs it. */
     <I, O> Run run(Class<? extends Operation<I, O>> type, I input) {
+        requireAdmission();
         return start(new Run(constructOperation(type), input, currentCaller()), true);
     }
 
     /** Starts a new Run on an existing Operation instance, attributing any enclosing Run as caller. */
     <I, O> Run run(Operation<I, O> operation, I input) {
+        requireAdmission();
         return start(new Run(operation, input, currentCaller()), false);
     }
 
     /** Untyped entry point used by {@link CoreEndpoints} after decoding JSON input to the concrete class. */
     Run runRaw(Class<? extends Operation<?, ?>> type, Object input, String callerId) {
+        requireAdmission();
         String caller = callerId == null || callerId.isBlank() ? null : callerId;
         return start(new Run(constructOperation(type), input, caller), true);
     }
@@ -107,6 +124,11 @@ class RunExecutor {
      * Run thread remains alive past the deadline.
      */
     void stopAll(Duration timeout) {
+        synchronized (admissionLock) {
+            accepting = false;
+            acceptingExternal = false;
+            pool.shutdown();
+        }
         boolean interrupted = false;
         long deadlineNanos = System.nanoTime() + Math.max(0L, timeout.toNanos());
 
@@ -154,45 +176,115 @@ class RunExecutor {
         }
     }
 
+    /** Allows already executing Operations to compose ordinary Runs while external admission closes. */
+    void closeExternalAdmission() {
+        synchronized (admissionLock) {
+            acceptingExternal = false;
+        }
+    }
+
+    /** Gives configured Core shutdown occurrences the ordinary opportunity to finish their work. */
+    void awaitRuns(List<UUID> ids, Duration timeout) {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        for (UUID id : ids) {
+            Run run = getRun(id);
+            if (run == null || run.isCompleted()) {
+                continue;
+            }
+            long remaining = deadline - System.nanoTime();
+            if (remaining <= 0) {
+                return;
+            }
+            try {
+                run.awaitCompletion(Math.max(1L, remaining / 1_000_000L));
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
+    private void requireAdmission() {
+        if (!accepting || (!acceptingExternal && !CURRENT_RUN.isBound())) {
+            throw new RejectedExecutionException("Core is stopping");
+        }
+    }
+
     private Run start(Run run, boolean closeOnFinish) {
         UUID id = run.getId();
-
-        runs.put(id, run);
-        sessionSummaries.put(id, toSummary(run));
-
         try {
-            pool.execute(() -> ScopedValue.where(CURRENT_RUN, id).run(() -> {
-                run.attachThread(Thread.currentThread());
-                CompletableFuture<Void> finishFuture = null;
-                try {
-                    finishFuture = run.execute(() -> sessionSummaries.put(id, toSummary(run)));
-                } finally {
-                    sessionSummaries.put(id, toSummary(run));
-                    if (closeOnFinish && run.getOperation() instanceof AutoCloseable closeable) {
+            synchronized (admissionLock) {
+                requireAdmission();
+                runs.put(id, run);
+                updateSummary(run);
+                pool.execute(() -> ScopedValue.where(CURRENT_RUN, id).run(() -> {
+                    run.attachThread(Thread.currentThread());
+                    CompletableFuture<Void> finishFuture = null;
+                    try {
+                        finishFuture = run.execute(() -> updateSummary(run));
+                    } finally {
                         try {
-                            closeable.close();
-                        } catch (Exception ignored) {
-                            // Best-effort cleanup of ephemeral Operation resources.
+                            updateSummary(run);
+                            // Clear any execution interrupt before closing resources so AutoCloseable
+                            // cleanup is not aborted by a prior stop() signal.
+                            Thread.interrupted();
+                            closeOperation(run, closeOnFinish);
+                            if (finishFuture != null) {
+                                finishFuture.whenComplete((ignored, error) -> {
+                                    if (error == null) {
+                                        runs.remove(id, run);
+                                    }
+                                });
+                            }
+                        } finally {
+                            run.detachThreadAndComplete();
                         }
                     }
-                    if (finishFuture != null) {
-                        finishFuture.whenComplete((ignored, error) -> {
-                            sessionSummaries.put(id, toSummary(run));
-                            if (error == null) {
-                                runs.remove(id, run);
-                            }
-                        });
-                    }
-                    run.detachThreadAndComplete();
-                }
-            }));
+                }));
+            }
         } catch (RuntimeException | Error failure) {
             runs.remove(id, run);
-            sessionSummaries.remove(id);
+            removeSummary(id);
+            closeOperation(run, closeOnFinish);
             throw failure;
         }
-
         return run;
+    }
+
+    private void closeOperation(Run run, boolean closeOnFinish) {
+        if (closeOnFinish && run.getOperation() instanceof AutoCloseable closeable) {
+            try {
+                closeable.close();
+            } catch (Exception | LinkageError failure) {
+                logger.log(Level.WARNING, "Cannot close Operation resources", failure);
+            }
+        }
+    }
+
+    private void updateSummary(Run run) {
+        RunSummary summary = toSummary(run);
+        synchronized (summaryLock) {
+            Long previous = summaryRevisions.put(summary.id(), ++revision);
+            if (previous != null) {
+                sessionSummaries.remove(previous);
+            }
+            sessionSummaries.put(revision, summary);
+            if (summary.finishedAt() == null) {
+                activeSummaries.put(summary.id(), summary);
+            } else {
+                activeSummaries.remove(summary.id());
+            }
+        }
+    }
+
+    private void removeSummary(UUID id) {
+        synchronized (summaryLock) {
+            Long previous = summaryRevisions.remove(id);
+            if (previous != null) {
+                sessionSummaries.remove(previous);
+            }
+            activeSummaries.remove(id);
+        }
     }
 
     /** Invokes the required public {@code Operation(Core)} constructor for class-based runs and recovery. */
@@ -236,16 +328,26 @@ class RunExecutor {
 
         var database = core.getDatabase();
         var checkpoint = database.restoreCheckpoint(saved.checkpoint());
-        var operation = constructOperation(info.type());
         Object input = database.restoreValue(saved.input(), info.inputType());
         List<Object> outputs = saved.intermediateOutputs().stream()
             .map(value -> (Object) database.restoreValue(value, info.outputType()))
             .toList();
-
-        start(new Run(
-            saved.id(), saved.callerId(), operation, input,
-            saved.startedAt(), outputs, checkpoint
-        ), true);
+        var operation = constructOperation(info.type());
+        try {
+            start(new Run(
+                saved.id(), saved.callerId(), operation, input,
+                saved.startedAt(), outputs, checkpoint
+            ), true);
+        } catch (RuntimeException | Error failure) {
+            if (operation instanceof AutoCloseable closeable) {
+                try {
+                    closeable.close();
+                } catch (Exception | LinkageError closeFailure) {
+                    failure.addSuppressed(closeFailure);
+                }
+            }
+            throw failure;
+        }
     }
 
     /** Returns active (or not-yet-persisted) Runs retained in memory for the current session. */
@@ -255,7 +357,31 @@ class RunExecutor {
 
     /** Returns lightweight summaries for all Runs started in the current session without hitting SQLite. */
     List<RunSummary> getSessionSummaries() {
-        return List.copyOf(sessionSummaries.values());
+        synchronized (summaryLock) {
+            return List.copyOf(sessionSummaries.values());
+        }
+    }
+
+    List<RunSummary> getActiveSummaries() {
+        synchronized (summaryLock) {
+            return List.copyOf(activeSummaries.values());
+        }
+    }
+
+    RunSummaryUpdate getSessionSummaryUpdates(long afterRevision) {
+        synchronized (summaryLock) {
+            if (afterRevision < 0 || afterRevision > revision) {
+                throw new IllegalArgumentException("Invalid session Run revision: " + afterRevision);
+            }
+            return new RunSummaryUpdate(revision,
+                List.copyOf(sessionSummaries.tailMap(afterRevision, false).values()));
+        }
+    }
+
+    List<RunSummary> getRecentSessionSummaries(int limit) {
+        synchronized (summaryLock) {
+            return sessionSummaries.descendingMap().values().stream().limit(limit).toList();
+        }
     }
 
     /** Returns the active (or not-yet-persisted) in-memory Run for {@code id}, or {@code null} once persisted or from an earlier session. */

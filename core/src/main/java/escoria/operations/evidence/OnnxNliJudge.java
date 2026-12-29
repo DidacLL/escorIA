@@ -21,6 +21,7 @@ import java.util.EnumSet;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Consumer;
 
 /**
@@ -34,7 +35,8 @@ public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEval
 
     private static final String SETTINGS = "nli.onnx";
     private static final ObjectMapper JSON = JsonMapper.builder().build();
-    private OnnxSupport.LoadedModel model;
+    private final ReentrantReadWriteLock lifecycleLock = new ReentrantReadWriteLock();
+    private volatile OnnxSupport.LoadedModel model;
     private boolean closed;
     private String logitsOutput;
     private Verdict[] labels;
@@ -46,6 +48,14 @@ public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEval
     public static boolean isConfigured() {
         try {
             return isConfigured(ModelConfig.load());
+        } catch (UncheckedIOException unreadable) {
+            return false;
+        }
+    }
+
+    public static boolean isConfigured(Path root) {
+        try {
+            return isConfigured(ModelConfig.loadFromRoot(root));
         } catch (UncheckedIOException unreadable) {
             return false;
         }
@@ -121,42 +131,62 @@ public class OnnxNliJudge extends Operation<EvidenceEvaluate.Input, EvidenceEval
     }
 
     @Override
-    public synchronized void close() {
-        closed = true;
-        if (model != null) {
-            model.close();
-            model = null;
+    public void close() {
+        var writeLock = lifecycleLock.writeLock();
+        writeLock.lock();
+        try {
+            closed = true;
+            if (model != null) {
+                model.close();
+                model = null;
+            }
+        } finally {
+            writeLock.unlock();
+        }
+    }
+
+    private void ensureModel() throws IOException, OrtException {
+        if (model == null) {
+            synchronized (this) {
+                if (model == null) {
+                    openModel();
+                }
+            }
         }
     }
 
     @Override
-    protected synchronized Result execute(Input input, Consumer<Result> output) {
-        if (closed) {
-            throw new IllegalStateException("OnnxNliJudge has already been closed.");
-        }
-        Objects.requireNonNull(input, "input");
-        if (input.sourceText() == null || input.sourceText().isBlank()
-            || input.claim() == null
-            || input.claim().statement() == null || input.claim().statement().isBlank()) {
-            return new Result(Verdict.UNRESOLVED, null, "Source text and a claim statement are required.");
-        }
-
+    protected Result execute(Input input, Consumer<Result> output) {
+        var readLock = lifecycleLock.readLock();
+        readLock.lock();
         try {
-            if (model == null) {
-                openModel();
+            if (closed) {
+                throw new IllegalStateException("OnnxNliJudge has already been closed.");
             }
-            var encoded = model.tokenizer().encode(input.sourceText(), input.claim().statement());
-            try (var result = OnnxSupport.run(model, encoded, Set.of(logitsOutput))) {
-                if (!(result.get(0).getValue() instanceof float[][] logits)
-                    || logits.length != 1 || logits[0].length != labels.length) {
-                    throw new IllegalArgumentException("Expected one score per configured NLI class in " + logitsOutput);
+            Objects.requireNonNull(input, "input");
+            if (input.sourceText() == null || input.sourceText().isBlank()
+                || input.claim() == null
+                || input.claim().statement() == null || input.claim().statement().isBlank()) {
+                return new Result(Verdict.UNRESOLVED, null, "Source text and a claim statement are required.");
+            }
+
+            try {
+                ensureModel();
+                var encoded = model.tokenizer().encode(input.sourceText(), input.claim().statement());
+                try (var result = OnnxSupport.run(model, encoded, Set.of(logitsOutput))) {
+                    if (!(result.get(0).getValue() instanceof float[][] logits)
+                        || logits.length != 1 || logits[0].length != labels.length) {
+                        throw new IllegalArgumentException("Expected one score per configured NLI class in " + logitsOutput);
+                    }
+                    return verdict(TextProcessing.softmax(logits[0]));
                 }
-                return verdict(TextProcessing.softmax(logits[0]));
+            } catch (OrtException failure) {
+                throw new IllegalStateException("ONNX evidence inference failed", failure);
+            } catch (IOException failure) {
+                throw new UncheckedIOException(failure);
             }
-        } catch (OrtException failure) {
-            throw new IllegalStateException("ONNX evidence inference failed", failure);
-        } catch (IOException failure) {
-            throw new UncheckedIOException(failure);
+        } finally {
+            readLock.unlock();
         }
     }
 

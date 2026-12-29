@@ -3,6 +3,7 @@ package escoria.operations.ranking;
 import ai.onnxruntime.OrtException;
 import escoria.core.Core;
 import escoria.core.Describe;
+import escoria.protocol.InputHint;
 import escoria.core.Operation;
 import escoria.operations.support.ModelConfig;
 import escoria.operations.support.OnnxTextEncoder;
@@ -20,7 +21,7 @@ public class OnnxVectorPrepare extends Operation<OnnxVectorPrepare.Input, OnnxVe
     public enum Role { QUERY, PASSAGE }
     @Describe("Collection name, text items, and encoding role (QUERY or PASSAGE).")
     public record Input(
-        @Describe("Unique name for the stored vector collection.") String collectionName,
+        @Describe(value = "Unique name for the stored vector collection.", inputHint = InputHint.SHORT_TEXT) String collectionName,
         @Describe("Ordered list of texts to encode.") List<String> items,
         @Describe("Encoding prefix role: QUERY or PASSAGE.") Role role
     ) {}

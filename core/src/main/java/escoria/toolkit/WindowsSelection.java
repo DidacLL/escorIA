@@ -7,7 +7,6 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.HashSet;
@@ -48,6 +47,7 @@ enum WindowsSelection implements DesktopSelection {
     private final Object workerLock = new Object();
     private Worker worker;
     private ScheduledFuture<?> idleShutdownTask;
+    private long idleGeneration;
 
     @Override
     public Optional<String> underPointer() throws IOException, InterruptedException {
@@ -102,8 +102,13 @@ enum WindowsSelection implements DesktopSelection {
         if (text.isEmpty()) {
             return Optional.empty();
         }
-        var refreshedOrigin = originOf(candidate);
-        return Optional.of(new Selection(text.get(), refreshedOrigin));
+        var refreshed = WindowsAppWindows.windowForHandle(origin.windowHandle());
+        if (refreshed.isEmpty()
+                || refreshed.get().threadId() != candidate.threadId()
+                || refreshed.get().window().processId() != candidate.window().processId()) {
+            return Optional.empty();
+        }
+        return Optional.of(new Selection(text.get(), originOf(refreshed.get())));
     }
 
     @Override
@@ -144,14 +149,21 @@ enum WindowsSelection implements DesktopSelection {
         long hwnd = WindowsAppWindows.handleValue(candidate);
         long hwndFocus = WindowsAppWindows.focusControlHandle(candidate);
 
-        var focusResult = runQuery("FOCUS " + hwnd + " " + hwndFocus + " " + (isForeground ? 1 : 0));
-        if (focusResult.isPassword()) {
-            return Optional.empty();
-        }
-        if (focusResult.hasText()) {
-            return Optional.of(focusResult.text());
+        IOException uiaFailure = null;
+        try {
+            var focusResult = runQuery("FOCUS " + hwnd + " " + hwndFocus + " " + (isForeground ? 1 : 0));
+            if (focusResult.isPassword()) {
+                return Optional.empty();
+            }
+            if (focusResult.hasText()) {
+                return Optional.of(focusResult.text());
+            }
+        } catch (IOException failure) {
+            uiaFailure = failure;
         }
 
+        // Classic Edit and RichEdit controls remain accessible through Win32 even if
+        // UI Automation is unavailable. Their independent password check remains mandatory.
         if (hwndFocus != 0) {
             var win32Edit = WindowsAppWindows.readWin32EditSelection(hwndFocus, WIN32_EDIT_TIMEOUT_MS);
             if (win32Edit.isPassword()) {
@@ -162,21 +174,35 @@ enum WindowsSelection implements DesktopSelection {
             }
         }
 
-        var treeResult = runQuery("TREE " + hwnd);
-        if (treeResult.hasText()) {
-            return Optional.of(treeResult.text());
-        }
+        if (uiaFailure == null) {
+            try {
+                var treeResult = runQuery("TREE " + hwnd);
+                if (treeResult.hasText()) {
+                    return Optional.of(treeResult.text());
+                }
 
-        if (isLazyUiaHost(hwnd)) {
-            Thread.sleep(LAZY_UIA_RETRY_DELAY_MS);
-            var retryResult = runQuery("TREE " + hwnd);
-            if (retryResult.hasText()) {
-                return Optional.of(retryResult.text());
+                // A Chromium accessibility provider can become available only after the first UIA lookup.
+                // Keep this compatibility retry bounded to one additional query.
+                if (isLazyUiaHost(hwnd)) {
+                    Thread.sleep(LAZY_UIA_RETRY_DELAY_MS);
+                    var retryResult = runQuery("TREE " + hwnd);
+                    if (retryResult.hasText()) {
+                        return Optional.of(retryResult.text());
+                    }
+                }
+            } catch (IOException failure) {
+                uiaFailure = failure;
             }
         }
 
         if (hwndFocus == 0) {
-            return WindowsAppWindows.readWin32EditChildSelection(hwnd, WIN32_EDIT_TIMEOUT_MS);
+            var childSelection = WindowsAppWindows.readWin32EditChildSelection(hwnd, WIN32_EDIT_TIMEOUT_MS);
+            if (childSelection.isPresent()) {
+                return childSelection;
+            }
+        }
+        if (uiaFailure != null) {
+            throw uiaFailure;
         }
         return Optional.empty();
     }
@@ -200,7 +226,7 @@ enum WindowsSelection implements DesktopSelection {
             } catch (TimeoutException timeout) {
                 // Slow or hung UIA provider: tear down the worker so late stdout bytes cannot corrupt future calls.
                 discardWorkerLocked();
-                return QueryResult.EMPTY;
+                throw new IOException("Windows UI Automation selection query timed out.", timeout);
             } catch (InterruptedException interrupted) {
                 discardWorkerLocked();
                 throw interrupted;
@@ -225,6 +251,7 @@ enum WindowsSelection implements DesktopSelection {
     }
 
     private void cancelIdleShutdownLocked() {
+        idleGeneration++;
         if (idleShutdownTask != null) {
             idleShutdownTask.cancel(false);
             idleShutdownTask = null;
@@ -233,11 +260,13 @@ enum WindowsSelection implements DesktopSelection {
 
     private void scheduleIdleShutdownLocked() {
         cancelIdleShutdownLocked();
-        idleShutdownTask = IDLE_EXECUTOR.schedule(this::shutdownIfIdle, IDLE_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+        long generation = idleGeneration;
+        idleShutdownTask = IDLE_EXECUTOR.schedule(() -> shutdownIfIdle(generation), IDLE_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
     }
 
-    private void shutdownIfIdle() {
+    private void shutdownIfIdle(long generation) {
         synchronized (workerLock) {
+            if (generation != idleGeneration) return;
             idleShutdownTask = null;
             discardWorkerLocked();
         }
@@ -297,17 +326,7 @@ enum WindowsSelection implements DesktopSelection {
             WindowsAppWindows.handleValue(candidate),
             pid,
             candidate.window().title(),
-            processName(pid));
-    }
-
-    private static String processName(long processId) {
-        if (processId <= 0) {
-            return "";
-        }
-        return ProcessHandle.of(processId)
-            .flatMap(handle -> handle.info().command())
-            .map(command -> Path.of(command).getFileName().toString())
-            .orElse("");
+            WindowsAppWindows.processName(pid));
     }
 
     private record QueryResult(boolean isPassword, String text) {
@@ -331,11 +350,7 @@ enum WindowsSelection implements DesktopSelection {
         }
 
         static Worker start(Duration startupTimeout) throws IOException, InterruptedException {
-            String windows = System.getenv("SystemRoot");
-            if (windows == null || windows.isBlank()) {
-                throw new IOException("Windows system directory is unavailable.");
-            }
-            var powershell = Path.of(windows, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+            var powershell = WindowsDesktop.powerShellExecutable();
             String encoded = Base64.getEncoder().encodeToString(Script.SOURCE.getBytes(StandardCharsets.UTF_16LE));
             Process process = new ProcessBuilder(
                 powershell.toString(),

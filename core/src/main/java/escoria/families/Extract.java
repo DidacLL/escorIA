@@ -2,6 +2,7 @@ package escoria.families;
 
 import escoria.core.Core;
 import escoria.core.Describe;
+import escoria.protocol.InputHint;
 import escoria.core.Family;
 import escoria.core.Operation;
 import escoria.operations.extraction.OnnxQaExtract;
@@ -19,9 +20,9 @@ public interface Extract extends Family<Extract.Input, Extract.Result> {
 
     @Describe("Field name, optional description, and optional regex hint describing what to extract.")
     record ExtractionTarget(
-        @Describe("Field label or key name to look for.") String fieldName,
+        @Describe(value = "Field label or key name to look for.", inputHint = InputHint.SHORT_TEXT) String fieldName,
         @Describe("Optional natural-language description or question for QA extraction.") String description,
-        @Describe("Optional regular expression hint.") String patternHint
+        @Describe(value = "Optional regular expression hint.", inputHint = InputHint.SHORT_TEXT) String patternHint
     ) {}
 
     @Describe("Source text and target specification describing the value to extract.")
@@ -50,6 +51,11 @@ public interface Extract extends Family<Extract.Input, Extract.Result> {
 
     static Class<? extends Operation<Input, Result>> best() {
         return OnnxQaExtract.isConfigured() ? OnnxQaExtract.class : LocateAndExtractRoutine.class;
+    }
+
+    /** Selects the best configured implementation for this Core's application root. */
+    static Class<? extends Operation<Input, Result>> best(Core core) {
+        return OnnxQaExtract.isConfigured(core.getRoot()) ? OnnxQaExtract.class : LocateAndExtractRoutine.class;
     }
 
     static Class<? extends Operation<Input, Result>> adaptive() {

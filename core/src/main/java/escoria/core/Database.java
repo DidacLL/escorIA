@@ -1,11 +1,33 @@
 package escoria.core;
 
 import java.io.IOException;
+import java.lang.reflect.Array;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
+import java.lang.reflect.RecordComponent;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.temporal.TemporalAccessor;
+import java.time.temporal.TemporalAmount;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.SortedMap;
+import java.util.SortedSet;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -84,7 +106,8 @@ public class Database {
     private record WriteTask(Consumer<Handle> work, CompletableFuture<Void> future) {}
 
     private static final WriteTask SHUTDOWN_SENTINEL = new WriteTask(null, null);
-    private static final int MAX_BATCH_DRAIN = 63;
+    private static final int MAX_BATCH_DRAIN = 255;
+    private static final int MAX_IDLE_READERS = 8;
 
     private final Path path;
     private final Object writeLifecycleLock = new Object();
@@ -93,6 +116,63 @@ public class Database {
     private LinkedBlockingQueue<WriteTask> writeQueue;
     private Thread writerThread;
     private volatile boolean closing;
+    private Throwable writerFailure;
+
+    // Recording statements belong exclusively to the single writer and its persistent handle.
+    private final Map<String, PreparedStatement> recordingStatements = new LinkedHashMap<>();
+
+    // Readers lease independent connections, keeping idle handles and their prepared output query warm.
+    private final Object readerLock = new Object();
+    private final ArrayDeque<Reader> idleReaders = new ArrayDeque<>();
+    private boolean readersOpen;
+
+    private static final class Reader implements AutoCloseable {
+        private final Handle handle;
+        private PreparedStatement outputQuery;
+        private PreparedStatement intermediateOutputsQuery;
+
+        private Reader(Handle handle) {
+            this.handle = handle;
+        }
+
+        private PreparedStatement outputQuery() throws SQLException {
+            if (outputQuery == null) {
+                outputQuery = handle.getConnection().prepareStatement(
+                    "SELECT output FROM runs WHERE id = ? AND output IS NOT NULL"
+                );
+            }
+            return outputQuery;
+        }
+
+        private PreparedStatement intermediateOutputsQuery() throws SQLException {
+            if (intermediateOutputsQuery == null) {
+                intermediateOutputsQuery = handle.getConnection().prepareStatement(
+                    "SELECT value FROM intermediate_outputs WHERE run_id = ? ORDER BY position"
+                );
+            }
+            return intermediateOutputsQuery;
+        }
+
+        @Override
+        public void close() {
+            try {
+                closeQuietly(outputQuery);
+                closeQuietly(intermediateOutputsQuery);
+            } finally {
+                handle.close();
+            }
+        }
+
+        private static void closeQuietly(PreparedStatement statement) {
+            if (statement != null) {
+                try {
+                    statement.close();
+                } catch (SQLException failure) {
+                    logger.log(Level.WARNING, "Cannot close historical query statement", failure);
+                }
+            }
+        }
+    }
 
     public Database(Path path) {
         this.path = path;
@@ -178,8 +258,12 @@ public class Database {
             }
         });
 
+        synchronized (readerLock) {
+            readersOpen = true;
+        }
         synchronized (writeLifecycleLock) {
             closing = false;
+            writerFailure = null;
             writeQueue = new LinkedBlockingQueue<>();
             writerThread = new Thread(this::runWriter, "escoria-db-writer");
             writerThread.start();
@@ -200,6 +284,20 @@ public class Database {
             threadToJoin = writerThread;
         }
 
+        List<Reader> readers;
+        synchronized (readerLock) {
+            readersOpen = false;
+            readers = List.copyOf(idleReaders);
+            idleReaders.clear();
+        }
+        for (Reader reader : readers) {
+            try {
+                reader.close();
+            } catch (RuntimeException failure) {
+                logger.log(Level.WARNING, "Cannot close historical reader", failure);
+            }
+        }
+
         boolean interrupted = Thread.interrupted();
 
         while (threadToJoin.isAlive()) {
@@ -212,6 +310,38 @@ public class Database {
 
         if (interrupted) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    private Reader acquireReader() {
+        synchronized (readerLock) {
+            if (!readersOpen) {
+                throw new IllegalStateException("Database is closed");
+            }
+            Reader reader = idleReaders.pollFirst();
+            if (reader != null) {
+                return reader;
+            }
+        }
+        return new Reader(jdbi.open());
+    }
+
+    private void releaseReader(Reader reader) {
+        synchronized (readerLock) {
+            if (readersOpen && idleReaders.size() < MAX_IDLE_READERS) {
+                idleReaders.addFirst(reader);
+                return;
+            }
+        }
+        reader.close();
+    }
+
+    private <T> T withReadHandle(Function<Handle, T> work) {
+        Reader reader = acquireReader();
+        try {
+            return work.apply(reader.handle);
+        } finally {
+            releaseReader(reader);
         }
     }
 
@@ -253,7 +383,12 @@ public class Database {
                 }
             }
         } catch (Throwable fatal) {
-            logger.log(Level.SEVERE, "Database write failed", fatal);
+            // Close admission before draining futures. A concurrent submit can either enter the
+            // queued drain or be rejected with the same failure, never be left waiting.
+            synchronized (writeLifecycleLock) {
+                closing = true;
+                writerFailure = fatal;
+            }
             for (WriteTask task : batch) {
                 if (task != SHUTDOWN_SENTINEL && !task.future().isDone()) {
                     task.future().completeExceptionally(fatal);
@@ -265,6 +400,9 @@ public class Database {
                     remaining.future().completeExceptionally(fatal);
                 }
             }
+            logger.log(Level.SEVERE, "Database write failed", fatal);
+        } finally {
+            recordingStatements.clear(); // the writer Handle owns and closes its JDBC connection
         }
     }
 
@@ -316,68 +454,64 @@ public class Database {
         var id = run.getId();
         var callerId = run.getCallerId();
         var className = run.getOperation().getClass().getName();
-        var input = run.getInput();
+        var input = run.getRecordedInput();
         var startedAt = run.getStartedAt();
 
         return submit(handle -> {
             String json = encodeOrNull(input, "input", id);
-
-            handle.createUpdate("""
-                INSERT INTO runs (
-                    id, caller_id, operation_class, input, started_at
-                ) VALUES (:id, :callerId, :className, :input, :startedAt)
-                """)
-                .bind("id", id.toString())
-                .bind("callerId", callerId)
-                .bind("className", className)
-                .bind("input", json)
-                .bind("startedAt", startedAt.toString())
-                .execute();
+            executeRecording(handle, """
+                INSERT INTO runs (id, caller_id, operation_class, input, started_at)
+                VALUES (?, ?, ?, ?, ?)
+                """, id.toString(), callerId, className, json, startedAt.toString());
+            requireEncoded(json, "input");
         });
     }
 
-    CompletableFuture<Void> recordIntermediateOutput(
-        UUID id,
-        int position,
-        Object output
-    ) {
+    CompletableFuture<Void> recordIntermediateOutput(UUID id, int position, Object output) {
         return submit(handle -> {
             String json = encodeOrNull(output, "intermediate output", id);
-
-            handle.createUpdate("""
-                INSERT INTO intermediate_outputs (
-                    run_id, position, value
-                ) VALUES (:id, :position, :value)
-                """)
-                .bind("id", id.toString())
-                .bind("position", position)
-                .bind("value", json)
-                .execute();
+            executeRecording(handle, """
+                INSERT INTO intermediate_outputs (run_id, position, value)
+                VALUES (?, ?, ?)
+                """, id.toString(), position, json);
+            requireEncoded(json, "intermediate output");
         });
     }
 
     CompletableFuture<Void> finishRun(Run run) {
         var id = run.getId();
-        var output = run.getOutput();
+        var output = run.getRecordedOutput();
         var finishedAt = run.getFinishedAt();
         var exception = run.getException();
 
         return submit(handle -> {
             String json = exception == null ? encodeOrNull(output, "output", id) : null;
             String failure = exception == null ? null : exception.toString();
-
-            handle.createUpdate("""
-                UPDATE runs
-                SET output = :output, finished_at = :finishedAt,
-                    exception = :exception
-                WHERE id = :id
-                """)
-                .bind("output", json)
-                .bind("finishedAt", finishedAt.toString())
-                .bind("exception", failure)
-                .bind("id", id.toString())
-                .execute();
+            executeRecording(handle, """
+                UPDATE runs SET output = ?, finished_at = ?, exception = ? WHERE id = ?
+                """, json, finishedAt.toString(), failure, id.toString());
+            if (exception == null) {
+                requireEncoded(json, "output");
+            }
         });
+    }
+
+    private void executeRecording(Handle handle, String sql, Object... values) {
+        try {
+            PreparedStatement statement = recordingStatements.get(sql);
+            if (statement == null) {
+                statement = handle.getConnection().prepareStatement(sql);
+                recordingStatements.put(sql, statement);
+            }
+            for (int i = 0; i < values.length; i++) {
+                statement.setObject(i + 1, values[i]);
+            }
+            if (statement.executeUpdate() != 1) {
+                throw new IllegalStateException("Run recording did not affect its expected row");
+            }
+        } catch (SQLException failure) {
+            throw new IllegalStateException("Cannot record Run", failure);
+        }
     }
 
     /** Isolates JSON serialization failures so Run lifecycle rows (started_at/finished_at) are still recorded. */
@@ -390,17 +524,144 @@ public class Database {
         }
     }
 
-    CompletableFuture<Void> saveCheckpoint(UUID id, Run.Checkpoint checkpoint) {
-        return submit(handle -> {
-            String json = CHECKPOINT_MAPPER.writeValueAsString(checkpoint);
+    private void requireEncoded(String json, String field) {
+        if (json == null) {
+            throw new IllegalStateException("Cannot serialize Run " + field);
+        }
+    }
 
-            handle.createUpdate("""
-                UPDATE runs SET checkpoint = :checkpoint WHERE id = :id
-                """)
-                .bind("checkpoint", json)
-                .bind("id", id.toString())
-                .execute();
-        });
+    CompletableFuture<Void> saveCheckpoint(UUID id, Run.Checkpoint checkpoint) {
+        return submit(handle -> executeRecording(handle, """
+            UPDATE runs SET checkpoint = ? WHERE id = ?
+            """, CHECKPOINT_MAPPER.writeValueAsString(checkpoint), id.toString()));
+    }
+
+    /**
+     * Detaches the mutable parts of plain Operation contract values. Immutable values are shared;
+     * arrays and ordinary Java containers are copied. At the recording boundary a mutable record
+     * is represented by its named components, preserving its JSON shape without invoking its
+     * constructor. Checkpoints retain their Java types for reconstruction on startup.
+     */
+    static Object captureValue(Object value) {
+        return capture(value, false);
+    }
+
+    static Object[] captureCheckpointValues(Object[] values) {
+        return (Object[]) capture(values, true);
+    }
+
+    private static Object capture(Object value, boolean typed) {
+        try {
+            return copyValue(value, typed);
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalArgumentException("Cannot capture recording value", failure);
+        }
+    }
+
+    private record RecordAccess(RecordComponent[] components, Method[] accessors, boolean scalar) {}
+
+    private static final ClassValue<RecordAccess> RECORD_ACCESS = new ClassValue<>() {
+        @Override
+        protected RecordAccess computeValue(Class<?> type) {
+            RecordComponent[] components = type.getRecordComponents();
+            Method[] accessors = Arrays.stream(components).map(RecordComponent::getAccessor).toArray(Method[]::new);
+            for (Method accessor : accessors) {
+                accessor.setAccessible(true);
+            }
+            boolean scalar = Arrays.stream(components)
+                .allMatch(component -> isScalarType(component.getType()));
+            return new RecordAccess(components, accessors, scalar);
+        }
+    };
+
+    private static boolean isScalarType(Class<?> type) {
+        return type.isPrimitive() || type.isEnum()
+            || type == String.class || type == Integer.class || type == Long.class
+            || type == Double.class || type == Float.class || type == Boolean.class
+            || type == Byte.class || type == Short.class || type == Character.class
+            || type == UUID.class || type == BigDecimal.class || type == BigInteger.class;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object copyValue(Object value, boolean typed) throws ReflectiveOperationException {
+        if (value == null || isScalarType(value.getClass()) || value instanceof Enum<?>
+                || value instanceof Path || value instanceof TemporalAccessor || value instanceof TemporalAmount) {
+            return value;
+        }
+
+        Class<?> type = value.getClass();
+        if (type.isArray()) {
+            int length = Array.getLength(value);
+            Class<?> component = type.getComponentType();
+            Object result = Array.newInstance(typed || component.isPrimitive() ? component : Object.class, length);
+            if (component.isPrimitive()) {
+                System.arraycopy(value, 0, result, 0, length);
+            } else {
+                for (int i = 0; i < length; i++) {
+                    Array.set(result, i, copyValue(Array.get(value, i), typed));
+                }
+            }
+            return result;
+        }
+        if (value instanceof Map<?, ?> map) {
+            Map<Object, Object> result = typed && map instanceof SortedMap<?, ?> sorted
+                ? new TreeMap<>((java.util.Comparator<Object>) sorted.comparator()) : new LinkedHashMap<>();
+            for (var entry : map.entrySet()) {
+                // Ordinary Map keys are stable while present in the Map. Preserve their type and
+                // key encoding, including scalar and immutable record keys.
+                result.put(entry.getKey(), copyValue(entry.getValue(), typed));
+            }
+            return result;
+        }
+        if (value instanceof Collection<?> collection) {
+            Collection<Object> result;
+            if (typed && collection instanceof SortedSet<?> sorted) {
+                result = new TreeSet<>((java.util.Comparator<Object>) sorted.comparator());
+            } else if (typed && collection instanceof Set<?>) {
+                result = new LinkedHashSet<>();
+            } else {
+                result = new ArrayList<>(collection.size());
+            }
+            for (Object element : collection) {
+                result.add(copyValue(element, typed));
+            }
+            return result;
+        }
+        if (value instanceof Date date) {
+            return date.clone();
+        }
+        if (value instanceof JsonNode node) {
+            return node.deepCopy();
+        }
+        if (type.isRecord()) {
+            RecordAccess access = RECORD_ACCESS.get(type);
+            if (access.scalar()) {
+                return value;
+            }
+            Object[] arguments = new Object[access.accessors().length];
+            boolean changed = false;
+            for (int i = 0; i < arguments.length; i++) {
+                Object original = access.accessors()[i].invoke(value);
+                arguments[i] = copyValue(original, typed);
+                changed |= original != arguments[i];
+            }
+            if (!changed) {
+                return value;
+            }
+            if (!typed) {
+                var fields = new LinkedHashMap<String, Object>();
+                for (int i = 0; i < arguments.length; i++) {
+                    fields.put(access.components()[i].getName(), arguments[i]);
+                }
+                return fields;
+            }
+            Class<?>[] types = Arrays.stream(access.components())
+                .map(RecordComponent::getType).toArray(Class<?>[]::new);
+            Constructor<?> constructor = type.getDeclaredConstructor(types);
+            constructor.setAccessible(true);
+            return constructor.newInstance(arguments);
+        }
+        throw new IllegalArgumentException("Unsupported recording value: " + type.getName());
     }
 
     // --- Startup recovery helpers ---
@@ -468,7 +729,7 @@ public class Database {
 
     /** Returns the saved Routine source for {@code className}, or {@code null} if not found. */
     public RoutineSource getRoutine(String className) {
-        return jdbi.withHandle(handle -> handle
+        return withReadHandle(handle -> handle
             .createQuery("SELECT * FROM routines WHERE class_name = :name")
             .bind("name", className)
             .mapTo(RoutineSource.class)
@@ -478,7 +739,7 @@ public class Database {
 
     /** Returns all saved Routine sources ordered by class name. */
     public List<RoutineSource> getRoutines() {
-        return jdbi.withHandle(handle -> handle
+        return withReadHandle(handle -> handle
             .createQuery("SELECT * FROM routines ORDER BY class_name")
             .mapTo(RoutineSource.class)
             .list());
@@ -492,14 +753,28 @@ public class Database {
      * Routine can check whether a previously started sub-Operation already produced a result).
      */
     public <O> O getOutput(UUID id, Class<O> type) {
-        String json = jdbi.withHandle(handle -> handle.createQuery("""
-            SELECT output FROM runs
-            WHERE id = :id AND output IS NOT NULL
-            """)
-            .bind("id", id.toString())
-            .mapTo(String.class)
-            .findOne()
-            .orElse(null));
+        if (id == null) {
+            return null;
+        }
+        String json;
+        Reader reader = acquireReader();
+        boolean broken = false;
+        try {
+            PreparedStatement query = reader.outputQuery();
+            query.setString(1, id.toString());
+            try (var rows = query.executeQuery()) {
+                json = rows.next() ? rows.getString(1) : null;
+            }
+        } catch (SQLException failure) {
+            broken = true;
+            throw new IllegalStateException("Cannot read Run output " + id, failure);
+        } finally {
+            if (broken) {
+                reader.close();
+            } else {
+                releaseReader(reader);
+            }
+        }
 
         if (json == null) {
             return null;
@@ -510,16 +785,38 @@ public class Database {
 
     /** Reads recorded intermediate outputs for a Run in publication order. */
     public <O> List<O> getIntermediateOutputs(UUID id, Class<O> type) {
-        return jdbi.withHandle(handle -> handle.createQuery("""
-            SELECT value FROM intermediate_outputs
-            WHERE run_id = :id ORDER BY position
-            """)
-            .bind("id", id.toString())
-            .mapTo(String.class)
-            .list())
-            .stream()
-            .map(json -> MAPPER.readValue(json, type))
-            .toList();
+        if (id == null) {
+            return List.of();
+        }
+        var raw = new ArrayList<String>();
+        Reader reader = acquireReader();
+        boolean broken = false;
+        try {
+            PreparedStatement query = reader.intermediateOutputsQuery();
+            query.setString(1, id.toString());
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    raw.add(rows.getString(1));
+                }
+            }
+        } catch (SQLException failure) {
+            broken = true;
+            throw new IllegalStateException("Cannot read intermediate outputs for " + id, failure);
+        } finally {
+            if (broken) {
+                reader.close();
+            } else {
+                releaseReader(reader);
+            }
+        }
+        if (raw.isEmpty()) {
+            return List.of();
+        }
+        var result = new ArrayList<O>(raw.size());
+        for (String json : raw) {
+            result.add(json == null ? null : MAPPER.readValue(json, type));
+        }
+        return List.copyOf(result);
     }
 
     /** Submits an ordered write task to the persistent single-writer thread. */
@@ -529,7 +826,9 @@ public class Database {
 
         synchronized (writeLifecycleLock) {
             if (closing || writeQueue == null) {
-                var rejected = new RejectedExecutionException("Database is closed");
+                var rejected = writerFailure == null
+                    ? new RejectedExecutionException("Database is closed")
+                    : new RejectedExecutionException("Database writer has failed", writerFailure);
                 logger.log(Level.WARNING, "Database write failed", rejected);
                 future.completeExceptionally(rejected);
                 return future;
@@ -542,7 +841,7 @@ public class Database {
 
     /** Returns the recorded {@link RunDTO} for {@code id}, or {@code null} if not found. */
     public RunDTO getRun(UUID id) {
-        return jdbi.withHandle(handle -> handle
+        return withReadHandle(handle -> handle
             .createQuery(RUN_SELECT + " WHERE runs.id = :id")
             .bind("id", id.toString())
             .mapTo(RunDTO.class)
@@ -552,7 +851,7 @@ public class Database {
 
     /** Returns unfinished Runs that saved a checkpoint, used once at Core startup for recovery. */
     public List<RunDTO> getInterruptedRunsWithCheckpoint() {
-        return jdbi.withHandle(handle -> handle
+        return withReadHandle(handle -> handle
             .createQuery(RUN_SELECT + """
                 WHERE runs.finished_at IS NULL
                   AND runs.checkpoint IS NOT NULL
@@ -563,7 +862,7 @@ public class Database {
 
     /** Returns lightweight summaries for all recorded Runs without decoding JSON payloads, newest first. */
     public List<RunSummary> getRunSummaries() {
-        return jdbi.withHandle(handle -> handle
+        return withReadHandle(handle -> handle
             .createQuery("""
                 SELECT id, caller_id, operation_class, started_at, finished_at,
                        exception IS NOT NULL AS failed
@@ -649,26 +948,37 @@ public class Database {
     }
 
     List<TriggerRow> listTriggerRows() {
-        return jdbi.withHandle(handle -> handle
+        return withReadHandle(handle -> handle
             .createQuery("""
                 SELECT id, trigger_class, name, operation_class, input, config, enabled
                 FROM triggers
                 ORDER BY name, id
                 """)
-            .map((rs, ctx) -> new TriggerRow(
-                UUID.fromString(rs.getString("id")),
-                rs.getString("trigger_class"),
-                rs.getString("name"),
-                rs.getString("operation_class"),
-                rs.getString("input"),
-                rs.getString("config"),
-                rs.getInt("enabled") != 0
-            ))
+            .map((rs, ctx) -> mapTriggerRow(rs))
             .list());
     }
 
     TriggerRow getTriggerRow(UUID id) {
-        return listTriggerRows().stream().filter(row -> row.id().equals(id)).findFirst().orElse(null);
+        if (id == null) return null;
+        return withReadHandle(handle -> handle.createQuery("""
+            SELECT id, trigger_class, name, operation_class, input, config, enabled
+            FROM triggers WHERE id = :id
+            """)
+            .bind("id", id.toString())
+            .map((rs, ctx) -> mapTriggerRow(rs))
+            .findOne().orElse(null));
+    }
+
+    private static TriggerRow mapTriggerRow(java.sql.ResultSet row) throws SQLException {
+        return new TriggerRow(
+            UUID.fromString(row.getString("id")),
+            row.getString("trigger_class"),
+            row.getString("name"),
+            row.getString("operation_class"),
+            row.getString("input"),
+            row.getString("config"),
+            row.getInt("enabled") != 0
+        );
     }
 
     List<PersistedTrigger> loadTriggers(
@@ -722,7 +1032,7 @@ public class Database {
     }
 
     List<DeclaredEvent> getDeclaredEvents() {
-        return jdbi.withHandle(handle -> handle
+        return withReadHandle(handle -> handle
             .createQuery("SELECT name, description FROM declared_events ORDER BY name")
             .mapTo(DeclaredEvent.class)
             .list());

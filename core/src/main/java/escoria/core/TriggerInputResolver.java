@@ -22,12 +22,12 @@ final class TriggerInputResolver {
         if (eventData == null) {
             return configuredInput;
         }
+        if (eventData instanceof EventPayload payload) {
+            return resolveFromPayload(targetInputType, configuredInput, payload);
+        }
         // An already-typed input is a complete Java value, including explicit nulls and primitives.
         if (targetInputType.isInstance(eventData)) {
             return eventData;
-        }
-        if (eventData instanceof EventPayload payload) {
-            return resolveFromPayload(targetInputType, configuredInput, payload);
         }
         if (configuredInput == null) {
             return resolveEventOnly(targetInputType, eventData);
@@ -123,7 +123,10 @@ final class TriggerInputResolver {
 
         // A named event can activate an Operation using only its configured scalar input.
         // A structured payload has no defined conversion to a scalar.
-        return payload.isObject() ? configuredInput : payload.decodeAs(targetInputType);
+        if (payload.isObject() && targetInputType != Object.class && !Map.class.isAssignableFrom(targetInputType)) {
+            return configuredInput;
+        }
+        return payload.decodeAs(targetInputType);
     }
 
     private static Object resolveEventOnly(Class<?> targetInputType, Object eventData) {

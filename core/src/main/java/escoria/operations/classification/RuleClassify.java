@@ -2,6 +2,7 @@ package escoria.operations.classification;
 
 import escoria.core.Core;
 import escoria.core.Describe;
+import escoria.protocol.InputHint;
 import escoria.core.Operation;
 import escoria.toolkit.ComputationalStateStore;
 
@@ -29,7 +30,7 @@ public class RuleClassify extends Operation<RuleClassify.Input, RuleClassify.Res
     @Describe("Input text and name of the stored keyword/regex ruleset.")
     public record Input(
         @Describe("Input text to classify.") String text,
-        @Describe("Name of the stored ruleset artifact.") String rulesetName
+        @Describe(value = "Name of the stored ruleset artifact.", inputHint = InputHint.SHORT_TEXT) String rulesetName
     ) {}
     public record Result(String label, double score, boolean abstained) {}
     public record Rule(String label, String pattern, boolean regex) implements Serializable {}

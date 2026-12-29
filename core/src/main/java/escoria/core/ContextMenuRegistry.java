@@ -3,7 +3,6 @@ package escoria.core;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -12,18 +11,20 @@ import java.util.UUID;
  */
 interface ContextMenuRegistry {
 
+    enum Target { FILES, DIRECTORIES, DIRECTORY_BACKGROUND, FILES_AND_DIRECTORIES }
+
     void register(
         UUID triggerId,
         String label,
-        ContextMenuTrigger.Target target,
+        Target target,
         List<String> normalizedExtensions,
         Path coreRoot
     ) throws IOException;
 
     void unregister(UUID triggerId);
 
-    /** Removes any orphaned escorIA-owned context menu entries not present in {@code activeIds}. */
-    void reconcile(Set<UUID> activeIds);
+    /** Removes escorIA-owned entries which this session did not register at startup. */
+    void reconcile();
 
     /** Selects the platform-specific implementation for the current operating system. */
     static ContextMenuRegistry platformDefault() {
@@ -40,7 +41,7 @@ interface ContextMenuRegistry {
         public void register(
             UUID triggerId,
             String label,
-            ContextMenuTrigger.Target target,
+            Target target,
             List<String> normalizedExtensions,
             Path coreRoot
         ) throws IOException {
@@ -51,6 +52,6 @@ interface ContextMenuRegistry {
         public void unregister(UUID triggerId) {}
 
         @Override
-        public void reconcile(Set<UUID> activeIds) {}
+        public void reconcile() {}
     }
 }

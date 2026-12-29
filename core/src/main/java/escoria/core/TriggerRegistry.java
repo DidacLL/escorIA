@@ -1,9 +1,10 @@
 package escoria.core;
 
+import escoria.toolkit.DesktopEvents;
+
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -25,14 +26,13 @@ final class TriggerRegistry implements AutoCloseable {
 
     private final Core core;
     private final DirectoryWatcher directoryWatcher = new DirectoryWatcher();
-    private final DesktopTriggerMonitor desktopTriggerMonitor = DesktopTriggerMonitor.platformDefault();
+    private final DesktopEvents desktopTriggerMonitor = DesktopEvents.platformDefault();
     private ContextMenuRegistry contextMenuRegistry = ContextMenuRegistry.platformDefault();
     private final Map<UUID, Trigger> triggers = new LinkedHashMap<>();
     private final Map<String, Set<EventTrigger>> eventIndex = new LinkedHashMap<>();
     private ScheduledExecutorService scheduler;
     private int activeSchedules;
     private boolean closed;
-    private int activeEmissions;
 
     TriggerRegistry(Core core) {
         this.core = core;
@@ -42,7 +42,7 @@ final class TriggerRegistry implements AutoCloseable {
         return directoryWatcher;
     }
 
-    DesktopTriggerMonitor getDesktopTriggerMonitor() {
+    DesktopEvents getDesktopTriggerMonitor() {
         return desktopTriggerMonitor;
     }
 
@@ -72,7 +72,7 @@ final class TriggerRegistry implements AutoCloseable {
             activeSchedules--;
         }
         if (activeSchedules == 0 && scheduler != null) {
-            scheduler.shutdownNow();
+            scheduler.shutdown();
             scheduler = null;
         }
     }
@@ -145,7 +145,7 @@ final class TriggerRegistry implements AutoCloseable {
             if (trigger.isEnabled()) {
                 try {
                     trigger.onEnable();
-                } catch (IOException | RuntimeException failure) {
+                } catch (IOException | RuntimeException | LinkageError failure) {
                     logger.log(
                         Level.WARNING,
                         "Cannot enable persisted Trigger " + trigger.getId() + " (" + trigger.getName() + "); disabling",
@@ -163,15 +163,9 @@ final class TriggerRegistry implements AutoCloseable {
         }
 
         if (core.isDefaultRoot()) {
-            var activeContextMenus = new HashSet<UUID>();
-            for (Trigger trigger : triggers.values()) {
-                if (trigger instanceof ContextMenuTrigger && trigger.isEnabled()) {
-                    activeContextMenus.add(trigger.getId());
-                }
-            }
             try {
-                contextMenuRegistry.reconcile(activeContextMenus);
-            } catch (RuntimeException failure) {
+                contextMenuRegistry.reconcile();
+            } catch (RuntimeException | LinkageError failure) {
                 logger.log(Level.WARNING, "Could not reconcile OS context menu entries", failure);
             }
         }
@@ -348,7 +342,7 @@ final class TriggerRegistry implements AutoCloseable {
                 previous.setEnabled(true);
                 try {
                     previous.onEnable();
-                } catch (IOException | RuntimeException reenableFailure) {
+                } catch (IOException | RuntimeException | LinkageError reenableFailure) {
                     previous.setEnabled(false);
                     safeDisable(previous);
                     failure.addSuppressed(reenableFailure);
@@ -386,9 +380,9 @@ final class TriggerRegistry implements AutoCloseable {
 
         if (enabled) {
             try {
+                core.getDatabase().setTriggerEnabled(id, true);
                 trigger.setEnabled(true);
                 trigger.onEnable();
-                core.getDatabase().setTriggerEnabled(id, true);
             } catch (IOException | RuntimeException | Error failure) {
                 trigger.setEnabled(false);
                 safeDisable(trigger);
@@ -443,44 +437,38 @@ final class TriggerRegistry implements AutoCloseable {
             throw new IllegalArgumentException("Event name must not be blank");
         }
         String normalizedName = eventName.strip();
-        List<EventTrigger> targets;
+        Map<EventTrigger, Long> targets;
         synchronized (this) {
             ensureOpen();
             Set<EventTrigger> registered = eventIndex.get(normalizedName);
             if (registered == null || registered.isEmpty()) {
                 return List.of();
             }
-            targets = List.copyOf(registered);
-            activeEmissions++;
+            targets = new LinkedHashMap<>();
+            for (EventTrigger trigger : registered) {
+                targets.put(trigger, trigger.activationState());
+            }
         }
 
-        try {
-            var runIds = new ArrayList<UUID>(targets.size());
-            for (EventTrigger trigger : targets) {
-                if (!trigger.isEnabled()) {
-                    continue;
-                }
-                try {
-                    Run run = trigger.fireAndReturnRun(eventData);
-                    runIds.add(run.getId());
-                } catch (RuntimeException failure) {
-                    logger.log(
-                        Level.WARNING,
-                        "EventTrigger '" + trigger.getName() + "' (" + trigger.getId()
-                            + ") failed for event '" + normalizedName + "'",
-                        failure
-                    );
-                }
+        var runIds = new ArrayList<UUID>(targets.size());
+        for (var entry : targets.entrySet()) {
+            EventTrigger trigger = entry.getKey();
+            if (!trigger.isEnabled(entry.getValue())) {
+                continue;
             }
-            return List.copyOf(runIds);
-        } finally {
-            synchronized (this) {
-                activeEmissions--;
-                if (activeEmissions == 0) {
-                    notifyAll();
-                }
+            try {
+                Run run = trigger.fireAndReturnRun(eventData);
+                runIds.add(run.getId());
+            } catch (RuntimeException failure) {
+                logger.log(
+                    Level.WARNING,
+                    "EventTrigger '" + trigger.getName() + "' (" + trigger.getId()
+                        + ") failed for event '" + normalizedName + "'",
+                    failure
+                );
             }
         }
+        return List.copyOf(runIds);
     }
 
     UUID fireTrigger(UUID id, Object eventData) {
@@ -488,6 +476,7 @@ final class TriggerRegistry implements AutoCloseable {
             throw new IllegalArgumentException("Trigger id must not be null");
         }
         Trigger target;
+        long observedState;
         synchronized (this) {
             ensureOpen();
             target = triggers.get(id);
@@ -497,61 +486,42 @@ final class TriggerRegistry implements AutoCloseable {
             if (!target.isEnabled()) {
                 return null;
             }
-            activeEmissions++;
+            observedState = target.activationState();
         }
-        try {
-            Run started = target.onManualActivation(eventData);
-            return started == null ? null : started.getId();
-        } finally {
-            synchronized (this) {
-                activeEmissions--;
-                if (activeEmissions == 0) {
-                    notifyAll();
-                }
-            }
-        }
+        Run started = target.isEnabled(observedState) ? target.onManualActivation(eventData) : null;
+        return started == null ? null : started.getId();
     }
 
     @Override
     public void close() {
         List<Trigger> snapshot;
         ScheduledExecutorService schedulerToStop;
-        boolean interrupted = false;
         synchronized (this) {
-            boolean firstClose = !closed;
-            closed = true;
-            while (activeEmissions > 0) {
-                try {
-                    wait();
-                } catch (InterruptedException caught) {
-                    interrupted = true;
-                }
-            }
-            if (!firstClose) {
-                if (interrupted) {
-                    Thread.currentThread().interrupt();
-                }
+            if (closed) {
                 return;
             }
+            closed = true;
             snapshot = List.copyOf(triggers.values());
+            snapshot.forEach(trigger -> trigger.setEnabled(false));
             triggers.clear();
             eventIndex.clear();
             schedulerToStop = scheduler;
             scheduler = null;
             activeSchedules = 0;
         }
-        if (interrupted) {
-            Thread.currentThread().interrupt();
-        }
+        // RunExecutor owns admitted Runs and rejects later starts during Core shutdown.
+        // Do not wait for a user Operation constructor inside an event callback.
         for (Trigger trigger : snapshot) {
-            trigger.setEnabled(false);
             safeShutdown(trigger);
         }
         if (schedulerToStop != null) {
             schedulerToStop.shutdownNow();
         }
-        desktopTriggerMonitor.close();
-        directoryWatcher.close();
+        try {
+            desktopTriggerMonitor.close();
+        } finally {
+            directoryWatcher.close();
+        }
     }
 
     private void ensureOpen() {
@@ -639,7 +609,7 @@ final class TriggerRegistry implements AutoCloseable {
     private static void safeDisable(Trigger trigger) {
         try {
             trigger.close();
-        } catch (RuntimeException failure) {
+        } catch (RuntimeException | LinkageError failure) {
             logger.log(Level.WARNING, "Cannot disable Trigger " + trigger.getId(), failure);
         }
     }
@@ -647,7 +617,7 @@ final class TriggerRegistry implements AutoCloseable {
     private static void safeShutdown(Trigger trigger) {
         try {
             trigger.onShutdown();
-        } catch (RuntimeException failure) {
+        } catch (RuntimeException | LinkageError failure) {
             logger.log(Level.WARNING, "Cannot shut down Trigger " + trigger.getId(), failure);
         }
     }

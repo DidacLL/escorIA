@@ -1,11 +1,11 @@
 package escoria.core;
 
+import escoria.protocol.InputHint;
+
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -31,7 +31,7 @@ public class ContextMenuTrigger extends Trigger {
         value = "Menu label, target surface, and optional file extensions."
     )
     public record Config(
-        @Describe("Text label shown in the right-click context menu.")
+        @Describe(value = "Text label shown in the right-click context menu.", inputHint = InputHint.SHORT_TEXT)
         String label,
         @Describe("Where the context menu entry appears (FILES, DIRECTORIES, DIRECTORY_BACKGROUND, or FILES_AND_DIRECTORIES).")
         Target target,
@@ -42,6 +42,7 @@ public class ContextMenuTrigger extends Trigger {
     private final String label;
     private final Target target;
     private final List<String> normalizedExtensions;
+    private boolean registered;
 
     public ContextMenuTrigger(
         Core core,
@@ -75,12 +76,17 @@ public class ContextMenuTrigger extends Trigger {
 
     @Override
     protected void onEnable() throws IOException {
-        core.getContextMenuRegistry().register(getId(), label, target, normalizedExtensions, core.getRoot());
+        core.getContextMenuRegistry().register(getId(), label, ContextMenuRegistry.Target.valueOf(target.name()),
+            normalizedExtensions, core.getRoot());
+        registered = true;
     }
 
     @Override
     protected void onDisable() {
-        core.getContextMenuRegistry().unregister(getId());
+        if (registered) {
+            core.getContextMenuRegistry().unregister(getId());
+            registered = false;
+        }
     }
 
     @Override
@@ -92,12 +98,7 @@ public class ContextMenuTrigger extends Trigger {
     @Override
     Run onManualActivation(Object eventData) {
         if (eventData instanceof String selectedPath && !selectedPath.isBlank()) {
-            Class<?> inputType = core.getOperations().get(getOperationClass().getName()).inputType();
-            if (inputType.isRecord() && Arrays.stream(inputType.getRecordComponents())
-                    .anyMatch(component -> component.getName().equals("filePath"))) {
-                return fireAndReturnRun(Map.of("filePath", selectedPath));
-            }
-            return fireAndReturnRun(selectedPath);
+            return fireNamed("filePath", selectedPath);
         }
         return fireAndReturnRun(eventData);
     }

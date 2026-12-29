@@ -2,6 +2,7 @@ package escoria.operations.speech;
 
 import escoria.core.Core;
 import escoria.core.Describe;
+import escoria.protocol.InputHint;
 import escoria.core.Operation;
 import escoria.operations.support.ModelConfig;
 import escoria.toolkit.AudioCapture;
@@ -19,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Consumer;
 
 /**
@@ -34,14 +36,15 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
     private static final float SAMPLE_RATE = AudioCapture.SPEECH_PCM.getSampleRate();
     private static final ObjectMapper JSON = JsonMapper.builder().build();
 
+    private final ReentrantReadWriteLock lifecycleLock = new ReentrantReadWriteLock();
     private Path loadedModelDir;
     private Model loadedModel;
     private boolean closed;
 
     @Describe("Audio file path and optional Vosk model directory override.")
     public record Input(
-        @Describe("Path to the spoken audio file (WAV/PCM).") String filePath,
-        @Describe("Optional path to a Vosk model directory; uses configured default when blank.") String modelPath
+        @Describe(value = "Path to the spoken audio file (WAV/PCM).", inputHint = InputHint.FILE) String filePath,
+        @Describe(value = "Optional path to a Vosk model directory; uses configured default when blank.", inputHint = InputHint.DIRECTORY) String modelPath
     ) {}
 
     /** Times are seconds from the beginning of the audio; confidence is native Vosk output. */
@@ -54,10 +57,7 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
     }
 
     @Override
-    protected synchronized Result execute(Input input, Consumer<Result> output) {
-        if (closed) {
-            throw new IllegalStateException("SpeechRecognize has already been closed.");
-        }
+    protected Result execute(Input input, Consumer<Result> output) {
         if (input == null || input.filePath() == null || input.filePath().isBlank()) {
             throw new IllegalArgumentException("filePath is required.");
         }
@@ -69,8 +69,12 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
             ? Path.of(input.modelPath())
             : ModelConfig.loadFromRoot(core.getRoot()).requirePath("vosk.model");
 
-        Model model = ensureModel(modelDir.toAbsolutePath().normalize());
-        return transcribe(audioFile, model);
+        Model model = acquireModel(modelDir.toAbsolutePath().normalize());
+        try {
+            return transcribe(audioFile, model);
+        } finally {
+            lifecycleLock.readLock().unlock();
+        }
     }
 
     /** Transcribes a file using an already opened Vosk model. The caller owns the model. */
@@ -113,6 +117,33 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
         }
     }
 
+    /** Returns the requested model with the lifecycle read lock held. */
+    private Model acquireModel(Path modelDir) {
+        var readLock = lifecycleLock.readLock();
+        readLock.lock();
+        if (closed) {
+            readLock.unlock();
+            throw new IllegalStateException("SpeechRecognize has already been closed.");
+        }
+        if (loadedModel != null && modelDir.equals(loadedModelDir)) {
+            return loadedModel;
+        }
+        readLock.unlock();
+
+        var writeLock = lifecycleLock.writeLock();
+        writeLock.lock();
+        try {
+            if (closed) {
+                throw new IllegalStateException("SpeechRecognize has already been closed.");
+            }
+            Model active = ensureModel(modelDir);
+            readLock.lock();
+            return active;
+        } finally {
+            writeLock.unlock();
+        }
+    }
+
     private Model ensureModel(Path modelDir) {
         if (loadedModel != null && modelDir.equals(loadedModelDir)) {
             return loadedModel;
@@ -136,9 +167,15 @@ public class SpeechRecognize extends Operation<SpeechRecognize.Input, SpeechReco
     }
 
     @Override
-    public synchronized void close() {
-        closed = true;
-        releaseModel();
+    public void close() {
+        var writeLock = lifecycleLock.writeLock();
+        writeLock.lock();
+        try {
+            closed = true;
+            releaseModel();
+        } finally {
+            writeLock.unlock();
+        }
     }
 
 

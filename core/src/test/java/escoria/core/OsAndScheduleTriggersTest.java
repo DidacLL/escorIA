@@ -8,15 +8,16 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -53,6 +54,40 @@ class OsAndScheduleTriggersTest {
         }
     }
 
+    public record SelectionInput(String filePath, String language) {}
+
+    public static final class RecordSelection extends Operation<SelectionInput, SelectionInput> {
+        static volatile SelectionInput received;
+
+        public RecordSelection(Core core) {
+            super(core);
+        }
+
+        @Override
+        protected SelectionInput execute(SelectionInput input, Consumer<SelectionInput> publish) {
+            received = input;
+            return input;
+        }
+    }
+
+    public static final class FlakyConstructor extends Operation<Void, Void> {
+        static final AtomicInteger attempts = new AtomicInteger();
+        static volatile CountDownLatch completed;
+
+        public FlakyConstructor(Core core) {
+            super(core);
+            if (attempts.incrementAndGet() == 1) {
+                throw new IllegalStateException("Transient constructor failure");
+            }
+        }
+
+        @Override
+        protected Void execute(Void input, Consumer<Void> publish) {
+            completed.countDown();
+            return null;
+        }
+    }
+
     public static final class BlockingRoutine extends Operation<Void, String> {
         static volatile CountDownLatch startedLatch;
         static volatile CountDownLatch stoppedLatch;
@@ -75,11 +110,11 @@ class OsAndScheduleTriggersTest {
     }
 
     @Test
-    void coreDeclaresLifecycleEventsCreatesConfigTemplateAndStartsZeroNativeThreads(@TempDir Path root) throws Exception {
+    void coreDeclaresLifecycleEventsAndStartsZeroNativeThreads(@TempDir Path root) throws Exception {
         var core = new Core(root);
         core.start();
         try {
-            assertTrue(Files.isRegularFile(root.resolve("configuration").resolve("escoria.properties")));
+            assertFalse(Files.exists(root.resolve("configuration").resolve("escoria.properties")));
             assertFalse(core.getDesktopTriggerMonitor().isActive(),
                 "Native monitor thread must NOT start when zero OS triggers are enabled");
             assertFalse(core.getTriggerRegistry().isSchedulerRunning(),
@@ -137,6 +172,9 @@ class OsAndScheduleTriggersTest {
     void hotkeyParsingAndToggleModeStartAndStopActiveRun(@TempDir Path root) throws Exception {
         var parsed = HotkeyTrigger.parseShortcut("ctrl + alt + shift + f12");
         assertEquals("Ctrl+Alt+Shift+F12", parsed.canonical());
+        assertEquals("Meta+PageUp", HotkeyTrigger.parseShortcut("Win+Page Up").canonical());
+        assertEquals("Meta+PrintScreen", HotkeyTrigger.parseShortcut("Meta+Print Screen").canonical());
+        assertEquals("Meta+A", HotkeyTrigger.parseShortcut("Cmd+A").canonical());
         assertThrows(IllegalArgumentException.class, () -> HotkeyTrigger.parseShortcut("a"));
         assertThrows(IllegalArgumentException.class, () -> HotkeyTrigger.parseShortcut("Ctrl+"));
 
@@ -221,9 +259,15 @@ class OsAndScheduleTriggersTest {
             core.setTriggerEnabled(hotkey.getId(), false);
             core.setTriggerEnabled(clip.getId(), false);
             assertTrue(core.getDesktopTriggerMonitor().isActive());
-            core.setTriggerEnabled(win.getId(), false);
+            assertTimeout(Duration.ofSeconds(2), () -> core.setTriggerEnabled(win.getId(), false));
             assertFalse(core.getDesktopTriggerMonitor().isActive(),
                 "Native monitor thread must exit once zero native triggers are enabled");
+            for (int i = 0; i < 3; i++) {
+                core.setTriggerEnabled(hotkey.getId(), true);
+                assertTrue(core.getDesktopTriggerMonitor().isActive());
+                assertTimeout(Duration.ofSeconds(2), () -> core.setTriggerEnabled(hotkey.getId(), false));
+                assertFalse(core.getDesktopTriggerMonitor().isActive());
+            }
         } finally {
             core.stop();
         }
@@ -277,7 +321,7 @@ class OsAndScheduleTriggersTest {
             core.setTriggerEnabled(menu.getId(), true);
             assertTrue(testRegistry.listSubkeys(testRegistry.filesShellBase())
                 .contains(WindowsContextMenuRegistry.KEY_PREFIX + menu.getId()));
-            testRegistry.reconcile(Set.of());
+            new WindowsContextMenuRegistry(testPrefix).reconcile();
             assertTrue(testRegistry.listSubkeys(testRegistry.filesShellBase()).isEmpty());
         } finally {
             core.stop();
@@ -331,6 +375,66 @@ class OsAndScheduleTriggersTest {
             core.setTriggerEnabled(sched.getId(), false);
             assertFalse(core.getTriggerRegistry().isSchedulerRunning(),
                 "Lazy scheduler must shut down once zero ScheduleTriggers remain enabled");
+        } finally {
+            core.stop();
+        }
+    }
+    @Test
+    void intervalContinuesAfterTransientOccurrenceFailure(@TempDir Path root) throws Exception {
+        FlakyConstructor.attempts.set(0);
+        FlakyConstructor.completed = new CountDownLatch(1);
+        var core = new Core(root);
+        core.start();
+        try {
+            Trigger schedule = core.createTrigger(
+                ScheduleTrigger.class.getName(), "Retry next interval", FlakyConstructor.class.getName(), null,
+                new ScheduleTrigger.Config(1, null), true
+            );
+            assertTrue(FlakyConstructor.completed.await(5, TimeUnit.SECONDS));
+            assertTrue(schedule.isEnabled());
+            assertTrue(FlakyConstructor.attempts.get() >= 2);
+            core.setTriggerEnabled(schedule.getId(), false);
+            assertFalse(core.getTriggerRegistry().isSchedulerRunning());
+        } finally {
+            core.stop();
+        }
+    }
+    @Test
+    void desktopOccurrencesSupplyNamedRecordInputs(@TempDir Path root) throws Exception {
+        RecordWindow.RECEIVED.clear();
+        RecordSelection.received = null;
+        var core = new Core(root);
+        core.start();
+        try {
+            // Exercise the configured filters and the actual callback-to-Operation path.
+            var focus = (WindowFocusTrigger) core.createTrigger(
+                WindowFocusTrigger.class.getName(), "Window observation", RecordWindow.class.getName(), null,
+                new WindowFocusTrigger.Config("notepad", "document"), false);
+            focus.setEnabled(true);
+            focus.onWindowFocused(new WindowFocusTrigger.WindowSnapshot(10L, 20L, "Other", "notepad.exe"));
+            focus.onWindowFocused(new WindowFocusTrigger.WindowSnapshot(11L, 21L, "Document", "notepad.exe"));
+
+            var menu = core.createTrigger(
+                ContextMenuTrigger.class.getName(), "File selection", RecordSelection.class.getName(),
+                new SelectionInput(null, null), new ContextMenuTrigger.Config("Inspect", ContextMenuTrigger.Target.FILES,
+                    List.of()), false);
+            // Simulate the shell's CoreClient call without writing to the owner's Explorer registry.
+            menu.setEnabled(true);
+            var client = new CoreClient();
+            client.connect(core.getSocketPath());
+            try {
+                assertNotNull(client.fireTrigger(menu.getId(), "C:\\Temp\\selected.txt"));
+            } finally {
+                client.disconnect();
+            }
+
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while ((RecordSelection.received == null || RecordWindow.RECEIVED.isEmpty())
+                    && System.nanoTime() < deadline) {
+                Thread.sleep(25);
+            }
+            assertEquals(List.of(new WindowInput(11L, 21L, "Document", "notepad.exe")), RecordWindow.RECEIVED);
+            assertEquals(new SelectionInput("C:\\Temp\\selected.txt", null), RecordSelection.received);
         } finally {
             core.stop();
         }

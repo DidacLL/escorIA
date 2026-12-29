@@ -1,16 +1,19 @@
 package escoria.core;
 
+import escoria.protocol.InputHint;
+
+import escoria.toolkit.DesktopEvents;
+
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * {@link Trigger} that fires its bound {@link Operation} whenever the OS clipboard text changes
  * while this trigger is enabled.
  *
- * <p>Uses the platform's event-driven {@link DesktopTriggerMonitor} attached lazily only while
+ * <p>Uses the platform's event-driven {@link DesktopEvents} attached lazily only while
  * at least one {@code ClipboardTrigger} is enabled (zero polling, zero overhead when unused).
  */
 @Describe(
@@ -24,11 +27,12 @@ public class ClipboardTrigger extends Trigger {
         value = "Optional text substring filter; leave blank to react to all text copies."
     )
     public record Config(
-        @Describe("Optional case-insensitive substring that copied text must contain; leave blank for any text.")
+        @Describe(value = "Optional case-insensitive substring that copied text must contain; leave blank for any text.", inputHint = InputHint.SHORT_TEXT)
         String containsText
     ) {}
 
     private final String filterLower;
+    private final Consumer<String> listener = this::onClipboardText;
 
     public ClipboardTrigger(
         Core core,
@@ -46,12 +50,12 @@ public class ClipboardTrigger extends Trigger {
 
     @Override
     protected void onEnable() throws IOException {
-        core.getDesktopTriggerMonitor().addClipboardListener(this);
+        core.getDesktopTriggerMonitor().addClipboardListener(listener);
     }
 
     @Override
     protected void onDisable() {
-        core.getDesktopTriggerMonitor().removeClipboardListener(this);
+        core.getDesktopTriggerMonitor().removeClipboardListener(listener);
     }
 
     void onClipboardText(String text) {
@@ -61,12 +65,6 @@ public class ClipboardTrigger extends Trigger {
         if (!filterLower.isEmpty() && !text.toLowerCase(Locale.ROOT).contains(filterLower)) {
             return;
         }
-        Class<?> inputType = core.getOperations().get(getOperationClass().getName()).inputType();
-        if (inputType.isRecord() && Arrays.stream(inputType.getRecordComponents())
-                .anyMatch(component -> component.getName().equals("text"))) {
-            fire(Map.of("text", text));
-        } else {
-            fire(text);
-        }
+        fireNamed("text", text);
     }
 }

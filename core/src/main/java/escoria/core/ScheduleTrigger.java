@@ -1,12 +1,17 @@
 package escoria.core;
 
+import escoria.protocol.InputHint;
+
 import java.time.Duration;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.UUID;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * {@link Trigger} that runs its bound {@link Operation} on a simple fixed interval or once daily
@@ -28,13 +33,16 @@ public class ScheduleTrigger extends Trigger {
     public record Config(
         @Describe("Repeat delay in seconds (e.g. 60 for every minute). Leave blank when using dailyTime.")
         Integer intervalSeconds,
-        @Describe("Optional daily local 24-hour time in HH:MM format (e.g. 09:00). Leave blank when using intervalSeconds.")
+        @Describe(value = "Optional daily local 24-hour time in HH:MM format (e.g. 09:00). Leave blank when using intervalSeconds.", inputHint = InputHint.TIME)
         String dailyTime
     ) {}
+
+    private static final Logger logger = Logger.getLogger(ScheduleTrigger.class.getName());
 
     private final Integer intervalSeconds;
     private final LocalTime dailyTime;
     private ScheduledFuture<?> scheduled;
+    private volatile long generation;
 
     public ScheduleTrigger(
         Core core,
@@ -89,17 +97,24 @@ public class ScheduleTrigger extends Trigger {
         if (scheduled != null && !scheduled.isCancelled()) {
             return;
         }
+        long current = ++generation;
         var scheduler = core.getTriggerRegistry().acquireScheduler();
-        if (intervalSeconds != null) {
-            long delay = intervalSeconds.longValue();
-            scheduled = scheduler.scheduleWithFixedDelay(this::tick, delay, delay, TimeUnit.SECONDS);
-        } else {
-            scheduleNextDaily(scheduler);
+        try {
+            if (intervalSeconds != null) {
+                long delay = intervalSeconds.longValue();
+                scheduled = scheduler.scheduleWithFixedDelay(() -> tick(current), delay, delay, TimeUnit.SECONDS);
+            } else {
+                scheduleNextDaily(scheduler, current);
+            }
+        } catch (RuntimeException | Error failure) {
+            core.getTriggerRegistry().releaseScheduler();
+            throw failure;
         }
     }
 
     @Override
     protected synchronized void onDisable() {
+        generation++;
         if (scheduled != null) {
             scheduled.cancel(false);
             scheduled = null;
@@ -107,32 +122,33 @@ public class ScheduleTrigger extends Trigger {
         }
     }
 
-    private void tick() {
-        if (!isEnabled()) {
+    private void tick(long current) {
+        if (!isEnabled() || generation != current) {
             return;
         }
-        fire(null);
+        try {
+            fire(null);
+        } catch (RuntimeException failure) {
+            logger.log(Level.WARNING, "Scheduled occurrence failed for Trigger " + getId(), failure);
+        }
     }
 
-    private synchronized void scheduleNextDaily(java.util.concurrent.ScheduledExecutorService scheduler) {
+    private void scheduleNextDaily(ScheduledExecutorService scheduler, long current) {
         long delayMillis = millisUntilNext(dailyTime, ZonedDateTime.now());
         scheduled = scheduler.schedule(() -> {
-            if (!isEnabled()) {
-                return;
-            }
-            fire(null);
+            tick(current);
             synchronized (ScheduleTrigger.this) {
-                if (isEnabled() && scheduled != null && !scheduled.isCancelled()) {
-                    scheduleNextDaily(scheduler);
+                if (isEnabled() && generation == current && !scheduler.isShutdown()) {
+                    scheduleNextDaily(scheduler, current);
                 }
             }
         }, delayMillis, TimeUnit.MILLISECONDS);
     }
 
     static long millisUntilNext(LocalTime target, ZonedDateTime now) {
-        ZonedDateTime next = now.with(target);
+        ZonedDateTime next = now.toLocalDate().atTime(target).atZone(now.getZone());
         if (!next.isAfter(now)) {
-            next = next.plusDays(1);
+            next = now.toLocalDate().plusDays(1).atTime(target).atZone(now.getZone());
         }
         return Math.max(1000L, Duration.between(now, next).toMillis());
     }

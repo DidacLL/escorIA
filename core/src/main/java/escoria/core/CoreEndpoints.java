@@ -16,6 +16,7 @@ import escoria.protocol.DeclaredEventDTO;
 import escoria.protocol.EventEmissionDTO;
 import escoria.protocol.FamilyDTO;
 import escoria.protocol.FieldDTO;
+import escoria.protocol.InputHint;
 import escoria.protocol.FireTriggerRequest;
 import escoria.protocol.NotificationResponse;
 import escoria.protocol.OperationDTO;
@@ -77,8 +78,15 @@ public class CoreEndpoints {
                 );
 
                 case "getSessionRunSummaries" -> getSessionRunSummaries();
+                case "getActiveRunSummaries" -> core.getRunExecutor().getActiveSummaries();
+                case "getSessionRunSummaryUpdates" -> core.getRunExecutor()
+                    .getSessionSummaryUpdates(request.arguments().asLong());
+                case "getRecentSessionRunSummaries" -> core.getRunExecutor()
+                    .getRecentSessionSummaries(request.arguments().asInt());
 
                 case "getRunSummaries" -> getRunSummaries();
+
+                case Request.PING -> true;
 
                 case "getOperations" -> getOperations();
 
@@ -148,7 +156,7 @@ public class CoreEndpoints {
                     MAPPER.treeToValue(request.arguments(), FireTriggerRequest.class)
                 );
 
-                case "stop" -> {
+                case Request.STOP -> {
                     // CoreServer initiates shutdown after writing this process identity.
                     yield ProcessHandle.current().pid();
                 }
@@ -186,7 +194,8 @@ public class CoreEndpoints {
                         .sorted()
                         .toList(),
                     Operation.categoryOf(info.type()),
-                    Operation.isAdvanced(info.type())
+                    Operation.isAdvanced(info.type()),
+                    Routine.class.isAssignableFrom(info.type())
                 ))
                 .sorted(Comparator.comparing(OperationDTO::className))
                 .toList();
@@ -224,7 +233,9 @@ public class CoreEndpoints {
                         .map(component -> new FieldDTO(
                             component.getName(),
                             Operation.descriptionOf(component),
-                            describeType(component.getGenericType(), seen)
+                            describeType(component.getGenericType(), seen),
+                            component.isAnnotationPresent(Describe.class)
+                                ? component.getAnnotation(Describe.class).inputHint() : InputHint.NONE
                         ))
                         .toList();
                     return new TypeDTO(clazz.getCanonicalName(), desc, null, fields, null);
@@ -310,8 +321,8 @@ public class CoreEndpoints {
         // Suppress output/failure while finishedAt is still null so snapshots are never torn.
         var finishedAt = run.getFinishedAt();
         var startedAt = run.getStartedAt();
-        var input = run.getInput();
-        var output = finishedAt == null ? null : run.getOutput();
+        var input = run.getRecordedInput();
+        var output = finishedAt == null ? null : run.getRecordedOutput();
         var failure = finishedAt == null ? null : run.getException();
         var checkpoint = run.getCheckpoint();
 
@@ -320,7 +331,7 @@ public class CoreEndpoints {
             run.getCallerId(),
             run.getOperation().getClass().getName(),
             input == null ? null : MAPPER.valueToTree(input),
-            run.getIntermediateOutputs().stream()
+            run.getRecordedIntermediateOutputs().stream()
                 .map(value -> MAPPER.<JsonNode>valueToTree(value))
                 .toList(),
             failure == null && output != null ? MAPPER.valueToTree(output) : null,

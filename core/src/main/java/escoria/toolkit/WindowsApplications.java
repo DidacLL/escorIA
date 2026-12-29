@@ -10,7 +10,6 @@ import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,11 +31,7 @@ final class WindowsApplications implements DesktopApplications {
 
     @Override
     public List<Application> discover() throws IOException, InterruptedException {
-        String systemRoot = System.getenv("SystemRoot");
-        if (systemRoot == null || systemRoot.isBlank()) {
-            throw new IOException("Windows SystemRoot is unavailable.");
-        }
-        var powershell = Path.of(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+        var powershell = WindowsDesktop.powerShellExecutable();
         var output = Files.createTempFile("escoria-start-apps-", ".json");
         try {
             var process = new ProcessBuilder(powershell.toString(), "-NoProfile", "-NonInteractive", "-Command", """

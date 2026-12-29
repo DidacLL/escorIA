@@ -6,7 +6,10 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.function.Consumer;
 
 /**
@@ -24,12 +27,19 @@ import java.util.function.Consumer;
  * {@link #getId()} (a plain {@link UUID}) whenever a cross-session reference is needed.
  */
 public class Run {
+    private static final Logger logger = Logger.getLogger(Run.class.getName());
+
+    private record Published(Object value, Object recorded) {}
+
     private final UUID id;
     private final String callerId;
     private final Operation<?, ?> operation;
     private final Object input;
+    private final Object recordedInput;
+    private volatile Object recordedOutput;
+    private volatile Throwable recordingFailure;
 
-    private final List<Object> intermediateOutputs = new ArrayList<>();
+    private final List<Published> intermediateOutputs = new ArrayList<>();
     private volatile Object output;
 
     private final CountDownLatch completed = new CountDownLatch(1);
@@ -37,6 +47,7 @@ public class Run {
 
     // Attached while executing on a RunExecutor worker thread; cleared before completion signal.
     private volatile Thread thread;
+    private boolean stopRequested;
 
     /** Entry index and ordered retained values saved by a {@link ResumableRoutine}. */
     record Checkpoint(int position, Object[] values) {}
@@ -61,9 +72,12 @@ public class Run {
         this.callerId = callerId;
         this.operation = operation;
         this.input = input;
+        this.recordedInput = captureValue(input, "input");
         this.startedAt = startedAt;
         this.checkpoint = checkpoint;
-        this.intermediateOutputs.addAll(intermediateOutputs);
+        for (Object value : intermediateOutputs) {
+            this.intermediateOutputs.add(new Published(value, captureValue(value, "intermediate output")));
+        }
     }
 
     /** Entry point invoked on the Run's pooled platform thread by {@link RunExecutor}. */
@@ -84,19 +98,20 @@ public class Run {
         Consumer<O> publish = value -> {
             // Keep list insertion and async DB submission atomic so positions stay ordered.
             synchronized (intermediateOutputs) {
-                intermediateOutputs.add(value);
-                database.recordIntermediateOutput(
+                Object captured = captureValue(value, "intermediate output");
+                intermediateOutputs.add(new Published(value, captured));
+                trackRecording(database.recordIntermediateOutput(
                     id,
                     intermediateOutputs.size() - 1,
-                    value
-                );
+                    captured
+                ));
             }
         };
 
         // On recovery, startedAt is already populated from the original database row.
         if (startedAt == null) {
             startedAt = Instant.now();
-            database.recordRun(this);
+            trackRecording(database.recordRun(this));
         }
         if (onStarted != null) {
             onStarted.run();
@@ -106,14 +121,20 @@ public class Run {
             I typedInput = (I) input;
             if (operation instanceof ResumableRoutine<I, O> resumable) {
                 var entry = checkpoint;
+                if (entry != null) {
+                    // Startup recovery hands the previously restored Java values to the Routine.
+                    // Keep the separately captured checkpoint for observation and recording.
+                    captureCheckpoint(entry.position(), entry.values());
+                }
 
                 output = resumable.execute(
                     typedInput, publish,
                     entry == null ? 0 : entry.position(),
                     entry == null ? null : entry.values(),
                     (position, values) -> {
-                        checkpoint = new Checkpoint(position, values);
-                        database.saveCheckpoint(id, checkpoint);
+                        if (captureCheckpoint(position, values)) {
+                            trackRecording(database.saveCheckpoint(id, checkpoint));
+                        }
                     }
                 );
             } else {
@@ -122,14 +143,51 @@ public class Run {
         } catch (Throwable failure) {
             exception = failure;
         } finally {
+            recordedOutput = captureValue(output, "output");
             finishedAt = Instant.now();
         }
-        return database.finishRun(this);
+        return database.finishRun(this).thenRun(() -> {
+            if (recordingFailure != null) {
+                throw new CompletionException(recordingFailure);
+            }
+        });
+    }
+
+    private Object captureValue(Object value, String field) {
+        try {
+            return Database.captureValue(value);
+        } catch (RuntimeException | StackOverflowError failure) {
+            recordingFailure = failure;
+            logger.log(Level.WARNING, "Cannot capture Run " + field + " for " + id, failure);
+            return null;
+        }
+    }
+
+    private boolean captureCheckpoint(int position, Object[] values) {
+        try {
+            checkpoint = new Checkpoint(position, Database.captureCheckpointValues(values));
+            return true;
+        } catch (RuntimeException | StackOverflowError failure) {
+            recordingFailure = failure;
+            logger.log(Level.WARNING, "Cannot capture Run checkpoint for " + id, failure);
+            return false;
+        }
+    }
+
+    private void trackRecording(CompletableFuture<Void> future) {
+        future.whenComplete((ignored, failure) -> {
+            if (failure != null) {
+                recordingFailure = failure;
+            }
+        });
     }
 
     void attachThread(Thread thread) {
         synchronized (threadLock) {
             this.thread = thread;
+            if (stopRequested) {
+                thread.interrupt();
+            }
         }
     }
 
@@ -167,6 +225,14 @@ public class Run {
         return input;
     }
 
+    Object getRecordedInput() {
+        return recordedInput;
+    }
+
+    Object getRecordedOutput() {
+        return recordedOutput;
+    }
+
     /** Returns the final output directly from memory, inferring {@code O} from the call site. */
     @SuppressWarnings("unchecked")
     public <O> O getOutput() {
@@ -176,7 +242,21 @@ public class Run {
     /** Returns a snapshot of intermediate outputs published so far in memory. */
     public List<Object> getIntermediateOutputs() {
         synchronized (intermediateOutputs) {
-            return new ArrayList<>(intermediateOutputs);
+            var result = new ArrayList<Object>(intermediateOutputs.size());
+            for (Published published : intermediateOutputs) {
+                result.add(published.value());
+            }
+            return result;
+        }
+    }
+
+    List<Object> getRecordedIntermediateOutputs() {
+        synchronized (intermediateOutputs) {
+            var result = new ArrayList<Object>(intermediateOutputs.size());
+            for (Published published : intermediateOutputs) {
+                result.add(published.recorded());
+            }
+            return result;
         }
     }
 
@@ -191,15 +271,18 @@ public class Run {
      * Operations and Routines observe the interrupt flag or {@link InterruptedException},
      * clean up and exit normally. Does not affect unrelated Runs.
      *
-     * @return {@code true} if the Run was still active and interruption was signaled,
-     *         {@code false} if the Run had not started yet or had already finished
+     * @return {@code true} if the Run was still active and interruption was requested,
+     *         {@code false} if the Run had already finished
      */
     public boolean stop() {
         synchronized (threadLock) {
-            if (finishedAt != null || thread == null) {
+            if (finishedAt != null || isCompleted()) {
                 return false;
             }
-            thread.interrupt();
+            stopRequested = true;
+            if (thread != null) {
+                thread.interrupt();
+            }
             return true;
         }
     }

@@ -2,10 +2,10 @@ package escoria.operations.ocr;
 
 import escoria.core.Core;
 import escoria.core.Describe;
+import escoria.protocol.InputHint;
 import escoria.core.Operation;
 import escoria.operations.support.ModelConfig;
 import net.sourceforge.tess4j.Tesseract;
-import net.sourceforge.tess4j.TesseractException;
 import net.sourceforge.tess4j.ITessAPI;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.rendering.PDFRenderer;
@@ -32,8 +32,8 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
 
     @Describe("Image or PDF file to scan with Tesseract OCR.")
     public record Input(
-        @Describe("Path to the image (PNG, JPG, TIFF) or PDF file to scan.") String filePath,
-        @Describe("Optional Tesseract language code (for example eng, cat, spa); leave blank to use default.") String language,
+        @Describe(value = "Path to the image (PNG, JPG, TIFF) or PDF file to scan.", inputHint = InputHint.FILE) String filePath,
+        @Describe(value = "Optional Tesseract language code (for example eng, cat, spa); leave blank to use default.", inputHint = InputHint.SHORT_TEXT) String language,
         @Describe("PDF page number, starting at 1. Leave blank for all pages or for an image.")
         Integer page
     ) {
@@ -117,8 +117,6 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
             return new Result(text.toString(), language, List.copyOf(boxes));
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot read OCR input: " + file, failure);
-        } catch (TesseractException failure) {
-            throw new IllegalStateException("Tesseract OCR failed: " + failure.getMessage(), failure);
         }
     }
 
@@ -126,14 +124,11 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
      * Runs a single Tesseract word-recognition pass per page so both recognized text and
      * spatial bounding boxes come from one pass (avoiding redundant double-OCR per page).
      */
-    private static void recognizePage(Tesseract tesseract, BufferedImage image, int page,
-                                      StringBuilder text, List<TextBox> boxes) throws TesseractException {
+    static void recognizePage(Tesseract tesseract, BufferedImage image, int page,
+                              StringBuilder text, List<TextBox> boxes) {
         var words = tesseract.getWords(image, ITessAPI.TessPageIteratorLevel.RIL_WORD);
         if (words == null || words.isEmpty()) {
-            String fallback = tesseract.doOCR(image);
-            if (fallback != null) {
-                text.append(fallback.strip());
-            }
+            // The word iterator has already completed recognition; a blank page has no words.
             return;
         }
 

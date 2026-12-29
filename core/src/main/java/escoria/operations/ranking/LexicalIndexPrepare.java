@@ -2,6 +2,7 @@ package escoria.operations.ranking;
 
 import escoria.core.Core;
 import escoria.core.Describe;
+import escoria.protocol.InputHint;
 import escoria.core.Operation;
 import escoria.toolkit.ComputationalStateStore;
 import escoria.toolkit.TextProcessing;
@@ -21,7 +22,7 @@ public class LexicalIndexPrepare extends Operation<LexicalIndexPrepare.Input, Le
 
     @Describe("Collection name and text items to index for BM25 retrieval.")
     public record Input(
-        @Describe("Unique name for the stored lexical index.") String collectionName,
+        @Describe(value = "Unique name for the stored lexical index.", inputHint = InputHint.SHORT_TEXT) String collectionName,
         @Describe("Ordered list of texts to index.") List<String> items
     ) {}
     @Describe("Summary of the persisted lexical index.")

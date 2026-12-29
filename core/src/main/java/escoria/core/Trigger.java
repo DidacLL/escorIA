@@ -1,6 +1,8 @@
 package escoria.core;
 
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -25,7 +27,8 @@ public abstract class Trigger implements AutoCloseable {
     private final Class<? extends Operation<?, ?>> operationClass;
     private final Object input;
     private final Object config;
-    private volatile boolean enabled;
+    // Each transition changes the stamp; odd values denote an enabled binding.
+    private volatile long activationState;
 
     /**
      * Constructs a configured Trigger bound to an Operation class.
@@ -55,7 +58,7 @@ public abstract class Trigger implements AutoCloseable {
         this.name = name.strip();
         this.operationClass = Objects.requireNonNull(operationClass, "operationClass");
         this.input = input;
-        this.enabled = enabled;
+        this.activationState = enabled ? 1 : 0;
         this.config = config;
     }
 
@@ -86,11 +89,21 @@ public abstract class Trigger implements AutoCloseable {
 
     /** Returns {@code true} if this Trigger is currently enabled. */
     public boolean isEnabled() {
-        return enabled;
+        return (activationState & 1) != 0;
     }
 
     void setEnabled(boolean enabled) {
-        this.enabled = enabled;
+        if (isEnabled() != enabled) {
+            activationState++;
+        }
+    }
+
+    long activationState() {
+        return activationState;
+    }
+
+    boolean isEnabled(long observedState) {
+        return (observedState & 1) != 0 && activationState == observedState;
     }
 
     /**
@@ -116,6 +129,7 @@ public abstract class Trigger implements AutoCloseable {
     /** Deactivates this Trigger and releases any held listener resources. */
     @Override
     public void close() {
+        setEnabled(false);
         onDisable();
     }
 
@@ -127,6 +141,19 @@ public abstract class Trigger implements AutoCloseable {
      */
     protected final void fire(Object eventData) {
         fireAndReturnRun(eventData);
+    }
+
+    /**
+     * Supplies a native observation as its documented record field when the bound Operation
+     * declares that field, or as the direct value for scalar and single-value inputs.
+     */
+    protected final Run fireNamed(String field, Object value) {
+        var inputType = core.getOperations().get(operationClass.getName()).inputType();
+        if (inputType.isRecord() && Arrays.stream(inputType.getRecordComponents())
+                .anyMatch(component -> component.getName().equals(field))) {
+            return fireAndReturnRun(Collections.singletonMap(field, value));
+        }
+        return fireAndReturnRun(value);
     }
 
     /** Handles direct activation (e.g. from {@link Core#fireTrigger(UUID, Object)} or CLI). */

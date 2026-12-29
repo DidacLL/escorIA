@@ -13,15 +13,22 @@ import java.util.concurrent.TimeoutException;
 
 import escoria.protocol.SystemResources.Gpu;
 
-/** Optional NVIDIA driver observations for the first supported GPU environment. */
-final class WindowsNvidiaGpuProbe implements SystemResourceProbe.GpuProbe {
+/** Optional NVIDIA driver observations through the platform-installed nvidia-smi utility. */
+final class NvidiaGpuProbe implements SystemResourceProbe.GpuProbe {
 
     private static final int OUTPUT_LIMIT = 64 * 1024;
     private static final long BYTES_PER_MIB = 1024L * 1024L;
 
     @Override
     public List<Gpu> read() throws IOException, InterruptedException {
-        var process = new ProcessBuilder(executable(), "--query-gpu=uuid,name,memory.total,memory.free",
+        // Compatibility fields are available on current drivers. Older drivers can still
+        // provide the original capacity observation even if that query is unsupported.
+        List<Gpu> detailed = read("uuid,name,memory.total,memory.free,compute_cap,driver_version", true);
+        return detailed == null ? Objects.requireNonNullElse(read("uuid,name,memory.total,memory.free", false), List.of()) : detailed;
+    }
+
+    private List<Gpu> read(String fields, boolean detailed) throws IOException, InterruptedException {
+        var process = new ProcessBuilder(executable(), "--query-gpu=" + fields,
             "--format=csv,noheader,nounits")
             .redirectError(ProcessBuilder.Redirect.DISCARD)
             .start();
@@ -32,11 +39,10 @@ final class WindowsNvidiaGpuProbe implements SystemResourceProbe.GpuProbe {
         });
         Thread.ofVirtual().name("Read GPU observations").start(output);
         try {
-            if (!process.waitFor(2, TimeUnit.SECONDS) || process.exitValue() != 0) {
-                return List.of();
-            }
+            if (!process.waitFor(2, TimeUnit.SECONDS)) return List.of();
+            if (process.exitValue() != 0) return null;
             byte[] data = output.get(250, TimeUnit.MILLISECONDS);
-            return data.length == OUTPUT_LIMIT ? List.of() : parse(new String(data, StandardCharsets.UTF_8));
+            return data.length == OUTPUT_LIMIT ? List.of() : parse(new String(data, StandardCharsets.UTF_8), detailed);
         } catch (ExecutionException | TimeoutException unavailable) {
             throw new IOException("Could not read NVIDIA GPU observations.", unavailable);
         } finally {
@@ -55,15 +61,29 @@ final class WindowsNvidiaGpuProbe implements SystemResourceProbe.GpuProbe {
                 return executable.toString();
             }
         }
-        return "nvidia-smi.exe";
+        return "nvidia-smi";
     }
 
     static List<Gpu> parse(String output) {
-        return output.lines().map(WindowsNvidiaGpuProbe::parseRow)
+        return parse(output, false);
+    }
+
+    private static List<Gpu> parse(String output, boolean detailed) {
+        return output.lines().map(line -> parseRow(line, detailed))
             .filter(Objects::nonNull).toList();
     }
 
-    private static Gpu parseRow(String line) {
+    private static Gpu parseRow(String line, boolean detailed) {
+        String driver = null;
+        String capability = null;
+        if (detailed) {
+            int last = line.lastIndexOf(',');
+            int previous = line.lastIndexOf(',', last - 1);
+            if (previous < 0 || last <= previous) return null;
+            driver = availableValue(line.substring(last + 1));
+            capability = availableValue(line.substring(previous + 1, last));
+            line = line.substring(0, previous);
+        }
         // The UUID and memory fields have no commas. Keep the whole name between them.
         int idEnd = line.indexOf(',');
         int freeStart = line.lastIndexOf(',');
@@ -80,7 +100,12 @@ final class WindowsNvidiaGpuProbe implements SystemResourceProbe.GpuProbe {
             name = name.substring(1, name.length() - 1).replace("\"\"", "\"");
         }
         return new Gpu(id, name, memoryBytes(line.substring(totalStart + 1, freeStart)),
-            memoryBytes(line.substring(freeStart + 1)));
+            memoryBytes(line.substring(freeStart + 1)), Gpu.Vendor.NVIDIA, capability, driver);
+    }
+
+    private static String availableValue(String text) {
+        String value = text.strip();
+        return value.isBlank() || value.startsWith("[") ? null : value;
     }
 
     private static Long memoryBytes(String text) {
