@@ -49,6 +49,21 @@ class LlamaCppSetupTest {
     }
 
     @Test
+    void runtimeFilteringHonorsOwnerCatalogOsAndArchitectureAcrossPlatforms() {
+        var archive = new LlamaCppSetup.Archive("llama.zip", "https://example.invalid/llama.zip", 1024, "0".repeat(64));
+        var catalog = new LlamaCppSetup.Catalog(List.of(
+            new LlamaCppSetup.RuntimeOption("win-cpu", "Win CPU", null, "x64", "CPU", null, List.of(archive)),
+            new LlamaCppSetup.RuntimeOption("linux-cpu", "Linux CPU", "linux", "x64", "CPU", null, List.of(archive)),
+            new LlamaCppSetup.RuntimeOption("mac-metal", "macOS Metal", "macos", "arm64", "Metal", null, List.of(archive))
+        ), List.of());
+
+        assertEquals(List.of("win-cpu"), LlamaCppSetup.runtimes(catalog, "Windows 11", "amd64").stream().map(LlamaCppSetup.RuntimeOption::id).toList());
+        assertEquals(List.of("linux-cpu"), LlamaCppSetup.runtimes(catalog, "Linux", "x86_64").stream().map(LlamaCppSetup.RuntimeOption::id).toList());
+        assertEquals(List.of("mac-metal"), LlamaCppSetup.runtimes(catalog, "Mac OS X", "aarch64").stream().map(LlamaCppSetup.RuntimeOption::id).toList());
+        assertTrue(LlamaCppSetup.runtimes(catalog, "Linux", "aarch64").isEmpty());
+    }
+
+    @Test
     void existingRuntimeMustPassCompatibilityCheckBeforeActivation() throws IOException {
         var setup = new LlamaCppSetup(root);
         Path fakeBinary = Files.writeString(root.resolve("not-llama.bat"), "@echo not a llama binary\r\n");
@@ -57,18 +72,22 @@ class LlamaCppSetupTest {
     }
 
     @Test
-    void onnxCudaSetupRecognizesOwnerProvidedRuntimeWithoutManagedDependencyBundle() throws IOException {
+    void onnxAccelerationSetupRecognizesOwnerProvidedRuntimeWithoutManagedDependencyBundle() throws IOException {
         Path customRuntime = Files.createDirectories(root.resolve("owner-ort"));
         Files.write(customRuntime.resolve(System.mapLibraryName("onnxruntime")), new byte[]{1});
         Files.write(customRuntime.resolve(System.mapLibraryName("onnxruntime4j_jni")), new byte[]{1});
-        assertTrue(OnnxCudaSetup.hasCoreRuntimeFiles(customRuntime));
+        assertTrue(OnnxAccelerationSetup.hasCoreRuntimeFiles(customRuntime));
 
         Path config = root.resolve("configuration/escoria.properties");
         Files.createDirectories(config.getParent());
         Files.writeString(config, "onnx.provider=CUDA\nonnx.native.directory=" + customRuntime.toString().replace("\\", "\\\\") + "\n");
-        var cudaSetup = new OnnxCudaSetup(root);
-        assertEquals(customRuntime.toAbsolutePath().normalize(), cudaSetup.configuredDirectory().orElseThrow());
-        assertEquals(customRuntime.toAbsolutePath().normalize(), cudaSetup.detectDirectory().orElseThrow());
+        AccelerationSetup generic = new OnnxAccelerationSetup(root);
+        assertFalse(generic.canInstallManaged(null));
+        assertEquals(customRuntime.toAbsolutePath().normalize(), generic.configuredDirectory().orElseThrow());
+        assertEquals(customRuntime.toAbsolutePath().normalize(), generic.detectDirectory().orElseThrow());
+
+        AccelerationSetup platform = AccelerationSetup.platformDefault(root);
+        assertEquals(customRuntime.toAbsolutePath().normalize(), platform.configuredDirectory().orElseThrow());
     }
 
     @Test

@@ -124,7 +124,11 @@ public class RoutineEditor extends BorderPane {
     private final Tab diagnosticsTab;
     private final Tab contractTab;
     private final Tab toolkitTab;
-    private final ToolkitJavadocIndex toolkitIndex;
+    private ToolkitJavadocIndex toolkitIndex;
+    private Label toolkitTitleLabel;
+    private TextArea toolkitMembersArea;
+    private Button toolkitImportButton;
+    private Label toolkitWarningLabel;
     private final TextField toolkitFilter = new TextField();
     private final javafx.collections.ObservableList<ToolkitJavadocIndex.ToolkitType> toolkitItems = FXCollections.observableArrayList();
     private final FilteredList<ToolkitJavadocIndex.ToolkitType> filteredToolkit = new FilteredList<>(toolkitItems, entry -> true);
@@ -158,10 +162,28 @@ public class RoutineEditor extends BorderPane {
     private void loadToolkitIndexAsync() {
         Thread.ofPlatform().daemon().name("dashboard-javadoc-index").start(() -> {
             ToolkitJavadocIndex index = ToolkitJavadocIndex.load();
-            javafx.application.Platform.runLater(() -> {
-                toolkitItems.setAll(index.topLevelTypes());
-            });
+            javafx.application.Platform.runLater(() -> applyToolkitIndex(index));
         });
+    }
+
+    private void applyToolkitIndex(ToolkitJavadocIndex index) {
+        this.toolkitIndex = index == null ? ToolkitJavadocIndex.EMPTY : index;
+        toolkitItems.setAll(this.toolkitIndex.topLevelTypes());
+        if (toolkitWarningLabel != null) {
+            boolean showWarning = !this.toolkitIndex.isEmpty() && !this.toolkitIndex.warning().isBlank();
+            toolkitWarningLabel.setText(showWarning ? this.toolkitIndex.warning() : "");
+            toolkitWarningLabel.setVisible(showWarning);
+            toolkitWarningLabel.setManaged(showWarning);
+        }
+        if (toolkitList.getSelectionModel().getSelectedItem() == null) {
+            if (!toolkitItems.isEmpty()) {
+                toolkitList.getSelectionModel().selectFirst();
+            } else if (toolkitTitleLabel != null && toolkitMembersArea != null && toolkitImportButton != null) {
+                toolkitImportButton.setDisable(true);
+                toolkitTitleLabel.setText("Toolkit index unavailable");
+                toolkitMembersArea.setText(emptyToolkitMessage());
+            }
+        }
     }
 
     RoutineEditor(KeyBindings keyBindings, ToolkitJavadocIndex toolkitIndex) {
@@ -711,6 +733,7 @@ public class RoutineEditor extends BorderPane {
 
         var titleLbl = new Label();
         titleLbl.getStyleClass().add("routine-heading");
+        this.toolkitTitleLabel = titleLbl;
 
         var membersArea = new TextArea();
         membersArea.setEditable(false);
@@ -719,11 +742,13 @@ public class RoutineEditor extends BorderPane {
         membersArea.setMinHeight(72);
         membersArea.getStyleClass().add("routine-mono-area");
         VBox.setVgrow(membersArea, Priority.ALWAYS);
+        this.toolkitMembersArea = membersArea;
 
         var importBtn = new Button("Insert & import");
         importBtn.setMinWidth(Region.USE_PREF_SIZE);
         importBtn.setTooltip(new Tooltip("Insert this Toolkit type name at the caret and add its import."));
         importBtn.setOnAction(e -> insertToolkitType(toolkitList.getSelectionModel().getSelectedItem()));
+        this.toolkitImportButton = importBtn;
 
         var openDocsBtn = new Button("Open Javadoc");
         openDocsBtn.setMinWidth(Region.USE_PREF_SIZE);
@@ -766,13 +791,16 @@ public class RoutineEditor extends BorderPane {
         var topBar = new HBox(8, toolkitFilter, openAllDocs);
         topBar.setAlignment(Pos.CENTER_LEFT);
 
-        var root = new VBox(6, topBar, split);
-        if (!toolkitIndex.isEmpty() && !toolkitIndex.warning().isBlank()) {
-            var warning = new Label(toolkitIndex.warning());
-            warning.setWrapText(true);
-            warning.getStyleClass().add("dashboard-muted");
-            root.getChildren().add(1, warning);
-        }
+        var warning = new Label();
+        warning.setWrapText(true);
+        warning.getStyleClass().add("dashboard-muted");
+        boolean showWarning = !toolkitIndex.isEmpty() && !toolkitIndex.warning().isBlank();
+        warning.setText(showWarning ? toolkitIndex.warning() : "");
+        warning.setVisible(showWarning);
+        warning.setManaged(showWarning);
+        this.toolkitWarningLabel = warning;
+
+        var root = new VBox(6, topBar, warning, split);
         root.setPadding(new Insets(6));
         root.setMinHeight(0);
         return new Tab("Toolkit", root);
@@ -1177,9 +1205,23 @@ public class RoutineEditor extends BorderPane {
     }
 
     public void ensureLoaded() {
-        if (!loaded || loadedGeneration != CoreRequest.connectionGeneration()) {
+        if (requestInFlight) return;
+        if (!loaded) {
             refresh();
+        } else if (loadedGeneration != CoreRequest.connectionGeneration()) {
+            refreshMetadataPreservingDraft();
         }
+    }
+
+    private void refreshMetadataPreservingDraft() {
+        request(client -> new LoadedData(
+            client.getFamilies(),
+            client.getOperations(),
+            client.getRoutines()
+        ), data -> {
+            boolean dirty = isDirty();
+            applyLoadedData(data, !dirty);
+        });
     }
 
     private ListCell<FamilyDTO> familyCell() {
@@ -1831,9 +1873,14 @@ public class RoutineEditor extends BorderPane {
         }
     }
 
+    private boolean isLoadedInCore(RoutineSource source) {
+        return source != null && source.className() != null && operationPicker.getItems().stream()
+            .anyMatch(op -> source.className().equals(op.className()));
+    }
+
     void setOnOpenInPlayground(Consumer<String> handler) {
         this.onOpenInPlayground = handler;
-        boolean show = handler != null && activeSource != null;
+        boolean show = handler != null && isLoadedInCore(activeSource);
         openInPlayground.setVisible(show);
         openInPlayground.setManaged(show);
     }
@@ -1845,7 +1892,7 @@ public class RoutineEditor extends BorderPane {
     private void presentSource(RoutineSource source) {
         activeSource = source;
         delete.setDisable(source == null);
-        boolean showOpen = onOpenInPlayground != null && source != null;
+        boolean showOpen = onOpenInPlayground != null && isLoadedInCore(source);
         openInPlayground.setVisible(showOpen);
         openInPlayground.setManaged(showOpen);
         restartCoreBtn.setVisible(false);
@@ -1906,57 +1953,66 @@ public class RoutineEditor extends BorderPane {
             client.getFamilies(),
             client.getOperations(),
             client.getRoutines()
-        ), data -> {
-            loaded = true;
-            loadedGeneration = CoreRequest.connectionGeneration();
-            String selectedName = activeSource == null ? null : activeSource.className();
-            String inspectedName = inspectedBuiltIn == null ? null : inspectedBuiltIn.className();
-            changingSelection = true;
-            try {
-                family.getItems().setAll(data.families());
-                operationPicker.getItems().setAll(data.operations());
-                populateTypeChoices();
-                updateContract();
-                allRoutines.clear();
-                allRoutines.addAll(data.routines());
-                routines.getSelectionModel().clearSelection();
-                routineItems.setAll(data.routines());
+        ), data -> applyLoadedData(data, true)));
+    }
 
-                var userRoutineClasses = new HashSet<String>();
-                for (var r : data.routines()) {
-                    if (r.className() != null) userRoutineClasses.add(r.className());
-                }
-                var shipped = data.operations().stream()
-                    .filter(op -> !userRoutineClasses.contains(op.className()))
-                    .sorted(Comparator
-                        .comparing(OperationDTO::advanced)
-                        .thenComparing(op -> builtInCategory(op), String.CASE_INSENSITIVE_ORDER)
-                        .thenComparing(op -> op.title() == null || op.title().isBlank()
-                            ? ClassNames.display(op.className()) : op.title(), String.CASE_INSENSITIVE_ORDER))
-                    .toList();
-                allBuiltIns.clear();
-                allBuiltIns.addAll(shipped);
-                rebuildBuiltInTree(routineFilter.getText() == null ? "" : routineFilter.getText().strip().toLowerCase(Locale.ROOT));
-            } finally {
-                changingSelection = false;
+    private void applyLoadedData(LoadedData data, boolean reloadActiveForm) {
+        loaded = true;
+        loadedGeneration = CoreRequest.connectionGeneration();
+        String selectedName = activeSource == null ? null : activeSource.className();
+        String inspectedName = inspectedBuiltIn == null ? null : inspectedBuiltIn.className();
+        changingSelection = true;
+        try {
+            family.getItems().setAll(data.families());
+            operationPicker.getItems().setAll(data.operations());
+            populateTypeChoices();
+            updateContract();
+            allRoutines.clear();
+            allRoutines.addAll(data.routines());
+            routines.getSelectionModel().clearSelection();
+            routineItems.setAll(data.routines());
+
+            var userRoutineClasses = new HashSet<String>();
+            for (var r : data.routines()) {
+                if (r.className() != null) userRoutineClasses.add(r.className());
             }
+            var shipped = data.operations().stream()
+                .filter(op -> !userRoutineClasses.contains(op.className()))
+                .sorted(Comparator
+                    .comparing(OperationDTO::advanced)
+                    .thenComparing(op -> builtInCategory(op), String.CASE_INSENSITIVE_ORDER)
+                    .thenComparing(op -> op.title() == null || op.title().isBlank()
+                        ? ClassNames.display(op.className()) : op.title(), String.CASE_INSENSITIVE_ORDER))
+                .toList();
+            allBuiltIns.clear();
+            allBuiltIns.addAll(shipped);
+            rebuildBuiltInTree(routineFilter.getText() == null ? "" : routineFilter.getText().strip().toLowerCase(Locale.ROOT));
+        } finally {
+            changingSelection = false;
+        }
+        if (reloadActiveForm) {
             RoutineSource selected = data.routines().stream()
                 .filter(item -> item.className().equals(selectedName))
                 .findFirst()
                 .orElse(null);
             presentSource(selected);
-            if (inspectedName != null) {
-                OperationDTO refreshedBuiltIn = allBuiltIns.stream()
-                    .filter(op -> inspectedName.equals(op.className()))
-                    .findFirst().orElse(null);
-                inspectedBuiltIn = refreshedBuiltIn;
-                if (refreshedBuiltIn != null) {
-                    showBuiltInInspector(refreshedBuiltIn);
-                } else {
-                    showEditorWorkspace();
-                }
+        } else {
+            restoreSelection();
+            boolean showOpen = onOpenInPlayground != null && isLoadedInCore(activeSource);
+            openInPlayground.setVisible(showOpen);
+            openInPlayground.setManaged(showOpen);
+        }
+        if (inspectedName != null) {
+            OperationDTO refreshedBuiltIn = allBuiltIns.stream()
+                .filter(op -> inspectedName.equals(op.className()))
+                .findFirst().orElse(null);
+            inspectedBuiltIn = refreshedBuiltIn;
+            if (refreshedBuiltIn != null) {
+                showBuiltInInspector(refreshedBuiltIn);
+            } else {
+                showEditorWorkspace();
             }
-        }));
+        }
     }
 
     private void rebuildBuiltInTree(String needle) {
@@ -2173,9 +2229,7 @@ public class RoutineEditor extends BorderPane {
             boolean showRestart = result.successful() && onRestartCore != null;
             restartCoreBtn.setVisible(showRestart);
             restartCoreBtn.setManaged(showRestart);
-            boolean alreadyLoaded = activeSource != null && operationPicker.getItems().stream()
-                .anyMatch(op -> activeSource.className().equals(op.className()));
-            boolean showOpen = onOpenInPlayground != null && alreadyLoaded;
+            boolean showOpen = onOpenInPlayground != null && isLoadedInCore(activeSource);
             openInPlayground.setVisible(showOpen);
             openInPlayground.setManaged(showOpen);
             var matcher = Pattern.compile("(?m)^Body line (\\d+), column (\\d+):").matcher(messages);

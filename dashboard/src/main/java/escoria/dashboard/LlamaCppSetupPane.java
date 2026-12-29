@@ -26,6 +26,7 @@ final class LlamaCppSetupPane extends VBox {
     private final LlamaCppSetup setup;
     private final SystemResources resources;
     private final Runnable configurationChanged;
+    private final Runnable busyChanged;
     private final TextField binaryPath = new TextField();
     private final TextField modelPath = new TextField();
     private final ComboBox<LlamaCppSetup.RuntimeOption> runtimes = new ComboBox<>();
@@ -49,13 +50,18 @@ final class LlamaCppSetupPane extends VBox {
     private volatile Thread worker;
 
     LlamaCppSetupPane(Path root, SystemResources resources) {
-        this(root, resources, () -> {});
+        this(root, resources, () -> {}, () -> {});
     }
 
     LlamaCppSetupPane(Path root, SystemResources resources, Runnable configurationChanged) {
+        this(root, resources, configurationChanged, () -> {});
+    }
+
+    LlamaCppSetupPane(Path root, SystemResources resources, Runnable configurationChanged, Runnable busyChanged) {
         super(10);
         this.resources = resources;
         this.configurationChanged = configurationChanged == null ? () -> {} : configurationChanged;
+        this.busyChanged = busyChanged == null ? () -> {} : busyChanged;
         setup = new LlamaCppSetup(root);
         setPadding(new Insets(10));
         var description = new Label("Optional support for local language-model generation. Install a recommended runtime and model, or reuse files you already have. Basic escorIA features work independently.");
@@ -164,7 +170,7 @@ final class LlamaCppSetupPane extends VBox {
     private void browseRuntime() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Select the local llama.cpp executable");
-        if (System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).startsWith("windows")) {
+        if (LlamaCppSetup.prefersWindowsExecutableFilter()) {
             chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Executables", "*.exe"));
         }
         var selected = chooser.showOpenDialog(getScene().getWindow());
@@ -237,12 +243,13 @@ final class LlamaCppSetupPane extends VBox {
         var option = models.getValue();
         String file = option != null && selectedRepository.equals(option.repository()) ? option.file() : null;
         start("Installing " + runtime.title() + "…", cancelled -> {
-            Path binary = setup.installRuntime(runtime, this::report, cancelled, false);
-            // A completed runtime installation is reusable if the subsequent model action fails.
+            Path binary = setup.installRuntime(runtime, this::report, cancelled, true);
+            // The verified runtime is now activated and reusable if the subsequent model action fails.
             Platform.runLater(() -> {
                 binaryPath.setText(binary.toString());
-                pendingRuntime = runtime;
+                pendingRuntime = "CPU".equalsIgnoreCase(runtime.backend()) ? null : runtime;
                 linkDetected.setVisible(false);
+                configurationChanged.run();
             });
             return setup.downloadModelWithResult(binary, selectedRepository, file, this::report, cancelled, runtime);
         }, result -> {
@@ -286,8 +293,10 @@ final class LlamaCppSetupPane extends VBox {
                 else if (problem != null) status.setText(problem.getMessage() == null ? problem.toString() : problem.getMessage());
                 else success.accept(completed);
                 refreshButtons();
+                busyChanged.run();
             });
         });
+        busyChanged.run();
         worker.start();
     }
 

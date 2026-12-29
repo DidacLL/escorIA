@@ -11,6 +11,7 @@ import java.util.function.Function;
 /** Plain entry point for launching Dashboard from an IDE or a packaged launcher. */
 public final class Main {
     private static volatile Function<Command, CompletableFuture<Boolean>> activationHandler;
+    private static volatile boolean stopped;
     private static final CompletableFuture<Function<Command, CompletableFuture<Boolean>>> startup = new CompletableFuture<>();
     private static boolean activationAvailable;
 
@@ -18,7 +19,12 @@ public final class Main {
 
     static void setActivationHandler(Function<Command, CompletableFuture<Boolean>> handler) {
         activationHandler = handler;
-        if (handler != null) startup.complete(handler);
+        if (handler != null) {
+            stopped = false;
+            startup.complete(handler);
+        } else {
+            stopped = true;
+        }
     }
 
     static boolean activationAvailable() {
@@ -32,10 +38,11 @@ public final class Main {
         FrontendActivation activation;
         try {
             activation = FrontendActivation.open(ApplicationPaths.ROOT.resolve(ApplicationPaths.DASHBOARD_ACTIVATION_DIRECTORY), command, requested -> {
+                if (stopped) return CompletableFuture.completedFuture(false);
                 var handler = activationHandler;
                 if (handler != null) return handler.apply(requested);
                 return startup.copy().orTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
-                    .thenCompose(ready -> ready.apply(requested));
+                    .thenCompose(ready -> stopped ? CompletableFuture.completedFuture(false) : ready.apply(requested));
             }, () -> Platform.runLater(Platform::exit));
             if (activation == null) return;
             activationAvailable = true;

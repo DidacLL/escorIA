@@ -263,7 +263,7 @@ final class ResourceSetupBackend {
             }
         }
         for (String key : entry.settings().keySet()) {
-            if (!allowedSettings(entry.capability()).contains(key) || entry.settings().get(key) == null) {
+            if (key == null || key.isBlank() || entry.settings().get(key) == null) {
                 throw new IOException("Invalid setting " + key + " for recommendation " + entry.id());
             }
         }

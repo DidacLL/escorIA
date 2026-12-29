@@ -51,6 +51,7 @@ public class Dashboard extends Application {
     private HomeView home;
     private PlaygroundView playground;
     private ActivityView activity;
+    private NotificationsBar notifications;
     private ConfigurationView configuration;
     private RoutineEditor routineEditor;
     private KeyBindings keyBindings;
@@ -124,7 +125,7 @@ public class Dashboard extends Application {
         views.put(Destination.ACTIVITY, activity);
 
         var topBar = buildTopBar();
-        var notifications = new NotificationsBar();
+        notifications = new NotificationsBar();
 
         boolean hideToTray = Main.activationAvailable()
             && java.awt.SystemTray.isSupported()
@@ -324,6 +325,10 @@ public class Dashboard extends Application {
     public void stop() {
         Main.setActivationHandler(null);
         setupRetry.stop();
+        if (home != null) home.setObserving(false);
+        if (playground != null) playground.setObserving(false);
+        if (activity != null) activity.dispose();
+        if (notifications != null) notifications.setObserving(false);
         if (resourceSetup != null) resourceSetup.dispose();
         if (configuration != null) configuration.dispose();
         CoreRequest.close();

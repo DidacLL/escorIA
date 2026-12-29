@@ -64,6 +64,7 @@ public class ActivityView extends BorderPane {
     private boolean loadingLabels;
     private boolean reloadRequested = true;
     private boolean observing;
+    private boolean updatingTree;
     private RunSummary inspected;
 
     private final Timeline timer = new Timeline(
@@ -107,6 +108,7 @@ public class ActivityView extends BorderPane {
 
         runs.getSelectionModel().selectedItemProperty()
             .addListener((observable, previous, selected) -> {
+                if (updatingTree) return;
                 inspected = null;
                 compare.setDisable(selected == null);
                 updateStopRunState();
@@ -385,59 +387,72 @@ public class ActivityView extends BorderPane {
             return;
         }
 
-        if (replace) {
-            var retained = available.stream()
-                .map(run -> run.id().toString())
-                .collect(java.util.stream.Collectors.toSet());
-            items.entrySet().removeIf(entry -> {
-                if (retained.contains(entry.getKey())) {
-                    return false;
-                }
-                var item = entry.getValue();
-                if (item.getParent() != null) {
-                    item.getParent().getChildren().remove(item);
-                }
-                return true;
-            });
-        }
-
-        for (var item : items.values()) {
-            var callerId = item.getValue().callerId();
-            var parent = callerId == null ? null : items.get(callerId);
-            // Caller labels need not identify a displayed Run.
-            if (parent == null || parent == item) {
-                parent = root;
+        updatingTree = true;
+        try {
+            if (replace) {
+                var retained = available.stream()
+                    .map(run -> run.id().toString())
+                    .collect(java.util.stream.Collectors.toSet());
+                items.entrySet().removeIf(entry -> {
+                    if (retained.contains(entry.getKey())) {
+                        return false;
+                    }
+                    var item = entry.getValue();
+                    if (item.getParent() != null) {
+                        item.getParent().getChildren().remove(item);
+                    }
+                    return true;
+                });
             }
-            // Do not attach a node below itself through a malformed caller chain.
-            for (var ancestor = parent; ancestor != null; ancestor = ancestor.getParent()) {
-                if (ancestor == item) {
+
+            for (var item : items.values()) {
+                var callerId = item.getValue().callerId();
+                var parent = callerId == null ? null : items.get(callerId);
+                // Caller labels need not identify a displayed Run.
+                if (parent == null || parent == item) {
                     parent = root;
-                    break;
+                }
+                // Do not attach a node below itself through a malformed caller chain.
+                for (var ancestor = parent; ancestor != null; ancestor = ancestor.getParent()) {
+                    if (ancestor == item) {
+                        parent = root;
+                        break;
+                    }
+                }
+                if (item.getParent() != parent) {
+                    if (item.getParent() != null) {
+                        item.getParent().getChildren().remove(item);
+                    }
+                    parent.getChildren().add(item);
                 }
             }
-            if (item.getParent() != parent) {
-                if (item.getParent() != null) {
-                    item.getParent().getChildren().remove(item);
-                }
-                parent.getChildren().add(item);
+
+            var order = Comparator.comparing(
+                (TreeItem<RunSummary> item) -> item.getValue().startedAt(),
+                Comparator.nullsFirst(Comparator.reverseOrder())
+            ).thenComparing(item -> item.getValue().id());
+
+            sortChildren(root, order);
+            for (var item : items.values()) {
+                sortChildren(item, order);
             }
+
+            if (selected != null
+                && items.containsKey(selected.getValue().id().toString())
+                && runs.getSelectionModel().getSelectedItem() != selected
+                && runs.getRow(selected) >= 0) {
+                runs.getSelectionModel().select(selected);
+            }
+        } finally {
+            updatingTree = false;
         }
-
-        var order = Comparator.comparing(
-            (TreeItem<RunSummary> item) -> item.getValue().startedAt(),
-            Comparator.nullsFirst(Comparator.reverseOrder())
-        ).thenComparing(item -> item.getValue().id());
-
-        sortChildren(root, order);
-        for (var item : items.values()) {
-            sortChildren(item, order);
-        }
-
-        if (selected != null
-            && items.containsKey(selected.getValue().id().toString())
-            && runs.getSelectionModel().getSelectedItem() != selected
-            && runs.getRow(selected) >= 0) {
-            runs.getSelectionModel().select(selected);
+        TreeItem<RunSummary> after = runs.getSelectionModel().getSelectedItem();
+        if (after != selected) {
+            inspected = null;
+            compare.setDisable(after == null);
+            updateStopRunState();
+            details.clear();
+            refreshDetails();
         }
     }
 
@@ -482,5 +497,10 @@ public class ActivityView extends BorderPane {
             status.setText("Could not load Run details: " + task.getException().getMessage());
         });
         CoreRequest.execute(task);
+    }
+
+    void dispose() {
+        setObserving(false);
+        logs.dispose();
     }
 }
