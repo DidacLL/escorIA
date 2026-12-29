@@ -31,23 +31,27 @@ final class WindowsGpuProbe implements SystemResourceProbe.GpuProbe {
     private boolean checkNvidia = true;
 
     @Override
-    public synchronized List<Gpu> read() throws InterruptedException {
+    public synchronized List<Gpu> read() throws IOException, InterruptedException {
         boolean inventoryKnown = inventory != null;
+        IOException dxgiFailure = null;
         if (!inventoryKnown) {
             try {
                 inventory = Dxgi.enumerateHardwareAdapters();
                 inventoryKnown = true;
-            } catch (IOException | LinkageError unavailable) {
-                // Retry hardware inventory on a subsequent sample rather than locking it empty.
+            } catch (IOException unavailable) {
+                dxgiFailure = unavailable;
+            } catch (LinkageError unavailable) {
+                dxgiFailure = new IOException("DXGI hardware enumeration is unavailable.", unavailable);
             }
         }
         List<Gpu> knownInventory = inventory == null ? List.of() : inventory;
         List<Gpu> observed = List.of();
+        IOException nvidiaFailure = null;
         if (checkNvidia) {
             try {
                 observed = nvidia.read();
             } catch (IOException unavailable) {
-                // Retain installed device information even when current memory is unavailable.
+                nvidiaFailure = unavailable;
             }
             if (inventoryKnown) {
                 checkNvidia = !observed.isEmpty() || !lastNvidia.isEmpty()
@@ -60,17 +64,105 @@ final class WindowsGpuProbe implements SystemResourceProbe.GpuProbe {
                     null, gpu.vendor(), gpu.computeCapability(), gpu.driverVersion())).toList();
             }
         }
+        if (!inventoryKnown && observed.isEmpty()) {
+            throw dxgiFailure != null ? dxgiFailure
+                : nvidiaFailure != null ? nvidiaFailure
+                : new IOException("Could not observe graphics hardware.");
+        }
         return merge(knownInventory, observed);
     }
 
-    /** Prefer the driver inventory for its active NVIDIA devices, retaining other vendors. */
+    /**
+     * Merge DXGI hardware inventory with active NVIDIA driver observations, associating entries
+     * only when supported by an unambiguous normalized name match across both sources. Unmatched
+     * DXGI adapters and unmatched NVIDIA observations are both retained without guessing identity
+     * by enumeration position.
+     */
     static List<Gpu> merge(List<Gpu> inventory, List<Gpu> nvidia) {
-        if (nvidia.isEmpty()) return inventory;
-        var result = new ArrayList<>(nvidia);
-        for (Gpu gpu : inventory) {
-            if (gpu.vendor() != Gpu.Vendor.NVIDIA) result.add(gpu);
+        if (nvidia.isEmpty()) {
+            return inventory;
         }
+        if (inventory.isEmpty()) {
+            return List.copyOf(nvidia);
+        }
+        var dxgiNvidiaIndices = new ArrayList<Integer>();
+        var dxgiNameCounts = new LinkedHashMap<String, Integer>();
+        for (int i = 0; i < inventory.size(); i++) {
+            Gpu gpu = inventory.get(i);
+            if (gpu.vendor() == Gpu.Vendor.NVIDIA) {
+                dxgiNvidiaIndices.add(i);
+                String normalized = normalizeGpuName(gpu.name());
+                if (!normalized.isEmpty()) {
+                    dxgiNameCounts.merge(normalized, 1, Integer::sum);
+                }
+            }
+        }
+        if (dxgiNvidiaIndices.isEmpty()) {
+            var result = new ArrayList<Gpu>(nvidia.size() + inventory.size());
+            result.addAll(nvidia);
+            result.addAll(inventory);
+            return List.copyOf(result);
+        }
+
+        var nvidiaNameCounts = new LinkedHashMap<String, Integer>();
+        for (Gpu gpu : nvidia) {
+            String normalized = normalizeGpuName(gpu.name());
+            if (!normalized.isEmpty()) {
+                nvidiaNameCounts.merge(normalized, 1, Integer::sum);
+            }
+        }
+
+        Gpu[] matchedForSlot = new Gpu[dxgiNvidiaIndices.size()];
+        var unmatchedNvidia = new ArrayList<Gpu>();
+        for (Gpu nvGpu : nvidia) {
+            String targetName = normalizeGpuName(nvGpu.name());
+            if (!targetName.isEmpty()
+                    && dxgiNameCounts.getOrDefault(targetName, 0) == 1
+                    && nvidiaNameCounts.getOrDefault(targetName, 0) == 1) {
+                for (int slot = 0; slot < dxgiNvidiaIndices.size(); slot++) {
+                    Gpu dxgiGpu = inventory.get(dxgiNvidiaIndices.get(slot));
+                    if (targetName.equals(normalizeGpuName(dxgiGpu.name()))) {
+                        matchedForSlot[slot] = enrichFromDxgi(nvGpu, dxgiGpu);
+                        break;
+                    }
+                }
+            } else {
+                unmatchedNvidia.add(nvGpu);
+            }
+        }
+
+        var result = new ArrayList<Gpu>(inventory.size() + unmatchedNvidia.size());
+        int nvSlot = 0;
+        for (int i = 0; i < inventory.size(); i++) {
+            Gpu gpu = inventory.get(i);
+            if (gpu.vendor() == Gpu.Vendor.NVIDIA) {
+                Gpu replacement = matchedForSlot[nvSlot++];
+                result.add(replacement != null ? replacement : gpu);
+            } else {
+                result.add(gpu);
+            }
+        }
+        result.addAll(unmatchedNvidia);
         return List.copyOf(result);
+    }
+
+    private static Gpu enrichFromDxgi(Gpu nvidiaGpu, Gpu dxgiGpu) {
+        if (nvidiaGpu.totalMemoryBytes() != null || dxgiGpu.totalMemoryBytes() == null) {
+            return nvidiaGpu;
+        }
+        return new Gpu(
+            nvidiaGpu.id(),
+            nvidiaGpu.name(),
+            dxgiGpu.totalMemoryBytes(),
+            nvidiaGpu.freeMemoryBytes(),
+            nvidiaGpu.vendor(),
+            nvidiaGpu.computeCapability(),
+            nvidiaGpu.driverVersion()
+        );
+    }
+
+    private static String normalizeGpuName(String name) {
+        return name == null ? "" : name.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
     static Gpu.Vendor vendorForPciId(int vendorId) {
@@ -182,7 +274,10 @@ final class WindowsGpuProbe implements SystemResourceProbe.GpuProbe {
                     for (int index = 0; index < 64; index++) {
                         int enumHr = (int) ENUM_ADAPTERS1.invokeExact(enumFn, factory, index, adapterOut);
                         if (enumHr == DXGI_ERROR_NOT_FOUND) break;
-                        if (enumHr < 0) break;
+                        if (enumHr < 0) {
+                            throw new IOException("IDXGIFactory1.EnumAdapters1 failed at index " + index
+                                + " (HRESULT 0x" + Integer.toHexString(enumHr) + ")");
+                        }
                         MemorySegment adapter = adapterOut.get(ADDRESS, 0);
                         if (adapter.equals(MemorySegment.NULL)) continue;
                         try {

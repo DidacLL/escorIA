@@ -67,6 +67,28 @@ class CoreTriggersTest {
         }
     }
 
+    public static class BlockingOp extends Operation<Void, String> {
+        static volatile java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
+        static volatile java.util.concurrent.atomic.AtomicInteger executions = new java.util.concurrent.atomic.AtomicInteger();
+
+        public BlockingOp(Core core) {
+            super(core);
+        }
+
+        @Override
+        protected String execute(Void input, Consumer<String> output) {
+            executions.incrementAndGet();
+            started.countDown();
+            try {
+                Thread.sleep(30_000);
+                return "completed";
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+                return "stopped";
+            }
+        }
+    }
+
     public static class TextInputOp extends Operation<String, String> {
         public TextInputOp(Core core) {
             super(core);
@@ -428,6 +450,43 @@ class CoreTriggersTest {
         assertEquals(evtTrigger.id(), afterDelete.get(0).id());
         assertEquals("persisted-evt-v2", afterDelete.get(0).name());
         assertFalse(core.getDirectoryWatcher().isWatching());
+    }
+
+    @Test
+    void disablingAndReenablingToggleHotkeyRetainsActiveRunId() throws Exception {
+        BlockingOp.started = new java.util.concurrent.CountDownLatch(1);
+        BlockingOp.executions.set(0);
+
+        var trigger = new HotkeyTrigger(
+            core,
+            UUID.randomUUID(),
+            "toggle-retention",
+            BlockingOp.class,
+            null,
+            true,
+            new HotkeyTrigger.Config("Ctrl+Alt+F9", true)
+        );
+
+        // First press starts the continuous Run.
+        trigger.onPressed();
+        assertTrue(BlockingOp.started.await(5, TimeUnit.SECONDS));
+        assertEquals(1, BlockingOp.executions.get());
+        UUID firstRunId = core.getRunExecutor().getSessionSummaries().stream()
+            .filter(summary -> BlockingOp.class.getName().equals(summary.operationClass()))
+            .map(RunSummary::id)
+            .findFirst()
+            .orElseThrow();
+
+        // Disabling and re-enabling the binding does not stop or forget the active Run.
+        trigger.onDisable();
+        assertNull(core.getRun(firstRunId).getFinishedAt());
+
+        // Pressing again after re-enabling stops the original Run instead of starting a second one.
+        trigger.onPressed();
+        RunDTO finished = awaitRun(client, firstRunId);
+        assertNotNull(finished.finishedAt());
+        assertEquals("stopped", JSON.treeToValue(finished.output(), String.class));
+        assertEquals(1, BlockingOp.executions.get());
     }
 
     private static void writeMinimalDocx(Path target, String text) throws IOException {
