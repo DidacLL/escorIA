@@ -508,6 +508,7 @@ public class HomeView extends BorderPane {
         task.setOnFailed(event -> {
             loading = false;
             if (transitioning || shutdownUnconfirmed) return;
+            if (System.nanoTime() < launchingUntilNanos) return;
             coreStatus.setText("escorIA is not running");
             setCoreBadgeStyle("status-offline");
             startCore.setDisable(false);
@@ -643,6 +644,8 @@ public class HomeView extends BorderPane {
         }
     }
 
+    private long launchingUntilNanos;
+
     private void launchCore() {
         Path launcher = findCoreLauncher();
         if (launcher == null) {
@@ -660,6 +663,7 @@ public class HomeView extends BorderPane {
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .redirectError(ProcessBuilder.Redirect.DISCARD)
                 .start();
+            launchingUntilNanos = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
             coreStatus.setText("Starting escorIA…");
             setCoreBadgeStyle("status-pending");
             startCore.setDisable(true);

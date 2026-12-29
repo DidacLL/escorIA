@@ -392,6 +392,39 @@ class CompanionSceneGraphTest {
         });
     }
 
+    @Test
+    void nativeWindowDetectorReportsMonitorAndDoubleClickAndRejectsInvalidRefresh() {
+        onFxThread(() -> {
+            double clickMs = WindowAssociation.doubleClickTimeMillis();
+            assertTrue(clickMs > 0 && clickMs <= 5000, "Unexpected double click time: " + clickMs);
+
+            var bogus = new WindowAssociation(0L, 0L, "Closed", "none.exe", 0, 0, 100, 100);
+            assertTrue(bogus.refresh().isEmpty(), "Non-existent window handle must detach on refresh");
+
+            if (WindowsWindowDetector.isSupported()) {
+                var monitor = WindowAssociation.monitorAt(0, 0);
+                assertTrue(monitor.isPresent(), "Primary Windows monitor should be observable at origin");
+                assertTrue(monitor.get().width() > 0 && monitor.get().height() > 0);
+                assertTrue(monitor.get().scaleX() > 0 && monitor.get().scaleY() > 0);
+            }
+
+            var primary = javafx.stage.Screen.getPrimary();
+            var vb = primary.getVisualBounds();
+            double radius = CompanionMorphology.DEFAULT.radius();
+            double[] snapped = Companion.resolveCornerAnchor(
+                vb.getMinX() + 100, vb.getMinY() + 100,
+                100, 100,
+                (int) Math.round(100 + 50 * primary.getOutputScaleX()),
+                (int) Math.round(100 + 40 * primary.getOutputScaleY()),
+                primary, javafx.stage.Screen.getScreens(),
+                null, null, radius
+            );
+            assertEquals(vb.getMinX() + 150, snapped[0], 1.5);
+            assertEquals(vb.getMinY() + 140, snapped[1], 1.5);
+            return null;
+        });
+    }
+
     private static <T extends Node> List<T> findAll(Parent root, Class<T> type) {
         var found = new ArrayList<T>();
         for (Node child : root.getChildrenUnmodifiable()) {

@@ -59,6 +59,25 @@ final class DashboardOrganization {
         if (listener != null) listeners.add(listener);
     }
 
+    Path file() {
+        return file;
+    }
+
+    void reload() {
+        try {
+            State next = load();
+            boolean changed = !properties(state).equals(properties(next)) || !loadNotice.isEmpty();
+            state = next;
+            loadNotice = "";
+            if (changed) {
+                for (var listener : List.copyOf(listeners)) listener.run();
+            }
+        } catch (IOException failure) {
+            loadNotice = "Could not read Dashboard organization: " + failure.getMessage();
+            LOG.log(Level.WARNING, "Could not reload Dashboard organization from " + file, failure);
+        }
+    }
+
     String loadNotice() {
         return loadNotice;
     }

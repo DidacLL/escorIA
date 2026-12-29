@@ -33,7 +33,7 @@ final class OnnxNativeRuntime {
     private static Optional<Path> configuredDirectory(Path root) {
         try {
             var settings = ModelConfig.loadFromRoot(root);
-            if (!settings.get("onnx.provider", "CPU").equalsIgnoreCase("CUDA")) {
+            if ("CPU".equalsIgnoreCase(settings.get("onnx.provider", "CPU"))) {
                 return Optional.empty();
             }
             return settings.getPath(DIRECTORY_SETTING).map(path -> path.toAbsolutePath().normalize());
@@ -49,18 +49,18 @@ final class OnnxNativeRuntime {
                 try {
                     select(directory);
                 } catch (RuntimeException failure) {
-                    LOG.log(Level.WARNING, "Cannot configure ONNX CUDA runtime", failure);
+                    LOG.log(Level.WARNING, "Cannot configure ONNX native runtime", failure);
                 }
             } else {
-                LOG.warning("ONNX CUDA runtime is incomplete at " + directory);
+                LOG.warning("ONNX native runtime is incomplete at " + directory);
             }
         });
     }
 
     private static void select(Path directory) {
         if (File.separatorChar == '\\') {
-            // cuDNN loads some components by DLL name during inference, after ORT itself is loaded.
-            // Register this directory with only this Core process, including direct Core launches.
+            // cuDNN and execution providers load companion DLLs by name after ORT itself is loaded.
+            // Register this directory with only this Core process, preserving the host's PATH.
             var kernel = SymbolLookup.libraryLookup("kernel32.dll", Arena.global());
             var setDllDirectory = Linker.nativeLinker().downcallHandle(
                 kernel.find("SetDllDirectoryW").orElseThrow(),
@@ -68,22 +68,21 @@ final class OnnxNativeRuntime {
             try (var arena = Arena.ofConfined()) {
                 MemorySegment path = arena.allocateFrom(directory.toString(), StandardCharsets.UTF_16LE);
                 if ((int) setDllDirectory.invokeExact(path) == 0) {
-                    throw new IllegalStateException("Windows could not register ONNX CUDA DLL directory: " + directory);
+                    throw new IllegalStateException("Windows could not register ONNX native DLL directory: " + directory);
                 }
             } catch (RuntimeException failure) {
                 throw failure;
             } catch (Throwable failure) {
-                throw new IllegalStateException("Cannot register ONNX CUDA DLL directory", failure);
+                throw new IllegalStateException("Cannot register ONNX native DLL directory", failure);
             }
         }
         System.setProperty(NATIVE_PROPERTY, directory.toString());
     }
 
-    private static boolean isRuntimeDirectory(Path directory) {
-        return Files.isRegularFile(directory.resolve(System.mapLibraryName("onnxruntime")))
-            && Files.isRegularFile(directory.resolve(System.mapLibraryName("onnxruntime4j_jni")))
-            && Files.isRegularFile(directory.resolve(System.mapLibraryName("onnxruntime_providers_shared")))
-            && Files.isRegularFile(directory.resolve(System.mapLibraryName("onnxruntime_providers_cuda")));
+    static boolean isRuntimeDirectory(Path directory) {
+        return directory != null && Files.isDirectory(directory)
+            && Files.isRegularFile(directory.resolve(System.mapLibraryName("onnxruntime")))
+            && Files.isRegularFile(directory.resolve(System.mapLibraryName("onnxruntime4j_jni")));
     }
 
     /** Test in a separate process, before any resident Core or native CPU runtime is started. */
@@ -91,7 +90,7 @@ final class OnnxNativeRuntime {
         if (device < 0) throw new IllegalArgumentException("CUDA device index must be nonnegative");
         directory = directory.toAbsolutePath().normalize();
         if (!isRuntimeDirectory(directory)) {
-            throw new IllegalArgumentException("ONNX CUDA runtime is incomplete at " + directory);
+            throw new IllegalArgumentException("ONNX native runtime is incomplete at " + directory);
         }
         select(directory);
         // Self-contained ONNX IR 8 / opset 13 graph: float[1] X + float[1] Y -> float[1] Z.

@@ -206,6 +206,8 @@ class CorePerformanceAndLifecycleTest {
             assertEquals(1, saved.input().get("values").get(0).get(0).asInt());
             assertArrayEquals(new int[]{1}, database.getIntermediateOutputs(run.getId(), int[].class).getFirst());
             assertArrayEquals(new int[]{2}, database.getOutput(run.getId(), int[].class));
+            assertNull(database.getOutput(null, int[].class));
+            assertTrue(database.getIntermediateOutputs(null, int[].class).isEmpty());
             assertArrayEquals(new int[]{1}, (int[]) database.restoreCheckpoint(saved.checkpoint()).values()[0]);
 
             try (var connection = DriverManager.getConnection("jdbc:sqlite:" + home.resolve("escoria.db"));
@@ -280,6 +282,34 @@ class CorePerformanceAndLifecycleTest {
         core.awaitStopped();
     }
 
+    public static final class InterruptedCloseableOp extends Operation<String, String> implements AutoCloseable {
+        static volatile CountDownLatch started;
+        static volatile AtomicBoolean closeObservedInterrupted;
+        static volatile AtomicReference<String> threadName;
+        static volatile AtomicBoolean threadDaemon;
+
+        public InterruptedCloseableOp(Core c) { super(c); }
+
+        @Override
+        protected String execute(String input, Consumer<String> output) {
+            Thread current = Thread.currentThread();
+            threadName.set(current.getName());
+            threadDaemon.set(current.isDaemon());
+            started.countDown();
+            try {
+                Thread.sleep(5_000);
+            } catch (InterruptedException interrupted) {
+                current.interrupt(); // Leave interrupt flag set when returning!
+            }
+            return "interrupted-" + input;
+        }
+
+        @Override
+        public void close() {
+            closeObservedInterrupted.set(Thread.currentThread().isInterrupted());
+        }
+    }
+
     @Test
     void runExecutorReusesThreadsWithoutLeakingInterruptsRetainsSummaryAndEvictsPersistedRun() throws Exception {
         Path home = tempDir.resolve("lifecycle");
@@ -289,27 +319,20 @@ class CorePerformanceAndLifecycleTest {
             var firstThreadName = new AtomicReference<String>();
             var firstThreadDaemon = new AtomicBoolean(false);
             var startedBlocking = new CountDownLatch(1);
+            var closeObservedInterrupted = new AtomicBoolean(true);
+            InterruptedCloseableOp.started = startedBlocking;
+            InterruptedCloseableOp.closeObservedInterrupted = closeObservedInterrupted;
+            InterruptedCloseableOp.threadName = firstThreadName;
+            InterruptedCloseableOp.threadDaemon = firstThreadDaemon;
 
             // First Run is interrupted via stop() and leaves interrupt flag set on exit.
-            Run interruptedRun = core.run(new Operation<String, String>(core) {
-                @Override
-                protected String execute(String input, Consumer<String> output) {
-                    Thread current = Thread.currentThread();
-                    firstThreadName.set(current.getName());
-                    firstThreadDaemon.set(current.isDaemon());
-                    startedBlocking.countDown();
-                    try {
-                        Thread.sleep(5_000);
-                    } catch (InterruptedException interrupted) {
-                        current.interrupt(); // Leave interrupt flag set when returning!
-                    }
-                    return "interrupted-" + input;
-                }
-            }, "first");
+            // AutoCloseable cleanup on a class-constructed Run must observe a cleared interrupt flag.
+            Run interruptedRun = core.run(InterruptedCloseableOp.class, "first");
 
             assertTrue(startedBlocking.await(5, TimeUnit.SECONDS));
             assertTrue(core.stopRun(interruptedRun.getId()));
             assertEquals("interrupted-first", interruptedRun.<String>await());
+            assertFalse(closeObservedInterrupted.get(), "AutoCloseable.close() must not observe a stale interrupt flag");
             assertTrue(firstThreadName.get().startsWith("escoria-run-"));
             assertTrue(firstThreadDaemon.get());
 

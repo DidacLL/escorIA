@@ -6,20 +6,25 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.HexFormat;
+import java.util.Locale;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongConsumer;
 import java.util.zip.ZipInputStream;
@@ -209,6 +214,60 @@ final class ResourceFileTransfer {
     static void checkCancelled(BooleanSupplier cancelled) {
         if (Thread.currentThread().isInterrupted() || cancelled.getAsBoolean()) {
             throw new CancellationException("Resource setup cancelled");
+        }
+    }
+
+    static void moveDirectory(Path source, Path target) throws IOException {
+        try {
+            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException unsupported) {
+            Files.move(source, target);
+        }
+    }
+
+    static String formatBytes(long bytes) {
+        if (bytes < 0) return "not reported";
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024L * 1024L) return String.format(Locale.ROOT, "%.0f KiB", bytes / 1024.0);
+        if (bytes < 1024L * 1024L * 1024L) {
+            return String.format(Locale.ROOT, "%.0f MiB", bytes / (1024.0 * 1024));
+        }
+        return String.format(Locale.ROOT, "%.1f GiB", bytes / (1024.0 * 1024 * 1024));
+    }
+
+    record CommandResult(int exitCode, String output) {}
+
+    /** Runs a short-lived native verification command with cooperative cancellation and bounded wait. */
+    static CommandResult runCommand(ProcessBuilder builder, long timeoutSeconds,
+                                    AtomicReference<Process> activeProcess, BooleanSupplier cancelled,
+                                    String timeoutMessage, String cancelMessage) throws IOException {
+        checkCancelled(cancelled);
+        Path log = Files.createTempFile("escoria-setup-check-", ".log");
+        Process process = null;
+        try {
+            builder.redirectErrorStream(true).redirectOutput(log.toFile());
+            process = builder.start();
+            if (activeProcess != null) activeProcess.set(process);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
+            while (!process.waitFor(100, TimeUnit.MILLISECONDS)) {
+                checkCancelled(cancelled);
+                if (System.nanoTime() >= deadline) throw new IOException(timeoutMessage);
+            }
+            checkCancelled(cancelled);
+            String output = Files.readString(log, StandardCharsets.UTF_8);
+            return new CommandResult(process.exitValue(), output);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new CancellationException(cancelMessage);
+        } finally {
+            if (process != null) {
+                if (activeProcess != null) activeProcess.compareAndSet(process, null);
+                if (process.isAlive()) {
+                    process.descendants().forEach(ProcessHandle::destroyForcibly);
+                    process.destroyForcibly();
+                }
+            }
+            Files.deleteIfExists(log);
         }
     }
 }

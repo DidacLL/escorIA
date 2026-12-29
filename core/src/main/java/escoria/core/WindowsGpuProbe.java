@@ -27,14 +27,16 @@ final class WindowsGpuProbe implements SystemResourceProbe.GpuProbe {
 
     @Override
     public List<Gpu> read() throws InterruptedException {
-        if (inventory == null) {
+        boolean inventoryKnown = inventory != null;
+        if (!inventoryKnown) {
             try {
                 inventory = inventory();
+                inventoryKnown = true;
             } catch (IOException unavailable) {
-                // The platform's inventory is optional; the independent NVIDIA utility may work.
-                inventory = List.of();
+                // Retry hardware inventory on a subsequent sample rather than locking it empty.
             }
         }
+        List<Gpu> knownInventory = inventory == null ? List.of() : inventory;
         List<Gpu> observed = List.of();
         if (checkNvidia) {
             try {
@@ -42,8 +44,10 @@ final class WindowsGpuProbe implements SystemResourceProbe.GpuProbe {
             } catch (IOException unavailable) {
                 // Retain installed device information even when current memory is unavailable.
             }
-            checkNvidia = !observed.isEmpty() || !lastNvidia.isEmpty()
-                || inventory.stream().anyMatch(gpu -> gpu.vendor() == Gpu.Vendor.NVIDIA);
+            if (inventoryKnown) {
+                checkNvidia = !observed.isEmpty() || !lastNvidia.isEmpty()
+                    || knownInventory.stream().anyMatch(gpu -> gpu.vendor() == Gpu.Vendor.NVIDIA);
+            }
             if (!observed.isEmpty()) {
                 lastNvidia = observed;
             } else {
@@ -51,7 +55,7 @@ final class WindowsGpuProbe implements SystemResourceProbe.GpuProbe {
                     null, gpu.vendor(), gpu.computeCapability(), gpu.driverVersion())).toList();
             }
         }
-        return merge(inventory, observed);
+        return merge(knownInventory, observed);
     }
 
     /** Prefer the driver inventory for its active NVIDIA devices, retaining other vendors. */

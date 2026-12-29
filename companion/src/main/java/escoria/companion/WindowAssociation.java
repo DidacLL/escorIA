@@ -79,6 +79,14 @@ public record WindowAssociation(
         return DETECTOR.refresh(this);
     }
 
+    static Optional<WindowDetector.NativeMonitor> monitorAt(int nativeX, int nativeY) {
+        return DETECTOR.monitorAt(nativeX, nativeY);
+    }
+
+    static double doubleClickTimeMillis() {
+        return DETECTOR.doubleClickTimeMillis();
+    }
+
     static String resolveProcessName(long pid) {
         return ProcessHandle.of(pid)
             .flatMap(handle -> handle.info().command())

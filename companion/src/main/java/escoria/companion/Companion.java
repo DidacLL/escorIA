@@ -7,7 +7,6 @@ import escoria.protocol.Notification;
 import escoria.protocol.OperationDTO;
 import escoria.protocol.RunDTO;
 import escoria.protocol.RunSummary;
-import java.awt.Toolkit;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -20,7 +19,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javafx.animation.KeyFrame;
@@ -91,7 +93,15 @@ public final class Companion extends Application {
     private double badgeHeight;
     private boolean badgeSizeDirty = true;
     private Rectangle2D anchorVisualBounds;
-    private final javafx.collections.ListChangeListener<Screen> screensChanged = change -> anchorVisualBounds = null;
+    private final javafx.collections.ListChangeListener<Screen> screensChanged = change ->
+        Platform.runLater(this::reclampAnchorToActiveScreens);
+    private final ExecutorService windowExecutor = Executors.newSingleThreadExecutor(action -> {
+        var thread = new Thread(action, "companion-window-inspector");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private final AtomicBoolean windowRefreshInFlight = new AtomicBoolean();
+    private double cachedMultiClickMillis = -1.0;
 
     private Timeline pollTimeline;
     private PauseTransition pressHoldTimer;
@@ -208,6 +218,7 @@ public final class Companion extends Application {
         Screen.getScreens().addListener(screensChanged);
         stage.show();
         Main.setOpenAction(() -> {
+            if (stage.isIconified()) stage.setIconified(false);
             stage.toFront();
         });
 
@@ -463,6 +474,7 @@ public final class Companion extends Application {
         double scaleY = screen.getOutputScaleY();
         var targetOpt = WindowAssociation.windowAtCursor(ProcessHandle.current().pid());
         if (targetOpt.isEmpty()) {
+            refreshQuadrantForCurrentAnchor();
             if (associatedWindow != null) {
                 setAssociatedWindow(null, true);
             }
@@ -474,15 +486,152 @@ public final class Companion extends Application {
         double cornerSnapNative = WINDOW_CORNER_SNAP_PX * Math.max(scaleX, scaleY);
         if (explicitAttachModifier || target.isNearCorner(drop.x(), drop.y(), cornerSnapNative)) {
             double[] corner = target.nearestCorner(drop.x(), drop.y());
-            // Convert relative to the actual cursor on this monitor, not the global desktop origin.
-            Rectangle2D vb = screen.getVisualBounds();
-            double r = morphology.radius();
-            anchorScreenX = clampXToBounds(pointerX + (corner[0] - drop.x()) / scaleX, vb, r);
-            anchorScreenY = clampYToBounds(pointerY + (corner[1] - drop.y()) / scaleY, vb, r);
+            double[] snapped = resolveCornerAnchor(
+                pointerX, pointerY, drop.x(), drop.y(),
+                (int) Math.round(corner[0]), (int) Math.round(corner[1]),
+                screen, Screen.getScreens(),
+                WindowAssociation.monitorAt(drop.x(), drop.y()).orElse(null),
+                WindowAssociation.monitorAt((int) Math.round(corner[0]), (int) Math.round(corner[1])).orElse(null),
+                morphology.radius()
+            );
+            anchorScreenX = snapped[0];
+            anchorScreenY = snapped[1];
+            anchorVisualBounds = null;
+            refreshQuadrantForCurrentAnchor();
             setAssociatedWindow(target, true);
-        } else if (associatedWindow != null && associatedWindow.windowHandle() != target.windowHandle()) {
-            setAssociatedWindow(null, true);
+        } else {
+            refreshQuadrantForCurrentAnchor();
+            if (associatedWindow != null && associatedWindow.windowHandle() != target.windowHandle()) {
+                setAssociatedWindow(null, true);
+            }
         }
+    }
+
+    /**
+     * Converts a Win32 native corner point to a clamped JavaFX logical anchor, preserving accuracy
+     * across multi-monitor and mixed-DPI layouts when a window spans monitors.
+     */
+    static double[] resolveCornerAnchor(
+        double pointerX, double pointerY,
+        int cursorNativeX, int cursorNativeY,
+        int cornerNativeX, int cornerNativeY,
+        Screen cursorScreen,
+        List<Screen> screens,
+        WindowDetector.NativeMonitor cursorMonitor,
+        WindowDetector.NativeMonitor cornerMonitor,
+        double radius
+    ) {
+        double scaleX = cursorScreen.getOutputScaleX();
+        double scaleY = cursorScreen.getOutputScaleY();
+        double logicalX;
+        double logicalY;
+        Screen targetScreen = cursorScreen;
+        boolean crossMonitor = cursorMonitor != null && cornerMonitor != null
+            && (cursorMonitor.left() != cornerMonitor.left() || cursorMonitor.top() != cornerMonitor.top());
+        if (crossMonitor) {
+            Screen matched = matchScreen(cursorScreen, cursorMonitor, cornerMonitor, screens);
+            if (matched != null) {
+                targetScreen = matched;
+                logicalX = matched.getBounds().getMinX()
+                    + (cornerNativeX - cornerMonitor.left()) / matched.getOutputScaleX();
+                logicalY = matched.getBounds().getMinY()
+                    + (cornerNativeY - cornerMonitor.top()) / matched.getOutputScaleY();
+            } else {
+                logicalX = pointerX + (cornerNativeX - cursorNativeX) / scaleX;
+                logicalY = pointerY + (cornerNativeY - cursorNativeY) / scaleY;
+                targetScreen = resolveScreenIn(logicalX, logicalY, screens, cursorScreen);
+            }
+        } else {
+            logicalX = pointerX + (cornerNativeX - cursorNativeX) / scaleX;
+            logicalY = pointerY + (cornerNativeY - cursorNativeY) / scaleY;
+        }
+        Rectangle2D vb = targetScreen.getVisualBounds();
+        return new double[] { clampXToBounds(logicalX, vb, radius), clampYToBounds(logicalY, vb, radius) };
+    }
+
+    private static Screen matchScreen(Screen cursorScreen, WindowDetector.NativeMonitor cursorMonitor,
+                                      WindowDetector.NativeMonitor cornerMonitor, List<Screen> screens) {
+        if (cornerMonitor == null || screens == null || screens.isEmpty()) return null;
+        int dirX = Integer.compare(cornerMonitor.left(), cursorMonitor.left());
+        int dirY = Integer.compare(cornerMonitor.top(), cursorMonitor.top());
+        Screen best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (Screen candidate : screens) {
+            if (candidate.equals(cursorScreen)) continue;
+            double physW = candidate.getBounds().getWidth() * candidate.getOutputScaleX();
+            double physH = candidate.getBounds().getHeight() * candidate.getOutputScaleY();
+            double diff = Math.abs(physW - cornerMonitor.width()) + Math.abs(physH - cornerMonitor.height())
+                + 200.0 * (Math.abs(candidate.getOutputScaleX() - cornerMonitor.scaleX())
+                    + Math.abs(candidate.getOutputScaleY() - cornerMonitor.scaleY()));
+            if (dirX != 0 && Double.compare(candidate.getBounds().getMinX(), cursorScreen.getBounds().getMinX()) != dirX) {
+                diff += 1000.0;
+            }
+            if (dirY != 0 && Double.compare(candidate.getBounds().getMinY(), cursorScreen.getBounds().getMinY()) != dirY) {
+                diff += 1000.0;
+            }
+            if (diff < bestScore) {
+                bestScore = diff;
+                best = candidate;
+            }
+        }
+        return bestScore <= 32.0 ? best : null;
+    }
+
+    private static Screen resolveScreenIn(double screenX, double screenY, List<Screen> screens, Screen fallback) {
+        for (Screen candidate : screens) {
+            if (candidate.getBounds().contains(screenX, screenY)) return candidate;
+        }
+        return fallback;
+    }
+
+    private void refreshQuadrantForCurrentAnchor() {
+        if (view == null || surfaceContent == null) return;
+        UnfoldQuadrant next = UnfoldQuadrant.forScreenPoint(anchorScreenX, anchorScreenY, anchorVisualBounds());
+        if (next != quadrant) {
+            quadrant = next;
+            view.setQuadrant(quadrant);
+            surfaceContent.syncQuadrant(quadrant);
+        }
+    }
+
+    private void reclampAnchorToActiveScreens() {
+        anchorVisualBounds = null;
+        if (shutdownDone || stage == null) return;
+        Rectangle2D vb = resolveScreen(anchorScreenX, anchorScreenY).getVisualBounds();
+        double r = morphology.radius();
+        double clampedX = clampXToBounds(anchorScreenX, vb, r);
+        double clampedY = clampYToBounds(anchorScreenY, vb, r);
+        if (Math.abs(clampedX - anchorScreenX) > 0.5 || Math.abs(clampedY - anchorScreenY) > 0.5) {
+            anchorScreenX = clampedX;
+            anchorScreenY = clampedY;
+            settings = settings.withAnchor(anchorScreenX, anchorScreenY);
+            persistSettings();
+        }
+        updateStageBounds();
+    }
+
+    private void refreshAssociatedWindowAsync() {
+        WindowAssociation previous = associatedWindow;
+        if (previous == null || shutdownDone || !windowRefreshInFlight.compareAndSet(false, true)) return;
+        windowExecutor.execute(() -> {
+            try {
+                var latest = previous.refresh();
+                Platform.runLater(() -> {
+                    if (shutdownDone || associatedWindow == null
+                        || associatedWindow.windowHandle() != previous.windowHandle()) {
+                        return;
+                    }
+                    if (latest.isPresent()) {
+                        associatedWindow = latest.get();
+                        refreshMenuContext();
+                    } else {
+                        setAssociatedWindow(null, true);
+                    }
+                });
+            } finally {
+                windowRefreshInFlight.set(false);
+            }
+        });
     }
 
     private void refreshAssociatedWindow() {
@@ -633,6 +782,7 @@ public final class Companion extends Application {
         }
         view.setBriefMessage(message);
         if (!animator.isSurfaceTargetOpen() || animator.getActiveSurface() == CompanionGesture.COMMUNICATE) {
+            refreshQuadrantForCurrentAnchor();
             view.clearPanelSizeOverride();
             animator.openSurface(CompanionGesture.COMMUNICATE, BRIEF_AUTO_RETRACT_SECONDS);
             updateStageBounds();
@@ -874,7 +1024,7 @@ public final class Companion extends Application {
 
                 surfaceContent.setStatusText("Core connected");
                 surfaceContent.updateNotifications(latestPending, this::handleNotificationResponse);
-                refreshAssociatedWindow();
+                refreshAssociatedWindowAsync();
                 refreshMenuContext();
 
                 observeActiveRuns(snapshot.activeRuns());
@@ -1180,13 +1330,16 @@ public final class Companion extends Application {
         if (coreConnected) {
             gateway.emitStopBestEffort(CompanionEvents.InteractionPayload.of("stop", associatedWindow));
         }
+        windowExecutor.shutdownNow();
         gateway.shutdown();
     }
 
-    private static double multiClickIntervalMillis() {
-        Object setting = Toolkit.getDefaultToolkit().getDesktopProperty("awt.multiClickInterval");
-        return setting instanceof Number interval && interval.doubleValue() > 0
-            ? interval.doubleValue() : DEFAULT_MULTI_CLICK_MS;
+    private double multiClickIntervalMillis() {
+        if (cachedMultiClickMillis <= 0) {
+            double nativeMs = WindowAssociation.doubleClickTimeMillis();
+            cachedMultiClickMillis = nativeMs > 0 ? nativeMs : DEFAULT_MULTI_CLICK_MS;
+        }
+        return cachedMultiClickMillis;
     }
 
     private static void cancelTimer(PauseTransition timer) {

@@ -62,9 +62,12 @@ public class LogView extends BorderPane {
             return thread;
         });
     // Only readerExecutor uses these values; the JavaFX thread owns all controls.
+    private static final long MAX_INITIAL_BYTES = 512L * 1024;
+    private static final int MAX_DISPLAY_CHARS = 512 * 1024;
     private BufferedReader reader;
     private Path openedFile;
     private Object fileKey;
+    private java.nio.file.attribute.FileTime fileCreationTime;
     private long observedSize;
     private long readerRevision = -1;
     private volatile long revision;
@@ -205,20 +208,37 @@ public class LogView extends BorderPane {
         try {
             BasicFileAttributes attributes = Files.readAttributes(selected, BasicFileAttributes.class);
             boolean replace = reader == null || !selected.equals(openedFile)
-                || readerRevision != requestedRevision || !Objects.equals(fileKey, attributes.fileKey())
+                || readerRevision != requestedRevision
+                || !Objects.equals(fileKey, attributes.fileKey())
+                || (fileKey == null && !Objects.equals(fileCreationTime, attributes.creationTime()))
                 || attributes.size() < observedSize;
             if (replace) {
                 closeReader();
-                reader = Files.newBufferedReader(selected);
+                var channel = java.nio.channels.FileChannel.open(selected, java.nio.file.StandardOpenOption.READ);
+                boolean truncated = attributes.size() > MAX_INITIAL_BYTES;
+                if (truncated) {
+                    channel.position(attributes.size() - MAX_INITIAL_BYTES);
+                }
+                reader = new BufferedReader(java.nio.channels.Channels.newReader(channel, java.nio.charset.StandardCharsets.UTF_8));
+                if (truncated) {
+                    reader.readLine(); // Skip partial leading line after seek.
+                }
                 openedFile = selected;
                 fileKey = attributes.fileKey();
+                fileCreationTime = attributes.creationTime();
                 readerRevision = requestedRevision;
             }
             observedSize = attributes.size();
             var text = new StringBuilder();
             String line;
             while (requestedRevision == revision && (line = reader.readLine()) != null) {
-                if (filter.includes(line)) text.append(line).append('\n');
+                if (filter.includes(line)) {
+                    text.append(line).append('\n');
+                    if (text.length() > MAX_DISPLAY_CHARS) {
+                        int drop = text.indexOf("\n", text.length() - MAX_DISPLAY_CHARS);
+                        if (drop > 0) text.delete(0, drop + 1);
+                    }
+                }
             }
             return new LogUpdate(available, selected, text.toString(), replace);
         } catch (IOException failure) {
@@ -243,6 +263,14 @@ public class LogView extends BorderPane {
         int anchor = content.getAnchor();
         int caret = content.getCaretPosition();
         content.appendText(text);
+        if (content.getLength() > MAX_DISPLAY_CHARS) {
+            int excess = content.getLength() - MAX_DISPLAY_CHARS;
+            int newline = content.getText(0, Math.min(content.getLength(), excess + 256)).indexOf('\n', excess);
+            int trimEnd = newline >= 0 ? newline + 1 : excess;
+            content.deleteText(0, trimEnd);
+            anchor = Math.max(0, anchor - trimEnd);
+            caret = Math.max(0, caret - trimEnd);
+        }
         if (!follow.isSelected()) {
             content.selectRange(anchor, caret);
             content.setScrollTop(scrollTop);

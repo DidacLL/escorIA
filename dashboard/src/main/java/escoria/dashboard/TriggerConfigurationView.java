@@ -11,6 +11,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import javafx.concurrent.Task;
@@ -45,6 +46,8 @@ import tools.jackson.databind.json.JsonMapper;
  * selected or new Trigger directly on the right without modal dialogs.
  */
 final class TriggerConfigurationView extends BorderPane {
+
+    private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     private record Discovery(
         List<TriggerDTO> triggers,
@@ -184,10 +187,19 @@ final class TriggerConfigurationView extends BorderPane {
             }
         });
         bindings.getSelectionModel().selectedItemProperty().addListener((o, prev, current) -> {
-            if (!populating && current != null) {
-                creatingNew = false;
-                loadTriggerIntoForm(current);
+            if (populating || current == null) return;
+            if (isFormDirty() && !confirmDiscard("Discard unsaved trigger changes?")) {
+                populating = true;
+                try {
+                    if (prev != null) bindings.getSelectionModel().select(prev);
+                    else bindings.getSelectionModel().clearSelection();
+                } finally {
+                    populating = false;
+                }
+                return;
             }
+            creatingNew = false;
+            loadTriggerIntoForm(current);
         });
 
         var railHeader = new FlowPane(6, 4, newTriggerBtn, refreshBtn);
@@ -311,14 +323,20 @@ final class TriggerConfigurationView extends BorderPane {
             try {
                 typeBox.getItems().setAll(discovery.types());
                 eventBox.getItems().setAll(discovery.events().stream().map(DeclaredEventDTO::name).toList());
-                operationBox.getItems().setAll(sortedOperations);
                 applyTriggerFilter(selectId);
             } finally {
                 populating = false;
             }
+            filterOperationChoices(operationFilter.getText());
 
             busy = false;
             status.setText("");
+
+            if (selectId == null && isFormDirty()) {
+                status.setText("Unsaved trigger edits preserved. Save or select another trigger to discard.");
+                updateControlStates();
+                return;
+            }
 
             TriggerDTO current = bindings.getSelectionModel().getSelectedItem();
             if (current != null) {
@@ -363,6 +381,7 @@ final class TriggerConfigurationView extends BorderPane {
 
     private void startNewTrigger() {
         if (discovery == null || discovery.types().isEmpty() || sortedOperations.isEmpty()) return;
+        if (isFormDirty() && !confirmDiscard("Discard unsaved trigger changes and start a new trigger?")) return;
         creatingNew = true;
         editingTrigger = null;
         populating = true;
@@ -373,7 +392,6 @@ final class TriggerConfigurationView extends BorderPane {
             typeBox.setDisable(false);
             typeBox.getSelectionModel().selectFirst();
             operationFilter.clear();
-            operationBox.getItems().setAll(sortedOperations);
             operationBox.getSelectionModel().clearSelection();
             operationDescription.setText("");
             useInput.setSelected(false);
@@ -383,6 +401,7 @@ final class TriggerConfigurationView extends BorderPane {
         } finally {
             populating = false;
         }
+        filterOperationChoices("");
         onTypeChanged(typeBox.getValue());
         updateControlStates();
         nameField.requestFocus();
@@ -402,7 +421,6 @@ final class TriggerConfigurationView extends BorderPane {
             typeBox.setValue(matchedType);
 
             operationFilter.clear();
-            operationBox.getItems().setAll(sortedOperations);
             OperationDTO matchedOp = sortedOperations.stream()
                 .filter(op -> op.className().equals(trigger.operationClass()))
                 .findFirst().orElse(null);
@@ -421,9 +439,53 @@ final class TriggerConfigurationView extends BorderPane {
         } finally {
             populating = false;
         }
+        filterOperationChoices("");
         onTypeChanged(typeBox.getValue());
         onOperationChanged(operationBox.getValue());
         updateControlStates();
+    }
+
+    boolean isFormDirty() {
+        if (!editorForm.isVisible()) return false;
+        if (creatingNew) {
+            return !nameField.getText().isBlank() || operationBox.getValue() != null || useInput.isSelected();
+        }
+        if (editingTrigger == null) return false;
+        if (!Objects.equals(nameField.getText().strip(), editingTrigger.name())) return true;
+        if (enabledCheck.isSelected() != editingTrigger.enabled()) return true;
+        OperationDTO selectedOp = operationBox.getValue();
+        if (selectedOp == null || !Objects.equals(selectedOp.className(), editingTrigger.operationClass())) return true;
+        boolean hadInput = editingTrigger.input() != null && !editingTrigger.input().isNull();
+        if (useInput.isSelected() != hadInput) return true;
+        try {
+            FieldDTO eventField = declaredEventField(typeBox.getValue());
+            if (eventField != null) {
+                JsonNode saved = editingTrigger.config() == null ? null : editingTrigger.config().get(eventField.name());
+                String savedEvent = saved == null || saved.isNull() ? "" : saved.asString();
+                String currentEvent = eventBox.getEditor().getText() == null ? "" : eventBox.getEditor().getText().strip();
+                if (!Objects.equals(currentEvent, savedEvent)) return true;
+            } else {
+                JsonNode currentConfig = MAPPER.valueToTree(genericConfig.value());
+                JsonNode savedConfig = editingTrigger.config();
+                if (!Objects.equals(currentConfig, savedConfig)) return true;
+            }
+            if (useInput.isSelected()) {
+                JsonNode currentInput = MAPPER.valueToTree(inputEditor.value());
+                if (!Objects.equals(currentInput, editingTrigger.input())) return true;
+            }
+        } catch (RuntimeException invalidEdit) {
+            return true;
+        }
+        return false;
+    }
+
+    private boolean confirmDiscard(String message) {
+        var discard = new ButtonType("Discard");
+        var cancel = new ButtonType("Cancel", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
+        var alert = new Alert(Alert.AlertType.CONFIRMATION, message, discard, cancel);
+        alert.setTitle("Unsaved trigger changes");
+        if (getScene() != null && getScene().getWindow() != null) alert.initOwner(getScene().getWindow());
+        return alert.showAndWait().orElse(cancel) == discard;
     }
 
     private static FieldDTO declaredEventField(TriggerTypeDTO trigger) {
