@@ -25,6 +25,7 @@ import javafx.util.StringConverter;
 final class LlamaCppSetupPane extends VBox {
     private final LlamaCppSetup setup;
     private final SystemResources resources;
+    private final Runnable configurationChanged;
     private final TextField binaryPath = new TextField();
     private final TextField modelPath = new TextField();
     private final ComboBox<LlamaCppSetup.RuntimeOption> runtimes = new ComboBox<>();
@@ -48,8 +49,13 @@ final class LlamaCppSetupPane extends VBox {
     private volatile Thread worker;
 
     LlamaCppSetupPane(Path root, SystemResources resources) {
+        this(root, resources, () -> {});
+    }
+
+    LlamaCppSetupPane(Path root, SystemResources resources, Runnable configurationChanged) {
         super(10);
         this.resources = resources;
+        this.configurationChanged = configurationChanged == null ? () -> {} : configurationChanged;
         setup = new LlamaCppSetup(root);
         setPadding(new Insets(10));
         var description = new Label("Optional support for local language-model generation. Install a recommended runtime and model, or reuse files you already have. Basic escorIA features work independently.");
@@ -149,8 +155,9 @@ final class LlamaCppSetupPane extends VBox {
             }
             if (initial.model() != null) modelPath.setText(initial.model().toString());
             status.setText(initial.configured() != null ? "Runtime configured."
-                : detectedRuntime != null ? "Existing llama.cpp found at " + detectedRuntime + ". Select it explicitly or install the recommended runtime."
+                : detectedRuntime != null ? "Existing llama.cpp found at " + detectedRuntime + ". Select it explicitly or install a runtime."
                 : "Install a runtime to download a language model, or reuse your own files.");
+            configurationChanged.run();
         });
     }
 
@@ -166,11 +173,12 @@ final class LlamaCppSetupPane extends VBox {
     }
 
     private void linkRuntime(Path binary) {
-        start("Linking runtime…", cancelled -> setup.useBinary(binary), path -> {
+        start("Checking llama.cpp compatibility…", cancelled -> setup.useBinary(binary, cancelled), path -> {
             binaryPath.setText(path.toString());
             linkDetected.setVisible(false);
             pendingRuntime = null;
-            status.setText("Runtime configured.");
+            status.setText("Runtime verified and configured.");
+            configurationChanged.run();
         });
     }
 
@@ -182,24 +190,26 @@ final class LlamaCppSetupPane extends VBox {
         if (selected == null) return;
         var runtime = pendingRuntime;
         Path binary = runtime == null ? null : Path.of(binaryPath.getText());
-        start("Linking model…", cancelled -> runtime == null ? setup.useModel(selected.toPath())
-            : setup.useModel(selected.toPath(), binary, runtime, this::report, cancelled), path -> {
+        start("Checking model…", cancelled -> runtime == null
+            ? new LlamaCppSetup.ModelActivation(setup.useModel(selected.toPath()), true)
+            : setup.useModel(selected.toPath(), binary, runtime, this::report, cancelled), result -> {
             pendingRuntime = null;
-            modelPath.setText(path.toString());
-            status.setText("Model configured.");
+            modelPath.setText(result.model().toString());
+            status.setText(result.gpuOffloaded() ? "Model verified and configured."
+                : "Model configured (verified on CPU; GPU offload was not used).");
+            configurationChanged.run();
         });
     }
 
     private void installSelectedRuntime() {
         var option = runtimes.getValue();
         if (option == null) return;
-        start("Installing " + option.title() + "…", cancelled -> setup.installRuntime(option, this::report, cancelled), path -> {
+        start("Installing " + option.title() + "…", cancelled -> setup.installRuntime(option, this::report, cancelled, true), path -> {
             binaryPath.setText(path.toString());
             linkDetected.setVisible(false);
             pendingRuntime = "CPU".equalsIgnoreCase(option.backend()) ? null : option;
-            status.setText("CPU".equalsIgnoreCase(option.backend())
-                ? "Runtime installed and configured. You can now download a model."
-                : "Runtime downloaded. Download or select a model to check GPU inference and activate it.");
+            status.setText("Runtime verified and configured. You can now download or select a GGUF model.");
+            configurationChanged.run();
         });
     }
 
@@ -209,12 +219,14 @@ final class LlamaCppSetupPane extends VBox {
         var option = models.getValue();
         String file = option != null && selectedRepository.equals(option.repository()) ? option.file() : null;
         var runtime = pendingRuntime;
-        start("Downloading model…", cancelled -> {
-            return setup.downloadModel(binary, selectedRepository, file, this::report, cancelled, runtime);
-        }, path -> {
-            modelPath.setText(path.toString());
+        start("Downloading model…", cancelled ->
+            setup.downloadModelWithResult(binary, selectedRepository, file, this::report, cancelled, runtime), result -> {
+            modelPath.setText(result.model().toString());
             pendingRuntime = null;
-            status.setText("Model downloaded and configured. The local llama.cpp cache can be reused by other tools.");
+            status.setText(result.gpuOffloaded()
+                ? "Model downloaded and configured. The local llama.cpp cache can be reused by other tools."
+                : "Model downloaded and configured (verified on CPU; GPU offload was not used).");
+            configurationChanged.run();
         });
     }
 
@@ -232,11 +244,14 @@ final class LlamaCppSetupPane extends VBox {
                 pendingRuntime = runtime;
                 linkDetected.setVisible(false);
             });
-            return setup.downloadModel(binary, selectedRepository, file, this::report, cancelled, runtime);
-        }, path -> {
-            modelPath.setText(path.toString());
+            return setup.downloadModelWithResult(binary, selectedRepository, file, this::report, cancelled, runtime);
+        }, result -> {
+            modelPath.setText(result.model().toString());
             pendingRuntime = null;
-            status.setText("Runtime and model installed, configured and checked with a short inference.");
+            status.setText(result.gpuOffloaded()
+                ? "Runtime and model installed, configured and verified with a short inference."
+                : "Runtime and model installed and configured (verified on CPU; GPU offload was not used).");
+            configurationChanged.run();
         });
     }
 

@@ -79,6 +79,7 @@ final class ResourceSetupWindow {
     private final VBox optional = new VBox(8);
     private final Button start = new Button("Start setup");
     private final Button skip = new Button("Skip setup");
+    private final Button reload = new Button("Reload catalogs");
     private final Button retry = new Button("Retry recommendations");
     private final Button cancel = new Button("Cancel setup");
     private final Button done = new Button("Close");
@@ -162,6 +163,7 @@ final class ResourceSetupWindow {
         start.getStyleClass().add("primary-action");
         start.setOnAction(event -> provision());
         skip.setOnAction(event -> recordSkip());
+        reload.setOnAction(event -> load(null));
         retry.setOnAction(event -> load(null));
         cancel.setOnAction(event -> requestCancellation());
         done.setOnAction(event -> closeWhenIdle(null));
@@ -175,7 +177,7 @@ final class ResourceSetupWindow {
             restartRequired = false;
             closeWhenIdle(restartCore);
         });
-        var buttons = new FlowPane(8, 6, start, skip, retry, cancel, restart, done);
+        var buttons = new FlowPane(8, 6, start, skip, reload, retry, cancel, restart, done);
         status.setWrapText(true);
         progress.setMaxWidth(Double.MAX_VALUE);
         showProgress(false);
@@ -289,7 +291,7 @@ final class ResourceSetupWindow {
             return;
         }
         status.setText("Reading local resource choices…");
-        llamaPane = new LlamaCppSetupPane(root, snapshot);
+        llamaPane = new LlamaCppSetupPane(root, snapshot, configurationChanged);
         var optionalHeading = new Label("Optional language model");
         optionalHeading.getStyleClass().add("dashboard-section-title");
         optional.getChildren().setAll(optionalHeading, llamaPane);
@@ -324,6 +326,7 @@ final class ResourceSetupWindow {
             loaded = true;
             status.setText("Review the choices and select Start setup when ready. Recommendations are editable in Configuration ("
                 + ResourceSetupBackend.CATALOG_FILE + ").");
+            configurationChanged.run();
             updateControls();
         });
         task.setOnFailed(event -> {
@@ -560,6 +563,8 @@ final class ResourceSetupWindow {
         boolean applying = provisioning || recordingDecision;
         start.setDisable(!loaded || loading || applying);
         skip.setDisable(loading || applying);
+        reload.setVisible(loaded && !loading && !applying);
+        reload.setManaged(reload.isVisible());
         retry.setVisible(!loaded && !loading && !applying);
         retry.setManaged(retry.isVisible());
         cancel.setVisible(provisioning);
@@ -583,13 +588,7 @@ final class ResourceSetupWindow {
     }
 
     static String formatBytes(long bytes) {
-        if (bytes < 0) return "not reported";
-        if (bytes < 1024) return bytes + " B";
-        if (bytes < 1024L * 1024L) return String.format(java.util.Locale.ROOT, "%.0f KiB", bytes / 1024.0);
-        if (bytes < 1024L * 1024L * 1024L) {
-            return String.format(java.util.Locale.ROOT, "%.0f MiB", bytes / (1024.0 * 1024));
-        }
-        return String.format(java.util.Locale.ROOT, "%.1f GiB", bytes / (1024.0 * 1024 * 1024));
+        return ResourceFileTransfer.formatBytes(bytes);
     }
 
     private static String formatHardware(SystemResources resources) {

@@ -239,9 +239,11 @@ public class ActivityView extends BorderPane {
     private void refreshLabels() {
         if (loadingLabels) return;
         loadingLabels = true;
+        long generation = CoreRequest.connectionGeneration();
         var task = CoreRequest.createInspection(CoreClient::getOperations);
         task.setOnSucceeded(event -> {
             loadingLabels = false;
+            labelsGeneration = generation;
             labels.update(task.getValue());
             runs.refresh();
             inspected = null;
@@ -251,9 +253,15 @@ public class ActivityView extends BorderPane {
         CoreRequest.execute(task);
     }
 
+    private long labelsGeneration = -1;
+    private long lastUnchangedDetailRefreshNanos;
+
     private void refresh() {
         if (!observing || logsModeBtn.isSelected() || loadingRuns) {
             return;
+        }
+        if (labelsGeneration != CoreRequest.connectionGeneration()) {
+            refreshLabels();
         }
 
         boolean replace = reloadRequested;
@@ -286,7 +294,11 @@ public class ActivityView extends BorderPane {
                 }
                 status.setText("");
                 updateStopRunState();
-                refreshDetails();
+                long now = System.nanoTime();
+                if (changed || now - lastUnchangedDetailRefreshNanos >= java.util.concurrent.TimeUnit.SECONDS.toNanos(1)) {
+                    lastUnchangedDetailRefreshNanos = now;
+                    refreshDetails();
+                }
             }
             if (reloadRequested) {
                 refresh();

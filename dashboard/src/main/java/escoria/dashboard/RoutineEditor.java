@@ -144,13 +144,24 @@ public class RoutineEditor extends BorderPane {
     private boolean updatingClassName;
     private boolean requestInFlight;
     private boolean loaded;
+    private long loadedGeneration = -1;
 
     public RoutineEditor() {
-        this(new KeyBindings(), ToolkitJavadocIndex.load());
+        this(new KeyBindings());
     }
 
     RoutineEditor(KeyBindings keyBindings) {
-        this(keyBindings, ToolkitJavadocIndex.load());
+        this(keyBindings, ToolkitJavadocIndex.EMPTY);
+        loadToolkitIndexAsync();
+    }
+
+    private void loadToolkitIndexAsync() {
+        Thread.ofPlatform().daemon().name("dashboard-javadoc-index").start(() -> {
+            ToolkitJavadocIndex index = ToolkitJavadocIndex.load();
+            javafx.application.Platform.runLater(() -> {
+                toolkitItems.setAll(index.topLevelTypes());
+            });
+        });
     }
 
     RoutineEditor(KeyBindings keyBindings, ToolkitJavadocIndex toolkitIndex) {
@@ -1166,7 +1177,7 @@ public class RoutineEditor extends BorderPane {
     }
 
     public void ensureLoaded() {
-        if (!loaded) {
+        if (!loaded || loadedGeneration != CoreRequest.connectionGeneration()) {
             refresh();
         }
     }
@@ -1897,7 +1908,9 @@ public class RoutineEditor extends BorderPane {
             client.getRoutines()
         ), data -> {
             loaded = true;
+            loadedGeneration = CoreRequest.connectionGeneration();
             String selectedName = activeSource == null ? null : activeSource.className();
+            String inspectedName = inspectedBuiltIn == null ? null : inspectedBuiltIn.className();
             changingSelection = true;
             try {
                 family.getItems().setAll(data.families());
@@ -1932,6 +1945,17 @@ public class RoutineEditor extends BorderPane {
                 .findFirst()
                 .orElse(null);
             presentSource(selected);
+            if (inspectedName != null) {
+                OperationDTO refreshedBuiltIn = allBuiltIns.stream()
+                    .filter(op -> inspectedName.equals(op.className()))
+                    .findFirst().orElse(null);
+                inspectedBuiltIn = refreshedBuiltIn;
+                if (refreshedBuiltIn != null) {
+                    showBuiltInInspector(refreshedBuiltIn);
+                } else {
+                    showEditorWorkspace();
+                }
+            }
         }));
     }
 
@@ -2149,7 +2173,9 @@ public class RoutineEditor extends BorderPane {
             boolean showRestart = result.successful() && onRestartCore != null;
             restartCoreBtn.setVisible(showRestart);
             restartCoreBtn.setManaged(showRestart);
-            boolean showOpen = onOpenInPlayground != null && activeSource != null;
+            boolean alreadyLoaded = activeSource != null && operationPicker.getItems().stream()
+                .anyMatch(op -> activeSource.className().equals(op.className()));
+            boolean showOpen = onOpenInPlayground != null && alreadyLoaded;
             openInPlayground.setVisible(showOpen);
             openInPlayground.setManaged(showOpen);
             var matcher = Pattern.compile("(?m)^Body line (\\d+), column (\\d+):").matcher(messages);

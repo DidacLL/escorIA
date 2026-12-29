@@ -152,6 +152,7 @@ public class PlaygroundView extends BorderPane {
     private boolean observing;
     private boolean loadingResult;
     private boolean finished;
+    private boolean rebuildingTree;
 
     private final Timeline resultTimer = new Timeline(
         new KeyFrame(Duration.millis(250), event -> {
@@ -275,6 +276,7 @@ public class PlaygroundView extends BorderPane {
         catalogTree.getSelectionModel()
             .selectedItemProperty()
             .addListener((observable, previous, selectedItem) -> {
+                if (rebuildingTree) return;
                 if (selectedItem != null && selectedItem.getValue() instanceof OperationDTO op) {
                     showOperation(op);
                 }
@@ -283,7 +285,7 @@ public class PlaygroundView extends BorderPane {
         var refresh = new Button("↻");
         refresh.setTooltip(new Tooltip("Refresh discovered Operations"));
         refresh.setMinWidth(Region.USE_PREF_SIZE);
-        refresh.setOnAction(event -> refresh());
+        refresh.setOnAction(event -> refresh(true));
 
         var documentation = new Button("Docs");
         documentation.setTooltip(new Tooltip("Open Javadoc documentation"));
@@ -789,11 +791,20 @@ public class PlaygroundView extends BorderPane {
             if (item.getParent() != null && filtering) {
                 item.getParent().setExpanded(true);
             }
-            catalogTree.getSelectionModel().select(item);
+            rebuildingTree = true;
+            try {
+                catalogTree.getSelectionModel().select(item);
+            } finally {
+                rebuildingTree = false;
+            }
         }
     }
 
     private void refresh() {
+        refresh(false);
+    }
+
+    private void refresh(boolean userInitiated) {
         if (loadingOperations) return;
         loadingOperations = true;
         lastCatalogAttempt = System.nanoTime();
@@ -807,7 +818,7 @@ public class PlaygroundView extends BorderPane {
         });
 
         if (!loaded) {
-            setDisable(true);
+            if (userInitiated) setDisable(true);
             status.setText("Loading Operations...");
         }
 
@@ -848,7 +859,15 @@ public class PlaygroundView extends BorderPane {
             if (pendingSelectOperation != null) {
                 String target = pendingSelectOperation;
                 pendingSelectOperation = null;
-                selectOperation(target);
+                OperationDTO foundTarget = discovered.stream()
+                    .filter(op -> target.equals(op.className()))
+                    .findFirst().orElse(null);
+                if (foundTarget != null) {
+                    selectOperationInList(foundTarget);
+                } else {
+                    status.setText("Operation is not currently loaded in Core: " + ClassNames.display(target)
+                        + ". Restart Core if it was just compiled.");
+                }
             }
             applyRecordedInput();
             if (pendingReuseValue != null) {

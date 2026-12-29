@@ -68,6 +68,7 @@ public class ConfigurationView extends BorderPane {
         return thread;
     });
     private static final String SCANNING = "Finding local configuration and information files…";
+    private static final long MAX_INLINE_TEXT_BYTES = 2L * 1024 * 1024;
     private static final Pattern HEX_COLOR = Pattern.compile("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$");
 
     private record Entry(String group, String label, Path path, boolean hardware) {
@@ -86,6 +87,7 @@ public class ConfigurationView extends BorderPane {
 
     private final KeyBindings keyBindings;
     private final DashboardOrganization organization;
+    private final Runnable openSetup;
     private final TriggerConfigurationView triggerConfiguration;
     private final ListView<Entry> fileList = new ListView<>();
     private final BorderPane editorHost = new BorderPane();
@@ -113,8 +115,10 @@ public class ConfigurationView extends BorderPane {
     ConfigurationView(KeyBindings keyBindings, DashboardOrganization organization, Runnable openSetup) {
         this.keyBindings = keyBindings == null ? new KeyBindings() : keyBindings;
         this.organization = organization == null ? new DashboardOrganization() : organization;
+        this.openSetup = openSetup;
         this.keyBindings.ensureTemplate();
         this.triggerConfiguration = new TriggerConfigurationView(this.organization);
+        this.organization.addListener(() -> evictCleanEditor(this.organization.file()));
 
         var refreshBtn = new Button("Refresh");
         refreshBtn.setMinWidth(Region.USE_PREF_SIZE);
@@ -274,20 +278,34 @@ public class ConfigurationView extends BorderPane {
         return first.hardware() == second.hardware();
     }
 
-    /** Setup may update resource paths. Reload clean cached forms and keep unsaved owner edits. */
+    /** Setup may update resource paths or recommendation catalogs. Reload clean cached forms and keep unsaved owner edits. */
     void resourcesChanged() {
+        var managed = java.util.Set.of(
+            ApplicationPaths.ESCORIA_PROPERTIES.toAbsolutePath().normalize(),
+            keyBindings.file().toAbsolutePath().normalize(),
+            ApplicationPaths.CONFIGURATION.resolve(ResourceSetupBackend.CATALOG_FILE).toAbsolutePath().normalize(),
+            ApplicationPaths.CONFIGURATION.resolve("llama-recommendations.json").toAbsolutePath().normalize()
+        );
+        for (Path file : managed) {
+            evictCleanEditor(file);
+        }
+        refreshFiles(null);
+    }
+
+    private void evictCleanEditor(Path target) {
+        Path normalizedTarget = target.toAbsolutePath().normalize();
         Entry selected = fileList.getSelectionModel().getSelectedItem();
         for (Path file : List.copyOf(editors.keySet())) {
-            Path normalized = file.toAbsolutePath().normalize();
-            if (!normalized.equals(ApplicationPaths.ESCORIA_PROPERTIES.toAbsolutePath().normalize())
-                && !normalized.equals(keyBindings.file().toAbsolutePath().normalize())) continue;
+            if (!file.toAbsolutePath().normalize().equals(normalizedTarget)) continue;
             BooleanSupplier dirty = dirtyEditors.get(file);
             if (dirty != null && dirty.getAsBoolean()) continue;
             editors.remove(file);
             dirtyEditors.remove(file);
-            if (selected != null && file.equals(selected.path())) showEntry(selected);
+            if (selected != null && selected.path() != null
+                && file.toAbsolutePath().normalize().equals(selected.path().toAbsolutePath().normalize())) {
+                showEntry(selected);
+            }
         }
-        refreshFiles(null);
     }
 
     void dispose() {
@@ -490,7 +508,14 @@ public class ConfigurationView extends BorderPane {
         refreshBtn.setOnAction(e -> load.run());
         load.run();
 
-        var card = new VBox(12, heading, hint, grid, refreshBtn);
+        var actions = new FlowPane(8, 6, refreshBtn);
+        if (openSetup != null) {
+            var setupBtn = new Button("Manage models & runtimes…");
+            setupBtn.setMinWidth(Region.USE_PREF_SIZE);
+            setupBtn.setOnAction(e -> openSetup.run());
+            actions.getChildren().add(setupBtn);
+        }
+        var card = new VBox(12, heading, hint, grid, actions);
         card.getStyleClass().add("dashboard-card");
         var wrap = new VBox(card);
         wrap.setPadding(new Insets(10));
@@ -610,26 +635,30 @@ public class ConfigurationView extends BorderPane {
             try {
                 if (tabs.getSelectionModel().getSelectedItem() == rawTab) {
                     if (formDirty.getAsBoolean() && !confirmDiscard("Discard pending Settings edits and save the raw file?")) return;
-                    String current = Files.exists(file) ? ConfigFileStore.readText(file) : "";
                     if (rawDirty.getAsBoolean()) {
-                        if (!current.equals(originalText[0])) {
-                            throw new IOException("File changed externally. Reload before saving raw edits.");
+                        synchronized (ConfigFileStore.class) {
+                            String current = Files.exists(file) ? ConfigFileStore.readText(file) : "";
+                            if (!current.equals(originalText[0])) {
+                                throw new IOException("File changed externally. Reload before saving raw edits.");
+                            }
+                            ConfigFileStore.writeText(file, rawArea.getText());
                         }
-                        ConfigFileStore.writeText(file, rawArea.getText());
                     }
                 } else {
                     if (rawDirty.getAsBoolean() && !confirmDiscard("Discard pending raw edits and save Settings?")) return;
                     var updated = changedEntries(bindings);
-                    Map<String, String> current = Files.exists(file) ? ConfigFileStore.readProperties(file) : Map.of();
-                    for (var entry : updated) {
-                        String observed = current.get(entry.key());
-                        String proposed = entry.active() ? entry.value() : null;
-                        if (!Objects.equals(observed, originalProperties.get(entry.key()))
-                            && !Objects.equals(observed, proposed)) {
-                            throw new IOException("Property " + entry.key() + " changed externally. Reload before saving.");
+                    synchronized (ConfigFileStore.class) {
+                        Map<String, String> current = Files.exists(file) ? ConfigFileStore.readProperties(file) : Map.of();
+                        for (var entry : updated) {
+                            String observed = current.get(entry.key());
+                            String proposed = entry.active() ? entry.value() : null;
+                            if (!Objects.equals(observed, originalProperties.get(entry.key()))
+                                && !Objects.equals(observed, proposed)) {
+                                throw new IOException("Property " + entry.key() + " changed externally. Reload before saving.");
+                            }
                         }
+                        ConfigFileStore.writePropertyEntries(file, updated, "Updated from escorIA Dashboard");
                     }
-                    ConfigFileStore.writePropertyEntries(file, updated, "Updated from escorIA Dashboard");
                 }
                 reloadLiveDashboardState(file);
                 reload.run();
@@ -693,11 +722,13 @@ public class ConfigurationView extends BorderPane {
     }
 
     boolean mayExit() {
-        var dirtyFiles = dirtyEditors.entrySet().stream()
-            .filter(entry -> entry.getValue().getAsBoolean())
-            .map(entry -> entry.getKey().getFileName().toString()).toList();
-        return dirtyFiles.isEmpty()
-            || confirmDiscard("Discard unsaved changes in " + String.join(", ", dirtyFiles) + " and exit?");
+        var dirtyItems = new ArrayList<String>();
+        for (var entry : dirtyEditors.entrySet()) {
+            if (entry.getValue().getAsBoolean()) dirtyItems.add(entry.getKey().getFileName().toString());
+        }
+        if (triggerConfiguration.isFormDirty()) dirtyItems.add("Triggers");
+        return dirtyItems.isEmpty()
+            || confirmDiscard("Discard unsaved changes in " + String.join(", ", dirtyItems) + " and exit?");
     }
 
     private record PropertyEntryValue(String value, boolean active) {
@@ -1020,6 +1051,9 @@ public class ConfigurationView extends BorderPane {
         if (normalized.equals(keyBindings.file().toAbsolutePath().normalize())) {
             keyBindings.load();
         }
+        if (normalized.equals(organization.file().toAbsolutePath().normalize())) {
+            organization.reload();
+        }
     }
 
     private static int parseIntOrDefault(String raw, int fallback, int min, int max) {
@@ -1067,10 +1101,23 @@ public class ConfigurationView extends BorderPane {
         var area = new TextArea();
         var original = new String[]{""};
         var displayed = new String[]{""};
-        dirtyEditors.put(file, () -> !area.getText().equals(displayed[0]));
+        var tooLarge = new boolean[]{false};
+        dirtyEditors.put(file, () -> !tooLarge[0] && !area.getText().equals(displayed[0]));
         area.getStyleClass().add("dashboard-mono");
         Runnable reload = () -> {
             try {
+                long size = Files.isRegularFile(file) ? Files.size(file) : 0L;
+                if (size > MAX_INLINE_TEXT_BYTES) {
+                    tooLarge[0] = true;
+                    area.setEditable(false);
+                    area.setText("File is " + ResourceFileTransfer.formatBytes(size)
+                        + " — too large for inline editing. Use \"Open externally\" to view or edit it.");
+                    displayed[0] = area.getText();
+                    status.setText("File exceeds inline editor limit: " + file.getFileName());
+                    return;
+                }
+                tooLarge[0] = false;
+                area.setEditable(true);
                 original[0] = ConfigFileStore.readText(file);
                 area.setText(original[0]);
                 displayed[0] = area.getText();
@@ -1083,14 +1130,20 @@ public class ConfigurationView extends BorderPane {
 
         var saveBtn = new Button("Save");
         saveBtn.setOnAction(e -> {
+            if (tooLarge[0]) {
+                status.setText("Open externally to edit large files.");
+                return;
+            }
             try {
-                if (!ConfigFileStore.readText(file).equals(original[0])) {
-                    throw new IOException("File changed externally. Reload before saving.");
-                }
-                if (isJson) {
-                    ConfigFileStore.writeJson(file, area.getText());
-                } else {
-                    ConfigFileStore.writeText(file, area.getText());
+                synchronized (ConfigFileStore.class) {
+                    if (!ConfigFileStore.readText(file).equals(original[0])) {
+                        throw new IOException("File changed externally. Reload before saving.");
+                    }
+                    if (isJson) {
+                        ConfigFileStore.writeJson(file, area.getText());
+                    } else {
+                        ConfigFileStore.writeText(file, area.getText());
+                    }
                 }
                 reload.run();
                 status.setText("Saved " + file.getFileName());
@@ -1155,14 +1208,16 @@ public class ConfigurationView extends BorderPane {
     }
 
     private void open(Path target) {
-        try {
-            if (target.equals(ApplicationPaths.CONFIGURATION) || target.equals(ApplicationPaths.INFORMATION)) {
-                Files.createDirectories(target);
+        status.setText("");
+        Thread.ofPlatform().daemon().name("dashboard-open-external").start(() -> {
+            try {
+                if (target.equals(ApplicationPaths.CONFIGURATION) || target.equals(ApplicationPaths.INFORMATION)) {
+                    Files.createDirectories(target);
+                }
+                Desktop.getDesktop().open(target.toFile());
+            } catch (IOException | IllegalArgumentException | UnsupportedOperationException failure) {
+                javafx.application.Platform.runLater(() -> status.setText(failure.toString()));
             }
-            Desktop.getDesktop().open(target.toFile());
-            status.setText("");
-        } catch (IOException | IllegalArgumentException | UnsupportedOperationException failure) {
-            status.setText(failure.toString());
-        }
+        });
     }
 }
