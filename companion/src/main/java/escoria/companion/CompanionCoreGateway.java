@@ -276,7 +276,7 @@ public final class CompanionCoreGateway {
 
     /** Returns {@code true} once {@link #shutdown()} has been requested. */
     public boolean isShutdown() {
-        return executor.isShutdown();
+        return closed || executor.isShutdown() || resultExecutor.isShutdown();
     }
 
     /** Immediately stops accepting new work, interrupts active worker tasks, and closes both persistent connections. */
@@ -311,7 +311,7 @@ public final class CompanionCoreGateway {
             }
             try {
                 return request.run(current);
-            } catch (IOException failure) {
+            } catch (IOException | RuntimeException | Error failure) {
                 if (client == current) client = null;
                 onDisconnect.run();
                 try {
@@ -374,7 +374,7 @@ public final class CompanionCoreGateway {
                 Throwable failure = null;
                 try {
                     result = action.run();
-                } catch (Exception error) {
+                } catch (Throwable error) {
                     failure = error;
                 }
                 if (failure == null) {

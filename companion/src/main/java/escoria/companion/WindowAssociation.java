@@ -79,10 +79,6 @@ public record WindowAssociation(
         return DETECTOR.refresh(this);
     }
 
-    static Optional<WindowDetector.NativeMonitor> monitorAt(int nativeX, int nativeY) {
-        return DETECTOR.monitorAt(nativeX, nativeY);
-    }
-
     static double doubleClickTimeMillis() {
         return DETECTOR.doubleClickTimeMillis();
     }

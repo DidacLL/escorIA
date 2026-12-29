@@ -118,9 +118,9 @@ public record CompanionSettings(
         # morphology.eyeScale=%s
         # Pupil scale factor: Relative scale multiplier for the Companion pupil.
         # morphology.pupilScale=%s
-        # Shadow horizontal offset: Horizontal shadow offset in pixels.
+        # Shadow horizontal offset: Horizontal shadow offset relative to body radius (-0.25..0.25).
         # morphology.shadowOffsetX=%s
-        # Shadow vertical offset: Vertical shadow offset in pixels.
+        # Shadow vertical offset: Vertical shadow offset relative to body radius (-0.25..0.25).
         # morphology.shadowOffsetY=%s
         # Saved horizontal anchor (X): Last remembered horizontal screen coordinate.
         # anchorX=
@@ -262,9 +262,12 @@ public record CompanionSettings(
             .sorted(String.CASE_INSENSITIVE_ORDER)
             .forEach(k -> remaining.put(k, target.getProperty(k, "")));
         if (!Files.isRegularFile(existingPath)) {
-            var writer = new java.io.StringWriter();
-            target.store(writer, "Companion settings");
-            return writer.toString();
+            var out = new java.util.ArrayList<String>(remaining.size() + 1);
+            out.add("# Companion settings");
+            for (var entry : remaining.entrySet()) {
+                out.add(formatPropertyLine(entry.getKey(), entry.getValue()));
+            }
+            return String.join("\n", out) + "\n";
         }
         var lines = Files.readAllLines(existingPath, StandardCharsets.UTF_8);
         var active = readForUpdate(existingPath);
@@ -322,7 +325,7 @@ public record CompanionSettings(
         single.setProperty(key, value == null ? "" : value);
         var writer = new java.io.StringWriter();
         single.store(writer, null);
-        return writer.toString().lines().skip(1).findFirst().orElse(key + "=" + value);
+        return writer.toString().lines().filter(line -> !line.startsWith("#")).findFirst().orElse(key + "=" + value);
     }
 
     public static CompanionSettings fromProperties(Properties properties) {
