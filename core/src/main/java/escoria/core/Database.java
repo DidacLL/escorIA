@@ -129,6 +129,7 @@ public class Database {
     private static final class Reader implements AutoCloseable {
         private final Handle handle;
         private PreparedStatement outputQuery;
+        private PreparedStatement intermediateOutputsQuery;
 
         private Reader(Handle handle) {
             this.handle = handle;
@@ -143,16 +144,32 @@ public class Database {
             return outputQuery;
         }
 
+        private PreparedStatement intermediateOutputsQuery() throws SQLException {
+            if (intermediateOutputsQuery == null) {
+                intermediateOutputsQuery = handle.getConnection().prepareStatement(
+                    "SELECT value FROM intermediate_outputs WHERE run_id = ? ORDER BY position"
+                );
+            }
+            return intermediateOutputsQuery;
+        }
+
         @Override
         public void close() {
             try {
-                if (outputQuery != null) {
-                    outputQuery.close();
-                }
-            } catch (SQLException failure) {
-                logger.log(Level.WARNING, "Cannot close historical output query", failure);
+                closeQuietly(outputQuery);
+                closeQuietly(intermediateOutputsQuery);
             } finally {
                 handle.close();
+            }
+        }
+
+        private static void closeQuietly(PreparedStatement statement) {
+            if (statement != null) {
+                try {
+                    statement.close();
+                } catch (SQLException failure) {
+                    logger.log(Level.WARNING, "Cannot close historical query statement", failure);
+                }
             }
         }
     }
@@ -736,8 +753,12 @@ public class Database {
      * Routine can check whether a previously started sub-Operation already produced a result).
      */
     public <O> O getOutput(UUID id, Class<O> type) {
+        if (id == null) {
+            return null;
+        }
         String json;
         Reader reader = acquireReader();
+        boolean broken = false;
         try {
             PreparedStatement query = reader.outputQuery();
             query.setString(1, id.toString());
@@ -745,9 +766,14 @@ public class Database {
                 json = rows.next() ? rows.getString(1) : null;
             }
         } catch (SQLException failure) {
+            broken = true;
             throw new IllegalStateException("Cannot read Run output " + id, failure);
         } finally {
-            releaseReader(reader);
+            if (broken) {
+                reader.close();
+            } else {
+                releaseReader(reader);
+            }
         }
 
         if (json == null) {
@@ -759,16 +785,38 @@ public class Database {
 
     /** Reads recorded intermediate outputs for a Run in publication order. */
     public <O> List<O> getIntermediateOutputs(UUID id, Class<O> type) {
-        return withReadHandle(handle -> handle.createQuery("""
-            SELECT value FROM intermediate_outputs
-            WHERE run_id = :id ORDER BY position
-            """)
-            .bind("id", id.toString())
-            .mapTo(String.class)
-            .list())
-            .stream()
-            .map(json -> json == null ? null : MAPPER.readValue(json, type))
-            .toList();
+        if (id == null) {
+            return List.of();
+        }
+        var raw = new ArrayList<String>();
+        Reader reader = acquireReader();
+        boolean broken = false;
+        try {
+            PreparedStatement query = reader.intermediateOutputsQuery();
+            query.setString(1, id.toString());
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    raw.add(rows.getString(1));
+                }
+            }
+        } catch (SQLException failure) {
+            broken = true;
+            throw new IllegalStateException("Cannot read intermediate outputs for " + id, failure);
+        } finally {
+            if (broken) {
+                reader.close();
+            } else {
+                releaseReader(reader);
+            }
+        }
+        if (raw.isEmpty()) {
+            return List.of();
+        }
+        var result = new ArrayList<O>(raw.size());
+        for (String json : raw) {
+            result.add(json == null ? null : MAPPER.readValue(json, type));
+        }
+        return List.copyOf(result);
     }
 
     /** Submits an ordered write task to the persistent single-writer thread. */

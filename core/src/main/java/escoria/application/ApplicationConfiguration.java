@@ -16,11 +16,11 @@ public final class ApplicationConfiguration {
         # Point to compatible local models, binaries, and shared runtime options without recompiling.
         #
         # --- ONNX Runtime ---
-        # Execution accelerator: Hardware backend used for local ONNX models (CPU works everywhere; CUDA or DirectML use a compatible GPU). [CPU | CUDA | DIRECT_ML]
+        # Execution accelerator: Hardware backend used for local ONNX models (CPU works everywhere; CUDA uses a compatible NVIDIA GPU and native ONNX Runtime). [CPU | CUDA]
         onnx.provider=CPU
-        # CUDA native runtime directory: Managed ONNX Runtime and CUDA DLLs. Restart Core after changing. (folder)
+        # Native ONNX Runtime directory: Directory with compatible native ONNX Runtime libraries. Restart Core after changing. (folder)
         # onnx.native.directory=
-        # GPU device index: Backend-specific adapter/device index for CUDA or DirectML. (0 or greater)
+        # GPU device index: Backend-specific device index when using GPU acceleration. (0 or greater)
         # onnx.device=0
         # CPU worker threads: Override the default (up to four available CPU threads) per local ONNX inference session. (1..64)
         # onnx.threads=4
