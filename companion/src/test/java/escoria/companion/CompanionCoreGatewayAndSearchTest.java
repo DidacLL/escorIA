@@ -6,6 +6,7 @@ import escoria.companion.CompanionSearchIndex.EntryKind;
 import escoria.protocol.CoreClient;
 import escoria.protocol.Notification;
 import escoria.protocol.OperationDTO;
+import escoria.protocol.RunDTO;
 import escoria.protocol.RunSummary;
 import java.io.IOException;
 import java.time.Instant;
@@ -178,6 +179,46 @@ class CompanionCoreGatewayAndSearchTest {
     }
 
     @Test
+    void fullRunReadDoesNotBlockInteractionAndPoll() throws Exception {
+        var resultClient = new StubCoreClient();
+        var interactionClient = new StubCoreClient();
+        var resultStarted = new CountDownLatch(1);
+        var releaseResult = new CountDownLatch(1);
+        var pollFinished = new CountDownLatch(1);
+        var eventFinished = new CountDownLatch(1);
+        var resultFinished = new CountDownLatch(1);
+        var failure = new AtomicReference<Throwable>();
+        resultClient.onRun = () -> {
+            resultStarted.countDown();
+            try {
+                releaseResult.await();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        var factoryCalls = new AtomicInteger();
+        var gateway = new CompanionCoreGateway(() ->
+            factoryCalls.getAndIncrement() == 0 ? resultClient : interactionClient);
+        try {
+            assertTrue(gateway.submitFetchRun(UUID.randomUUID(), run -> resultFinished.countDown(), failure::set));
+            assertTrue(resultStarted.await(5, TimeUnit.SECONDS));
+            assertTrue(gateway.submitEmitEvent(CompanionEvents.CLICK, null,
+                ids -> eventFinished.countDown(), failure::set));
+            assertTrue(gateway.submitPoll(snapshot -> pollFinished.countDown(), failure::set));
+            assertTrue(eventFinished.await(5, TimeUnit.SECONDS));
+            assertTrue(pollFinished.await(5, TimeUnit.SECONDS));
+            assertEquals(1L, resultFinished.getCount());
+            releaseResult.countDown();
+            assertTrue(resultFinished.await(5, TimeUnit.SECONDS));
+            assertNull(failure.get());
+        } finally {
+            releaseResult.countDown();
+            gateway.shutdown();
+        }
+        assertEquals(2, factoryCalls.get());
+    }
+
+    @Test
     void searchIndexWideningUsesActualMenuActionsAndDiscoveredOperations() {
         List<Entry> menu = List.of(
             new Entry(EntryKind.MENU_ACTION, "appearance", "Appearance", "Customize body & eye", "", null),
@@ -235,6 +276,7 @@ class CompanionCoreGatewayAndSearchTest {
         volatile boolean failConnection;
         volatile boolean failEmission;
         volatile Runnable onNotifications = () -> {};
+        volatile Runnable onRun = () -> {};
         volatile String lastEmittedEvent;
         volatile String lastRunOperation;
         volatile String lastCallerId;
@@ -267,7 +309,13 @@ class CompanionCoreGatewayAndSearchTest {
         }
 
         @Override
-        public List<RunSummary> getSessionRunSummaries() {
+        public RunDTO getRun(UUID id) {
+            onRun.run();
+            return null;
+        }
+
+        @Override
+        public List<RunSummary> getActiveRunSummaries() {
             return List.of();
         }
 

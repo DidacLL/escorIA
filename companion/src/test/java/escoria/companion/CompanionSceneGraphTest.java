@@ -13,11 +13,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import javafx.application.Platform;
+import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.control.Button;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
@@ -106,6 +108,13 @@ class CompanionSceneGraphTest {
             view.setMorphology(CompanionMorphology.DEFAULT.withBodyShape(CompanionShape.HEX));
             assertSame(view.getCreatureHitPolygon(), view.getActiveCreatureHitNode());
             assertEquals(12, ((Polygon) view.getCreatureHitPolygon()).getPoints().size());
+            var hex = (Polygon) view.getCreatureHitPolygon();
+            var points = List.copyOf(hex.getPoints());
+            var originalCenter = hex.localToParent(0, 0);
+            view.setPose(CompanionGesture.SHUTDOWN, CompanionPose.evaluate(CompanionGesture.SHUTDOWN, 0.5));
+            assertEquals(points, hex.getPoints());
+            assertTrue(hex.localToParent(0, 0).getY() > originalCenter.getY());
+            assertTrue(hex.contains(hex.parentToLocal(hex.localToParent(0, 0))));
             return null;
         });
     }
@@ -277,6 +286,141 @@ class CompanionSceneGraphTest {
             CompanionPose laterAmbient = view.getPose();
             double delta = Math.hypot(laterAmbient.px() - firstAmbient.px(), laterAmbient.py() - firstAmbient.py());
             assertTrue(delta > 0.05, "Expected ambient gaze to shift naturally over time, delta=" + delta);
+            return null;
+        });
+    }
+
+    @Test
+    void menuButtonsKeepExactHeightAndPositionOnHoverAndFocus() {
+        onFxThread(() -> {
+            var content = new CompanionSurfaceContent();
+            content.setMode(Mode.MENU);
+            var root = new Pane(content);
+            var scene = new Scene(root, 320, 260, Color.TRANSPARENT);
+            content.resizeRelocate(0, 0, 276, 214);
+            root.applyCss();
+            root.layout();
+
+            List<Button> menuButtons = findAll(content, Button.class).stream()
+                .filter(b -> b.getStyleClass().contains("companion-menu-item"))
+                .toList();
+            assertTrue(menuButtons.size() >= 4, "Expected compact menu buttons");
+
+            var hover = PseudoClass.getPseudoClass("hover");
+            var focused = PseudoClass.getPseudoClass("focused");
+
+            double[] baseY = menuButtons.stream().mapToDouble(b -> b.getBoundsInParent().getMinY()).toArray();
+            double[] baseH = menuButtons.stream().mapToDouble(Button::getHeight).toArray();
+
+            for (int i = 0; i < menuButtons.size(); i++) {
+                Button btn = menuButtons.get(i);
+                btn.pseudoClassStateChanged(hover, true);
+                root.applyCss();
+                root.layout();
+                assertEquals(baseH[i], btn.getHeight(), 1e-6, "Hover must not change button height: " + btn.getText());
+                for (int j = 0; j < menuButtons.size(); j++) {
+                    assertEquals(baseY[j], menuButtons.get(j).getBoundsInParent().getMinY(), 1e-6,
+                        "Hover on " + btn.getText() + " must not shift sibling " + menuButtons.get(j).getText());
+                }
+                btn.pseudoClassStateChanged(hover, false);
+                btn.pseudoClassStateChanged(focused, true);
+                root.applyCss();
+                root.layout();
+                assertEquals(baseH[i], btn.getHeight(), 1e-6, "Focus must not change button height: " + btn.getText());
+                btn.pseudoClassStateChanged(focused, false);
+            }
+            assertSame(scene, root.getScene());
+            return null;
+        });
+    }
+
+    @Test
+    void scrollPanesDisableBlurryViewportCacheAcrossAllModes() {
+        onFxThread(() -> {
+            var content = new CompanionSurfaceContent();
+            var root = new Pane(content);
+            new Scene(root, 360, 360, Color.TRANSPARENT);
+            content.resizeRelocate(0, 0, 316, 316);
+
+            int checkedViewports = 0;
+            for (Mode mode : List.of(Mode.MENU, Mode.PRESENT, Mode.APPEARANCE)) {
+                content.setMode(mode);
+                root.applyCss();
+                root.layout();
+                for (ScrollPane scroll : findAll(content, ScrollPane.class)) {
+                    assertFalse(scroll.isCache(), "ScrollPane itself must not cache in " + mode);
+                    Node viewport = scroll.lookup(".viewport");
+                    assertTrue(viewport != null, "Expected ScrollPane viewport skin in " + mode);
+                    assertFalse(viewport.isCache(), "ScrollPane viewport must disable bitmap cache in " + mode);
+                    checkedViewports++;
+                }
+            }
+            assertEquals(3, checkedViewports);
+            return null;
+        });
+    }
+
+    @Test
+    void hiDpiCanvasScalesBackingBufferAndSnapsContentBoundsToWholePixels() {
+        onFxThread(() -> {
+            var view = new CompanionCreatureView(CompanionMorphology.DEFAULT, UnfoldQuadrant.UP_LEFT);
+            var content = new CompanionSurfaceContent();
+            view.setContentNode(content);
+            var animator = new CompanionAnimator(view);
+            animator.setImmediate(CompanionGesture.PRESENT, 1.0);
+
+            double logicalW = Math.ceil(view.getCurrentFrame().stageBounds().stageWidth());
+            double logicalH = Math.ceil(view.getCurrentFrame().stageBounds().stageHeight());
+            assertEquals(Math.rint(view.getCurrentFrame().stageBounds().centerX()),
+                view.getCurrentFrame().stageBounds().centerX(), 1e-9);
+            assertEquals(Math.rint(view.getCurrentFrame().stageBounds().centerY()),
+                view.getCurrentFrame().stageBounds().centerY(), 1e-9);
+
+            assertEquals(Math.rint(content.getLayoutX()), content.getLayoutX(), 1e-9);
+            assertEquals(Math.rint(content.getLayoutY()), content.getLayoutY(), 1e-9);
+            assertEquals(Math.rint(content.getWidth()), content.getWidth(), 1e-9);
+            assertEquals(Math.rint(content.getHeight()), content.getHeight(), 1e-9);
+
+            view.setRenderScale(1.5, 1.5);
+            assertEquals(Math.ceil(logicalW * 1.5), view.getBackCanvas().getWidth(), 0.5);
+            assertEquals(Math.ceil(logicalH * 1.5), view.getBackCanvas().getHeight(), 0.5);
+            assertEquals(Math.ceil(logicalW * 1.5), view.getEyeCanvas().getWidth(), 0.5);
+            assertEquals(Math.ceil(logicalH * 1.5), view.getEyeCanvas().getHeight(), 0.5);
+            assertEquals(logicalW, view.getBackCanvas().getBoundsInParent().getWidth(), 1.0);
+            assertEquals(logicalH, view.getBackCanvas().getBoundsInParent().getHeight(), 1.0);
+            return null;
+        });
+    }
+
+    @Test
+    void nativeWindowDetectorReportsMonitorAndDoubleClickAndRejectsInvalidRefresh() {
+        onFxThread(() -> {
+            double clickMs = WindowAssociation.doubleClickTimeMillis();
+            assertTrue(clickMs > 0 && clickMs <= 5000, "Unexpected double click time: " + clickMs);
+
+            var bogus = new WindowAssociation(0L, 0L, "Closed", "none.exe", 0, 0, 100, 100);
+            assertTrue(bogus.refresh().isEmpty(), "Non-existent window handle must detach on refresh");
+
+            if (WindowsWindowDetector.isSupported()) {
+                var monitor = WindowAssociation.monitorAt(0, 0);
+                assertTrue(monitor.isPresent(), "Primary Windows monitor should be observable at origin");
+                assertTrue(monitor.get().width() > 0 && monitor.get().height() > 0);
+                assertTrue(monitor.get().scaleX() > 0 && monitor.get().scaleY() > 0);
+            }
+
+            var primary = javafx.stage.Screen.getPrimary();
+            var vb = primary.getVisualBounds();
+            double radius = CompanionMorphology.DEFAULT.radius();
+            double[] snapped = Companion.resolveCornerAnchor(
+                vb.getMinX() + 100, vb.getMinY() + 100,
+                100, 100,
+                (int) Math.round(100 + 50 * primary.getOutputScaleX()),
+                (int) Math.round(100 + 40 * primary.getOutputScaleY()),
+                primary, javafx.stage.Screen.getScreens(),
+                null, null, radius
+            );
+            assertEquals(vb.getMinX() + 150, snapped[0], 1.5);
+            assertEquals(vb.getMinY() + 140, snapped[1], 1.5);
             return null;
         });
     }

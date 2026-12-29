@@ -241,11 +241,7 @@ public final class CompanionSurfaceContent extends VBox {
         var scrollContent = new VBox(3, menuActionsBox, searchResultsBox);
         scrollContent.setFillWidth(true);
 
-        menuScroll.getStyleClass().add("companion-scroll");
-        menuScroll.setContent(scrollContent);
-        menuScroll.setFitToWidth(true);
-        menuScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        menuScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        configureScrollPane(menuScroll, scrollContent);
         VBox.setVgrow(menuScroll, Priority.ALWAYS);
 
         menuPane.getChildren().addAll(searchField, menuScroll);
@@ -283,11 +279,7 @@ public final class CompanionSurfaceContent extends VBox {
         var scrollContent = new VBox(5, resultCard, emptyMessagesLabel, noticesBox);
         scrollContent.setFillWidth(true);
 
-        presentScroll.getStyleClass().add("companion-scroll");
-        presentScroll.setContent(scrollContent);
-        presentScroll.setFitToWidth(true);
-        presentScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        presentScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        configureScrollPane(presentScroll, scrollContent);
         VBox.setVgrow(presentScroll, Priority.ALWAYS);
 
         presentPane.getChildren().add(presentScroll);
@@ -364,11 +356,7 @@ public final class CompanionSurfaceContent extends VBox {
         );
         content.setFillWidth(true);
 
-        appearanceScroll.getStyleClass().add("companion-scroll");
-        appearanceScroll.setContent(content);
-        appearanceScroll.setFitToWidth(true);
-        appearanceScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        appearanceScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        configureScrollPane(appearanceScroll, content);
         VBox.setVgrow(appearanceScroll, Priority.ALWAYS);
 
         appearancePane.getChildren().add(appearanceScroll);
@@ -488,14 +476,18 @@ public final class CompanionSurfaceContent extends VBox {
         });
         resetMorphButton.setOnAction(e -> {
             if (!syncing) {
-                emitMorphology(CompanionMorphology.DEFAULT);
+                CompanionSettings defaults = CompanionSettings.DEFAULT;
+                syncFrom(defaults);
+                onMorphologyChanged.accept(defaults.morphology());
+                onAlwaysOnTopChanged.accept(defaults.alwaysOnTop());
+                onOpacityPreview.accept(defaults.opacity());
+                onOpacityCommit.accept(defaults.opacity());
             }
         });
     }
 
     private void emitMorphology(CompanionMorphology next) {
-        currentMorphology = next;
-        applyMorphologyTheme(next);
+        syncFrom(new CompanionSettings(alwaysOnTopCheck.isSelected(), opacitySlider.getValue(), next));
         onMorphologyChanged.accept(next);
     }
 
@@ -776,9 +768,9 @@ public final class CompanionSurfaceContent extends VBox {
 
         setStyle(String.format(
             Locale.ROOT,
-            "-companion-surface: %s; -companion-ink: %s; -companion-accent: %s; "
+            "-companion-surface: %s; -companion-ink: %s; -companion-accent: %s; -companion-accent-ink: %s; "
                 + "-companion-field-bg: %s; -companion-row-bg: %s; -companion-row-hover: %s; -companion-rule: %s;",
-            surfaceHex, inkHex, accentHex, fieldBg, rowBg, rowHover, ruleColor
+            surfaceHex, inkHex, accentHex, CompanionColors.contrastInkHex(accentHex), fieldBg, rowBg, rowHover, ruleColor
         ));
     }
 
@@ -907,6 +899,37 @@ public final class CompanionSurfaceContent extends VBox {
     private void updatePresentEmptyState() {
         boolean empty = noticeRows.isEmpty() && !resultCard.isVisible();
         setNodeVisible(emptyMessagesLabel, empty);
+    }
+
+    private static void configureScrollPane(ScrollPane scroll, Node content) {
+        scroll.getStyleClass().add("companion-scroll");
+        scroll.setContent(content);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        scroll.setCache(false);
+        scroll.skinProperty().addListener((obs, oldSkin, newSkin) -> disableViewportCache(scroll));
+        disableViewportCache(scroll);
+    }
+
+    private static void disableViewportCache(ScrollPane scroll) {
+        for (Node child : scroll.getChildrenUnmodifiable()) {
+            if (!child.getStyleClass().contains("viewport")) {
+                continue;
+            }
+            child.setCache(false);
+            if (child instanceof Region region) {
+                region.setCacheShape(false);
+            }
+            if (!Boolean.TRUE.equals(child.getProperties().get("escoria.noCacheBound"))) {
+                child.getProperties().put("escoria.noCacheBound", Boolean.TRUE);
+                child.cacheProperty().addListener((obs, wasCached, isCached) -> {
+                    if (Boolean.TRUE.equals(isCached)) {
+                        child.setCache(false);
+                    }
+                });
+            }
+        }
     }
 
     private static void setNodeVisible(Node node, boolean visible) {

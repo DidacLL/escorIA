@@ -2,10 +2,12 @@ package escoria.companion;
 
 import escoria.companion.UnfoldGeometry.SurfaceFrame;
 import java.util.Objects;
+import javafx.beans.value.ChangeListener;
 import javafx.geometry.Insets;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
@@ -14,6 +16,9 @@ import javafx.scene.shape.Circle;
 import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.Shape;
+import javafx.scene.transform.Affine;
+import javafx.scene.transform.Scale;
+import javafx.stage.Window;
 
 /**
  * Layered procedural JavaFX view for the geometric Companion:
@@ -27,11 +32,15 @@ public final class CompanionCreatureView extends Pane {
 
     private final Canvas backCanvas = new Canvas();
     private final Canvas eyeCanvas = new Canvas();
+    private final Scale backCanvasScale = new Scale(1.0, 1.0, 0.0, 0.0);
+    private final Scale eyeCanvasScale = new Scale(1.0, 1.0, 0.0, 0.0);
     private final Rectangle briefHitArea = new Rectangle();
     private final Rectangle contentClip = new Rectangle();
     private final Circle hitCircle = new Circle();
     private final Rectangle hitSquare = new Rectangle();
     private final Polygon hitPolygon = new Polygon();
+    private final Affine hitPolygonTransform = new Affine();
+    private int hitPolygonSides;
     private Shape activeHitNode = hitCircle;
 
     private CompanionMorphology morphology;
@@ -46,8 +55,15 @@ public final class CompanionCreatureView extends Pane {
     private double panelHeightOverride = -1.0;
     private double envelopeWidth = -1.0;
     private double envelopeHeight = -1.0;
+    private double renderScaleX = 1.0;
+    private double renderScaleY = 1.0;
+    private Window observedWindow;
     private String briefMessage = "";
     private Node contentNode;
+    private double lastContentX = Double.NaN;
+    private double lastContentY = Double.NaN;
+    private double lastContentW = Double.NaN;
+    private double lastContentH = Double.NaN;
     private SurfaceFrame currentFrame;
     private int renderCount;
 
@@ -65,9 +81,11 @@ public final class CompanionCreatureView extends Pane {
 
         backCanvas.setManaged(false);
         backCanvas.setMouseTransparent(true);
+        backCanvas.getTransforms().add(backCanvasScale);
 
         eyeCanvas.setManaged(false);
         eyeCanvas.setMouseTransparent(true);
+        eyeCanvas.getTransforms().add(eyeCanvasScale);
 
         briefHitArea.setManaged(false);
         briefHitArea.setFill(Color.TRANSPARENT);
@@ -78,9 +96,71 @@ public final class CompanionCreatureView extends Pane {
         configureHitShape(hitCircle);
         configureHitShape(hitSquare);
         configureHitShape(hitPolygon);
+        hitPolygon.getTransforms().add(hitPolygonTransform);
 
         getChildren().addAll(backCanvas, briefHitArea, hitCircle, hitSquare, hitPolygon, eyeCanvas);
+        installRenderScaleListener();
         render();
+    }
+
+    private void installRenderScaleListener() {
+        ChangeListener<Number> scaleListener = (obs, oldVal, newVal) -> syncRenderScaleFromWindow();
+        ChangeListener<Window> windowListener = (obs, oldWindow, newWindow) -> {
+            if (observedWindow != null) {
+                observedWindow.renderScaleXProperty().removeListener(scaleListener);
+                observedWindow.renderScaleYProperty().removeListener(scaleListener);
+            }
+            observedWindow = newWindow;
+            if (observedWindow != null) {
+                observedWindow.renderScaleXProperty().addListener(scaleListener);
+                observedWindow.renderScaleYProperty().addListener(scaleListener);
+            }
+            syncRenderScaleFromWindow();
+        };
+        sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (oldScene != null) {
+                oldScene.windowProperty().removeListener(windowListener);
+            }
+            if (newScene != null) {
+                newScene.windowProperty().addListener(windowListener);
+                windowListener.changed(newScene.windowProperty(), observedWindow, newScene.getWindow());
+            } else {
+                windowListener.changed(null, observedWindow, null);
+            }
+        });
+    }
+
+    private void syncRenderScaleFromWindow() {
+        if (observedWindow == null) {
+            return;
+        }
+        setRenderScale(observedWindow.getRenderScaleX(), observedWindow.getRenderScaleY());
+    }
+
+    void setRenderScale(double scaleX, double scaleY) {
+        double nextX = clampRenderScale(scaleX);
+        double nextY = clampRenderScale(scaleY);
+        if (Math.abs(renderScaleX - nextX) <= 1e-4 && Math.abs(renderScaleY - nextY) <= 1e-4) {
+            return;
+        }
+        renderScaleX = nextX;
+        renderScaleY = nextY;
+        render();
+    }
+
+    double renderScaleX() {
+        return renderScaleX;
+    }
+
+    double renderScaleY() {
+        return renderScaleY;
+    }
+
+    private static double clampRenderScale(double scale) {
+        if (!Double.isFinite(scale) || scale < 1.0) {
+            return 1.0;
+        }
+        return Math.min(4.0, scale);
     }
 
     private static void configureHitShape(Shape shape) {
@@ -232,6 +312,10 @@ public final class CompanionCreatureView extends Pane {
             getChildren().remove(this.contentNode);
         }
         this.contentNode = contentNode;
+        this.lastContentX = Double.NaN;
+        this.lastContentY = Double.NaN;
+        this.lastContentW = Double.NaN;
+        this.lastContentH = Double.NaN;
         if (contentNode != null) {
             contentNode.setManaged(false);
             // Insert between backCanvas/briefHitArea and creature hit shapes + foreground eyeCanvas.
@@ -321,15 +405,28 @@ public final class CompanionCreatureView extends Pane {
         setMinSize(w, h);
         setMaxSize(w, h);
 
-        if (Math.abs(backCanvas.getWidth() - w) > 0.5 || Math.abs(backCanvas.getHeight() - h) > 0.5) {
-            backCanvas.setWidth(w);
-            backCanvas.setHeight(h);
-            eyeCanvas.setWidth(w);
-            eyeCanvas.setHeight(h);
-        }
+        double sx = renderScaleX;
+        double sy = renderScaleY;
+        double backingW = Math.ceil(w * sx);
+        double backingH = Math.ceil(h * sy);
 
+        if (Math.abs(backCanvas.getWidth() - backingW) > 0.5 || Math.abs(backCanvas.getHeight() - backingH) > 0.5) {
+            backCanvas.setWidth(backingW);
+            backCanvas.setHeight(backingH);
+            eyeCanvas.setWidth(backingW);
+            eyeCanvas.setHeight(backingH);
+        }
+        backCanvasScale.setX(1.0 / sx);
+        backCanvasScale.setY(1.0 / sy);
+        eyeCanvasScale.setX(1.0 / sx);
+        eyeCanvasScale.setY(1.0 / sy);
+
+        GraphicsContext backGc = backCanvas.getGraphicsContext2D();
+        backGc.setTransform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+        backGc.clearRect(0.0, 0.0, backingW, backingH);
+        backGc.setTransform(sx, 0.0, 0.0, sy, 0.0, 0.0);
         CompanionRenderer.drawBackLayer(
-            backCanvas.getGraphicsContext2D(),
+            backGc,
             w,
             h,
             morphology,
@@ -340,8 +437,13 @@ public final class CompanionCreatureView extends Pane {
             briefMessage,
             creatureOpacity
         );
+
+        GraphicsContext eyeGc = eyeCanvas.getGraphicsContext2D();
+        eyeGc.setTransform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+        eyeGc.clearRect(0.0, 0.0, backingW, backingH);
+        eyeGc.setTransform(sx, 0.0, 0.0, sy, 0.0, 0.0);
         CompanionRenderer.drawEyeLayer(
-            eyeCanvas.getGraphicsContext2D(),
+            eyeGc,
             w,
             h,
             morphology,
@@ -362,17 +464,12 @@ public final class CompanionCreatureView extends Pane {
         double cy = frame.stageBounds().centerY() + pose.bob() * r;
         double hitRadius = r * Math.max(1.0, Math.max(pose.bodyX(), pose.bodyY()));
 
-        hitCircle.setVisible(false);
-        hitSquare.setVisible(false);
-        hitPolygon.setVisible(false);
-
         switch (morphology.bodyShape()) {
             case CIRCLE -> {
                 hitCircle.setCenterX(cx);
                 hitCircle.setCenterY(cy);
                 hitCircle.setRadius(hitRadius);
-                hitCircle.setVisible(true);
-                activeHitNode = hitCircle;
+                activateHitShape(hitCircle);
             }
             case SQUARE -> {
                 double half = hitRadius * 0.85;
@@ -381,18 +478,15 @@ public final class CompanionCreatureView extends Pane {
                 hitSquare.setWidth(half * 2.0);
                 hitSquare.setHeight(half * 2.0);
                 hitSquare.setRotate(Math.toDegrees(pose.roll()));
-                hitSquare.setVisible(true);
-                activeHitNode = hitSquare;
+                activateHitShape(hitSquare);
             }
             case DIAMOND -> {
-                setPolygonPoints(hitPolygon, cx, cy, hitRadius, 4, -Math.PI * 0.5 + pose.roll());
-                hitPolygon.setVisible(true);
-                activeHitNode = hitPolygon;
+                positionHitPolygon(cx, cy, hitRadius, 4, -Math.PI * 0.5 + pose.roll());
+                activateHitShape(hitPolygon);
             }
             case HEX -> {
-                setPolygonPoints(hitPolygon, cx, cy, hitRadius, 6, pose.roll());
-                hitPolygon.setVisible(true);
-                activeHitNode = hitPolygon;
+                positionHitPolygon(cx, cy, hitRadius, 6, pose.roll());
+                activateHitShape(hitPolygon);
             }
         }
     }
@@ -426,36 +520,55 @@ public final class CompanionCreatureView extends Pane {
         contentNode.setOpacity(CompanionPose.smooth(pose.info()));
 
         Rectangle2D cb = frame.contentBounds();
-        contentClip.setX(0.0);
-        contentClip.setY(0.0);
-        contentClip.setWidth(Math.max(0.0, cb.getWidth()));
-        contentClip.setHeight(Math.max(0.0, cb.getHeight()));
+        double x = Math.round(cb.getMinX());
+        double y = Math.round(cb.getMinY());
+        double w = Math.max(0.0, Math.round(cb.getMaxX()) - x);
+        double h = Math.max(0.0, Math.round(cb.getMaxY()) - y);
+
         if (contentNode.getClip() != contentClip) {
             contentNode.setClip(contentClip);
         }
-        if (contentNode instanceof Region region) {
-            region.setManaged(false);
-            region.resizeRelocate(cb.getMinX(), cb.getMinY(), cb.getWidth(), cb.getHeight());
-        } else {
-            contentNode.setManaged(false);
-            contentNode.relocate(cb.getMinX(), cb.getMinY());
+        if (Double.compare(x, lastContentX) != 0
+            || Double.compare(y, lastContentY) != 0
+            || Double.compare(w, lastContentW) != 0
+            || Double.compare(h, lastContentH) != 0) {
+            lastContentX = x;
+            lastContentY = y;
+            lastContentW = w;
+            lastContentH = h;
+            contentClip.setX(0.0);
+            contentClip.setY(0.0);
+            contentClip.setWidth(w);
+            contentClip.setHeight(h);
+            if (contentNode instanceof Region region) {
+                region.setManaged(false);
+                region.resizeRelocate(x, y, w, h);
+            } else {
+                contentNode.setManaged(false);
+                contentNode.relocate(x, y);
+            }
         }
     }
 
-    private static void setPolygonPoints(
-        Polygon polygon,
-        double cx,
-        double cy,
-        double r,
-        int sides,
-        double angleOffset
-    ) {
-        Double[] pts = new Double[sides * 2];
-        for (int i = 0; i < sides; i++) {
-            double a = angleOffset + TAU * i / sides;
-            pts[i * 2] = cx + r * Math.cos(a);
-            pts[i * 2 + 1] = cy + r * Math.sin(a);
+    private void activateHitShape(Shape shape) {
+        if (activeHitNode != shape) activeHitNode.setVisible(false);
+        shape.setVisible(true);
+        activeHitNode = shape;
+    }
+
+    private void positionHitPolygon(double cx, double cy, double radius, int sides, double angle) {
+        if (hitPolygonSides != sides) {
+            var points = new Double[sides * 2];
+            for (int i = 0; i < sides; i++) {
+                double phi = TAU * i / sides;
+                points[i * 2] = Math.cos(phi);
+                points[i * 2 + 1] = Math.sin(phi);
+            }
+            hitPolygon.getPoints().setAll(points);
+            hitPolygonSides = sides;
         }
-        polygon.getPoints().setAll(pts);
+        double cosine = radius * Math.cos(angle);
+        double sine = radius * Math.sin(angle);
+        hitPolygonTransform.setToTransform(cosine, -sine, cx, sine, cosine, cy);
     }
 }

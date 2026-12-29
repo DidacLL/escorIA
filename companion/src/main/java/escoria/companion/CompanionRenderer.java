@@ -5,6 +5,7 @@ import javafx.geometry.VPos;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
+import javafx.scene.text.FontSmoothingType;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.TextAlignment;
 
@@ -235,7 +236,8 @@ public final class CompanionRenderer {
                 gc.save();
                 gc.setGlobalAlpha(gc.getGlobalAlpha() * textAlpha);
                 gc.setFill(ink);
-                gc.setFont(Font.font("System", FontWeight.BOLD, 12.5));
+                gc.setFont(Font.font("System", FontWeight.BOLD, 12.0));
+                gc.setFontSmoothingType(FontSmoothingType.GRAY);
                 gc.setTextBaseline(VPos.CENTER);
                 double midY = (cy + farY) * 0.5;
                 double maxTextWidth = Math.max(20.0, reach - tip - 24.0);
@@ -265,12 +267,12 @@ public final class CompanionRenderer {
         double lenA = quadrant.isHorizontalAngleFirst() ? frame.currentLengthX() : frame.currentLengthY();
         double lenB = quadrant.isHorizontalAngleFirst() ? frame.currentLengthY() : frame.currentLengthX();
 
-        double ax = cx + ux * lenA;
-        double ay = cy + uy * lenA;
-        double bx = cx + vx * lenB;
-        double by = cy + vy * lenB;
-        double fx = cx + ux * lenA + vx * lenB;
-        double fy = cy + uy * lenA + vy * lenB;
+        double ax = snapNearInteger(cx + ux * lenA);
+        double ay = snapNearInteger(cy + uy * lenA);
+        double bx = snapNearInteger(cx + vx * lenB);
+        double by = snapNearInteger(cy + vy * lenB);
+        double fx = snapNearInteger(cx + ux * lenA + vx * lenB);
+        double fy = snapNearInteger(cy + uy * lenA + vy * lenB);
 
         gc.setFill(fill);
         gc.fillPolygon(
@@ -371,5 +373,10 @@ public final class CompanionRenderer {
             gc.quadraticCurveTo(xs[i], ys[i], outX, outY);
         }
         gc.closePath();
+    }
+
+    private static double snapNearInteger(double value) {
+        double rounded = Math.rint(value);
+        return Math.abs(value - rounded) <= 1e-6 ? rounded : value;
     }
 }

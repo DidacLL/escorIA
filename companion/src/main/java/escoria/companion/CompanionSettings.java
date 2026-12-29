@@ -87,25 +87,25 @@ public record CompanionSettings(
         #
         # --- Window & Behavior ---
         # Keep Companion on top: Keep the Companion visible above other desktop windows.
-        alwaysOnTop=true
-        # Window opacity: Visibility level of the Companion on the desktop. (0.3..1.0)
-        opacity=1.0
+        alwaysOnTop=%s
+        # Window opacity: Visibility level of the Companion on the desktop. (%s..%s)
+        opacity=%s
         #
         # --- Appearance & Morphology ---
-        # Body shape: Geometric silhouette used for the Companion's outer body. [CIRCLE | SQUARE | DIAMOND | HEX]
-        morphology.bodyShape=CIRCLE
-        # Eye shape: Geometric silhouette used for the Companion's eye. [CIRCLE | SQUARE | DIAMOND | HEX]
-        morphology.eyeShape=CIRCLE
-        # Pupil shape: Geometric silhouette used for the Companion's pupil. [CIRCLE | SQUARE | DIAMOND | HEX]
-        morphology.pupilShape=CIRCLE
+        # Body shape: Geometric silhouette used for the Companion's outer body. [%s]
+        morphology.bodyShape=%s
+        # Eye shape: Geometric silhouette used for the Companion's eye. [%s]
+        morphology.eyeShape=%s
+        # Pupil shape: Geometric silhouette used for the Companion's pupil. [%s]
+        morphology.pupilShape=%s
         # Body color: Primary fill color for the Companion's body. (#RRGGBB)
-        morphology.bodyColor=#E6E2D5
+        morphology.bodyColor=%s
         # Eye color: Fill color for the Companion's eye. (#RRGGBB)
-        morphology.eyeColor=#292E2D
+        morphology.eyeColor=%s
         # Pupil color: Fill color for the Companion's pupil. (#RRGGBB)
-        morphology.pupilColor=#C46547
+        morphology.pupilColor=%s
         # Automatic shadow shading: Automatically derive highlight and shadow tones from the body color.
-        morphology.automaticShadow=true
+        morphology.automaticShadow=%s
         #
         # --- Advanced: Morphology & Position ---
         # Custom dark shadow color: Override dark shadow color when automatic shading is turned off. (#RRGGBB)
@@ -113,20 +113,35 @@ public record CompanionSettings(
         # Custom highlight color: Override light highlight color when automatic shading is turned off. (#RRGGBB)
         # morphology.customShadowLight=
         # Body scale factor: Relative scale multiplier for the Companion body.
-        # morphology.bodyScale=1.0
+        # morphology.bodyScale=%s
         # Eye scale factor: Relative scale multiplier for the Companion eye.
-        # morphology.eyeScale=1.0
+        # morphology.eyeScale=%s
         # Pupil scale factor: Relative scale multiplier for the Companion pupil.
-        # morphology.pupilScale=1.0
+        # morphology.pupilScale=%s
         # Shadow horizontal offset: Horizontal shadow offset in pixels.
-        # morphology.shadowOffsetX=0.0
+        # morphology.shadowOffsetX=%s
         # Shadow vertical offset: Vertical shadow offset in pixels.
-        # morphology.shadowOffsetY=0.0
+        # morphology.shadowOffsetY=%s
         # Saved horizontal anchor (X): Last remembered horizontal screen coordinate.
         # anchorX=
         # Saved vertical anchor (Y): Last remembered vertical screen coordinate.
         # anchorY=
-        """;
+        """.formatted(
+        DEFAULT.alwaysOnTop(), MIN_OPACITY, MAX_OPACITY, DEFAULT.opacity(),
+        shapeChoices(), DEFAULT.morphology().bodyShape(),
+        shapeChoices(), DEFAULT.morphology().eyeShape(),
+        shapeChoices(), DEFAULT.morphology().pupilShape(),
+        DEFAULT.morphology().bodyColorHex(), DEFAULT.morphology().eyeColorHex(),
+        DEFAULT.morphology().pupilColorHex(), DEFAULT.morphology().automaticShadow(),
+        DEFAULT.morphology().bodyScale(), DEFAULT.morphology().eyeScale(),
+        DEFAULT.morphology().pupilScale(), DEFAULT.morphology().shadowOffsetX(),
+        DEFAULT.morphology().shadowOffsetY()
+    );
+
+    private static String shapeChoices() {
+        return java.util.Arrays.stream(CompanionShape.values()).map(Enum::name)
+            .collect(java.util.stream.Collectors.joining(" | "));
+    }
 
     public static Path defaultPath() {
         return ApplicationPaths.CONFIGURATION.resolve("companion.properties");
@@ -172,6 +187,33 @@ public record CompanionSettings(
     public static void save(Path path, CompanionSettings settings) throws IOException {
         Objects.requireNonNull(path, "path");
         Objects.requireNonNull(settings, "settings");
+        var properties = readForUpdate(path);
+        settings.writeTo(properties);
+        writeProperties(path, properties);
+    }
+
+    /** Applies only the Companion's changed preferences to the current owner-editable file. */
+    static void saveChanges(Path path, CompanionSettings previous, CompanionSettings updated) throws IOException {
+        if (previous.equals(updated)) return;
+        var before = new Properties();
+        previous.writeTo(before);
+        var after = new Properties();
+        updated.writeTo(after);
+        var keys = new java.util.LinkedHashSet<>(before.stringPropertyNames());
+        keys.addAll(after.stringPropertyNames());
+        var properties = readForUpdate(path);
+        for (String key : keys) {
+            String previousValue = before.getProperty(key);
+            String newValue = after.getProperty(key);
+            if (!Objects.equals(previousValue, newValue)) {
+                if (newValue == null) properties.remove(key);
+                else properties.setProperty(key, newValue);
+            }
+        }
+        writeProperties(path, properties);
+    }
+
+    private static Properties readForUpdate(Path path) throws IOException {
         var properties = new Properties();
         if (Files.isRegularFile(path)) {
             try (var reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
@@ -180,7 +222,10 @@ public record CompanionSettings(
                 throw new IOException("Cannot preserve malformed Companion settings in " + path, malformed);
             }
         }
-        settings.writeTo(properties);
+        return properties;
+    }
+
+    private static void writeProperties(Path path, Properties properties) throws IOException {
         Path absolute = path.toAbsolutePath();
         Path parent = absolute.getParent();
         if (parent != null) {
@@ -222,8 +267,10 @@ public record CompanionSettings(
             return writer.toString();
         }
         var lines = Files.readAllLines(existingPath, StandardCharsets.UTF_8);
+        var active = readForUpdate(existingPath);
         var out = new java.util.ArrayList<String>(lines.size() + remaining.size());
-        for (String line : lines) {
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
             String trimmed = line.strip();
             if (trimmed.isEmpty()) {
                 out.add(line);
@@ -233,32 +280,41 @@ public record CompanionSettings(
                 String body = trimmed.substring(1).strip();
                 int eq = body.indexOf('=');
                 if (eq > 0) {
-                    String maybeKey = body.substring(0, eq).strip();
-                    if (remaining.containsKey(maybeKey)) {
-                        out.add(formatPropertyLine(maybeKey, remaining.remove(maybeKey)));
+                    String key = body.substring(0, eq).strip();
+                    if (!active.containsKey(key) && remaining.containsKey(key)) {
+                        out.add(formatPropertyLine(key, remaining.remove(key)));
                         continue;
                     }
                 }
                 out.add(line);
                 continue;
             }
-            var parsed = new Properties();
-            parsed.load(new java.io.StringReader(line));
-            boolean handled = false;
-            for (String key : parsed.stringPropertyNames()) {
-                handled = true;
-                if (remaining.containsKey(key)) {
-                    out.add(formatPropertyLine(key, remaining.remove(key)));
-                }
+            var block = new java.util.ArrayList<String>();
+            block.add(line);
+            while (hasContinuation(lines.get(i)) && i + 1 < lines.size()) {
+                block.add(lines.get(++i));
             }
-            if (!handled) {
-                out.add(line);
+            var parsed = new Properties();
+            parsed.load(new java.io.StringReader(String.join("\n", block)));
+            if (parsed.isEmpty()) out.addAll(block);
+            for (String key : parsed.stringPropertyNames()) {
+                if (remaining.containsKey(key)) {
+                    String value = remaining.remove(key);
+                    if (value.equals(parsed.getProperty(key))) out.addAll(block);
+                    else out.add(formatPropertyLine(key, value));
+                }
             }
         }
         for (var entry : remaining.entrySet()) {
             out.add(formatPropertyLine(entry.getKey(), entry.getValue()));
         }
         return String.join("\n", out) + "\n";
+    }
+
+    private static boolean hasContinuation(String line) {
+        int slashes = 0;
+        for (int i = line.length() - 1; i >= 0 && line.charAt(i) == '\\'; i--) slashes++;
+        return (slashes & 1) != 0;
     }
 
     private static String formatPropertyLine(String key, String value) throws IOException {
