@@ -77,7 +77,8 @@ public final class OnnxSupport {
         if (!OrtEnvironment.getAvailableProviders().contains(provider)) {
             throw new IllegalStateException("ONNX Runtime does not provide " + provider);
         }
-        int threads = Math.max(1, config.getInt("onnx.threads", 4));
+        int defaultThreads = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors()));
+        int threads = Math.max(1, config.getInt("onnx.threads", defaultThreads));
         int device = provider == OrtProvider.CPU ? 0 : configuredDevice(config);
         int limit = config.getInt(prefix + ".maxTokens", 512);
         if (limit <= 0) {
@@ -208,11 +209,24 @@ public final class OnnxSupport {
             return resources.installed().logicalProcessors() >= minimumCpuProcessors
                 && (available.cpuLoad() == null || available.cpuLoad() < MAX_CPU_LOAD);
         }
-        // Driver IDs do not identify the default CUDA device when several GPUs are observed.
-        // DirectML uses a separate device mapping.
-        if (provider == OrtProvider.CUDA && device == 0 && resources.gpus().size() == 1) {
-            var freeVram = resources.gpus().getFirst().freeMemoryBytes();
-            return freeVram == null || freeVram >= modelBytes;
+        // CUDA and DirectML enumerate their devices independently of the OS inventory.
+        // A single NVIDIA device can be identified even on a hybrid graphics computer.
+        if (provider == OrtProvider.CUDA && device == 0) {
+            SystemResources.Gpu onlyNvidia = null;
+            for (var gpu : resources.gpus()) {
+                if (gpu.vendor() == SystemResources.Gpu.Vendor.NVIDIA) {
+                    if (onlyNvidia != null) return true;
+                    onlyNvidia = gpu;
+                }
+            }
+            if (onlyNvidia == null && resources.gpus().size() == 1
+                && resources.gpus().getFirst().vendor() == SystemResources.Gpu.Vendor.OTHER) {
+                onlyNvidia = resources.gpus().getFirst();
+            }
+            if (onlyNvidia != null) {
+                var freeVram = onlyNvidia.freeMemoryBytes();
+                return freeVram == null || freeVram >= modelBytes;
+            }
         }
         return true;
     }

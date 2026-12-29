@@ -12,9 +12,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
 import escoria.protocol.ApplicationPaths;
+import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -59,6 +62,12 @@ import javafx.util.StringConverter;
  */
 public class ConfigurationView extends BorderPane {
 
+    private static final ExecutorService FILE_SCANS = Executors.newSingleThreadExecutor(action -> {
+        var thread = new Thread(action, "dashboard-configuration-files");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private static final String SCANNING = "Finding local configuration and information files…";
     private static final Pattern HEX_COLOR = Pattern.compile("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$");
 
     private record Entry(String group, String label, Path path, boolean hardware) {
@@ -84,6 +93,10 @@ public class ConfigurationView extends BorderPane {
     private final Map<Path, Node> editors = new LinkedHashMap<>();
     private final Map<Path, BooleanSupplier> dirtyEditors = new LinkedHashMap<>();
     private Runnable hardwareRefreshAction;
+    private Task<List<Entry>> scanTask;
+    private long scanGeneration;
+    private long selectionGeneration;
+    private boolean replacingFiles;
 
     public ConfigurationView() {
         this(new KeyBindings(), new DashboardOrganization());
@@ -94,6 +107,10 @@ public class ConfigurationView extends BorderPane {
     }
 
     ConfigurationView(KeyBindings keyBindings, DashboardOrganization organization) {
+        this(keyBindings, organization, null);
+    }
+
+    ConfigurationView(KeyBindings keyBindings, DashboardOrganization organization, Runnable openSetup) {
         this.keyBindings = keyBindings == null ? new KeyBindings() : keyBindings;
         this.organization = organization == null ? new DashboardOrganization() : organization;
         this.keyBindings.ensureTemplate();
@@ -116,6 +133,12 @@ public class ConfigurationView extends BorderPane {
         openInfoBtn.setOnAction(e -> open(ApplicationPaths.INFORMATION));
 
         var topBar = new FlowPane(8, 6, refreshBtn, newFileBtn, openConfigBtn, openInfoBtn);
+        if (openSetup != null) {
+            var setupBtn = new Button("Resource setup…");
+            setupBtn.setMinWidth(Region.USE_PREF_SIZE);
+            setupBtn.setOnAction(event -> openSetup.run());
+            topBar.getChildren().add(1, setupBtn);
+        }
         topBar.setPadding(new Insets(8));
 
         fileList.setCellFactory(view -> new ListCell<>() {
@@ -141,9 +164,9 @@ public class ConfigurationView extends BorderPane {
             }
         });
         fileList.getSelectionModel().selectedItemProperty().addListener((obs, prev, selected) -> {
-            if (selected != null) {
-                showEntry(selected);
-            }
+            if (replacingFiles) return;
+            selectionGeneration++;
+            if (selected != null) showEntry(selected);
         });
 
         var sidebar = new VBox(6, fileList);
@@ -160,48 +183,116 @@ public class ConfigurationView extends BorderPane {
         setCenter(split);
         setBottom(status);
 
+        fileList.getItems().setAll(Entry.activationEntry(), Entry.hardwareEntry());
+        fileList.getSelectionModel().selectFirst();
         refreshFiles(null);
     }
 
     private void refreshFiles(Path selectPath) {
-        Entry current = fileList.getSelectionModel().getSelectedItem();
-        boolean hardwareSelected = selectPath == null && current != null && current.hardware();
-        boolean activationSelected = selectPath == null && current != null
-            && !current.hardware() && current.path() == null;
-        var previous = selectPath != null ? selectPath
-            : (current == null ? null : current.path());
-
-        var entries = new ArrayList<Entry>();
-        entries.add(Entry.activationEntry());
-        entries.add(Entry.hardwareEntry());
-
-        // Discover every configuration and retained information file purely from disk.
-        for (Path p : ConfigFileStore.discover(ApplicationPaths.CONFIGURATION)) {
-            String rel = ApplicationPaths.CONFIGURATION.relativize(p).toString();
-            String label = ConfigFileStore.kindOf(p) == ConfigFileStore.Kind.PROPERTIES
-                ? displayPropertiesTitle(p, rel)
-                : rel;
-            entries.add(new Entry("Configuration", label, p, false));
-        }
-        for (Path p : ConfigFileStore.discover(ApplicationPaths.INFORMATION)) {
-            entries.add(new Entry("Retained info",
-                ApplicationPaths.INFORMATION.relativize(p).toString(), p, false));
-        }
-
-        fileList.getItems().setAll(entries);
-        Entry toSelect = hardwareSelected ? Entry.hardwareEntry()
-            : activationSelected ? Entry.activationEntry()
-            : entries.getFirst();
-        if (previous != null) {
-            Path prevNorm = previous.toAbsolutePath().normalize();
-            for (Entry e : entries) {
-                if (e.path() != null && prevNorm.equals(e.path().toAbsolutePath().normalize())) {
-                    toSelect = e;
-                    break;
+        long generation = ++scanGeneration;
+        long previousSelection = selectionGeneration;
+        if (scanTask != null) scanTask.cancel();
+        status.setText(SCANNING);
+        var task = new Task<List<Entry>>() {
+            @Override
+            protected List<Entry> call() {
+                var entries = new ArrayList<Entry>();
+                entries.add(Entry.activationEntry());
+                entries.add(Entry.hardwareEntry());
+                for (Path path : ConfigFileStore.discover(ApplicationPaths.CONFIGURATION)) {
+                    if (isCancelled()) return List.of();
+                    String relative = ApplicationPaths.CONFIGURATION.relativize(path).toString();
+                    String title = ConfigFileStore.kindOf(path) == ConfigFileStore.Kind.PROPERTIES
+                        ? displayPropertiesTitle(path, relative) : relative;
+                    entries.add(new Entry("Configuration", title, path, false));
                 }
+                for (Path path : ConfigFileStore.discover(ApplicationPaths.INFORMATION)) {
+                    if (isCancelled()) return List.of();
+                    entries.add(new Entry("Retained info",
+                        ApplicationPaths.INFORMATION.relativize(path).toString(), path, false));
+                }
+                return entries;
             }
+        };
+        scanTask = task;
+        task.setOnSucceeded(event -> {
+            if (generation != scanGeneration) return;
+            scanTask = null;
+            var entries = new ArrayList<>(task.getValue());
+            Entry current = fileList.getSelectionModel().getSelectedItem();
+            // A file removed externally while the owner edits it remains reachable until
+            // that draft is saved or reloaded. Do not lose drafts by replacing the file list.
+            var discoveredPaths = entries.stream().map(Entry::path).filter(Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet());
+            for (Entry previous : fileList.getItems()) {
+                if (previous.path() == null || discoveredPaths.contains(previous.path())) continue;
+                BooleanSupplier dirty = dirtyEditors.get(previous.path());
+                if (dirty != null && dirty.getAsBoolean()) entries.add(previous);
+            }
+
+            Entry selected = null;
+            boolean requested = selectPath != null && selectionGeneration == previousSelection;
+            if (requested) {
+                Path target = selectPath.toAbsolutePath().normalize();
+                selected = entries.stream().filter(entry -> entry.path() != null
+                    && target.equals(entry.path().toAbsolutePath().normalize())).findFirst().orElse(null);
+            }
+            if (selected == null && current != null) {
+                selected = entries.stream().filter(entry -> sameEntry(current, entry)).findFirst().orElse(null);
+            }
+            if (selected == null) selected = entries.getFirst();
+
+            replacingFiles = true;
+            try {
+                fileList.getItems().setAll(entries);
+                fileList.getSelectionModel().select(selected);
+            } finally {
+                replacingFiles = false;
+            }
+            if (!sameEntry(current, selected)) showEntry(selected);
+            if (requested && selectPath != null) {
+                boolean found = selected.path() != null && selected.path().toAbsolutePath().normalize()
+                    .equals(selectPath.toAbsolutePath().normalize());
+                if (!found) status.setText("Configuration file not found: " + selectPath.getFileName());
+                else if (SCANNING.equals(status.getText())) status.setText("Opened " + selectPath.getFileName());
+            } else if (SCANNING.equals(status.getText())) status.setText("");
+        });
+        task.setOnFailed(event -> {
+            if (generation != scanGeneration) return;
+            scanTask = null;
+            status.setText("Could not discover local files: " + task.getException().getMessage());
+        });
+        FILE_SCANS.execute(task);
+    }
+
+    private static boolean sameEntry(Entry first, Entry second) {
+        if (first == null || second == null) return false;
+        if (first.path() != null || second.path() != null) {
+            return first.path() != null && second.path() != null
+                && first.path().toAbsolutePath().normalize().equals(second.path().toAbsolutePath().normalize());
         }
-        fileList.getSelectionModel().select(toSelect);
+        return first.hardware() == second.hardware();
+    }
+
+    /** Setup may update resource paths. Reload clean cached forms and keep unsaved owner edits. */
+    void resourcesChanged() {
+        Entry selected = fileList.getSelectionModel().getSelectedItem();
+        for (Path file : List.copyOf(editors.keySet())) {
+            Path normalized = file.toAbsolutePath().normalize();
+            if (!normalized.equals(ApplicationPaths.ESCORIA_PROPERTIES.toAbsolutePath().normalize())
+                && !normalized.equals(keyBindings.file().toAbsolutePath().normalize())) continue;
+            BooleanSupplier dirty = dirtyEditors.get(file);
+            if (dirty != null && dirty.getAsBoolean()) continue;
+            editors.remove(file);
+            dirtyEditors.remove(file);
+            if (selected != null && file.equals(selected.path())) showEntry(selected);
+        }
+        refreshFiles(null);
+    }
+
+    void dispose() {
+        ++scanGeneration;
+        if (scanTask != null) scanTask.cancel();
     }
 
     private static String displayPropertiesTitle(Path file, String relativePath) {
@@ -240,13 +331,7 @@ public class ConfigurationView extends BorderPane {
             refreshFiles(null);
             return;
         }
-        if (Files.isRegularFile(candidate)) {
-            refreshFiles(candidate);
-            status.setText("Opened " + fileName);
-        } else {
-            refreshFiles(null);
-            status.setText("Configuration file not found yet: " + fileName);
-        }
+        refreshFiles(candidate);
     }
 
     void refreshSelected() {

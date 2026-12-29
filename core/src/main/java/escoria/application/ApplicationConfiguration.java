@@ -18,10 +18,12 @@ public final class ApplicationConfiguration {
         # --- ONNX Runtime ---
         # Execution accelerator: Hardware backend used for local ONNX models (CPU works everywhere; CUDA or DirectML use a compatible GPU). [CPU | CUDA | DIRECT_ML]
         onnx.provider=CPU
+        # CUDA native runtime directory: Managed ONNX Runtime and CUDA DLLs. Restart Core after changing. (folder)
+        # onnx.native.directory=
         # GPU device index: Backend-specific adapter/device index for CUDA or DirectML. (0 or greater)
         # onnx.device=0
-        # CPU worker threads: Number of CPU threads allocated per local ONNX inference session. (1..64)
-        onnx.threads=4
+        # CPU worker threads: Override the default (up to four available CPU threads) per local ONNX inference session. (1..64)
+        # onnx.threads=4
         #
         # --- Desktop Text Overlay ---
         # Overlay screen position: Default corner or center where floating desktop text notices appear. [TOP_LEFT | TOP_RIGHT | BOTTOM_LEFT | BOTTOM_RIGHT | CENTER]
@@ -90,6 +92,12 @@ public final class ApplicationConfiguration {
         # qa.onnx.maxAnswerTokens=41
         # Custom tokenizer native library: Optional path to a custom DJL native tokenizer library, selected when first opened in Core. Restart after changing. (file)
         # djl.tokenizer.library=
+        #
+        # --- Optional Local Language Models ---
+        # llama.cpp executable: Local runtime selected through resource setup or by the owner. (file)
+        # llama.binary=
+        # GGUF model: Local model file available for owner Routines and future integrations. (file)
+        # llama.model=
         """;
 
     /** Creates the documented {@code escoria.properties} template if absent without failing on existing malformed files. */

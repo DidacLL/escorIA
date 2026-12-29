@@ -72,6 +72,7 @@ public class HomeView extends BorderPane {
 
     private final Consumer<UUID> openRun;
     private final Consumer<String> openOperation;
+    private Consumer<SystemResources> onResourcesAvailable;
     private Map<String, OperationDTO> knownOperations = Map.of();
     private boolean operationsLoaded;
     private final RunObservation runObservation = new RunObservation();
@@ -308,6 +309,10 @@ public class HomeView extends BorderPane {
         timer.setCycleCount(Timeline.INDEFINITE);
     }
 
+    void setOnResourcesAvailable(Consumer<SystemResources> handler) {
+        onResourcesAvailable = handler;
+    }
+
     public void requestRestartCore() {
         restartCore();
     }
@@ -495,6 +500,9 @@ public class HomeView extends BorderPane {
                 var recent = runObservation.runs().stream().limit(15).toList();
                 if (!recent.equals(recentRuns.getItems())) recentRuns.getItems().setAll(recent);
             }
+            if (onResourcesAvailable != null && snap.resources() != null) {
+                onResourcesAvailable.accept(snap.resources());
+            }
         });
 
         task.setOnFailed(event -> {
@@ -524,9 +532,10 @@ public class HomeView extends BorderPane {
             long totalGb = installed.memoryBytes() / (1024L * 1024L * 1024L);
             parts.add(freeGb + "/" + totalGb + " GiB RAM free");
         }
-        String gpu = resources.gpus() == null || resources.gpus().isEmpty()
-            ? "CPU only"
-            : resources.gpus().getFirst().name();
+        String gpu = resources.gpus().isEmpty()
+            ? (resources.gpuObservationComplete() ? "CPU only" : "Graphics detection pending")
+            : resources.gpus().stream().map(SystemResources.Gpu::name)
+                .collect(java.util.stream.Collectors.joining(" / "));
         parts.add(gpu);
         return String.join(" · ", parts);
     }
