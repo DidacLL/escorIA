@@ -78,4 +78,24 @@ class SystemResourceProbeTest {
             invalid line
             """));
     }
+
+    @Test
+    void windowsDxgiProbeMapsVendorIdsAndEnumeratesWithoutPowerShell() throws Exception {
+        assertEquals(Gpu.Vendor.NVIDIA, WindowsGpuProbe.vendorForPciId(0x10DE));
+        assertEquals(Gpu.Vendor.AMD, WindowsGpuProbe.vendorForPciId(0x1002));
+        assertEquals(Gpu.Vendor.INTEL, WindowsGpuProbe.vendorForPciId(0x8086));
+        assertEquals(Gpu.Vendor.OTHER, WindowsGpuProbe.vendorForPciId(0x1234));
+
+        if (System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).startsWith("windows")) {
+            long start = System.nanoTime();
+            List<Gpu> gpus = new WindowsGpuProbe().read();
+            long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+            assertNotNull(gpus);
+            for (Gpu gpu : gpus) {
+                assertNotNull(gpu.id());
+                assertTrue(!gpu.name().isBlank());
+            }
+            assertTrue(elapsedMs < 5000, "DXGI probe should complete rapidly, took " + elapsedMs + "ms");
+        }
+    }
 }

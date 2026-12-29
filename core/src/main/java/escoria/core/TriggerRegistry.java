@@ -1,7 +1,5 @@
 package escoria.core;
 
-import escoria.toolkit.DesktopEvents;
-
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;

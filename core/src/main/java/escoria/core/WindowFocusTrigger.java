@@ -2,8 +2,6 @@ package escoria.core;
 
 import escoria.protocol.InputHint;
 
-import escoria.toolkit.DesktopEvents;
-
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -44,8 +42,7 @@ public class WindowFocusTrigger extends Trigger {
 
     private final String processFilterLower;
     private final String titleFilterLower;
-    private final Consumer<DesktopEvents.WindowSnapshot> listener = snapshot -> onWindowFocused(
-        new WindowSnapshot(snapshot.windowHandle(), snapshot.processId(), snapshot.windowTitle(), snapshot.processName()));
+    private final Consumer<WindowSnapshot> listener = this::onWindowFocused;
 
     public WindowFocusTrigger(
         Core core,

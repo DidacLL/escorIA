@@ -2,8 +2,6 @@ package escoria.core;
 
 import escoria.protocol.InputHint;
 
-import escoria.toolkit.DesktopEvents;
-
 import java.io.IOException;
 import java.util.Locale;
 import java.util.UUID;

@@ -2,8 +2,6 @@ package escoria.core;
 
 import escoria.protocol.InputHint;
 
-import escoria.toolkit.DesktopEvents;
-
 import java.io.IOException;
 import java.util.EnumSet;
 import java.util.Locale;
@@ -103,12 +101,8 @@ public class HotkeyTrigger extends Trigger {
         if (registrationId >= 0) {
             return;
         }
-        var modifiers = EnumSet.noneOf(DesktopEvents.Modifier.class);
-        for (Modifier modifier : chord.modifiers()) {
-            modifiers.add(DesktopEvents.Modifier.valueOf(modifier.name()));
-        }
         registrationId = core.getDesktopTriggerMonitor().registerHotkey(
-            modifiers, chord.key(), chord.canonical(), this::onPressed);
+            chord.modifiers(), chord.key(), chord.canonical(), this::onPressed);
     }
 
     @Override

@@ -2,37 +2,42 @@ package escoria.core;
 
 import escoria.protocol.SystemResources.Gpu;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.Linker;
+import java.lang.foreign.MemoryLayout;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.SymbolLookup;
+import java.lang.invoke.MethodHandle;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.json.JsonMapper;
 
-/** Windows hardware inventory acquired once, with on-demand NVIDIA driver memory observations. */
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_CHAR;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
+/**
+ * Windows hardware GPU inventory acquired directly via DXGI 1.1 Panama FFM ({@code dxgi.dll}),
+ * combined with on-demand NVIDIA driver observations for live free VRAM and CUDA compatibility.
+ */
 final class WindowsGpuProbe implements SystemResourceProbe.GpuProbe {
-    private static final int OUTPUT_LIMIT = 64 * 1024;
-    private static final JsonMapper JSON = JsonMapper.builder().build();
+
     private final NvidiaGpuProbe nvidia = new NvidiaGpuProbe();
     private List<Gpu> inventory;
     private List<Gpu> lastNvidia = List.of();
     private boolean checkNvidia = true;
 
     @Override
-    public List<Gpu> read() throws InterruptedException {
+    public synchronized List<Gpu> read() throws InterruptedException {
         boolean inventoryKnown = inventory != null;
         if (!inventoryKnown) {
             try {
-                inventory = inventory();
+                inventory = Dxgi.enumerateHardwareAdapters();
                 inventoryKnown = true;
-            } catch (IOException unavailable) {
+            } catch (IOException | LinkageError unavailable) {
                 // Retry hardware inventory on a subsequent sample rather than locking it empty.
             }
         }
@@ -68,93 +73,185 @@ final class WindowsGpuProbe implements SystemResourceProbe.GpuProbe {
         return List.copyOf(result);
     }
 
-    private static List<Gpu> inventory() throws IOException, InterruptedException {
-        var process = new ProcessBuilder(powerShellExecutable(), "-NoProfile", "-NonInteractive", "-Command", """
-            $ErrorActionPreference = 'Stop'
-            $WarningPreference = 'SilentlyContinue'
-            $ProgressPreference = 'SilentlyContinue'
-            [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-            $devices = @(Get-CimInstance Win32_VideoController | ForEach-Object {
-                $id = $_.PNPDeviceID
-                # PCI/ACPI hardware devices exclude USB display endpoints and remote software displays.
-                if ($id -like 'PCI\\VEN_*' -or $id -like 'ACPI\\*') {
-                    $memory = $null
-                    try {
-                        $device = Get-ItemProperty -LiteralPath ('HKLM:\\SYSTEM\\CurrentControlSet\\Enum\\' + $id)
-                        $driver = Get-ItemProperty -LiteralPath ('HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\' + $device.Driver)
-                        $value = $driver.'HardwareInformation.qwMemorySize'
-                        if ($value -is [long] -and $value -gt 0) {
-                            $memory = $value
-                        } elseif ($value -is [byte[]] -and $value.Length -ge 8) {
-                            $parsed = [BitConverter]::ToInt64($value, 0)
-                            if ($parsed -gt 0) { $memory = $parsed }
-                        }
-                    } catch { }
-                    [pscustomobject]@{ id = $id; name = $_.Name; memory = $memory; driver = $_.DriverVersion }
+    static Gpu.Vendor vendorForPciId(int vendorId) {
+        return switch (vendorId) {
+            case 0x10DE -> Gpu.Vendor.NVIDIA;
+            case 0x1002, 0x1022 -> Gpu.Vendor.AMD;
+            case 0x8086 -> Gpu.Vendor.INTEL;
+            default -> Gpu.Vendor.OTHER;
+        };
+    }
+
+    /** Lazy DXGI 1.1 FFM bindings so class loading stays safe on non-Windows hosts. */
+    private static final class Dxgi {
+        private static final int DXGI_ERROR_NOT_FOUND = 0x887A0002;
+        private static final int DXGI_ADAPTER_FLAG_SOFTWARE = 0x00000002;
+        private static final int DESCRIPTION_CHARS = 128;
+
+        // IID_IDXGIFactory1 = {770aae78-f26f-4dba-a829-253c83d1b387}
+        private static final byte[] IID_IDXGI_FACTORY1 = {
+            (byte) 0x78, (byte) 0xAE, (byte) 0x0A, (byte) 0x77,
+            (byte) 0x6F, (byte) 0xF2,
+            (byte) 0xBA, (byte) 0x4D,
+            (byte) 0xA8, (byte) 0x29, (byte) 0x25, (byte) 0x3C, (byte) 0x83, (byte) 0xD1, (byte) 0xB3, (byte) 0x87
+        };
+
+        private static final boolean SIXTY_FOUR_BIT = ADDRESS.byteSize() == 8;
+        private static final MemoryLayout SIZE_T_LAYOUT = SIXTY_FOUR_BIT ? JAVA_LONG : JAVA_INT;
+
+        private static final MemoryLayout ADAPTER_DESC1_LAYOUT = SIXTY_FOUR_BIT
+            ? MemoryLayout.structLayout(
+                MemoryLayout.sequenceLayout(DESCRIPTION_CHARS, JAVA_CHAR).withName("Description"),
+                JAVA_INT.withName("VendorId"),
+                JAVA_INT.withName("DeviceId"),
+                JAVA_INT.withName("SubSysId"),
+                JAVA_INT.withName("Revision"),
+                SIZE_T_LAYOUT.withName("DedicatedVideoMemory"),
+                SIZE_T_LAYOUT.withName("DedicatedSystemMemory"),
+                SIZE_T_LAYOUT.withName("SharedSystemMemory"),
+                JAVA_INT.withName("AdapterLuidLow"),
+                JAVA_INT.withName("AdapterLuidHigh"),
+                JAVA_INT.withName("Flags"),
+                MemoryLayout.paddingLayout(4)
+            )
+            : MemoryLayout.structLayout(
+                MemoryLayout.sequenceLayout(DESCRIPTION_CHARS, JAVA_CHAR).withName("Description"),
+                JAVA_INT.withName("VendorId"),
+                JAVA_INT.withName("DeviceId"),
+                JAVA_INT.withName("SubSysId"),
+                JAVA_INT.withName("Revision"),
+                SIZE_T_LAYOUT.withName("DedicatedVideoMemory"),
+                SIZE_T_LAYOUT.withName("DedicatedSystemMemory"),
+                SIZE_T_LAYOUT.withName("SharedSystemMemory"),
+                JAVA_INT.withName("AdapterLuidLow"),
+                JAVA_INT.withName("AdapterLuidHigh"),
+                JAVA_INT.withName("Flags")
+            );
+
+        private static final long OFFSET_VENDOR_ID =
+            ADAPTER_DESC1_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("VendorId"));
+        private static final long OFFSET_DEVICE_ID =
+            ADAPTER_DESC1_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("DeviceId"));
+        private static final long OFFSET_DEDICATED_VRAM =
+            ADAPTER_DESC1_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("DedicatedVideoMemory"));
+        private static final long OFFSET_LUID_LOW =
+            ADAPTER_DESC1_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("AdapterLuidLow"));
+        private static final long OFFSET_LUID_HIGH =
+            ADAPTER_DESC1_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("AdapterLuidHigh"));
+        private static final long OFFSET_FLAGS =
+            ADAPTER_DESC1_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("Flags"));
+
+        private static final int VTABLE_RELEASE = 2;
+        private static final int VTABLE_ENUM_ADAPTERS1 = 12;
+        private static final int VTABLE_GET_DESC1 = 10;
+
+        private static final Linker LINKER = Linker.nativeLinker();
+        private static final SymbolLookup DXGI = SymbolLookup.libraryLookup("dxgi.dll", Arena.global());
+        private static final MethodHandle CREATE_DXGI_FACTORY1 = LINKER.downcallHandle(
+            DXGI.find("CreateDXGIFactory1").orElseThrow(),
+            FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS)
+        );
+        private static final MethodHandle COM_RELEASE = LINKER.downcallHandle(
+            FunctionDescriptor.of(JAVA_INT, ADDRESS)
+        );
+        private static final MethodHandle ENUM_ADAPTERS1 = LINKER.downcallHandle(
+            FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS)
+        );
+        private static final MethodHandle GET_DESC1 = LINKER.downcallHandle(
+            FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS)
+        );
+
+        static List<Gpu> enumerateHardwareAdapters() throws IOException {
+            var adapters = new LinkedHashMap<String, Gpu>();
+            try (var arena = Arena.ofConfined()) {
+                MemorySegment iid = arena.allocate(IID_IDXGI_FACTORY1.length, 4);
+                iid.copyFrom(MemorySegment.ofArray(IID_IDXGI_FACTORY1));
+                MemorySegment factoryOut = arena.allocate(ADDRESS);
+                int hr = (int) CREATE_DXGI_FACTORY1.invokeExact(iid, factoryOut);
+                if (hr < 0) {
+                    throw new IOException("CreateDXGIFactory1 failed (HRESULT 0x" + Integer.toHexString(hr) + ")");
                 }
-            })
-            ConvertTo-Json -InputObject $devices -Compress
-            """).redirectError(ProcessBuilder.Redirect.DISCARD).start();
-        var output = new FutureTask<>(() -> {
-            try (var stream = process.getInputStream()) {
-                return stream.readNBytes(OUTPUT_LIMIT);
-            }
-        });
-        Thread.ofVirtual().name("Read Windows GPU inventory").start(output);
-        try {
-            if (!process.waitFor(8, TimeUnit.SECONDS) || process.exitValue() != 0) {
-                throw new IOException("Windows GPU inventory was unavailable.");
-            }
-            byte[] data = output.get(250, TimeUnit.MILLISECONDS);
-            if (data.length == OUTPUT_LIMIT) throw new IOException("Windows GPU inventory exceeded output limit.");
-            return parse(new String(data, StandardCharsets.UTF_8));
-        } catch (ExecutionException | TimeoutException unavailable) {
-            throw new IOException("Could not read Windows GPU inventory.", unavailable);
-        } finally {
-            if (process.isAlive()) process.destroyForcibly();
-            output.cancel(true);
-        }
-    }
+                MemorySegment factory = factoryOut.get(ADDRESS, 0);
+                if (factory.equals(MemorySegment.NULL)) {
+                    return List.of();
+                }
+                try {
+                    MemorySegment adapterOut = arena.allocate(ADDRESS);
+                    MemorySegment desc = arena.allocate(ADAPTER_DESC1_LAYOUT);
+                    MemorySegment enumFn = vtableMethod(factory, VTABLE_ENUM_ADAPTERS1);
+                    for (int index = 0; index < 64; index++) {
+                        int enumHr = (int) ENUM_ADAPTERS1.invokeExact(enumFn, factory, index, adapterOut);
+                        if (enumHr == DXGI_ERROR_NOT_FOUND) break;
+                        if (enumHr < 0) break;
+                        MemorySegment adapter = adapterOut.get(ADDRESS, 0);
+                        if (adapter.equals(MemorySegment.NULL)) continue;
+                        try {
+                            MemorySegment descFn = vtableMethod(adapter, VTABLE_GET_DESC1);
+                            if ((int) GET_DESC1.invokeExact(descFn, adapter, desc) < 0) continue;
+                            int flags = desc.get(JAVA_INT, OFFSET_FLAGS);
+                            if ((flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0) continue;
 
-    static List<Gpu> parse(String json) throws IOException {
-        var devices = new LinkedHashMap<String, Gpu>();
-        try {
-            var entries = JSON.readTree(json);
-            if (entries == null || !entries.isArray()) throw new IOException("Invalid Windows GPU inventory.");
-            for (var entry : entries) {
-                var id = entry.path("id");
-                var name = entry.path("name");
-                if (!id.isString() || !name.isString() || id.asString().isBlank() || name.asString().isBlank()) continue;
-                String deviceId = id.asString();
-                var memory = entry.path("memory");
-                var driver = entry.path("driver");
-                Gpu.Vendor vendor = vendor(deviceId);
-                // Win32_VideoController.AdapterRAM is 32-bit and may wrap for modern GPUs.
-                // Report only a driver-supplied 64-bit memory size, and leave available VRAM unknown.
-                devices.putIfAbsent(deviceId.toUpperCase(Locale.ROOT), new Gpu(deviceId, name.asString(),
-                    memory.isIntegralNumber() && memory.asLong() > 0 ? memory.asLong() : null, null, vendor, null,
-                    vendor != Gpu.Vendor.NVIDIA && driver.isString() ? driver.asString() : null));
+                            String name = readNullTerminatedUtf16(desc, DESCRIPTION_CHARS).strip();
+                            if (name.isEmpty()) continue;
+
+                            int vendorId = desc.get(JAVA_INT, OFFSET_VENDOR_ID);
+                            int deviceId = desc.get(JAVA_INT, OFFSET_DEVICE_ID);
+                            long luidLow = Integer.toUnsignedLong(desc.get(JAVA_INT, OFFSET_LUID_LOW));
+                            long luidHigh = Integer.toUnsignedLong(desc.get(JAVA_INT, OFFSET_LUID_HIGH));
+                            long vram = SIXTY_FOUR_BIT
+                                ? desc.get(JAVA_LONG, OFFSET_DEDICATED_VRAM)
+                                : Integer.toUnsignedLong(desc.get(JAVA_INT, OFFSET_DEDICATED_VRAM));
+
+                            String id = String.format(Locale.ROOT, "DXGI\\VEN_%04X&DEV_%04X&LUID_%08X_%08X",
+                                vendorId & 0xFFFF, deviceId & 0xFFFF, luidHigh, luidLow);
+                            adapters.putIfAbsent(id, new Gpu(
+                                id,
+                                name,
+                                vram > 0 ? vram : null,
+                                null,
+                                vendorForPciId(vendorId),
+                                null,
+                                null
+                            ));
+                        } finally {
+                            release(adapter);
+                        }
+                    }
+                } finally {
+                    release(factory);
+                }
+            } catch (IOException | RuntimeException | Error failure) {
+                throw failure;
+            } catch (Throwable failure) {
+                throw new IOException("Could not enumerate Windows DXGI graphics adapters.", failure);
             }
-        } catch (JacksonException invalid) {
-            throw new IOException("Could not decode Windows GPU inventory.", invalid);
+            return List.copyOf(adapters.values());
         }
-        return List.copyOf(devices.values());
-    }
 
-    private static Gpu.Vendor vendor(String deviceId) {
-        String id = deviceId.toUpperCase(Locale.ROOT);
-        if (id.startsWith("PCI\\VEN_10DE&")) return Gpu.Vendor.NVIDIA;
-        if (id.startsWith("PCI\\VEN_1002&") || id.startsWith("PCI\\VEN_1022&")) return Gpu.Vendor.AMD;
-        if (id.startsWith("PCI\\VEN_8086&")) return Gpu.Vendor.INTEL;
-        return Gpu.Vendor.OTHER;
-    }
-
-    private static String powerShellExecutable() {
-        String windows = System.getenv("SystemRoot");
-        if (windows != null && !windows.isBlank()) {
-            var executable = Path.of(windows, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-            if (Files.isRegularFile(executable)) return executable.toString();
+        private static MemorySegment vtableMethod(MemorySegment comObject, int slot) {
+            MemorySegment vtable = comObject.reinterpret(ADDRESS.byteSize()).get(ADDRESS, 0)
+                .reinterpret((long) (slot + 1) * ADDRESS.byteSize());
+            return vtable.getAtIndex(ADDRESS, slot);
         }
-        return "powershell.exe";
+
+        private static void release(MemorySegment comObject) {
+            if (comObject == null || comObject.equals(MemorySegment.NULL)) return;
+            try {
+                int ignored = (int) COM_RELEASE.invokeExact(vtableMethod(comObject, VTABLE_RELEASE), comObject);
+            } catch (Throwable ignored) {
+                // Best-effort COM release.
+            }
+        }
+
+        private static String readNullTerminatedUtf16(MemorySegment segment, int maxChars) {
+            int len = 0;
+            while (len < maxChars && segment.getAtIndex(JAVA_CHAR, len) != 0) {
+                len++;
+            }
+            if (len == 0) return "";
+            char[] chars = new char[len];
+            MemorySegment.copy(segment, JAVA_CHAR, 0, chars, 0, len);
+            return new String(chars);
+        }
     }
 }
