@@ -5,26 +5,21 @@ import escoria.companion.UnfoldGeometry.StageBounds;
 import escoria.protocol.ApplicationPaths;
 import escoria.protocol.Notification;
 import escoria.protocol.OperationDTO;
-import escoria.protocol.RunDTO;
 import escoria.protocol.RunSummary;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -79,8 +74,6 @@ public final class Companion extends Application {
     private static final double DEFAULT_MULTI_CLICK_MS = 500.0;
     private static final double POLL_INTERVAL_SECONDS = 1.2;
 
-    private static final long RESULT_RETRY_DELAY_NANOS = TimeUnit.SECONDS.toNanos(5);
-
     private final CompanionCoreGateway gateway;
     private final Path settingsPath;
     private final WindowDetector windowDetector = WindowDetector.platformDefault();
@@ -122,10 +115,7 @@ public final class Companion extends Application {
     private boolean shutdownDone;
     private List<Notification> latestPending = List.of();
     private List<OperationDTO> latestOperations = List.of();
-    private final Set<UUID> activeEventRuns = new HashSet<>();
-    private final Set<UUID> trackedOperationRuns = new LinkedHashSet<>();
-    private final Set<UUID> fetchingResults = new HashSet<>();
-    private final Map<UUID, Long> nextResultAttemptAt = new HashMap<>();
+    private final Set<UUID> activeSessionRuns = new HashSet<>();
     private WindowAssociation associatedWindow;
 
     private double anchorScreenX;
@@ -494,6 +484,14 @@ public final class Companion extends Application {
         if (shutdownDone) return;
         long generation = ++dropGeneration;
         Optional<WindowDetector.NativePoint> capturedCursor = windowDetector.cursorPosition();
+        if (capturedCursor.isEmpty()) {
+            refreshQuadrantForCurrentAnchor();
+            if (associatedWindow != null) {
+                setAssociatedWindow(null, true);
+            }
+            return;
+        }
+        WindowDetector.NativePoint dropPoint = capturedCursor.get();
         Screen cursorScreen = resolveScreen(pointerX, pointerY);
         WindowDetector.ScreenGeometry cursorGeom = toScreenGeometry(cursorScreen);
         List<WindowDetector.ScreenGeometry> allScreens = Screen.getScreens().stream()
@@ -503,9 +501,7 @@ public final class Companion extends Application {
         long selfPid = ProcessHandle.current().pid();
         try {
             windowExecutor.execute(() -> {
-                var targetOpt = capturedCursor.isPresent()
-                    ? windowDetector.windowAt(capturedCursor.get().x(), capturedCursor.get().y(), selfPid)
-                    : windowDetector.windowAtCursor(selfPid);
+                var targetOpt = windowDetector.windowAt(dropPoint.x(), dropPoint.y(), selfPid);
                 if (targetOpt.isEmpty()) {
                     Platform.runLater(() -> {
                         if (shutdownDone || generation != dropGeneration) return;
@@ -908,7 +904,7 @@ public final class Companion extends Application {
                 if (gateway.isShutdown()) {
                     return;
                 }
-                trackedOperationRuns.add(runId);
+                activeSessionRuns.add(runId);
                 pollCore();
             }),
             error -> Platform.runLater(() -> {
@@ -935,7 +931,7 @@ public final class Companion extends Application {
                     animator.playOnce(CompanionGesture.CURIOUS, 1.8, null);
                     showBriefMessage("No prompt Run started");
                 } else {
-                    activeEventRuns.addAll(runIds);
+                    activeSessionRuns.addAll(runIds);
                     animator.setAmbientGesture(CompanionGesture.ACTIVITY);
                     pollCore();
                 }
@@ -960,7 +956,7 @@ public final class Companion extends Application {
                     return;
                 }
                 if (!runIds.isEmpty()) {
-                    activeEventRuns.addAll(runIds);
+                    activeSessionRuns.addAll(runIds);
                     animator.setAmbientGesture(CompanionGesture.ACTIVITY);
                     pollCore();
                 }
@@ -992,9 +988,6 @@ public final class Companion extends Application {
                 }
                 boolean reconnected = !coreConnected;
                 coreConnected = true;
-                if (reconnected) {
-                    nextResultAttemptAt.clear();
-                }
                 latestPending = snapshot.notifications();
                 boolean operationsChanged = !latestOperations.equals(snapshot.operations());
                 latestOperations = snapshot.operations();
@@ -1039,20 +1032,8 @@ public final class Companion extends Application {
         for (RunSummary summary : activeRuns) {
             activeIds.add(summary.id());
         }
-        activeEventRuns.retainAll(activeIds);
-        boolean anyTrackedRunning = !activeEventRuns.isEmpty();
-        long now = System.nanoTime();
-        for (UUID id : trackedOperationRuns) {
-            if (activeIds.contains(id)) {
-                anyTrackedRunning = true;
-                nextResultAttemptAt.remove(id);
-            } else if (coreConnected
-                && fetchingResults.isEmpty()
-                && now - nextResultAttemptAt.getOrDefault(id, now) >= 0
-                && fetchingResults.add(id)) {
-                fetchCompletedTrackedRun(id);
-            }
-        }
+        activeSessionRuns.retainAll(activeIds);
+        boolean anyTrackedRunning = !activeSessionRuns.isEmpty();
         sessionRunsActive = anyTrackedRunning;
         updateAmbientFromState(anyTrackedRunning);
     }
@@ -1071,68 +1052,6 @@ public final class Companion extends Application {
         } else {
             animator.setAmbientGesture(CompanionGesture.IDLE);
         }
-    }
-
-    private void fetchCompletedTrackedRun(UUID id) {
-        boolean submitted = gateway.submitFetchRun(
-            id,
-            dto -> Platform.runLater(() -> {
-                fetchingResults.remove(id);
-                if (gateway.isShutdown() || shutdownDone || !trackedOperationRuns.contains(id)) {
-                    return;
-                }
-                if (dto == null) {
-                    retireTrackedRun(id);
-                    showBriefMessage("Run no longer available");
-                } else if (dto.finishedAt() != null) {
-                    retireTrackedRun(id);
-                    presentRunOutcome(dto);
-                } else {
-                    nextResultAttemptAt.put(id, System.nanoTime() + RESULT_RETRY_DELAY_NANOS);
-                }
-            }),
-            error -> Platform.runLater(() -> {
-                fetchingResults.remove(id);
-                if (gateway.isShutdown() || shutdownDone || !trackedOperationRuns.contains(id)) {
-                    return;
-                }
-                boolean firstFailure = !nextResultAttemptAt.containsKey(id);
-                nextResultAttemptAt.put(id, System.nanoTime() + RESULT_RETRY_DELAY_NANOS);
-                if (firstFailure) {
-                    LOG.log(Level.WARNING, "Could not fetch Run " + id, error);
-                    showBriefMessage("Could not retrieve Run result");
-                }
-            })
-        );
-        if (!submitted) {
-            fetchingResults.remove(id);
-        }
-    }
-
-    private void retireTrackedRun(UUID id) {
-        trackedOperationRuns.remove(id);
-        nextResultAttemptAt.remove(id);
-    }
-
-    private void presentRunOutcome(RunDTO dto) {
-        String title = simpleName(dto.operationClass());
-        if (dto.exception() != null && !dto.exception().isBlank()) {
-            animator.playOnce(CompanionGesture.FAILURE, 1.8, null);
-            surfaceContent.showRunResult(title + " failed", dto.exception());
-            showBriefMessage(title + " failed");
-            return;
-        }
-        // Completion reports the Run's execution status. The result's meaning belongs to the Operation.
-        animator.playOnce(CompanionGesture.ATTENTION, 1.6, null);
-        String outputText = dto.output() == null || dto.output().isNull()
-            ? "Completed"
-            : (dto.output().isString() ? dto.output().asString() : dto.output().toString());
-        surfaceContent.showRunResult(title, outputText);
-        String brief = outputText.replace('\n', ' ').strip();
-        if (brief.length() > 36) {
-            brief = brief.substring(0, 35) + "\u2026";
-        }
-        showBriefMessage(brief.isEmpty() ? "Completed" : brief);
     }
 
     private void handleNotificationResponse(Notification notification, String reply) {
@@ -1334,10 +1253,7 @@ public final class Companion extends Application {
         if (animator != null) {
             animator.stop();
         }
-        activeEventRuns.clear();
-        trackedOperationRuns.clear();
-        fetchingResults.clear();
-        nextResultAttemptAt.clear();
+        activeSessionRuns.clear();
         sessionRunsActive = false;
         if (coreConnected) {
             gateway.emitStopBestEffort(CompanionEvents.InteractionPayload.of("stop", associatedWindow));
@@ -1396,14 +1312,6 @@ public final class Companion extends Application {
             return bounds.getMinY() + bounds.getHeight() * 0.5;
         }
         return Math.max(min, Math.min(max, y));
-    }
-
-    private static String simpleName(String className) {
-        if (className == null || className.isBlank()) {
-            return "Routine";
-        }
-        int dot = className.lastIndexOf('.');
-        return dot >= 0 && dot + 1 < className.length() ? className.substring(dot + 1) : className;
     }
 
     // Package-private inspection accessors for tests

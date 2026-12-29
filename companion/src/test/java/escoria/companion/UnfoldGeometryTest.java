@@ -126,7 +126,7 @@ class UnfoldGeometryTest {
         assertEquals(1920.0 + (2220 - 1920) / 1.5, crossUnique.x(), 1e-6);
         assertEquals(0.0 + 300 / 1.5, crossUnique.y(), 1e-6);
 
-        // Ambiguous identical screens on the same side fall back to linear DPI projection rather than guessing.
+        // Ambiguous identical screens on the same side decline snapping rather than guessing/extrapolating.
         var rightA = new WindowDetector.ScreenGeometry(1920.0, 0.0, 1920.0, 1080.0, 1920.0, 0.0, 1920.0, 1040.0, 1.0, 1.0);
         var rightB = new WindowDetector.ScreenGeometry(3840.0, 0.0, 1920.0, 1080.0, 3840.0, 0.0, 1920.0, 1040.0, 1.0, 1.0);
         var farNative = new WindowsWindowDetector.NativeMonitor(3840, 0, 5760, 1080, 1.0, 1.0);
@@ -134,7 +134,6 @@ class UnfoldGeometryTest {
             1800.0, 200.0, 1800, 200, 3900, 200,
             primary, List.of(primary, rightA, rightB), primaryNative, farNative
         );
-        assertEquals(rightB, ambiguous.screen());
-        assertEquals(3900.0, ambiguous.x(), 1e-6);
+        org.junit.jupiter.api.Assertions.assertNull(ambiguous);
     }
 }

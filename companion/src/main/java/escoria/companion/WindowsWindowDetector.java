@@ -123,26 +123,29 @@ final class WindowsWindowDetector implements WindowDetector {
         NativeMonitor cursorMonitor,
         NativeMonitor cornerMonitor
     ) {
-        if (cursorMonitor != null && cornerMonitor != null) {
-            boolean sameMonitor = cursorMonitor.left() == cornerMonitor.left()
-                && cursorMonitor.top() == cornerMonitor.top();
-            if (sameMonitor) {
+        if (cursorMonitor == null || cornerMonitor == null) {
+            if (allScreens != null && allScreens.size() == 1) {
                 double logicalX = pointerLogicalX + (cornerNativeX - cursorNativeX) / cursorScreen.scaleX();
                 double logicalY = pointerLogicalY + (cornerNativeY - cursorNativeY) / cursorScreen.scaleY();
                 return new LogicalPoint(logicalX, logicalY, cursorScreen);
             }
-            ScreenGeometry matched = matchScreen(cursorScreen, cursorMonitor, cornerMonitor, allScreens);
-            if (matched != null) {
-                double logicalX = matched.minX() + (cornerNativeX - cornerMonitor.left()) / matched.scaleX();
-                double logicalY = matched.minY() + (cornerNativeY - cornerMonitor.top()) / matched.scaleY();
-                return new LogicalPoint(logicalX, logicalY, matched);
-            }
+            return null;
         }
-        // Fallback when native-to-JavaFX monitor correspondence cannot be established uniquely.
-        double logicalX = pointerLogicalX + (cornerNativeX - cursorNativeX) / cursorScreen.scaleX();
-        double logicalY = pointerLogicalY + (cornerNativeY - cursorNativeY) / cursorScreen.scaleY();
-        ScreenGeometry target = findContainingScreen(logicalX, logicalY, allScreens, cursorScreen);
-        return new LogicalPoint(logicalX, logicalY, target);
+        boolean sameMonitor = cursorMonitor.left() == cornerMonitor.left()
+            && cursorMonitor.top() == cornerMonitor.top();
+        if (sameMonitor) {
+            double logicalX = pointerLogicalX + (cornerNativeX - cursorNativeX) / cursorScreen.scaleX();
+            double logicalY = pointerLogicalY + (cornerNativeY - cursorNativeY) / cursorScreen.scaleY();
+            return new LogicalPoint(logicalX, logicalY, cursorScreen);
+        }
+        ScreenGeometry matched = matchScreen(cursorScreen, cursorMonitor, cornerMonitor, allScreens);
+        if (matched != null) {
+            double logicalX = matched.minX() + (cornerNativeX - cornerMonitor.left()) / matched.scaleX();
+            double logicalY = matched.minY() + (cornerNativeY - cornerMonitor.top()) / matched.scaleY();
+            return new LogicalPoint(logicalX, logicalY, matched);
+        }
+        // Decline an uncertain cross-monitor snap rather than extrapolating with cursor DPI.
+        return null;
     }
 
     /**
@@ -204,20 +207,6 @@ final class WindowsWindowDetector implements WindowDetector {
             matches++;
         }
         return matches == 1 ? match : null;
-    }
-
-    private static ScreenGeometry findContainingScreen(
-        double x, double y, List<ScreenGeometry> screens, ScreenGeometry fallback
-    ) {
-        if (screens != null) {
-            for (ScreenGeometry s : screens) {
-                if (x >= s.minX() && x < s.minX() + s.width()
-                    && y >= s.minY() && y < s.minY() + s.height()) {
-                    return s;
-                }
-            }
-        }
-        return fallback;
     }
 
     Optional<NativeMonitor> monitorAt(int nativeX, int nativeY) {

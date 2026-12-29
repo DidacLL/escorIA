@@ -37,7 +37,8 @@ interface WindowDetector {
 
     /**
      * Converts a detected window's corner point from the detector's coordinate space into JavaFX
-     * logical coordinates relative to the cursor's current screen and available display layout.
+     * logical coordinates relative to the cursor's current screen and available display layout,
+     * or returns {@code null} when correspondence cannot be established reliably.
      */
     default LogicalPoint resolveCornerPoint(
         WindowAssociation.CursorTarget drop,
