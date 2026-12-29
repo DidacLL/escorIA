@@ -1,9 +1,6 @@
-package escoria.core;
+package escoria.toolkit;
 
-import escoria.core.HotkeyTrigger.Modifier;
-import escoria.core.WindowFocusTrigger.WindowSnapshot;
 import java.io.IOException;
-import java.nio.file.Path;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -506,38 +503,12 @@ final class WindowsDesktopEvents implements DesktopEvents {
         }
     }
 
-    private static WindowSnapshot inspectWindow(MemorySegment targetHwnd) {
-        if (targetHwnd == null || targetHwnd.equals(MemorySegment.NULL)) {
-            return null;
-        }
-        try (var arena = Arena.ofConfined()) {
-            if (Native.isWindow(targetHwnd) == 0 || Native.isWindowVisible(targetHwnd) == 0) {
-                return null;
-            }
-            MemorySegment ownerPid = arena.allocate(ValueLayout.JAVA_INT);
-            if (Native.getWindowThreadProcessId(targetHwnd, ownerPid) == 0) {
-                return null;
-            }
-            long pid = Integer.toUnsignedLong(ownerPid.get(ValueLayout.JAVA_INT, 0));
-            if (pid == 0) {
-                return null;
-            }
-            MemorySegment titleBuf = arena.allocate(2048L * Character.BYTES, Character.BYTES);
-            int len = Native.getWindowText(targetHwnd, titleBuf, 2048);
-            String title = len > 0 ? readUtf16(titleBuf, len) : "";
-            String proc = ProcessHandle.of(pid)
-                .flatMap(handle -> handle.info().command())
-                .map(command -> {
-                    try {
-                        Path name = Path.of(command).getFileName();
-                        return name == null ? command : name.toString();
-                    } catch (RuntimeException invalidPath) {
-                        return command;
-                    }
-                })
-                .orElse("");
-            return new WindowSnapshot(targetHwnd.address(), pid, title, proc);
-        }
+    private static WindowSnapshot inspectWindow(MemorySegment targetHwnd) throws IOException {
+        return WindowsAppWindows.windowForHandle(targetHwnd.address())
+            .map(candidate -> new WindowSnapshot(
+                targetHwnd.address(), candidate.window().processId(), candidate.window().title(),
+                WindowsAppWindows.processName(candidate.window().processId())))
+            .orElse(null);
     }
 
     private static MemorySegment allocUtf16(Arena arena, String value) {
@@ -635,14 +606,6 @@ final class WindowsDesktopEvents implements DesktopEvents {
             ));
         private static final MethodHandle UNHOOK_WIN_EVENT = downcall(USER32, "UnhookWinEvent",
             FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
-        private static final MethodHandle IS_WINDOW = downcall(USER32, "IsWindow",
-            FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
-        private static final MethodHandle IS_WINDOW_VISIBLE = downcall(USER32, "IsWindowVisible",
-            FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
-        private static final MethodHandle GET_WINDOW_THREAD_PROCESS_ID = downcall(USER32, "GetWindowThreadProcessId",
-            FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-        private static final MethodHandle GET_WINDOW_TEXT_W = downcall(USER32, "GetWindowTextW",
-            FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
         private static final MethodHandle GLOBAL_LOCK = downcall(KERNEL32, "GlobalLock",
             FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS));
         private static final MethodHandle GLOBAL_SIZE = downcall(KERNEL32, "GlobalSize",
@@ -804,38 +767,6 @@ final class WindowsDesktopEvents implements DesktopEvents {
             try {
                 int ignored = (int) GLOBAL_UNLOCK.invokeExact(handle);
             } catch (Throwable ignored) {}
-        }
-
-        private static int isWindow(MemorySegment hwnd) {
-            try {
-                return (int) IS_WINDOW.invokeExact(hwnd);
-            } catch (Throwable failure) {
-                return 0;
-            }
-        }
-
-        private static int isWindowVisible(MemorySegment hwnd) {
-            try {
-                return (int) IS_WINDOW_VISIBLE.invokeExact(hwnd);
-            } catch (Throwable failure) {
-                return 0;
-            }
-        }
-
-        private static int getWindowThreadProcessId(MemorySegment hwnd, MemorySegment pidOut) {
-            try {
-                return (int) GET_WINDOW_THREAD_PROCESS_ID.invokeExact(hwnd, pidOut);
-            } catch (Throwable failure) {
-                return 0;
-            }
-        }
-
-        private static int getWindowText(MemorySegment hwnd, MemorySegment buffer, int capacity) {
-            try {
-                return (int) GET_WINDOW_TEXT_W.invokeExact(hwnd, buffer, capacity);
-            } catch (Throwable failure) {
-                return 0;
-            }
         }
     }
 }

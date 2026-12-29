@@ -1183,7 +1183,7 @@ public class Core {
         return requireTriggerRegistry().getDirectoryWatcher();
     }
 
-    DesktopEvents getDesktopTriggerMonitor() {
+    escoria.toolkit.DesktopEvents getDesktopTriggerMonitor() {
         return requireTriggerRegistry().getDesktopTriggerMonitor();
     }
 
