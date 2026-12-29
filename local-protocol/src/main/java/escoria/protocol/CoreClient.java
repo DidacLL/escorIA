@@ -72,7 +72,21 @@ public class CoreClient {
         }
 
         LocalProtocol.write(current, request);
-        Response response = LocalProtocol.read(current, Response.class);
+        Response response;
+        try {
+            response = LocalProtocol.read(current, Response.class);
+        } catch (IOException failure) {
+            throw failure;
+        } catch (RuntimeException failure) {
+            // If decoding failed partway through a framed reply, close the channel rather than
+            // risking a desynchronized socket on subsequent calls.
+            try {
+                disconnect();
+            } catch (IOException cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            throw failure;
+        }
 
         if (response.error() != null) {
             throw new IllegalStateException(response.error());

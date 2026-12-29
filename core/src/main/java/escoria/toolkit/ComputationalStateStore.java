@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
+import java.lang.ref.Reference;
+import java.lang.ref.ReferenceQueue;
 import java.lang.ref.SoftReference;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -38,9 +40,23 @@ public final class ComputationalStateStore {
     private static final long MIN_ENTRY_WEIGHT_BYTES = 1_024;
     private static final ArtifactCache CACHE = new ArtifactCache(CACHE_BUDGET_BYTES);
 
-    private record CacheEntry(
-        SoftReference<Artifact<?>> artifact, FileTime mtime, long size, Object fileKey, long weight
-    ) {
+    private static final class SoftEntry extends SoftReference<Artifact<?>> {
+        final Path path;
+        final FileTime mtime;
+        final long size;
+        final Object fileKey;
+        final long weight;
+
+        private SoftEntry(Path path, Artifact<?> artifact, ReferenceQueue<Artifact<?>> queue,
+                          FileTime mtime, long size, Object fileKey, long weight) {
+            super(artifact, queue);
+            this.path = path;
+            this.mtime = mtime;
+            this.size = size;
+            this.fileKey = fileKey;
+            this.weight = weight;
+        }
+
         private boolean matches(BasicFileAttributes attrs) {
             return size == attrs.size() && mtime.equals(attrs.lastModifiedTime())
                 && Objects.equals(fileKey, attrs.fileKey());
@@ -51,18 +67,30 @@ public final class ComputationalStateStore {
     static final class ArtifactCache {
         private final long budget;
         private long estimatedBytes;
-        private final LinkedHashMap<Path, CacheEntry> entries = new LinkedHashMap<>(16, 0.75f, true);
+        private final ReferenceQueue<Artifact<?>> cleared = new ReferenceQueue<>();
+        private final LinkedHashMap<Path, SoftEntry> entries = new LinkedHashMap<>(16, 0.75f, true);
 
         ArtifactCache(long budget) {
             this.budget = budget;
         }
 
+        private void expungeCleared() {
+            Reference<? extends Artifact<?>> ref;
+            while ((ref = cleared.poll()) != null) {
+                var entry = (SoftEntry) ref;
+                if (entries.remove(entry.path, entry)) {
+                    estimatedBytes -= entry.weight;
+                }
+            }
+        }
+
         synchronized Artifact<?> get(Path path, BasicFileAttributes attrs) {
-            CacheEntry entry = entries.get(path);
+            expungeCleared();
+            SoftEntry entry = entries.get(path);
             if (entry == null) {
                 return null;
             }
-            Artifact<?> artifact = entry.artifact().get();
+            Artifact<?> artifact = entry.get();
             if (artifact == null || !entry.matches(attrs)) {
                 remove(path);
                 return null;
@@ -71,23 +99,30 @@ public final class ComputationalStateStore {
         }
 
         synchronized void put(Path path, Artifact<?> artifact, BasicFileAttributes attrs) {
+            expungeCleared();
             remove(path);
             long weight = Math.max(MIN_ENTRY_WEIGHT_BYTES, attrs.size());
             // Keep at most one oversized entry as a soft reference so a working computation
             // can still reuse a large artifact when there is enough actual heap.
             while (!entries.isEmpty() && (weight > budget || estimatedBytes > budget - weight)) {
-                estimatedBytes -= entries.pollFirstEntry().getValue().weight();
+                estimatedBytes -= entries.pollFirstEntry().getValue().weight;
             }
-            entries.put(path, new CacheEntry(new SoftReference<>(artifact), attrs.lastModifiedTime(),
+            entries.put(path, new SoftEntry(path, artifact, cleared, attrs.lastModifiedTime(),
                 attrs.size(), attrs.fileKey(), weight));
             estimatedBytes += weight;
         }
 
         synchronized void remove(Path path) {
-            CacheEntry previous = entries.remove(path);
+            expungeCleared();
+            SoftEntry previous = entries.remove(path);
             if (previous != null) {
-                estimatedBytes -= previous.weight();
+                estimatedBytes -= previous.weight;
             }
+        }
+
+        synchronized long estimatedBytes() {
+            expungeCleared();
+            return estimatedBytes;
         }
     }
 

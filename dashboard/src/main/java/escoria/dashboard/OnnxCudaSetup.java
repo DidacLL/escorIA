@@ -2,13 +2,12 @@ package escoria.dashboard;
 
 import escoria.protocol.ApplicationPaths;
 import escoria.protocol.SystemResources;
+import java.io.File;
 import java.io.IOException;
 import java.net.URI;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Locale;
@@ -16,8 +15,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -55,7 +52,9 @@ final class OnnxCudaSetup {
             CUDNN_REDIST + "cudnn/windows-x86_64/cudnn-windows-x86_64-9.8.0.87_cuda12-archive.zip", 675349654L,
             "d8a23705e3884b137b7e05449fb2b61bfa524e7cfc3fda80743d633f423c6ce4", List.of())
     );
-    private static final List<String> REQUIRED = List.of("onnxruntime.dll", "onnxruntime4j_jni.dll",
+    // Files verified for the self-contained managed Windows x64 CUDA 12.8 / cuDNN 9.8 download only.
+    // Owner-provided ONNX runtimes are NOT constrained to these filenames; actual Core probe verifies compatibility.
+    private static final List<String> MANAGED_REQUIRED = List.of("onnxruntime.dll", "onnxruntime4j_jni.dll",
         "onnxruntime_providers_cuda.dll", "onnxruntime_providers_shared.dll", "cudart64_12.dll",
         "cublas64_12.dll", "cublasLt64_12.dll", "cufft64_11.dll", "cudnn64_9.dll",
         "cudnn_adv64_9.dll", "cudnn_cnn64_9.dll", "cudnn_engines_precompiled64_9.dll",
@@ -112,14 +111,20 @@ final class OnnxCudaSetup {
     Optional<Path> configuredDirectory() throws IOException {
         Map<String, String> settings = settings();
         if (!"CUDA".equalsIgnoreCase(settings.get(PROVIDER))) return Optional.empty();
-        return settingsDirectory(settings).filter(OnnxCudaSetup::hasNativeFiles);
+        return settingsDirectory(settings).filter(OnnxCudaSetup::hasCoreRuntimeFiles);
     }
 
     Optional<Path> detectDirectory() throws IOException {
-        Optional<Path> explicit = settingsDirectory(settings()).filter(OnnxCudaSetup::hasNativeFiles);
+        Optional<Path> explicit = settingsDirectory(settings()).filter(OnnxCudaSetup::hasCoreRuntimeFiles);
         if (explicit.isPresent()) return explicit;
         Path installed = base.resolve(RUNTIME);
-        return hasNativeFiles(installed) ? Optional.of(installed) : Optional.empty();
+        if (hasCoreRuntimeFiles(installed)) return Optional.of(installed);
+        if (Files.isDirectory(base)) {
+            try (var children = Files.list(base)) {
+                return children.filter(OnnxCudaSetup::hasCoreRuntimeFiles).findFirst();
+            }
+        }
+        return Optional.empty();
     }
 
     boolean useCpu(BooleanSupplier cancelled) throws IOException {
@@ -135,8 +140,9 @@ final class OnnxCudaSetup {
     Path useDirectory(Path path, BooleanSupplier cancelled) throws IOException {
         Map<String, String> original = settings();
         Path directory = path.toAbsolutePath().normalize();
-        requireNativeFiles(directory);
-        probe(directory, device(original), cancelled);
+        requireCoreRuntimeFiles(directory);
+        // Owner-provided runtimes may depend on host-installed CUDA/cuDNN libraries on the OS library path.
+        probe(directory, device(original), false, cancelled);
         activate(directory, original, cancelled);
         return directory;
     }
@@ -146,11 +152,11 @@ final class OnnxCudaSetup {
         Map<String, String> original = settings();
         Files.createDirectories(base);
         Path destination = base.resolve(RUNTIME);
-        if (hasNativeFiles(destination)) {
+        if (hasManagedBundleFiles(destination)) {
             progress.accept("Checking existing ONNX CUDA runtime");
             boolean healthy = false;
             try {
-                probe(destination, device(original), cancelled);
+                probe(destination, device(original), true, cancelled);
                 healthy = true;
             } catch (IOException failed) {
                 // Leave the previous installation untouched while attempting a fresh copy.
@@ -176,18 +182,19 @@ final class OnnxCudaSetup {
                 Path packed = ResourceFileTransfer.safeChild(staging, archive.name());
                 progress.accept("Downloading " + archive.name());
                 ResourceFileTransfer.download(client, URI.create(archive.url()), packed, archive.bytes(), archive.sha256(),
-                    bytes -> progress.accept("Downloading " + archive.name() + " — " + LlamaCppSetup.formatBytes(bytes)
-                        + " / " + LlamaCppSetup.formatBytes(archive.bytes())), cancelled);
+                    bytes -> progress.accept("Downloading " + archive.name() + " — " + ResourceFileTransfer.formatBytes(bytes)
+                        + " / " + ResourceFileTransfer.formatBytes(archive.bytes())), cancelled);
                 progress.accept("Extracting " + archive.name());
                 extractRuntimeFiles(archive, packed, nativeFiles, cancelled);
                 Files.delete(packed);
             }
-            requireNativeFiles(nativeFiles);
+            if (!hasManagedBundleFiles(nativeFiles)) {
+                throw new IOException("Managed ONNX CUDA bundle is incomplete after extraction");
+            }
             progress.accept("Checking ONNX CUDA runtime on this GPU");
-            probe(nativeFiles, device(original), cancelled);
+            probe(nativeFiles, device(original), true, cancelled);
             ResourceFileTransfer.checkCancelled(cancelled);
-            try { Files.move(nativeFiles, destination, StandardCopyOption.ATOMIC_MOVE); }
-            catch (AtomicMoveNotSupportedException unsupported) { Files.move(nativeFiles, destination); }
+            ResourceFileTransfer.moveDirectory(nativeFiles, destination);
             published = true;
             activate(destination, original, cancelled);
             activated = true;
@@ -241,12 +248,22 @@ final class OnnxCudaSetup {
         Files.writeString(notices.resolve("source.txt"), archive.url() + "\nSHA-256: " + archive.sha256() + "\n");
     }
 
-    private static boolean hasNativeFiles(Path directory) {
-        return Files.isDirectory(directory) && REQUIRED.stream().allMatch(name -> Files.isRegularFile(directory.resolve(name)));
+    static boolean hasCoreRuntimeFiles(Path directory) {
+        return directory != null && Files.isDirectory(directory)
+            && Files.isRegularFile(directory.resolve(System.mapLibraryName("onnxruntime")))
+            && Files.isRegularFile(directory.resolve(System.mapLibraryName("onnxruntime4j_jni")));
     }
 
-    private static void requireNativeFiles(Path directory) throws IOException {
-        if (!hasNativeFiles(directory)) throw new IOException("Select a directory with ONNX Runtime 1.22 CUDA and its CUDA 12/cuDNN 9 libraries");
+    private static boolean hasManagedBundleFiles(Path directory) {
+        return Files.isDirectory(directory)
+            && MANAGED_REQUIRED.stream().allMatch(name -> Files.isRegularFile(directory.resolve(name)));
+    }
+
+    private static void requireCoreRuntimeFiles(Path directory) throws IOException {
+        if (!hasCoreRuntimeFiles(directory)) {
+            throw new IOException("Select a directory containing compatible ONNX Runtime native libraries ("
+                + System.mapLibraryName("onnxruntime") + " and " + System.mapLibraryName("onnxruntime4j_jni") + ")");
+        }
     }
 
     private Path probeExecutable() throws IOException {
@@ -256,43 +273,24 @@ final class OnnxCudaSetup {
         return executable;
     }
 
-    private void probe(Path directory, int device, BooleanSupplier cancelled) throws IOException {
-        ResourceFileTransfer.checkCancelled(cancelled);
+    private void probe(Path directory, int device, boolean isolatePath, BooleanSupplier cancelled) throws IOException {
         Path executable = probeExecutable();
-        Path log = Files.createTempFile("escoria-onnx-cuda-probe-", ".log");
-        Process process = null;
-        try {
-            var builder = new ProcessBuilder(executable.toAbsolutePath().toString(), ApplicationPaths.ONNX_CUDA_PROBE_ARGUMENT,
-                directory.toString(), Integer.toString(device)).directory(root.toFile())
-                .redirectErrorStream(true).redirectOutput(log.toFile());
+        var builder = new ProcessBuilder(executable.toAbsolutePath().toString(), ApplicationPaths.ONNX_CUDA_PROBE_ARGUMENT,
+            directory.toString(), Integer.toString(device)).directory(root.toFile());
+        if (isolatePath && File.separatorChar == '\\') {
+            // Isolate self-contained managed bundle verification from any host developer CUDA installation on PATH.
             var environment = builder.environment();
-            // Isolate verification from any local developer CUDA installation on PATH.
             String windows = environment.get("SystemRoot");
-            if (windows == null) windows = "C:\\Windows";
-            environment.put("PATH", directory + java.io.File.pathSeparator + Path.of(windows, "System32")
-                + java.io.File.pathSeparator + windows);
-            process = builder.start();
-            activeProcess.set(process);
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(120);
-            while (!process.waitFor(100, TimeUnit.MILLISECONDS)) {
-                ResourceFileTransfer.checkCancelled(cancelled);
-                if (System.nanoTime() > deadline) throw new IOException("ONNX CUDA verification timed out");
-            }
-            ResourceFileTransfer.checkCancelled(cancelled);
-            if (process.exitValue() != 0) {
-                String detail = Files.readString(log).strip();
-                if (detail.length() > 900) detail = detail.substring(detail.length() - 900);
-                throw new IOException("GPU verification failed. Check the NVIDIA driver and CUDA runtime. " + detail);
-            }
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new CancellationException("ONNX CUDA setup cancelled");
-        } finally {
-            if (process != null) {
-                activeProcess.compareAndSet(process, null);
-                if (process.isAlive()) process.destroyForcibly();
-            }
-            Files.deleteIfExists(log);
+            if (windows == null || windows.isBlank()) windows = "C:\\Windows";
+            environment.put("PATH", directory + File.pathSeparator + Path.of(windows, "System32")
+                + File.pathSeparator + windows);
+        }
+        var result = ResourceFileTransfer.runCommand(builder, 120, activeProcess, cancelled,
+            "ONNX CUDA verification timed out", "ONNX CUDA setup cancelled");
+        if (result.exitCode() != 0) {
+            String detail = result.output().strip();
+            if (detail.length() > 900) detail = detail.substring(detail.length() - 900);
+            throw new IOException("GPU verification failed. Check the NVIDIA driver and compatible ONNX/CUDA runtime. " + detail);
         }
     }
 
