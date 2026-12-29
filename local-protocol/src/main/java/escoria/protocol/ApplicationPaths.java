@@ -2,13 +2,16 @@ package escoria.protocol;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 
 /**
- * Shared writable directories for an installed escorIA instance.
+ * Shared writable directories for an escorIA instance.
  *
- * <p>The native launchers (Core and Dashboard) pass {@code -Descoria.root=<install-dir>}.
- * Both processes resolve configuration, owner information, compiled Routine classes
- * and ordinary log files from the same root without depending on each other.
+ * <p>Installed binaries and immutable documentation live in the installation directory
+ * ({@link #launcherDirectory()}). Owner-editable configuration, retained information, compiled
+ * Routine classes, models, logs and SQLite data live separately under {@link #ROOT}, defaulting
+ * to the OS per-user application data directory for packaged installs (and {@code ./.escoria}
+ * during development runs), overridable via {@code -Descoria.root} or {@code ESCORIA_ROOT}.
  */
 public final class ApplicationPaths {
 
@@ -27,14 +30,19 @@ public final class ApplicationPaths {
     public static final String COMPANION_ACTIVATION_DIRECTORY = ".companion";
 
     /**
-     * Installation root supplied by the launcher via the {@code escoria.root} JVM property
-     * (falling back to {@code ./.escoria} when launched outside an installed image).
+     * Owner data root: explicit {@code -Descoria.root} property, {@code ESCORIA_ROOT} environment
+     * variable, standard OS user-data directory when launched from a packaged install, or
+     * {@code ./.escoria} during development runs.
      */
-    public static final Path ROOT = Path.of(
-        System.getProperty(
-            "escoria.root",
-            Path.of(System.getProperty("user.dir"), ".escoria").toString()
-        )
+    public static final Path ROOT = resolveRoot(
+        System.getProperty("escoria.root"),
+        System.getenv("ESCORIA_ROOT"),
+        System.getProperty("jpackage.app-path"),
+        System.getProperty("os.name", ""),
+        System.getProperty("user.home", ""),
+        System.getProperty("user.dir", "."),
+        System.getenv("APPDATA"),
+        System.getenv("XDG_DATA_HOME")
     );
 
     /** Editable configuration files (settings, prompts, defaults). */
@@ -48,7 +56,7 @@ public final class ApplicationPaths {
     public static final Path INFORMATION =
         ROOT.resolve("information");
 
-    /** Output directory for owner-authored compiled Routine {@code .class} files; included on Core's classpath. */
+    /** Output directory for owner-authored compiled Routine {@code .class} files. */
     public static final Path CLASSES =
         ROOT.resolve("classes");
 
@@ -56,9 +64,48 @@ public final class ApplicationPaths {
     public static final Path LOGS =
         ROOT.resolve("logs");
 
-    /** Installed static Javadoc documentation. */
+    /** Installed static Javadoc documentation (immutable asset under the installation directory). */
     public static final Path DOCUMENTATION =
-        ROOT.resolve("documentation");
+        launcherDirectory().resolve("documentation");
+
+    static Path resolveRoot(
+        String propertyRoot,
+        String envRoot,
+        String jpackageAppPath,
+        String osName,
+        String userHome,
+        String userDir,
+        String appData,
+        String xdgDataHome
+    ) {
+        if (propertyRoot != null && !propertyRoot.isBlank()) {
+            return Path.of(propertyRoot.strip());
+        }
+        if (envRoot != null && !envRoot.isBlank()) {
+            return Path.of(envRoot.strip());
+        }
+        if (jpackageAppPath != null && !jpackageAppPath.isBlank()) {
+            return defaultUserDataDirectory(osName, userHome, appData, xdgDataHome);
+        }
+        return Path.of(userDir, ".escoria");
+    }
+
+    private static Path defaultUserDataDirectory(String osName, String userHome, String appData, String xdgDataHome) {
+        String os = osName == null ? "" : osName.toLowerCase(Locale.ROOT);
+        if (os.contains("win")) {
+            if (appData != null && !appData.isBlank()) {
+                return Path.of(appData.strip(), "escorIA");
+            }
+            return Path.of(userHome, "AppData", "Roaming", "escorIA");
+        }
+        if (os.contains("mac")) {
+            return Path.of(userHome, "Library", "Application Support", "escorIA");
+        }
+        if (xdgDataHome != null && !xdgDataHome.isBlank()) {
+            return Path.of(xdgDataHome.strip(), "escorIA");
+        }
+        return Path.of(userHome, ".local", "share", "escorIA");
+    }
 
     /**
      * Resolves the directory containing packaged executables ({@code jpackage.app-path} parent when

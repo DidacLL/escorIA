@@ -629,6 +629,7 @@ public class HomeView extends BorderPane {
         Path launcher = findCompanionLauncher();
         if (launcher == null) return;
         try {
+            java.nio.file.Files.createDirectories(ApplicationPaths.ROOT);
             new ProcessBuilder(launcher.toString())
                 .directory(ApplicationPaths.ROOT.toFile())
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD)
@@ -649,12 +650,13 @@ public class HomeView extends BorderPane {
     private void launchCore() {
         Path launcher = findCoreLauncher();
         if (launcher == null) {
-            coreStatus.setText("Launcher not found in " + ApplicationPaths.ROOT);
+            coreStatus.setText("Launcher not found in " + ApplicationPaths.launcherDirectory());
             setCoreBadgeStyle("status-offline");
             startCore.setDisable(false);
             return;
         }
         try {
+            java.nio.file.Files.createDirectories(ApplicationPaths.ROOT);
             Path application = ApplicationPaths.findExecutable(ApplicationPaths.launcherDirectory(), ApplicationPaths.APPLICATION_LAUNCHER);
             var command = application == null ? List.of(launcher.toString())
                 : List.of(application.toString(), ApplicationPaths.CORE_ONLY_ARGUMENT);

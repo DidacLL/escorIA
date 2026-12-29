@@ -275,6 +275,7 @@ final class OnnxCudaSetup {
 
     private void probe(Path directory, int device, boolean isolatePath, BooleanSupplier cancelled) throws IOException {
         Path executable = probeExecutable();
+        Files.createDirectories(root);
         var builder = new ProcessBuilder(executable.toAbsolutePath().toString(), ApplicationPaths.ONNX_CUDA_PROBE_ARGUMENT,
             directory.toString(), Integer.toString(device)).directory(root.toFile());
         if (isolatePath && File.separatorChar == '\\') {
