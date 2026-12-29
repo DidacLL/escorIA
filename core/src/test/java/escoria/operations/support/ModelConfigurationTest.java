@@ -24,7 +24,10 @@ class ModelConfigurationTest {
         assertEquals("CPU", ModelConfig.loadFromRoot(first).get("onnx.provider", "CPU"));
         assertFalse(Files.exists(config));
         ApplicationConfiguration.ensureTemplate(first);
-        assertTrue(Files.readString(config).contains("[mean | cls | pooled]"));
+        String template = Files.readString(config);
+        assertTrue(template.contains("[mean | cls | pooled]"));
+        assertTrue(template.contains("[CPU | CUDA]"));
+        assertFalse(template.contains("DIRECT_ML"));
 
         Files.createDirectories(first.resolve("models"));
         Files.writeString(first.resolve("models/model.onnx"), "fixture");

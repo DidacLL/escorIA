@@ -90,7 +90,19 @@ public class LocalProtocol {
             if (failure.getCause() instanceof IOException io) {
                 throw io;
             }
+            drainQuietly(frame, failure);
             throw failure;
+        } catch (RuntimeException failure) {
+            drainQuietly(frame, failure);
+            throw failure;
+        }
+    }
+
+    private static void drainQuietly(FrameInputStream frame, Throwable primary) {
+        try {
+            frame.drain();
+        } catch (IOException cleanup) {
+            primary.addSuppressed(cleanup);
         }
     }
 

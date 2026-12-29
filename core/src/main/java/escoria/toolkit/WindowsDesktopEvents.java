@@ -57,11 +57,18 @@ final class WindowsDesktopEvents implements DesktopEvents {
         int virtualKey = toWin32VirtualKey(key);
         int flags = toWin32Modifiers(modifiers) | MOD_NOREPEAT;
         Pump session = ensurePump();
-        int id = nextHotkeyId;
-        nextHotkeyId = nextHotkeyId == 0xBFFF ? 1 : nextHotkeyId + 1;
         try {
             return session.call(() -> {
-                if (session.hotkeys.containsKey(id)) {
+                int id = -1;
+                for (int attempt = 0; attempt < 0xBFFF; attempt++) {
+                    int candidate = nextHotkeyId;
+                    nextHotkeyId = nextHotkeyId == 0xBFFF ? 1 : nextHotkeyId + 1;
+                    if (!session.hotkeys.containsKey(candidate)) {
+                        id = candidate;
+                        break;
+                    }
+                }
+                if (id < 0) {
                     throw new IOException("Windows hotkey registration IDs exhausted");
                 }
                 if (Native.registerHotKey(session.hwnd, id, flags, virtualKey) == 0) {

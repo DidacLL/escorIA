@@ -225,6 +225,9 @@ class RunExecutor {
                     } finally {
                         try {
                             updateSummary(run);
+                            // Clear any execution interrupt before closing resources so AutoCloseable
+                            // cleanup is not aborted by a prior stop() signal.
+                            Thread.interrupted();
                             closeOperation(run, closeOnFinish);
                             if (finishFuture != null) {
                                 finishFuture.whenComplete((ignored, error) -> {
@@ -325,16 +328,26 @@ class RunExecutor {
 
         var database = core.getDatabase();
         var checkpoint = database.restoreCheckpoint(saved.checkpoint());
-        var operation = constructOperation(info.type());
         Object input = database.restoreValue(saved.input(), info.inputType());
         List<Object> outputs = saved.intermediateOutputs().stream()
             .map(value -> (Object) database.restoreValue(value, info.outputType()))
             .toList();
-
-        start(new Run(
-            saved.id(), saved.callerId(), operation, input,
-            saved.startedAt(), outputs, checkpoint
-        ), true);
+        var operation = constructOperation(info.type());
+        try {
+            start(new Run(
+                saved.id(), saved.callerId(), operation, input,
+                saved.startedAt(), outputs, checkpoint
+            ), true);
+        } catch (RuntimeException | Error failure) {
+            if (operation instanceof AutoCloseable closeable) {
+                try {
+                    closeable.close();
+                } catch (Exception | LinkageError closeFailure) {
+                    failure.addSuppressed(closeFailure);
+                }
+            }
+            throw failure;
+        }
     }
 
     /** Returns active (or not-yet-persisted) Runs retained in memory for the current session. */

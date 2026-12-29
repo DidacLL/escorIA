@@ -235,7 +235,7 @@ final class WindowsAppWindows {
                 return EditSelection.EMPTY;
             }
             long textLength = messageResult.get(ADDRESS, 0).address();
-            if (textLength <= 0 || end > textLength || end >= Integer.MAX_VALUE) {
+            if (textLength <= 0 || end > textLength || end > 262_144) {
                 return EditSelection.EMPTY;
             }
 
