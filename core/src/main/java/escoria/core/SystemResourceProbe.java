@@ -21,12 +21,9 @@ final class SystemResourceProbe implements AutoCloseable {
         }
     }
 
+    @FunctionalInterface
     interface GpuProbe {
-        List<Gpu> read() throws IOException, InterruptedException;
-
-        default GpuSample readSample() throws IOException, InterruptedException {
-            return new GpuSample(read(), true);
-        }
+        GpuSample readSample() throws IOException, InterruptedException;
     }
 
     private static final long GPU_CACHE_NANOS = Duration.ofSeconds(5).toNanos();

@@ -48,12 +48,12 @@ public final class Launcher {
 
     public static void main(String[] args) throws IOException {
         List<String> flags = args == null ? List.of() : List.of(args);
-        Path effectiveRoot = parseRootArgument(flags).orElse(ApplicationPaths.ROOT);
         int fireIndex = flags.indexOf(ApplicationPaths.FIRE_TRIGGER_ARGUMENT);
         if (fireIndex >= 0) {
             if (fireIndex + 1 >= flags.size()) {
                 throw new IllegalArgumentException("--fire-trigger requires a Trigger UUID");
             }
+            Path effectiveRoot = parseRootArgument(flags).orElse(ApplicationPaths.ROOT);
             UUID triggerId = UUID.fromString(flags.get(fireIndex + 1).strip());
             String payload = fireIndex + 2 < flags.size() ? normalizeTriggerPayload(flags.get(fireIndex + 2)) : null;
             Path appDir = resolveLauncherDirectory();
@@ -68,6 +68,11 @@ public final class Launcher {
                 POLL_INTERVAL
             );
             return;
+        }
+        if (flags.contains(ApplicationPaths.ROOT_ARGUMENT)) {
+            throw new IllegalArgumentException(
+                ApplicationPaths.ROOT_ARGUMENT + " is only supported with " + ApplicationPaths.FIRE_TRIGGER_ARGUMENT
+                    + "; use -Descoria.root or ESCORIA_ROOT for application launches.");
         }
         if (flags.contains("--core")) {
             Application.main(args);
@@ -89,19 +94,19 @@ public final class Launcher {
         Path dashboardExe = findExecutable(appDir, ApplicationPaths.DASHBOARD_LAUNCHER);
 
         if (!launch(
-            effectiveRoot,
+            ApplicationPaths.ROOT,
             coreExe,
             companionExe,
             dashboardExe,
             coreOnly,
             openCompanion,
             openSetup,
-            () -> probeCore(LocalProtocol.socketPath(effectiveRoot)),
+            () -> probeCore(LocalProtocol.defaultSocketPath()),
             Launcher::startDetached,
             STARTUP_TIMEOUT,
             POLL_INTERVAL
         )) {
-            String message = "Could not start escorIA. Check the logs in " + effectiveRoot.resolve("logs") + " and try opening it again.";
+            String message = "Could not start escorIA. Check the logs in " + ApplicationPaths.LOGS + " and try opening it again.";
             if (!coreOnly && !java.awt.GraphicsEnvironment.isHeadless()) {
                 javax.swing.JOptionPane.showMessageDialog(null, message, "escorIA", javax.swing.JOptionPane.ERROR_MESSAGE);
             }

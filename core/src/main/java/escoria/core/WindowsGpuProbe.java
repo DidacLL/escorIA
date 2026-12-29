@@ -30,8 +30,7 @@ final class WindowsGpuProbe implements SystemResourceProbe.GpuProbe {
     private List<Gpu> lastNvidia = List.of();
     private boolean checkNvidia = true;
 
-    @Override
-    public synchronized List<Gpu> read() throws IOException, InterruptedException {
+    List<Gpu> read() throws IOException, InterruptedException {
         return readSample().gpus();
     }
 

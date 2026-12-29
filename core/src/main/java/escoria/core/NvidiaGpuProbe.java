@@ -20,11 +20,23 @@ final class NvidiaGpuProbe implements SystemResourceProbe.GpuProbe {
     private static final long BYTES_PER_MIB = 1024L * 1024L;
 
     @Override
-    public List<Gpu> read() throws IOException, InterruptedException {
+    public SystemResourceProbe.GpuSample readSample() throws IOException, InterruptedException {
+        // An NVIDIA-only utility cannot establish a complete inventory of non-NVIDIA graphics adapters.
+        return new SystemResourceProbe.GpuSample(read(), false);
+    }
+
+    List<Gpu> read() throws IOException, InterruptedException {
         // Compatibility fields are available on current drivers. Older drivers can still
         // provide the original capacity observation even if that query is unsupported.
         List<Gpu> detailed = read("uuid,name,memory.total,memory.free,compute_cap,driver_version", true);
-        return detailed == null ? Objects.requireNonNullElse(read("uuid,name,memory.total,memory.free", false), List.of()) : detailed;
+        if (detailed != null) {
+            return detailed;
+        }
+        List<Gpu> basic = read("uuid,name,memory.total,memory.free", false);
+        if (basic != null) {
+            return basic;
+        }
+        throw new IOException("nvidia-smi exited without GPU observations.");
     }
 
     private List<Gpu> read(String fields, boolean detailed) throws IOException, InterruptedException {

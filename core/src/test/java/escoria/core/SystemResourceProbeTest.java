@@ -32,7 +32,7 @@ class SystemResourceProbeTest {
             reads.incrementAndGet();
             entered.countDown();
             release.await();
-            return List.of(gpu);
+            return new SystemResourceProbe.GpuSample(List.of(gpu), true);
         })) {
             var first = CompletableFuture.supplyAsync(probe::read).get(1, TimeUnit.SECONDS);
             assertTrue(first.installed().logicalProcessors() > 0);
@@ -131,7 +131,7 @@ class SystemResourceProbeTest {
         var failed = new CountDownLatch(1);
         try (var probe = new SystemResourceProbe(directory, () -> {
             if (attempts.incrementAndGet() == 1) {
-                return List.of(initial);
+                return new SystemResourceProbe.GpuSample(List.of(initial), true);
             }
             failed.countDown();
             throw new IOException("Driver query failed");
@@ -161,17 +161,9 @@ class SystemResourceProbeTest {
 
         // A partial observation preserves known devices without marking full inventory complete.
         var partialSampled = new CountDownLatch(1);
-        try (var partialProbe = new SystemResourceProbe(directory, new SystemResourceProbe.GpuProbe() {
-            @Override
-            public List<Gpu> read() {
-                return List.of(initial);
-            }
-
-            @Override
-            public SystemResourceProbe.GpuSample readSample() {
-                partialSampled.countDown();
-                return new SystemResourceProbe.GpuSample(List.of(initial), false);
-            }
+        try (var partialProbe = new SystemResourceProbe(directory, () -> {
+            partialSampled.countDown();
+            return new SystemResourceProbe.GpuSample(List.of(initial), false);
         })) {
             partialProbe.read();
             assertTrue(partialSampled.await(2, TimeUnit.SECONDS));
