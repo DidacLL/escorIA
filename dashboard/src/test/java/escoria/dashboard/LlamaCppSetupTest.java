@@ -105,18 +105,35 @@ class LlamaCppSetupTest {
     }
 
     @Test
-    void onnxCudaChecksumManifestDetectsDamagedDlls() throws IOException {
+    void onnxCudaChecksumManifestRequiresFullRequiredLibraryCoverageAndDetectsDamage() throws Exception {
         Path bundle = Files.createDirectories(root.resolve("tools/onnx-cuda/ort-cuda"));
-        Files.write(bundle.resolve("onnxruntime.dll"), new byte[]{1, 2, 3, 4});
-        assertNull(WindowsOnnxCudaSetup.checkBundleChecksums(bundle, () -> false));
+        byte[] bytesA = {1, 2, 3, 4};
+        byte[] bytesB = {5, 6, 7, 8};
+        Files.write(bundle.resolve("onnxruntime.dll"), bytesA);
+        Files.write(bundle.resolve("onnxruntime_providers_cuda.dll"), bytesB);
+        var catalog = new WindowsOnnxCudaSetup.BundleCatalog(
+            "ort-cuda", "7.0", "550.0", 0L,
+            List.of("onnxruntime.dll", "onnxruntime_providers_cuda.dll"),
+            List.of()
+        );
+        assertNull(WindowsOnnxCudaSetup.checkBundleChecksums(bundle, catalog, () -> false));
 
-        String validSha = "9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a";
-        Files.writeString(bundle.resolve("checksums.sha256"), "onnxruntime.dll=" + validSha + "\n");
-        assertEquals(Boolean.TRUE, WindowsOnnxCudaSetup.checkBundleChecksums(bundle, () -> false));
+        var digest = java.security.MessageDigest.getInstance("SHA-256");
+        String shaA = java.util.HexFormat.of().formatHex(digest.digest(bytesA));
+        String shaB = java.util.HexFormat.of().formatHex(digest.digest(bytesB));
 
-        // Corrupting the DLL content while keeping the filename intact must mark it damaged.
-        Files.write(bundle.resolve("onnxruntime.dll"), new byte[]{9, 9, 9, 9});
-        assertEquals(Boolean.FALSE, WindowsOnnxCudaSetup.checkBundleChecksums(bundle, () -> false));
+        // A manifest covering only one of the required libraries must not validate as intact.
+        Files.writeString(bundle.resolve("checksums.sha256"), "onnxruntime.dll=" + shaA + "\n");
+        assertEquals(Boolean.FALSE, WindowsOnnxCudaSetup.checkBundleChecksums(bundle, catalog, () -> false));
+
+        // Full coverage matching every required library validates as intact.
+        Files.writeString(bundle.resolve("checksums.sha256"),
+            "onnxruntime.dll=" + shaA + "\nonnxruntime_providers_cuda.dll=" + shaB + "\n");
+        assertEquals(Boolean.TRUE, WindowsOnnxCudaSetup.checkBundleChecksums(bundle, catalog, () -> false));
+
+        // Corrupting any required DLL marks the bundle damaged.
+        Files.write(bundle.resolve("onnxruntime_providers_cuda.dll"), new byte[]{9, 9, 9, 9});
+        assertEquals(Boolean.FALSE, WindowsOnnxCudaSetup.checkBundleChecksums(bundle, catalog, () -> false));
     }
 
     @Test

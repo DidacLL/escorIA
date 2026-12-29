@@ -153,30 +153,35 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
         candidates.add(destination);
         candidates.addAll(alternativeManagedDirectories(catalog, destination));
 
+        Path verifiedCandidate = null;
         for (Path candidate : candidates) {
             ResourceFileTransfer.checkCancelled(cancelled);
             if (!hasManagedBundleFiles(candidate, catalog)) {
                 continue;
             }
-            Boolean checksumStatus = checkBundleChecksums(candidate, cancelled);
+            Boolean checksumStatus = checkBundleChecksums(candidate, catalog, cancelled);
             if (Boolean.FALSE.equals(checksumStatus)) {
-                // Recorded checksums do not match: damaged bundle; skip and continue recovery.
+                // Missing required coverage or checksum mismatch: damaged bundle; continue recovery.
                 continue;
             }
             progress.accept("Checking existing ONNX CUDA runtime");
             try {
                 probe(candidate, device(original), true, cancelled);
-                activate(candidate, original, cancelled);
-                return candidate;
+                verifiedCandidate = candidate;
+                break;
             } catch (IOException probeFailure) {
                 if (Boolean.TRUE.equals(checksumStatus)) {
-                    // Files are cryptographically intact: surface real driver/GPU incompatibility
-                    // rather than silently re-downloading gigabytes.
+                    // All required libraries are cryptographically intact: surface driver/GPU
+                    // incompatibility directly rather than silently re-downloading gigabytes.
                     throw probeFailure;
                 }
                 // Unverified directory failed probing (possibly corrupted DLLs); try remaining
                 // candidates or install fresh without overwriting existing files.
             }
+        }
+        if (verifiedCandidate != null) {
+            activate(verifiedCandidate, original, cancelled);
+            return verifiedCandidate;
         }
         if (Files.exists(destination)) {
             destination = ResourceFileTransfer.safeChild(managedBase, catalog.runtimeId() + "-" + UUID.randomUUID());
@@ -252,35 +257,42 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
     }
 
     /**
-     * Returns {@code Boolean.TRUE} when recorded checksums exist and match every file,
-     * {@code Boolean.FALSE} when checksums exist and detect damage, or {@code null} when no
-     * checksum manifest is present.
+     * Returns {@code Boolean.TRUE} when recorded checksums cover every required library and match
+     * all listed files, {@code Boolean.FALSE} when the manifest is incomplete, malformed, or any
+     * file is damaged, or {@code null} when no checksum manifest is present.
      */
-    static Boolean checkBundleChecksums(Path directory, BooleanSupplier cancelled) throws IOException {
+    static Boolean checkBundleChecksums(Path directory, BundleCatalog catalog, BooleanSupplier cancelled) throws IOException {
         Path manifest = directory.resolve(CHECKSUMS_FILE);
         if (!Files.isRegularFile(manifest)) {
             return null;
         }
-        List<String> lines = Files.readAllLines(manifest);
-        int verified = 0;
-        for (String line : lines) {
+        var recorded = new LinkedHashMap<String, String>();
+        for (String line : Files.readAllLines(manifest)) {
             String trimmed = line.strip();
             if (trimmed.isEmpty()) continue;
             int sep = trimmed.indexOf('=');
             if (sep <= 0 || sep >= trimmed.length() - 1) {
                 return Boolean.FALSE;
             }
-            String fileName = trimmed.substring(0, sep).strip();
-            String expectedSha = trimmed.substring(sep + 1).strip();
+            recorded.put(trimmed.substring(0, sep).strip(), trimmed.substring(sep + 1).strip());
+        }
+        List<String> required = (catalog != null && !catalog.requiredLibraries().isEmpty())
+            ? catalog.requiredLibraries()
+            : List.of(System.mapLibraryName("onnxruntime"), System.mapLibraryName("onnxruntime4j_jni"));
+        for (String requiredLibrary : required) {
+            if (!recorded.containsKey(requiredLibrary)) {
+                return Boolean.FALSE;
+            }
+        }
+        for (var entry : recorded.entrySet()) {
             try {
-                Path file = ResourceFileTransfer.safeChild(directory, fileName);
-                ResourceFileTransfer.verifyFile(file, 0L, expectedSha, cancelled);
-                verified++;
+                Path file = ResourceFileTransfer.safeChild(directory, entry.getKey());
+                ResourceFileTransfer.verifyFile(file, 0L, entry.getValue(), cancelled);
             } catch (IOException damaged) {
                 return Boolean.FALSE;
             }
         }
-        return verified > 0 ? Boolean.TRUE : Boolean.FALSE;
+        return recorded.isEmpty() ? Boolean.FALSE : Boolean.TRUE;
     }
 
     private static void writeBundleChecksums(Path directory, Map<String, String> checksums) throws IOException {
