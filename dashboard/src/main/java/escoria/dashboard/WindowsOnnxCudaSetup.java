@@ -146,6 +146,7 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
             throw new IOException("No managed GPU archives declared in " + catalogFile);
         }
         Map<String, String> original = settings();
+        int gpuDevice = device(original);
         Files.createDirectories(managedBase);
         Path destination = ResourceFileTransfer.safeChild(managedBase, catalog.runtimeId());
         var candidates = new LinkedHashSet<Path>();
@@ -166,7 +167,7 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
             }
             progress.accept("Checking existing ONNX CUDA runtime");
             try {
-                probe(candidate, device(original), true, cancelled);
+                probe(candidate, gpuDevice, true, cancelled);
                 verifiedCandidate = candidate;
                 break;
             } catch (IOException probeFailure) {
@@ -193,8 +194,6 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
         Path staging = Files.createTempDirectory(managedBase, "setup-");
         Path nativeFiles = Files.createDirectory(staging.resolve("native"));
         var extractedChecksums = new LinkedHashMap<String, String>();
-        boolean published = false;
-        boolean activated = false;
         Throwable primary = null;
         try (var client = ResourceFileTransfer.httpClient()) {
             for (Archive archive : catalog.archives()) {
@@ -213,20 +212,18 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
             }
             writeBundleChecksums(nativeFiles, extractedChecksums);
             progress.accept("Checking ONNX CUDA runtime on this GPU");
-            probe(nativeFiles, device(original), true, cancelled);
+            probe(nativeFiles, gpuDevice, true, cancelled);
             ResourceFileTransfer.checkCancelled(cancelled);
             ResourceFileTransfer.moveDirectory(nativeFiles, destination);
-            published = true;
-            activate(destination, original, cancelled);
-            activated = true;
-            return destination;
         } catch (Throwable failure) {
             primary = failure;
             throw failure;
         } finally {
             ResourceFileTransfer.cleanupTree(staging, primary);
-            if (published && !activated) ResourceFileTransfer.cleanupTree(destination, primary);
         }
+        // Keep the verified runtime directory on disk even if configuration activation fails.
+        activate(destination, original, cancelled);
+        return destination;
     }
 
     @Override
