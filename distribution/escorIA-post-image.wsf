@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<job id="EscoriaPrepareAppImage">
+    <script language="JScript"><![CDATA[
+        var shell = new ActiveXObject("WScript.Shell");
+        var env = shell.Environment("PROCESS");
+
+        function argument(name) {
+            var value = env(name);
+            if (!value) {
+                throw new Error("Missing required build variable " + name);
+            }
+            return '"' + value + '"';
+        }
+
+        // jpackage supplies the staged application image path. This script runs
+        // only during packaging; the MSI never executes it on the owner's computer.
+        var code = shell.Run(argument("ESCORIA_BUILD_POWERSHELL") +
+            " -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File " +
+            argument("ESCORIA_IMAGE_PREPARATION") +
+            " -Image " + argument("JpAppImageDir"), 0, true);
+        WScript.Quit(code);
+    ]]></script>
+</job>

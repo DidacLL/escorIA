@@ -19,6 +19,18 @@ $actions = @'
     <CustomAction Id="EscoriaRestoreOwnerFiles" BinaryKey="EscoriaOwnerFiles"
         JScriptCall="restoreOwnerFiles" Execute="deferred" Return="check"/>
 '@
+$finishLaunch = @'
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch escorIA"/>
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1"/>
+    <CustomAction Id="EscoriaLaunchOnFinish" Directory="INSTALLDIR"
+        ExeCommand="&quot;[INSTALLDIR]escorIA.exe&quot;" Execute="immediate" Return="asyncNoWait"/>
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction"
+          Value="EscoriaLaunchOnFinish" Order="1">
+        WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed
+      </Publish>
+    </UI>
+'@
 $sequence = @'
       <Custom Action="EscoriaBackupOwnerFiles" Before="RemoveExistingProducts">
         NOT Installed AND (JP_UPGRADABLE_FOUND OR JP_DOWNGRADABLE_FOUND)
@@ -32,5 +44,5 @@ if (($template.Split([string[]]@($anchor), [StringSplitOptions]::None)).Length -
     $template -notmatch '<RemoveExistingProducts\b') {
     throw 'The JDK WiX template no longer has the expected upgrade sequence'
 }
-$template = $template.Replace($anchor, "$binary$([Environment]::NewLine)$actions$([Environment]::NewLine)$anchor$([Environment]::NewLine)$sequence")
+$template = $template.Replace($anchor, "$binary$([Environment]::NewLine)$actions$([Environment]::NewLine)$finishLaunch$([Environment]::NewLine)$anchor$([Environment]::NewLine)$sequence")
 [IO.File]::WriteAllText((Join-Path $outputDir.FullName 'main.wxs'), $template)

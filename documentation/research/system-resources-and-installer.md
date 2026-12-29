@@ -1,7 +1,7 @@
 # System Resources, Adaptive Selection, and Installer — Design Note
 
 **Date:** 2026-12-22  
-**Status:** Engineer-accepted direction. Core `SystemResources` and endpoint are implemented (#165). At `207d133`, `Rank`, `TextScoreMatrix`, `TextSimilarity`, `Extract` and `EvidenceEvaluate` already provide `adaptive(Core)`. Check the actual selection and resource costs before extending it. Distribution #160 is an open finding, not an assigned implementation or release requirement.
+**Status:** Engineer-accepted direction. Core `SystemResources` and endpoint are implemented (#165). At `207d133`, `Rank`, `TextScoreMatrix`, `TextSimilarity`, `Extract` and `EvidenceEvaluate` already provide `adaptive(Core)`. Check the actual selection and resource costs before extending it. The engineer has now authorized the installation setup as part of the Stage 2 distribution correction (#160); implementation and verification proceed in the active domain PRs.
 
 ---
 
@@ -28,7 +28,7 @@ One tiny, read-only Java snapshot separating:
 |---|---|---|---|
 | **Core (merged #165)** | Owns the tiny `SystemResources` helper (briefly cached so repeated calls are cheap) and optionally exposes one read-only `getSystemResources` endpoint over `local-protocol`. | On-demand snapshot reusable inside Core and readable by frontends/installer. | No daemon, no telemetry DB, no continuous polling loop. |
 | **Families** | `adaptive(Core)` selection methods (already anticipated in [ARCHITECTURE.md](../ARCHITECTURE.md)) read `core.getSystemResources()` in ordinary Java and pick an implementation. | Direct in-memory access to the snapshot. | No central scheduler, no capability DSL, no mandatory benchmarking. |
-| **Distribution & Installer** *(#160; not assigned)* | Reads the same snapshot once during the installation wizard, installs default non-LLM models and tools (ONNX embeddings/QA/NLI, Tesseract `tessdata`, Vosk, etc.) adapted to the computer's available resources—letting the owner modify them or reuse existing local models if any, otherwise using escorIA defaults—and shows a simple **recommended feature/model tier list** for that hardware range. For LLMs (`llama.cpp`), installs or links `llama.cpp` optionally during setup and invokes `llama.cpp`'s own CLI to download Hugging Face models or lets the owner point to already-downloaded local `.gguf` files. | Reusable snapshot + resource-adapted default non-LLM model/tool provisioning (with owner override/reuse) + simple editable recommendation catalog + optional `llama.cpp` CLI invocation. | No custom Hugging Face HTTP downloader; no hard locks blocking the owner from trying a larger model. |
+| **Distribution & Installer** *(#160)* | Reads the same snapshot once during the initial resource setup offered when the interactive installer launches escorIA, installs selected default non-LLM models and tools (ONNX embeddings/QA/NLI, Tesseract `tessdata`, Vosk, etc.) adapted to the computer's available resources—letting the owner modify them or reuse existing local models if any, otherwise using escorIA defaults—and shows a simple **recommended feature/model tier list** for that hardware range. For LLMs (`llama.cpp`), installs or links `llama.cpp` optionally during setup and invokes `llama.cpp`'s own CLI to download Hugging Face models or lets the owner point to already-downloaded local `.gguf` files. | Reusable snapshot + resource-adapted default non-LLM model/tool provisioning (with owner override/reuse) + simple editable recommendation catalog + optional `llama.cpp` CLI invocation. | No custom Hugging Face HTTP downloader; no hard locks blocking the owner from trying a larger model. |
 | **Dashboard** | Displays installed vs available resources, recommended tiers (and later the same wizard/model manager under `Configuration`), discovers/parses/edits configuration files directly in the UI (not just opening the folder), and shows hardware context during Playground/experiment comparisons. | Read-only snapshot + editable config UI under `Configuration`. | No UI gating or disabling Operations because hardware looks modest. |
 
 ---
@@ -61,7 +61,13 @@ One tiny, read-only Java snapshot separating:
 
 ---
 
-## 6. Related References
+## 6. Implementation
+
+The Windows installer offers to launch the main application after the MSI transaction completes. Dashboard opens the resource setup on the first successful Core snapshot, allowing the initial asynchronous graphics observation to complete and also exposes it from Configuration and the explicit `--setup` application argument. The owner chooses each download or existing file, and can skip or retry. A setup decision is retained per installation root. Windows Start menu and desktop shortcuts refer to the main escorIA launcher while the engine and frontend executables remain installed for their independent processes.
+
+The CPU ONNX runtime, Tess4J and Vosk libraries ship with the application. Windows hardware inventory and NVIDIA driver observations remain in Core. On Windows x64, setup can provision a matching ONNX CUDA runtime with its official CUDA and cuDNN redistributables under `tools/onnx-cuda`, or reuse an owner-selected compatible directory. The native runtime is pinned to the Java binding version; a fresh Core process executes a CUDA computation before setup activates the runtime configuration. The owner chooses when to restart Core. Model data are acquired on the owner's selection under `resources/`; the setup validates each artifact before activating its configuration. `resource-recommendations.json` and `llama-recommendations.json` are ordinary owner-editable catalogs in `configuration/`. The optional llama.cpp runtime uses official release archives, while GGUF acquisition invokes `llama download` and reuses the tool's cache. No model selection or download occurs inside the MSI transaction.
+
+## 7. Related References
 
 - Core `#125` design note: https://github.com/DidacLL/escorIA/pull/125#issuecomment-7932291833
 - Dashboard Stage 2 plan: [current Stage 2 plan](../../.agents/stage2/PLAN.md)

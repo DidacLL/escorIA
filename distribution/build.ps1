@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)][string]$Jdk,
     [string]$Mvn = 'mvn.cmd',
     [switch]$SkipMsi,
-    [string]$AppVersion = '1.0.1',
+    [string]$AppVersion = '1.0.2',
     [string]$OutputDirectory
 )
 $ErrorActionPreference = 'Stop'
@@ -60,6 +60,11 @@ try {
         Remove-Item -Force
 
     Run $Mvn @('-pl','core','javadoc:javadoc')
+    # Supply non-classpath content before jpackage enumerates the native package files.
+    $documentation = Join-Path $build 'documentation'
+    $classesDir = Join-Path $build 'classes'
+    Copy-Item 'core\target\reports\apidocs' $documentation -Recurse
+    New-Item -ItemType Directory -Path $classesDir | Out-Null
     Run "$bin\jlink.exe" @('--add-modules',
         'java.se,jdk.management,jdk.compiler,jdk.charsets,jdk.localedata,jdk.zipfs,jdk.crypto.ec,jdk.unsupported',
         '--output',$runtime)
@@ -70,6 +75,8 @@ try {
 main-jar=$coreJar
 main-class=escoria.application.Application
 win-console=false
+win-menu=false
+win-shortcut=false
 icon=$icon
 java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED
 "@, $utf8NoBom)
@@ -79,8 +86,10 @@ java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED
 main-jar=$dashboardJar
 main-class=escoria.dashboard.Main
 win-console=false
+win-menu=false
+win-shortcut=false
 icon=$icon
-java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enable-native-access=javafx.graphics --module-path `$APPDIR/javafx --add-modules javafx.controls
+java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enable-native-access=javafx.graphics --module-path `$ROOTDIR/javafx --add-modules javafx.controls
 "@, $utf8NoBom)
 
     $companionLauncher = Join-Path $build 'companion.properties'
@@ -88,42 +97,54 @@ java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enabl
 main-jar=$companionJar
 main-class=escoria.companion.Main
 win-console=false
+win-menu=false
+win-shortcut=false
 icon=$icon
-java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enable-native-access=javafx.graphics --module-path `$APPDIR/javafx --add-modules javafx.controls
+java-options=-Descoria.root=`$ROOTDIR --enable-native-access=ALL-UNNAMED --enable-native-access=javafx.graphics --module-path `$ROOTDIR/javafx --add-modules javafx.controls
 "@, $utf8NoBom)
 
-    Run "$bin\jpackage.exe" @('--type','app-image','--name','escorIA','--app-version',$AppVersion,
+    $applicationOptions = @('--name','escorIA','--app-version',$AppVersion,
         '--input',$inputDir,'--main-jar',$coreJar,'--main-class','escoria.application.Launcher',
         '--add-launcher',"escorIA-core=$coreLauncher",
         '--add-launcher',"escorIA-dashboard=$dashboardLauncher",
         '--add-launcher',"escorIA-companion=$companionLauncher",
         '--runtime-image',$runtime,'--icon',$icon,
+        '--app-content',('"'+$javafxDir+'"'),
+        '--app-content',('"'+$documentation+'"'),
+        '--app-content',('"'+$classesDir+'"'),
         '--java-options','-Descoria.root=$ROOTDIR',
-        '--java-options','--enable-native-access=ALL-UNNAMED','--dest',$image)
+        '--java-options','--enable-native-access=ALL-UNNAMED')
+    Run "$bin\jpackage.exe" (@('--type','app-image') + $applicationOptions + @('--dest',$image))
 
-    $installedImage = Join-Path $image 'escorIA'
-    foreach ($cfgName in @('escorIA.cfg', 'escorIA-core.cfg')) {
-        $cfg = Join-Path $installedImage "app\$cfgName"
-        $content = Get-Content $cfg -Raw
-        if ($content -notmatch '(?m)^app\.classpath=') {
-            throw "Missing generated application classpath in $cfgName"
-        }
-        $content = $content.Replace('[Application]', "[Application]" + [Environment]::NewLine + 'app.classpath=$ROOTDIR/classes')
-        [System.IO.File]::WriteAllText($cfg, $content, $utf8NoBom)
-    }
-
-    Copy-Item $javafxDir "$installedImage\app\javafx" -Recurse
-    New-Item -ItemType Directory "$installedImage\classes" -Force | Out-Null
-    Copy-Item "core\target\reports\apidocs" "$installedImage\documentation" -Recurse
+    $imagePreparation = Join-Path $PSScriptRoot 'prepare-app-image.ps1'
+    & $imagePreparation -Image (Join-Path $image 'escorIA')
 
     if (-not $SkipMsi) {
         $resources = Join-Path $build 'wix-resources'
         & (Join-Path $PSScriptRoot 'prepare-windows-upgrade.ps1') -Jdk $Jdk -Output $resources
-        Run "$bin\jpackage.exe" @('--type','msi','--name','escorIA','--app-version',$AppVersion,
-            '--resource-dir',$resources,
-            '--app-image',$installedImage,'--win-per-user-install',
-            '--win-menu','--win-menu-group','escorIA','--win-shortcut',
-            '--install-dir','escorIA','--dest',$package)
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'escorIA-post-image.wsf') -Destination $resources
+
+        # Build directly from the launcher definitions. JDK 25's application-image
+        # metadata does not retain explicit false hints for additional shortcuts.
+        $hookEnvironment = @{
+            ESCORIA_BUILD_POWERSHELL = (Get-Process -Id $PID).Path
+            ESCORIA_IMAGE_PREPARATION = $imagePreparation
+        }
+        $oldEnvironment = @{}
+        try {
+            foreach ($entry in $hookEnvironment.GetEnumerator()) {
+                $oldEnvironment[$entry.Key] = [Environment]::GetEnvironmentVariable($entry.Key)
+                [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value)
+            }
+            Run "$bin\jpackage.exe" (@('--type','msi') + $applicationOptions + @(
+                '--resource-dir',$resources,'--win-per-user-install',
+                '--win-menu','--win-menu-group','escorIA','--win-shortcut','--win-shortcut-prompt',
+                '--install-dir','escorIA','--dest',$package))
+        } finally {
+            foreach ($entry in $oldEnvironment.GetEnumerator()) {
+                [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value)
+            }
+        }
     }
 } finally {
     Pop-Location
