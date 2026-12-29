@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** BM25 over retained corpus statistics; only the query is tokenized. */
-@Describe(title = "Prepared Lexical Rank", value = "Searches a previously indexed text collection using keywords without re-indexing.")
+@Describe(title = "Prepared Lexical Rank", advanced = true, value = "Searches a previously indexed text collection using keywords without re-indexing.")
 public class PreparedLexicalRank extends Operation<PreparedRank.Input, PreparedRank.Result>
         implements PreparedRank {
     public PreparedLexicalRank(Core core) {
@@ -24,7 +24,7 @@ public class PreparedLexicalRank extends Operation<PreparedRank.Input, PreparedR
         Objects.requireNonNull(input, "input");
         LexicalIndexPrepare.Index index;
         try {
-            index = new ComputationalStateStore().load(LexicalIndexPrepare.KIND,
+            index = ComputationalStateStore.forApplicationRoot(core.getRoot()).load(LexicalIndexPrepare.KIND,
                 input.collectionName(), LexicalIndexPrepare.METADATA, LexicalIndexPrepare.Index.class);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load lexical index " + input.collectionName(), failure);

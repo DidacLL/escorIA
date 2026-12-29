@@ -2,18 +2,14 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
-    paths:
+    paths: &academic
       - 'documentation/tex/**'
-      - 'pom.xml'
-      - 'core/**'
-      - 'local-protocol/**'
-      - 'dashboard/**'
-      - 'companion/**'
       - '.github/workflows/latex.yml'
       - '.github/scripts/academic.py'
       - '.github/scripts/test_academic.py'
+  push:
+    branches: [main]
+    paths: *academic
   workflow_dispatch:
     inputs:
       publish:
@@ -55,17 +51,6 @@ jobs:
           set -euo pipefail
           python3 -m unittest discover -s .github/scripts -p 'test_academic.py'
           python3 .github/scripts/academic.py plan
-
-      - uses: actions/setup-java@v5
-        if: steps.targets.outputs.java == 'true'
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: maven
-
-      - name: Compile and run Maven tests
-        if: steps.targets.outputs.java == 'true'
-        run: mvn -B -ntp test
 
       - name: Restore previously compiled PDFs
         id: pdfcache

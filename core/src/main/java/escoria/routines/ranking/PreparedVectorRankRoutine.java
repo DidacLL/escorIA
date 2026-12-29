@@ -17,7 +17,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Dense retrieval Routine against retained passage embeddings; encodes only the query via {@link OnnxTextEncode}. */
-@Describe(title = "Prepared Embedding Rank", value = "Searches a previously prepared collection by meaning without re-encoding its items.")
+@Describe(title = "Prepared Embedding Rank", advanced = true, value = "Searches a previously prepared collection by meaning without re-encoding its items.")
 public class PreparedVectorRankRoutine extends Routine<PreparedRank.Input, PreparedRank.Result>
         implements PreparedRank, AutoCloseable {
 
@@ -41,7 +41,7 @@ public class PreparedVectorRankRoutine extends Routine<PreparedRank.Input, Prepa
         Objects.requireNonNull(input, "input");
         try {
             // Stage 1: load retained passage vectors and verify model/role metadata.
-            var artifact = readValidatedPassageArtifact(input.collectionName());
+            var artifact = readValidatedPassageArtifact(core, input.collectionName());
             var metadata = artifact.metadata();
             var state = artifact.payload();
 
@@ -78,7 +78,7 @@ public class PreparedVectorRankRoutine extends Routine<PreparedRank.Input, Prepa
             throw new IllegalArgumentException("Query vector must have positive dimensions.");
         }
         try {
-            var artifact = readValidatedPassageArtifact(collectionName);
+            var artifact = readValidatedPassageArtifact(core, collectionName);
             var metadata = artifact.metadata();
             var state = artifact.payload();
             if (expectedModelId != null && !metadata.modelId().equals(expectedModelId)) {
@@ -91,9 +91,9 @@ public class PreparedVectorRankRoutine extends Routine<PreparedRank.Input, Prepa
     }
 
     private static ComputationalStateStore.Artifact<OnnxVectorPrepare.Vectors> readValidatedPassageArtifact(
-        String collectionName
+        Core core, String collectionName
     ) throws IOException {
-        var artifact = new ComputationalStateStore().read(
+        var artifact = ComputationalStateStore.forApplicationRoot(core.getRoot()).read(
             OnnxVectorPrepare.KIND, collectionName, OnnxVectorPrepare.Vectors.class);
         var metadata = artifact.metadata();
         var state = artifact.payload();

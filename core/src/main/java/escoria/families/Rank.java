@@ -1,5 +1,6 @@
 package escoria.families;
 
+import escoria.core.Core;
 import escoria.core.Describe;
 import escoria.core.Family;
 import escoria.core.Operation;
@@ -33,9 +34,19 @@ public interface Rank extends Family<Rank.Input, Rank.Result> {
         return OnnxTextEncoder.isConfigured() ? HybridRankRoutine.class : LexicalRank.class;
     }
 
+    /** Selects the best configured implementation for this Core's application root. */
+    static Class<? extends Operation<Input, Result>> best(Core core) {
+        return OnnxTextEncoder.isConfigured(core.getRoot()) ? HybridRankRoutine.class : LexicalRank.class;
+    }
+
     static Class<? extends Operation<Input, Result>> adaptive() {
         return OnnxTextEncoder.isConfigured() && Runtime.getRuntime().availableProcessors() >= 2
             ? HybridRankRoutine.class : LexicalRank.class;
+    }
+
+    /** Chooses between hybrid and lexical ranking using the current Core resource observations. */
+    static Class<? extends Operation<Input, Result>> adaptive(Core core) {
+        return OnnxTextEncoder.isAdaptiveCandidate(core, 2) ? HybridRankRoutine.class : LexicalRank.class;
     }
 
     static Class<? extends Operation<Input, Result>> fastest() {

@@ -1,6 +1,8 @@
 package escoria.families;
 
+import escoria.core.Core;
 import escoria.core.Describe;
+import escoria.protocol.InputHint;
 import escoria.core.Family;
 import escoria.core.Operation;
 import escoria.operations.ranking.PreparedLexicalRank;
@@ -15,7 +17,7 @@ public interface PreparedRank extends Family<PreparedRank.Input, PreparedRank.Re
     @Describe("Query against a previously prepared named collection.")
     record Input(
         @Describe("Search query text.") String query,
-        @Describe("Name of the prepared collection stored in computational state.") String collectionName,
+        @Describe(value = "Name of the prepared collection stored in computational state.", inputHint = InputHint.SHORT_TEXT) String collectionName,
         @Describe("Maximum matches to return (<= 0 returns all items).") int topK
     ) {
         public Input {
@@ -30,8 +32,18 @@ public interface PreparedRank extends Family<PreparedRank.Input, PreparedRank.Re
         return OnnxTextEncoder.isConfigured() ? PreparedVectorRankRoutine.class : PreparedLexicalRank.class;
     }
 
+    /** Selects the best configured implementation for this Core's application root. */
+    static Class<? extends Operation<Input, Result>> best(Core core) {
+        return OnnxTextEncoder.isConfigured(core.getRoot()) ? PreparedVectorRankRoutine.class : PreparedLexicalRank.class;
+    }
+
     static Class<? extends Operation<Input, Result>> adaptive() {
         return OnnxTextEncoder.isConfigured() ? PreparedHybridRankRoutine.class : PreparedLexicalRank.class;
+    }
+
+    static Class<? extends Operation<Input, Result>> adaptive(Core core) {
+        return OnnxTextEncoder.isAdaptiveCandidate(core, 2)
+            ? PreparedHybridRankRoutine.class : PreparedLexicalRank.class;
     }
 
     static Class<? extends Operation<Input, Result>> fastest() {

@@ -1,6 +1,8 @@
 package escoria.families;
 
+import escoria.core.Core;
 import escoria.core.Describe;
+import escoria.protocol.InputHint;
 import escoria.core.Family;
 import escoria.core.Operation;
 import escoria.operations.classification.FittedNaiveBayesClassify;
@@ -26,7 +28,7 @@ public interface PreparedClassify extends Family<PreparedClassify.Input, Prepare
     @Describe("Text to classify against a previously fitted named model.")
     record Input(
         @Describe("Input text to classify.") String text,
-        @Describe("Name of the fitted classifier artifact.") String modelName
+        @Describe(value = "Name of the fitted classifier artifact.", inputHint = InputHint.SHORT_TEXT) String modelName
     ) {}
 
     @Describe("Predicted class label, confidence score in [0, 1], and abstention flag.")
@@ -47,6 +49,11 @@ public interface PreparedClassify extends Family<PreparedClassify.Input, Prepare
     }
 
     /** Balanced default that requires no external ONNX encoder. */
+    /** Selects the best configured implementation for this Core's application root. */
+    static Class<? extends Operation<Input, Result>> best(Core core) {
+        return OnnxTextEncoder.isConfigured(core.getRoot()) ? CentroidClassifyRoutine.class : FittedNaiveBayesClassify.class;
+    }
+
     static Class<? extends Operation<Input, Result>> adaptive() {
         return FittedNaiveBayesClassify.class;
     }
@@ -57,8 +64,18 @@ public interface PreparedClassify extends Family<PreparedClassify.Input, Prepare
      * otherwise {@link FittedNaiveBayesClassify} when Naive Bayes statistics are prepared.
      */
     static Class<? extends Operation<Input, Result>> forModel(String modelName) {
-        var store = new ComputationalStateStore();
-        if (OnnxTextEncoder.isConfigured() && store.exists(VectorCentroidFit.KIND, modelName)) {
+        return forModel(new ComputationalStateStore(), OnnxTextEncoder.isConfigured(), modelName);
+    }
+
+    /** Selects a prepared classifier using the running Core's retained artifacts and settings. */
+    static Class<? extends Operation<Input, Result>> forModel(Core core, String modelName) {
+        var root = core.getRoot();
+        return forModel(ComputationalStateStore.forApplicationRoot(root), OnnxTextEncoder.isConfigured(root), modelName);
+    }
+
+    private static Class<? extends Operation<Input, Result>> forModel(
+            ComputationalStateStore store, boolean encoderConfigured, String modelName) {
+        if (encoderConfigured && store.exists(VectorCentroidFit.KIND, modelName)) {
             return CentroidClassifyRoutine.class;
         }
         if (store.exists(NaiveBayesFit.KIND, modelName)) {

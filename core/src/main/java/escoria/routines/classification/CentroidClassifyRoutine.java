@@ -20,7 +20,7 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /** Classifies text against fitted {@link VectorCentroidFit} class centroids without refitting. */
-@Describe(title = "Centroid Classify", value = "Assigns a category to text by comparing its meaning against a saved category model.")
+@Describe(title = "Centroid Classify", advanced = true, value = "Assigns a category to text by comparing its meaning against a saved category model.")
 public class CentroidClassifyRoutine extends Routine<PreparedClassify.Input, PreparedClassify.Result>
         implements PreparedClassify, AutoCloseable {
 
@@ -44,7 +44,7 @@ public class CentroidClassifyRoutine extends Routine<PreparedClassify.Input, Pre
     @Override
     protected PreparedClassify.Result execute(PreparedClassify.Input input, Consumer<PreparedClassify.Result> output) {
         Objects.requireNonNull(input, "input");
-        var artifact = readModel(input.modelName());
+        var artifact = readModel(core, input.modelName());
         if (input.text() == null || input.text().isBlank()) {
             return new PreparedClassify.Result("", 0.0, true);
         }
@@ -68,7 +68,7 @@ public class CentroidClassifyRoutine extends Routine<PreparedClassify.Input, Pre
         if (queryVector == null) {
             throw new IllegalArgumentException("Query vector is required.");
         }
-        var artifact = readModel(modelName);
+        var artifact = readModel(core, modelName);
         var metadata = artifact.metadata();
         if (expectedModelId != null && !expectedModelId.equals(metadata.modelId())) {
             throw new IllegalArgumentException("Retained centroids use a different encoder.");
@@ -76,9 +76,9 @@ public class CentroidClassifyRoutine extends Routine<PreparedClassify.Input, Pre
         return scoreCentroids(core, artifact.payload(), metadata.dimensions(), queryVector);
     }
 
-    private static ComputationalStateStore.Artifact<VectorCentroidFit.Model> readModel(String modelName) {
+    private static ComputationalStateStore.Artifact<VectorCentroidFit.Model> readModel(Core core, String modelName) {
         try {
-            var artifact = new ComputationalStateStore().read(
+            var artifact = ComputationalStateStore.forApplicationRoot(core.getRoot()).read(
                     VectorCentroidFit.KIND, modelName, VectorCentroidFit.Model.class);
             var metadata = artifact.metadata();
             var model = artifact.payload();

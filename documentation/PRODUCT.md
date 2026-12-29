@@ -2,7 +2,7 @@
 
 escorIA is an open-source, experimental, local, AI-native personal assistant for a single owner's computer. It accompanies everyday computer use, providing assistance both at the owner's request and on its own initiative.
 
-The assistant is a unit from the owner's perspective, not a central intelligence that knows or decides everything. Its behaviour comes from ordinary software, computational techniques, established Routines and accumulated information.
+From the owner's perspective the Companion is escorIA's face: the personal assistant inhabiting their desktop. The Dashboard is its control panel and Core its resident engine. This is a product relationship, not an execution dependency. The assistant is not a central intelligence that knows or decides everything; its behaviour comes from ordinary software, computational techniques, Routines and accumulated information.
 
 ## Computational conception
 
@@ -16,7 +16,9 @@ AI is not synonymous with LLMs, and their availability is not assumed. Different
 
 Operations are reusable functionalities developed as part of the application. New Operations are implemented through ordinary Java development.
 
-A Routine is an Operation composed of other Operations. The owner can write and edit Routines in Java through the Dashboard. Operations and Routines can use ordinary Java code, libraries, installed software and the resources of the computer.
+A Routine is an Operation composed of other Operations. The owner can write and edit Routines in Java through the Dashboard, with help from external AI services when desired. Accessible Operation contracts, examples, editable sources and compilation diagnostics allow owners with different levels of technical knowledge to shape their own assistant. Operations and Routines can use ordinary Java code, libraries, installed software and the resources of the computer.
+
+Shipped Operations do not integrate third-party AI services. External AI assistance in developing or refining Routines is not part of their execution infrastructure. An advanced owner may independently modify and rebuild the open-source application to add other Operations; that is not shipped escorIA functionality.
 
 Alternative implementations of a family can coexist. The owner can select a particular implementation or use the selection strategies provided by the family. Functionality can use owner preferences, available resources or other criteria to select an implementation.
 
@@ -50,7 +52,7 @@ The Dashboard is the advanced interface of escorIA. Through it, the owner can:
 
 - Discover and execute available Operations and Routines.
 - Write, save, reopen and edit Java Routine bodies, with access to Operation contracts and Developer Toolkit documentation.
-- Edit configuration, prompts, defaults and retained information.
+- Edit configuration, prompts, defaults and retained information, and configure which Operations (including Routines) respond to established triggers.
 - Consult running activities and execution logs.
 - Experiment with computational techniques and compositions, comparing their results and resource costs.
 
@@ -58,11 +60,11 @@ Experimentation is a purpose of escorIA in its own right. It can be practical, s
 
 ## Companion
 
-The Companion is the everyday interface of escorIA: a desktop companion with configurable transparency and always-on-top behaviour.
+The Companion is a small, animated, customizable desktop creature, the visible embodiment of escorIA for its owner. It interacts playfully and usefully through its geometry, movement, expressions, emojis and brief information or unfolded text surfaces. It can react directly, observe the desktop and use its own known Routines for computational behaviour, including ongoing activities. An expression can be the result of a computation in its own right.
 
-It provides convenient access to selected Operations and Routines, presents their results, offers controls and allows the owner to answer questions.
+The owner configures the Companion's assignable interactions and other established triggers in the Dashboard. The creature also offers a compact context-related menu and a search/prompt box that progressively seeks known functionality and other relevant responses before resorting to inference when appropriate and locally available. Its detailed behaviour is described in the [product map](PRODUCT-MAP.md#companion). It is not a miniature Dashboard or a chatbot.
 
-The Core is the resident application and works independently of its interfaces. The Dashboard and Companion are independent frontends through which the owner uses its functionality.
+Core, Dashboard and Companion are independent processes. Everyday functionality also runs without the Companion; it is the product's face, not the execution engine or a mandatory route for assistance.
 
 ## Owner sovereignty
 

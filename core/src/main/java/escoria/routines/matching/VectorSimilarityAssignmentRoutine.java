@@ -19,7 +19,7 @@ import java.util.function.Consumer;
  * via {@link VectorScoreMatrix} without re-encoding, filters by {@code minWeight}, and invokes
  * {@link PairAssignment#best()}.
  */
-@Describe(title = "Embedding Assignment", value = "Compares two saved collections by meaning and finds the best one-to-one pairing.")
+@Describe(title = "Embedding Assignment", advanced = true, value = "Compares two saved collections by meaning and finds the best one-to-one pairing.")
 public class VectorSimilarityAssignmentRoutine
         extends Routine<VectorSimilarityAssignmentRoutine.Input, PairAssignment.Result> {
 
@@ -45,7 +45,7 @@ public class VectorSimilarityAssignmentRoutine
         Objects.requireNonNull(input.leftCollectionName(), "leftCollectionName");
         Objects.requireNonNull(input.rightCollectionName(), "rightCollectionName");
 
-        var store = new ComputationalStateStore();
+        var store = ComputationalStateStore.forApplicationRoot(core.getRoot());
         ComputationalStateStore.Artifact<OnnxVectorPrepare.Vectors> leftArtifact;
         ComputationalStateStore.Artifact<OnnxVectorPrepare.Vectors> rightArtifact;
         try {

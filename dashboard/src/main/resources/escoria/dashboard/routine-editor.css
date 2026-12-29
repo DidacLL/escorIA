@@ -1,0 +1,165 @@
+/* Routine editor — unified with escorIA mineral/graphite/terracotta palette. */
+
+.routine-editor {
+    -fx-background-color: #e6e2d5;
+}
+
+.routine-sidebar {
+    -fx-background-color: #f7f5ee;
+    -fx-border-color: #303736 #b8b3a4 #b8b3a4 #b8b3a4;
+    -fx-border-width: 2 1 1 1;
+    -fx-border-radius: 1;
+    -fx-background-radius: 1;
+    -fx-padding: 10;
+}
+
+.routine-card {
+    -fx-background-color: #f7f5ee;
+    -fx-border-color: #303736 #b8b3a4 #b8b3a4 #b8b3a4;
+    -fx-border-width: 2 1 1 1;
+    -fx-border-radius: 1;
+    -fx-background-radius: 1;
+    -fx-padding: 10 12 10 12;
+}
+
+.routine-heading {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #292e2d;
+}
+
+.routine-label {
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #292e2d;
+}
+
+.routine-help-badge {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #59645d;
+    -fx-background-color: #dcd7c9;
+    -fx-background-radius: 2;
+    -fx-padding: 0 5 0 5;
+    -fx-cursor: hand;
+}
+
+.routine-help-badge:hover {
+    -fx-background-color: #b5c9ce;
+    -fx-text-fill: #292e2d;
+}
+
+.routine-code-area {
+    -fx-font-family: "Monospaced";
+    -fx-font-size: 13px;
+    -fx-background-color: #faf9f5;
+    -fx-border-color: #b8b3a4;
+    -fx-border-radius: 1;
+    -fx-background-radius: 1;
+    -fx-padding: 4;
+}
+
+.routine-code-area .lineno {
+    -fx-background-color: #efeae0;
+    -fx-text-fill: #7b8279;
+    -fx-padding: 0 10 0 6;
+    -fx-font-size: 12px;
+}
+
+.routine-placeholder {
+    -fx-font-family: "Monospaced";
+    -fx-font-size: 12.5px;
+    -fx-text-fill: #7b8279;
+    -fx-padding: 8 12 8 44;
+}
+
+.routine-footer-bar {
+    -fx-padding: 2 2 0 2;
+}
+
+.routine-status-ok {
+    -fx-text-fill: #59645d;
+    -fx-font-size: 11.5px;
+}
+
+.routine-status-warn {
+    -fx-text-fill: #8c5a18;
+    -fx-font-size: 11.5px;
+}
+
+.routine-status-error {
+    -fx-text-fill: #ad5946;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: 600;
+}
+
+.routine-sig-hint {
+    -fx-text-fill: #365259;
+    -fx-font-family: "Monospaced";
+    -fx-font-size: 11.5px;
+}
+
+.routine-mono-area {
+    -fx-font-family: "Monospaced";
+    -fx-font-size: 12px;
+}
+
+.routine-primary-button {
+    -fx-background-color: #ad5946;
+    -fx-border-color: #8f4737;
+    -fx-text-fill: #faf9f5;
+    -fx-font-weight: bold;
+    -fx-background-radius: 2;
+    -fx-border-radius: 2;
+    -fx-padding: 5 14 5 14;
+}
+
+.routine-primary-button:hover {
+    -fx-background-color: #964b3a;
+}
+
+.routine-advanced-pane > .title {
+    -fx-background-color: transparent;
+    -fx-padding: 4 0 4 0;
+}
+
+.routine-advanced-pane > *.content {
+    -fx-background-color: #efeae0;
+    -fx-border-color: #b8b3a4;
+    -fx-border-radius: 1;
+    -fx-background-radius: 1;
+    -fx-padding: 8 10 8 10;
+}
+
+.keyword { -fx-fill: #7a3e65; -fx-font-weight: bold; }
+.string { -fx-fill: #2f5b47; }
+.comment { -fx-fill: #7b8279; -fx-font-style: italic; }
+.annotation { -fx-fill: #ad5946; }
+.number { -fx-fill: #365259; }
+.syntax-error {
+    -rtfx-underline-color: #ad5946;
+    -rtfx-underline-width: 1.5;
+    -rtfx-underline-wave-radius: 1.5;
+}
+.matching-bracket { -fx-background-color: #efe4c8; }
+.unmatched-bracket { -fx-background-color: #f0dbd6; -fx-fill: #ad5946; }
+
+.routine-diagnostic-tooltip {
+    -fx-background-color: #faf9f5;
+    -fx-text-fill: #292e2d;
+    -fx-border-color: #ad5946;
+    -fx-border-width: 1;
+    -fx-border-radius: 1;
+    -fx-background-radius: 1;
+    -fx-padding: 5 8 5 8;
+    -fx-font-size: 11.5px;
+    -fx-effect: dropshadow(gaussian, rgba(41, 46, 45, 0.18), 8, 0.1, 0, 2);
+}
+
+.routine-popup-list {
+    -fx-font-family: "Monospaced";
+    -fx-font-size: 12px;
+    -fx-border-color: #b8b3a4;
+    -fx-background-color: #faf9f5;
+    -fx-effect: dropshadow(gaussian, rgba(41, 46, 45, 0.18), 10, 0.1, 0, 3);
+}

@@ -22,7 +22,7 @@ import java.util.function.Consumer;
  * and finally ONNX embedding cosine similarity when configured. Short-circuits on both
  * {@code SELECTED} and {@code AMBIGUOUS}; only {@code UNRESOLVED} cascades.
  */
-@Describe(title = "Cascade Option Resolve", value = "Tries exact name match first, then spelling similarity, and finally meaning similarity if needed.")
+@Describe(title = "Cascade Option Resolve", category = "Organize & Compare", value = "Tries exact name match first, then spelling similarity, and finally meaning similarity if needed.")
 public class CascadeOptionResolveRoutine extends Routine<OptionResolve.Input, OptionResolve.Result>
         implements OptionResolve, AutoCloseable {
 
@@ -59,7 +59,7 @@ public class CascadeOptionResolveRoutine extends Routine<OptionResolve.Input, Op
 
         // Stage 3: semantic embedding fallback only when an ONNX encoder is configured.
         // Deduplicate candidate strings so each distinct option name/alias is encoded once.
-        if (!OnnxTextEncoder.isConfigured()
+        if (!OnnxTextEncoder.isConfigured(core.getRoot())
                 || OptionNames.normalize(input.reference()).isEmpty()
                 || input.options() == null || input.options().isEmpty()) {
             return new Result(Status.UNRESOLVED, null, List.of());

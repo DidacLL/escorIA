@@ -4,25 +4,27 @@ Start each chat response with `AVE SCVRIA:`; omit it from repository content and
 
 ## Project and responsibilities
 
-The engineer defines escorIA, authorizes work, decides changes to the product and architecture, and accepts delivery.
+The engineer defines escorIA, authorizes work, decides consequential product and architecture changes, and accepts final delivery. The [orchestrator](workflows/ORCHESTRATOR.md) assigns bounded work, resolves dependencies, reviews and integrates verified contributions within that authorization. [Workers](workflows/WORKER.md) own implementation and verification within their assignment.
 
-Read [NORTHSTAR](NORTHSTAR.md), [PRODUCT](documentation/PRODUCT.md) and [STAGE-1](STAGE-1.md) to understand the project and its current development objectives.
+For product intent, use [NORTHSTAR](NORTHSTAR.md) and [PRODUCT](documentation/PRODUCT.md). For Stage 2, start with the authorized outcome and the [Stage 2 landing](.agents/stage2/PLAN.md) on the current `stage2` branch. Check the live domain PR and its diff when one exists. A review or repository cleanup does not authorize feature development.
 
-Use the [product map](documentation/PRODUCT-MAP.md), [architecture](documentation/ARCHITECTURE.md) and [technical decisions](documentation/TECHNICAL-DECISIONS.md) when developing the application. The technical decisions record engineer-approved refinements of shared contracts without rewriting the architecture.
+[STAGE-1](STAGE-1.md) records the delivery stages.
 
-[RESEARCH](documentation/RESEARCH.md) contains computational and technical knowledge. [.agents/DRIFT.md](.agents/DRIFT.md) records mistakes observed during development. The [academic record](documentation/tex/README.md) locates the TFG documents. Deferred engineering and owner-experience refinements belong in [TECHDEBT](documentation/TECHDEBT.md) and [UXDEBT](documentation/UXDEBT.md), respectively.
+Use the [product map](documentation/PRODUCT-MAP.md) for user-facing behavior, and [architecture](documentation/ARCHITECTURE.md) and [technical decisions](documentation/TECHNICAL-DECISIONS.md) for the applicable shared contracts. The technical decisions record engineer-approved refinements of shared contracts without rewriting the architecture.
+
+[RESEARCH](documentation/RESEARCH.md) contains computational and technical knowledge. [.agents/DRIFT.md](.agents/DRIFT.md) records mistakes observed during development. Deferred engineering and owner-experience refinements belong in [TECHDEBT](documentation/TECHDEBT.md) and [UXDEBT](documentation/UXDEBT.md), respectively.
 
 Consult [INPUTS-OUTPUTS](documentation/INPUTS-OUTPUTS.md) when working on Operation input and output contracts, their persistence or presentation.
 
-The former Stage 1 SDD, implementation and associated Plans are historical. Their code, investigations and results remain useful material. Start from the current `main` or the current branch of an authorized contribution. Open PRs identify active Plans where they exist. Historical branches and closed assignments do not supply current development instructions.
+The former Stage 1 SDD, implementation and associated Plans are historical. Their code, investigations and results remain useful material. Use the integration base for the assigned stage. For a new Stage 2 contribution that base is `stage2`. Historical branches and closed assignments do not supply current development instructions.
 
 ## Work
 
 Develop the authorized functionality using ordinary Java, existing libraries and the resources of the computer.
 
-During the first part of Stage 1, build the Core and Dashboard independently of the Operations that will eventually provide useful assistance.
+For active Stage 2 work, use the [Stage 2 plan](.agents/stage2/PLAN.md) and the relevant sections of the [product expansion interview](documentation/STAGE-2-PRODUCT-EXPANSION.md). Examples and unresolved questions in the interview are not assigned requirements. Open issues are findings and work opportunities, not a mandatory release checklist or blanket authorization to implement their contents. Work on the authorized outcome.
 
-Read the relevant documentation and actual code. Make ordinary engineering decisions directly. Discuss changes to the product or architecture with the engineer.
+Read only the sources and sections relevant to the assignment, together with the actual code. The links above are a map, not a required reading sequence. Make ordinary engineering decisions directly. Discuss changes to the product or accepted architecture with the engineer before implementing them.
 
 Investigate alternatives where they offer useful possibilities or resolve actual engineering difficulties. Verify the resulting software in the appropriate environment.
 
@@ -39,6 +41,8 @@ The following guides describe responsibilities, not separate agents or mandatory
 | Assess combined behaviour | [Cohesion](workflows/COHESION.md) |
 | Assess defects and maintenance | [Maintenance](workflows/REPOSITORY-MAINTENANCE.md) |
 | Academic writing | [LaTeX](workflows/LATEX-EXPERT.md) |
+
+For Stage 2 findings, check existing issues before recording a new one. Keep issue descriptions focused on the observed problem. Coordinate runtime, protocol or database needs with the Core contributor. Ordinary experiments need no Core permission.
 
 ## Shared work and publication
 

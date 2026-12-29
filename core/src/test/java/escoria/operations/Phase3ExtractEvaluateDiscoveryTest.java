@@ -96,10 +96,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -137,7 +142,7 @@ class Phase3ExtractEvaluateDiscoveryTest {
             ownedRoot = Files.createTempDirectory("escoria-phase3-test-");
             System.setProperty("escoria.root", ownedRoot.toString());
         }
-        core = new Core();
+        core = new Core(ApplicationPaths.ROOT);
         core.start();
     }
 
@@ -309,9 +314,15 @@ class Phase3ExtractEvaluateDiscoveryTest {
                 new Extract.ExtractionTarget("pallets", "How many pallets are in sector B?", null));
         if (!OnnxQaExtract.isConfigured()) {
             assertEquals(LocateAndExtractRoutine.class, Extract.best());
+            assertEquals(LocateAndExtractRoutine.class, Extract.adaptive(core));
             assertThrows(IllegalStateException.class, () -> core.run(OnnxQaExtract.class, input).await());
         } else {
             assertEquals(OnnxQaExtract.class, Extract.best());
+            assertEquals(
+                    OnnxQaExtract.isAdaptiveCandidate(core)
+                            ? OnnxQaExtract.class
+                            : LocateAndExtractRoutine.class,
+                    Extract.adaptive(core));
             Extract.Result res = core.run(OnnxQaExtract.class, input).await();
             if (res.found()) {
                 assertEquals(res.value(), input.sourceText().substring(res.start(), res.end()));
@@ -476,6 +487,7 @@ class Phase3ExtractEvaluateDiscoveryTest {
         var unstructuredNullPred = new EvidenceEvaluate.Claim("Inspection occurred in bay 4.", null, null);
         if (!OnnxNliJudge.isConfigured()) {
             assertEquals(ExtractAndEvaluateRoutine.class, EvidenceEvaluate.best());
+            assertEquals(ExtractAndEvaluateRoutine.class, EvidenceEvaluate.adaptive(core));
             assertThrows(IllegalStateException.class, () -> core.run(OnnxNliJudge.class,
                     new EvidenceEvaluate.Input(report, unstructuredNullPred)).await());
             assertThrows(IllegalStateException.class, () -> core.run(StructuredThenNliRoutine.class,
@@ -484,6 +496,11 @@ class Phase3ExtractEvaluateDiscoveryTest {
                     new EvidenceEvaluate.Input(report, blankFactKeyClaim)).await());
         } else {
             assertEquals(StructuredThenNliRoutine.class, EvidenceEvaluate.best());
+            assertEquals(
+                    OnnxNliJudge.isAdaptiveCandidate(core)
+                            ? StructuredThenNliRoutine.class
+                            : ExtractAndEvaluateRoutine.class,
+                    EvidenceEvaluate.adaptive(core));
             EvidenceEvaluate.Result nliRes = core.run(StructuredThenNliRoutine.class,
                     new EvidenceEvaluate.Input(report, unstructuredNullPred)).await();
             assertNotNull(nliRes.verdict());
@@ -565,7 +582,7 @@ class Phase3ExtractEvaluateDiscoveryTest {
 
         // Live CoreClient loopback TCP round-trip for float[], TypedValue/PredicateSpec, Extract, EvidenceEvaluate
         var client = new CoreClient();
-        client.connect();
+        client.connect(core.getSocketPath());
         try {
             UUID vecRunId = client.run(VectorSimilarity.class.getName(),
                     new VectorSimilarity.Input(new float[]{1f, 0f}, new float[]{0f, 1f}), "test");
@@ -643,12 +660,12 @@ class Phase3ExtractEvaluateDiscoveryTest {
 
             // Restart Core so startup discovery loads the compiled Routine from ApplicationPaths.CLASSES.
             core.stop();
-            core = new Core();
+            core = new Core(ApplicationPaths.ROOT);
             core.start();
 
             assertTrue(core.getOperations().containsKey(className));
             var client = new CoreClient();
-            client.connect();
+            client.connect(core.getSocketPath());
             try {
                 var discovered = client.getOperations().stream()
                         .filter(op -> op.className().equals(className))
@@ -670,8 +687,186 @@ class Phase3ExtractEvaluateDiscoveryTest {
         } finally {
             Files.deleteIfExists(classFile);
             core.stop();
-            core = new Core();
+            core = new Core(ApplicationPaths.ROOT);
             core.start();
+        }
+    }
+
+    @Test
+    void readsSystemResourcesThroughTheCoreProtocol() throws IOException {
+        var client = new CoreClient();
+        try {
+            client.connect(core.getSocketPath());
+            var resources = client.getSystemResources();
+            assertEquals(core.getSystemResources().installed(), resources.installed());
+            assertTrue(resources.installed().logicalProcessors() > 0);
+            assertEquals(ApplicationPaths.ROOT.toAbsolutePath().normalize().toString(),
+                resources.available().disk().path());
+            assertNotNull(resources.available().disk().usableBytes());
+            assertNotNull(resources.gpus());
+        } finally {
+            client.disconnect();
+        }
+    }
+
+    @Test
+    void shutdownCancelsOwnerQuestionsAndClosesAdmission() throws Exception {
+        var runningCore = core;
+        var client = new CoreClient();
+        var answered = new FutureTask<>(() -> runningCore.askOwner("Reconnect check"));
+        var waiter = Thread.ofVirtual().start(answered);
+        Thread pending = null;
+        Thread late = null;
+        boolean stopped = false;
+        try {
+            client.connect(core.getSocketPath());
+            UUID reconnectQuestion = awaitQuestion(client, "Reconnect check");
+            client.disconnect();
+            client.connect(core.getSocketPath());
+            client.respondNotification(reconnectQuestion, "answer");
+            assertEquals("answer", answered.get(3, TimeUnit.SECONDS));
+
+            var duringStop = new FutureTask<>(() -> runningCore.askOwner("Pending at shutdown"));
+            pending = Thread.ofVirtual().start(duringStop);
+            awaitQuestion(client, "Pending at shutdown");
+            client.disconnect();
+            core.stop();
+            stopped = true;
+            var cancelled = assertThrows(ExecutionException.class, () -> duringStop.get(3, TimeUnit.SECONDS));
+            assertInstanceOf(CancellationException.class, cancelled.getCause());
+
+            var afterStop = new FutureTask<>(() -> runningCore.askOwner("Late question"));
+            late = Thread.ofVirtual().start(afterStop);
+            var rejected = assertThrows(ExecutionException.class, () -> afterStop.get(3, TimeUnit.SECONDS));
+            assertInstanceOf(CancellationException.class, rejected.getCause());
+        } finally {
+            client.disconnect();
+            waiter.interrupt();
+            if (pending != null) pending.interrupt();
+            if (late != null) late.interrupt();
+            if (stopped) {
+                core = new Core(ApplicationPaths.ROOT);
+                core.start();
+            }
+        }
+    }
+
+    private static UUID awaitQuestion(CoreClient client, String message) throws IOException, InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+        while (System.nanoTime() < deadline) {
+            for (var notification : client.getNotifications()) {
+                if (notification.message().equals(message)) return notification.id();
+            }
+            Thread.sleep(25);
+        }
+        throw new AssertionError("Owner question did not appear: " + message);
+    }
+
+    @Test
+    void routineEditsActivateOnRestartAndDeletionPreservesRuns() throws Exception {
+        String className = "escoria.custom.DeleteTestRoutine_" + UUID.randomUUID().toString().replace("-", "");
+        String neighbor = className + "$Separate";
+        String stringType = String.class.getName();
+        var source = new RoutineSource(className, "Delete test", "", null, stringType, stringType,
+            false, List.of(), List.of(), """
+                class OldBase {}
+                class OldHelper extends OldBase {}
+                class Helper {
+                    String format() { return "[" + input + "]"; }
+                }
+                return new Helper().format();
+                """);
+        var replacement = new RoutineSource(className, "Delete test", "", null, stringType, stringType,
+            false, List.of(), List.of(), """
+                class Helper {
+                    String revisedFormat() { return "{" + input + "}"; }
+                }
+                return new Helper().revisedFormat();
+                """);
+        var invalidDraft = new RoutineSource(className, "Delete test", "", null, stringType, stringType,
+            false, List.of(), List.of(), "return missingName;");
+        var separate = new RoutineSource(neighbor, "Separate Routine", "", null, stringType, stringType,
+            false, List.of(), List.of(), "return input;");
+        Path classFile = ApplicationPaths.CLASSES.resolve(className.replace('.', '/') + ".class");
+        Path helperFile = classFile.resolveSibling(classFile.getFileName().toString().replace(".class", "$1Helper.class"));
+        Path separateFile = ApplicationPaths.CLASSES.resolve(neighbor.replace('.', '/') + ".class");
+        Path oldBaseFile = classFile.resolveSibling(classFile.getFileName().toString().replace(".class", "$1OldBase.class"));
+        Path oldHelperFile = classFile.resolveSibling(classFile.getFileName().toString().replace(".class", "$1OldHelper.class"));
+        trackedArtifacts.addAll(List.of(classFile, helperFile, oldBaseFile, oldHelperFile, separateFile));
+
+        var client = new CoreClient();
+        try {
+            client.connect(core.getSocketPath());
+            assertTrue(client.compileRoutine(source).successful());
+            assertTrue(client.compileRoutine(separate).successful());
+            assertTrue(Files.isRegularFile(helperFile));
+        } finally {
+            client.disconnect();
+        }
+
+        core.stop();
+        core = new Core(ApplicationPaths.ROOT);
+        core.start();
+        UUID originalRunId;
+        try {
+            client.connect(core.getSocketPath());
+            assertTrue(core.getOperations().containsKey(className));
+            assertTrue(client.compileRoutine(replacement).successful());
+
+            // The original outer class has been discovered, but its local helper has not been used.
+            originalRunId = client.run(className, "test", "test");
+            var originalRun = awaitRun(client, originalRunId);
+            assertNull(originalRun.exception());
+            assertEquals("[test]", originalRun.output().asString());
+
+            assertFalse(client.compileRoutine(invalidDraft).successful());
+            assertEquals(invalidDraft, client.getRoutines().stream()
+                .filter(routine -> routine.className().equals(className)).findFirst().orElseThrow());
+        } finally {
+            client.disconnect();
+        }
+
+        core.stop();
+        core = new Core(ApplicationPaths.ROOT);
+        core.start();
+        // A leftover class from the superseded revision no longer has all of its dependencies.
+        assertTrue(Files.isRegularFile(oldHelperFile));
+        Files.delete(oldBaseFile);
+        UUID runId;
+        try {
+            client.connect(core.getSocketPath());
+            assertTrue(core.getOperations().containsKey(className));
+            assertEquals(invalidDraft, client.getRoutines().stream()
+                .filter(routine -> routine.className().equals(className)).findFirst().orElseThrow());
+            client.deleteRoutine(className);
+            client.deleteRoutine(className);
+            assertTrue(client.getRoutines().stream().noneMatch(routine -> routine.className().equals(className)));
+            assertFalse(Files.exists(classFile));
+            assertFalse(Files.exists(helperFile));
+            assertFalse(Files.exists(oldHelperFile));
+            assertTrue(Files.isRegularFile(separateFile));
+
+            // A previously loaded Routine can still use its nested code in the current Core.
+            runId = client.run(className, "test", "test");
+            var revisedRun = awaitRun(client, runId);
+            assertNull(revisedRun.exception());
+            assertEquals("{test}", revisedRun.output().asString());
+        } finally {
+            client.disconnect();
+        }
+
+        core.stop();
+        core = new Core(ApplicationPaths.ROOT);
+        core.start();
+        try {
+            client.connect(core.getSocketPath());
+            assertFalse(core.getOperations().containsKey(className));
+            assertTrue(core.getOperations().containsKey(neighbor));
+            assertEquals("[test]", client.getRun(originalRunId).output().asString());
+            assertEquals("{test}", client.getRun(runId).output().asString());
+            client.deleteRoutine(neighbor);
+        } finally {
+            client.disconnect();
         }
     }
 

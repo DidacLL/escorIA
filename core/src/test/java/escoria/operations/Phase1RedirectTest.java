@@ -82,7 +82,7 @@ class Phase1RedirectTest {
             ownedRoot = Files.createTempDirectory("escoria-phase1-test-");
             System.setProperty("escoria.root", ownedRoot.toString());
         }
-        core = new Core();
+        core = new Core(ApplicationPaths.ROOT);
         core.start();
     }
 
@@ -234,6 +234,45 @@ class Phase1RedirectTest {
         assertThrows(IllegalArgumentException.class, () ->
                 core.run(NaiveBayesFit.class, new NaiveBayesFit.Input(
                         name, List.of(new NaiveBayesFit.LabeledText("text", "   ")))).await());
+    }
+
+    @Test
+    void preparedBaselineBelongsToTheCoreRootAndSurvivesRestart(@TempDir Path root) throws IOException {
+        String name = "Review baseline " + UUID.randomUUID();
+        Path firstRoot = root.resolve("first");
+        Path secondRoot = root.resolve("second");
+        var first = new Core(firstRoot);
+        first.start();
+        try {
+            first.run(NumericBaselineFit.class,
+                new NumericBaselineFit.Input(name, List.of(10.0, 20.0, 30.0), false)).await();
+        } finally {
+            first.stop();
+        }
+
+        var second = new Core(secondRoot);
+        second.start();
+        try {
+            assertThrows(UncheckedIOException.class, () -> second.run(BaselineDeviation.class,
+                new BaselineDeviation.Input(name, 20.0)).await());
+            second.run(NumericBaselineFit.class,
+                new NumericBaselineFit.Input(name, List.of(100.0, 200.0, 300.0), false)).await();
+            BaselineDeviation.Result result = second.run(BaselineDeviation.class,
+                new BaselineDeviation.Input(name, 200.0)).await();
+            assertEquals(200.0, result.baselineMean());
+        } finally {
+            second.stop();
+        }
+
+        var restarted = new Core(firstRoot);
+        restarted.start();
+        try {
+            BaselineDeviation.Result result = restarted.run(BaselineDeviation.class,
+                new BaselineDeviation.Input(name, 20.0)).await();
+            assertEquals(20.0, result.baselineMean());
+        } finally {
+            restarted.stop();
+        }
     }
 
     @Test
@@ -405,6 +444,7 @@ class Phase1RedirectTest {
         Assumptions.assumeFalse(OnnxTextEncoder.isConfigured());
         assertEquals(LexicalSimilarity.class, TextSimilarity.best());
         assertEquals(LexicalSimilarity.class, TextSimilarity.adaptive());
+        assertEquals(LexicalSimilarity.class, TextSimilarity.adaptive(core));
         assertThrows(IllegalStateException.class, () -> core.run(EmbeddingTextSimilarityRoutine.class,
                 new TextSimilarity.Input("alpha", "beta")).await());
         assertThrows(NullPointerException.class, () -> core.run(EmbeddingTextSimilarityRoutine.class, null).await());
@@ -415,6 +455,11 @@ class Phase1RedirectTest {
         Assumptions.assumeTrue(OnnxTextEncoder.isConfigured());
         assertEquals(EmbeddingTextSimilarityRoutine.class, TextSimilarity.best());
         assertEquals(EmbeddingTextSimilarityRoutine.class, TextSimilarity.adaptive());
+        assertEquals(
+                OnnxTextEncoder.isAdaptiveCandidate(core, 1)
+                        ? EmbeddingTextSimilarityRoutine.class
+                        : LexicalSimilarity.class,
+                TextSimilarity.adaptive(core));
         double related = core.run(EmbeddingTextSimilarityRoutine.class,
                 new TextSimilarity.Input("happy person", "joyful human"))
                 .<TextSimilarity.Result>await().score();

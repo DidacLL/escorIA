@@ -1,0 +1,506 @@
+{
+  "recommendations": [
+    {
+      "capability": "EMBEDDING",
+      "id": "minilm-l6-int8",
+      "title": "MiniLM L6 sentence encoder · compact INT8",
+      "description": "English sentence embeddings, official AVX2-targeted ONNX export from Sentence Transformers. Lower model memory and download. Uses mean pooling and a 256-token limit.",
+      "sourceUrl": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2",
+      "license": "Apache-2.0",
+      "downloadBytes": 23524150,
+      "diskBytes": 23524150,
+      "minimumMemoryBytes": 1073741824,
+      "priority": 10,
+      "architectures": [
+        "amd64",
+        "x86_64"
+      ],
+      "files": [
+        {
+          "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/onnx/model_quint8_avx2.onnx?download=true",
+          "path": "model.onnx",
+          "size": 23046789,
+          "sha256": "b941bf19f1f1283680f449fa6a7336bb5600bdcd5f84d10ddc5cd72218a0fd21",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config.json",
+          "path": "config.json",
+          "size": 612,
+          "sha256": "953f9c0d463486b10a6871cc2fd59f223b2c70184f49815e7efbcab5d8908b41",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/tokenizer.json",
+          "path": "tokenizer.json",
+          "size": 466247,
+          "sha256": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/README.md",
+          "path": "README.md",
+          "size": 10502,
+          "sha256": "dcd602d2fd35c203a247304a06fec6654a12f7941b739f9221a064fe8dc3b7f0",
+          "archive": false
+        }
+      ],
+      "settings": {
+        "embedding.onnx.model": "model.onnx",
+        "embedding.onnx.tokenizer": "tokenizer.json",
+        "embedding.onnx.maxTokens": "256",
+        "embedding.onnx.output": "last_hidden_state",
+        "embedding.onnx.pooling": "mean",
+        "embedding.onnx.queryPrefix": "",
+        "embedding.onnx.passagePrefix": ""
+      }
+    },
+    {
+      "capability": "EMBEDDING",
+      "id": "minilm-l6-fp32",
+      "title": "MiniLM L6 sentence encoder · FP32",
+      "description": "English 384-dimensional sentence embeddings, publisher ONNX full-precision export. Uses mean pooling and a 256-token limit.",
+      "sourceUrl": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2",
+      "license": "Apache-2.0",
+      "downloadBytes": 90882575,
+      "diskBytes": 90882575,
+      "minimumMemoryBytes": 2147483648,
+      "priority": 20,
+      "cudaMinimumMemoryBytes": 1073741824,
+      "cudaPriority": 20,
+      "architectures": [],
+      "files": [
+        {
+          "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/onnx/model.onnx?download=true",
+          "path": "model.onnx",
+          "size": 90405214,
+          "sha256": "6fd5d72fe4589f189f8ebc006442dbb529bb7ce38f8082112682524616046452",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config.json",
+          "path": "config.json",
+          "size": 612,
+          "sha256": "953f9c0d463486b10a6871cc2fd59f223b2c70184f49815e7efbcab5d8908b41",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/tokenizer.json",
+          "path": "tokenizer.json",
+          "size": 466247,
+          "sha256": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/README.md",
+          "path": "README.md",
+          "size": 10502,
+          "sha256": "dcd602d2fd35c203a247304a06fec6654a12f7941b739f9221a064fe8dc3b7f0",
+          "archive": false
+        }
+      ],
+      "settings": {
+        "embedding.onnx.model": "model.onnx",
+        "embedding.onnx.tokenizer": "tokenizer.json",
+        "embedding.onnx.maxTokens": "256",
+        "embedding.onnx.output": "last_hidden_state",
+        "embedding.onnx.pooling": "mean",
+        "embedding.onnx.queryPrefix": "",
+        "embedding.onnx.passagePrefix": ""
+      }
+    },
+    {
+      "capability": "NLI",
+      "id": "nli-minilm2-int8",
+      "title": "MiniLM2 evidence judge · compact INT8",
+      "description": "English natural-language inference model trained on SNLI and MultiNLI, official AVX2-targeted export. Class order comes from the pinned model configuration.",
+      "sourceUrl": "https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768",
+      "license": "Apache-2.0",
+      "downloadBytes": 84182681,
+      "diskBytes": 84182681,
+      "minimumMemoryBytes": 1610612736,
+      "priority": 10,
+      "architectures": [
+        "amd64",
+        "x86_64"
+      ],
+      "files": [
+        {
+          "url": "https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768/resolve/b95119ce93d3e065de6214e38cd4a97b0f2f2c6d/onnx/model_quint8_avx2.onnx?download=true",
+          "path": "model.onnx",
+          "size": 82823063,
+          "sha256": "44391a5241a62e0083c1a8899a71e69a092b95aea5ba89e14062925468eceac7",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768/resolve/b95119ce93d3e065de6214e38cd4a97b0f2f2c6d/config.json",
+          "path": "config.json",
+          "size": 875,
+          "sha256": "8b0e41caff7567c0f53e6983f35591c3dec59507c9173ab125c5823394fb57f3",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768/resolve/b95119ce93d3e065de6214e38cd4a97b0f2f2c6d/tokenizer.json",
+          "path": "tokenizer.json",
+          "size": 1356048,
+          "sha256": "82139106e603ee4e1d5bc99d056ccbed5a92bc24848b1b5a7137c26e00d0dbf6",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768/resolve/b95119ce93d3e065de6214e38cd4a97b0f2f2c6d/README.md",
+          "path": "README.md",
+          "size": 2695,
+          "sha256": "1a6e3f880df3584acc1b209c7c667eb22cb7ddd98ab56a5905dda5cfc446ddd1",
+          "archive": false
+        }
+      ],
+      "settings": {
+        "nli.onnx.model": "model.onnx",
+        "nli.onnx.tokenizer": "tokenizer.json",
+        "nli.onnx.maxTokens": "512",
+        "nli.onnx.output": "logits"
+      }
+    },
+    {
+      "capability": "NLI",
+      "id": "nli-minilm2-fp32",
+      "title": "MiniLM2 evidence judge · FP32",
+      "description": "English natural-language inference model trained on SNLI and MultiNLI, publisher full-precision ONNX export. Class order comes from the pinned model configuration.",
+      "sourceUrl": "https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768",
+      "license": "Apache-2.0",
+      "downloadBytes": 330009575,
+      "diskBytes": 330009575,
+      "minimumMemoryBytes": 4294967296,
+      "priority": 20,
+      "cudaMinimumMemoryBytes": 2147483648,
+      "cudaPriority": 20,
+      "architectures": [],
+      "files": [
+        {
+          "url": "https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768/resolve/b95119ce93d3e065de6214e38cd4a97b0f2f2c6d/onnx/model.onnx?download=true",
+          "path": "model.onnx",
+          "size": 328649957,
+          "sha256": "807d33fffefd95ad60e2a91f54eed50a92aa53c077945a6842bb587a49a3fdf3",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768/resolve/b95119ce93d3e065de6214e38cd4a97b0f2f2c6d/config.json",
+          "path": "config.json",
+          "size": 875,
+          "sha256": "8b0e41caff7567c0f53e6983f35591c3dec59507c9173ab125c5823394fb57f3",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768/resolve/b95119ce93d3e065de6214e38cd4a97b0f2f2c6d/tokenizer.json",
+          "path": "tokenizer.json",
+          "size": 1356048,
+          "sha256": "82139106e603ee4e1d5bc99d056ccbed5a92bc24848b1b5a7137c26e00d0dbf6",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768/resolve/b95119ce93d3e065de6214e38cd4a97b0f2f2c6d/README.md",
+          "path": "README.md",
+          "size": 2695,
+          "sha256": "1a6e3f880df3584acc1b209c7c667eb22cb7ddd98ab56a5905dda5cfc446ddd1",
+          "archive": false
+        }
+      ],
+      "settings": {
+        "nli.onnx.model": "model.onnx",
+        "nli.onnx.tokenizer": "tokenizer.json",
+        "nli.onnx.maxTokens": "512",
+        "nli.onnx.output": "logits"
+      }
+    },
+    {
+      "capability": "QUESTION_ANSWERING",
+      "id": "roberta-squad2-int8",
+      "title": "RoBERTa SQuAD2 extractor · compact INT8",
+      "description": "English extractive QA with no-answer capability. Original model by deepset (https://huggingface.co/deepset/roberta-base-squad2), quantized ONNX conversion by onnx-community/Felladrin. Matching tokenizer and start/end logits are included.",
+      "sourceUrl": "https://huggingface.co/onnx-community/roberta-base-squad2-ONNX",
+      "license": "CC-BY-4.0 (deepset original; ONNX conversion credited above)",
+      "downloadBytes": 128817432,
+      "diskBytes": 128817432,
+      "minimumMemoryBytes": 2147483648,
+      "priority": 10,
+      "architectures": [],
+      "files": [
+        {
+          "url": "https://huggingface.co/onnx-community/roberta-base-squad2-ONNX/resolve/6d1aeed784b6386659454d3be72de76fad8b73db/onnx/model_int8.onnx?download=true",
+          "path": "model.onnx",
+          "size": 125257626,
+          "sha256": "b573474247f705a1d0bd21997e690d8b7f8bc4379066fc11498bcdd08f735b6b",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/onnx-community/roberta-base-squad2-ONNX/resolve/6d1aeed784b6386659454d3be72de76fad8b73db/config.json",
+          "path": "config.json",
+          "size": 817,
+          "sha256": "115450d73e93910d842f1f905b00eb2620a2a2a2a6a99c409c378956e693aa6f",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/onnx-community/roberta-base-squad2-ONNX/resolve/6d1aeed784b6386659454d3be72de76fad8b73db/tokenizer.json",
+          "path": "tokenizer.json",
+          "size": 3558642,
+          "sha256": "2bb1a22cfbe25b8e5a232b7fc4d7fc5073923b45724a5f813b00811bb6620f66",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/onnx-community/roberta-base-squad2-ONNX/resolve/6d1aeed784b6386659454d3be72de76fad8b73db/README.md",
+          "path": "README.md",
+          "size": 347,
+          "sha256": "e0de4a9034db363236d56ca8d49a59ba124196b960a27e9debade52681951144",
+          "archive": false
+        }
+      ],
+      "settings": {
+        "qa.onnx.model": "model.onnx",
+        "qa.onnx.tokenizer": "tokenizer.json",
+        "qa.onnx.maxTokens": "512",
+        "qa.onnx.startOutput": "start_logits",
+        "qa.onnx.endOutput": "end_logits",
+        "qa.onnx.noAnswerTokenIndex": "0",
+        "qa.onnx.windowChars": "1200",
+        "qa.onnx.overlapChars": "300",
+        "qa.onnx.maxAnswerTokens": "41"
+      }
+    },
+    {
+      "capability": "QUESTION_ANSWERING",
+      "id": "roberta-squad2-fp32",
+      "title": "RoBERTa SQuAD2 extractor · FP32",
+      "description": "English extractive QA, original model by deepset (https://huggingface.co/deepset/roberta-base-squad2), official Hugging Face Optimum full-precision ONNX export. Supports unanswerable questions.",
+      "sourceUrl": "https://huggingface.co/optimum/roberta-base-squad2",
+      "license": "CC-BY-4.0 (deepset original; Hugging Face Optimum export)",
+      "downloadBytes": 498420115,
+      "diskBytes": 498420115,
+      "minimumMemoryBytes": 4294967296,
+      "priority": 20,
+      "cudaMinimumMemoryBytes": 2147483648,
+      "cudaPriority": 20,
+      "architectures": [],
+      "files": [
+        {
+          "url": "https://huggingface.co/optimum/roberta-base-squad2/resolve/db07770d7fa024df076e60947b445b0b3290f8eb/model.onnx?download=true",
+          "path": "model.onnx",
+          "size": 496305990,
+          "sha256": "204a84036a76ec7dafad3a4613f9425316b0308d77ad88326795fef6eb64b718",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/optimum/roberta-base-squad2/resolve/db07770d7fa024df076e60947b445b0b3290f8eb/config.json",
+          "path": "config.json",
+          "size": 728,
+          "sha256": "963a7cc92d3d661821cfbeb87a6e1be54ec9081ef9f9780306275fbe57605a0e",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/optimum/roberta-base-squad2/resolve/db07770d7fa024df076e60947b445b0b3290f8eb/tokenizer.json",
+          "path": "tokenizer.json",
+          "size": 2108540,
+          "sha256": "fb35154b5c214e4235de078bfd0890777e06bce973689112c1d06a9157ed0288",
+          "archive": false
+        },
+        {
+          "url": "https://huggingface.co/optimum/roberta-base-squad2/resolve/db07770d7fa024df076e60947b445b0b3290f8eb/README.md",
+          "path": "README.md",
+          "size": 4857,
+          "sha256": "af371578a7688e2c831ff05624725c2b62c132abd6b9953d7d80214153f0ccde",
+          "archive": false
+        }
+      ],
+      "settings": {
+        "qa.onnx.model": "model.onnx",
+        "qa.onnx.tokenizer": "tokenizer.json",
+        "qa.onnx.maxTokens": "512",
+        "qa.onnx.startOutput": "start_logits",
+        "qa.onnx.endOutput": "end_logits",
+        "qa.onnx.noAnswerTokenIndex": "0",
+        "qa.onnx.windowChars": "1200",
+        "qa.onnx.overlapChars": "300",
+        "qa.onnx.maxAnswerTokens": "41"
+      }
+    },
+    {
+      "capability": "OCR",
+      "id": "tessdata-fast-eng",
+      "title": "Tesseract fast · English",
+      "description": "Official Tesseract 4.1.0 LSTM English language data for printed text recognition.",
+      "sourceUrl": "https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0",
+      "license": "Apache-2.0",
+      "downloadBytes": 4124446,
+      "diskBytes": 4124446,
+      "minimumMemoryBytes": 268435456,
+      "priority": 10,
+      "architectures": [],
+      "files": [
+        {
+          "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/65727574dfcd264acbb0c3e07860e4e9e9b22185/eng.traineddata",
+          "path": "tessdata/eng.traineddata",
+          "size": 4113088,
+          "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+          "archive": false
+        },
+        {
+          "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/65727574dfcd264acbb0c3e07860e4e9e9b22185/LICENSE",
+          "path": "LICENSE",
+          "size": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "archive": false
+        }
+      ],
+      "settings": {
+        "tesseract.tessdata": "tessdata",
+        "tesseract.language": "eng"
+      }
+    },
+    {
+      "capability": "OCR",
+      "id": "tessdata-fast-eng-cat-spa",
+      "title": "Tesseract fast · English, Catalan, Spanish",
+      "description": "Official Tesseract 4.1.0 language data for English, Catalan and Spanish. Select another language later in owner settings.",
+      "sourceUrl": "https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0",
+      "license": "Apache-2.0",
+      "downloadBytes": 7564891,
+      "diskBytes": 7564891,
+      "minimumMemoryBytes": 402653184,
+      "priority": 0,
+      "architectures": [],
+      "files": [
+        {
+          "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/65727574dfcd264acbb0c3e07860e4e9e9b22185/eng.traineddata",
+          "path": "tessdata/eng.traineddata",
+          "size": 4113088,
+          "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+          "archive": false
+        },
+        {
+          "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/65727574dfcd264acbb0c3e07860e4e9e9b22185/cat.traineddata",
+          "path": "tessdata/cat.traineddata",
+          "size": 1146012,
+          "sha256": "250db73cd5b380d2798581295dc12f20d0828cdb335a65d833d12dfdbf57117d",
+          "archive": false
+        },
+        {
+          "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/65727574dfcd264acbb0c3e07860e4e9e9b22185/spa.traineddata",
+          "path": "tessdata/spa.traineddata",
+          "size": 2294433,
+          "sha256": "6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464",
+          "archive": false
+        },
+        {
+          "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/65727574dfcd264acbb0c3e07860e4e9e9b22185/LICENSE",
+          "path": "LICENSE",
+          "size": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "archive": false
+        }
+      ],
+      "settings": {
+        "tesseract.tessdata": "tessdata",
+        "tesseract.language": "eng+cat+spa"
+      }
+    },
+    {
+      "capability": "SPEECH",
+      "id": "vosk-en-small",
+      "title": "Vosk · English small",
+      "description": "Publisher-recommended lightweight English model for desktop and mobile use. Approximate runtime memory is around 300 MB.",
+      "sourceUrl": "https://alphacephei.com/vosk/models",
+      "license": "Apache-2.0",
+      "downloadBytes": 41205931,
+      "diskBytes": 70898967,
+      "minimumMemoryBytes": 536870912,
+      "priority": 10,
+      "architectures": [],
+      "files": [
+        {
+          "url": "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",
+          "path": ".",
+          "size": 41205931,
+          "sha256": "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498",
+          "archive": true
+        }
+      ],
+      "settings": {
+        "vosk.model": "vosk-model-small-en-us-0.15"
+      }
+    },
+    {
+      "capability": "SPEECH",
+      "id": "vosk-en-medium",
+      "title": "Vosk · English medium",
+      "description": "Publisher English wideband model with dynamic graph and higher benchmark transcription accuracy. Larger download and runtime memory.",
+      "sourceUrl": "https://alphacephei.com/vosk/models",
+      "license": "Apache-2.0",
+      "downloadBytes": 130557655,
+      "diskBytes": 214028616,
+      "minimumMemoryBytes": 1610612736,
+      "priority": 20,
+      "architectures": [],
+      "files": [
+        {
+          "url": "https://alphacephei.com/vosk/models/vosk-model-en-us-0.22-lgraph.zip",
+          "path": ".",
+          "size": 130557655,
+          "sha256": "d9838b4aaa82a75c4a17f5aca300eaca129aaab2a7cbf951bafbb500eb9c4334",
+          "archive": true
+        }
+      ],
+      "settings": {
+        "vosk.model": "vosk-model-en-us-0.22-lgraph"
+      }
+    },
+    {
+      "capability": "SPEECH",
+      "id": "vosk-ca-small",
+      "title": "Vosk · Catalan small",
+      "description": "Official Vosk Catalan lightweight wideband model.",
+      "sourceUrl": "https://alphacephei.com/vosk/models",
+      "license": "Apache-2.0",
+      "downloadBytes": 43405881,
+      "diskBytes": 94648965,
+      "minimumMemoryBytes": 536870912,
+      "priority": 0,
+      "architectures": [],
+      "files": [
+        {
+          "url": "https://alphacephei.com/vosk/models/vosk-model-small-ca-0.4.zip",
+          "path": ".",
+          "size": 43405881,
+          "sha256": "99f90bfff5c2b187c705ddbc20aaa2600eddc359466f404404f1db6029fba5d4",
+          "archive": true
+        }
+      ],
+      "settings": {
+        "vosk.model": "vosk-model-small-ca-0.4"
+      }
+    },
+    {
+      "capability": "SPEECH",
+      "id": "vosk-es-small",
+      "title": "Vosk · Spanish small",
+      "description": "Official Vosk Spanish lightweight wideband model.",
+      "sourceUrl": "https://alphacephei.com/vosk/models",
+      "license": "Apache-2.0",
+      "downloadBytes": 39817833,
+      "diskBytes": 60286598,
+      "minimumMemoryBytes": 536870912,
+      "priority": 0,
+      "architectures": [],
+      "files": [
+        {
+          "url": "https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip",
+          "path": ".",
+          "size": 39817833,
+          "sha256": "09b239888f633ef2f0b4e09736e3d9936acfd810bc65d53fad45261762c6511f",
+          "archive": true
+        }
+      ],
+      "settings": {
+        "vosk.model": "vosk-model-small-es-0.42"
+      }
+    }
+  ]
+}

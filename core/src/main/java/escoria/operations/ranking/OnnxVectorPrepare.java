@@ -3,6 +3,7 @@ package escoria.operations.ranking;
 import ai.onnxruntime.OrtException;
 import escoria.core.Core;
 import escoria.core.Describe;
+import escoria.protocol.InputHint;
 import escoria.core.Operation;
 import escoria.operations.support.ModelConfig;
 import escoria.operations.support.OnnxTextEncoder;
@@ -15,12 +16,12 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** Encodes a named collection once for subsequent vector computations. */
-@Describe(title = "Prepare Embeddings", value = "Converts a list of texts into meaning vectors once and saves them for reuse across search, clustering, and classification.")
+@Describe(title = "Prepare Embeddings", advanced = true, value = "Converts a list of texts into meaning vectors once and saves them for reuse across search, clustering, and classification.")
 public class OnnxVectorPrepare extends Operation<OnnxVectorPrepare.Input, OnnxVectorPrepare.PreparedState> {
     public enum Role { QUERY, PASSAGE }
     @Describe("Collection name, text items, and encoding role (QUERY or PASSAGE).")
     public record Input(
-        @Describe("Unique name for the stored vector collection.") String collectionName,
+        @Describe(value = "Unique name for the stored vector collection.", inputHint = InputHint.SHORT_TEXT) String collectionName,
         @Describe("Ordered list of texts to encode.") List<String> items,
         @Describe("Encoding prefix role: QUERY or PASSAGE.") Role role
     ) {}
@@ -48,7 +49,7 @@ public class OnnxVectorPrepare extends Operation<OnnxVectorPrepare.Input, OnnxVe
         }
         List<String> items = List.copyOf(input.items());
         // Encode all items once under the requested role and persist vectors with modelId/dimensions metadata.
-        try (var encoder = new OnnxTextEncoder(ModelConfig.load())) {
+        try (var encoder = new OnnxTextEncoder(ModelConfig.loadFromRoot(core.getRoot()))) {
             float[][] vectors = new float[items.size()][];
             int dimensions = 0;
             for (int i = 0; i < items.size(); i++) {
@@ -59,7 +60,7 @@ public class OnnxVectorPrepare extends Operation<OnnxVectorPrepare.Input, OnnxVe
                 }
             }
             String modelId = encoder.modelId();
-            new ComputationalStateStore().save(KIND, input.collectionName(),
+            ComputationalStateStore.forApplicationRoot(core.getRoot()).save(KIND, input.collectionName(),
                     new ComputationalStateStore.Metadata(FORMAT, modelId, dimensions),
                     new Vectors(items, input.role(), vectors));
             return new PreparedState(input.collectionName(), items.size(), dimensions, modelId);

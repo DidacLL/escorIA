@@ -1,5 +1,6 @@
 package escoria.families;
 
+import escoria.core.Core;
 import escoria.core.Describe;
 import escoria.core.Family;
 import escoria.core.Operation;
@@ -30,8 +31,19 @@ public interface TextSimilarity extends Family<TextSimilarity.Input, TextSimilar
     }
 
     /** Selects lexical similarity when unconfigured, or semantic embedding comparison when configured. */
+    /** Selects the best configured implementation for this Core's application root. */
+    static Class<? extends Operation<Input, Result>> best(Core core) {
+        return OnnxTextEncoder.isConfigured(core.getRoot()) ? EmbeddingTextSimilarityRoutine.class : LexicalSimilarity.class;
+    }
+
     static Class<? extends Operation<Input, Result>> adaptive() {
         return OnnxTextEncoder.isConfigured() ? EmbeddingTextSimilarityRoutine.class : LexicalSimilarity.class;
+    }
+
+    /** Chooses between embedding and lexical similarity using the current Core resource observations. */
+    static Class<? extends Operation<Input, Result>> adaptive(Core core) {
+        return OnnxTextEncoder.isAdaptiveCandidate(core, 1)
+            ? EmbeddingTextSimilarityRoutine.class : LexicalSimilarity.class;
     }
 
     /** Selects normalized equality without edit-distance or token-set computation. */

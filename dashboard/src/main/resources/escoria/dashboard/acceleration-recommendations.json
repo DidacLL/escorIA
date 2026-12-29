@@ -1,0 +1,78 @@
+{
+  "runtimeId": "ort-1.22.0-cuda12.8-cudnn9.8",
+  "minimumComputeCapability": "5.0",
+  "minimumDriverVersion": "570.65",
+  "requiredDiskBytes": 3400000000,
+  "requiredLibraries": [
+    "onnxruntime.dll",
+    "onnxruntime4j_jni.dll",
+    "onnxruntime_providers_cuda.dll",
+    "onnxruntime_providers_shared.dll",
+    "cudart64_12.dll",
+    "cublas64_12.dll",
+    "cublasLt64_12.dll",
+    "cufft64_11.dll",
+    "cudnn64_9.dll",
+    "cudnn_adv64_9.dll",
+    "cudnn_cnn64_9.dll",
+    "cudnn_engines_precompiled64_9.dll",
+    "cudnn_engines_runtime_compiled64_9.dll",
+    "cudnn_graph64_9.dll",
+    "cudnn_heuristic64_9.dll",
+    "cudnn_ops64_9.dll",
+    "nvrtc-builtins64_128.dll",
+    "nvrtc64_120_0.dll",
+    "nvJitLink_120_0.dll"
+  ],
+  "archives": [
+    {
+      "name": "onnxruntime_gpu-1.22.0.jar",
+      "url": "https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime_gpu/1.22.0/onnxruntime_gpu-1.22.0.jar",
+      "bytes": 496249676,
+      "sha256": "010050c8368f09a8adfc6542a7cbb7b14f598773d0f90b95dd2fff48c8bd6e1b",
+      "dlls": ["onnxruntime.dll", "onnxruntime4j_jni.dll", "onnxruntime_providers_cuda.dll", "onnxruntime_providers_shared.dll"]
+    },
+    {
+      "name": "cuda_cudart-windows-x86_64-12.8.90-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cudart/windows-x86_64/cuda_cudart-windows-x86_64-12.8.90-archive.zip",
+      "bytes": 3037735,
+      "sha256": "4a39058fd8519444a81cfc7ae055d136f48d1a31ffa41ae255b35b2edd61e13b",
+      "dlls": ["cudart64_12.dll"]
+    },
+    {
+      "name": "libcublas-windows-x86_64-12.8.4.1-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/libcublas/windows-x86_64/libcublas-windows-x86_64-12.8.4.1-archive.zip",
+      "bytes": 563660944,
+      "sha256": "57a470112cec7e112c95253dde8b3c7184d795dbd92b0bde77a4cb7f8c94c8aa",
+      "dlls": ["cublas64_12.dll", "cublasLt64_12.dll"]
+    },
+    {
+      "name": "libcufft-windows-x86_64-11.3.3.83-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/libcufft/windows-x86_64/libcufft-windows-x86_64-11.3.3.83-archive.zip",
+      "bytes": 190568498,
+      "sha256": "cc6e0ba958cf23387b462017a24464c72bd901549046133f3d1ebcc3d7444c90",
+      "dlls": ["cufft64_11.dll"]
+    },
+    {
+      "name": "cuda_nvrtc-windows-x86_64-12.8.93-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/windows-x86_64/cuda_nvrtc-windows-x86_64-12.8.93-archive.zip",
+      "bytes": 305588898,
+      "sha256": "a63302a077f0248a743a1a7caa7dbd80d0fac56c6cfa9c41fa05fac9b7e5eda5",
+      "dlls": []
+    },
+    {
+      "name": "libnvjitlink-windows-x86_64-12.8.93-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/libnvjitlink/windows-x86_64/libnvjitlink-windows-x86_64-12.8.93-archive.zip",
+      "bytes": 257345522,
+      "sha256": "5680b0a42ddf20f11705ca9c365d002f032ab876d3fe44382eeba633b558ccc0",
+      "dlls": []
+    },
+    {
+      "name": "cudnn-windows-x86_64-9.8.0.87_cuda12-archive.zip",
+      "url": "https://developer.download.nvidia.com/compute/cudnn/redist/cudnn/windows-x86_64/cudnn-windows-x86_64-9.8.0.87_cuda12-archive.zip",
+      "bytes": 675349654,
+      "sha256": "d8a23705e3884b137b7e05449fb2b61bfa524e7cfc3fda80743d633f423c6ce4",
+      "dlls": []
+    }
+  ]
+}

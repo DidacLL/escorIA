@@ -14,6 +14,9 @@ CREATE TABLE IF NOT EXISTS runs (
     checkpoint TEXT
 );
 
+CREATE INDEX IF NOT EXISTS idx_runs_started_at ON runs(started_at DESC);
+CREATE INDEX IF NOT EXISTS idx_runs_resumable ON runs(finished_at) WHERE finished_at IS NULL AND checkpoint IS NOT NULL;
+
 -- Intermediate outputs published via Consumer<O>, ordered by zero-based position per Run.
 CREATE TABLE IF NOT EXISTS intermediate_outputs (
     run_id TEXT NOT NULL,
@@ -35,4 +38,21 @@ CREATE TABLE IF NOT EXISTS routines (
     imports TEXT NOT NULL DEFAULT '[]',
     shared_operations TEXT NOT NULL DEFAULT '[]',
     body TEXT NOT NULL
+);
+
+-- Persisted configurable Triggers bound to Operations.
+CREATE TABLE IF NOT EXISTS triggers (
+    id TEXT PRIMARY KEY,
+    trigger_class TEXT NOT NULL,
+    name TEXT NOT NULL,
+    operation_class TEXT NOT NULL,
+    input TEXT,
+    config TEXT,
+    enabled INTEGER NOT NULL
+);
+
+-- Named events declared for discovery and Trigger binding.
+CREATE TABLE IF NOT EXISTS declared_events (
+    name TEXT PRIMARY KEY,
+    description TEXT NOT NULL DEFAULT ''
 );

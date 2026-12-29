@@ -22,7 +22,7 @@ import java.util.function.Consumer;
  * <p>Kept standalone rather than wrapped in a single-implementation family; reuses
  * {@link Cluster.Result} directly for canonical group output.
  */
-@Describe(title = "K-Means Cluster", value = "Splits a saved collection of items into k groups based on similar meaning.")
+@Describe(title = "K-Means Cluster", advanced = true, value = "Splits a saved collection of items into k groups based on similar meaning.")
 public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cluster.Result> {
 
     @Describe("Prepared vector collection name and target cluster count k.")
@@ -44,7 +44,7 @@ public class VectorKMeansCluster extends Operation<VectorKMeansCluster.Input, Cl
         }
         ComputationalStateStore.Artifact<OnnxVectorPrepare.Vectors> artifact;
         try {
-            artifact = new ComputationalStateStore().read(
+            artifact = ComputationalStateStore.forApplicationRoot(core.getRoot()).read(
                     OnnxVectorPrepare.KIND, input.vectorCollectionName(), OnnxVectorPrepare.Vectors.class);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load vector collection " + input.vectorCollectionName(), failure);

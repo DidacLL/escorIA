@@ -2,6 +2,7 @@ package escoria.operations.classification;
 
 import escoria.core.Core;
 import escoria.core.Describe;
+import escoria.protocol.InputHint;
 import escoria.core.Operation;
 import escoria.operations.ranking.OnnxVectorPrepare;
 import escoria.toolkit.ComputationalStateStore;
@@ -16,11 +17,11 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /** Fits normalized class centroids from previously prepared vectors. */
-@Describe(title = "Fit Vector Centroids", value = "Learns the typical meaning of each category from a saved embedding collection and saves the model.")
+@Describe(title = "Fit Vector Centroids", advanced = true, value = "Learns the typical meaning of each category from a saved embedding collection and saves the model.")
 public class VectorCentroidFit extends Operation<VectorCentroidFit.Input, VectorCentroidFit.FittedModel> {
     @Describe("Target model name, source vector collection, and one class label per vector.")
     public record Input(
-        @Describe("Unique name for the stored centroid model.") String modelName,
+        @Describe(value = "Unique name for the stored centroid model.", inputHint = InputHint.SHORT_TEXT) String modelName,
         @Describe("Name of the prepared vector collection to aggregate.") String vectorCollectionName,
         @Describe("Class labels aligned 1-to-1 with the vectors in the collection.") List<String> labels
     ) {}
@@ -37,7 +38,7 @@ public class VectorCentroidFit extends Operation<VectorCentroidFit.Input, Vector
         if (input == null || input.labels() == null) {
             throw new IllegalArgumentException("A vector collection and corresponding labels are required.");
         }
-        var store = new ComputationalStateStore();
+        var store = ComputationalStateStore.forApplicationRoot(core.getRoot());
         try {
             var source = store.read(OnnxVectorPrepare.KIND, input.vectorCollectionName(),
                     OnnxVectorPrepare.Vectors.class);

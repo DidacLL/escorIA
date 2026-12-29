@@ -21,7 +21,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Lexical shortlist over retained corpus statistics followed by dense reranking of shortlisted items only. */
-@Describe(title = "Prepared Hybrid Rank", value = "Shortlists a saved collection with keyword search, then re-orders the shortlist by meaning.")
+@Describe(title = "Prepared Hybrid Rank", advanced = true, value = "Shortlists a saved collection with keyword search, then re-orders the shortlist by meaning.")
 public class PreparedHybridRankRoutine extends Routine<PreparedRank.Input, PreparedRank.Result>
         implements PreparedRank, AutoCloseable {
 
@@ -47,7 +47,7 @@ public class PreparedHybridRankRoutine extends Routine<PreparedRank.Input, Prepa
     protected PreparedRank.Result execute(PreparedRank.Input input, Consumer<PreparedRank.Result> output) {
         Objects.requireNonNull(input, "input");
         try {
-            var validated = loadAndValidate(input.collectionName());
+            var validated = loadAndValidate(core, input.collectionName());
             var metadata = validated.vectorArtifact().metadata();
             var state = validated.vectorArtifact().payload();
             int size = state.items().size();
@@ -97,7 +97,7 @@ public class PreparedHybridRankRoutine extends Routine<PreparedRank.Input, Prepa
             throw new IllegalArgumentException("Query vector must have positive dimensions.");
         }
         try {
-            var validated = loadAndValidate(collectionName);
+            var validated = loadAndValidate(core, collectionName);
             var metadata = validated.vectorArtifact().metadata();
             var state = validated.vectorArtifact().payload();
             if (expectedModelId != null && !metadata.modelId().equals(expectedModelId)) {
@@ -124,8 +124,8 @@ public class PreparedHybridRankRoutine extends Routine<PreparedRank.Input, Prepa
         ComputationalStateStore.Artifact<OnnxVectorPrepare.Vectors> vectorArtifact
     ) {}
 
-    private static ValidatedStates loadAndValidate(String collectionName) throws IOException {
-        var store = new ComputationalStateStore();
+    private static ValidatedStates loadAndValidate(Core core, String collectionName) throws IOException {
+        var store = ComputationalStateStore.forApplicationRoot(core.getRoot());
         LexicalIndexPrepare.Index lexicalIndex = store.load(
             LexicalIndexPrepare.KIND,
             collectionName,

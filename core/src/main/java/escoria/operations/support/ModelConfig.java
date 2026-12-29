@@ -5,10 +5,10 @@ import escoria.protocol.ApplicationPaths;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
 
@@ -19,78 +19,57 @@ import java.util.Properties;
  */
 public final class ModelConfig {
 
-    static final Path FILE = ApplicationPaths.CONFIGURATION.resolve("models.properties");
-
-    private static final String TEMPLATE = """
-        # escorIA local computational resources configuration
-        # Point to any compatible local model files or binaries without recompiling.
-        #
-        # Dense text embedding with a compatible ONNX text encoder
-        # embedding.onnx.model=
-        # embedding.onnx.tokenizer=
-        # embedding.onnx.queryPrefix=
-        # embedding.onnx.passagePrefix=
-        # embedding.onnx.maxTokens=512
-        # embedding.onnx.output=last_hidden_state
-        # embedding.onnx.pooling=mean
-        #
-        # Natural-language inference ONNX model (e.g. mDeBERTa, RoBERTa-MNLI)
-        # nli.onnx.model=
-        # nli.onnx.tokenizer=
-        # Optional order override when the export has no usable id2label metadata.
-        # nli.onnx.labels=
-        # nli.onnx.maxTokens=512
-        # nli.onnx.output=logits
-        #
-        # Extractive QA export with a classification token for no answer
-        # qa.onnx.model=
-        # qa.onnx.tokenizer=
-        # qa.onnx.maxTokens=512
-        # qa.onnx.startOutput=start_logits
-        # qa.onnx.endOutput=end_logits
-        # qa.onnx.noAnswerTokenIndex=0
-        # qa.onnx.windowChars=1200
-        # qa.onnx.overlapChars=300
-        # qa.onnx.maxAnswerTokens=41
-        #
-        # Optional DJL native tokenizer library path (leave blank to use default DJL resolution)
-        # djl.tokenizer.library=
-        #
-        # ONNX Runtime execution settings (provider: CPU, CUDA, or DIRECT_ML)
-        onnx.provider=CPU
-        onnx.threads=4
-        #
-        # Recognition assets
-        # tesseract.tessdata=
-        # tesseract.language=eng
-        # vosk.model=
-        """;
+    static final Path FILE = ApplicationPaths.ESCORIA_PROPERTIES;
 
     private final Properties values;
+    private final Path file;
+    private final Path root;
 
-    private ModelConfig(Properties values) {
+    private ModelConfig(Properties values, Path file, Path root) {
         this.values = values;
+        this.file = file;
+        this.root = root.toAbsolutePath().normalize();
     }
 
-    /** Loads current properties, creating a documented template file if none exists yet. */
+    /** Loads current properties from the default application root. */
     public static ModelConfig load() {
+        return loadFromRoot(ApplicationPaths.ROOT);
+    }
+
+    /** Loads the settings belonging to a specific application root. */
+    public static ModelConfig loadFromRoot(Path root) {
+        return load(root.resolve("configuration").resolve("escoria.properties"), root);
+    }
+
+    static ModelConfig load(Path file) {
+        return load(file, file.toAbsolutePath().normalize().getParent());
+    }
+
+    private static ModelConfig load(Path file, Path root) {
+        Objects.requireNonNull(file, "file");
         var props = new Properties();
         try {
-            if (!Files.exists(FILE)) {
-                Files.createDirectories(FILE.getParent());
-                try {
-                    Files.writeString(FILE, TEMPLATE, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
-                } catch (FileAlreadyExistsException ignored) {
-                    // Another operation initialized the file first.
-                }
+            if (Files.notExists(file)) {
+                return new ModelConfig(props, file, root);
             }
-            try (var in = Files.newBufferedReader(FILE, StandardCharsets.UTF_8)) {
+            try (var in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
                 props.load(in);
+            } catch (IllegalArgumentException malformed) {
+                throw new IOException("Malformed Java properties", malformed);
             }
         } catch (IOException failure) {
-            throw new UncheckedIOException("Cannot read model configuration " + FILE, failure);
+            throw new UncheckedIOException("Cannot read model configuration " + file, failure);
         }
-        return new ModelConfig(props);
+        return new ModelConfig(props, file, root);
+    }
+
+    static ModelConfig of(Properties values) {
+        Objects.requireNonNull(values, "values");
+        var copy = new Properties();
+        for (String key : values.stringPropertyNames()) {
+            copy.setProperty(key, values.getProperty(key));
+        }
+        return new ModelConfig(copy, FILE, ApplicationPaths.ROOT);
     }
 
     public Optional<String> get(String key) {
@@ -121,17 +100,22 @@ public final class ModelConfig {
     }
 
     public Path requirePath(String key) {
-        return getPath(key).orElseThrow(() -> new IllegalStateException("Configure " + key + " in " + FILE));
+        return getPath(key).orElseThrow(() -> new IllegalStateException("Configure " + key + " in " + file));
     }
 
     public Optional<Path> getPath(String key) {
-        return get(key).map(Path::of);
+        return get(key).map(Path::of).map(path -> path.isAbsolute() ? path : root.resolve(path).normalize());
     }
 
     /** Returns {@code true} when every given path key names a nonempty regular file. */
     public boolean hasFiles(String... keys) {
         for (String key : keys) {
-            var path = getPath(key);
+            final Optional<Path> path;
+            try {
+                path = getPath(key);
+            } catch (InvalidPathException invalid) {
+                return false;
+            }
             if (path.isEmpty() || !Files.isRegularFile(path.get())) {
                 return false;
             }

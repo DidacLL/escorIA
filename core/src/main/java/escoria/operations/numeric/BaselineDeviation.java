@@ -10,7 +10,7 @@ import java.io.UncheckedIOException;
 import java.util.function.Consumer;
 
 /** Compares an observation against a retained baseline without updating it. */
-@Describe(title = "Baseline Deviation", value = "Measures how far a new number deviates from a previously saved baseline of normal values.")
+@Describe(title = "Baseline Deviation", advanced = true, value = "Measures how far a new number deviates from a previously saved baseline of normal values.")
 public class BaselineDeviation extends Operation<BaselineDeviation.Input, BaselineDeviation.Result> {
     @Describe("Named numeric baseline and new observation to test for deviation.")
     public record Input(
@@ -28,7 +28,7 @@ public class BaselineDeviation extends Operation<BaselineDeviation.Input, Baseli
             throw new IllegalArgumentException("A finite observation is required.");
         }
         try {
-            var baseline = new ComputationalStateStore().load(NumericBaselineFit.KIND,
+            var baseline = ComputationalStateStore.forApplicationRoot(core.getRoot()).load(NumericBaselineFit.KIND,
                     input.baselineName(), NumericBaselineFit.METADATA, NumericBaselineFit.Baseline.class);
             var summary = baseline.summary();
             double value = input.value();

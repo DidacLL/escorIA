@@ -15,7 +15,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Classifies text against a fitted NaiveBayesFit.Model without refitting. */
-@Describe(title = "Prepared Naive Bayes", value = "Assigns a category to text using a previously saved word-frequency model.")
+@Describe(title = "Prepared Naive Bayes", advanced = true, value = "Assigns a category to text using a previously saved word-frequency model.")
 public class FittedNaiveBayesClassify extends Operation<PreparedClassify.Input, PreparedClassify.Result>
         implements PreparedClassify {
 
@@ -30,7 +30,7 @@ public class FittedNaiveBayesClassify extends Operation<PreparedClassify.Input, 
         Objects.requireNonNull(input, "input");
         NaiveBayesFit.Model model;
         try {
-            model = new ComputationalStateStore().load(
+            model = ComputationalStateStore.forApplicationRoot(core.getRoot()).load(
                     NaiveBayesFit.KIND, input.modelName(), NaiveBayesFit.METADATA, NaiveBayesFit.Model.class);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load classifier " + input.modelName(), failure);

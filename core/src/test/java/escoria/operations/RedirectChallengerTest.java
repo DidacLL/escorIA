@@ -95,7 +95,7 @@ class RedirectChallengerTest {
             ownedRoot = Files.createTempDirectory("escoria-challenger-test-");
             System.setProperty("escoria.root", ownedRoot.toString());
         }
-        core = new Core();
+        core = new Core(ApplicationPaths.ROOT);
         core.start();
     }
 

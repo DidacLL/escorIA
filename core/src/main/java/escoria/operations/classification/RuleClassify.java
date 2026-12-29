@@ -2,12 +2,14 @@ package escoria.operations.classification;
 
 import escoria.core.Core;
 import escoria.core.Describe;
+import escoria.protocol.InputHint;
 import escoria.core.Operation;
 import escoria.toolkit.ComputationalStateStore;
 
 import java.io.IOException;
 import java.io.Serializable;
 import java.io.UncheckedIOException;
+import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -22,13 +24,13 @@ import java.util.regex.Pattern;
  * have a distinct lifecycle from models fitted on labeled examples ({@link NaiveBayesFit},
  * {@link VectorCentroidFit}) and are not interchangeable on the same fitted model artifact.
  */
-@Describe(title = "Rule Classify", value = "Categorizes text by matching it against your own saved keyword or pattern rules.")
+@Describe(title = "Rule Classify", category = "Organize & Compare", value = "Categorizes text by matching it against your own saved keyword or pattern rules.")
 public class RuleClassify extends Operation<RuleClassify.Input, RuleClassify.Result> {
 
     @Describe("Input text and name of the stored keyword/regex ruleset.")
     public record Input(
         @Describe("Input text to classify.") String text,
-        @Describe("Name of the stored ruleset artifact.") String rulesetName
+        @Describe(value = "Name of the stored ruleset artifact.", inputHint = InputHint.SHORT_TEXT) String rulesetName
     ) {}
     public record Result(String label, double score, boolean abstained) {}
     public record Rule(String label, String pattern, boolean regex) implements Serializable {}
@@ -45,6 +47,15 @@ public class RuleClassify extends Operation<RuleClassify.Input, RuleClassify.Res
 
     /** Persists a named ruleset for subsequent {@code RuleClassify} runs. */
     public static void saveRules(String rulesetName, List<Rule> rules) {
+        saveRules(new ComputationalStateStore(), rulesetName, rules);
+    }
+
+    /** Persists a ruleset under an explicit application root. */
+    public static void saveRules(Path root, String rulesetName, List<Rule> rules) {
+        saveRules(ComputationalStateStore.forApplicationRoot(root), rulesetName, rules);
+    }
+
+    private static void saveRules(ComputationalStateStore store, String rulesetName, List<Rule> rules) {
         if (rules == null) {
             throw new IllegalArgumentException("Rules are required.");
         }
@@ -58,7 +69,7 @@ public class RuleClassify extends Operation<RuleClassify.Input, RuleClassify.Res
             }
         }
         try {
-            new ComputationalStateStore().save(KIND, rulesetName, METADATA, new Ruleset(List.copyOf(rules)));
+            store.save(KIND, rulesetName, METADATA, new Ruleset(List.copyOf(rules)));
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot save classification rules " + rulesetName, failure);
         }
@@ -69,7 +80,7 @@ public class RuleClassify extends Operation<RuleClassify.Input, RuleClassify.Res
         Objects.requireNonNull(input, "input");
         Ruleset ruleset;
         try {
-            ruleset = new ComputationalStateStore().load(KIND, input.rulesetName(), METADATA, Ruleset.class);
+            ruleset = ComputationalStateStore.forApplicationRoot(core.getRoot()).load(KIND, input.rulesetName(), METADATA, Ruleset.class);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load classification rules " + input.rulesetName(), failure);
         }

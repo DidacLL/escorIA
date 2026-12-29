@@ -21,7 +21,7 @@ import java.util.function.Consumer;
  * {@link #close()} is invoked. Uses a read/write lock so concurrent Runs can execute inference in
  * parallel while {@link #close()} waits for in-flight calls before releasing native resources.
  */
-@Describe(title = "Text Embeddings", value = "Turns a list of texts into numeric meaning vectors using the local embedding model.")
+@Describe(title = "Text Embeddings", advanced = true, value = "Turns a list of texts into numeric meaning vectors using the local embedding model.")
 public class OnnxTextEncode extends Operation<OnnxTextEncode.Input, OnnxTextEncode.Result>
         implements AutoCloseable {
 
@@ -103,7 +103,7 @@ public class OnnxTextEncode extends Operation<OnnxTextEncode.Input, OnnxTextEnco
             }
             if (encoder == null) {
                 try {
-                    encoder = new OnnxTextEncoder(ModelConfig.load());
+                    encoder = new OnnxTextEncoder(ModelConfig.loadFromRoot(core.getRoot()));
                 } catch (IOException failure) {
                     throw new UncheckedIOException("Cannot open ONNX text encoder.", failure);
                 } catch (OrtException failure) {

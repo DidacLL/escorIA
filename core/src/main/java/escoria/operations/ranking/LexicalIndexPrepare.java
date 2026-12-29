@@ -2,6 +2,7 @@ package escoria.operations.ranking;
 
 import escoria.core.Core;
 import escoria.core.Describe;
+import escoria.protocol.InputHint;
 import escoria.core.Operation;
 import escoria.toolkit.ComputationalStateStore;
 import escoria.toolkit.TextProcessing;
@@ -16,12 +17,12 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /** Prepares reusable lexical statistics for a named collection of text items. */
-@Describe(title = "Prepare Lexical Index", value = "Pre-indexes a list of texts and saves the index so future keyword searches run instantly.")
+@Describe(title = "Prepare Lexical Index", advanced = true, value = "Pre-indexes a list of texts and saves the index so future keyword searches run instantly.")
 public class LexicalIndexPrepare extends Operation<LexicalIndexPrepare.Input, LexicalIndexPrepare.PreparedState> {
 
     @Describe("Collection name and text items to index for BM25 retrieval.")
     public record Input(
-        @Describe("Unique name for the stored lexical index.") String collectionName,
+        @Describe(value = "Unique name for the stored lexical index.", inputHint = InputHint.SHORT_TEXT) String collectionName,
         @Describe("Ordered list of texts to index.") List<String> items
     ) {}
     @Describe("Summary of the persisted lexical index.")
@@ -73,7 +74,7 @@ public class LexicalIndexPrepare extends Operation<LexicalIndexPrepare.Input, Le
         double averageLength = documents.isEmpty() ? 0.0 : totalLength / documents.size();
         var index = new Index(documents, documentFrequencies, averageLength);
         try {
-            new ComputationalStateStore().save(KIND, input.collectionName(), METADATA, index);
+            ComputationalStateStore.forApplicationRoot(core.getRoot()).save(KIND, input.collectionName(), METADATA, index);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot retain lexical index " + input.collectionName(), failure);
         }

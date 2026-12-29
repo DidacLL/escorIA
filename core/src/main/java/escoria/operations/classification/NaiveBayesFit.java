@@ -2,6 +2,7 @@ package escoria.operations.classification;
 
 import escoria.core.Core;
 import escoria.core.Describe;
+import escoria.protocol.InputHint;
 import escoria.core.Operation;
 import escoria.toolkit.ComputationalStateStore;
 import escoria.toolkit.TextProcessing;
@@ -18,12 +19,12 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /** Fits a multinomial naive Bayes model for subsequent classification. */
-@Describe(title = "Fit Naive Bayes", value = "Learns to categorize text from labeled examples and saves the model for fast reuse.")
+@Describe(title = "Fit Naive Bayes", advanced = true, value = "Learns to categorize text from labeled examples and saves the model for fast reuse.")
 public class NaiveBayesFit extends Operation<NaiveBayesFit.Input, NaiveBayesFit.FittedModel> {
     public record LabeledText(String text, String label) {}
     @Describe("Model name and labeled text examples used to train Multinomial Naive Bayes.")
     public record Input(
-        @Describe("Unique name for the stored classifier model.") String modelName,
+        @Describe(value = "Unique name for the stored classifier model.", inputHint = InputHint.SHORT_TEXT) String modelName,
         @Describe("Labeled training examples (text and class label).") List<LabeledText> examples
     ) {}
     public record FittedModel(String name, int exampleCount, List<String> labels) {}
@@ -80,7 +81,7 @@ public class NaiveBayesFit extends Operation<NaiveBayesFit.Input, NaiveBayesFit.
         if (input == null) throw new IllegalArgumentException("Model input is required.");
         Model model = fit(input.examples());
         try {
-            new ComputationalStateStore().save(KIND, input.modelName(), METADATA, model);
+            ComputationalStateStore.forApplicationRoot(core.getRoot()).save(KIND, input.modelName(), METADATA, model);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot retain classifier " + input.modelName(), failure);
         }

@@ -60,6 +60,18 @@ public abstract class Operation<I, O> {
         return meta == null ? "" : meta.value().strip();
     }
 
+    /** Resolves the optional UI category of an Operation class without instantiating it. */
+    public static String categoryOf(Class<?> type) {
+        Describe meta = type.getAnnotation(Describe.class);
+        return meta == null ? "" : meta.category().strip();
+    }
+
+    /** Returns {@code true} when an Operation is marked as an advanced/internal building block. */
+    public static boolean isAdvanced(Class<?> type) {
+        Describe meta = type.getAnnotation(Describe.class);
+        return meta != null && meta.advanced();
+    }
+
     /**
      * Runs this Operation on {@code input}. Invoked exclusively by {@link Run} inside
      * {@code escoria.core}; Operations and Routines invoke other Operations via {@link Core#run}.
