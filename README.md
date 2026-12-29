@@ -24,7 +24,7 @@ The product being developed in Stage 2 is a playful, animated desktop creature: 
 | [Academic documents](documentation/tex/README.md) | Source history, working memòria and academic preservation |
 | [Development environment](documentation/DEVELOPMENT-ENVIRONMENT.md) and [AGENTS.md](AGENTS.md) | How the engineer and AI-assisted sessions work with the repository |
 
-The design selects Java 25 and JavaFX, with local TCP/JSON for live communication with the resident Core. Routines compose Operations through ordinary Java. Operations can use libraries, files and existing tools directly. The application is independent of the particular Operations implemented within it.
+The design selects Java 25 and JavaFX, with local AF_UNIX/JSON for live communication with the resident Core. Routines compose Operations through ordinary Java. Operations can use libraries, files and existing tools directly. The application is independent of the particular Operations implemented within it.
 
 [Possible uses](documentation/ideas/POSSIBLE-USES.md) are speculative examples, not product requirements.
 
@@ -34,14 +34,30 @@ The design selects Java 25 and JavaFX, with local TCP/JSON for live communicatio
 - [CoreClient](local-protocol/src/main/java/escoria/protocol/CoreClient.java) is the local client used by the independent frontends. Start at [Dashboard](dashboard/src/main/java/escoria/dashboard/Dashboard.java) for the advanced interface.
 - [Families](core/src/main/java/escoria/families) describe interchangeable functionality. [Operations](core/src/main/java/escoria/operations) perform computations or actions, and [Routines](core/src/main/java/escoria/routines) compose them. The [Developer Toolkit](core/src/main/java/escoria/toolkit) provides shared Java helpers.
 
+### Windows application
+
+Open `escorIA.exe` from the Start menu or its shortcut. It starts the resident Core when needed and opens the Dashboard. On supported desktops, minimizing or closing the Dashboard hides it in the notification area while Core continues running. Select the escorIA tray icon to reopen the same Dashboard. The tray also opens the Companion independently and offers **Exit escorIA** to close the frontends and stop Core.
+
+`escorIA.exe --core-only` starts resident assistance without opening the Dashboard. `escorIA.exe --companion` opens the Companion. The Windows installer publishes the single escorIA Start menu entry and optional desktop shortcut. The resident engine and frontend executables are internal application launchers.
+
+### Local resource setup
+
+Choose **Launch escorIA** when the interactive installer finishes or open escorIA afterwards. The first application launch offers the local resource setup. It obtains the existing Core resource snapshot and suggests usable model sizes for text embeddings, evidence evaluation, extractive question answering, OCR and speech recognition. Choose the recommended downloads, alternative models, existing local resources or Skip. The owner can reopen the setup from Dashboard **Configuration → Resource setup…** or `escorIA.exe --setup`.
+
+The Windows package includes the CPU ONNX Runtime, Tesseract and Vosk runtime libraries. Setup can obtain the compatible ONNX CUDA runtime and NVIDIA redistributable libraries on Windows x64 when the GPU and driver support them. The downloaded native libraries are managed under `tools/onnx-cuda`, and setup checks actual CUDA execution in an isolated Core process before selecting them. Existing compatible native libraries can also be reused. Restart escorIA to activate a changed runtime selection.
+
+Model and language data are acquired when selected in setup. Downloaded non-LLM resources are stored under the application's `resources` directory and selected in `configuration/escoria.properties`. The owner-editable `resource-recommendations.json` records source URLs, licenses, CPU/GPU memory and disk estimates and settings for the suggested artifacts.
+
+The optional local language-model section detects existing llama.cpp binaries and can download an official Windows CPU, Vulkan or CUDA build selected according to the host architecture, observed graphics hardware and applicable driver compatibility. It also links existing GGUF models or uses `llama download` to acquire a selected Hugging Face model in llama.cpp's ordinary cache. Runtime binaries and selected model paths are recorded in `escoria.properties`, with suggestions in `configuration/llama-recommendations.json`. Local language-model resources are available for owner Routines and subsequent integrations.
+
 ### Windows upgrades
 
-Close Core, Dashboard and Companion before upgrading. The Windows build script produces
-MSI version `1.0.1` by default. It backs up owner files before removing a
+Use **Exit escorIA** from the tray before upgrading, or close the frontends and stop Core explicitly. The Windows build script produces
+MSI version `1.0.2` by default. It backs up owner files before removing a
 previous installation and restores them to the replacement. The recovery copy
 is kept under `%LOCALAPPDATA%` in an `escorIA-upgrade-*` folder.
 Pass a higher `-AppVersion` to the [build script](distribution/build.ps1) for
-a later upgrade package.
+a later upgrade package. The build script creates fresh output when a previous build directory exists; `-OutputDirectory` can select an explicit new output directory.
 
 Directly uninstalling a package still removes the installation directory.
 Before a standalone uninstall, back up owner files outside that directory.

@@ -9,7 +9,7 @@ import java.nio.file.Path;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/** Assembles and runs the headless resident escorIA Core engine. */
+/** Runs the resident escorIA application and its installed desktop presence. */
 public final class Application {
 
     private static final Logger LOG = Logger.getLogger(Application.class.getName());
@@ -44,6 +44,13 @@ public final class Application {
             core.stop();
             throw failure;
         }
-        Runtime.getRuntime().addShutdownHook(new Thread(core::stop));
+        var shutdownHook = new Thread(core::stop, "escoria-shutdown");
+        Runtime.getRuntime().addShutdownHook(shutdownHook);
+        try (var tray = ResidentTray.install(core)) {
+            core.awaitStopped();
+        } catch (InterruptedException interrupted) {
+            core.stop();
+            Thread.currentThread().interrupt();
+        }
     }
 }

@@ -16,7 +16,7 @@ The application is independent of which Operations and families exist.
 
 ## Core
 
-The Core runs independently of the application's interfaces. The owner can start and stop it independently of opening and closing the interfaces.
+The Core runs independently of the application's interfaces. Opening the installed escorIA starts Core when needed and opens Dashboard. On supported desktops, minimizing or closing Dashboard hides it in the notification area; reopening escorIA or using its tray icon restores the same Dashboard. The tray can also open Companion or explicitly exit escorIA. The owner can start and stop Core independently of opening and closing the interfaces.
 
 At startup, it discovers available Operation classes. Instances are created as needed.
 

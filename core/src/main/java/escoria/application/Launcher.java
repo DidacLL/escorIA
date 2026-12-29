@@ -1,6 +1,7 @@
 package escoria.application;
 
 import escoria.protocol.ApplicationPaths;
+import escoria.core.CoreServer;
 import escoria.protocol.CoreClient;
 import escoria.protocol.LocalProtocol;
 
@@ -8,28 +9,27 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/**
- * Unified user-facing entry point for an installed escorIA distribution.
- *
- * <p>Ensures the headless resident Core ({@code escorIA-core}) is running on the local loopback
- * endpoint and then opens the visible frontend ({@code escorIA-companion} by default, or
- * {@code escorIA-dashboard} with {@code --dashboard} or when Companion is absent), keeping Core,
- * Companion, and Dashboard completely independent OS processes.
- */
+/** User-facing entry point for the installed escorIA application. */
 public final class Launcher {
 
     private static final Logger LOG = Logger.getLogger(Launcher.class.getName());
-    private static final Duration STARTUP_TIMEOUT = Duration.ofSeconds(15);
+    private static final Duration STARTUP_TIMEOUT = Duration.ofSeconds(30);
     private static final Duration POLL_INTERVAL = Duration.ofMillis(150);
+    private static final long PROBE_TIMEOUT_MILLIS = 750;
 
     @FunctionalInterface
     interface ProcessStarter {
-        void start(Path executable, Path workingDirectory) throws IOException;
+        void start(Path executable, Path workingDirectory, String... arguments) throws IOException;
     }
 
     @FunctionalInterface
@@ -41,19 +41,18 @@ public final class Launcher {
 
     public static void main(String[] args) throws IOException {
         List<String> flags = args == null ? List.of() : List.of(args);
-        int fireIndex = flags.indexOf("--fire-trigger");
+        int fireIndex = flags.indexOf(ApplicationPaths.FIRE_TRIGGER_ARGUMENT);
         if (fireIndex >= 0) {
             if (fireIndex + 1 >= flags.size()) {
                 throw new IllegalArgumentException("--fire-trigger requires a Trigger UUID");
             }
             UUID triggerId = UUID.fromString(flags.get(fireIndex + 1).strip());
-            String payload = fireIndex + 2 < flags.size() ? flags.get(fireIndex + 2) : null;
+            String payload = fireIndex + 2 < flags.size() ? normalizeTriggerPayload(flags.get(fireIndex + 2)) : null;
             Path appDir = resolveLauncherDirectory();
-            Path coreExe = findExecutable(appDir, "escorIA-core");
             fireTrigger(
                 ApplicationPaths.ROOT,
                 LocalProtocol.defaultSocketPath(),
-                coreExe,
+                findExecutable(appDir, ApplicationPaths.CORE_LAUNCHER),
                 triggerId,
                 payload,
                 Launcher::startDetached,
@@ -68,30 +67,38 @@ public final class Launcher {
         }
 
         Path appDir = resolveLauncherDirectory();
-        Path coreExe = findExecutable(appDir, "escorIA-core");
+        Path coreExe = findExecutable(appDir, ApplicationPaths.CORE_LAUNCHER);
         if (coreExe == null) {
             // Non-packaged development run: start Core directly in this JVM.
             Application.main(args);
             return;
         }
 
-        boolean coreOnly = flags.contains("--core-only");
-        boolean openDashboard = flags.contains("--dashboard");
-        Path companionExe = findExecutable(appDir, "escorIA-companion");
-        Path dashboardExe = findExecutable(appDir, "escorIA-dashboard");
+        boolean coreOnly = flags.contains(ApplicationPaths.CORE_ONLY_ARGUMENT);
+        boolean openCompanion = flags.contains(ApplicationPaths.COMPANION_ARGUMENT);
+        boolean openSetup = flags.contains(ApplicationPaths.SETUP_ARGUMENT);
+        Path companionExe = findExecutable(appDir, ApplicationPaths.COMPANION_LAUNCHER);
+        Path dashboardExe = findExecutable(appDir, ApplicationPaths.DASHBOARD_LAUNCHER);
 
-        launch(
+        if (!launch(
             ApplicationPaths.ROOT,
             coreExe,
             companionExe,
             dashboardExe,
             coreOnly,
-            openDashboard,
+            openCompanion,
+            openSetup,
             () -> probeCore(LocalProtocol.defaultSocketPath()),
             Launcher::startDetached,
             STARTUP_TIMEOUT,
             POLL_INTERVAL
-        );
+        )) {
+            String message = "Could not start escorIA. Check the installation's logs directory and try opening it again.";
+            if (!coreOnly && !java.awt.GraphicsEnvironment.isHeadless()) {
+                javax.swing.JOptionPane.showMessageDialog(null, message, "escorIA", javax.swing.JOptionPane.ERROR_MESSAGE);
+            }
+            throw new IOException(message);
+        }
     }
 
     static boolean launch(
@@ -100,28 +107,33 @@ public final class Launcher {
         Path companionExecutable,
         Path dashboardExecutable,
         boolean coreOnly,
-        boolean openDashboard,
+        boolean openCompanion,
+        boolean openSetup,
         CoreProbe probe,
         ProcessStarter starter,
         Duration startupTimeout,
         Duration pollInterval
     ) throws IOException {
-        if (!probe.isReachable() && coreExecutable != null) {
-            starter.start(coreExecutable, workingDirectory);
-            waitForCore(probe, startupTimeout, pollInterval);
+        if (!ensureCore(workingDirectory, LocalProtocol.socketPath(workingDirectory), coreExecutable,
+            probe, starter, startupTimeout, pollInterval)) {
+            return false;
         }
 
         if (coreOnly) {
             return true;
         }
 
-        Path frontend = openDashboard
-            ? dashboardExecutable
-            : (companionExecutable != null ? companionExecutable : dashboardExecutable);
+        Path frontend = openCompanion && !openSetup ? companionExecutable : dashboardExecutable;
         if (frontend == null) {
             return false;
         }
-        starter.start(frontend, workingDirectory);
+        if (openSetup) {
+            starter.start(frontend, workingDirectory, ApplicationPaths.TRAY_ARGUMENT, ApplicationPaths.SETUP_ARGUMENT);
+        } else if (openCompanion) {
+            starter.start(frontend, workingDirectory);
+        } else {
+            starter.start(frontend, workingDirectory, ApplicationPaths.TRAY_ARGUMENT);
+        }
         return true;
     }
 
@@ -135,19 +147,39 @@ public final class Launcher {
         Duration startupTimeout,
         Duration pollInterval
     ) throws IOException {
-        if (!probeCore(socketPath) && coreExecutable != null) {
-            starter.start(coreExecutable, workingDirectory);
-            waitForCore(() -> probeCore(socketPath), startupTimeout, pollInterval);
+        if (!ensureCore(workingDirectory, socketPath, coreExecutable,
+            () -> probeCore(socketPath), starter, startupTimeout, pollInterval)) {
+            throw new IOException("Core did not respond before trigger activation.");
         }
         var client = new CoreClient();
         try {
             client.connect(socketPath);
             return client.fireTrigger(triggerId, payload);
         } finally {
-            try {
-                client.disconnect();
-            } catch (IOException ignored) {}
+            disconnect(client);
         }
+    }
+
+    private static boolean ensureCore(Path root, Path socketPath, Path coreExecutable,
+                                      CoreProbe probe, ProcessStarter starter,
+                                      Duration timeout, Duration interval) throws IOException {
+        if (probe.isReachable()) return true;
+        long deadline = System.nanoTime() + timeout.toNanos();
+        // A previous or concurrent instance may be starting or draining. Wait for its actual
+        // ownership to be resolved, then start only when no live instance owns the endpoint.
+        while (CoreServer.isEndpointOwned(socketPath)) {
+            if (probe.isReachable()) return true;
+            if (System.nanoTime() >= deadline || Thread.currentThread().isInterrupted()) return false;
+            try {
+                Thread.sleep(Math.max(10L, interval.toMillis()));
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        if (coreExecutable == null) return false;
+        starter.start(coreExecutable, root);
+        return waitForCore(probe, Duration.ofNanos(Math.max(0L, deadline - System.nanoTime())), interval);
     }
 
     private static boolean waitForCore(CoreProbe probe, Duration timeout, Duration interval) {
@@ -161,39 +193,59 @@ public final class Launcher {
                 Thread.sleep(sleepMillis);
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
-                return probe.isReachable();
+                return false;
             }
         }
-        LOG.warning("Timed out waiting for escorIA Core to respond before opening frontend.");
-        return probe.isReachable();
+        LOG.warning("Timed out waiting for escorIA Core to respond.");
+        return false;
     }
 
     static boolean probeCore(Path socketPath) {
         var client = new CoreClient();
+        var probe = new FutureTask<>(() -> {
+            try {
+                client.connect(socketPath);
+                return client.ping();
+            } catch (IOException | RuntimeException ignored) {
+                return false;
+            } finally {
+                disconnect(client);
+            }
+        });
+        Thread.ofPlatform().daemon().name("escoria-core-probe").start(probe);
         try {
-            client.connect(socketPath);
-            client.getNotifications();
-            return true;
-        } catch (IOException | RuntimeException ignored) {
+            return probe.get(PROBE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (ExecutionException | TimeoutException unavailable) {
             return false;
         } finally {
-            try {
-                client.disconnect();
-            } catch (IOException ignored) {
-                // Already closed.
-            }
+            probe.cancel(true);
+            disconnect(client);
         }
     }
 
-    private static void startDetached(Path executable, Path workingDirectory) throws IOException {
-        var builder = new ProcessBuilder(executable.toString())
+    private static void disconnect(CoreClient client) {
+        try {
+            client.disconnect();
+        } catch (IOException ignored) {
+            // The connection may already have closed.
+        }
+    }
+
+    static Process startDetached(Path executable, Path workingDirectory, String... arguments) throws IOException {
+        var command = new ArrayList<String>();
+        command.add(executable.toString());
+        command.addAll(List.of(arguments));
+        var builder = new ProcessBuilder(command)
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
             .redirectError(ProcessBuilder.Redirect.DISCARD);
         if (workingDirectory != null && Files.isDirectory(workingDirectory)) {
             builder.directory(workingDirectory.toFile());
         }
         try {
-            builder.start();
+            return builder.start();
         } catch (IOException failure) {
             LOG.log(Level.SEVERE, "Could not launch " + executable, failure);
             throw failure;
@@ -206,5 +258,15 @@ public final class Launcher {
 
     static Path findExecutable(Path appDir, String baseName) {
         return ApplicationPaths.findExecutable(appDir, baseName);
+    }
+
+    /** Repairs Windows Explorer's {@code "D:\"} -> {@code D:"} quoting on drive-root shell menu invocations. */
+    static String normalizeTriggerPayload(String payload) {
+        if (payload != null && java.io.File.separatorChar == '\\'
+            && payload.length() == 3 && Character.isLetter(payload.charAt(0))
+            && payload.charAt(1) == ':' && payload.charAt(2) == '"') {
+            return payload.substring(0, 2) + "\\";
+        }
+        return payload;
     }
 }
