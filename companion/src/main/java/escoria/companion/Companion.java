@@ -878,7 +878,7 @@ public final class Companion extends Application {
         }
         // Complex input contract: open Dashboard or inform clearly without turning Companion into Playground.
         retractSurface();
-        launchDashboard();
+        launchDashboard(op.className());
         animator.playOnce(CompanionGesture.ATTENTION, 1.4, null);
     }
 
@@ -1077,6 +1077,10 @@ public final class Companion extends Application {
     }
 
     private void launchDashboard() {
+        launchDashboard(null);
+    }
+
+    private void launchDashboard(String operationClass) {
         Path launcher = resolveDashboardLauncher();
         if (launcher != null) {
             try {
@@ -1084,6 +1088,10 @@ public final class Companion extends Application {
                 var builder = new ProcessBuilder(launcher.toString())
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(ProcessBuilder.Redirect.DISCARD);
+                if (operationClass != null) {
+                    builder.command().add(ApplicationPaths.OPERATION_ARGUMENT);
+                    builder.command().add(operationClass);
+                }
                 builder.environment().put("ESCORIA_ROOT", root.toString());
                 if (Files.isDirectory(root)) {
                     builder.directory(root.toFile());

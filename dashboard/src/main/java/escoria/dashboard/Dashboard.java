@@ -70,7 +70,8 @@ public class Dashboard extends Application {
     @Override
     public void start(Stage stage) {
         this.stage = stage;
-        boolean forceSetup = getParameters().getRaw().contains(ApplicationPaths.SETUP_ARGUMENT);
+        var initial = Main.activationRequest(getParameters().getRaw());
+        boolean forceSetup = initial.command() == Command.SETUP;
         boolean packaged = getParameters().getRaw().contains(ApplicationPaths.TRAY_ARGUMENT)
             || System.getProperty("jpackage.app-path") != null;
         setupOfferPending = !forceSetup && packaged && !ResourceSetupWindow.completed(ApplicationPaths.ROOT);
@@ -107,10 +108,7 @@ public class Dashboard extends Application {
                 configuration.selectTriggers();
             },
             () -> navigate(Destination.PLAYGROUND),
-            opClass -> {
-                navigate(Destination.PLAYGROUND);
-                playground.selectOperation(opClass);
-            }
+            this::openOperation
         );
 
         home.setOnResourcesAvailable(this::offerSetup);
@@ -136,7 +134,7 @@ public class Dashboard extends Application {
                 if (iconified) stage.hide();
             });
         }
-        Main.setActivationHandler(command -> {
+        Main.setActivationHandler(request -> {
             var decision = new java.util.concurrent.CompletableFuture<Boolean>();
             var reachedApplicationThread = new java.util.concurrent.CompletableFuture<Void>();
             reachedApplicationThread.orTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
@@ -148,10 +146,11 @@ public class Dashboard extends Application {
                 stage.setIconified(false);
                 stage.toFront();
                 stage.requestFocus();
-                if (command == Command.EXIT) {
+                if (request.command() == Command.EXIT) {
                     resolveExit(decision::complete);
                 } else {
-                    if (command == Command.SETUP) openSetup(null);
+                    if (request.command() == Command.SETUP) openSetup(null);
+                    if (request.command() == Command.SHOW_OPERATION) openOperation(request.operationClass());
                     decision.complete(true);
                 }
             });
@@ -225,9 +224,15 @@ public class Dashboard extends Application {
         stage.setMinHeight(540);
         stage.setScene(scene);
 
-        navigate(Destination.HOME);
+        if (initial.command() == Command.SHOW_OPERATION) openOperation(initial.operationClass());
+        else navigate(Destination.HOME);
         stage.show();
         if (forceSetup) openSetup(null);
+    }
+
+    private void openOperation(String operationClass) {
+        navigate(Destination.PLAYGROUND);
+        playground.selectOperation(operationClass);
     }
 
     private void resolveExit(Consumer<Boolean> decision) {
@@ -348,10 +353,7 @@ public class Dashboard extends Application {
             }
             case ROUTINES -> {
                 routineEditor = new RoutineEditor(keyBindings);
-                routineEditor.setOnOpenInPlayground(opClass -> {
-                    navigate(Destination.PLAYGROUND);
-                    playground.selectOperation(opClass);
-                });
+                routineEditor.setOnOpenInPlayground(this::openOperation);
                 routineEditor.setOnRestartCore(() -> {
                     navigate(Destination.HOME);
                     home.requestRestartCore();

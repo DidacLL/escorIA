@@ -88,8 +88,6 @@ public final class Launcher {
         }
 
         boolean coreOnly = flags.contains(ApplicationPaths.CORE_ONLY_ARGUMENT);
-        boolean openCompanion = flags.contains(ApplicationPaths.COMPANION_ARGUMENT);
-        boolean openSetup = flags.contains(ApplicationPaths.SETUP_ARGUMENT);
         Path companionExe = findExecutable(appDir, ApplicationPaths.COMPANION_LAUNCHER);
         Path dashboardExe = findExecutable(appDir, ApplicationPaths.DASHBOARD_LAUNCHER);
 
@@ -98,9 +96,7 @@ public final class Launcher {
             coreExe,
             companionExe,
             dashboardExe,
-            coreOnly,
-            openCompanion,
-            openSetup,
+            flags,
             () -> probeCore(LocalProtocol.defaultSocketPath()),
             Launcher::startDetached,
             STARTUP_TIMEOUT,
@@ -134,9 +130,7 @@ public final class Launcher {
         Path coreExecutable,
         Path companionExecutable,
         Path dashboardExecutable,
-        boolean coreOnly,
-        boolean openCompanion,
-        boolean openSetup,
+        List<String> flags,
         CoreProbe probe,
         ProcessStarter starter,
         Duration startupTimeout,
@@ -148,18 +142,24 @@ public final class Launcher {
             return false;
         }
 
-        if (coreOnly) {
+        if (flags.contains(ApplicationPaths.CORE_ONLY_ARGUMENT)) {
             return true;
         }
 
-        Path frontend = openCompanion && !openSetup ? companionExecutable : dashboardExecutable;
+        boolean setup = flags.contains(ApplicationPaths.SETUP_ARGUMENT);
+        boolean companion = flags.contains(ApplicationPaths.COMPANION_ARGUMENT) && !setup;
+        Path frontend = companion ? companionExecutable : dashboardExecutable;
         if (frontend == null) {
             return false;
         }
-        if (openSetup) {
+        if (setup) {
             starter.start(frontend, root, ApplicationPaths.TRAY_ARGUMENT, ApplicationPaths.SETUP_ARGUMENT);
-        } else if (openCompanion) {
+        } else if (companion) {
             starter.start(frontend, root);
+        } else if (flags.contains(ApplicationPaths.OPERATION_ARGUMENT)) {
+            int index = flags.indexOf(ApplicationPaths.OPERATION_ARGUMENT) + 1;
+            if (index >= flags.size()) throw new IllegalArgumentException("Missing Operation class name.");
+            starter.start(frontend, root, ApplicationPaths.TRAY_ARGUMENT, ApplicationPaths.OPERATION_ARGUMENT, flags.get(index));
         } else {
             starter.start(frontend, root, ApplicationPaths.TRAY_ARGUMENT);
         }

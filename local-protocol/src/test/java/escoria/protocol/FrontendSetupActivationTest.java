@@ -12,6 +12,20 @@ class FrontendSetupActivationTest {
     @TempDir Path temp;
 
     @Test
+    void selectedOperationSurvivesActivationOfAnExistingDashboard() throws Exception {
+        var received = new AtomicReference<FrontendActivation.Request>();
+        var selection = new FrontendActivation.Request(FrontendActivation.Command.SHOW_OPERATION, "owner.Revisió$Draft");
+        try (var owner = FrontendActivation.open(temp, selection, request -> {
+            received.set(request);
+            return CompletableFuture.completedFuture(true);
+        }, () -> fail())) {
+            assertNotNull(owner);
+            assertNull(FrontendActivation.open(temp, selection, ignored -> fail(), () -> fail()));
+            assertEquals(selection, received.get());
+        }
+    }
+
+    @Test
     void explicitSetupActivatesResidentFrontendWithItsOwnCommand() throws Exception {
         var received = new AtomicReference<FrontendActivation.Command>();
         try (var owner = FrontendActivation.open(temp, FrontendActivation.Command.OPEN, command -> {

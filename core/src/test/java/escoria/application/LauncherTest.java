@@ -33,7 +33,7 @@ class LauncherTest {
         var coreReady = new AtomicBoolean(false);
 
         boolean launched = Launcher.launch(
-            tempDir, coreExe, companionExe, dashboardExe, false, false, false,
+            tempDir, coreExe, companionExe, dashboardExe, List.of(),
             coreReady::get,
             (exe, dir, args) -> {
                 started.add(exe);
@@ -57,11 +57,11 @@ class LauncherTest {
         Launcher.ProcessStarter starter = (exe, dir, args) -> started.add(exe);
 
         assertTrue(Launcher.launch(tempDir, coreExe, companionExe, dashboardExe,
-            false, true, false, () -> true, starter, Duration.ofSeconds(1), Duration.ofMillis(10)));
+            List.of("--companion"), () -> true, starter, Duration.ofSeconds(1), Duration.ofMillis(10)));
         assertTrue(Launcher.launch(tempDir, coreExe, companionExe, dashboardExe,
-            false, false, false, () -> true, starter, Duration.ofSeconds(1), Duration.ofMillis(10)));
+            List.of(), () -> true, starter, Duration.ofSeconds(1), Duration.ofMillis(10)));
         assertTrue(Launcher.launch(tempDir, coreExe, companionExe, dashboardExe,
-            true, false, false, () -> true, starter, Duration.ofSeconds(1), Duration.ofMillis(10)));
+            List.of("--core-only"), () -> true, starter, Duration.ofSeconds(1), Duration.ofMillis(10)));
         assertEquals(List.of(companionExe, dashboardExe), started);
     }
 
@@ -70,12 +70,17 @@ class LauncherTest {
         Path coreExe = tempDir.resolve("escorIA-core.exe");
         Path dashboardExe = tempDir.resolve("escorIA-dashboard.exe");
         var flags = new ArrayList<List<String>>();
-        assertTrue(Launcher.launch(tempDir, coreExe, null, dashboardExe, false, false, true,
+        assertTrue(Launcher.launch(tempDir, coreExe, null, dashboardExe, List.of("--setup"),
             () -> true, (exe, dir, args) -> {
                 assertEquals(dashboardExe, exe);
                 flags.add(List.of(args));
             }, Duration.ofSeconds(1), Duration.ofMillis(10)));
-        assertEquals(List.of(List.of("--tray", "--setup")), flags);
+        assertTrue(Launcher.launch(tempDir, coreExe, null, dashboardExe, List.of("--show-operation", "owner.Route"),
+            () -> true, (exe, dir, args) -> {
+                assertEquals(dashboardExe, exe);
+                flags.add(List.of(args));
+            }, Duration.ofSeconds(1), Duration.ofMillis(10)));
+        assertEquals(List.of(List.of("--tray", "--setup"), List.of("--tray", "--show-operation", "owner.Route")), flags);
     }
 
     @Test
@@ -84,7 +89,7 @@ class LauncherTest {
         Path dashboardExe = tempDir.resolve("escorIA-dashboard.exe");
         var started = new ArrayList<Path>();
         boolean launched = Launcher.launch(tempDir, coreExe, null, dashboardExe,
-            false, false, false, () -> false, (exe, dir, args) -> started.add(exe),
+            List.of(), () -> false, (exe, dir, args) -> started.add(exe),
             Duration.ofMillis(60), Duration.ofMillis(10));
         assertFalse(launched);
         assertEquals(List.of(coreExe), started);
