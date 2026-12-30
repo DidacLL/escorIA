@@ -1,5 +1,6 @@
 package escoria.toolkit;
 
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 
@@ -44,5 +45,42 @@ class DesktopAccessTest {
         image.setRGB(5, 3, 0xff445567);
         assertTrue(capture.findExact(template).isEmpty());
         assertTrue(capture.findExact(new BufferedImage(7, 4, BufferedImage.TYPE_INT_RGB)).isEmpty());
+    }
+
+    @Test
+    void diffRatioMeasuresPixelChangesWithOptionalTolerance() {
+        var a = new BufferedImage(4, 2, BufferedImage.TYPE_INT_RGB);
+        var b = new BufferedImage(4, 2, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < 2; y++) {
+            for (int x = 0; x < 4; x++) {
+                a.setRGB(x, y, 0x102030);
+                b.setRGB(x, y, 0x102030);
+            }
+        }
+        var capA = new DesktopAccess.Capture(null, 0, 0, a);
+        var capB = new DesktopAccess.Capture(null, 0, 0, b);
+        assertEquals(0.0, capA.diffRatio(capB), 1e-9);
+
+        // Change 2 of 8 pixels: one slightly (+2), one significantly (+50).
+        b.setRGB(0, 0, 0x122030);
+        b.setRGB(1, 0, 0x422030);
+        assertEquals(0.25, capA.diffRatio(capB), 1e-9);
+        assertEquals(0.125, capA.diffRatio(capB, 5), 1e-9);
+
+        // Different dimensions yield 1.0.
+        var smaller = new DesktopAccess.Capture(null, 0, 0, new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB));
+        assertEquals(1.0, capA.diffRatio(smaller), 1e-9);
+
+        assertThrows(IllegalArgumentException.class, () -> capA.diffRatio(capB, -1));
+        assertThrows(IllegalArgumentException.class, () -> capA.diffRatio(capB, 256));
+    }
+
+    @Test
+    void screenMetricsMapsHiDpiPhysicalCoordinatesToLogicalBounds() {
+        var metrics = new DesktopAccess.ScreenMetrics(new Rectangle(0, 0, 1280, 720), 1.5, 1.5);
+        assertEquals(new Rectangle(0, 0, 1920, 1080), metrics.physicalBounds());
+        assertEquals(new Rectangle(100, 200, 400, 200),
+            metrics.toLogical(new Rectangle(150, 300, 600, 300)));
+        assertEquals(new Point(640, 360), metrics.toLogical(new Point(960, 540)));
     }
 }

@@ -1,5 +1,7 @@
 package escoria.toolkit;
 
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
@@ -38,6 +40,7 @@ final class WindowsAppWindows {
     private static final int MAX_PLAIN_EDIT_READ_CHARS = 4_194_304;
     private static final Duration CHILD_SELECTION_BUDGET = Duration.ofSeconds(1);
     private static final int SW_RESTORE = 9;
+    private static final int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
     private static final int DWMWA_CLOAKED = 14;
     private static final int WM_NULL = 0;
     private static final int WM_GETTEXT = 0x000D;
@@ -67,6 +70,27 @@ final class WindowsAppWindows {
     );
     private static final long GUI_THREAD_INFO_HWND_FOCUS_OFFSET =
         GUI_THREAD_INFO_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("hwndFocus"));
+    private static final long GUI_THREAD_INFO_HWND_CARET_OFFSET =
+        GUI_THREAD_INFO_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("hwndCaret"));
+    private static final long GUI_THREAD_INFO_RC_CARET_LEFT_OFFSET =
+        GUI_THREAD_INFO_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("rcCaretLeft"));
+    private static final long GUI_THREAD_INFO_RC_CARET_TOP_OFFSET =
+        GUI_THREAD_INFO_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("rcCaretTop"));
+    private static final long GUI_THREAD_INFO_RC_CARET_RIGHT_OFFSET =
+        GUI_THREAD_INFO_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("rcCaretRight"));
+    private static final long GUI_THREAD_INFO_RC_CARET_BOTTOM_OFFSET =
+        GUI_THREAD_INFO_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("rcCaretBottom"));
+
+    private static final MemoryLayout RECT_LAYOUT = MemoryLayout.structLayout(
+        JAVA_INT.withName("left"),
+        JAVA_INT.withName("top"),
+        JAVA_INT.withName("right"),
+        JAVA_INT.withName("bottom")
+    );
+    private static final MemoryLayout POINT_LAYOUT = MemoryLayout.structLayout(
+        JAVA_INT.withName("x"),
+        JAVA_INT.withName("y")
+    );
 
     private static final Linker LINKER = Linker.nativeLinker();
     private static final SymbolLookup USER32 = SymbolLookup.libraryLookup("user32.dll", Arena.global());
@@ -89,6 +113,8 @@ final class WindowsAppWindows {
     private static final MethodHandle RESTORE = bind("ShowWindowAsync", JAVA_INT, ADDRESS, JAVA_INT);
     private static final MethodHandle ACTIVATE = bind("SetForegroundWindow", JAVA_INT, ADDRESS);
     private static final MethodHandle FOREGROUND = bind("GetForegroundWindow", ADDRESS);
+    private static final MethodHandle WINDOW_RECT = bind("GetWindowRect", JAVA_INT, ADDRESS, ADDRESS);
+    private static final MethodHandle CLIENT_TO_SCREEN = bind("ClientToScreen", JAVA_INT, ADDRESS, ADDRESS);
     private static final MethodHandle WINDOW_ATTRIBUTE = LINKER.downcallHandle(
         SymbolLookup.libraryLookup("dwmapi.dll", Arena.global()).find("DwmGetWindowAttribute").orElseThrow(),
         FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT));
@@ -137,6 +163,122 @@ final class WindowsAppWindows {
         } catch (Throwable failure) {
             throw new IOException("Could not read the Windows foreground window.", failure);
         }
+    }
+
+    static Optional<Rectangle> windowBounds(long windowHandle) throws IOException {
+        if (windowHandle == 0) {
+            return Optional.empty();
+        }
+        try (var arena = Arena.ofConfined()) {
+            var hwnd = MemorySegment.ofAddress(windowHandle);
+            if ((int) IS_WINDOW.invokeExact(hwnd) == 0
+                || (int) VISIBLE.invokeExact(hwnd) == 0
+                || (int) MINIMIZED.invokeExact(hwnd) != 0) {
+                return Optional.empty();
+            }
+            return readRect(hwnd, arena);
+        } catch (RuntimeException | Error failure) {
+            throw failure;
+        } catch (Throwable failure) {
+            throw new IOException("Could not read Windows window bounds.", failure);
+        }
+    }
+
+    static Optional<Rectangle> foregroundWindowBounds() throws IOException {
+        try (var arena = Arena.ofConfined()) {
+            var hwnd = (MemorySegment) FOREGROUND.invokeExact();
+            if (hwnd.equals(MemorySegment.NULL)
+                || (int) VISIBLE.invokeExact(hwnd) == 0
+                || (int) MINIMIZED.invokeExact(hwnd) != 0) {
+                return Optional.empty();
+            }
+            return readRect(hwnd, arena);
+        } catch (RuntimeException | Error failure) {
+            throw failure;
+        } catch (Throwable failure) {
+            throw new IOException("Could not read Windows foreground window bounds.", failure);
+        }
+    }
+
+    static Optional<Point> focusOrCaretScreenPoint() throws IOException {
+        try (var arena = Arena.ofConfined()) {
+            var foreground = (MemorySegment) FOREGROUND.invokeExact();
+            if (foreground.equals(MemorySegment.NULL)) {
+                return Optional.empty();
+            }
+            var owner = arena.allocate(JAVA_INT);
+            int thread = (int) OWNER.invokeExact(foreground, owner);
+            if (thread == 0) {
+                return Optional.empty();
+            }
+            var info = arena.allocate(GUI_THREAD_INFO_LAYOUT);
+            info.set(JAVA_INT, 0, (int) GUI_THREAD_INFO_LAYOUT.byteSize());
+            if ((int) GUI_THREAD_INFO.invokeExact(thread, info) == 0) {
+                return Optional.empty();
+            }
+            var caretHwnd = info.get(ADDRESS, GUI_THREAD_INFO_HWND_CARET_OFFSET);
+            if (!caretHwnd.equals(MemorySegment.NULL) && (int) IS_WINDOW.invokeExact(caretHwnd) != 0) {
+                int left = info.get(JAVA_INT, GUI_THREAD_INFO_RC_CARET_LEFT_OFFSET);
+                int top = info.get(JAVA_INT, GUI_THREAD_INFO_RC_CARET_TOP_OFFSET);
+                int right = info.get(JAVA_INT, GUI_THREAD_INFO_RC_CARET_RIGHT_OFFSET);
+                int bottom = info.get(JAVA_INT, GUI_THREAD_INFO_RC_CARET_BOTTOM_OFFSET);
+                if (right > left || bottom > top) {
+                    var pt = arena.allocate(POINT_LAYOUT);
+                    pt.set(JAVA_INT, 0, (left + right) / 2);
+                    pt.set(JAVA_INT, Integer.BYTES, (top + bottom) / 2);
+                    if ((int) CLIENT_TO_SCREEN.invokeExact(caretHwnd, pt) != 0) {
+                        return Optional.of(new Point(pt.get(JAVA_INT, 0), pt.get(JAVA_INT, Integer.BYTES)));
+                    }
+                }
+            }
+            var focusHwnd = info.get(ADDRESS, GUI_THREAD_INFO_HWND_FOCUS_OFFSET);
+            if (!focusHwnd.equals(MemorySegment.NULL) && (int) IS_WINDOW.invokeExact(focusHwnd) != 0) {
+                Optional<Rectangle> focusRect = readWindowRectOnly(focusHwnd, arena);
+                if (focusRect.isPresent()) {
+                    Rectangle r = focusRect.get();
+                    return Optional.of(new Point(r.x + r.width / 2, r.y + r.height / 2));
+                }
+            }
+            return Optional.empty();
+        } catch (RuntimeException | Error failure) {
+            throw failure;
+        } catch (Throwable failure) {
+            throw new IOException("Could not read Windows caret or focus position.", failure);
+        }
+    }
+
+    private static Optional<Rectangle> readRect(MemorySegment hwnd, Arena arena) throws Throwable {
+        var rect = arena.allocate(RECT_LAYOUT);
+        int dwmStatus = (int) WINDOW_ATTRIBUTE.invokeExact(
+            hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, rect, (int) RECT_LAYOUT.byteSize());
+        if (dwmStatus == 0) {
+            Optional<Rectangle> parsed = toRectangle(rect);
+            if (parsed.isPresent()) {
+                return parsed;
+            }
+        }
+        return readWindowRectOnly(hwnd, arena);
+    }
+
+    private static Optional<Rectangle> readWindowRectOnly(MemorySegment hwnd, Arena arena) throws Throwable {
+        var rect = arena.allocate(RECT_LAYOUT);
+        if ((int) WINDOW_RECT.invokeExact(hwnd, rect) == 0) {
+            return Optional.empty();
+        }
+        return toRectangle(rect);
+    }
+
+    private static Optional<Rectangle> toRectangle(MemorySegment rect) {
+        int left = rect.get(JAVA_INT, 0);
+        int top = rect.get(JAVA_INT, Integer.BYTES);
+        int right = rect.get(JAVA_INT, Integer.BYTES * 2L);
+        int bottom = rect.get(JAVA_INT, Integer.BYTES * 3L);
+        int width = right - left;
+        int height = bottom - top;
+        if (width <= 0 || height <= 0) {
+            return Optional.empty();
+        }
+        return Optional.of(new Rectangle(left, top, width, height));
     }
 
     static Optional<Candidate> windowForHandle(long windowHandle) throws IOException {
