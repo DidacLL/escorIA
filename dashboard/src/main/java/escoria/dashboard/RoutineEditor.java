@@ -404,16 +404,19 @@ public class RoutineEditor extends BorderPane {
             switch (chosen) {
                 case "Text input → Text output" -> {
                     family.setValue(null);
+                    setTextIfChanged(inputFields, "");
                     setTypeText(inputType, "String");
                     setTypeText(outputType, "String");
                 }
                 case "No input (runs on hotkey/schedule) → Text output" -> {
                     family.setValue(null);
+                    setTextIfChanged(inputFields, "");
                     setTypeText(inputType, "Void");
                     setTypeText(outputType, "String");
                 }
                 case "No input → No output (action only)" -> {
                     family.setValue(null);
+                    setTextIfChanged(inputFields, "");
                     setTypeText(inputType, "Void");
                     setTypeText(outputType, "Void");
                 }
