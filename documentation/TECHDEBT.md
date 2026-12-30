@@ -26,4 +26,4 @@ Record concrete deferred engineering improvements. Keep unfinished application f
 
 ## MCP and external consumers
 
-- **Operation and toolkit access protection through MCP.** External AI clients connected through the local MCP server can currently invoke any discovered Operation, compile/save Routines (which have full access to `escoria.toolkit` primitives such as desktop input, screen capture, files, and local SQLite), and manage Triggers/Events. Defining fine-grained permission boundaries, allowlists/denylists, confirmation gates, or sandboxing to protect sensitive or destructive Operations and toolkit access through MCP is out of the TFG scope and deferred for future development. In the meantime, MCP access is controlled globally by the owner via `mcp.enabled` (default `false`) in `escoria.properties`.
+- **Waiting for external Runs.** The optional MCP wait polls complete Run DTOs and occupies the stdio request loop until completion or timeout. For overlapping work, callers can start a Run and inspect it by UUID.

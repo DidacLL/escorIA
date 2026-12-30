@@ -40,6 +40,12 @@ Open `escorIA.exe` from the Start menu or its shortcut. It starts the resident C
 
 `escorIA.exe --core-only` starts resident assistance without opening the Dashboard. `escorIA.exe --companion` opens the Companion. The Windows installer publishes the single escorIA Start menu entry and optional desktop shortcut. The resident engine and frontend executables are internal application launchers.
 
+### Command-line and MCP access
+
+With Core running, `escorIA-cli.exe` in the installation directory provides local JSON commands. Run `escorIA-cli.exe help` to see discovery, execution, Routine authoring, Trigger and configuration commands. For example, `escorIA-cli.exe operations` lists available functionality; `escorIA-cli.exe runs --session --limit 10` examines recent activity. Supply `--root <directory>` to connect to a different escorIA instance. Pass complex JSON inputs as `@input.json` or `-` (standard input) to avoid shell quoting differences on Windows.
+
+To connect an external MCP client, choose `mcp.enabled=true` in the owner's `escoria.properties` and configure the client to launch the installed `escorIA-cli.exe` with argument `mcp` over stdio. Core must be running. This consumer provides discovery, invocation and authoring through the existing Core protocol. It does not configure or provide a third-party inference service for escorIA's Operations.
+
 ### Local resource setup
 
 Open escorIA after installation. The first application launch offers the local resource setup. It obtains the existing Core resource snapshot and suggests usable model sizes for text embeddings, evidence evaluation, extractive question answering, OCR and speech recognition. Choose the recommended downloads, alternative models, existing local resources or Skip. The owner can reopen the setup from Dashboard **Configuration → Resource setup…** or `escorIA.exe --setup`.

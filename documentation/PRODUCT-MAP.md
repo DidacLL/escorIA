@@ -50,7 +50,7 @@ Activity is a log console extended with Run information. The owner can observe r
 
 The owner can consult and modify application configuration, Operation parameters, defaults, prompts and retained information. Configuration belongs to the functionality that uses it, including implementation preferences where that functionality provides them.
 
-The owner can assign Operations, including Routines, to the available triggers (for example OS events, escorIA startup and Companion interactions), configure their inputs, and activate or deactivate assignments independently of individual Runs. Multiple assignments can invoke the same functionality. MCP can offer alternative access to configuration; a CLI is a possible future access method, not a new requirement.
+The owner can assign Operations, including Routines, to the available triggers (for example OS events, escorIA startup and Companion interactions), configure their inputs, and activate or deactivate assignments independently of individual Runs. Multiple assignments can invoke the same functionality. The optional MCP and command-line consumers also offer access to the same Core facilities.
 
 The owner can create, open, modify and save Routine code. A simple form supplies the class information and a text editor accepts the raw Java body of `execute`, without restrictions on the code. The editor provides access to available Operations, family contracts and Developer Toolkit documentation.
 

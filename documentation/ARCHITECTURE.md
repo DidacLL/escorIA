@@ -90,6 +90,7 @@ flowchart TD
     core --> protocol[local-protocol]
     dashboard --> protocol
     companion --> protocol
+    mcp --> protocol
 ```
 
 | Module | Responsibility |
@@ -98,6 +99,7 @@ flowchart TD
 | `local-protocol` | Communication code shared by the Core and frontends. |
 | `dashboard` | Control panel: direct use, configuration, Routine editing, activity and experimentation. |
 | `companion` | Animated desktop creature: interaction, computational behaviour and expression. |
+| `mcp` | Optional stdio MCP and command-line consumers of CoreClient. |
 
 ## Core
 
