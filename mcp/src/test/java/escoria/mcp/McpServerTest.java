@@ -80,6 +80,17 @@ class McpServerTest {
     }
 
     @Test
+    void missingRunRespectsAwaitTimeoutAndReportsItsId() {
+        var fake = new FakeGateway();
+        fake.runVisible = false;
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(2), () -> {
+            var failure = org.junit.jupiter.api.Assertions.assertThrows(IOException.class,
+                () -> McpServer.awaitRun(fake, fake.runId, 100));
+            assertTrue(failure.getMessage().contains(fake.runId.toString()));
+        });
+    }
+
+    @Test
     void runsOperationWithAwaitStopAndFiltersSummaries() throws Exception {
         var fake = new FakeGateway();
         var server = new McpServer(fake);
@@ -318,6 +329,7 @@ class McpServerTest {
         final UUID runId = UUID.fromString("11111111-2222-3333-4444-555555555555");
         final UUID triggerId = UUID.fromString("22222222-3333-4444-5555-666666666666");
         boolean mcpEnabled = true;
+        boolean runVisible = true;
         String lastCallerId;
         RoutineSource lastRoutine;
         String savedConfigContent = "";
@@ -360,6 +372,7 @@ class McpServerTest {
 
         @Override
         public RunDTO getRun(UUID id) {
+            if (!runVisible) return null;
             return new RunDTO(
                 runId, "exp:1", "escoria.operations.demo.Echo",
                 McpServer.MAPPER.valueToTree("hello"), List.of(), McpServer.MAPPER.valueToTree("ok"),
@@ -370,13 +383,14 @@ class McpServerTest {
         }
 
         @Override
-        public List<RunSummary> getRunSummaries(boolean sessionOnly) {
+        public List<RunSummary> getRunSummaries(boolean sessionOnly, String callerId, int limit) {
             return List.of(
                 new RunSummary(runId, "exp:1", "escoria.operations.demo.Echo",
                     Instant.parse("2026-12-26T10:00:00Z"), Instant.parse("2026-12-26T10:00:01Z"), false),
                 new RunSummary(UUID.randomUUID(), "dashboard", "escoria.operations.demo.Other",
                     Instant.parse("2026-12-26T10:00:00Z"), Instant.parse("2026-12-26T10:00:01Z"), false)
-            );
+            ).stream().filter(summary -> callerId == null || callerId.equals(summary.callerId()))
+                .limit(limit < 0 ? Long.MAX_VALUE : limit).toList();
         }
 
         @Override

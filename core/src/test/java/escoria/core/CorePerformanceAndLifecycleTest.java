@@ -134,6 +134,8 @@ class CorePerformanceAndLifecycleTest {
             assertEquals("two", db.getRun(run2).input().asString());
             assertNotNull(db.getRun(run3));
             assertEquals("three", db.getRun(run3).input().asString());
+            assertEquals(List.of(run2), db.getRunSummaries("batch-2", 1).stream().map(RunSummary::id).toList());
+            assertEquals(List.of(run3), db.getRunSummaries(null, 1).stream().map(RunSummary::id).toList());
         } finally {
             db.close();
         }

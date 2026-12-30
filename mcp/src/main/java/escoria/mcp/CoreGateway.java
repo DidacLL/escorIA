@@ -16,6 +16,9 @@ import escoria.protocol.TriggerDTO;
 import escoria.protocol.TriggerTypeDTO;
 
 import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.io.BufferedReader;
+import java.nio.channels.Channels;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -51,7 +54,7 @@ public interface CoreGateway extends AutoCloseable {
 
     RunDTO getRun(UUID id) throws IOException;
 
-    List<RunSummary> getRunSummaries(boolean sessionOnly) throws IOException;
+    List<RunSummary> getRunSummaries(boolean sessionOnly, String callerId, int limit) throws IOException;
 
     List<RunSummary> getActiveRunSummaries() throws IOException;
 
@@ -235,8 +238,9 @@ public interface CoreGateway extends AutoCloseable {
         }
 
         @Override
-        public List<RunSummary> getRunSummaries(boolean sessionOnly) throws IOException {
-            return callIdempotent(c -> sessionOnly ? c.getSessionRunSummaries() : c.getRunSummaries());
+        public List<RunSummary> getRunSummaries(boolean sessionOnly, String callerId, int limit) throws IOException {
+            return callIdempotent(c -> sessionOnly ? c.getSessionRunSummaries(callerId, limit)
+                : c.getRunSummaries(callerId, limit));
         }
 
         @Override
@@ -392,9 +396,36 @@ public interface CoreGateway extends AutoCloseable {
             if (latest == null) {
                 return "";
             }
-            List<String> lines = Files.readAllLines(latest, StandardCharsets.UTF_8);
-            int start = Math.max(0, lines.size() - limit);
-            return String.join(System.lineSeparator(), lines.subList(start, lines.size()));
+            try (var file = new RandomAccessFile(latest.toFile(), "r")) {
+                long end = file.length();
+                long position = end;
+                long start = 0;
+                int separators = 0;
+                byte[] block = new byte[8192];
+                search:
+                while (position > 0) {
+                    int length = (int) Math.min(position, block.length);
+                    position -= length;
+                    file.seek(position);
+                    file.readFully(block, 0, length);
+                    for (int i = length - 1; i >= 0; i--) {
+                        if (block[i] == '\n' && position + i != end - 1 && ++separators == limit) {
+                            start = position + i + 1;
+                            break search;
+                        }
+                    }
+                }
+                file.seek(start);
+                var lines = new java.util.ArrayDeque<String>(limit);
+                try (var reader = new BufferedReader(Channels.newReader(file.getChannel(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        if (lines.size() == limit) lines.removeFirst();
+                        lines.addLast(line);
+                    }
+                }
+                return String.join(System.lineSeparator(), lines);
+            }
         }
 
         @Override

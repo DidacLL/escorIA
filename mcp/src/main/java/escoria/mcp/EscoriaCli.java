@@ -3,6 +3,7 @@ package escoria.mcp;
 import escoria.protocol.ApplicationPaths;
 import escoria.protocol.CompilationResult;
 import escoria.protocol.RoutineSource;
+import escoria.protocol.RunDTO;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -57,14 +58,15 @@ public final class EscoriaCli {
             System.exit(EXIT_USAGE);
             return;
         }
+        int exitCode;
         try (var gateway = new CoreGateway.Live(parsed.root())) {
-            int exitCode = new EscoriaCli(gateway, System.in, System.out, System.err)
+            exitCode = new EscoriaCli(gateway, System.in, System.out, System.err)
                 .execute(parsed.remainingArgs());
-            System.exit(exitCode);
         } catch (IOException failure) {
             System.err.println(failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage());
-            System.exit(EXIT_ERROR);
+            exitCode = EXIT_ERROR;
         }
+        System.exit(exitCode);
     }
 
     record ParsedRoot(Path root, String[] remainingArgs) {}
@@ -105,6 +107,10 @@ public final class EscoriaCli {
             }
             Object result = dispatch(command, tail);
             out.println(MAPPER.writeValueAsString(result));
+            if ("run".equals(command) && result instanceof RunDTO run) {
+                if (run.finishedAt() == null || run.exception() != null) return EXIT_ERROR;
+            }
+            if (result instanceof CompilationResult compilation && !compilation.successful()) return EXIT_ERROR;
             return EXIT_OK;
         } catch (IllegalArgumentException usageError) {
             err.println(usageError.getMessage());
@@ -341,7 +347,7 @@ public final class EscoriaCli {
         String operationClass = McpServer.requireText(json, "operationClass");
         Object input = McpServer.optionalJson(json, "input");
         Object config = McpServer.optionalJson(json, "config");
-        boolean enabled = !json.has("enabled") || json.get("enabled").asBoolean(true);
+        boolean enabled = !json.has("enabled") || McpServer.requireBoolean(json, "enabled");
         return gateway.createTrigger(triggerClass, name, operationClass, input, config, enabled);
     }
 

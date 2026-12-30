@@ -177,6 +177,24 @@ public class CoreClient {
         );
     }
 
+    /** Returns session summaries filtered by caller and bounded by most recent start time. */
+    public List<RunSummary> getSessionRunSummaries(String callerId, int limit) throws IOException {
+        return queryRunSummaries("getSessionRunSummaries", callerId, limit);
+    }
+
+    /** Queries history and live summaries without transferring unrelated Run summaries. */
+    public List<RunSummary> getRunSummaries(String callerId, int limit) throws IOException {
+        return queryRunSummaries("getRunSummaries", callerId, limit);
+    }
+
+    private List<RunSummary> queryRunSummaries(String method, String callerId, int limit) throws IOException {
+        var arguments = MAPPER.createObjectNode();
+        arguments.put("callerId", callerId);
+        arguments.put("limit", limit);
+        var response = request(new Request(method, arguments));
+        return List.of(MAPPER.treeToValue(response.result(), RunSummary[].class));
+    }
+
     /** Returns the recorded Run for the given UUID, or {@code null} if not found. */
     public RunDTO getRun(UUID id) throws IOException {
         var response = request(new Request("getRun", MAPPER.valueToTree(id)));
