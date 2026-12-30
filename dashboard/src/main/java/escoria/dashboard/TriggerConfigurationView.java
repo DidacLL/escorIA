@@ -225,7 +225,7 @@ final class TriggerConfigurationView extends BorderPane {
         eventSection.setVisible(false);
         eventSection.managedProperty().bind(eventSection.visibleProperty());
 
-        genericConfig.visibleProperty().bind(eventSection.visibleProperty().not());
+        genericConfig.visibleProperty().bind(eventSection.visibleProperty().not().and(typeBox.valueProperty().isNotNull()));
         genericConfig.managedProperty().bind(genericConfig.visibleProperty());
 
         typeBox.valueProperty().addListener((o, old, selected) -> {
@@ -475,20 +475,28 @@ final class TriggerConfigurationView extends BorderPane {
         if (!Objects.equals(nameField.getText().strip(), editingTrigger.name())) return true;
         if (enabledCheck.isSelected() != editingTrigger.enabled()) return true;
         OperationDTO selectedOp = operationBox.getValue();
-        if (selectedOp == null || !Objects.equals(selectedOp.className(), editingTrigger.operationClass())) return true;
+        boolean savedOpAvailable = sortedOperations.stream()
+            .anyMatch(op -> op.className().equals(editingTrigger.operationClass()));
+        if (selectedOp == null) {
+            if (savedOpAvailable) return true;
+        } else if (!Objects.equals(selectedOp.className(), editingTrigger.operationClass())) {
+            return true;
+        }
         boolean hadInput = editingTrigger.input() != null && !editingTrigger.input().isNull();
         if (useInput.isSelected() != hadInput) return true;
         try {
-            FieldDTO eventField = declaredEventField(typeBox.getValue());
-            if (eventField != null) {
-                JsonNode saved = editingTrigger.config() == null ? null : editingTrigger.config().get(eventField.name());
-                String savedEvent = saved == null || saved.isNull() ? "" : saved.asString();
-                String currentEvent = eventBox.getEditor().getText() == null ? "" : eventBox.getEditor().getText().strip();
-                if (!Objects.equals(currentEvent, savedEvent)) return true;
-            } else {
-                JsonNode currentConfig = MAPPER.valueToTree(genericConfig.value());
-                JsonNode savedConfig = editingTrigger.config();
-                if (!Objects.equals(currentConfig, savedConfig)) return true;
+            if (typeBox.getValue() != null) {
+                FieldDTO eventField = declaredEventField(typeBox.getValue());
+                if (eventField != null) {
+                    JsonNode saved = editingTrigger.config() == null ? null : editingTrigger.config().get(eventField.name());
+                    String savedEvent = saved == null || saved.isNull() ? "" : saved.asString();
+                    String currentEvent = eventBox.getEditor().getText() == null ? "" : eventBox.getEditor().getText().strip();
+                    if (!Objects.equals(currentEvent, savedEvent)) return true;
+                } else {
+                    JsonNode currentConfig = MAPPER.valueToTree(genericConfig.value());
+                    JsonNode savedConfig = editingTrigger.config();
+                    if (!Objects.equals(currentConfig, savedConfig)) return true;
+                }
             }
             if (useInput.isSelected()) {
                 JsonNode currentInput = MAPPER.valueToTree(inputEditor.value());
@@ -634,6 +642,7 @@ final class TriggerConfigurationView extends BorderPane {
     private void toggleSelectedEnabled() {
         TriggerDTO trigger = editingTrigger;
         if (trigger == null) return;
+        if (isFormDirty() && !confirmDiscard("Discard unsaved trigger changes?")) return;
         busy = true;
         updateControlStates();
         var task = CoreRequest.create(client -> client.setTriggerEnabled(trigger.id(), !trigger.enabled()));
@@ -746,6 +755,12 @@ final class TriggerConfigurationView extends BorderPane {
         if (busy || trigger == null) {
             return;
         }
+        boolean editingSame = editingTrigger != null && trigger.id().equals(editingTrigger.id());
+        boolean preserveDirty = isFormDirty();
+        if (editingSame && preserveDirty && !confirmDiscard("Discard unsaved trigger changes?")) {
+            toggle.setSelected(trigger.enabled());
+            return;
+        }
         boolean desired = toggle.isSelected();
         busy = true;
         toggle.setDisable(true);
@@ -754,7 +769,11 @@ final class TriggerConfigurationView extends BorderPane {
         task.setOnSucceeded(e -> {
             busy = false;
             problemLabel.setText("");
-            refresh(trigger.id());
+            if (!editingSame && preserveDirty) {
+                refresh(selectedId(), true);
+            } else {
+                refresh(trigger.id());
+            }
         });
         task.setOnFailed(e -> {
             busy = false;

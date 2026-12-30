@@ -25,6 +25,6 @@
 
 - The Dashboard is one possible caller, not the source of Operation inputs.
 - Operations execute independently of connected interfaces.
-- JSON is used only at the TCP boundary and for SQLite persistence.
+- JSON is used only at the local `AF_UNIX` protocol boundary and for SQLite persistence.
 - Presentation belongs to the consuming application.
 - No `Input<T>`/`Output<T>` wrapper hierarchy, custom serialization system or schema generation framework is required.

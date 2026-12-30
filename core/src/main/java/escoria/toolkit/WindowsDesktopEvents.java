@@ -54,6 +54,17 @@ final class WindowsDesktopEvents implements DesktopEvents {
     public synchronized int registerHotkey(Set<Modifier> modifiers, String key, String label, Runnable onPressed)
         throws IOException {
         Objects.requireNonNull(onPressed, "onPressed");
+        return registerHotkey(modifiers, key, label, new HotkeyRegistration(ignored -> onPressed.run(), false));
+    }
+
+    @Override
+    public synchronized int registerHotkeyWithOrigin(Set<Modifier> modifiers, String key, String label,
+                                                     Consumer<DesktopSelection.Origin> onPressed) throws IOException {
+        return registerHotkey(modifiers, key, label, new HotkeyRegistration(Objects.requireNonNull(onPressed), true));
+    }
+
+    private int registerHotkey(Set<Modifier> modifiers, String key, String label,
+                               HotkeyRegistration registration) throws IOException {
         int virtualKey = toWin32VirtualKey(key);
         int flags = toWin32Modifiers(modifiers) | MOD_NOREPEAT;
         Pump session = ensurePump();
@@ -78,7 +89,7 @@ final class WindowsDesktopEvents implements DesktopEvents {
                     }
                     throw new IOException("Could not register global shortcut '" + label + "' (Win32 error " + error + ").");
                 }
-                session.hotkeys.put(id, new Registration<>(ignored -> onPressed.run()));
+                session.hotkeys.put(id, registration);
                 return id;
             });
         } finally {
@@ -89,7 +100,7 @@ final class WindowsDesktopEvents implements DesktopEvents {
     @Override
     public synchronized void unregisterHotkey(int id) {
         remove(session -> {
-            Registration<Void> registration = session.hotkeys.remove(id);
+            var registration = session.hotkeys.remove(id);
             if (registration != null) {
                 registration.active = false;
                 Native.unregisterHotKey(session.hwnd, id);
@@ -256,7 +267,7 @@ final class WindowsDesktopEvents implements DesktopEvents {
         }
     }
 
-    private static final class Registration<T> {
+    private static class Registration<T> {
         final Consumer<T> callback;
         volatile boolean active = true;
 
@@ -277,6 +288,27 @@ final class WindowsDesktopEvents implements DesktopEvents {
         }
     }
 
+    private static final class HotkeyRegistration extends Registration<DesktopSelection.Origin> {
+        private final boolean observeOrigin;
+
+        HotkeyRegistration(Consumer<DesktopSelection.Origin> callback, boolean observeOrigin) {
+            super(callback);
+            this.observeOrigin = observeOrigin;
+        }
+
+        void pressed(ExecutorService events) {
+            DesktopSelection.Origin origin = null;
+            if (observeOrigin) {
+                try {
+                    origin = WindowsAppWindows.foregroundWindow().map(WindowsSelection::originOf).orElse(null);
+                } catch (IOException failure) {
+                    LOG.log(Level.FINE, "Could not identify the hotkey's foreground window", failure);
+                }
+            }
+            dispatch(origin, events);
+        }
+    }
+
     private static final class Pump {
         final Thread thread = Thread.ofPlatform().daemon().name("escoria-os-triggers").unstarted(this::run);
         final CompletableFuture<Void> ready = new CompletableFuture<>();
@@ -284,7 +316,7 @@ final class WindowsDesktopEvents implements DesktopEvents {
         final ConcurrentLinkedQueue<Runnable> tasks = new ConcurrentLinkedQueue<>();
         final ExecutorService events = Executors.newSingleThreadExecutor(
             runnable -> Thread.ofPlatform().daemon().name("escoria-os-trigger-events").unstarted(runnable));
-        final Map<Integer, Registration<Void>> hotkeys = new LinkedHashMap<>();
+        final Map<Integer, HotkeyRegistration> hotkeys = new LinkedHashMap<>();
         final Map<Consumer<String>, Registration<String>> clipboardListeners = new LinkedHashMap<>();
         final Map<Consumer<WindowSnapshot>, Registration<WindowSnapshot>> windowListeners = new LinkedHashMap<>();
 
@@ -366,8 +398,8 @@ final class WindowsDesktopEvents implements DesktopEvents {
                             break;
                         } else if (message == WM_HOTKEY) {
                             int hotkeyId = (int) msg.get(ValueLayout.JAVA_LONG, Native.MSG_OFFSET_WPARAM);
-                            Registration<Void> registration = hotkeys.get(hotkeyId);
-                            if (registration != null) registration.dispatch(null, events);
+                            var registration = hotkeys.get(hotkeyId);
+                            if (registration != null) registration.pressed(events);
                         } else if (message == WM_CLIPBOARDUPDATE) {
                             dispatchClipboardUpdate(window);
                         } else {

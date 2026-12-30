@@ -79,7 +79,9 @@ public final class AudioPlayback implements AutoCloseable {
         var buffer = new byte[Math.max(1, 8192 / frameSize) * frameSize];
         int count;
         while ((count = source.read(buffer)) != -1) samples.write(buffer, 0, count);
-        return samples.toByteArray();
+        byte[] raw = samples.toByteArray();
+        int alignedLength = raw.length - (raw.length % frameSize);
+        return alignedLength == raw.length ? raw : Arrays.copyOf(raw, alignedLength);
     }
 
     private static AudioPlayback openOutput(AudioFormat format, byte[] samples, Mixer.Info device)

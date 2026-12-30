@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -47,9 +48,22 @@ final class DirectoryWatcher implements AutoCloseable {
     private final Map<Path, WatchedDirectory> entriesByDir = new LinkedHashMap<>();
     private final Map<WatchKey, WatchedDirectory> entriesByKey = new HashMap<>();
 
+    private final Consumer<DirectoryTrigger> onWatchLost;
+
     private WatchService watchService;
     private Thread watcherThread;
     private boolean closed;
+
+    DirectoryWatcher(Consumer<DirectoryTrigger> onWatchLost) {
+        this.onWatchLost = onWatchLost;
+    }
+
+    boolean isRegistered(DirectoryTrigger trigger) {
+        synchronized (lock) {
+            var entry = entriesByDir.get(trigger.getDirectory());
+            return entry != null && entry.triggers.containsKey(trigger);
+        }
+    }
 
     void register(Path directory, DirectoryTrigger trigger) throws IOException {
         Path normalized = directory.toAbsolutePath().normalize();
@@ -189,17 +203,18 @@ final class DirectoryWatcher implements AutoCloseable {
                 }
 
                 if (!key.reset()) {
+                    WatchedDirectory removed;
                     synchronized (lock) {
-                        if (watchService != service) {
-                            return;
-                        }
-                        WatchedDirectory removed = entriesByKey.remove(key);
+                        removed = entriesByKey.remove(key);
                         if (removed != null) {
                             entriesByDir.remove(removed.directory);
-                            removed.triggers.values().forEach(registration -> registration.active = false);
-                            logger.warning("Directory is no longer watchable: " + removed.directory);
                             stopIfIdle();
                         }
+                    }
+                    // Registry changes can register a watcher; notify outside the watcher lock.
+                    if (removed != null) {
+                        logger.warning("Directory is no longer watchable: " + removed.directory);
+                        removed.triggers.keySet().forEach(onWatchLost);
                     }
                 }
             }

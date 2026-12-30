@@ -10,6 +10,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -70,5 +72,31 @@ class ModelConfigurationTest {
         assertEquals("true", OnnxTextEncoder.poolingIdentity(mean));
         assertEquals("false", OnnxTextEncoder.poolingIdentity(pooled));
         assertEquals("cls", OnnxTextEncoder.poolingIdentity(cls));
+    }
+
+    @Test
+    void embeddingIdentityTracksExternalOnnxWeightsAndTheirContent() throws Exception {
+        Path model = temp.resolve("model.onnx");
+        Path tokenizer = temp.resolve("tokenizer.json");
+        Path external = temp.resolve("model.onnx_data");
+        Files.createDirectories(temp.resolve("configuration"));
+        Files.writeString(model, "graph");
+        Files.writeString(tokenizer, "tokenizer");
+        Files.writeString(temp.resolve("configuration/escoria.properties"), """
+            embedding.onnx.model=model.onnx
+            embedding.onnx.tokenizer=tokenizer.json
+            """);
+        ModelConfig config = ModelConfig.loadFromRoot(temp);
+        var pooling = OnnxTextEncoder.parsePooling("mean");
+        String withoutExternal = OnnxTextEncoder.identity(config, "", "", "last_hidden_state", pooling);
+
+        Files.writeString(external, "weights-a");
+        String withExternal = OnnxTextEncoder.identity(config, "", "", "last_hidden_state", pooling);
+        assertNotEquals(withoutExternal, withExternal);
+
+        Files.writeString(external, "weights-b");
+        Files.setLastModifiedTime(external, FileTime.from(Instant.parse("2025-01-01T00:00:00Z")));
+        String changedExternal = OnnxTextEncoder.identity(config, "", "", "last_hidden_state", pooling);
+        assertNotEquals(withExternal, changedExternal);
     }
 }

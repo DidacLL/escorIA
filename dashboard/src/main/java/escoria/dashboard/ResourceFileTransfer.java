@@ -6,7 +6,6 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -26,7 +25,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongConsumer;
 import java.util.logging.Level;
@@ -316,7 +314,11 @@ final class ResourceFileTransfer {
         }
     }
 
-    private static MessageDigest sha256Digest() {
+    static boolean isStagingName(String name) {
+        return name != null && (name.startsWith(".setup-") || name.startsWith("setup-"));
+    }
+
+    static MessageDigest sha256Digest() {
         try {
             return MessageDigest.getInstance("SHA-256");
         } catch (NoSuchAlgorithmException impossible) {
@@ -427,29 +429,6 @@ final class ResourceFileTransfer {
         }
     }
 
-    static boolean versionAtLeast(String actual, String minimum) {
-        if (actual == null || actual.isBlank() || minimum == null || minimum.isBlank()) return false;
-        try {
-            String[] a = actual.strip().split("\\.");
-            String[] b = minimum.strip().split("\\.");
-            for (int i = 0; i < Math.max(a.length, b.length); i++) {
-                int left = i < a.length ? Integer.parseInt(a[i]) : 0;
-                int right = i < b.length ? Integer.parseInt(b[i]) : 0;
-                if (left != right) return left > right;
-            }
-            return true;
-        } catch (NumberFormatException invalid) {
-            return false;
-        }
-    }
-
-    static void destroyProcessTree(Process process) {
-        if (process != null && process.isAlive()) {
-            process.descendants().forEach(ProcessHandle::destroyForcibly);
-            process.destroyForcibly();
-        }
-    }
-
     static String formatBytes(long bytes) {
         if (bytes < 0) return "not reported";
         if (bytes < 1024) return bytes + " B";
@@ -458,39 +437,5 @@ final class ResourceFileTransfer {
             return String.format(Locale.ROOT, "%.0f MiB", bytes / (1024.0 * 1024));
         }
         return String.format(Locale.ROOT, "%.1f GiB", bytes / (1024.0 * 1024 * 1024));
-    }
-
-    record CommandResult(int exitCode, String output) {}
-
-    /** Runs a short-lived native verification command with cooperative cancellation and bounded wait. */
-    static CommandResult runCommand(ProcessBuilder builder, long timeoutSeconds,
-                                    AtomicReference<Process> activeProcess, BooleanSupplier cancelled,
-                                    String timeoutMessage, String cancelMessage) throws IOException {
-        checkCancelled(cancelled);
-        Path log = Files.createTempFile("escoria-setup-check-", ".log");
-        Process process = null;
-        try {
-            builder.redirectErrorStream(true).redirectOutput(log.toFile());
-            process = builder.start();
-            if (activeProcess != null) activeProcess.set(process);
-            checkCancelled(cancelled);
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
-            while (!process.waitFor(100, TimeUnit.MILLISECONDS)) {
-                checkCancelled(cancelled);
-                if (System.nanoTime() >= deadline) throw new IOException(timeoutMessage);
-            }
-            checkCancelled(cancelled);
-            String output = new String(Files.readAllBytes(log), StandardCharsets.UTF_8);
-            return new CommandResult(process.exitValue(), output);
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new CancellationException(cancelMessage);
-        } finally {
-            if (process != null) {
-                if (activeProcess != null) activeProcess.compareAndSet(process, null);
-                destroyProcessTree(process);
-            }
-            Files.deleteIfExists(log);
-        }
     }
 }

@@ -279,25 +279,37 @@ public final class CompanionCoreGateway {
         }
 
         synchronized <T> T call(ClientRequest<T> request, boolean distinguishUnsentEvent) throws IOException {
-            CoreClient current;
+            CoreClient current = connectForCall(distinguishUnsentEvent);
             try {
-                current = ensureConnected();
+                return request.run(current);
+            } catch (IOException failure) {
+                dropConnection(current, failure);
+                throw failure;
+            } catch (RuntimeException | Error failure) {
+                if (!current.isConnected()) {
+                    dropConnection(current, failure);
+                }
+                throw failure;
+            }
+        }
+
+        private CoreClient connectForCall(boolean distinguishUnsentEvent) throws IOException {
+            try {
+                return ensureConnected();
             } catch (IOException failure) {
                 onDisconnect.run();
                 if (distinguishUnsentEvent) throw new EventConnectionException(failure);
                 throw failure;
             }
+        }
+
+        private void dropConnection(CoreClient current, Throwable failure) {
+            if (client == current) client = null;
+            onDisconnect.run();
             try {
-                return request.run(current);
-            } catch (IOException | RuntimeException | Error failure) {
-                if (client == current) client = null;
-                onDisconnect.run();
-                try {
-                    current.disconnect();
-                } catch (IOException | RuntimeException closeFailure) {
-                    failure.addSuppressed(closeFailure);
-                }
-                throw failure;
+                current.disconnect();
+            } catch (IOException | RuntimeException closeFailure) {
+                failure.addSuppressed(closeFailure);
             }
         }
 

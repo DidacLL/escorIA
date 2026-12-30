@@ -11,6 +11,10 @@ import java.util.Locale;
 
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.poi.EmptyFileException;
+import org.apache.poi.UnsupportedFileFormatException;
+import org.apache.poi.ooxml.POIXMLException;
+import org.apache.poi.openxml4j.exceptions.OpenXML4JRuntimeException;
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 
@@ -47,6 +51,9 @@ public final class Documents {
              var document = new XWPFDocument(stream);
              var extractor = new XWPFWordExtractor(document)) {
             return extractor.getText();
+        } catch (EmptyFileException | UnsupportedFileFormatException | POIXMLException
+                 | OpenXML4JRuntimeException invalid) {
+            throw new IOException("Cannot read DOCX: " + path, invalid);
         }
     }
 

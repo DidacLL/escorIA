@@ -24,8 +24,6 @@ import java.util.stream.Collectors;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
-import javafx.collections.FXCollections;
-import javafx.collections.transformation.FilteredList;
 import javafx.util.Duration;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
@@ -34,7 +32,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
-import javafx.scene.control.ListView;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
@@ -153,6 +150,7 @@ public class PlaygroundView extends BorderPane {
     private boolean loadingResult;
     private boolean finished;
     private boolean rebuildingTree;
+    private boolean submittingRun;
 
     private final Timeline resultTimer = new Timeline(
         new KeyFrame(Duration.millis(250), event -> {
@@ -817,8 +815,9 @@ public class PlaygroundView extends BorderPane {
             return new Catalog(ops, routines, CoreRequest.connectionGeneration());
         });
 
+        boolean disabledForLoad = !loaded && userInitiated;
         if (!loaded) {
-            if (userInitiated) setDisable(true);
+            if (disabledForLoad) setDisable(true);
             status.setText("Loading Operations...");
         }
 
@@ -854,7 +853,7 @@ public class PlaygroundView extends BorderPane {
                 filterOperations();
             }
             loaded = true;
-            setDisable(false);
+            if (disabledForLoad && !submittingRun) setDisable(false);
             status.setText("");
             if (pendingSelectOperation != null) {
                 String target = pendingSelectOperation;
@@ -884,7 +883,7 @@ public class PlaygroundView extends BorderPane {
 
         task.setOnFailed(event -> {
             loadingOperations = false;
-            setDisable(false);
+            if (disabledForLoad && !submittingRun) setDisable(false);
             status.setText("Core is not reachable. Start Core from Home to discover Operations.");
         });
 
@@ -966,7 +965,12 @@ public class PlaygroundView extends BorderPane {
             if (item.getParent() != null) {
                 item.getParent().setExpanded(true);
             }
-            catalogTree.getSelectionModel().select(item);
+            rebuildingTree = true;
+            try {
+                catalogTree.getSelectionModel().select(item);
+            } finally {
+                rebuildingTree = false;
+            }
             int row = catalogTree.getRow(item);
             if (row >= 0) {
                 catalogTree.scrollTo(row);
@@ -1238,10 +1242,12 @@ public class PlaygroundView extends BorderPane {
             client.run(operation.className(), value, "dashboard")
         );
 
+        submittingRun = true;
         setDisable(true);
         status.setText("Submitting Run...");
 
         task.setOnSucceeded(event -> {
+            submittingRun = false;
             runId = task.getValue();
             finished = false;
             updateConfigRecoveryButton(null);
@@ -1256,6 +1262,7 @@ public class PlaygroundView extends BorderPane {
         });
 
         task.setOnFailed(event -> {
+            submittingRun = false;
             setDisable(false);
             status.setText("Could not submit Run: " + task.getException().getMessage());
         });

@@ -55,7 +55,8 @@ public interface Extract extends Family<Extract.Input, Extract.Result> {
 
     /** Selects the best configured implementation for this Core's application root. */
     static Class<? extends Operation<Input, Result>> best(Core core) {
-        return OnnxQaExtract.isConfigured(core.getRoot()) ? OnnxQaExtract.class : LocateAndExtractRoutine.class;
+        return OnnxQaExtract.isConfigured(java.util.Objects.requireNonNull(core, "core").getRoot())
+            ? OnnxQaExtract.class : LocateAndExtractRoutine.class;
     }
 
     static Class<? extends Operation<Input, Result>> adaptive() {

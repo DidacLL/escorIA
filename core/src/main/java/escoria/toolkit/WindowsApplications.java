@@ -33,6 +33,7 @@ final class WindowsApplications implements DesktopApplications {
     public List<Application> discover() throws IOException, InterruptedException {
         var powershell = WindowsDesktop.powerShellExecutable();
         var output = Files.createTempFile("escoria-start-apps-", ".json");
+        Throwable primary = null;
         try {
             var process = new ProcessBuilder(powershell.toString(), "-NoProfile", "-NonInteractive", "-Command", """
                 $ErrorActionPreference = 'Stop'
@@ -55,11 +56,18 @@ final class WindowsApplications implements DesktopApplications {
                 return parseEntries(result);
             } finally {
                 if (process.isAlive()) {
-                    process.destroyForcibly().waitFor(1, TimeUnit.SECONDS);
+                    try {
+                        process.destroyForcibly().waitFor(1, TimeUnit.SECONDS);
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                    }
                 }
             }
+        } catch (IOException | InterruptedException | RuntimeException | Error failure) {
+            primary = failure;
+            throw failure;
         } finally {
-            Files.deleteIfExists(output);
+            ToolkitFiles.cleanupTemporary(output, primary);
         }
     }
 

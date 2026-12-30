@@ -63,7 +63,8 @@ public interface EvidenceEvaluate extends Family<EvidenceEvaluate.Input, Evidenc
 
     /** Selects the best configured implementation for this Core's application root. */
     static Class<? extends Operation<Input, Result>> best(Core core) {
-        return OnnxNliJudge.isConfigured(core.getRoot()) ? StructuredThenNliRoutine.class : ExtractAndEvaluateRoutine.class;
+        return OnnxNliJudge.isConfigured(java.util.Objects.requireNonNull(core, "core").getRoot())
+            ? StructuredThenNliRoutine.class : ExtractAndEvaluateRoutine.class;
     }
 
     static Class<? extends Operation<Input, Result>> adaptive() {

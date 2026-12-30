@@ -78,7 +78,7 @@ class LlamaCppSetupTest {
     }
 
     @Test
-    void cudaManagedInstallIsNotGatedOnGpuProbeObservation() {
+    void cudaManagedInstallIsNotGatedOnGpuProbeObservation() throws IOException {
         var cudaSetup = new WindowsOnnxCudaSetup(root);
         var noGpus = new SystemResources(
             new SystemResources.Installed(8, 16L * 1024 * 1024 * 1024),
@@ -86,8 +86,14 @@ class LlamaCppSetupTest {
             List.of(),
             false
         );
-        assertEquals(WindowsOnnxCudaSetup.isSupportedPlatform(), cudaSetup.canInstallManaged(noGpus));
-        assertFalse(cudaSetup.isRecommended(noGpus));
+        var offer = cudaSetup.managedDownload(noGpus);
+        assertEquals(WindowsOnnxCudaSetup.isSupportedPlatform(), offer.isPresent());
+        assertFalse(offer.map(AccelerationSetup.ManagedDownload::recommended).orElse(false));
+        if (offer.isPresent()) {
+            Path catalog = root.resolve("configuration").resolve(AccelerationSetup.CATALOG_FILE);
+            Files.writeString(catalog, "{\"runtimeId\":\"owner\",\"archives\":[]}");
+            assertTrue(cudaSetup.managedDownload(noGpus).isEmpty());
+        }
     }
 
     @Test
@@ -147,12 +153,19 @@ class LlamaCppSetupTest {
         Files.createDirectories(config.getParent());
         Files.writeString(config, "onnx.provider=CUDA\nonnx.native.directory=" + customRuntime.toString().replace("\\", "\\\\") + "\n");
         AccelerationSetup generic = new OnnxAccelerationSetup(root);
-        assertFalse(generic.canInstallManaged(null));
+        assertTrue(generic.managedDownload(null).isEmpty());
         assertEquals(customRuntime.toAbsolutePath().normalize(), generic.configuredDirectory().orElseThrow());
         assertEquals(customRuntime.toAbsolutePath().normalize(), generic.detectDirectory().orElseThrow());
 
         AccelerationSetup platform = AccelerationSetup.platformDefault(root);
         assertEquals(customRuntime.toAbsolutePath().normalize(), platform.configuredDirectory().orElseThrow());
+
+        // detectDirectory() ignores interrupted staging directories under tools/onnx-cuda.
+        Path freshRoot = root.resolve("staging-check");
+        Path staging = Files.createDirectories(freshRoot.resolve("tools/onnx-cuda/setup-aborted"));
+        Files.write(staging.resolve(System.mapLibraryName("onnxruntime")), new byte[]{1});
+        Files.write(staging.resolve(System.mapLibraryName("onnxruntime4j_jni")), new byte[]{1});
+        assertTrue(new OnnxAccelerationSetup(freshRoot).detectDirectory().isEmpty());
     }
 
     @Test

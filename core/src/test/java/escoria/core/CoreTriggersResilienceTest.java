@@ -301,8 +301,16 @@ class CoreTriggersResilienceTest {
         }
         assertFalse(core.getDirectoryWatcher().isWatching());
 
-        // Disabling/deleting the trigger afterwards must succeed cleanly.
-        client.setTriggerEnabled(solo.id(), false);
+        // The persisted configuration reports loss of the source; enabling it restores the watch.
+        while (client.getTriggers().stream().anyMatch(t -> t.id().equals(solo.id()) && t.enabled())
+                && System.nanoTime() < deadline) {
+            Thread.sleep(25);
+        }
+        assertFalse(client.getTriggers().stream().filter(t -> t.id().equals(solo.id()))
+            .findFirst().orElseThrow().enabled());
+        client.setTriggerEnabled(solo.id(), true);
+        Files.writeString(tempDir.resolve("solo-ephemeral/restored.txt"), "restored");
+        assertNull(awaitRunByCaller("solo-ephemeral").exception());
         client.deleteTrigger(solo.id());
     }
 
@@ -527,6 +535,34 @@ class CoreTriggersResilienceTest {
         DocumentTextExtract.Result extracted = JSON.treeToValue(succeededDto.output(), DocumentTextExtract.Result.class);
         assertTrue(extracted.pages().get(0).text().contains("Recovered after unreadable arrival"));
         assertNotNull(secondRun);
+    }
+
+    @Test
+    void documentArrivingInPartsCompletesInOneRun() throws Exception {
+        client.createTrigger(DirectoryTrigger.class.getName(), "slow-copy", DocumentTextExtract.class.getName(),
+            null, new DirectoryTrigger.Config("inbox", List.of("docx")), true);
+        byte[] bytes;
+        try (var doc = new XWPFDocument(); var buffer = new java.io.ByteArrayOutputStream()) {
+            doc.createParagraph().createRun().setText("finished document");
+            doc.write(buffer);
+            bytes = buffer.toByteArray();
+        }
+        try (var stream = Files.newOutputStream(tempDir.resolve("inbox/slow.docx"))) {
+            stream.write(bytes, 0, 20);
+            stream.flush();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (client.getSessionRunSummaries().isEmpty() && System.nanoTime() < deadline) {
+                Thread.sleep(25);
+            }
+            assertFalse(client.getSessionRunSummaries().isEmpty());
+            Thread.sleep(300);
+            stream.write(bytes, 20, bytes.length - 20);
+        }
+        var run = awaitRunByCaller("slow-copy");
+        assertNull(run.exception());
+        var result = JSON.treeToValue(run.output(), DocumentTextExtract.Result.class);
+        assertEquals("finished document", result.pages().getFirst().text().strip());
+        assertEquals(1, countFinishedRunsByCaller("slow-copy"));
     }
 
     private static boolean isWatcherThreadAlive() {

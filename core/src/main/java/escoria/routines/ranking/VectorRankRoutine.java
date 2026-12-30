@@ -38,6 +38,10 @@ public class VectorRankRoutine extends Routine<Rank.Input, Rank.Result>
         return OnnxTextEncoder.isConfigured();
     }
 
+    public static boolean isConfigured(java.nio.file.Path root) {
+        return OnnxTextEncoder.isConfigured(root);
+    }
+
     @Override
     protected Rank.Result execute(Rank.Input input, Consumer<Rank.Result> output) {
         Objects.requireNonNull(input, "input");

@@ -76,7 +76,7 @@ public class RoutineEditor extends BorderPane {
     private static final String BODY_PLACEHOLDER = """
         // Write plain Java — no extra boilerplate needed.
         //
-        //   • Use Toolkit static helpers directly (e.g. DesktopText, Documents, RetainedInformation)
+        //   • Use Toolkit static helpers directly (e.g. DesktopText, Documents, TextProcessing)
         //   • Read text passed in via `input` (or switch to "No input" above for standalone automations)
         //   • Click "Template" for ready plain-Java examples, or pick any Built-in tool on the left
         //   • Finish with `return ...;` to return a result""";
@@ -374,6 +374,7 @@ public class RoutineEditor extends BorderPane {
                 setTypeText(outputType, selected.outputType());
             }
             updateContract();
+            updateAdvancedTitle();
             body.recheck();
         });
         inputType.disableProperty().bind(family.valueProperty().isNotNull());
@@ -635,10 +636,10 @@ public class RoutineEditor extends BorderPane {
         });
         description.textProperty().addListener((o, a, b) -> updateDirty());
         family.valueProperty().addListener((o, a, b) -> updateDirty());
-        inputType.getEditor().textProperty().addListener((o, a, b) -> { updateDirty(); updateContract(); updateParameterHint(); body.recheck(); });
-        outputType.getEditor().textProperty().addListener((o, a, b) -> { updateDirty(); updateContract(); updateParameterHint(); body.recheck(); });
-        inputType.valueProperty().addListener((o, a, b) -> { updateDirty(); updateContract(); updateParameterHint(); body.recheck(); });
-        outputType.valueProperty().addListener((o, a, b) -> { updateDirty(); updateContract(); updateParameterHint(); body.recheck(); });
+        inputType.getEditor().textProperty().addListener((o, a, b) -> { updateDirty(); updateContract(); updateAdvancedTitle(); updateParameterHint(); body.recheck(); });
+        outputType.getEditor().textProperty().addListener((o, a, b) -> { updateDirty(); updateContract(); updateAdvancedTitle(); updateParameterHint(); body.recheck(); });
+        inputType.valueProperty().addListener((o, a, b) -> { updateDirty(); updateContract(); updateAdvancedTitle(); updateParameterHint(); body.recheck(); });
+        outputType.valueProperty().addListener((o, a, b) -> { updateDirty(); updateContract(); updateAdvancedTitle(); updateParameterHint(); body.recheck(); });
         description.textProperty().addListener((o, a, b) -> updateAdvancedTitle());
         resumable.selectedProperty().addListener((o, a, b) -> { updateDirty(); updateContract(); updateAdvancedTitle(); body.recheck(); });
         operationPicker.valueProperty().addListener((o, a, b) -> updateContract());

@@ -3,6 +3,7 @@ package escoria.dashboard;
 import escoria.protocol.ApplicationPaths;
 import escoria.protocol.FrontendActivation;
 import escoria.protocol.FrontendActivation.Command;
+import escoria.protocol.FrontendActivation.Request;
 import javafx.application.Application;
 import javafx.application.Platform;
 import java.util.concurrent.CompletableFuture;
@@ -10,14 +11,14 @@ import java.util.function.Function;
 
 /** Plain entry point for launching Dashboard from an IDE or a packaged launcher. */
 public final class Main {
-    private static volatile Function<Command, CompletableFuture<Boolean>> activationHandler;
+    private static volatile Function<Request, CompletableFuture<Boolean>> activationHandler;
     private static volatile boolean stopped;
-    private static final CompletableFuture<Function<Command, CompletableFuture<Boolean>>> startup = new CompletableFuture<>();
+    private static final CompletableFuture<Function<Request, CompletableFuture<Boolean>>> startup = new CompletableFuture<>();
     private static boolean activationAvailable;
 
     private Main() {}
 
-    static void setActivationHandler(Function<Command, CompletableFuture<Boolean>> handler) {
+    static void setActivationHandler(Function<Request, CompletableFuture<Boolean>> handler) {
         activationHandler = handler;
         if (handler != null) {
             stopped = false;
@@ -31,10 +32,17 @@ public final class Main {
         return activationAvailable;
     }
 
+    static Request activationRequest(java.util.List<String> arguments) {
+        if (arguments.contains(ApplicationPaths.EXIT_ARGUMENT)) return new Request(Command.EXIT, null);
+        if (arguments.contains(ApplicationPaths.SETUP_ARGUMENT)) return new Request(Command.SETUP, null);
+        int operation = arguments.indexOf(ApplicationPaths.OPERATION_ARGUMENT);
+        if (operation < 0) return new Request(Command.OPEN, null);
+        if (operation + 1 >= arguments.size()) throw new IllegalArgumentException("Missing Operation class name.");
+        return new Request(Command.SHOW_OPERATION, arguments.get(operation + 1));
+    }
+
     public static void main(String[] args) {
-        var arguments = java.util.Arrays.asList(args);
-        Command command = arguments.contains(ApplicationPaths.EXIT_ARGUMENT) ? Command.EXIT
-            : arguments.contains(ApplicationPaths.SETUP_ARGUMENT) ? Command.SETUP : Command.OPEN;
+        Request command = activationRequest(java.util.Arrays.asList(args));
         FrontendActivation activation;
         try {
             activation = FrontendActivation.open(ApplicationPaths.ROOT.resolve(ApplicationPaths.DASHBOARD_ACTIVATION_DIRECTORY), command, requested -> {
@@ -55,7 +63,7 @@ public final class Main {
         }
 
         try (var endpoint = activation) {
-            if (command != Command.EXIT) Application.launch(Dashboard.class, args);
+            if (command.command() != Command.EXIT) Application.launch(Dashboard.class, args);
         } catch (java.io.IOException failure) {
             System.err.println("Cannot close Dashboard activation: " + failure.getMessage());
         }

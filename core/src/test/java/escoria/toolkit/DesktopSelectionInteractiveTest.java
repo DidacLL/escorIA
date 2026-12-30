@@ -22,6 +22,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -220,6 +221,43 @@ class DesktopSelectionInteractiveTest {
             }
         } finally {
             killProcessTree(wpProc);
+        }
+    }
+
+    @Test
+    void globalHotkeyCapturesForegroundWindowOrigin() throws Exception {
+        assumeInteractiveWindows();
+
+        String title = "escorIA Hotkey Origin " + UUID.randomUUID();
+        var captured = new CompletableFuture<DesktopSelection.Origin>();
+        try (var frame = SwingEmptyFrame.show(title, 860, 260);
+             var events = DesktopEvents.platformDefault()) {
+            WindowsAppWindows.Candidate window = awaitWindow(
+                candidate -> candidate.window().title().equals(title),
+                5_000
+            );
+            long expectedHandle = WindowsAppWindows.handleValue(window);
+            long expectedProcess = ProcessHandle.current().pid();
+            WindowsAppWindows.requestFocus(window, false);
+            awaitForeground(expectedHandle, 5_000);
+
+            events.registerHotkeyWithOrigin(
+                Set.of(DesktopEvents.Modifier.CTRL), "F12", "Ctrl+F12", captured::complete
+            );
+            Robot robot = new Robot();
+            robot.setAutoDelay(30);
+            robot.keyPress(KeyEvent.VK_CONTROL);
+            try {
+                robot.keyPress(KeyEvent.VK_F12);
+                robot.keyRelease(KeyEvent.VK_F12);
+            } finally {
+                robot.keyRelease(KeyEvent.VK_CONTROL);
+            }
+
+            DesktopSelection.Origin origin = captured.get(5, TimeUnit.SECONDS);
+            assertEquals(expectedHandle, origin.windowHandle());
+            assertEquals(expectedProcess, origin.processId());
+            assertEquals(title, origin.windowTitle());
         }
     }
 

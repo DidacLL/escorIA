@@ -27,7 +27,7 @@ import java.util.concurrent.TimeoutException;
 enum WindowsSelection implements DesktopSelection {
     INSTANCE;
 
-    private static final Duration WORKER_STARTUP_TIMEOUT = Duration.ofSeconds(8);
+    private static final Duration WORKER_STARTUP_TIMEOUT = Duration.ofSeconds(20);
     private static final Duration QUERY_TIMEOUT = Duration.ofSeconds(4);
     private static final Duration IDLE_TIMEOUT = Duration.ofSeconds(45);
     private static final int RESPONSIVE_TIMEOUT_MS = 200;
@@ -320,7 +320,7 @@ enum WindowsSelection implements DesktopSelection {
         throw new IOException("Unexpected Windows UI Automation helper response framing.");
     }
 
-    private static Origin originOf(WindowsAppWindows.Candidate candidate) {
+    static Origin originOf(WindowsAppWindows.Candidate candidate) {
         long pid = candidate.window().processId();
         return new Origin(
             WindowsAppWindows.handleValue(candidate),

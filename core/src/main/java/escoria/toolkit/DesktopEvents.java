@@ -27,6 +27,16 @@ public interface DesktopEvents extends AutoCloseable {
      */
     int registerHotkey(Set<Modifier> modifiers, String key, String label, Runnable onPressed) throws IOException;
 
+    /**
+     * Registers a shortcut that also supplies the foreground origin observed when the native
+     * shortcut is received. A null origin means the platform could not identify the window.
+     * Callers can later recover accessible text with {@link DesktopSelection#fromOrigin}.
+     */
+    default int registerHotkeyWithOrigin(Set<Modifier> modifiers, String key, String label,
+                                         Consumer<DesktopSelection.Origin> onPressed) throws IOException {
+        return registerHotkey(modifiers, key, label, () -> onPressed.accept(null));
+    }
+
     /** Removes this registration. A callback already executing may finish. */
     void unregisterHotkey(int id);
     /** Receives changed, nonempty clipboard text while the listener is registered. */

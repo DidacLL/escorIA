@@ -532,18 +532,20 @@ public final class Companion extends Application {
                 WindowDetector.LogicalPoint finalSnapped = snapped;
                 Platform.runLater(() -> {
                     if (shutdownDone || generation != dropGeneration) return;
-                    if (finalSnapped != null) {
-                        var vb = new Rectangle2D(
-                            finalSnapped.screen().visualMinX(), finalSnapped.screen().visualMinY(),
-                            finalSnapped.screen().visualWidth(), finalSnapped.screen().visualHeight()
-                        );
-                        anchorScreenX = clampXToBounds(finalSnapped.x(), vb, radius);
-                        anchorScreenY = clampYToBounds(finalSnapped.y(), vb, radius);
-                        anchorVisualBounds = null;
+                    if (snap) {
+                        if (finalSnapped != null) {
+                            var vb = new Rectangle2D(
+                                finalSnapped.screen().visualMinX(), finalSnapped.screen().visualMinY(),
+                                finalSnapped.screen().visualWidth(), finalSnapped.screen().visualHeight()
+                            );
+                            anchorScreenX = clampXToBounds(finalSnapped.x(), vb, radius);
+                            anchorScreenY = clampYToBounds(finalSnapped.y(), vb, radius);
+                            anchorVisualBounds = null;
+                            settings = settings.withAnchor(anchorScreenX, anchorScreenY);
+                            persistSettings();
+                        }
                         refreshQuadrantForCurrentAnchor();
                         setAssociatedWindow(target, true);
-                        settings = settings.withAnchor(anchorScreenX, anchorScreenY);
-                        persistSettings();
                         updateStageBounds();
                     } else {
                         refreshQuadrantForCurrentAnchor();
@@ -878,8 +880,7 @@ public final class Companion extends Application {
         }
         // Complex input contract: open Dashboard or inform clearly without turning Companion into Playground.
         retractSurface();
-        launchDashboard();
-        animator.playOnce(CompanionGesture.ATTENTION, 1.4, null);
+        launchDashboard(op.className());
     }
 
     private void submitOperationForm(OperationDTO op, String value) {
@@ -911,8 +912,8 @@ public final class Companion extends Application {
                 if (gateway.isShutdown()) {
                     return;
                 }
-                animator.playOnce(CompanionGesture.FAILURE, 1.6, null);
-                showBriefMessage("Could not start " + label);
+                updateAmbientFromState(hasActiveSessionRuns());
+                animator.playOnce(CompanionGesture.FAILURE, 1.2, () -> showBriefMessage("Could not start " + label));
             })
         );
     }
@@ -928,8 +929,7 @@ public final class Companion extends Application {
                     return;
                 }
                 if (runIds.isEmpty()) {
-                    animator.playOnce(CompanionGesture.CURIOUS, 1.8, null);
-                    showBriefMessage("No prompt Run started");
+                    animator.playOnce(CompanionGesture.CURIOUS, 1.2, () -> showBriefMessage("No prompt Run started"));
                 } else {
                     activeSessionRuns.addAll(runIds);
                     animator.setAmbientGesture(CompanionGesture.ACTIVITY);
@@ -940,8 +940,7 @@ public final class Companion extends Application {
                 if (gateway.isShutdown()) {
                     return;
                 }
-                animator.playOnce(CompanionGesture.DISCONNECT, 1.6, null);
-                showBriefMessage("Could not confirm prompt");
+                animator.playOnce(CompanionGesture.DISCONNECT, 1.2, () -> showBriefMessage("Could not confirm prompt"));
             })
         );
     }
@@ -1077,6 +1076,10 @@ public final class Companion extends Application {
     }
 
     private void launchDashboard() {
+        launchDashboard(null);
+    }
+
+    private void launchDashboard(String operationClass) {
         Path launcher = resolveDashboardLauncher();
         if (launcher != null) {
             try {
@@ -1084,6 +1087,10 @@ public final class Companion extends Application {
                 var builder = new ProcessBuilder(launcher.toString())
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(ProcessBuilder.Redirect.DISCARD);
+                if (operationClass != null) {
+                    builder.command().add(ApplicationPaths.OPERATION_ARGUMENT);
+                    builder.command().add(operationClass);
+                }
                 builder.environment().put("ESCORIA_ROOT", root.toString());
                 if (Files.isDirectory(root)) {
                     builder.directory(root.toFile());

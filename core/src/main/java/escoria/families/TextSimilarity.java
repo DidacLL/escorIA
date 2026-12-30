@@ -30,12 +30,13 @@ public interface TextSimilarity extends Family<TextSimilarity.Input, TextSimilar
         return OnnxTextEncoder.isConfigured() ? EmbeddingTextSimilarityRoutine.class : LexicalSimilarity.class;
     }
 
-    /** Selects lexical similarity when unconfigured, or semantic embedding comparison when configured. */
     /** Selects the best configured implementation for this Core's application root. */
     static Class<? extends Operation<Input, Result>> best(Core core) {
-        return OnnxTextEncoder.isConfigured(core.getRoot()) ? EmbeddingTextSimilarityRoutine.class : LexicalSimilarity.class;
+        return OnnxTextEncoder.isConfigured(java.util.Objects.requireNonNull(core, "core").getRoot())
+            ? EmbeddingTextSimilarityRoutine.class : LexicalSimilarity.class;
     }
 
+    /** Selects semantic embedding comparison when configured, falling back to lexical similarity. */
     static Class<? extends Operation<Input, Result>> adaptive() {
         return OnnxTextEncoder.isConfigured() ? EmbeddingTextSimilarityRoutine.class : LexicalSimilarity.class;
     }

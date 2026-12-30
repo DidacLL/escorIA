@@ -1,6 +1,7 @@
 package escoria.core;
 
 import escoria.operations.document.DocumentTextExtract;
+import escoria.toolkit.DesktopSelection;
 import escoria.routines.document.DocumentRecognizeRoutine;
 import escoria.protocol.CoreClient;
 import escoria.protocol.DeclaredEventDTO;
@@ -86,6 +87,15 @@ class CoreTriggersTest {
                 Thread.currentThread().interrupt();
                 return "stopped";
             }
+        }
+    }
+
+    public static class OriginOp extends Operation<DesktopSelection.Origin, String> {
+        public OriginOp(Core core) { super(core); }
+
+        @Override
+        protected String execute(DesktopSelection.Origin origin, Consumer<String> output) {
+            return origin == null ? "unavailable" : origin.windowTitle();
         }
     }
 
@@ -453,6 +463,21 @@ class CoreTriggersTest {
     }
 
     @Test
+    void contextualHotkeyPassesObservedOriginAndAllowsUnavailableWindow() throws Exception {
+        var trigger = new HotkeyTrigger(core, UUID.randomUUID(), "context-hotkey", OriginOp.class,
+            null, true, new HotkeyTrigger.Config("Ctrl+Alt+F9", false));
+        var origin = new DesktopSelection.Origin(37, 45, "Original window", "editor");
+        trigger.onPressed(origin);
+        var first = core.getRunExecutor().getSessionSummaries().getFirst().id();
+        assertEquals("Original window", JSON.treeToValue(awaitRun(client, first).output(), String.class));
+
+        trigger.onPressed(null);
+        var second = core.getRunExecutor().getSessionSummaries().stream()
+            .filter(summary -> !summary.id().equals(first)).findFirst().orElseThrow().id();
+        assertEquals("unavailable", JSON.treeToValue(awaitRun(client, second).output(), String.class));
+    }
+
+    @Test
     void disablingAndReenablingToggleHotkeyRetainsActiveRunId() throws Exception {
         BlockingOp.started = new java.util.concurrent.CountDownLatch(1);
         BlockingOp.executions.set(0);
@@ -468,7 +493,7 @@ class CoreTriggersTest {
         );
 
         // First press starts the continuous Run.
-        trigger.onPressed();
+        trigger.onPressed(null);
         assertTrue(BlockingOp.started.await(5, TimeUnit.SECONDS));
         assertEquals(1, BlockingOp.executions.get());
         UUID firstRunId = core.getRunExecutor().getSessionSummaries().stream()
@@ -482,7 +507,7 @@ class CoreTriggersTest {
         assertNull(core.getRun(firstRunId).getFinishedAt());
 
         // Pressing again after re-enabling stops the original Run instead of starting a second one.
-        trigger.onPressed();
+        trigger.onPressed(null);
         RunDTO finished = awaitRun(client, firstRunId);
         assertNotNull(finished.finishedAt());
         assertEquals("stopped", JSON.treeToValue(finished.output(), String.class));

@@ -3,14 +3,12 @@ package escoria.dashboard;
 import escoria.protocol.SystemResources;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -24,14 +22,12 @@ import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.zip.ZipFile;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Windows x64 managed ONNX CUDA runtime provisioning backed by an owner-editable catalog
  * ({@code configuration/acceleration-recommendations.json}).
  */
 final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
-    private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String CHECKSUMS_FILE = "checksums.sha256";
 
     record Archive(String name, String url, long bytes, String sha256, List<String> dlls) {
@@ -55,7 +51,6 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
     }
 
     private final Path catalogFile;
-    private volatile BundleCatalog loadedCatalog;
 
     WindowsOnnxCudaSetup(Path root) {
         super(root);
@@ -69,73 +64,68 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
     }
 
     BundleCatalog loadCatalog() throws IOException {
-        if (Files.notExists(catalogFile)) {
-            Files.createDirectories(catalogFile.getParent());
-            try (InputStream template = WindowsOnnxCudaSetup.class.getResourceAsStream(CATALOG_FILE)) {
-                if (template == null) throw new IOException("Missing bundled acceleration recommendations");
-                Path temporary = Files.createTempFile(catalogFile.getParent(), ".acceleration-", ".tmp");
-                try {
-                    Files.write(temporary, template.readAllBytes(), StandardOpenOption.TRUNCATE_EXISTING);
-                    try {
-                        Files.move(temporary, catalogFile);
-                    } catch (FileAlreadyExistsException createdByOwner) {
-                        // Another action initialized the owner file.
-                    }
-                } finally {
-                    Files.deleteIfExists(temporary);
-                }
+        BundleCatalog catalog = RecommendationCatalog.read(catalogFile, BundleCatalog.class);
+        if (catalog == null) throw new IOException("Empty acceleration catalog: " + catalogFile);
+        validateCatalog(catalog);
+        return catalog;
+    }
+
+    private void validateCatalog(BundleCatalog catalog) throws IOException {
+        if (catalog.runtimeId().isBlank() || !catalog.runtimeId().matches("[A-Za-z0-9][A-Za-z0-9._-]*")
+                || catalog.requiredDiskBytes() < 0) {
+            throw new IOException("Invalid acceleration catalog metadata in " + catalogFile);
+        }
+        for (Archive archive : catalog.archives()) {
+            if (archive == null || archive.name().isBlank() || archive.bytes() < 0
+                    || (archive.sha256() != null && !archive.sha256().isBlank()
+                        && !archive.sha256().matches("[0-9a-fA-F]{64}"))) {
+                throw new IOException("Invalid archive entry in " + catalogFile);
+            }
+            URI uri;
+            try {
+                uri = URI.create(archive.url());
+            } catch (IllegalArgumentException invalid) {
+                throw new IOException("Invalid download URL in " + catalogFile, invalid);
+            }
+            if (!("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
+                    || uri.getHost() == null) {
+                throw new IOException("Acceleration catalog requires HTTP(S) download URLs: " + archive.name());
             }
         }
-        try (InputStream input = Files.newInputStream(catalogFile)) {
-            BundleCatalog catalog = JSON.readValue(input, BundleCatalog.class);
-            loadedCatalog = catalog;
-            return catalog;
-        } catch (RuntimeException malformed) {
-            throw new IOException("Invalid acceleration recommendations in " + catalogFile, malformed);
-        }
-    }
-
-    private BundleCatalog catalogOrDefault() {
-        BundleCatalog cached = loadedCatalog;
-        if (cached != null) return cached;
-        try {
-            return loadCatalog();
-        } catch (IOException ignored) {
-            return null;
-        }
     }
 
     @Override
-    public boolean isRecommended(SystemResources resources) {
-        if (!isSupportedPlatform() || resources == null) return false;
-        BundleCatalog catalog = catalogOrDefault();
-        if (catalog == null || catalog.archives().isEmpty()) return false;
-        return resources.gpus().stream().anyMatch(gpu -> compatibleGpu(gpu, catalog));
-    }
-
-    @Override
-    public boolean canInstallManaged(SystemResources resources) {
-        if (!isSupportedPlatform()) return false;
-        BundleCatalog catalog = catalogOrDefault();
-        return catalog != null && !catalog.archives().isEmpty();
-    }
-
-    @Override
-    public long managedDownloadBytes() {
-        BundleCatalog catalog = catalogOrDefault();
-        return catalog == null ? 0L : catalog.totalDownloadBytes();
+    public Optional<ManagedDownload> managedDownload(SystemResources resources) throws IOException {
+        if (!isSupportedPlatform()) return Optional.empty();
+        BundleCatalog catalog = loadCatalog();
+        if (catalog.archives().isEmpty()) return Optional.empty();
+        boolean recommended = resources != null && resources.gpus().stream().anyMatch(gpu -> compatibleGpu(gpu, catalog));
+        return Optional.of(new ManagedDownload(recommended, catalog.totalDownloadBytes()));
     }
 
     @Override
     protected Optional<Path> preferredManagedDirectory() {
-        BundleCatalog catalog = catalogOrDefault();
-        return catalog == null ? Optional.empty() : Optional.of(managedBase.resolve(catalog.runtimeId()));
+        try {
+            return Optional.of(managedBase.resolve(loadCatalog().runtimeId()));
+        } catch (IOException unavailable) {
+            // Existing local runtimes can still be detected without the download catalog.
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    protected boolean isManagedRuntimeCandidate(Path directory) {
+        try {
+            return hasManagedBundleFiles(directory, loadCatalog());
+        } catch (IOException unavailable) {
+            return hasCoreRuntimeFiles(directory);
+        }
     }
 
     private static boolean compatibleGpu(SystemResources.Gpu gpu, BundleCatalog catalog) {
         if (gpu.vendor() != SystemResources.Gpu.Vendor.NVIDIA) return false;
-        return ResourceFileTransfer.versionAtLeast(gpu.computeCapability(), catalog.minimumComputeCapability())
-            && ResourceFileTransfer.versionAtLeast(gpu.driverVersion(), catalog.minimumDriverVersion());
+        return CudaCompatibility.versionAtLeast(gpu.computeCapability(), catalog.minimumComputeCapability())
+            && CudaCompatibility.versionAtLeast(gpu.driverVersion(), catalog.minimumDriverVersion());
     }
 
     @Override
@@ -214,7 +204,12 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
             progress.accept("Checking ONNX CUDA runtime on this GPU");
             probe(nativeFiles, gpuDevice, true, cancelled);
             ResourceFileTransfer.checkCancelled(cancelled);
-            ResourceFileTransfer.moveDirectory(nativeFiles, destination);
+            try {
+                ResourceFileTransfer.moveDirectory(nativeFiles, destination);
+            } catch (FileAlreadyExistsException alreadyPresent) {
+                destination = ResourceFileTransfer.safeChild(managedBase, catalog.runtimeId() + "-" + UUID.randomUUID());
+                ResourceFileTransfer.moveDirectory(nativeFiles, destination);
+            }
         } catch (Throwable failure) {
             primary = failure;
             throw failure;
@@ -245,7 +240,7 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
                 .filter(dir -> !dir.equals(primaryDestination))
                 .filter(dir -> {
                     String name = dir.getFileName().toString();
-                    return !name.startsWith("setup-") && !name.startsWith(".setup-")
+                    return !ResourceFileTransfer.isStagingName(name)
                         && name.startsWith(catalog.runtimeId() + "-");
                 })
                 .sorted(java.util.Comparator.comparing(dir -> dir.getFileName().toString()))
@@ -339,7 +334,7 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
                 StandardOpenOption[] options = nativeDll
                     ? new StandardOpenOption[]{StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE}
                     : new StandardOpenOption[]{StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE};
-                MessageDigest digest = nativeDll ? sha256Digest() : null;
+                MessageDigest digest = nativeDll ? ResourceFileTransfer.sha256Digest() : null;
                 try (var input = zip.getInputStream(entry);
                      var output = Files.newOutputStream(target, options)) {
                     byte[] buffer = new byte[64 * 1024];
@@ -364,13 +359,5 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
             }
         }
         Files.writeString(notices.resolve("source.txt"), archive.url() + "\nSHA-256: " + archive.sha256() + "\n");
-    }
-
-    private static MessageDigest sha256Digest() {
-        try {
-            return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new AssertionError("SHA-256 unavailable", impossible);
-        }
     }
 }

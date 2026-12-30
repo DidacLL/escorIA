@@ -49,6 +49,10 @@ public class OnnxTextEncode extends Operation<OnnxTextEncode.Input, OnnxTextEnco
         return OnnxTextEncoder.isConfigured();
     }
 
+    public static boolean isAvailable(java.nio.file.Path root) {
+        return OnnxTextEncoder.isConfigured(root);
+    }
+
     @Override
     protected Result execute(Input input, Consumer<Result> output) {
         if (input == null || input.texts() == null || input.texts().isEmpty() || input.role() == null) {

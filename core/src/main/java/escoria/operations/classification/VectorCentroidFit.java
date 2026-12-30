@@ -43,10 +43,11 @@ public class VectorCentroidFit extends Operation<VectorCentroidFit.Input, Vector
             var source = store.read(OnnxVectorPrepare.KIND, input.vectorCollectionName(),
                     OnnxVectorPrepare.Vectors.class);
             var metadata = source.metadata();
-            if (!OnnxVectorPrepare.FORMAT.equals(metadata.format()) || metadata.modelId() == null) {
+            var payload = source.payload();
+            if (!OnnxVectorPrepare.FORMAT.equals(metadata.format()) || metadata.modelId() == null
+                    || payload == null || metadata.dimensions() == null || metadata.dimensions() <= 0) {
                 throw new IllegalArgumentException("Incompatible vector collection.");
             }
-            var payload = source.payload();
             int dimensions = metadata.dimensions();
             float[][] vectors = payload.vectors();
             List<String> labels = new ArrayList<>(input.labels());
