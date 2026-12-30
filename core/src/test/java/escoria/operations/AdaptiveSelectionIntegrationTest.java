@@ -208,30 +208,47 @@ class AdaptiveSelectionIntegrationTest {
             require(OnnxNliJudge.isConfigured(), "Expected OnnxNliJudge.isConfigured() == true");
 
             boolean cpuProvider = OrtEnvironment.getAvailableProviders().contains(OrtProvider.CPU);
-            SystemResources resources = core.getSystemResources();
-            boolean headroom1 = cpuProvider && hasCpuHeadroom(resources, modelBytes, 1);
-            boolean headroom2 = cpuProvider && hasCpuHeadroom(resources, modelBytes, 2);
+            requireAdaptiveMatchesObservedHeadroom(
+                core, cpuProvider, modelBytes, 2,
+                HybridRankRoutine.class, LexicalRank.class,
+                Rank::adaptive, "Rank.adaptive(core)"
+            );
+            requireAdaptiveMatchesObservedHeadroom(
+                core, cpuProvider, modelBytes, 1,
+                EmbeddingTextSimilarityRoutine.class, LexicalSimilarity.class,
+                TextSimilarity::adaptive, "TextSimilarity.adaptive(core)"
+            );
+            requireAdaptiveMatchesObservedHeadroom(
+                core, cpuProvider, modelBytes, 1,
+                OnnxQaExtract.class, LocateAndExtractRoutine.class,
+                Extract::adaptive, "Extract.adaptive(core)"
+            );
+            requireAdaptiveMatchesObservedHeadroom(
+                core, cpuProvider, modelBytes, 1,
+                StructuredThenNliRoutine.class, ExtractAndEvaluateRoutine.class,
+                EvidenceEvaluate::adaptive, "EvidenceEvaluate.adaptive(core)"
+            );
+        }
 
-            requireEqual(
-                headroom2 ? HybridRankRoutine.class : LexicalRank.class,
-                Rank.adaptive(core),
-                "Rank.adaptive(core)"
-            );
-            requireEqual(
-                headroom1 ? EmbeddingTextSimilarityRoutine.class : LexicalSimilarity.class,
-                TextSimilarity.adaptive(core),
-                "TextSimilarity.adaptive(core)"
-            );
-            requireEqual(
-                headroom1 ? OnnxQaExtract.class : LocateAndExtractRoutine.class,
-                Extract.adaptive(core),
-                "Extract.adaptive(core)"
-            );
-            requireEqual(
-                headroom1 ? StructuredThenNliRoutine.class : ExtractAndEvaluateRoutine.class,
-                EvidenceEvaluate.adaptive(core),
-                "EvidenceEvaluate.adaptive(core)"
-            );
+        private static void requireAdaptiveMatchesObservedHeadroom(
+                Core core,
+                boolean cpuProvider,
+                long modelBytes,
+                int minProcessors,
+                Class<?> neural,
+                Class<?> fallback,
+                java.util.function.Function<Core, Class<?>> selector,
+                String label) {
+            boolean before = cpuProvider && hasCpuHeadroom(core.getSystemResources(), modelBytes, minProcessors);
+            Class<?> actual = selector.apply(core);
+            boolean after = cpuProvider && hasCpuHeadroom(core.getSystemResources(), modelBytes, minProcessors);
+            Class<?> expectedBefore = before ? neural : fallback;
+            Class<?> expectedAfter = after ? neural : fallback;
+            if (!Objects.equals(expectedBefore, actual) && !Objects.equals(expectedAfter, actual)) {
+                throw new AssertionError(label + ": expected " + expectedBefore
+                    + (expectedBefore.equals(expectedAfter) ? "" : " or " + expectedAfter)
+                    + " but got " + actual);
+            }
         }
 
         private static void verifyNliMissingLabels(Core core) {
