@@ -28,7 +28,9 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 /**
- * Human-readable, Dashboard-inspectable file persistence for Operations and Routines.
+ * Owner-editable files for infrequent human-facing artifacts such as notes and exports.
+ * Reads and updates operate on whole files. For repeatedly queried binary prepared state,
+ * see {@link ComputationalStateStore}.
  *
  * <p>Stores named UTF-8 text, line lists, key-value properties, and structured JSON documents
  * under {@link ApplicationPaths#INFORMATION} (or a custom root directory) using a two-level
