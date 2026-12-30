@@ -25,7 +25,7 @@ final class TriggerRegistry implements AutoCloseable {
     private static final Logger logger = Logger.getLogger(TriggerRegistry.class.getName());
 
     private final Core core;
-    private final DirectoryWatcher directoryWatcher = new DirectoryWatcher();
+    private final DirectoryWatcher directoryWatcher = new DirectoryWatcher(this::directoryWatchLost);
     private final DesktopEvents desktopTriggerMonitor = DesktopEvents.platformDefault();
     private ContextMenuRegistry contextMenuRegistry = ContextMenuRegistry.platformDefault();
     private final Map<UUID, Trigger> triggers = new LinkedHashMap<>();
@@ -354,6 +354,18 @@ final class TriggerRegistry implements AutoCloseable {
                 }
             }
             throw wrapEnableFailure(failure);
+        }
+    }
+
+    private synchronized void directoryWatchLost(DirectoryTrigger trigger) {
+        // A concurrent edit or re-enable may already have restored or replaced this binding.
+        if (closed || triggers.get(trigger.getId()) != trigger || directoryWatcher.isRegistered(trigger)) {
+            return;
+        }
+        try {
+            setEnabled(trigger.getId(), false);
+        } catch (RuntimeException failure) {
+            logger.log(Level.WARNING, "Cannot persist loss of directory watch for " + trigger.getName(), failure);
         }
     }
 

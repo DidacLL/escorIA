@@ -38,27 +38,42 @@ public class DocumentTextExtract extends Operation<DocumentTextExtract.Input, Do
             throw new IllegalArgumentException("File not found: " + path);
         }
         String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
-        try {
-            if (name.endsWith(".pdf")) {
-                // Extract embedded text page-by-page; blank pages signal downstream Routines to fall back to OCR.
-                try (var document = Loader.loadPDF(path.toFile())) {
-                    var stripper = new PDFTextStripper();
-                    var pages = new ArrayList<PageText>();
-                    for (int page = 1; page <= document.getNumberOfPages(); page++) {
-                        stripper.setStartPage(page);
-                        stripper.setEndPage(page);
-                        pages.add(pageText(page, stripper.getText(document)));
-                    }
-                    return new Result(List.copyOf(pages));
+        boolean pdf = name.endsWith(".pdf");
+        if (!pdf && !name.endsWith(".docx")) {
+            throw new IllegalArgumentException("Expected a PDF or DOCX document.");
+        }
+        // A newly created document may be visible before its writer finishes the PDF or ZIP.
+        // Parse immediately on the normal path. Bound retries and let stopping the Run interrupt them.
+        for (long delayMillis = 250; ; delayMillis *= 2) {
+            try {
+                if (pdf) {
+                    return readPdf(path);
+                }
+                return new Result(List.of(pageText(1, Documents.readDocx(path))));
+            } catch (IOException failure) {
+                if (delayMillis > 2_000 || !Files.isRegularFile(path)) {
+                    throw new UncheckedIOException("Cannot extract native document text: " + path, failure);
+                }
+                try {
+                    Thread.sleep(delayMillis);
+                } catch (InterruptedException stopped) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Interrupted while reading " + path, stopped);
                 }
             }
-            if (name.endsWith(".docx")) {
-                // DOCX has no fixed page layout, so expose the full document as logical page 1.
-                return new Result(List.of(pageText(1, Documents.readDocx(path))));
+        }
+    }
+
+    private static Result readPdf(Path path) throws IOException {
+        try (var document = Loader.loadPDF(path.toFile())) {
+            var stripper = new PDFTextStripper();
+            var pages = new ArrayList<PageText>();
+            for (int page = 1; page <= document.getNumberOfPages(); page++) {
+                stripper.setStartPage(page);
+                stripper.setEndPage(page);
+                pages.add(pageText(page, stripper.getText(document)));
             }
-            throw new IllegalArgumentException("Expected a PDF or DOCX document.");
-        } catch (IOException failure) {
-            throw new UncheckedIOException("Cannot extract native document text: " + path, failure);
+            return new Result(List.copyOf(pages));
         }
     }
 
