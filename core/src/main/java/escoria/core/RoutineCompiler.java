@@ -55,7 +55,13 @@ public class RoutineCompiler {
 
     /** Generates the complete Java source for {@code source} (using family types when a family is set). */
     public String generate(RoutineSource source) {
+        var inputFields = parseInputFields(source.inputFields());
         if (source.family() != null && !source.family().isBlank()) {
+            if (!inputFields.isEmpty()) {
+                throw new IllegalArgumentException(
+                    "Cannot declare custom inputFields when a Family is selected."
+                );
+            }
             var info = core.getFamilies().get(source.family());
             if (info == null) {
                 throw new IllegalArgumentException(
@@ -72,20 +78,26 @@ public class RoutineCompiler {
                 info.type(),
                 source.imports(),
                 source.sharedOperations(),
+                List.of(),
                 source.body(),
                 source.resumable()
             );
         }
 
+        String resolvedInput = inputFields.isEmpty()
+            ? source.inputType()
+            : simpleClassName(source.className()) + ".Input";
+
         return generate(
             source.className(),
             source.title(),
             source.description(),
-            source.inputType(),
+            resolvedInput,
             source.outputType(),
             null,
             source.imports(),
             source.sharedOperations(),
+            inputFields,
             source.body(),
             source.resumable()
         );
@@ -100,19 +112,83 @@ public class RoutineCompiler {
         Class<?> family,
         List<String> imports,
         List<String> sharedOperations,
+        List<InputField> inputFields,
         String body,
         boolean resumable
     ) {
         if (resumable) {
             return generateResumable(
-                className, title, description, inputType, outputType, family, imports, sharedOperations, body
+                className, title, description, inputType, outputType, family,
+                imports, sharedOperations, inputFields, body
             );
         }
 
         return generateClass(
-            className, title, description, inputType, outputType, family, imports, sharedOperations, false,
+            className, title, description, inputType, outputType, family,
+            imports, sharedOperations, inputFields, false,
             executionMethod(inputType, outputType, body)
         );
+    }
+
+    private static String simpleClassName(String className) {
+        if (className == null || className.isBlank()) {
+            throw new IllegalArgumentException("Routine class name is required.");
+        }
+        int separator = className.lastIndexOf('.');
+        return className.substring(separator + 1);
+    }
+
+    private record InputField(String type, String name) {}
+
+    /**
+     * Parses optional {@code "<Type> <name>"} compound input record field declarations.
+     * Splits on the last whitespace so parameterized types with spaces (e.g. {@code Map<String, Integer> scores})
+     * are preserved cleanly.
+     */
+    static List<InputField> parseInputFields(List<String> entries) {
+        if (entries == null || entries.isEmpty()) {
+            return List.of();
+        }
+        var parsed = new ArrayList<InputField>();
+        var seenNames = new java.util.HashSet<String>();
+        for (String raw : entries) {
+            if (raw == null || raw.isBlank()) {
+                continue;
+            }
+            String trimmed = raw.strip();
+            int split = trimmed.lastIndexOf(' ');
+            int tabSplit = trimmed.lastIndexOf('\t');
+            split = Math.max(split, tabSplit);
+            if (split <= 0 || split == trimmed.length() - 1) {
+                throw new IllegalArgumentException(
+                    "Compound input field must be '<Type> <name>': " + raw
+                );
+            }
+            String type = trimmed.substring(0, split).strip().replace('$', '.');
+            String name = trimmed.substring(split + 1).strip();
+            if (!type.matches("[A-Za-z_][A-Za-z0-9_.<>?,\\s\\[\\]]*") || type.contains(";")) {
+                throw new IllegalArgumentException("Invalid compound input field type: " + type);
+            }
+            if (!javax.lang.model.SourceVersion.isIdentifier(name)
+                    || javax.lang.model.SourceVersion.isKeyword(name)) {
+                throw new IllegalArgumentException("Invalid compound input field name: " + name);
+            }
+            if (!seenNames.add(name)) {
+                throw new IllegalArgumentException("Duplicate compound input field name: " + name);
+            }
+            parsed.add(new InputField(type, name));
+        }
+        return List.copyOf(parsed);
+    }
+
+    private static String generateInputRecord(List<InputField> inputFields) {
+        if (inputFields == null || inputFields.isEmpty()) {
+            return "";
+        }
+        String components = inputFields.stream()
+            .map(f -> f.type() + " " + f.name())
+            .collect(Collectors.joining(", "));
+        return "    public record Input(" + components + ") {}\n\n";
     }
 
     private String executionMethod(String inputType, String outputType, String body) {
@@ -195,6 +271,7 @@ public class RoutineCompiler {
         Class<?> family,
         List<String> imports,
         List<String> sharedOperations,
+        List<InputField> inputFields,
         boolean resumable,
         String execution
     ) {
@@ -218,6 +295,7 @@ public class RoutineCompiler {
             : " implements " + String.join(", ", ifaceList);
 
         String superclass = resumable ? "ResumableRoutine" : "Routine";
+        String inputRecord = generateInputRecord(inputFields);
         String constructorsAndFields = generateConstructorsAndFields(name, shared);
 
         return """
@@ -231,7 +309,7 @@ public class RoutineCompiler {
 
             %spublic class %s extends %s<%s, %s>%s {
 
-            %s
+            %s%s
                 %s
             }
             """.formatted(
@@ -244,6 +322,7 @@ public class RoutineCompiler {
                 inputType,
                 outputType,
                 interfaces,
+                inputRecord,
                 constructorsAndFields,
                 execution
             );
@@ -435,12 +514,14 @@ public class RoutineCompiler {
     // TODO: Verify generated switch cases and retained-variable types against representative Routines (see TECHDEBT.md).
     private List<Segment> analyzeBody(
         String className, String title, String description, String inputType, String outputType,
-        Class<?> family, List<String> imports, List<String> sharedOperations, String body
+        Class<?> family, List<String> imports, List<String> sharedOperations,
+        List<InputField> inputFields, String body
     ) {
         // Temporary dummy checkpoint(...) method lets javac attribute the author's code unchanged.
         String methodSource = executionMethod(inputType, outputType, body);
         String source = generateClass(
-            className, title, description, inputType, outputType, family, imports, sharedOperations, false,
+            className, title, description, inputType, outputType, family,
+            imports, sharedOperations, inputFields, false,
             methodSource + "\nprivate void checkpoint(Object... values) {}"
         );
         int pass1BodyStart = locateBodyStart(source, methodSource, body);
@@ -586,10 +667,12 @@ public class RoutineCompiler {
         Class<?> family,
         List<String> imports,
         List<String> sharedOperations,
+        List<InputField> inputFields,
         String body
     ) {
         var segments = analyzeBody(
-            className, title, description, inputType, outputType, family, imports, sharedOperations, body
+            className, title, description, inputType, outputType, family,
+            imports, sharedOperations, inputFields, body
         );
         var bodySpans = new ArrayList<BodySpan>();
 
@@ -647,7 +730,8 @@ public class RoutineCompiler {
 
         String execution = members.toString();
         String full = generateClass(
-            className, title, description, inputType, outputType, family, imports, sharedOperations, true, execution
+            className, title, description, inputType, outputType, family,
+            imports, sharedOperations, inputFields, true, execution
         );
         int executionStart = full.indexOf(execution);
         return new GeneratedRoutine(full, bodySpans.stream()
@@ -666,10 +750,12 @@ public class RoutineCompiler {
         Class<?> family,
         List<String> imports,
         List<String> sharedOperations,
+        List<InputField> inputFields,
         String body
     ) {
         return generateResumableWithLocations(
-            className, title, description, inputType, outputType, family, imports, sharedOperations, body
+            className, title, description, inputType, outputType, family,
+            imports, sharedOperations, inputFields, body
         ).source();
     }
 
@@ -697,18 +783,18 @@ public class RoutineCompiler {
      * only the spans which originated in the editable body.
      */
     private GeneratedRoutine generatedForCompilation(
-        RoutineSource source, String input, String output, Class<?> family
+        RoutineSource source, String input, String output, Class<?> family, List<InputField> inputFields
     ) {
         if (source.resumable()) {
             return generateResumableWithLocations(
                 source.className(), source.title(), source.description(), input, output, family,
-                source.imports(), source.sharedOperations(), source.body()
+                source.imports(), source.sharedOperations(), inputFields, source.body()
             );
         }
         String method = executionMethod(input, output, source.body());
         String full = generateClass(
             source.className(), source.title(), source.description(), input, output, family,
-            source.imports(), source.sharedOperations(), false, method
+            source.imports(), source.sharedOperations(), inputFields, false, method
         );
         int start = locateBodyStart(full, method, source.body());
         if (start < 0) {
@@ -728,17 +814,26 @@ public class RoutineCompiler {
         GeneratedRoutine generated;
         JavaFileObject unit;
         try {
+            var inputFields = parseInputFields(source.inputFields());
             if (source.family() != null && !source.family().isBlank()) {
+                if (!inputFields.isEmpty()) {
+                    throw new IllegalArgumentException(
+                        "Cannot declare custom inputFields when a Family is selected."
+                    );
+                }
                 var info = core.getFamilies().get(source.family());
                 if (info == null) {
                     throw new IllegalArgumentException("Unknown family: " + source.family());
                 }
                 generated = generatedForCompilation(source,
                     info.inputType().getCanonicalName(),
-                    info.outputType().getCanonicalName(), info.type());
+                    info.outputType().getCanonicalName(), info.type(), List.of());
             } else {
+                String resolvedInput = inputFields.isEmpty()
+                    ? source.inputType()
+                    : simpleClassName(source.className()) + ".Input";
                 generated = generatedForCompilation(source,
-                    source.inputType(), source.outputType(), null);
+                    resolvedInput, source.outputType(), null, inputFields);
             }
             unit = sourceUnit(source.className(), generated.source());
         } catch (AnalysisFailure failure) {

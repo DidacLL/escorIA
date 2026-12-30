@@ -107,6 +107,7 @@ public class RoutineEditor extends BorderPane {
     private final ComboBox<OperationDTO> operationPicker = new ComboBox<>();
     private final TextArea imports = new TextArea();
     private final TextArea sharedOperations = new TextArea();
+    private final TextArea inputFields = new TextArea();
 
     private final Label syntaxStatus = new Label();
     private final Label sigHint = new Label();
@@ -372,12 +373,18 @@ public class RoutineEditor extends BorderPane {
             if (selected != null) {
                 setTypeText(inputType, selected.inputType());
                 setTypeText(outputType, selected.outputType());
+                setTextIfChanged(inputFields, "");
             }
             updateContract();
             updateAdvancedTitle();
             body.recheck();
         });
-        inputType.disableProperty().bind(family.valueProperty().isNotNull());
+        inputType.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
+            () -> family.getValue() != null || !readLines(inputFields).isEmpty(),
+            family.valueProperty(),
+            inputFields.textProperty()
+        ));
+        inputFields.disableProperty().bind(family.valueProperty().isNotNull());
         outputType.disableProperty().bind(family.valueProperty().isNotNull());
 
         var clearFamily = new Button("Clear");
@@ -397,16 +404,19 @@ public class RoutineEditor extends BorderPane {
             switch (chosen) {
                 case "Text input → Text output" -> {
                     family.setValue(null);
+                    setTextIfChanged(inputFields, "");
                     setTypeText(inputType, "String");
                     setTypeText(outputType, "String");
                 }
                 case "No input (runs on hotkey/schedule) → Text output" -> {
                     family.setValue(null);
+                    setTextIfChanged(inputFields, "");
                     setTypeText(inputType, "Void");
                     setTypeText(outputType, "String");
                 }
                 case "No input → No output (action only)" -> {
                     family.setValue(null);
+                    setTextIfChanged(inputFields, "");
                     setTypeText(inputType, "Void");
                     setTypeText(outputType, "Void");
                 }
@@ -442,6 +452,11 @@ public class RoutineEditor extends BorderPane {
         sharedOperations.getStyleClass().add("routine-mono-area");
         sharedOperations.setPromptText("e.g. MyOperation sharedOp");
 
+        inputFields.setPrefRowCount(2);
+        inputFields.setMinHeight(48);
+        inputFields.getStyleClass().add("routine-mono-area");
+        inputFields.setPromptText("Optional compound Input record fields (one per line):\ne.g. String text\nLong windowHandle");
+
         var advGrid = new GridPane();
         advGrid.setHgap(10);
         advGrid.setVgap(8);
@@ -468,6 +483,7 @@ public class RoutineEditor extends BorderPane {
         advGrid.add(resumableRow, 0, 2, 3, 1);
         advGrid.add(field("Imports", "Extra Java classes this Routine needs (auto-added for Toolkit & Operations).", imports), 0, 3, 2, 1);
         advGrid.add(field("Shared Operations", "Keep heavy Operations ready in memory.\nFormat: <Type> <name>", sharedOperations), 2, 3);
+        advGrid.add(field("Compound input fields", "Optional fields generating an inner public record Input(...) when no Family is selected.\nFormat: <Type> <name>", inputFields), 0, 4, 3, 1);
 
         advancedPane = new TitledPane("Contract & advanced (String → String)", advGrid);
         advancedPane.getStyleClass().add("routine-advanced-pane");
@@ -645,6 +661,7 @@ public class RoutineEditor extends BorderPane {
         operationPicker.valueProperty().addListener((o, a, b) -> updateContract());
         imports.textProperty().addListener((o, a, b) -> { updateDirty(); updateAdvancedTitle(); });
         sharedOperations.textProperty().addListener((o, a, b) -> { updateDirty(); updateContract(); updateAdvancedTitle(); });
+        inputFields.textProperty().addListener((o, a, b) -> { updateDirty(); updateContract(); updateAdvancedTitle(); body.recheck(); });
         body.textProperty().addListener((o, a, b) -> updateDirty());
 
         showSource(EMPTY);
@@ -1015,11 +1032,14 @@ public class RoutineEditor extends BorderPane {
 
     private void updateAdvancedTitle() {
         if (advancedPane == null) return;
-        String inLabel = getTypeText(inputType);
+        List<String> fields = readLines(inputFields);
+        String inLabel = !fields.isEmpty() && family.getValue() == null
+            ? "Input(" + fields.size() + (fields.size() == 1 ? " field)" : " fields)")
+            : getTypeText(inputType);
         String outLabel = getTypeText(outputType);
         String sig = (inLabel.isEmpty() ? "?" : ClassNames.display(inLabel))
             + " → " + (outLabel.isEmpty() ? "?" : ClassNames.display(outLabel));
-        syncPresetChoice(inLabel, outLabel);
+        syncPresetChoice(fields.isEmpty() ? getTypeText(inputType) : "", outLabel);
         var summary = new ArrayList<String>();
         summary.add(sig);
         if (family.getValue() != null) summary.add(ClassNames.display(family.getValue().className()));
@@ -1141,9 +1161,10 @@ public class RoutineEditor extends BorderPane {
                 }
             }
         }
+        boolean hasInput = !getTypeText(inputType).isBlank() || !readLines(inputFields).isEmpty();
         if (family.getValue() == null
-            && (getTypeText(inputType).isBlank() || getTypeText(outputType).isBlank())) {
-            return "Select a Family, or enter both Input type and Output type.";
+            && (!hasInput || getTypeText(outputType).isBlank())) {
+            return "Select a Family, or enter both Input type (or compound input fields) and Output type.";
         }
         return "";
     }
@@ -1258,13 +1279,20 @@ public class RoutineEditor extends BorderPane {
     private void updateContract() {
         var lines = new StringBuilder();
         var selectedFamily = family.getValue();
-        String input = selectedFamily == null ? getTypeText(inputType) : selectedFamily.inputType();
+        List<String> fields = selectedFamily == null ? readLines(inputFields) : List.of();
+        String input = selectedFamily != null
+            ? selectedFamily.inputType()
+            : (!fields.isEmpty() ? "Input" : getTypeText(inputType));
         String output = selectedFamily == null ? getTypeText(outputType) : selectedFamily.outputType();
 
         lines.append("execute signature:\n  ")
             .append(output.isBlank() ? "<Output>" : ClassNames.display(output)).append(" execute(")
             .append(input.isBlank() ? "<Input>" : ClassNames.display(input)).append(" input, Consumer<")
-            .append(output.isBlank() ? "<Output>" : ClassNames.display(output)).append("> output)\n\n")
+            .append(output.isBlank() ? "<Output>" : ClassNames.display(output)).append("> output)\n");
+        if (!fields.isEmpty()) {
+            lines.append("  public record Input(").append(String.join(", ", fields)).append(") {}\n");
+        }
+        lines.append("\n")
             .append("Helpers:\n")
             .append("  core.run(Op.class, input).await()\n")
             .append("  output.accept(value)\n")
@@ -1791,7 +1819,8 @@ public class RoutineEditor extends BorderPane {
             resumable.isSelected(),
             readLines(imports),
             readLines(sharedOperations),
-            body.getText()
+            body.getText(),
+            selected == null ? readLines(inputFields) : List.of()
         );
     }
 
@@ -1815,6 +1844,7 @@ public class RoutineEditor extends BorderPane {
         }
         setTextIfChanged(imports, source.imports() == null ? "" : String.join("\n", source.imports()));
         setTextIfChanged(sharedOperations, source.sharedOperations() == null ? "" : String.join("\n", source.sharedOperations()));
+        setTextIfChanged(inputFields, selected == null && source.inputFields() != null ? String.join("\n", source.inputFields()) : "");
         String targetBody = source.body() == null ? "" : source.body();
         if (!body.getText().equals(targetBody)) {
             body.replaceText(targetBody);
@@ -2219,7 +2249,7 @@ public class RoutineEditor extends BorderPane {
             diagnostics.setText("Cannot compile: " + validation);
             bottomTabs.getSelectionModel().select(diagnosticsTab);
             if (source.className().isBlank()) title.requestFocus();
-            else if (source.inputType().isBlank()) inputType.requestFocus();
+            else if (source.inputType().isBlank() && source.inputFields().isEmpty()) inputType.requestFocus();
             else if (source.outputType().isBlank()) outputType.requestFocus();
             return;
         }
@@ -2414,6 +2444,10 @@ public class RoutineEditor extends BorderPane {
 
     TextArea sharedOperationsArea() {
         return sharedOperations;
+    }
+
+    TextArea inputFieldsArea() {
+        return inputFields;
     }
 
     TextArea diagnosticsArea() {

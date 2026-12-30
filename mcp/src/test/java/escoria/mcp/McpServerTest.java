@@ -187,9 +187,9 @@ class McpServerTest {
               "name":"compile_routine",
               "arguments":{
                 "className":"escoria.routines.custom.Demo",
-                "inputType":"java.lang.String",
+                "inputFields":["String text","Long windowHandle"],
                 "outputType":"java.lang.String",
-                "body":"return input;"
+                "body":"return input.text();"
               }
             }}
             """);
@@ -198,6 +198,7 @@ class McpServerTest {
         assertTrue(payload.path("note").asText().contains("Restart Core"));
         assertNotNull(fake.lastRoutine);
         assertEquals("escoria.routines.custom.Demo", fake.lastRoutine.className());
+        assertEquals(List.of("String text", "Long windowHandle"), fake.lastRoutine.inputFields());
 
         ObjectNode writeCfg = server.handleLine("""
             {"jsonrpc":"2.0","id":26,"method":"tools/call","params":{

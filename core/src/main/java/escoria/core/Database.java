@@ -265,6 +265,11 @@ public class Database {
                     "ALTER TABLE routines ADD COLUMN shared_operations TEXT NOT NULL DEFAULT '[]'"
                 );
             }
+            if (!columns.contains("input_fields")) {
+                handle.execute(
+                    "ALTER TABLE routines ADD COLUMN input_fields TEXT NOT NULL DEFAULT '[]'"
+                );
+            }
         });
 
         synchronized (readerLock) {
@@ -726,16 +731,19 @@ public class Database {
         var imports = source.imports() == null ? List.<String>of() : source.imports();
         var sharedOperations = source.sharedOperations() == null
             ? List.<String>of() : source.sharedOperations();
+        var inputFields = source.inputFields() == null
+            ? List.<String>of() : source.inputFields();
 
         return submit(handle -> {
             String importsJson = MAPPER.writeValueAsString(imports);
             String sharedOperationsJson = MAPPER.writeValueAsString(sharedOperations);
+            String inputFieldsJson = MAPPER.writeValueAsString(inputFields);
 
             handle.createUpdate("""
                 INSERT INTO routines (
-                    class_name, title, description, family, input_type, output_type, resumable, imports, shared_operations, body
+                    class_name, title, description, family, input_type, output_type, resumable, imports, shared_operations, input_fields, body
                 ) VALUES (:className, :title, :description, :family, :inputType, :outputType,
-                          :resumable, :imports, :sharedOperations, :body)
+                          :resumable, :imports, :sharedOperations, :inputFields, :body)
                 ON CONFLICT(class_name) DO UPDATE SET
                     title = excluded.title,
                     description = excluded.description,
@@ -745,6 +753,7 @@ public class Database {
                     resumable = excluded.resumable,
                     imports = excluded.imports,
                     shared_operations = excluded.shared_operations,
+                    input_fields = excluded.input_fields,
                     body = excluded.body
                 """)
                 .bind("className", source.className())
@@ -756,6 +765,7 @@ public class Database {
                 .bind("resumable", source.resumable())
                 .bind("imports", importsJson)
                 .bind("sharedOperations", sharedOperationsJson)
+                .bind("inputFields", inputFieldsJson)
                 .bind("body", source.body())
                 .execute();
         });
