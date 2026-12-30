@@ -645,10 +645,11 @@ public final class McpServer {
         boolean resumable = args.has("resumable") && args.get("resumable").asBoolean(false);
         List<String> imports = stringList(args.get("imports"));
         List<String> sharedOps = stringList(args.get("sharedOperations"));
+        List<String> inputFields = stringList(args.get("inputFields"));
         String body = args.has("body") && !args.get("body").isNull() ? args.get("body").asText() : "";
         return new RoutineSource(
             className, title, description, family, inputType, outputType,
-            resumable, imports, sharedOps, body
+            resumable, imports, sharedOps, body, inputFields
         );
     }
 
@@ -682,6 +683,7 @@ public final class McpServer {
         props.set("resumable", prop("boolean", "Whether to generate a ResumableRoutine supporting checkpoint(...)."));
         props.set("imports", arrayProp("string", "Explicit Java class imports."));
         props.set("sharedOperations", arrayProp("string", "Optional shared Operation declarations ('<Type> <name>')."));
+        props.set("inputFields", arrayProp("string", "Optional compound input record fields ('<Type> <name>'); generates an inner public record Input when family is empty."));
         props.set("body", prop("string", "Raw Java statements for the execute method body."));
         return schema(props, List.of("className", "body"));
     }
