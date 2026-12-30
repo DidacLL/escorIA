@@ -1,0 +1,7 @@
+# Product design — Stage 2
+
+Start with the [design landing](LANDING.md): actual owner tasks, accepted product direction, and selective access to the supplied visual studies. Develop the product concept and visual identity with the engineer. Coordinate with Dashboard #177/#178 and Companion #187; learn from experiments #126 and coordinate concrete shared needs through the Stage 2 plan.
+
+Dashboard journeys, including discovery, authoring, data, results, history and experimentation, build on merged Dashboard #124, using the [Windows product review](https://github.com/DidacLL/escorIA/blob/c0cd6ca3e0b3983c1eb10763fd32819ea9c69837/.agents/stage2/design/PRODUCT-REVIEW.md) and open findings as evidence. Evaluate proposed designs through actual use on Windows.
+
+Use the [accepted product expansion interview](../../../documentation/STAGE-2-PRODUCT-EXPANSION.md), especially sections 2 and 11–12, to settle the owner-facing configuration of established assistance with #177 and concrete interaction opportunities with #187. The engineer has accepted the [Companion development guide](studies/escorIA-companion-design-study.html) for the creature's morphology, motion, expressions and presentation, including its automatically derived or manually configured geometric shadow. Use it with the agreed product interactions to develop #187. Concrete JavaFX integration, computational reaction selection and event/result contracts remain development work.
