@@ -3,6 +3,7 @@ package escoria.core;
 import escoria.protocol.InputHint;
 
 import escoria.toolkit.DesktopEvents;
+import escoria.toolkit.DesktopSelection;
 
 import java.io.IOException;
 import java.util.EnumSet;
@@ -21,7 +22,7 @@ import java.util.UUID;
  */
 @Describe(
     title = "Global Hotkey Trigger",
-    value = "Fires an Operation or Routine from a global OS keystroke combination anywhere on the desktop, even when Dashboard and Companion are closed. Enable toggle mode to start/stop an ongoing Routine with the same shortcut."
+    value = "Fires an Operation or Routine from a global OS keystroke combination anywhere on the desktop, even when Dashboard and Companion are closed. Enable toggle mode to start/stop an ongoing Routine with the same shortcut. Bind a Routine accepting DesktopSelection.Origin without configured input to receive the window at invocation (null when unavailable)."
 )
 public class HotkeyTrigger extends Trigger {
 
@@ -107,8 +108,13 @@ public class HotkeyTrigger extends Trigger {
         for (Modifier modifier : chord.modifiers()) {
             modifiers.add(DesktopEvents.Modifier.valueOf(modifier.name()));
         }
-        registrationId = core.getDesktopTriggerMonitor().registerHotkey(
-            modifiers, chord.key(), chord.canonical(), this::onPressed);
+        var monitor = core.getDesktopTriggerMonitor();
+        var inputType = core.getOperations().get(getOperationClass().getName()).inputType();
+        if (inputType == DesktopSelection.Origin.class && getInput() == null) {
+            registrationId = monitor.registerHotkeyWithOrigin(modifiers, chord.key(), chord.canonical(), this::onPressed);
+        } else {
+            registrationId = monitor.registerHotkey(modifiers, chord.key(), chord.canonical(), () -> onPressed(null));
+        }
     }
 
     @Override
@@ -120,11 +126,11 @@ public class HotkeyTrigger extends Trigger {
         }
     }
 
-    void onPressed() {
+    void onPressed(DesktopSelection.Origin origin) {
         if (!isEnabled()) {
             return;
         }
-        activate(null);
+        activate(origin);
     }
 
     @Override

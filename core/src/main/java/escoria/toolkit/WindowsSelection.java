@@ -320,7 +320,7 @@ enum WindowsSelection implements DesktopSelection {
         throw new IOException("Unexpected Windows UI Automation helper response framing.");
     }
 
-    private static Origin originOf(WindowsAppWindows.Candidate candidate) {
+    static Origin originOf(WindowsAppWindows.Candidate candidate) {
         long pid = candidate.window().processId();
         return new Origin(
             WindowsAppWindows.handleValue(candidate),
