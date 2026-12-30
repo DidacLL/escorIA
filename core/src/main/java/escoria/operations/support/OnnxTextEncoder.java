@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -18,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Configured text encoder shared by embedding computations. */
 public final class OnnxTextEncoder implements AutoCloseable {
     private static final String SETTINGS = "embedding.onnx";
-    private record CachedHash(long size, long lastModifiedMillis, String sha256) {}
+    private record CachedHash(long size, FileTime lastModified, Object fileKey, String sha256) {}
     private static final ConcurrentHashMap<Path, CachedHash> FILE_HASH_CACHE = new ConcurrentHashMap<>();
     private final OnnxSupport.LoadedModel model;
     private final String queryPrefix;
@@ -34,7 +35,7 @@ public final class OnnxTextEncoder implements AutoCloseable {
         passagePrefix = config.prefix(SETTINGS + ".passagePrefix");
         vectorOutput = config.get(SETTINGS + ".output", "last_hidden_state");
         pooling = parsePooling(config.get(SETTINGS + ".pooling", "mean"));
-        modelId = identity(config);
+        modelId = identity(config, queryPrefix, passagePrefix, vectorOutput, pooling);
         model = OnnxSupport.open(config, SETTINGS);
     }
 
@@ -73,15 +74,39 @@ public final class OnnxTextEncoder implements AutoCloseable {
 
     @Override public void close() { model.close(); }
 
-    // Identity covers self-contained ONNX and tokenizer files and encoding settings.
-    // External ONNX tensor files are not included; use self-contained exports.
-    private String identity(ModelConfig config) throws IOException {
+    // Identity covers the ONNX graph, any sibling external tensor data, tokenizer, and encoding settings.
+    // ONNX exports may keep weights in either common sibling naming convention.
+    static String identity(ModelConfig config, String queryPrefix, String passagePrefix,
+                           String vectorOutput, Pooling pooling) throws IOException {
         try {
             var digest = MessageDigest.getInstance("SHA-256");
-            for (String value : new String[] {"onnx-text-v1", fileHash(config.requirePath(SETTINGS + ".model")),
-                    fileHash(config.requirePath(SETTINGS + ".tokenizer")), queryPrefix, passagePrefix,
-                    vectorOutput, poolingIdentity(pooling),
-                    Integer.toString(config.getInt(SETTINGS + ".maxTokens", 512))}) {
+            Path modelPath = config.requirePath(SETTINGS + ".model");
+            var values = new java.util.ArrayList<String>();
+            // Preserve IDs for the established self-contained export format. External weights
+            // extend the identity only when present, correcting the previously incomplete case.
+            values.add("onnx-text-v1");
+            values.add(fileHash(modelPath));
+            var externalWeights = new java.util.ArrayList<Path>(2);
+            for (String suffix : new String[] {"_data", ".data"}) {
+                Path external = modelPath.resolveSibling(modelPath.getFileName() + suffix);
+                if (Files.isRegularFile(external)) {
+                    externalWeights.add(external);
+                }
+            }
+            if (!externalWeights.isEmpty()) {
+                values.add("external-weights-v1");
+                for (Path external : externalWeights) {
+                    values.add(external.getFileName().toString());
+                    values.add(fileHash(external));
+                }
+            }
+            values.add(fileHash(config.requirePath(SETTINGS + ".tokenizer")));
+            values.add(queryPrefix);
+            values.add(passagePrefix);
+            values.add(vectorOutput);
+            values.add(poolingIdentity(pooling));
+            values.add(Integer.toString(config.getInt(SETTINGS + ".maxTokens", 512)));
+            for (String value : values) {
                 byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
                 digest.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.length).array());
                 digest.update(bytes);
@@ -98,9 +123,10 @@ public final class OnnxTextEncoder implements AutoCloseable {
         Path normalized = path.toAbsolutePath().normalize();
         BasicFileAttributes attrs = Files.readAttributes(normalized, BasicFileAttributes.class);
         long size = attrs.size();
-        long mtime = attrs.lastModifiedTime().toMillis();
+        FileTime mtime = attrs.lastModifiedTime();
         CachedHash cached = FILE_HASH_CACHE.get(normalized);
-        if (cached != null && cached.size() == size && cached.lastModifiedMillis() == mtime) {
+        if (cached != null && cached.size() == size && cached.lastModified().equals(mtime)
+                && java.util.Objects.equals(cached.fileKey(), attrs.fileKey())) {
             return cached.sha256();
         }
         var digest = MessageDigest.getInstance("SHA-256");
@@ -110,7 +136,7 @@ public final class OnnxTextEncoder implements AutoCloseable {
             while ((n = in.read(buffer)) != -1) digest.update(buffer, 0, n);
         }
         String sha256 = HexFormat.of().formatHex(digest.digest());
-        FILE_HASH_CACHE.put(normalized, new CachedHash(size, mtime, sha256));
+        FILE_HASH_CACHE.put(normalized, new CachedHash(size, mtime, attrs.fileKey(), sha256));
         return sha256;
     }
 

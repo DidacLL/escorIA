@@ -27,10 +27,11 @@ public interface TextScoreMatrix extends Family<TextScoreMatrix.Input, TextScore
     }
 
     static Operation<Input, Result> best(Core core) {
-        return new LexicalScoreMatrix(core);
+        return new LexicalScoreMatrix(java.util.Objects.requireNonNull(core, "core"));
     }
 
     static Class<? extends Operation<Input, Result>> adaptive(Core core) {
+        java.util.Objects.requireNonNull(core, "core");
         return LexicalScoreMatrix.class;
     }
 }

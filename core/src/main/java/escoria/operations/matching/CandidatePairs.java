@@ -13,11 +13,15 @@ import java.util.Set;
 record CandidatePairs(Set<String> left, Set<String> right, List<PairWeight> eligible) {
 
     static CandidatePairs from(PairAssignment.Input input) {
+        java.util.Objects.requireNonNull(input, "input");
         var left = new LinkedHashSet<>(input.leftItems() == null ? List.<String>of() : input.leftItems());
         var right = new LinkedHashSet<>(input.rightItems() == null ? List.<String>of() : input.rightItems());
         var eligible = new ArrayList<PairWeight>();
         if (input.weights() != null) {
             for (var pair : input.weights()) {
+                if (pair == null) {
+                    throw new IllegalArgumentException("Pair weight entry must not be null.");
+                }
                 if (!Double.isFinite(pair.weight())) {
                     throw new IllegalArgumentException("A pair weight must be finite.");
                 }

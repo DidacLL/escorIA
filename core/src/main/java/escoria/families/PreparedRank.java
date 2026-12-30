@@ -34,11 +34,13 @@ public interface PreparedRank extends Family<PreparedRank.Input, PreparedRank.Re
 
     /** Selects the best configured implementation for this Core's application root. */
     static Class<? extends Operation<Input, Result>> best(Core core) {
-        return OnnxTextEncoder.isConfigured(core.getRoot()) ? PreparedVectorRankRoutine.class : PreparedLexicalRank.class;
+        return OnnxTextEncoder.isConfigured(Objects.requireNonNull(core, "core").getRoot())
+            ? PreparedVectorRankRoutine.class : PreparedLexicalRank.class;
     }
 
     static Class<? extends Operation<Input, Result>> adaptive() {
-        return OnnxTextEncoder.isConfigured() ? PreparedHybridRankRoutine.class : PreparedLexicalRank.class;
+        return OnnxTextEncoder.isConfigured() && Runtime.getRuntime().availableProcessors() >= 2
+            ? PreparedHybridRankRoutine.class : PreparedLexicalRank.class;
     }
 
     static Class<? extends Operation<Input, Result>> adaptive(Core core) {

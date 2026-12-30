@@ -40,9 +40,10 @@ public class PatternExtract extends Operation<Extract.Input, Extract.Result> imp
     /**
      * Matches numeric literals plus an optional unit suffix:
      * <ul>
-     *   <li>Group 2: unambiguous symbol units ({@code %}, {@code °C}, {@code °F}) or directly
-     *       attached alphanumeric suffixes ({@code 25ms}, {@code 10kg}).</li>
-     *   <li>Group 3: space-separated alphanumeric token attached only when explicitly referenced
+     *   <li>Group 1: numeric literal.</li>
+     *   <li>Group 2: unambiguous symbol units ({@code %}, {@code °C}, {@code °F}).</li>
+     *   <li>Group 3: directly attached alphanumeric suffixes ({@code 25ms}, {@code 10kg}).</li>
+     *   <li>Group 4: space-separated alphanumeric token attached only when explicitly referenced
      *       in the caller's target tokens (language-agnostic, no hardcoded stopword list).</li>
      * </ul>
      */

@@ -11,6 +11,7 @@ import escoria.operations.classification.VectorCentroidFit;
 import escoria.operations.support.OnnxTextEncoder;
 import escoria.routines.classification.CentroidClassifyRoutine;
 import escoria.toolkit.ComputationalStateStore;
+import java.util.Objects;
 
 /**
  * Classifies text against a named prepared model trained from labeled examples, without refitting.
@@ -48,12 +49,13 @@ public interface PreparedClassify extends Family<PreparedClassify.Input, Prepare
         return OnnxTextEncoder.isConfigured() ? CentroidClassifyRoutine.class : FittedNaiveBayesClassify.class;
     }
 
-    /** Balanced default that requires no external ONNX encoder. */
     /** Selects the best configured implementation for this Core's application root. */
     static Class<? extends Operation<Input, Result>> best(Core core) {
+        Objects.requireNonNull(core, "core");
         return OnnxTextEncoder.isConfigured(core.getRoot()) ? CentroidClassifyRoutine.class : FittedNaiveBayesClassify.class;
     }
 
+    /** Balanced default that requires no external ONNX encoder. */
     static Class<? extends Operation<Input, Result>> adaptive() {
         return FittedNaiveBayesClassify.class;
     }
@@ -69,7 +71,7 @@ public interface PreparedClassify extends Family<PreparedClassify.Input, Prepare
 
     /** Selects a prepared classifier using the running Core's retained artifacts and settings. */
     static Class<? extends Operation<Input, Result>> forModel(Core core, String modelName) {
-        var root = core.getRoot();
+        var root = Objects.requireNonNull(core, "core").getRoot();
         return forModel(ComputationalStateStore.forApplicationRoot(root), OnnxTextEncoder.isConfigured(root), modelName);
     }
 
