@@ -9,8 +9,6 @@ import java.net.URI;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -488,7 +486,7 @@ final class ResourceSetupBackend {
                 .filter(dir -> !dir.equals(primaryTarget))
                 .filter(dir -> {
                     String name = dir.getFileName().toString();
-                    return !isStagingName(name)
+                    return !ResourceFileTransfer.isStagingName(name)
                         && (name.equals(entry.id()) || name.startsWith(entry.id() + "-"));
                 })
                 .sorted(Comparator.comparing(dir -> dir.getFileName().toString()))
@@ -507,11 +505,7 @@ final class ResourceSetupBackend {
     }
 
     private static boolean isStagingDirectory(Path name) {
-        return name != null && isStagingName(name.toString());
-    }
-
-    private static boolean isStagingName(String name) {
-        return name.startsWith(".setup-") || name.startsWith("setup-");
+        return name != null && ResourceFileTransfer.isStagingName(name.toString());
     }
 
     private void validateInstalled(CatalogEntry entry, Path directory, BooleanSupplier cancelled)
@@ -820,12 +814,8 @@ final class ResourceSetupBackend {
     private static boolean blank(String value) { return value == null || value.isBlank(); }
 
     private static String fingerprint(List<ResourceFile> files) {
-        try {
-            var digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(JSON.writeValueAsBytes(files))).substring(0, 16);
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new AssertionError("SHA-256 unavailable", impossible);
-        }
+        return HexFormat.of().formatHex(
+            ResourceFileTransfer.sha256Digest().digest(JSON.writeValueAsBytes(files))).substring(0, 16);
     }
 
     private static List<LocalField> localFields(Capability capability) {

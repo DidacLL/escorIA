@@ -302,18 +302,20 @@ final class ResourceSetupWindow {
         optional.getChildren().setAll(optionalHeading, llamaPane);
         var task = new Task<SetupChoices>() {
             @Override protected SetupChoices call() throws IOException {
-                boolean recommended = accelerationSetup.isRecommended(snapshot);
+                Optional<AccelerationSetup.ManagedDownload> download = Optional.empty();
                 Optional<Path> configured = Optional.empty();
                 Optional<Path> detected = Optional.empty();
                 String gpuError = "";
                 try {
                     configured = accelerationSetup.configuredDirectory();
                     detected = accelerationSetup.detectDirectory();
+                    download = accelerationSetup.managedDownload(snapshot);
                 } catch (IOException failure) {
                     gpuError = message(failure);
                 }
+                boolean recommended = download.map(AccelerationSetup.ManagedDownload::recommended).orElse(false);
                 return new SetupChoices(backend.options(snapshot, recommended || configured.isPresent()),
-                    recommended, accelerationSetup.canInstallManaged(snapshot), accelerationSetup.managedDownloadBytes(),
+                    recommended, download.isPresent(), download.map(AccelerationSetup.ManagedDownload::bytes).orElse(0L),
                     configured, detected, gpuError);
             }
         };

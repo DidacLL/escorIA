@@ -306,8 +306,7 @@ final class LlamaCppSetup {
             : destination;
         Path staging = Files.createTempDirectory(base, "setup-");
         Path unpacked = Files.createDirectory(staging.resolve("runtime"));
-        boolean published = false;
-        boolean activated = false;
+        Path installed;
         Throwable primary = null;
         try (var client = ResourceFileTransfer.httpClient()) {
             for (Archive archive : option.archives()) {
@@ -327,6 +326,7 @@ final class LlamaCppSetup {
             }
             progress.accept("Checking " + option.title() + " compatibility");
             checkRuntime(executable, option, cancelled);
+            ResourceFileTransfer.checkCancelled(cancelled);
             Path relative = unpacked.relativize(executable);
             try {
                 ResourceFileTransfer.moveDirectory(unpacked, target);
@@ -334,21 +334,19 @@ final class LlamaCppSetup {
                 target = ResourceFileTransfer.safeChild(base, option.id() + "-" + UUID.randomUUID());
                 ResourceFileTransfer.moveDirectory(unpacked, target);
             }
-            published = true;
-            ResourceFileTransfer.checkCancelled(cancelled);
-            Path installed = target.resolve(relative);
-            if (activate) {
-                writeSettingIfUnchanged(BINARY, installed, originalSetting);
-                activated = true;
-            }
-            return installed;
+            installed = target.resolve(relative);
         } catch (Throwable failure) {
             primary = failure;
             throw failure;
         } finally {
             ResourceFileTransfer.cleanupTree(staging, primary);
-            if (published && activate && !activated) ResourceFileTransfer.cleanupTree(target, primary);
         }
+        // Keep the verified runtime directory on disk even if configuration activation fails or preserves an owner edit.
+        if (activate) {
+            ResourceFileTransfer.checkCancelled(cancelled);
+            writeSettingIfUnchanged(BINARY, installed, originalSetting);
+        }
+        return installed;
     }
 
     static boolean isCompatibleConfiguredCandidate(Path configured, Path managedBase, String optionId) {
@@ -362,7 +360,7 @@ final class LlamaCppSetup {
         Path rel = managedBase.relativize(configured);
         if (rel.getNameCount() == 0) return false;
         String dirName = rel.getName(0).toString();
-        return !isStagingName(dirName) && (dirName.equals(optionId) || dirName.startsWith(optionId + "-"));
+        return !ResourceFileTransfer.isStagingName(dirName) && (dirName.equals(optionId) || dirName.startsWith(optionId + "-"));
     }
 
     private Path verifyExistingManagedDirectory(Path directory, RuntimeOption option, Consumer<String> progress,
@@ -371,7 +369,7 @@ final class LlamaCppSetup {
             throw new IOException("Damaged installation at " + directory.getFileName() + ": expected a directory.");
         }
         try (var entries = Files.list(directory)) {
-            if (entries.anyMatch(path -> isStagingName(path.getFileName().toString()))) {
+            if (entries.anyMatch(path -> ResourceFileTransfer.isStagingName(path.getFileName().toString()))) {
                 throw new IOException("Incomplete installation in " + directory.getFileName()
                     + ": unfinished staging files present.");
             }
@@ -397,7 +395,7 @@ final class LlamaCppSetup {
             candidates = stream.filter(Files::isDirectory)
                 .filter(dir -> {
                     String name = dir.getFileName().toString();
-                    return !isStagingName(name) && name.startsWith(option.id() + "-");
+                    return !ResourceFileTransfer.isStagingName(name) && name.startsWith(option.id() + "-");
                 })
                 .sorted(Comparator.comparing(dir -> dir.getFileName().toString()))
                 .toList();
@@ -415,16 +413,12 @@ final class LlamaCppSetup {
         return Optional.empty();
     }
 
-    private static boolean isStagingName(String name) {
-        return name.startsWith("setup-") || name.startsWith(".setup-");
-    }
-
     private static Optional<Path> findUnified(Path base) throws IOException {
         var found = new ArrayList<Path>();
         Files.walkFileTree(base, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
-                if (!dir.equals(base) && isStagingName(dir.getFileName().toString())) {
+                if (!dir.equals(base) && ResourceFileTransfer.isStagingName(dir.getFileName().toString())) {
                     return FileVisitResult.SKIP_SUBTREE;
                 }
                 return FileVisitResult.CONTINUE;

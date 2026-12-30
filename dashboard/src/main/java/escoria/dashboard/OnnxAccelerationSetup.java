@@ -35,18 +35,8 @@ class OnnxAccelerationSetup implements AccelerationSetup {
     }
 
     @Override
-    public boolean isRecommended(SystemResources resources) {
-        return false;
-    }
-
-    @Override
-    public boolean canInstallManaged(SystemResources resources) {
-        return false;
-    }
-
-    @Override
-    public long managedDownloadBytes() {
-        return 0L;
+    public Optional<ManagedDownload> managedDownload(SystemResources resources) throws IOException {
+        return Optional.empty();
     }
 
     @Override
@@ -61,13 +51,21 @@ class OnnxAccelerationSetup implements AccelerationSetup {
         Optional<Path> explicit = settingsDirectory(settings()).filter(OnnxAccelerationSetup::hasCoreRuntimeFiles);
         if (explicit.isPresent()) return explicit;
         Optional<Path> preferred = preferredManagedDirectory();
-        if (preferred.isPresent() && hasCoreRuntimeFiles(preferred.get())) return preferred;
+        if (preferred.isPresent() && isManagedRuntimeCandidate(preferred.get())) return preferred;
         if (Files.isDirectory(managedBase)) {
             try (var children = Files.list(managedBase)) {
-                return children.filter(OnnxAccelerationSetup::hasCoreRuntimeFiles).findFirst();
+                return children.filter(Files::isDirectory)
+                    .filter(dir -> !ResourceFileTransfer.isStagingName(dir.getFileName().toString()))
+                    .sorted(java.util.Comparator.comparing(dir -> dir.getFileName().toString()))
+                    .filter(this::isManagedRuntimeCandidate)
+                    .findFirst();
             }
         }
         return Optional.empty();
+    }
+
+    protected boolean isManagedRuntimeCandidate(Path directory) {
+        return hasCoreRuntimeFiles(directory);
     }
 
     protected Optional<Path> preferredManagedDirectory() {

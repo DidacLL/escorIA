@@ -652,12 +652,27 @@ public class OperationInput extends VBox {
                         new FileChooser.ExtensionFilter("All files", "*.*")
                     );
                     if (chosen != null) {
-                        try {
-                            text.setText(InputMediaSupport.readUtf8Text(chosen));
-                            hideInlineMessage(statusLabel);
-                        } catch (IOException failure) {
-                            showInlineMessage(statusLabel, "Could not load text: " + failure.getMessage());
-                        }
+                        loadText.setDisable(true);
+                        showInlineMessage(statusLabel, "Loading text…");
+                        Thread.ofPlatform().daemon().name("escoria-input-load-text").start(() -> {
+                            try {
+                                long size = java.nio.file.Files.size(chosen);
+                                if (size > 2L * 1024 * 1024) {
+                                    throw new IOException("File is larger than 2 MiB; pass its path instead.");
+                                }
+                                String loaded = InputMediaSupport.readUtf8Text(chosen);
+                                javafx.application.Platform.runLater(() -> {
+                                    text.setText(loaded);
+                                    hideInlineMessage(statusLabel);
+                                    loadText.setDisable(false);
+                                });
+                            } catch (IOException failure) {
+                                javafx.application.Platform.runLater(() -> {
+                                    showInlineMessage(statusLabel, "Could not load text: " + failure.getMessage());
+                                    loadText.setDisable(false);
+                                });
+                            }
+                        });
                     }
                 });
 

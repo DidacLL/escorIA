@@ -12,11 +12,9 @@ interface AccelerationSetup {
 
     String CATALOG_FILE = "acceleration-recommendations.json";
 
-    boolean isRecommended(SystemResources resources);
+    record ManagedDownload(boolean recommended, long bytes) {}
 
-    boolean canInstallManaged(SystemResources resources);
-
-    long managedDownloadBytes();
+    Optional<ManagedDownload> managedDownload(SystemResources resources) throws IOException;
 
     Optional<Path> configuredDirectory() throws IOException;
 

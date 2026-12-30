@@ -106,7 +106,6 @@ public class RunComparison extends BorderPane {
     private boolean updatingSelectors;
     private boolean loadingRuns;
     private boolean reloadRequested;
-    private boolean observing;
 
     public RunComparison() {
         this(null, null);
@@ -252,7 +251,6 @@ public class RunComparison extends BorderPane {
     }
 
     public void setObserving(boolean observing) {
-        this.observing = observing;
         if (observing) {
             refresh();
         }

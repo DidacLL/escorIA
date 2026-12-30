@@ -141,7 +141,9 @@ public class LogView extends BorderPane {
         } else {
             timer.stop();
             filterDelay.stop();
-            readerExecutor.execute(this::closeReader);
+            if (!readerExecutor.isShutdown()) {
+                readerExecutor.execute(this::closeReader);
+            }
         }
     }
 

@@ -314,7 +314,11 @@ final class ResourceFileTransfer {
         }
     }
 
-    private static MessageDigest sha256Digest() {
+    static boolean isStagingName(String name) {
+        return name != null && (name.startsWith(".setup-") || name.startsWith("setup-"));
+    }
+
+    static MessageDigest sha256Digest() {
         try {
             return MessageDigest.getInstance("SHA-256");
         } catch (NoSuchAlgorithmException impossible) {
