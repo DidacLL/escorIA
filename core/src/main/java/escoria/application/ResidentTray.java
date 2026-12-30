@@ -23,6 +23,7 @@ final class ResidentTray implements AutoCloseable {
 
     private static final Logger LOG = Logger.getLogger(ResidentTray.class.getName());
     private volatile TrayIcon icon;
+    private volatile Thread exitThread;
     private boolean exiting;
 
     static ResidentTray install(Core core) {
@@ -61,12 +62,12 @@ final class ResidentTray implements AutoCloseable {
             exit.setEnabled(false);
             open.setEnabled(false);
             showCompanion.setEnabled(false);
-            new Thread(() -> exitApplication(core, dashboard, companion, () -> {
+            exitThread = Thread.ofPlatform().daemon().name("escoria-tray-exit").start(() -> exitApplication(core, dashboard, companion, () -> {
                 exiting = false;
                 exit.setEnabled(true);
                 open.setEnabled(true);
                 showCompanion.setEnabled(true);
-            }), "escoria-tray-exit").start();
+            }));
         });
         menu.add(exit);
 
@@ -114,6 +115,7 @@ final class ResidentTray implements AutoCloseable {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         } finally {
+            exitThread = null;
             EventQueue.invokeLater(reset);
         }
     }
@@ -142,6 +144,10 @@ final class ResidentTray implements AutoCloseable {
 
     @Override
     public void close() {
+        Thread activeExit = exitThread;
+        if (activeExit != null && activeExit != Thread.currentThread()) {
+            activeExit.interrupt();
+        }
         if (icon == null) return;
         try {
             EventQueue.invokeAndWait(() -> {

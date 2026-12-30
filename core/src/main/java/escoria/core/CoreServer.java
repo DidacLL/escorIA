@@ -103,11 +103,12 @@ public class CoreServer {
                 // Stale socket file left behind by a previously killed process.
                 Files.deleteIfExists(socketPath);
             }
+            var address = UnixDomainSocketAddress.of(socketPath);
             var ch = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
             try {
-                ch.bind(UnixDomainSocketAddress.of(socketPath));
+                ch.bind(address);
                 serverChannel = ch;
-            } catch (IOException failure) {
+            } catch (IOException | RuntimeException | Error failure) {
                 close(ch);
                 throw failure;
             }

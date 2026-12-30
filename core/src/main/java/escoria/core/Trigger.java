@@ -1,8 +1,11 @@
 package escoria.core;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -169,5 +172,25 @@ public abstract class Trigger implements AutoCloseable {
         Object resolvedInput = TriggerInputResolver.resolve(info.inputType(), input, eventData);
         String callerId = name.isBlank() ? "trigger" : name;
         return core.getRunExecutor().runRaw(operationClass, resolvedInput, callerId);
+    }
+
+    static List<String> normalizeExtensions(List<String> raw) {
+        if (raw == null || raw.isEmpty()) {
+            return List.of();
+        }
+        var result = new ArrayList<String>(raw.size());
+        for (String ext : raw) {
+            if (ext == null || ext.isBlank()) {
+                continue;
+            }
+            String cleaned = ext.strip().toLowerCase(Locale.ROOT);
+            if (!cleaned.startsWith(".")) {
+                cleaned = "." + cleaned;
+            }
+            if (!result.contains(cleaned)) {
+                result.add(cleaned);
+            }
+        }
+        return List.copyOf(result);
     }
 }

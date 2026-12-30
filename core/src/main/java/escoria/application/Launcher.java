@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.logging.Level;
@@ -50,19 +49,15 @@ public final class Launcher {
         List<String> flags = args == null ? List.of() : List.of(args);
         int fireIndex = flags.indexOf(ApplicationPaths.FIRE_TRIGGER_ARGUMENT);
         if (fireIndex >= 0) {
-            if (fireIndex + 1 >= flags.size()) {
-                throw new IllegalArgumentException("--fire-trigger requires a Trigger UUID");
-            }
-            Path effectiveRoot = parseRootArgument(flags).orElse(ApplicationPaths.ROOT);
-            UUID triggerId = UUID.fromString(flags.get(fireIndex + 1).strip());
-            String payload = fireIndex + 2 < flags.size() ? normalizeTriggerPayload(flags.get(fireIndex + 2)) : null;
+            FireTriggerArgs parsed = parseFireTriggerArguments(flags);
+            Path effectiveRoot = parsed.root().orElse(ApplicationPaths.ROOT);
             Path appDir = resolveLauncherDirectory();
             fireTrigger(
                 effectiveRoot,
                 LocalProtocol.socketPath(effectiveRoot),
                 findExecutable(appDir, ApplicationPaths.CORE_LAUNCHER),
-                triggerId,
-                payload,
+                parsed.triggerId(),
+                parsed.payload(),
                 Launcher::startDetached,
                 STARTUP_TIMEOUT,
                 POLL_INTERVAL
@@ -110,6 +105,24 @@ public final class Launcher {
         }
     }
 
+    record FireTriggerArgs(UUID triggerId, String payload, Optional<Path> root) {}
+
+    static FireTriggerArgs parseFireTriggerArguments(List<String> flags) {
+        int fireIndex = flags == null ? -1 : flags.indexOf(ApplicationPaths.FIRE_TRIGGER_ARGUMENT);
+        if (fireIndex < 0 || fireIndex + 1 >= flags.size()) {
+            throw new IllegalArgumentException("--fire-trigger requires a Trigger UUID");
+        }
+        Optional<Path> root = parseRootArgument(flags);
+        int rootIndex = flags.indexOf(ApplicationPaths.ROOT_ARGUMENT);
+        UUID triggerId = UUID.fromString(flags.get(fireIndex + 1).strip());
+        String payload = null;
+        int payloadIndex = fireIndex + 2;
+        if (payloadIndex < flags.size() && payloadIndex != rootIndex) {
+            payload = normalizeTriggerPayload(flags.get(payloadIndex));
+        }
+        return new FireTriggerArgs(triggerId, payload, root);
+    }
+
     static Optional<Path> parseRootArgument(List<String> flags) {
         if (flags == null || flags.isEmpty()) {
             return Optional.empty();
@@ -118,7 +131,8 @@ public final class Launcher {
         if (index < 0) {
             return Optional.empty();
         }
-        if (index + 1 >= flags.size() || flags.get(index + 1) == null || flags.get(index + 1).isBlank()) {
+        if (index + 1 >= flags.size() || flags.get(index + 1) == null || flags.get(index + 1).isBlank()
+                || ApplicationPaths.FIRE_TRIGGER_ARGUMENT.equals(flags.get(index + 1).strip())) {
             throw new IllegalArgumentException(ApplicationPaths.ROOT_ARGUMENT + " requires a directory path");
         }
         String raw = normalizeTriggerPayload(flags.get(index + 1).strip());

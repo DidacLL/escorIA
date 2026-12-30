@@ -57,8 +57,8 @@ import io.github.classgraph.ClassInfo;
  *
  * <p>Owns startup and shutdown lifecycle: initializes writable directories and file logging, opens
  * SQLite ({@link Database}), discovers available {@link Operation} subclasses and {@link Family}
- * interfaces once at startup, resumes interrupted resumable Runs, and starts the loopback TCP
- * server ({@link CoreServer}).
+ * interfaces once at startup, resumes interrupted resumable Runs, and starts the local
+ * {@code AF_UNIX} IPC server ({@link CoreServer}).
  *
  * <p>Core runs independently of any frontend (Dashboard, Companion) and stays free of JSON or
  * transport concerns; JSON conversion belongs strictly to {@link CoreEndpoints} and {@link Database}.
@@ -113,21 +113,21 @@ public class Core {
     private final Path root;
     private final Path socketPath;
 
-    private Map<String, OperationInfo> operations = Map.of();
-    private Map<String, FamilyInfo> families = Map.of();
-    private Map<String, TriggerInfo> triggerTypes = Map.of();
+    private volatile Map<String, OperationInfo> operations = Map.of();
+    private volatile Map<String, FamilyInfo> families = Map.of();
+    private volatile Map<String, TriggerInfo> triggerTypes = Map.of();
     private volatile boolean lastDiscoveryUsedCache;
     private final OwnerNotifications ownerNotifications = new OwnerNotifications();
 
     private URLClassLoader routineClassLoader;
     private FileHandler logHandler;
-    private RunExecutor executor;
-    private RoutineCompiler routineCompiler;
-    private RoutineAuthoring routineAuthoring;
-    private Database database;
-    private CoreServer server;
-    private SystemResourceProbe resourceProbe;
-    private TriggerRegistry triggerRegistry;
+    private volatile RunExecutor executor;
+    private volatile RoutineCompiler routineCompiler;
+    private volatile RoutineAuthoring routineAuthoring;
+    private volatile Database database;
+    private volatile CoreServer server;
+    private volatile SystemResourceProbe resourceProbe;
+    private volatile TriggerRegistry triggerRegistry;
     private boolean startingOrRunning;
     private boolean ready;
     private volatile CountDownLatch stopped = new CountDownLatch(1);

@@ -800,18 +800,18 @@ public class Database {
         }
         String json;
         Reader reader = acquireReader();
-        boolean broken = false;
+        boolean succeeded = false;
         try {
             PreparedStatement query = reader.outputQuery();
             query.setString(1, id.toString());
             try (var rows = query.executeQuery()) {
                 json = rows.next() ? rows.getString(1) : null;
             }
+            succeeded = true;
         } catch (SQLException failure) {
-            broken = true;
             throw new IllegalStateException("Cannot read Run output " + id, failure);
         } finally {
-            if (broken) {
+            if (!succeeded || reader.handle.isClosed()) {
                 reader.close();
             } else {
                 releaseReader(reader);
@@ -832,7 +832,7 @@ public class Database {
         }
         var raw = new ArrayList<String>();
         Reader reader = acquireReader();
-        boolean broken = false;
+        boolean succeeded = false;
         try {
             PreparedStatement query = reader.intermediateOutputsQuery();
             query.setString(1, id.toString());
@@ -841,11 +841,11 @@ public class Database {
                     raw.add(rows.getString(1));
                 }
             }
+            succeeded = true;
         } catch (SQLException failure) {
-            broken = true;
             throw new IllegalStateException("Cannot read intermediate outputs for " + id, failure);
         } finally {
-            if (broken) {
+            if (!succeeded || reader.handle.isClosed()) {
                 reader.close();
             } else {
                 releaseReader(reader);

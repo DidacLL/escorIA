@@ -125,5 +125,17 @@ class LauncherTest {
             Launcher.parseRootArgument(List.of("--root", expected.toString(), "--fire-trigger", "id", "path")).orElseThrow()
         );
         assertTrue(Launcher.parseRootArgument(List.of("--fire-trigger", "id")).isEmpty());
+
+        var triggerId = java.util.UUID.randomUUID();
+        var afterFire = Launcher.parseFireTriggerArguments(
+            List.of("--fire-trigger", triggerId.toString(), "--root", expected.toString()));
+        assertEquals(triggerId, afterFire.triggerId());
+        assertEquals(expected, afterFire.root().orElseThrow());
+        assertEquals(null, afterFire.payload());
+
+        var withPayload = Launcher.parseFireTriggerArguments(
+            List.of("--root", expected.toString(), "--fire-trigger", triggerId.toString(), "doc.pdf"));
+        assertEquals("doc.pdf", withPayload.payload());
+        assertEquals(expected, withPayload.root().orElseThrow());
     }
 }

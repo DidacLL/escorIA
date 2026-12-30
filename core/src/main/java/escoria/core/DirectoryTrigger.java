@@ -5,7 +5,6 @@ import escoria.protocol.InputHint;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -116,25 +115,5 @@ public class DirectoryTrigger extends Trigger {
             }
         }
         return false;
-    }
-
-    private static List<String> normalizeExtensions(List<String> raw) {
-        if (raw == null || raw.isEmpty()) {
-            return List.of();
-        }
-        var result = new ArrayList<String>(raw.size());
-        for (String ext : raw) {
-            if (ext == null || ext.isBlank()) {
-                continue;
-            }
-            String cleaned = ext.strip().toLowerCase(Locale.ROOT);
-            if (!cleaned.startsWith(".")) {
-                cleaned = "." + cleaned;
-            }
-            if (!result.contains(cleaned)) {
-                result.add(cleaned);
-            }
-        }
-        return List.copyOf(result);
     }
 }
