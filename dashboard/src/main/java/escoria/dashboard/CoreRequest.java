@@ -132,15 +132,24 @@ public final class CoreRequest {
                 if (endpointEpoch != expectedEpoch) throw new IOException("Core connection changed");
                 return result;
             } catch (IOException failure) {
-                synchronized (state) {
-                    if (connection.client == current) {
-                        detach(connection);
-                        generation++;
-                    }
+                dropConnection(current);
+                throw failure;
+            } catch (RuntimeException | Error failure) {
+                if (!current.isConnected()) {
+                    dropConnection(current);
                 }
-                disconnect(current);
                 throw failure;
             }
+        }
+
+        private void dropConnection(CoreClient current) {
+            synchronized (state) {
+                if (connection.client == current) {
+                    detach(connection);
+                    generation++;
+                }
+            }
+            disconnect(current);
         }
     }
 

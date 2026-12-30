@@ -46,6 +46,12 @@ public class CoreClient {
         }
     }
 
+    /** Returns whether this client currently holds an open connection to Core. */
+    public boolean isConnected() {
+        SocketChannel current = channel;
+        return current != null && current.isOpen();
+    }
+
     /** Closes the connection to the Core without waiting on in-flight requests or interrupting Runs. */
     public void disconnect() throws IOException {
         SocketChannel current;
@@ -78,7 +84,7 @@ public class CoreClient {
         } catch (IOException | RuntimeException failure) {
             // Close the channel on any write/read/framing failure rather than reusing a desynchronized socket.
             try {
-                disconnect();
+                disconnectIfCurrent(current);
             } catch (IOException cleanup) {
                 failure.addSuppressed(cleanup);
             }
@@ -90,6 +96,16 @@ public class CoreClient {
         }
 
         return response;
+    }
+
+    private void disconnectIfCurrent(SocketChannel failed) throws IOException {
+        synchronized (connectionLock) {
+            if (channel != failed) {
+                return;
+            }
+            channel = null;
+        }
+        failed.close();
     }
 
     /** Checks whether the resident Core is responding to requests. */

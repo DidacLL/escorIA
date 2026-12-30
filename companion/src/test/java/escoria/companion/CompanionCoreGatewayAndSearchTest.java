@@ -83,6 +83,14 @@ class CompanionCoreGatewayAndSearchTest {
             gateway.fetchSnapshot();
             assertEquals(2, factoryCalls.get(), "Gateway should create a fresh client after I/O failure");
             assertEquals(2, client.connectCalls.get(), "Gateway should reconnect after I/O failure");
+
+            // Application-level Core errors keep the healthy persistent socket open.
+            client.failNextRunWithApplicationError = true;
+            assertThrows(IllegalStateException.class, () -> gateway.runOperation("escoria.routines.Bad", null));
+            assertEquals(1, client.disconnectCalls.get(), "Application error must not tear down healthy socket");
+            client.failNextRunWithApplicationError = false;
+            gateway.fetchSnapshot();
+            assertEquals(2, factoryCalls.get(), "Persistent client should still be reused after application error");
         } finally {
             gateway.shutdown();
         }
@@ -234,6 +242,8 @@ class CompanionCoreGatewayAndSearchTest {
         volatile boolean failNextNotifications;
         volatile boolean failConnection;
         volatile boolean failEmission;
+        volatile boolean failNextRunWithApplicationError;
+        volatile boolean connected;
         volatile Runnable onNotifications = () -> {};
         volatile String lastEmittedEvent;
         volatile String lastRunOperation;
@@ -245,10 +255,17 @@ class CompanionCoreGatewayAndSearchTest {
         public void connect() throws IOException {
             connectCalls.incrementAndGet();
             if (failConnection) throw new IOException("No Core connection");
+            connected = true;
+        }
+
+        @Override
+        public boolean isConnected() {
+            return connected;
         }
 
         @Override
         public void disconnect() {
+            connected = false;
             disconnectCalls.incrementAndGet();
         }
 
@@ -285,6 +302,9 @@ class CompanionCoreGatewayAndSearchTest {
 
         @Override
         public UUID run(String operationClass, Object input, String callerId) {
+            if (failNextRunWithApplicationError) {
+                throw new IllegalStateException("Unknown Operation: " + operationClass);
+            }
             lastRunOperation = operationClass;
             lastCallerId = callerId;
             return fixedRunId;
