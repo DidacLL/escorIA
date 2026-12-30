@@ -9,7 +9,6 @@ import java.net.URI;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -31,7 +30,6 @@ import java.util.function.Consumer;
 /** Provisions the explicitly selected non-LLM resources in the owner's application root. */
 final class ResourceSetupBackend {
     private static final ObjectMapper JSON = JsonMapper.builder().build();
-    private static final String CATALOG_RESOURCE = "/escoria/dashboard/resource-recommendations.json";
     static final String CATALOG_FILE = "resource-recommendations.json";
 
     enum Capability {
@@ -209,31 +207,7 @@ final class ResourceSetupBackend {
     }
 
     private List<CatalogEntry> readCatalog() throws IOException {
-        if (Files.notExists(catalogFile)) {
-            Files.createDirectories(catalogFile.getParent());
-            try (var template = ResourceSetupBackend.class.getResourceAsStream(CATALOG_RESOURCE)) {
-                if (template == null) {
-                    throw new IOException("Missing bundled resource recommendations");
-                }
-                Path temporary = Files.createTempFile(catalogFile.getParent(), ".recommendations-", ".tmp");
-                try {
-                    Files.write(temporary, template.readAllBytes(), StandardOpenOption.TRUNCATE_EXISTING);
-                    try {
-                        Files.move(temporary, catalogFile);
-                    } catch (FileAlreadyExistsException createdByOwner) {
-                        // Another configuration action initialized the owner file.
-                    }
-                } finally {
-                    Files.deleteIfExists(temporary);
-                }
-            }
-        }
-        final Catalog catalog;
-        try (var input = Files.newInputStream(catalogFile)) {
-            catalog = JSON.readValue(input, Catalog.class);
-        } catch (RuntimeException invalid) {
-            throw new IOException("Invalid resource recommendations in " + catalogFile, invalid);
-        }
+        Catalog catalog = RecommendationCatalog.read(catalogFile, Catalog.class);
         if (catalog == null || catalog.recommendations() == null) {
             throw new IOException("Resource recommendations are missing in " + catalogFile);
         }

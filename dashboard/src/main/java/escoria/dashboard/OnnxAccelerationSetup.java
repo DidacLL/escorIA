@@ -105,7 +105,7 @@ class OnnxAccelerationSetup implements AccelerationSetup {
 
     @Override
     public void cancelProcess() {
-        ResourceFileTransfer.destroyProcessTree(activeProcess.get());
+        SetupCommand.destroyProcessTree(activeProcess.get());
     }
 
     static boolean hasCoreRuntimeFiles(Path directory) {
@@ -136,7 +136,7 @@ class OnnxAccelerationSetup implements AccelerationSetup {
         if (isolateEnvironment) {
             configureIsolatedEnvironment(builder, directory);
         }
-        var result = ResourceFileTransfer.runCommand(builder, 120, activeProcess, cancelled,
+        var result = SetupCommand.run(builder, 120, activeProcess, cancelled,
             "GPU runtime verification timed out", "GPU runtime setup cancelled");
         if (result.exitCode() != 0) {
             String detail = result.output().strip();

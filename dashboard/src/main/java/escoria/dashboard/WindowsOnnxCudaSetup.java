@@ -3,9 +3,7 @@ package escoria.dashboard;
 import escoria.protocol.SystemResources;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
-import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -24,14 +22,12 @@ import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.zip.ZipFile;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Windows x64 managed ONNX CUDA runtime provisioning backed by an owner-editable catalog
  * ({@code configuration/acceleration-recommendations.json}).
  */
 final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
-    private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String CHECKSUMS_FILE = "checksums.sha256";
 
     record Archive(String name, String url, long bytes, String sha256, List<String> dlls) {
@@ -69,30 +65,9 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
     }
 
     BundleCatalog loadCatalog() throws IOException {
-        if (Files.notExists(catalogFile)) {
-            Files.createDirectories(catalogFile.getParent());
-            try (InputStream template = WindowsOnnxCudaSetup.class.getResourceAsStream(CATALOG_FILE)) {
-                if (template == null) throw new IOException("Missing bundled acceleration recommendations");
-                Path temporary = Files.createTempFile(catalogFile.getParent(), ".acceleration-", ".tmp");
-                try {
-                    Files.write(temporary, template.readAllBytes(), StandardOpenOption.TRUNCATE_EXISTING);
-                    try {
-                        Files.move(temporary, catalogFile);
-                    } catch (FileAlreadyExistsException createdByOwner) {
-                        // Another action initialized the owner file.
-                    }
-                } finally {
-                    Files.deleteIfExists(temporary);
-                }
-            }
-        }
-        try (InputStream input = Files.newInputStream(catalogFile)) {
-            BundleCatalog catalog = JSON.readValue(input, BundleCatalog.class);
-            loadedCatalog = catalog;
-            return catalog;
-        } catch (RuntimeException malformed) {
-            throw new IOException("Invalid acceleration recommendations in " + catalogFile, malformed);
-        }
+        BundleCatalog catalog = RecommendationCatalog.read(catalogFile, BundleCatalog.class);
+        loadedCatalog = catalog;
+        return catalog;
     }
 
     private BundleCatalog catalogOrDefault() {
@@ -134,8 +109,8 @@ final class WindowsOnnxCudaSetup extends OnnxAccelerationSetup {
 
     private static boolean compatibleGpu(SystemResources.Gpu gpu, BundleCatalog catalog) {
         if (gpu.vendor() != SystemResources.Gpu.Vendor.NVIDIA) return false;
-        return ResourceFileTransfer.versionAtLeast(gpu.computeCapability(), catalog.minimumComputeCapability())
-            && ResourceFileTransfer.versionAtLeast(gpu.driverVersion(), catalog.minimumDriverVersion());
+        return CudaCompatibility.versionAtLeast(gpu.computeCapability(), catalog.minimumComputeCapability())
+            && CudaCompatibility.versionAtLeast(gpu.driverVersion(), catalog.minimumDriverVersion());
     }
 
     @Override
