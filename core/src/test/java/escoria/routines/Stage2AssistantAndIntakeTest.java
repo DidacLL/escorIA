@@ -1,0 +1,228 @@
+package escoria.routines;
+
+import escoria.core.Core;
+import escoria.core.DirectoryTrigger;
+import escoria.core.EventTrigger;
+import escoria.protocol.CoreClient;
+import escoria.protocol.RunDTO;
+import escoria.routines.assistant.PromptAssistRoutine;
+import escoria.routines.assistant.PromptFeedbackRoutine;
+import escoria.routines.document.DocumentInboxIntakeRoutine;
+import escoria.routines.knowledge.KnowledgeRecallRoutine;
+import escoria.toolkit.ToolkitDatabase;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class Stage2AssistantAndIntakeTest {
+
+    @Test
+    void documentInboxIntakeChunksTextAndMakesItRecallableThroughPromptAssistant(@TempDir Path root) throws Exception {
+        Core core = new Core(root);
+        core.start();
+        try {
+            assertTrue(core.getOperations().containsKey(DocumentInboxIntakeRoutine.class.getName()));
+            assertTrue(core.getOperations().containsKey(PromptAssistRoutine.class.getName()));
+            assertTrue(core.getOperations().containsKey(PromptFeedbackRoutine.class.getName()));
+
+            Path inbox = root.resolve("inbox");
+            Files.createDirectories(inbox);
+            Path doc = inbox.resolve("release-checklist.md");
+            String body = "Section 1: Verify AF_UNIX socket cleanup on shutdown and confirm no stale socket files remain after orderly termination across Windows and Linux.\n\n"
+                + "Section 2: Confirm escorIA-cli prints valid JSON on stdout and returns non-zero exit codes when invoked with invalid arguments or an unreachable Core.\n\n"
+                + "Section 3: Keep toolkit strictly acyclic and free of escoria.core imports so Routine-owned SQLite stores remain cleanly separated from Core runtime persistence.";
+            Files.writeString(doc, body, StandardCharsets.UTF_8);
+
+            DocumentInboxIntakeRoutine.Result ingested = core.run(
+                DocumentInboxIntakeRoutine.class,
+                new DocumentInboxIntakeRoutine.Input(doc.toString(), null, null, List.of("release"), 250)
+            ).await();
+
+            assertEquals("documents", ingested.area());
+            assertEquals("release-checklist.md", ingested.documentTitle());
+            assertTrue(ingested.chunksIndexed() >= 2);
+            assertFalse(ingested.usedOcr());
+
+            // PromptAssistRoutine with no explicit area falls back from empty 'personal' to 'documents'.
+            PromptAssistRoutine.Result answer = core.run(
+                PromptAssistRoutine.class,
+                new PromptAssistRoutine.Input("escorIA-cli valid JSON stdout")
+            ).await();
+
+            assertEquals("RECALL", answer.route());
+            assertEquals("documents", answer.area());
+            assertFalse(answer.matches().isEmpty());
+            assertTrue(answer.summary().contains("escorIA-cli"));
+        } finally {
+            core.stop();
+            evictAssistantAndKnowledgeDbs(root, "documents", "personal");
+        }
+    }
+
+    @Test
+    void promptAssistantRoutesExplicitCaptureAndImprovesViaTaughtPreferences(@TempDir Path root) throws Exception {
+        Core core = new Core(root);
+        core.start();
+        try {
+            // 1. Explicit capture via Companion prompt EventTrigger.
+            var client = new CoreClient();
+            try {
+                client.connect(core.getSocketPath());
+                client.declareEvent("companion.prompt", "Prompt box input");
+                client.createTrigger(
+                    EventTrigger.class.getName(),
+                    "Companion Prompt Assistant",
+                    PromptAssistRoutine.class.getName(),
+                    null,
+                    Map.of("eventName", "companion.prompt"),
+                    true
+                );
+
+                List<UUID> captureRuns = client.emitEvent("companion.prompt", Map.of(
+                    "text", "remember: Weekly sync happens every Tuesday at 10:00",
+                    "windowHandle", 0L,
+                    "processId", 0L,
+                    "windowTitle", "Calendar",
+                    "processName", "Outlook.exe"
+                ));
+                assertEquals(1, captureRuns.size());
+                RunDTO captureRun = awaitRun(client, captureRuns.getFirst());
+                assertNull(captureRun.exception());
+                assertEquals("CAPTURE", captureRun.output().path("route").asString());
+                assertEquals("personal", captureRun.output().path("area").asString());
+
+                // 2. Teach a preference for cue 'standup' -> CAPTURE into 'work' area.
+                PromptFeedbackRoutine.Result taught = core.run(
+                    PromptFeedbackRoutine.class,
+                    new PromptFeedbackRoutine.Input(
+                        captureRun.output().path("interactionId").asLong(),
+                        "standup",
+                        "CAPTURE",
+                        "work",
+                        null,
+                        "Route standup notes to work area"
+                    )
+                ).await();
+                assertTrue(taught.recordedFeedback());
+                assertEquals("CAPTURE", taught.route());
+                assertEquals("work", taught.area());
+
+                // 3. Subsequent prompt matching 'standup' automatically uses learned preference & area.
+                PromptAssistRoutine.Result learnedCapture = core.run(
+                    PromptAssistRoutine.class,
+                    new PromptAssistRoutine.Input("standup: Finished Stage 2 routines and passed CI")
+                ).await();
+                assertTrue(learnedCapture.usedLearnedPreference());
+                assertEquals("CAPTURE", learnedCapture.route());
+                assertEquals("work", learnedCapture.area());
+
+                KnowledgeRecallRoutine.Result workRecall = core.run(
+                    KnowledgeRecallRoutine.class,
+                    new KnowledgeRecallRoutine.Input("work", "Stage 2 routines", 3, Boolean.FALSE)
+                ).await();
+                assertEquals(1, workRecall.matches().size());
+
+                // 4. Teach a direct RESPOND preference and verify immediate answer + notification.
+                core.run(PromptFeedbackRoutine.class, new PromptFeedbackRoutine.Input(
+                    null, "wifi guest", "RESPOND", null, "Guest Wi-Fi: StudioGuest", null
+                )).await();
+
+                PromptAssistRoutine.Result direct = core.run(
+                    PromptAssistRoutine.class,
+                    new PromptAssistRoutine.Input("wifi guest", null, null, null, null, null, false, true)
+                ).await();
+                assertTrue(direct.usedLearnedPreference());
+                assertEquals("RESPOND", direct.route());
+                assertEquals("Guest Wi-Fi: StudioGuest", direct.summary());
+                assertFalse(client.getNotifications().isEmpty());
+            } finally {
+                client.disconnect();
+            }
+        } finally {
+            core.stop();
+            evictAssistantAndKnowledgeDbs(root, "personal", "work");
+        }
+    }
+
+    @Test
+    void directoryTriggerFiresDocumentInboxIntakeOnNewFile(@TempDir Path root) throws Exception {
+        Path watched = root.resolve("watched-inbox");
+        Files.createDirectories(watched);
+
+        Core core = new Core(root);
+        core.start();
+        try {
+            var client = new CoreClient();
+            try {
+                client.connect(core.getSocketPath());
+                client.createTrigger(
+                    DirectoryTrigger.class.getName(),
+                    "Auto-index inbox text",
+                    DocumentInboxIntakeRoutine.class.getName(),
+                    Map.of("area", "inbox-docs"),
+                    Map.of("directory", watched.toString(), "extensions", List.of("txt")),
+                    true
+                );
+
+                // Drop a file into the watched directory and wait for automatic indexing.
+                Files.writeString(
+                    watched.resolve("meeting.txt"),
+                    "Decision: ship Stage 2 everyday routines with zero mandatory models.",
+                    StandardCharsets.UTF_8
+                );
+
+                long deadline = System.nanoTime() + 10_000_000_000L;
+                KnowledgeRecallRoutine.Result recalled = null;
+                while (System.nanoTime() < deadline) {
+                    recalled = core.run(KnowledgeRecallRoutine.class, new KnowledgeRecallRoutine.Input(
+                        "inbox-docs", "zero mandatory models", 3, Boolean.FALSE
+                    )).await();
+                    if (!recalled.matches().isEmpty()) {
+                        break;
+                    }
+                    Thread.sleep(100L);
+                }
+                assertNotNull(recalled);
+                assertFalse(recalled.matches().isEmpty(), "Expected DirectoryTrigger to auto-index meeting.txt");
+                assertEquals("meeting.txt", recalled.matches().getFirst().title());
+            } finally {
+                client.disconnect();
+            }
+        } finally {
+            core.stop();
+            evictAssistantAndKnowledgeDbs(root, "inbox-docs");
+        }
+    }
+
+    private static void evictAssistantAndKnowledgeDbs(Path root, String... areas) {
+        ToolkitDatabase.evict(ToolkitDatabase.resolvePath(root, "assistant", "experience"));
+        for (String area : areas) {
+            ToolkitDatabase.evict(ToolkitDatabase.resolvePath(root, "knowledge", area));
+        }
+    }
+
+    private static RunDTO awaitRun(CoreClient client, UUID id) throws Exception {
+        long deadline = System.nanoTime() + 10_000_000_000L;
+        RunDTO run = client.getRun(id);
+        while (run == null || (run.finishedAt() == null && System.nanoTime() < deadline)) {
+            Thread.sleep(20L);
+            run = client.getRun(id);
+        }
+        assertNotNull(run);
+        assertNotNull(run.finishedAt());
+        return run;
+    }
+}
