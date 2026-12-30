@@ -1,6 +1,7 @@
 package escoria.core;
 
 import escoria.protocol.CoreClient;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -22,6 +23,7 @@ import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("local")
 class OsAndScheduleTriggersTest {
 
     public static final class EchoText extends Operation<String, String> {

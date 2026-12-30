@@ -19,6 +19,7 @@ import escoria.routines.evidence.StructuredThenNliRoutine;
 import escoria.routines.extraction.LocateAndExtractRoutine;
 import escoria.routines.ranking.HybridRankRoutine;
 import escoria.routines.similarity.EmbeddingTextSimilarityRoutine;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -35,6 +36,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@Tag("local")
 class AdaptiveSelectionIntegrationTest {
 
     private static final long MODEL_BYTES = 64L;

@@ -67,6 +67,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Tag("local")
 class DesktopFormsTest {
 
     private static final Color ERROR_COLOR = new Color(180, 35, 24);
