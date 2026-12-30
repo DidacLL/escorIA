@@ -39,8 +39,13 @@ jobs:
           java-version: '25'
           cache: maven
 
-      - name: Compile and run Maven tests
-        run: mvn -B -ntp test
+      - name: Compile and run fast PR tests
+        if: github.event_name == 'pull_request'
+        run: mvn -B -ntp -T 1C test -DexcludedGroups=local
+
+      - name: Compile and run full Maven tests
+        if: github.event_name != 'pull_request'
+        run: mvn -B -ntp -T 1C test
 
       - name: Keep test reports
         if: failure()
