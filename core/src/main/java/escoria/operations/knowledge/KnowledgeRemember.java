@@ -1,4 +1,4 @@
-package escoria.routines.knowledge;
+package escoria.operations.knowledge;
 
 import escoria.core.Core;
 import escoria.core.Describe;
@@ -20,8 +20,8 @@ import java.util.function.Consumer;
     category = "Personal Knowledge",
     value = "Saves or updates a searchable note in a local SQLite + FTS5 knowledge area for later recall."
 )
-public class KnowledgeRememberRoutine
-        extends Operation<KnowledgeRememberRoutine.Input, KnowledgeRememberRoutine.Result> {
+public class KnowledgeRemember
+        extends Operation<KnowledgeRemember.Input, KnowledgeRemember.Result> {
 
     @Describe("Note content and optional area, title, provenance, and tags to retain.")
     public record Input(
@@ -50,7 +50,7 @@ public class KnowledgeRememberRoutine
         int totalEntries
     ) {}
 
-    public KnowledgeRememberRoutine(Core core) {
+    public KnowledgeRemember(Core core) {
         super(core);
     }
 

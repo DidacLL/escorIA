@@ -1,4 +1,4 @@
-package escoria.routines.knowledge;
+package escoria.operations.knowledge;
 
 import escoria.toolkit.ToolkitDatabase;
 
@@ -34,7 +34,7 @@ public final class KnowledgeStore {
     private static final Set<Jdbi> INITIALIZED = Collections.newSetFromMap(new WeakHashMap<>());
     private static final Pattern WORD_TOKEN = Pattern.compile("[\\p{L}\\p{Nd}_]+");
 
-    record StoredNote(
+    public record StoredNote(
         long id,
         String title,
         String content,
@@ -49,7 +49,7 @@ public final class KnowledgeStore {
 
     private KnowledgeStore() {}
 
-    static String normalizeArea(String rawArea) {
+    public static String normalizeArea(String rawArea) {
         if (rawArea == null || rawArea.isBlank()) {
             return DEFAULT_AREA;
         }
@@ -89,24 +89,6 @@ public final class KnowledgeStore {
             handle.execute("""
                 CREATE INDEX IF NOT EXISTS idx_notes_title ON notes(title COLLATE NOCASE)
                 """);
-            // Older intake implementations identified generated passages with a document tag.
-            boolean hasDocumentColumn = handle.createQuery("PRAGMA table_info(notes)")
-                .map((rs, ctx) -> rs.getString("name")).list().contains("indexed_document");
-            if (!hasDocumentColumn) {
-                handle.execute("ALTER TABLE notes ADD COLUMN indexed_document INTEGER NOT NULL DEFAULT 0");
-                handle.execute("""
-                    WITH legacy AS (
-                        SELECT id, replace(source, char(92), '/') AS path, title,
-                            CASE WHEN instr(title, ' (part ') > 0
-                                THEN substr(title, 1, instr(title, ' (part ') - 1) END AS base_title
-                        FROM notes WHERE instr(',' || tags || ',', ',document,') > 0
-                    )
-                    UPDATE notes SET indexed_document = 1 WHERE id IN (
-                        SELECT id FROM legacy WHERE substr(path, -length(title) - 1) = '/' || title
-                            OR substr(path, -length(base_title) - 1) = '/' || base_title
-                    )
-                    """);
-            }
             handle.execute("CREATE INDEX IF NOT EXISTS idx_notes_source ON notes(source)");
             handle.execute("""
                 CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(
@@ -222,7 +204,7 @@ public final class KnowledgeStore {
         });
     }
 
-    static List<StoredNote> searchCandidates(Path applicationRoot, String rawArea, String query, int limit) {
+    public static List<StoredNote> searchCandidates(Path applicationRoot, String rawArea, String query, int limit) {
         String ftsQuery = buildFtsQuery(query);
         if (ftsQuery.isEmpty()) return List.of();
         String area = normalizeArea(rawArea);

@@ -4,7 +4,7 @@ import escoria.core.Core;
 import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.protocol.InputHint;
-import escoria.routines.knowledge.KnowledgeStore;
+import escoria.operations.knowledge.KnowledgeStore;
 import escoria.toolkit.Documents;
 
 import java.io.IOException;

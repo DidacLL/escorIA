@@ -1,9 +1,10 @@
-package escoria.routines.assistant;
+package escoria.operations.assistant;
 
 import escoria.core.Core;
 import escoria.core.Describe;
 import escoria.core.Operation;
 import escoria.protocol.InputHint;
+import escoria.routines.assistant.PromptAssistRoutine;
 
 import java.util.function.Consumer;
 
@@ -17,8 +18,8 @@ import java.util.function.Consumer;
     category = "Everyday Assistance",
     value = "Teaches Prompt Assistant a cue preference (RECALL, CAPTURE, or RESPOND) and optionally attaches feedback to a previous interaction."
 )
-public class PromptFeedbackRoutine
-        extends Operation<PromptFeedbackRoutine.Input, PromptFeedbackRoutine.Result> {
+public class PromptFeedback
+        extends Operation<PromptFeedback.Input, PromptFeedback.Result> {
 
     @Describe("Cue preference to teach and optional interaction ID to annotate with feedback.")
     public record Input(
@@ -45,7 +46,7 @@ public class PromptFeedbackRoutine
         boolean recordedFeedback
     ) {}
 
-    public PromptFeedbackRoutine(Core core) {
+    public PromptFeedback(Core core) {
         super(core);
     }
 

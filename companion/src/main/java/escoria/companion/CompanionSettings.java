@@ -52,8 +52,6 @@ public record CompanionSettings(
     public static final String KEY_CUSTOM_SHADOW_DARK = "morphology.customShadowDark";
     public static final String KEY_CUSTOM_SHADOW_LIGHT = "morphology.customShadowLight";
 
-    private static final String LEGACY_KEY_PUPIL_SHAPE = "pupilShape";
-
     public static final CompanionSettings DEFAULT = new CompanionSettings(
         DEFAULT_ALWAYS_ON_TOP,
         DEFAULT_OPACITY,
@@ -339,16 +337,11 @@ public record CompanionSettings(
             DEFAULT_OPACITY
         );
 
-        String pupilShapeRaw = properties.getProperty(KEY_PUPIL_SHAPE);
-        if (pupilShapeRaw == null || pupilShapeRaw.isBlank()) {
-            pupilShapeRaw = properties.getProperty(LEGACY_KEY_PUPIL_SHAPE);
-        }
-
         CompanionMorphology def = CompanionMorphology.DEFAULT;
         var morphology = new CompanionMorphology(
             CompanionShape.fromName(properties.getProperty(KEY_BODY_SHAPE), def.bodyShape()),
             CompanionShape.fromName(properties.getProperty(KEY_EYE_SHAPE), def.eyeShape()),
-            CompanionShape.fromName(pupilShapeRaw, def.pupilShape()),
+            CompanionShape.fromName(properties.getProperty(KEY_PUPIL_SHAPE), def.pupilShape()),
             CompanionColors.normalizeHex(properties.getProperty(KEY_BODY_COLOR), def.bodyColorHex()),
             CompanionColors.normalizeHex(properties.getProperty(KEY_EYE_COLOR), def.eyeColorHex()),
             CompanionColors.normalizeHex(properties.getProperty(KEY_PUPIL_COLOR), def.pupilColorHex()),

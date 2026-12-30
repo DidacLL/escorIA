@@ -1,4 +1,4 @@
-package escoria.routines.assistant;
+package escoria.operations.assistant;
 
 import escoria.toolkit.ToolkitDatabase;
 
@@ -17,22 +17,22 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Package-private SQLite store owned exclusively by {@code escoria.routines.assistant} for
+ * SQLite store used by the prompt preference Operation and assistance Routine for
  * retaining owner-taught prompt preferences and practical interaction feedback under
  * {@code <root>/information/assistant/experience.db}.
  */
-final class AssistantExperienceStore {
+public final class AssistantExperienceStore {
 
     private static final Set<Jdbi> INITIALIZED = Collections.newSetFromMap(new WeakHashMap<>());
 
     static final String NAMESPACE = "assistant";
     static final String DATABASE_NAME = "experience";
 
-    static final String ROUTE_RECALL = "RECALL";
-    static final String ROUTE_CAPTURE = "CAPTURE";
-    static final String ROUTE_RESPOND = "RESPOND";
+    public static final String ROUTE_RECALL = "RECALL";
+    public static final String ROUTE_CAPTURE = "CAPTURE";
+    public static final String ROUTE_RESPOND = "RESPOND";
 
-    record Preference(
+    public record Preference(
         long id,
         String cue,
         String route,
@@ -118,7 +118,7 @@ final class AssistantExperienceStore {
             .one());
     }
 
-    static Optional<Preference> findMatchingPreference(Path root, String promptText) {
+    public static Optional<Preference> findMatchingPreference(Path root, String promptText) {
         if (promptText == null || promptText.isBlank()) {
             return Optional.empty();
         }
@@ -155,7 +155,7 @@ final class AssistantExperienceStore {
         return Optional.empty();
     }
 
-    static long recordInteraction(Path root, String promptText, String route, String area, String summary) {
+    public static long recordInteraction(Path root, String promptText, String route, String area, String summary) {
         Jdbi jdbi = open(root);
         return jdbi.withHandle(handle -> handle.createUpdate("""
             INSERT INTO interactions (prompt_text, route, area, summary, feedback, created_at)

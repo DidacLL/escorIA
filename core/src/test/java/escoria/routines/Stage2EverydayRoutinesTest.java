@@ -7,7 +7,7 @@ import escoria.protocol.RunDTO;
 import escoria.routines.desktop.ContextNoteCaptureRoutine;
 import escoria.routines.desktop.WindowOcrExtractRoutine;
 import escoria.routines.knowledge.KnowledgeRecallRoutine;
-import escoria.routines.knowledge.KnowledgeRememberRoutine;
+import escoria.operations.knowledge.KnowledgeRemember;
 import escoria.toolkit.ToolkitDatabase;
 
 import org.junit.jupiter.api.Test;
@@ -32,12 +32,12 @@ class Stage2EverydayRoutinesTest {
         Core core = new Core(root);
         core.start();
         try {
-            assertTrue(core.getOperations().containsKey(KnowledgeRememberRoutine.class.getName()));
+            assertTrue(core.getOperations().containsKey(KnowledgeRemember.class.getName()));
             assertTrue(core.getOperations().containsKey(KnowledgeRecallRoutine.class.getName()));
             assertTrue(core.getOperations().containsKey(ContextNoteCaptureRoutine.class.getName()));
             assertTrue(core.getOperations().containsKey(WindowOcrExtractRoutine.class.getName()));
 
-            KnowledgeRememberRoutine.Result saved1 = core.run(KnowledgeRememberRoutine.class, new KnowledgeRememberRoutine.Input(
+            KnowledgeRemember.Result saved1 = core.run(KnowledgeRemember.class, new KnowledgeRemember.Input(
                 "work",
                 "Architecture Rule",
                 "Keep toolkit acyclic and never import escoria.core from escoria.toolkit.",
@@ -48,7 +48,7 @@ class Stage2EverydayRoutinesTest {
             assertEquals("work", saved1.area());
             assertEquals(1, saved1.totalEntries());
 
-            KnowledgeRememberRoutine.Result saved2 = core.run(KnowledgeRememberRoutine.class, new KnowledgeRememberRoutine.Input(
+            KnowledgeRemember.Result saved2 = core.run(KnowledgeRemember.class, new KnowledgeRemember.Input(
                 "work",
                 "Lunch Recipe",
                 "Roast vegetables with olive oil and rosemary for twenty minutes.",
@@ -59,7 +59,7 @@ class Stage2EverydayRoutinesTest {
             assertEquals(2, saved2.totalEntries());
 
             // Updating an existing title replaces content in place without duplicating entries.
-            KnowledgeRememberRoutine.Result updated = core.run(KnowledgeRememberRoutine.class, new KnowledgeRememberRoutine.Input(
+            KnowledgeRemember.Result updated = core.run(KnowledgeRemember.class, new KnowledgeRemember.Input(
                 "work",
                 "Architecture Rule",
                 "Keep toolkit acyclic (only protocol) and store Routine tables in ToolkitDatabase under information/.",

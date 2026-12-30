@@ -6,10 +6,10 @@ import escoria.core.EventTrigger;
 import escoria.protocol.CoreClient;
 import escoria.protocol.RunDTO;
 import escoria.routines.assistant.PromptAssistRoutine;
-import escoria.routines.assistant.PromptFeedbackRoutine;
+import escoria.operations.assistant.PromptFeedback;
 import escoria.routines.document.DocumentInboxIntakeRoutine;
 import escoria.routines.knowledge.KnowledgeRecallRoutine;
-import escoria.routines.knowledge.KnowledgeRememberRoutine;
+import escoria.operations.knowledge.KnowledgeRemember;
 import escoria.toolkit.ToolkitDatabase;
 
 import org.junit.jupiter.api.Test;
@@ -37,7 +37,7 @@ class Stage2AssistantAndIntakeTest {
         try {
             assertTrue(core.getOperations().containsKey(DocumentInboxIntakeRoutine.class.getName()));
             assertTrue(core.getOperations().containsKey(PromptAssistRoutine.class.getName()));
-            assertTrue(core.getOperations().containsKey(PromptFeedbackRoutine.class.getName()));
+            assertTrue(core.getOperations().containsKey(PromptFeedback.class.getName()));
 
             Path inbox = root.resolve("inbox");
             Files.createDirectories(inbox);
@@ -114,11 +114,11 @@ class Stage2AssistantAndIntakeTest {
         try {
             var runs = new java.util.ArrayList<escoria.core.Run>();
             for (int i = 0; i < 24; i++) {
-                runs.add(core.run(KnowledgeRememberRoutine.class, new KnowledgeRememberRoutine.Input(
+                runs.add(core.run(KnowledgeRemember.class, new KnowledgeRemember.Input(
                     "concurrent", "Note " + i, "concurrentneedle " + i, null, List.of())));
             }
             for (var run : runs) {
-                KnowledgeRememberRoutine.Result saved = run.await();
+                KnowledgeRemember.Result saved = run.await();
                 assertTrue(saved.created());
             }
             KnowledgeRecallRoutine.Result recalled = core.run(KnowledgeRecallRoutine.class,
@@ -163,9 +163,9 @@ class Stage2AssistantAndIntakeTest {
                 assertEquals("personal", captureRun.output().path("area").asString());
 
                 // 2. Teach a preference for cue 'standup' -> CAPTURE into 'work' area.
-                PromptFeedbackRoutine.Result taught = core.run(
-                    PromptFeedbackRoutine.class,
-                    new PromptFeedbackRoutine.Input(
+                PromptFeedback.Result taught = core.run(
+                    PromptFeedback.class,
+                    new PromptFeedback.Input(
                         captureRun.output().path("interactionId").asLong(),
                         "standup",
                         "CAPTURE",
@@ -194,7 +194,7 @@ class Stage2AssistantAndIntakeTest {
                 assertEquals(1, workRecall.matches().size());
 
                 // 4. Teach a direct RESPOND preference and verify immediate answer + notification.
-                core.run(PromptFeedbackRoutine.class, new PromptFeedbackRoutine.Input(
+                core.run(PromptFeedback.class, new PromptFeedback.Input(
                     null, "wifi guest", "RESPOND", null, "Guest Wi-Fi: StudioGuest", null
                 )).await();
 

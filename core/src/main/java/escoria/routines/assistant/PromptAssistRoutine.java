@@ -4,6 +4,8 @@ import escoria.core.Core;
 import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.protocol.InputHint;
+import escoria.operations.assistant.AssistantExperienceStore;
+import escoria.operations.assistant.PromptFeedback;
 import escoria.routines.desktop.ContextNoteCaptureRoutine;
 import escoria.routines.document.DocumentInboxIntakeRoutine;
 import escoria.routines.knowledge.KnowledgeRecallRoutine;
@@ -20,7 +22,7 @@ import java.util.function.Consumer;
  * <p>Resolution order:
  * <ol>
  *   <li>Owner-taught preferences stored in {@link AssistantExperienceStore} (learned via
- *       {@link PromptFeedbackRoutine}).</li>
+ *       {@link PromptFeedback}).</li>
  *   <li>Explicit capture cues ({@code remember:}, {@code note:}, {@code save:}, {@code recorda:},
  *       {@code nota:}) routed to {@link ContextNoteCaptureRoutine} with window provenance.</li>
  *   <li>Knowledge recall via {@link KnowledgeRecallRoutine} (FTS5, upgrading automatically to ONNX dense reranking and optional local synthesis when

@@ -117,7 +117,7 @@ class CompanionSettingsTest {
     }
 
     @Test
-    void loadHandlesMissingFileOutOfRangeValuesAndLegacyPupilShapeFallback() throws IOException {
+    void loadHandlesMissingFileAndOutOfRangeValues() throws IOException {
         Path missing = tempDir.resolve("does-not-exist.properties");
         assertEquals(CompanionSettings.DEFAULT, CompanionSettings.load(missing));
 
@@ -130,7 +130,7 @@ class CompanionSettingsTest {
         props.setProperty(CompanionSettings.KEY_SHADOW_OFFSET_X, "2.5");
         props.setProperty(CompanionSettings.KEY_SHADOW_OFFSET_Y, "-2.5");
         props.setProperty(CompanionSettings.KEY_BODY_COLOR, "bad-hex");
-        props.setProperty("pupilShape", "HEXAGON");
+        props.setProperty(CompanionSettings.KEY_PUPIL_SHAPE, "HEX");
         props.setProperty(CompanionSettings.KEY_ANCHOR_X, "300.0");
         // Missing anchorY -> partial anchor discarded
 

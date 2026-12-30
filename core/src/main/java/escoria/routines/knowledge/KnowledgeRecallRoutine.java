@@ -4,6 +4,7 @@ import escoria.core.Core;
 import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.families.Rank;
+import escoria.operations.knowledge.KnowledgeStore;
 import escoria.operations.support.LlamaSupport;
 import escoria.operations.support.OnnxTextEncoder;
 import escoria.routines.ranking.VectorRankRoutine;

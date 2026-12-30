@@ -4,7 +4,7 @@ import escoria.core.Core;
 import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.protocol.InputHint;
-import escoria.routines.knowledge.KnowledgeRememberRoutine;
+import escoria.operations.knowledge.KnowledgeRemember;
 import escoria.toolkit.DesktopSelection;
 import escoria.toolkit.DesktopText;
 
@@ -22,7 +22,7 @@ import java.util.logging.Logger;
 /**
  * Contextual desktop assistance Routine that captures supplied text or the owner's active
  * desktop text selection together with active window/process metadata and stores it via
- * {@link KnowledgeRememberRoutine}.
+ * {@link KnowledgeRemember}.
  *
  * <p>Its input fields ({@code text}, {@code windowHandle}, {@code processId}, {@code windowTitle},
  * {@code processName}) align directly with Companion prompt/interaction payloads and hotkey/window
@@ -117,9 +117,9 @@ public class ContextNoteCaptureRoutine
             tags.add(resolvedProcessName);
         }
 
-        KnowledgeRememberRoutine.Result saved = core.run(
-            KnowledgeRememberRoutine.class,
-            new KnowledgeRememberRoutine.Input(
+        KnowledgeRemember.Result saved = core.run(
+            KnowledgeRemember.class,
+            new KnowledgeRemember.Input(
                 effective.area(),
                 effective.title(),
                 capturedText,

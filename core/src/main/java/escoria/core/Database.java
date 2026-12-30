@@ -245,32 +245,7 @@ public class Database {
             schema = new String(resource.readAllBytes(), StandardCharsets.UTF_8);
         }
 
-        jdbi.useTransaction(handle -> {
-            handle.createScript(schema).execute();
-            var columns = handle.createQuery("PRAGMA table_info(routines)")
-                .map((rs, ctx) -> rs.getString("name"))
-                .list();
-            if (!columns.contains("title")) {
-                handle.execute(
-                    "ALTER TABLE routines ADD COLUMN title TEXT NOT NULL DEFAULT ''"
-                );
-            }
-            if (!columns.contains("description")) {
-                handle.execute(
-                    "ALTER TABLE routines ADD COLUMN description TEXT NOT NULL DEFAULT ''"
-                );
-            }
-            if (!columns.contains("shared_operations")) {
-                handle.execute(
-                    "ALTER TABLE routines ADD COLUMN shared_operations TEXT NOT NULL DEFAULT '[]'"
-                );
-            }
-            if (!columns.contains("input_fields")) {
-                handle.execute(
-                    "ALTER TABLE routines ADD COLUMN input_fields TEXT NOT NULL DEFAULT '[]'"
-                );
-            }
-        });
+        jdbi.useTransaction(handle -> handle.createScript(schema).execute());
 
         synchronized (readerLock) {
             readersOpen = true;
