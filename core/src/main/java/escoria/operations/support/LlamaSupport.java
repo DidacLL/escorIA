@@ -198,12 +198,17 @@ public final class LlamaSupport {
             throw new IOException("Configured llama.cpp model does not exist: " + model);
         }
 
-        List<String> command = buildCommand(binary, model, config, request);
-        Duration timeout = resolveTimeout(config, request);
-        return executeCommand(command, binary.getParent(), timeout);
+        Path promptFile = Files.createTempFile("escoria-llama-prompt-", ".txt");
+        try {
+            Files.writeString(promptFile, request.prompt(), StandardCharsets.UTF_8);
+            List<String> command = buildCommand(binary, model, config, request, promptFile);
+            return executeCommand(command, binary.getParent(), resolveTimeout(config, request));
+        } finally {
+            Files.deleteIfExists(promptFile);
+        }
     }
 
-    static List<String> buildCommand(Path binary, Path model, ModelConfig config, Request request) {
+    static List<String> buildCommand(Path binary, Path model, ModelConfig config, Request request, Path promptFile) {
         boolean legacyCli = binary.getFileName().toString().toLowerCase(Locale.ROOT).startsWith("llama-cli");
         int contextSize = request.contextSize() > 0
             ? request.contextSize()
@@ -218,7 +223,7 @@ public final class LlamaSupport {
         }
         command.addAll(List.of(
             "-m", model.toString(),
-            "-p", request.prompt(),
+            "-f", promptFile.toString(),
             "-c", Integer.toString(contextSize),
             "-n", Integer.toString(request.maxTokens()),
             "-t", Integer.toString(threads),
@@ -257,6 +262,12 @@ public final class LlamaSupport {
 
         long startedNanos = System.nanoTime();
         Process process = builder.start();
+        try {
+            process.getOutputStream().close();
+        } catch (IOException failure) {
+            destroyProcessTree(process);
+            throw failure;
+        }
         var stdoutBytes = new ByteArrayOutputStream();
         var stderrBytes = new ByteArrayOutputStream();
         Thread outReader = startDrainThread("llama-stdout", process.getInputStream(), stdoutBytes);

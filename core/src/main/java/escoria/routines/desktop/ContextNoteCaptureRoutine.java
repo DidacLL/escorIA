@@ -7,7 +7,6 @@ import escoria.protocol.InputHint;
 import escoria.routines.knowledge.KnowledgeRememberRoutine;
 import escoria.toolkit.DesktopSelection;
 import escoria.toolkit.DesktopText;
-import escoria.toolkit.ForegroundApplication;
 
 import java.awt.GraphicsEnvironment;
 import java.io.IOException;
@@ -40,7 +39,7 @@ public class ContextNoteCaptureRoutine
 
     private static final Logger logger = Logger.getLogger(ContextNoteCaptureRoutine.class.getName());
 
-    @Describe("Optional note text and desktop window metadata (missing fields are sampled from the active desktop when available).")
+    @Describe("Optional note text and desktop window metadata; when text is omitted, sample the selection and its origin.")
     public record Input(
         @Describe(value = "Optional knowledge area name (defaults to 'personal').", inputHint = InputHint.SHORT_TEXT)
         String area,
@@ -166,9 +165,7 @@ public class ContextNoteCaptureRoutine
                     processName
                 );
                 Optional<DesktopSelection.Selection> targeted = desktop.get().fromOrigin(origin);
-                if (targeted.isPresent()) {
-                    return targeted;
-                }
+                return targeted;
             }
             return desktop.get().recoverSelection(ProcessHandle.current().pid());
         } catch (InterruptedException interrupted) {
@@ -181,20 +178,8 @@ public class ContextNoteCaptureRoutine
     }
 
     private static String resolveProcessName(Long pid) {
-        Long effectivePid = pid;
-        if (effectivePid == null || effectivePid <= 0) {
-            var fg = ForegroundApplication.system().flatMap(app -> {
-                var opt = app.processId();
-                return opt.isPresent() ? Optional.of(opt.getAsLong()) : Optional.empty();
-            });
-            if (fg.isPresent()) {
-                effectivePid = fg.get();
-            }
-        }
-        if (effectivePid == null || effectivePid <= 0) {
-            return null;
-        }
-        return ProcessHandle.of(effectivePid)
+        if (pid == null || pid <= 0) return null;
+        return ProcessHandle.of(pid)
             .flatMap(handle -> handle.info().command())
             .map(cmd -> {
                 try {

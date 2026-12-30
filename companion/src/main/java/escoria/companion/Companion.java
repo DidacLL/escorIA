@@ -116,6 +116,7 @@ public final class Companion extends Application {
     private List<Notification> latestPending = List.of();
     private List<OperationDTO> latestOperations = List.of();
     private final Set<UUID> activeSessionRuns = new HashSet<>();
+    private final Set<UUID> promptRuns = new HashSet<>();
     private WindowAssociation associatedWindow;
 
     private double anchorScreenX;
@@ -932,6 +933,7 @@ public final class Companion extends Application {
                     animator.playOnce(CompanionGesture.CURIOUS, 1.2, () -> showBriefMessage("No prompt Run started"));
                 } else {
                     activeSessionRuns.addAll(runIds);
+                    promptRuns.addAll(runIds);
                     animator.setAmbientGesture(CompanionGesture.ACTIVITY);
                     pollCore();
                 }
@@ -987,6 +989,7 @@ public final class Companion extends Application {
                 }
                 boolean reconnected = !coreConnected;
                 coreConnected = true;
+                List<Notification> previousPending = latestPending;
                 latestPending = snapshot.notifications();
                 boolean operationsChanged = !latestOperations.equals(snapshot.operations());
                 latestOperations = snapshot.operations();
@@ -1004,6 +1007,13 @@ public final class Companion extends Application {
 
                 surfaceContent.setStatusText("Core connected");
                 surfaceContent.updateNotifications(latestPending, this::handleNotificationResponse);
+                // A response to an explicitly submitted prompt belongs on the readable Companion surface.
+                // Leave an already open surface alone; the notification is available there or in Messages.
+                if (!animator.isSurfaceTargetOpen() && latestPending.stream().anyMatch(notice ->
+                        promptRuns.contains(notice.runId()) && previousPending.stream()
+                            .noneMatch(previous -> previous.id().equals(notice.id())))) {
+                    openPresentSurface();
+                }
                 refreshAssociatedWindowAsync();
                 refreshMenuContext();
 
@@ -1032,6 +1042,7 @@ public final class Companion extends Application {
             activeIds.add(summary.id());
         }
         activeSessionRuns.retainAll(activeIds);
+        promptRuns.retainAll(activeIds);
         boolean anyTrackedRunning = !activeSessionRuns.isEmpty();
         sessionRunsActive = anyTrackedRunning;
         updateAmbientFromState(anyTrackedRunning);
@@ -1261,6 +1272,7 @@ public final class Companion extends Application {
             animator.stop();
         }
         activeSessionRuns.clear();
+        promptRuns.clear();
         sessionRunsActive = false;
         if (coreConnected) {
             gateway.emitStopBestEffort(CompanionEvents.InteractionPayload.of("stop", associatedWindow));

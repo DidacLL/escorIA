@@ -34,12 +34,12 @@ class LlamaSupportTest {
 
         var request = new LlamaSupport.Request("Hello", 32, 0, 0.2, 42, Duration.ofSeconds(15));
 
-        List<String> unifiedCmd = LlamaSupport.buildCommand(unified, model, config, request);
+        List<String> unifiedCmd = LlamaSupport.buildCommand(unified, model, config, request, dir.resolve("prompt.txt"));
         assertEquals(unified.toString(), unifiedCmd.get(0));
         assertEquals("completion", unifiedCmd.get(1));
-        assertTrue(unifiedCmd.containsAll(List.of("-m", model.toString(), "-p", "Hello", "-c", "4096", "-n", "32", "-t", "6", "--temp", "0.2", "-s", "42", "-ngl", "auto")));
+        assertTrue(unifiedCmd.containsAll(List.of("-m", model.toString(), "-f", dir.resolve("prompt.txt").toString(), "-c", "4096", "-n", "32", "-t", "6", "--temp", "0.2", "-s", "42", "-ngl", "auto")));
 
-        List<String> legacyCmd = LlamaSupport.buildCommand(legacy, model, config, LlamaSupport.Request.of("Hi", 16));
+        List<String> legacyCmd = LlamaSupport.buildCommand(legacy, model, config, LlamaSupport.Request.of("Hi", 16), dir.resolve("prompt.txt"));
         assertEquals(legacy.toString(), legacyCmd.get(0));
         assertFalse(legacyCmd.contains("completion"));
         assertTrue(legacyCmd.contains("-no-cnv"));

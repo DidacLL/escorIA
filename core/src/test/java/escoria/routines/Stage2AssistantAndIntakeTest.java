@@ -9,6 +9,7 @@ import escoria.routines.assistant.PromptAssistRoutine;
 import escoria.routines.assistant.PromptFeedbackRoutine;
 import escoria.routines.document.DocumentInboxIntakeRoutine;
 import escoria.routines.knowledge.KnowledgeRecallRoutine;
+import escoria.routines.knowledge.KnowledgeRememberRoutine;
 import escoria.toolkit.ToolkitDatabase;
 
 import org.junit.jupiter.api.Test;
@@ -69,6 +70,63 @@ class Stage2AssistantAndIntakeTest {
         } finally {
             core.stop();
             evictAssistantAndKnowledgeDbs(root, "documents", "personal");
+        }
+    }
+
+    @Test
+    void recallRejectsUnrelatedNotesAndReindexReplacesOnlyTheSameSource(@TempDir Path root) throws Exception {
+        Core core = new Core(root);
+        core.start();
+        try {
+            Path first = Files.createDirectories(root.resolve("first")).resolve("notes.txt");
+            Path second = Files.createDirectories(root.resolve("second")).resolve("notes.txt");
+            Files.writeString(first, "obsoletekeyword ".repeat(80));
+            Files.writeString(second, "independentkeyword");
+            core.run(DocumentInboxIntakeRoutine.class, new DocumentInboxIntakeRoutine.Input(
+                first.toString(), null, null, List.of(), 250)).await();
+            core.run(DocumentInboxIntakeRoutine.class, new DocumentInboxIntakeRoutine.Input(second.toString())).await();
+            core.run(PromptAssistRoutine.class, new PromptAssistRoutine.Input("remember: unrelatedpersonalnote")).await();
+            PromptAssistRoutine.Result found = core.run(PromptAssistRoutine.class,
+                new PromptAssistRoutine.Input("independentkeyword")).await();
+            assertEquals("documents", found.area());
+            assertEquals(second.toString(), found.matches().getFirst().source());
+            Files.writeString(first, "freshkeyword");
+            core.run(DocumentInboxIntakeRoutine.class, new DocumentInboxIntakeRoutine.Input(first.toString())).await();
+            KnowledgeRecallRoutine.Result obsolete = core.run(KnowledgeRecallRoutine.class,
+                new KnowledgeRecallRoutine.Input("documents", "obsoletekeyword", 10, false)).await();
+            assertTrue(obsolete.matches().isEmpty());
+            KnowledgeRecallRoutine.Result independent = core.run(KnowledgeRecallRoutine.class,
+                new KnowledgeRecallRoutine.Input("documents", "independentkeyword", 10, false)).await();
+            assertEquals(second.toString(), independent.matches().getFirst().source());
+            KnowledgeRecallRoutine.Result fresh = core.run(KnowledgeRecallRoutine.class,
+                new KnowledgeRecallRoutine.Input("documents", "freshkeyword", 10, false)).await();
+            assertEquals(first.toString(), fresh.matches().getFirst().source());
+        } finally {
+            core.stop();
+            evictAssistantAndKnowledgeDbs(root, "documents", "personal");
+        }
+    }
+
+    @Test
+    void concurrentKnowledgeWritesWaitForTheDatabaseWriter(@TempDir Path root) throws Exception {
+        Core core = new Core(root);
+        core.start();
+        try {
+            var runs = new java.util.ArrayList<escoria.core.Run>();
+            for (int i = 0; i < 24; i++) {
+                runs.add(core.run(KnowledgeRememberRoutine.class, new KnowledgeRememberRoutine.Input(
+                    "concurrent", "Note " + i, "concurrentneedle " + i, null, List.of())));
+            }
+            for (var run : runs) {
+                KnowledgeRememberRoutine.Result saved = run.await();
+                assertTrue(saved.created());
+            }
+            KnowledgeRecallRoutine.Result recalled = core.run(KnowledgeRecallRoutine.class,
+                new KnowledgeRecallRoutine.Input("concurrent", "concurrentneedle", 50, false)).await();
+            assertEquals(24, recalled.matches().size());
+        } finally {
+            core.stop();
+            evictAssistantAndKnowledgeDbs(root, "concurrent");
         }
     }
 

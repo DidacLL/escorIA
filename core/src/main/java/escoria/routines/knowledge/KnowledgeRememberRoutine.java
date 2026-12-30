@@ -2,17 +2,17 @@ package escoria.routines.knowledge;
 
 import escoria.core.Core;
 import escoria.core.Describe;
-import escoria.core.Routine;
+import escoria.core.Operation;
 import escoria.protocol.InputHint;
 
 import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Everyday-assistance Routine that stores or updates a note in a Routine-owned SQLite + FTS5
+ * Everyday-assistance Operation that stores or updates a note in a Routine-owned SQLite + FTS5
  * knowledge area under {@code information/knowledge/<area>.db}.
  *
- * <p>Matching an existing title (case-insensitively) within the same area updates that entry
+ * <p>Matching an explicit existing title (case-insensitively) within the same area updates that entry
  * in place; otherwise a new indexed note is created. Works with zero local models installed.
  */
 @Describe(
@@ -21,13 +21,13 @@ import java.util.function.Consumer;
     value = "Saves or updates a searchable note in a local SQLite + FTS5 knowledge area for later recall."
 )
 public class KnowledgeRememberRoutine
-        extends Routine<KnowledgeRememberRoutine.Input, KnowledgeRememberRoutine.Result> {
+        extends Operation<KnowledgeRememberRoutine.Input, KnowledgeRememberRoutine.Result> {
 
     @Describe("Note content and optional area, title, provenance, and tags to retain.")
     public record Input(
         @Describe(value = "Optional knowledge area name (defaults to 'personal').", inputHint = InputHint.SHORT_TEXT)
         String area,
-        @Describe(value = "Optional title (derived from the first line of content when omitted). Updating an existing title replaces its content.", inputHint = InputHint.SHORT_TEXT)
+        @Describe(value = "Optional title (derived from the first line of content when omitted). An explicit existing title updates the note.", inputHint = InputHint.SHORT_TEXT)
         String title,
         @Describe("Note, fact, snippet, or excerpt to remember.")
         String content,

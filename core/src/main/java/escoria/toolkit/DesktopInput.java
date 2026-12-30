@@ -84,7 +84,7 @@ public final class DesktopInput {
     }
 
     /**
-     * Types printable ASCII text, tabs, and newlines using key events.
+     * Types printable ASCII text, tabs, and newlines using US-layout key events.
      *
      * <p>For arbitrary Unicode strings, callers should place text on the clipboard and invoke a
      * paste shortcut via {@link #keyCombo(int...)}.
@@ -94,6 +94,7 @@ public final class DesktopInput {
         if (text.isEmpty()) {
             return;
         }
+        text = text.replace("\r\n", "\n");
         // Validate every character up front so we never type half a string before failing.
         KeyStrokeSpec[] specs = new KeyStrokeSpec[text.length()];
         for (int i = 0; i < text.length(); i++) {
@@ -101,6 +102,9 @@ public final class DesktopInput {
         }
         Robot robot = createRobot();
         for (KeyStrokeSpec spec : specs) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new java.util.concurrent.CancellationException("Desktop typing interrupted.");
+            }
             if (spec.shift()) {
                 robot.keyPress(KeyEvent.VK_SHIFT);
             }

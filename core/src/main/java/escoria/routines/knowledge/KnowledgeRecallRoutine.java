@@ -5,10 +5,12 @@ import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.families.Rank;
 import escoria.operations.support.LlamaSupport;
+import escoria.operations.support.OnnxTextEncoder;
+import escoria.routines.ranking.VectorRankRoutine;
+import escoria.operations.generation.LocalTextGenerate;
 import escoria.operations.support.ModelConfig;
 import escoria.protocol.InputHint;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -17,17 +19,17 @@ import java.util.logging.Logger;
 
 /**
  * Everyday-assistance Routine that recalls relevant notes from a Routine-owned SQLite + FTS5
- * knowledge area, re-ranks candidates using {@link Rank#adaptive(Core)}, and optionally
- * synthesizes a grounded answer via {@link LlamaSupport} when configured and requested.
+ * knowledge area, optionally re-ranks its lexical candidates with dense embeddings and
+ * requests a synthesis using {@link LocalTextGenerate} when configured and requested.
  *
- * <p>Operates cleanly with zero models installed (SQLite FTS5 + {@code LexicalRank}), upgrading
- * automatically to hybrid ONNX ranking and optional direct {@code llama.cpp} synthesis when local
+ * <p>Operates cleanly with zero models installed (SQLite FTS5 BM25), upgrading
+ * automatically to ONNX dense reranking and optional direct {@code llama.cpp} synthesis when local
  * resources are configured.
  */
 @Describe(
     title = "Recall Knowledge",
     category = "Personal Knowledge",
-    value = "Searches a local knowledge area with FTS5 + adaptive ranking and optional local LLM synthesis."
+    value = "Searches a local knowledge area with FTS5 and optional adaptive reranking and optional local LLM synthesis."
 )
 public class KnowledgeRecallRoutine
         extends Routine<KnowledgeRecallRoutine.Input, KnowledgeRecallRoutine.Result> {
@@ -86,53 +88,60 @@ public class KnowledgeRecallRoutine
             ? DEFAULT_MAX_RESULTS
             : Math.clamp(input.maxResults(), 1, MAX_RESULTS_CAP);
 
-        int candidatePoolSize = Math.max(maxResults * 4, 20);
+        boolean dense = OnnxTextEncoder.isAdaptiveCandidate(core, 2);
+        int candidatePoolSize = dense ? Math.max(maxResults * 4, 20) : maxResults;
         List<KnowledgeStore.StoredNote> candidates = KnowledgeStore.searchCandidates(
             core.getRoot(), area, query, candidatePoolSize);
         if (candidates.isEmpty()) {
             return new Result(area, query, List.of(), null, false);
         }
 
-        List<String> candidateTexts = candidates.stream()
-            .map(KnowledgeRecallRoutine::formatForRanking)
-            .toList();
-
-        Rank.Result ranked = core.run(
-            Rank.adaptive(core),
-            new Rank.Input(query, candidateTexts, maxResults)
-        ).await();
-
-        var matches = new ArrayList<Match>(ranked.matches().size());
-        for (Rank.Match hit : ranked.matches()) {
-            if (hit.index() < 0 || hit.index() >= candidates.size()) {
-                continue;
+        var matches = new ArrayList<Match>();
+        if (!dense) {
+            for (var note : candidates) matches.add(toMatch(note, note.score()));
+        } else {
+            List<String> candidateTexts = candidates.stream()
+                .map(KnowledgeRecallRoutine::formatForRanking).toList();
+            try {
+                Rank.Result ranked = core.run(VectorRankRoutine.class, new Rank.Input(query, candidateTexts, maxResults)).await();
+                for (Rank.Match hit : ranked.matches()) {
+                    matches.add(toMatch(candidates.get(hit.index()), hit.score()));
+                }
+            } catch (RuntimeException unavailable) {
+                if (Thread.currentThread().isInterrupted()) throw unavailable;
+                logger.log(Level.WARNING, "Optional reranking failed; returning FTS matches.", unavailable);
+                for (var note : candidates.stream().limit(maxResults).toList()) matches.add(toMatch(note, note.score()));
             }
-            KnowledgeStore.StoredNote note = candidates.get(hit.index());
-            matches.add(new Match(
-                note.id(), note.title(), note.content(), note.source(), note.tags(), hit.score()));
         }
 
         String synthesized = null;
         boolean usedLlm = false;
         if (Boolean.TRUE.equals(input.synthesize()) && !matches.isEmpty()) {
-            ModelConfig config = ModelConfig.loadFromRoot(core.getRoot());
-            if (LlamaSupport.isAdaptiveCandidate(core, config, 2)) {
-                try {
-                    String prompt = buildSynthesisPrompt(query, matches);
-                    var response = LlamaSupport.generate(config, LlamaSupport.Request.of(prompt, SYNTHESIS_MAX_TOKENS));
-                    if (response.text() != null && !response.text().isBlank()) {
-                        synthesized = response.text().strip();
+            try {
+                ModelConfig config = ModelConfig.loadFromRoot(core.getRoot());
+                if (LlamaSupport.isAdaptiveCandidate(core, config, 2)) {
+                    String instruction = config.get("knowledge.synthesisInstruction",
+                        "Answer the user's question concisely using only the notes below.");
+                    String prompt = buildSynthesisPrompt(instruction, query, matches);
+                    int maxTokens = config.getInt("knowledge.synthesisMaxTokens", SYNTHESIS_MAX_TOKENS);
+                    String response = core.run(LocalTextGenerate.class,
+                        new LocalTextGenerate.Input(prompt, maxTokens, null, null, null)).await();
+                    if (response != null && !response.isBlank()) {
+                        synthesized = response.strip();
                         usedLlm = true;
                     }
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                } catch (IOException | RuntimeException unavailable) {
-                    logger.log(Level.WARNING, "Optional llama.cpp synthesis failed; returning ranked matches only.", unavailable);
                 }
+            } catch (RuntimeException unavailable) {
+                if (Thread.currentThread().isInterrupted()) throw unavailable;
+                logger.log(Level.WARNING, "Optional llama.cpp synthesis failed; returning ranked matches only.", unavailable);
             }
         }
 
         return new Result(area, query, List.copyOf(matches), synthesized, usedLlm);
+    }
+
+    private static Match toMatch(KnowledgeStore.StoredNote note, double score) {
+        return new Match(note.id(), note.title(), note.content(), note.source(), note.tags(), score);
     }
 
     private static String formatForRanking(KnowledgeStore.StoredNote note) {
@@ -144,9 +153,9 @@ public class KnowledgeRecallRoutine
         return sb.toString();
     }
 
-    static String buildSynthesisPrompt(String query, List<Match> matches) {
+    static String buildSynthesisPrompt(String instruction, String query, List<Match> matches) {
         var sb = new StringBuilder();
-        sb.append("Answer the user's question concisely using only the notes below.\n\nNotes:\n");
+        sb.append(instruction).append("\n\nNotes:\n");
         int limit = Math.min(matches.size(), 5);
         for (int i = 0; i < limit; i++) {
             Match m = matches.get(i);

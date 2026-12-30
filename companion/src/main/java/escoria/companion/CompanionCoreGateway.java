@@ -206,8 +206,10 @@ public final class CompanionCoreGateway {
                 }
                 eventsDeclared = true;
             }
-            var notifications = safeCopy(client.getNotifications());
+            // Sample active Runs before notices so a Run finishing between requests cannot
+            // disappear before its final notice is observed.
             var activeRuns = safeCopy(client.getActiveRunSummaries());
+            var notifications = safeCopy(client.getNotifications());
             if (cachedOperations == null) cachedOperations = safeCopy(client.getOperations());
             return new PollSnapshot(notifications, activeRuns, cachedOperations);
         }, false);

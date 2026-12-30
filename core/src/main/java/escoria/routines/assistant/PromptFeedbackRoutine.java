@@ -2,13 +2,13 @@ package escoria.routines.assistant;
 
 import escoria.core.Core;
 import escoria.core.Describe;
-import escoria.core.Routine;
+import escoria.core.Operation;
 import escoria.protocol.InputHint;
 
 import java.util.function.Consumer;
 
 /**
- * Practical-experience learning Routine that lets the owner teach {@link PromptAssistRoutine}
+ * Preference-editing Operation that lets the owner teach {@link PromptAssistRoutine}
  * routing preferences, default knowledge areas, or direct responses for recurring cues, and
  * optionally record feedback on a previous assistant interaction.
  */
@@ -18,7 +18,7 @@ import java.util.function.Consumer;
     value = "Teaches Prompt Assistant a cue preference (RECALL, CAPTURE, or RESPOND) and optionally attaches feedback to a previous interaction."
 )
 public class PromptFeedbackRoutine
-        extends Routine<PromptFeedbackRoutine.Input, PromptFeedbackRoutine.Result> {
+        extends Operation<PromptFeedbackRoutine.Input, PromptFeedbackRoutine.Result> {
 
     @Describe("Cue preference to teach and optional interaction ID to annotate with feedback.")
     public record Input(
@@ -54,29 +54,23 @@ public class PromptFeedbackRoutine
         if (input == null) {
             throw new IllegalArgumentException("Input is required.");
         }
+        AssistantExperienceStore.Preference saved = null;
+        if (input.cue() != null && !input.cue().isBlank()) {
+            saved = AssistantExperienceStore.upsertPreference(core.getRoot(), input.cue(),
+                input.preferredRoute(), input.preferredArea(), input.responseTemplate());
+        }
         boolean recordedFeedback = false;
         if (input.interactionId() != null && input.interactionId() > 0) {
-            recordedFeedback = AssistantExperienceStore.attachFeedback(
-                core.getRoot(),
-                input.interactionId(),
-                input.note() != null && !input.note().isBlank() ? input.note() : input.preferredRoute()
-            );
+            recordedFeedback = AssistantExperienceStore.attachFeedback(core.getRoot(), input.interactionId(),
+                input.note() != null && !input.note().isBlank() ? input.note() : input.preferredRoute());
         }
-
-        if (input.cue() == null || input.cue().isBlank()) {
+        if (saved == null) {
             if (!recordedFeedback) {
                 throw new IllegalArgumentException("Provide a cue to teach or a valid interactionId to annotate.");
             }
             return new Result(0L, "", "", "", true);
         }
 
-        AssistantExperienceStore.Preference saved = AssistantExperienceStore.upsertPreference(
-            core.getRoot(),
-            input.cue(),
-            input.preferredRoute(),
-            input.preferredArea(),
-            input.responseTemplate()
-        );
         return new Result(saved.id(), saved.cue(), saved.route(), saved.area(), recordedFeedback);
     }
 }

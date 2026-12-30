@@ -23,8 +23,7 @@ import java.util.function.Consumer;
  *       {@link PromptFeedbackRoutine}).</li>
  *   <li>Explicit capture cues ({@code remember:}, {@code note:}, {@code save:}, {@code recorda:},
  *       {@code nota:}) routed to {@link ContextNoteCaptureRoutine} with window provenance.</li>
- *   <li>Knowledge recall via {@link KnowledgeRecallRoutine} (FTS5 + {@code Rank.adaptive},
- *       upgrading automatically to ONNX hybrid and optional {@code LlamaSupport} synthesis when
+ *   <li>Knowledge recall via {@link KnowledgeRecallRoutine} (FTS5, upgrading automatically to ONNX dense reranking and optional local synthesis when
  *       configured), falling back across {@code personal} and {@code documents} when no area is
  *       specified.</li>
  * </ol>
@@ -57,7 +56,7 @@ public class PromptAssistRoutine
         String processName,
         @Describe("Optional toggle to synthesize a concise answer using local llama.cpp when configured.")
         Boolean synthesize,
-        @Describe("Optional toggle to publish a concise Core owner notification with the result.")
+        @Describe("Publish a Core owner notification with the result (defaults to true when omitted).")
         Boolean notifyOwner
     ) {
         public Input(String text) {
@@ -112,7 +111,7 @@ public class PromptAssistRoutine
 
             if (AssistantExperienceStore.ROUTE_CAPTURE.equals(pref.route())) {
                 String cleaned = stripCuePrefix(prompt, pref.cue());
-                return runCapture(input, resolvedArea, cleaned.isBlank() ? prompt : cleaned, true);
+                return runCapture(input, resolvedArea, cleaned, true);
             }
 
             // ROUTE_RECALL with learned preferred area.
@@ -176,7 +175,8 @@ public class PromptAssistRoutine
         if (recalled.synthesizedAnswer() != null && !recalled.synthesizedAnswer().isBlank()) {
             summary = recalled.synthesizedAnswer();
         } else if (recalled.matches().isEmpty()) {
-            summary = "No matching notes found in " + recalled.area() + ".";
+            summary = explicitArea == null ? "No matching personal notes or documents found."
+                : "No matching notes found in " + recalled.area() + ".";
         } else {
             var top = recalled.matches().getFirst();
             summary = top.title() + ": " + preview(top.content(), 180);
@@ -192,7 +192,7 @@ public class PromptAssistRoutine
     }
 
     private void maybeNotify(Input input, String message) {
-        if (Boolean.TRUE.equals(input.notifyOwner()) && message != null && !message.isBlank()) {
+        if (!Boolean.FALSE.equals(input.notifyOwner()) && message != null && !message.isBlank()) {
             core.notifyOwner(message);
         }
     }
@@ -202,7 +202,7 @@ public class PromptAssistRoutine
         for (String prefix : CAPTURE_PREFIXES) {
             if (lower.startsWith(prefix)) {
                 String rest = prompt.substring(prefix.length()).strip();
-                return rest.isEmpty() ? null : rest;
+                return rest;
             }
         }
         return null;
@@ -211,6 +211,7 @@ public class PromptAssistRoutine
     private static String stripCuePrefix(String prompt, String cue) {
         String lower = prompt.toLowerCase(Locale.ROOT);
         String cueLower = cue.toLowerCase(Locale.ROOT);
+        if (lower.equals(cueLower)) return "";
         if (lower.startsWith(cueLower + ":")) {
             return prompt.substring(cue.length() + 1).strip();
         }

@@ -19,14 +19,12 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>Unlike {@link RetainedInformation} (human-readable files rewritten whole) or
  * {@link ComputationalStateStore} (binary artifacts), {@code ToolkitDatabase} supports growing
- * structured tables and incremental queries without touching Core's own {@code escoria.db}.
- * Opening {@code escoria.db} directly is explicitly rejected so Core retains exclusive ownership
- * of its runtime database.
+ * structured tables and incremental queries. Application-root stores live under information/;
+ * reserve Core's own runtime database for Core.
  */
 public final class ToolkitDatabase {
 
     private static final int DEFAULT_BUSY_TIMEOUT_MS = 5_000;
-    private static final String CORE_DATABASE_NAME = "escoria.db";
     private static final ConcurrentHashMap<Path, Jdbi> CACHE = new ConcurrentHashMap<>();
 
     private ToolkitDatabase() {}
@@ -70,7 +68,9 @@ public final class ToolkitDatabase {
      * Opens (or returns the cached) WAL-mode SQLite {@link Jdbi} instance for an explicit file path.
      *
      * <p>Configures {@code journal_mode=WAL}, {@code synchronous=NORMAL},
-     * {@code foreign_keys=ON}, and {@code busy_timeout=5000ms}. Rejects {@code escoria.db}.
+     * {@code foreign_keys=ON}, and {@code busy_timeout=5000ms}. Explicit transactions
+     * acquire SQLite's write reservation at the start (IMMEDIATE). Ordinary handle queries
+     * remain concurrent WAL reads.
      */
     public static Jdbi open(Path databaseFile) throws IOException {
         Objects.requireNonNull(databaseFile, "Database file path must not be null.");
@@ -78,10 +78,6 @@ public final class ToolkitDatabase {
         Path fileName = normalized.getFileName();
         if (fileName == null || fileName.toString().isBlank()) {
             throw new IllegalArgumentException("Database path must name a file: " + databaseFile);
-        }
-        if (CORE_DATABASE_NAME.equalsIgnoreCase(fileName.toString())) {
-            throw new IllegalArgumentException(
-                "ToolkitDatabase cannot open Core's runtime database (" + CORE_DATABASE_NAME + ").");
         }
         Path parent = normalized.getParent();
         if (parent != null) {
@@ -109,6 +105,9 @@ public final class ToolkitDatabase {
         config.setSynchronous(SQLiteConfig.SynchronousMode.NORMAL);
         config.enforceForeignKeys(true);
         config.setBusyTimeout(DEFAULT_BUSY_TIMEOUT_MS);
+        // Acquire the writer reservation before reading inside an explicit transaction, so
+        // concurrent writes wait instead of attempting an invalid deferred lock upgrade.
+        config.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
 
         var dataSource = new SQLiteDataSource(config);
         dataSource.setUrl("jdbc:sqlite:" + normalized);

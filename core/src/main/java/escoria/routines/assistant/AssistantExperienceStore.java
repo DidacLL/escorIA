@@ -9,6 +9,9 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -19,6 +22,8 @@ import java.util.Optional;
  * {@code <root>/information/assistant/experience.db}.
  */
 final class AssistantExperienceStore {
+
+    private static final Set<Jdbi> INITIALIZED = Collections.newSetFromMap(new WeakHashMap<>());
 
     static final String NAMESPACE = "assistant";
     static final String DATABASE_NAME = "experience";
@@ -41,7 +46,13 @@ final class AssistantExperienceStore {
     static Jdbi open(Path root) {
         try {
             Jdbi jdbi = ToolkitDatabase.openForApplicationRoot(root, NAMESPACE, DATABASE_NAME);
-            ensureSchema(jdbi);
+            synchronized (INITIALIZED) {
+                if (!INITIALIZED.contains(jdbi) || java.nio.file.Files.notExists(
+                        ToolkitDatabase.resolvePath(root, NAMESPACE, DATABASE_NAME))) {
+                    ensureSchema(jdbi);
+                    INITIALIZED.add(jdbi);
+                }
+            }
             return jdbi;
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot open assistant experience database.", failure);
@@ -49,7 +60,7 @@ final class AssistantExperienceStore {
     }
 
     private static void ensureSchema(Jdbi jdbi) {
-        jdbi.useHandle(handle -> {
+        jdbi.useTransaction(handle -> {
             handle.execute("""
                 CREATE TABLE IF NOT EXISTS preferences (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -95,43 +106,16 @@ final class AssistantExperienceStore {
         String now = Instant.now().toString();
 
         Jdbi jdbi = open(root);
-        return jdbi.inTransaction(handle -> {
-            Long existingId = handle.createQuery("SELECT id FROM preferences WHERE cue = :cue COLLATE NOCASE")
-                .bind("cue", cue)
-                .mapTo(Long.class)
-                .findOne()
-                .orElse(null);
-
-            long id;
-            if (existingId != null) {
-                handle.createUpdate("""
-                    UPDATE preferences
-                    SET route = :route, area = :area, response_template = :template, updated_at = :updatedAt
-                    WHERE id = :id
-                    """)
-                    .bind("route", route)
-                    .bind("area", area)
-                    .bind("template", template)
-                    .bind("updatedAt", now)
-                    .bind("id", existingId)
-                    .execute();
-                id = existingId;
-            } else {
-                id = handle.createUpdate("""
-                    INSERT INTO preferences (cue, route, area, response_template, updated_at)
-                    VALUES (:cue, :route, :area, :template, :updatedAt)
-                    """)
-                    .bind("cue", cue)
-                    .bind("route", route)
-                    .bind("area", area)
-                    .bind("template", template)
-                    .bind("updatedAt", now)
-                    .executeAndReturnGeneratedKeys("id")
-                    .mapTo(Long.class)
-                    .one();
-            }
-            return new Preference(id, cue, route, area, template, now);
-        });
+        return jdbi.withHandle(handle -> handle.createQuery("""
+            INSERT INTO preferences (cue, route, area, response_template, updated_at)
+            VALUES (:cue, :route, :area, :template, :updatedAt)
+            ON CONFLICT(cue) DO UPDATE SET cue = excluded.cue, route = excluded.route, area = excluded.area,
+                response_template = excluded.response_template, updated_at = excluded.updated_at
+            RETURNING id
+            """).bind("cue", cue).bind("route", route).bind("area", area)
+            .bind("template", template).bind("updatedAt", now)
+            .map((rs, ctx) -> new Preference(rs.getLong("id"), cue, route, area, template, now))
+            .one());
     }
 
     static Optional<Preference> findMatchingPreference(Path root, String promptText) {
@@ -155,7 +139,7 @@ final class AssistantExperienceStore {
             ))
             .list());
 
-        // Exact cue match first, then longest word/prefix boundary match.
+        // Only a leading cue invokes a taught action.
         for (Preference pref : all) {
             if (normalizedPrompt.equals(pref.cue().toLowerCase(Locale.ROOT))) {
                 return Optional.of(pref);
@@ -164,9 +148,7 @@ final class AssistantExperienceStore {
         for (Preference pref : all) {
             String cueLower = pref.cue().toLowerCase(Locale.ROOT);
             if (normalizedPrompt.startsWith(cueLower + " ")
-                || normalizedPrompt.startsWith(cueLower + ":")
-                || normalizedPrompt.contains(" " + cueLower + " ")
-                || normalizedPrompt.endsWith(" " + cueLower)) {
+                || normalizedPrompt.startsWith(cueLower + ":")) {
                 return Optional.of(pref);
             }
         }

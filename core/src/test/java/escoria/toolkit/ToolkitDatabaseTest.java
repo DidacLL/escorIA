@@ -48,11 +48,11 @@ class ToolkitDatabaseTest {
     }
 
     @Test
-    void rejectsCoreDatabaseAndTraversalSegments(@TempDir Path root) {
-        assertThrows(IllegalArgumentException.class,
-            () -> ToolkitDatabase.open(root.resolve("escoria.db")));
-        assertThrows(IllegalArgumentException.class,
-            () -> ToolkitDatabase.open(root.resolve("ESCORIA.DB")));
+    void resolvesOwnerDatabaseNamesAndRejectsInvalidSegments(@TempDir Path root) throws Exception {
+        Path named = ToolkitDatabase.resolvePath(root, "journal", "escoria");
+        assertTrue(named.startsWith(root.resolve("information")));
+        ToolkitDatabase.open(named).useHandle(handle -> handle.execute("CREATE TABLE note (text TEXT)"));
+        ToolkitDatabase.evict(named);
         assertThrows(IllegalArgumentException.class,
             () -> ToolkitDatabase.resolvePath(root, "../escape", "notes"));
         assertThrows(IllegalArgumentException.class,

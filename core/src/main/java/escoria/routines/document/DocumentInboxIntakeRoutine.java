@@ -4,7 +4,7 @@ import escoria.core.Core;
 import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.protocol.InputHint;
-import escoria.routines.knowledge.KnowledgeRememberRoutine;
+import escoria.routines.knowledge.KnowledgeStore;
 import escoria.toolkit.Documents;
 
 import java.io.IOException;
@@ -20,7 +20,7 @@ import java.util.function.Consumer;
  * Everyday-assistance Routine that ingests a local document (PDF, DOCX, or UTF-8 text/Markdown),
  * extracts text (using {@link DocumentRecognizeRoutine} with selective OCR fallback on scanned PDF
  * pages), chunks long content via {@link Documents#chunk(String, int)}, and indexes every chunk
- * into a searchable Routine-owned knowledge area via {@link KnowledgeRememberRoutine}.
+ * into a searchable Routine-owned knowledge area in one transaction.
  *
  * <p>Its {@code filePath} input field matches {@code DirectoryTrigger} and {@code ContextMenuTrigger}
  * directly, enabling zero-boilerplate folder-inbox automation.
@@ -99,7 +99,7 @@ public class DocumentInboxIntakeRoutine
             ).await();
             var joined = new StringBuilder();
             for (var page : recognized.pages()) {
-                if (!page.hasNativeText()) {
+                if (lower.endsWith(".pdf") && !page.hasNativeText()) {
                     usedOcr = true;
                 }
                 if (page.text() != null && !page.text().isBlank()) {
@@ -118,10 +118,6 @@ public class DocumentInboxIntakeRoutine
             }
         }
 
-        if (extractedText == null || extractedText.isBlank()) {
-            return new Result(path.toString(), area, fileName, 0, 0, usedOcr);
-        }
-
         List<String> chunks = Documents.chunk(extractedText, chunkChars);
         var tags = new ArrayList<String>();
         tags.add("document");
@@ -133,18 +129,9 @@ public class DocumentInboxIntakeRoutine
             tags.addAll(input.tags());
         }
 
-        int totalChunks = chunks.size();
-        for (int i = 0; i < totalChunks; i++) {
-            String title = totalChunks == 1
-                ? fileName
-                : fileName + " (part " + (i + 1) + "/" + totalChunks + ")";
-            core.run(
-                KnowledgeRememberRoutine.class,
-                new KnowledgeRememberRoutine.Input(area, title, chunks.get(i), path.toString(), List.copyOf(tags))
-            ).await();
-        }
-
-        return new Result(path.toString(), area, fileName, totalChunks, extractedText.length(), usedOcr);
+        KnowledgeStore.replaceDocument(core.getRoot(), area, path.toString(), fileName, chunks, tags);
+        return new Result(path.toString(), area, fileName, chunks.size(),
+            extractedText == null ? 0 : extractedText.length(), usedOcr);
     }
 
     private static String extensionOf(String fileName) {
