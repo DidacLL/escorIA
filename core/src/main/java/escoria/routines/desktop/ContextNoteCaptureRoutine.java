@@ -96,9 +96,10 @@ public class ContextNoteCaptureRoutine
             if (selection.isPresent()) {
                 capturedText = trimToNull(selection.get().text());
                 var origin = selection.get().origin();
-                if (resolvedWindowTitle == null) resolvedWindowTitle = trimToNull(origin.windowTitle());
-                if (resolvedProcessName == null) resolvedProcessName = trimToNull(origin.processName());
-                if (resolvedPid == null && origin.processId() > 0) resolvedPid = origin.processId();
+                // The selection provider returns the actual, refreshed origin of the captured text.
+                resolvedWindowTitle = trimToNull(origin.windowTitle());
+                resolvedProcessName = trimToNull(origin.processName());
+                resolvedPid = origin.processId() > 0 ? origin.processId() : null;
             }
         }
 
@@ -164,13 +165,12 @@ public class ContextNoteCaptureRoutine
                     windowTitle,
                     processName
                 );
-                Optional<DesktopSelection.Selection> targeted = desktop.get().fromOrigin(origin);
-                return targeted;
+                return desktop.get().fromOrigin(origin);
             }
             return desktop.get().recoverSelection(ProcessHandle.current().pid());
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            return Optional.empty();
+            throw new java.util.concurrent.CancellationException("Desktop selection interrupted.");
         } catch (IOException | RuntimeException unavailable) {
             logger.log(Level.FINE, "Desktop selection unavailable during capture.", unavailable);
             return Optional.empty();
