@@ -6,10 +6,12 @@ import escoria.protocol.InputHint;
 import escoria.core.Operation;
 import escoria.toolkit.Documents;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.text.PDFTextStripper;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -66,13 +68,24 @@ public class DocumentTextExtract extends Operation<DocumentTextExtract.Input, Do
 
     private static Result readPdf(Path path) throws IOException {
         try (var document = Loader.loadPDF(path.toFile())) {
-            var stripper = new PDFTextStripper();
-            var pages = new ArrayList<PageText>();
-            for (int page = 1; page <= document.getNumberOfPages(); page++) {
-                stripper.setStartPage(page);
-                stripper.setEndPage(page);
-                pages.add(pageText(page, stripper.getText(document)));
+            int pageCount = document.getNumberOfPages();
+            var pages = new ArrayList<PageText>(pageCount);
+            for (int page = 1; page <= pageCount; page++) {
+                pages.add(pageText(page, ""));
             }
+            var pageWriter = new StringWriter();
+            var stripper = new PDFTextStripper() {
+                @Override
+                protected void endPage(PDPage page) throws IOException {
+                    super.endPage(page);
+                    int number = getCurrentPageNo();
+                    pages.set(number - 1, pageText(number, pageWriter.toString()));
+                    pageWriter.getBuffer().setLength(0);
+                }
+            };
+            // Process the page tree once. PDFBox skips pages with no content stream,
+            // whose empty results remain at their original positions in the list.
+            stripper.writeText(document, pageWriter);
             return new Result(List.copyOf(pages));
         }
     }
