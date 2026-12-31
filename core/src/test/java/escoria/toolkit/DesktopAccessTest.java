@@ -83,4 +83,13 @@ class DesktopAccessTest {
             metrics.toLogical(new Rectangle(150, 300, 600, 300)));
         assertEquals(new Point(640, 360), metrics.toLogical(new Point(960, 540)));
     }
+
+    @Test
+    void scaledSecondaryMonitorRetainsItsAbsoluteOriginAndCoversFractionalEdges() {
+        var metrics = new DesktopAccess.ScreenMetrics(new Rectangle(-1920, 0, 1280, 720), 1.5, 1.5);
+        assertEquals(new Rectangle(-1920, 0, 1920, 1080), metrics.physicalBounds());
+        assertEquals(new Point(-1820, 200), metrics.toLogical(new Point(-1770, 300)));
+        assertEquals(new Point(-641, 719), metrics.toLogical(new Point(-1, 1079)));
+        assertEquals(new Rectangle(-1920, 0, 2, 2), metrics.toLogical(new Rectangle(-1919, 1, 1, 1)));
+    }
 }
