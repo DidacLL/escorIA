@@ -1,8 +1,6 @@
 package escoria.operations.support;
 
-import escoria.core.Core;
 import escoria.protocol.ApplicationPaths;
-import escoria.protocol.SystemResources;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -19,7 +17,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Supplier;
 
 /**
  * Internal swappable local {@code llama.cpp} execution support for Operations and Routines.
@@ -27,7 +24,8 @@ import java.util.function.Supplier;
  * <p>Reads {@code llama.binary} and {@code llama.model} (plus optional {@code llama.context},
  * {@code llama.threads}, {@code llama.gpuLayers}, and {@code llama.timeoutSeconds}) from
  * {@link ModelConfig}. Invokes the configured native executable directly per request with bounded
- * timeout, cooperative thread interruption, and full process-tree cleanup; never manages or wraps
+ * timeout, cooperative thread interruption, and full process-tree cleanup. Unset model parameters
+ * are left to the native runtime; never manages or wraps
  * an HTTP {@code llama-server}.
  *
  * @hidden
@@ -41,9 +39,7 @@ public final class LlamaSupport {
     public static final String GPU_LAYERS_KEY = "llama.gpuLayers";
     public static final String TIMEOUT_SECONDS_KEY = "llama.timeoutSeconds";
 
-    private static final int DEFAULT_CONTEXT_SIZE = 2048;
     private static final int DEFAULT_TIMEOUT_SECONDS = 120;
-    private static final double MAX_CPU_LOAD = 0.90;
     private static final int MAX_ERROR_DETAIL_CHARS = 400;
 
     private LlamaSupport() {}
@@ -53,7 +49,7 @@ public final class LlamaSupport {
      *
      * @param prompt non-blank prompt text
      * @param maxTokens positive maximum number of tokens to generate ({@code -n})
-     * @param contextSize positive context window override ({@code -c}), or {@code 0} to use configured default
+     * @param contextSize positive context window override ({@code -c}), or {@code 0} to defer to owner configuration and native defaults
      * @param temperature optional sampling temperature ({@code --temp}), non-negative when present
      * @param seed optional RNG seed ({@code -s})
      * @param timeout optional per-request timeout; when {@code null}, uses {@code llama.timeoutSeconds} (default 120s)
@@ -114,71 +110,6 @@ public final class LlamaSupport {
         return config.hasFiles(BINARY_KEY, MODEL_KEY);
     }
 
-    /**
-     * Checks whether local {@code llama.cpp} is configured and the computer has coarse headroom
-     * (free RAM and CPU availability) to run the configured GGUF model.
-     */
-    public static boolean isAdaptiveCandidate(Core core, int minimumCpuProcessors) {
-        Objects.requireNonNull(core, "core");
-        try {
-            return isAdaptiveCandidate(core, ModelConfig.loadFromRoot(core.getRoot()), minimumCpuProcessors);
-        } catch (UncheckedIOException unavailable) {
-            return false;
-        }
-    }
-
-    /** Checks whether {@code llama.cpp} in {@code config} is a viable adaptive candidate on {@code core}. */
-    public static boolean isAdaptiveCandidate(Core core, ModelConfig config, int minimumCpuProcessors) {
-        Objects.requireNonNull(core, "core");
-        Objects.requireNonNull(config, "config");
-        return isAdaptiveCandidate(config, minimumCpuProcessors, core::getSystemResources);
-    }
-
-    static boolean isAdaptiveCandidate(
-        ModelConfig config,
-        int minimumCpuProcessors,
-        Supplier<SystemResources> resources
-    ) {
-        Objects.requireNonNull(config, "config");
-        Objects.requireNonNull(resources, "resources");
-        try {
-            if (!isConfigured(config)) {
-                return false;
-            }
-            Path model = config.requirePath(MODEL_KEY);
-            long modelBytes = Files.size(model);
-            SystemResources current = resources.get();
-            if (current == null) {
-                return false;
-            }
-            return hasHeadroom(current, config, modelBytes, minimumCpuProcessors);
-        } catch (IOException | UncheckedIOException | IllegalArgumentException unavailable) {
-            return false;
-        }
-    }
-
-    static boolean hasHeadroom(
-        SystemResources resources,
-        ModelConfig config,
-        long modelBytes,
-        int minimumCpuProcessors
-    ) {
-        var available = resources.available();
-        if (available.freeMemoryBytes() != null && available.freeMemoryBytes() < modelBytes) {
-            return false;
-        }
-        boolean gpuRequested = isGpuOffloadConfigured(config);
-        if (!gpuRequested) {
-            if (resources.installed().logicalProcessors() < minimumCpuProcessors) {
-                return false;
-            }
-            if (available.cpuLoad() != null && available.cpuLoad() >= MAX_CPU_LOAD) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     /** Runs a single direct completion using the default application root's {@code escoria.properties}. */
     public static Response generate(Request request) throws IOException, InterruptedException {
         return generate(ModelConfig.load(), request);
@@ -210,12 +141,6 @@ public final class LlamaSupport {
 
     static List<String> buildCommand(Path binary, Path model, ModelConfig config, Request request, Path promptFile) {
         boolean legacyCli = binary.getFileName().toString().toLowerCase(Locale.ROOT).startsWith("llama-cli");
-        int contextSize = request.contextSize() > 0
-            ? request.contextSize()
-            : Math.max(1, config.getInt(CONTEXT_KEY, DEFAULT_CONTEXT_SIZE));
-        int defaultThreads = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors()));
-        int threads = Math.max(1, config.getInt(THREADS_KEY, defaultThreads));
-
         var command = new ArrayList<String>();
         command.add(binary.toString());
         if (!legacyCli) {
@@ -224,13 +149,16 @@ public final class LlamaSupport {
         command.addAll(List.of(
             "-m", model.toString(),
             "-f", promptFile.toString(),
-            "-c", Integer.toString(contextSize),
             "-n", Integer.toString(request.maxTokens()),
-            "-t", Integer.toString(threads),
-            "--no-warmup",
             "-no-cnv",
             "--no-display-prompt"
         ));
+        if (request.contextSize() > 0) {
+            command.addAll(List.of("-c", Integer.toString(request.contextSize())));
+        } else {
+            config.get(CONTEXT_KEY).ifPresent(value -> command.addAll(List.of("-c", value)));
+        }
+        config.get(THREADS_KEY).ifPresent(value -> command.addAll(List.of("-t", value)));
         if (request.temperature() != null) {
             command.add("--temp");
             command.add(Double.toString(request.temperature()));
@@ -322,12 +250,6 @@ public final class LlamaSupport {
             throw new IllegalArgumentException(TIMEOUT_SECONDS_KEY + " must be positive.");
         }
         return Duration.ofSeconds(seconds);
-    }
-
-    private static boolean isGpuOffloadConfigured(ModelConfig config) {
-        return config.get(GPU_LAYERS_KEY)
-            .map(value -> !"0".equals(value.strip()))
-            .orElse(false);
     }
 
     private static Thread startDrainThread(String name, InputStream stream, ByteArrayOutputStream sink) {

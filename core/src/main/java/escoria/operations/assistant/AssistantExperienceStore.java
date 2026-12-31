@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.List;
 import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -64,7 +63,8 @@ public final class AssistantExperienceStore {
             handle.execute("""
                 CREATE TABLE IF NOT EXISTS preferences (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    cue TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    cue TEXT NOT NULL,
+                    cue_key TEXT NOT NULL UNIQUE,
                     route TEXT NOT NULL,
                     area TEXT NOT NULL DEFAULT '',
                     response_template TEXT NOT NULL DEFAULT '',
@@ -107,12 +107,13 @@ public final class AssistantExperienceStore {
 
         Jdbi jdbi = open(root);
         return jdbi.withHandle(handle -> handle.createQuery("""
-            INSERT INTO preferences (cue, route, area, response_template, updated_at)
-            VALUES (:cue, :route, :area, :template, :updatedAt)
-            ON CONFLICT(cue) DO UPDATE SET cue = excluded.cue, route = excluded.route, area = excluded.area,
+            INSERT INTO preferences (cue, cue_key, route, area, response_template, updated_at)
+            VALUES (:cue, :cueKey, :route, :area, :template, :updatedAt)
+            ON CONFLICT(cue_key) DO UPDATE SET cue = excluded.cue, route = excluded.route, area = excluded.area,
                 response_template = excluded.response_template, updated_at = excluded.updated_at
             RETURNING id
-            """).bind("cue", cue).bind("route", route).bind("area", area)
+            """).bind("cue", cue).bind("cueKey", cue.toLowerCase(Locale.ROOT))
+            .bind("route", route).bind("area", area)
             .bind("template", template).bind("updatedAt", now)
             .map((rs, ctx) -> new Preference(rs.getLong("id"), cue, route, area, template, now))
             .one());
@@ -124,35 +125,27 @@ public final class AssistantExperienceStore {
         }
         String normalizedPrompt = promptText.strip().toLowerCase(Locale.ROOT);
         Jdbi jdbi = open(root);
-        List<Preference> all = jdbi.withHandle(handle -> handle.createQuery("""
-            SELECT id, cue, route, area, response_template, updated_at
-            FROM preferences
-            ORDER BY LENGTH(cue) DESC, id DESC
-            """)
-            .map((rs, ctx) -> new Preference(
-                rs.getLong("id"),
-                rs.getString("cue"),
-                rs.getString("route"),
-                rs.getString("area"),
-                rs.getString("response_template"),
-                rs.getString("updated_at")
-            ))
-            .list());
+        return jdbi.withHandle(handle -> {
+            var exact = handle.createQuery("""
+                SELECT id, cue, route, area, response_template, updated_at
+                FROM preferences WHERE cue_key = :prompt
+                """).bind("prompt", normalizedPrompt).map((rs, ctx) -> mapPreference(rs)).findOne();
+            if (exact.isPresent()) return exact;
+            // Prefix matching examines the taught cues, rather than materializing every prefix
+            // of arbitrarily long text pasted by the owner.
+            return handle.createQuery("""
+                SELECT id, cue, route, area, response_template, updated_at
+                FROM preferences
+                WHERE substr(:prompt, 1, length(cue_key)) = cue_key
+                  AND substr(:prompt, length(cue_key) + 1, 1) IN (':', ' ', char(9), char(10), char(13))
+                ORDER BY length(cue_key) DESC, id DESC LIMIT 1
+                """).bind("prompt", normalizedPrompt).map((rs, ctx) -> mapPreference(rs)).findOne();
+        });
+    }
 
-        // Only a leading cue invokes a taught action.
-        for (Preference pref : all) {
-            if (normalizedPrompt.equals(pref.cue().toLowerCase(Locale.ROOT))) {
-                return Optional.of(pref);
-            }
-        }
-        for (Preference pref : all) {
-            String cueLower = pref.cue().toLowerCase(Locale.ROOT);
-            if (normalizedPrompt.startsWith(cueLower + " ")
-                || normalizedPrompt.startsWith(cueLower + ":")) {
-                return Optional.of(pref);
-            }
-        }
-        return Optional.empty();
+    private static Preference mapPreference(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new Preference(rs.getLong("id"), rs.getString("cue"), rs.getString("route"), rs.getString("area"),
+            rs.getString("response_template"), rs.getString("updated_at"));
     }
 
     public static long recordInteraction(Path root, String promptText, String route, String area, String summary) {
@@ -169,6 +162,16 @@ public final class AssistantExperienceStore {
             .executeAndReturnGeneratedKeys("id")
             .mapTo(Long.class)
             .one());
+    }
+
+    record Interaction(String text, String route, String area) {}
+
+    static Optional<Interaction> findInteraction(Path root, long id) {
+        return open(root).withHandle(handle -> handle.createQuery("""
+            SELECT prompt_text, route, area FROM interactions WHERE id = :id
+            """).bind("id", id).map((rs, ctx) -> new Interaction(
+                rs.getString("prompt_text"), rs.getString("route"), rs.getString("area")))
+            .findOne());
     }
 
     static boolean attachFeedback(Path root, long interactionId, String feedback) {

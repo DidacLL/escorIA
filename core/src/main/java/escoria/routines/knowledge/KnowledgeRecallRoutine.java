@@ -3,13 +3,12 @@ package escoria.routines.knowledge;
 import escoria.core.Core;
 import escoria.core.Describe;
 import escoria.core.Routine;
+import escoria.families.Extract;
 import escoria.families.Rank;
 import escoria.operations.knowledge.KnowledgeStore;
-import escoria.operations.support.LlamaSupport;
+import escoria.operations.extraction.OnnxQaExtract;
 import escoria.operations.support.OnnxTextEncoder;
 import escoria.routines.ranking.VectorRankRoutine;
-import escoria.operations.generation.LocalTextGenerate;
-import escoria.operations.support.ModelConfig;
 import escoria.protocol.InputHint;
 
 import java.util.ArrayList;
@@ -20,27 +19,21 @@ import java.util.logging.Logger;
 
 /**
  * Everyday-assistance Routine that recalls relevant notes from a Routine-owned SQLite + FTS5
- * knowledge area, optionally re-ranks its lexical candidates with dense embeddings and
- * requests a synthesis using {@link LocalTextGenerate} when configured and requested.
- *
- * <p>Operates cleanly with zero models installed (SQLite FTS5 BM25), upgrading
- * automatically to ONNX dense reranking and optional direct {@code llama.cpp} synthesis when local
- * resources are configured.
+ * knowledge area. Configured embeddings can rerank lexical candidates, and a configured
+ * extractive QA model can locate a question's answer directly in the retrieved notes.
  */
 @Describe(
     title = "Recall Knowledge",
     category = "Personal Knowledge",
-    value = "Searches a local knowledge area with FTS5 and optional adaptive reranking and optional local LLM synthesis."
+    value = "Searches a local knowledge area, optionally reranks candidates and extracts a source-grounded answer."
 )
 public class KnowledgeRecallRoutine
         extends Routine<KnowledgeRecallRoutine.Input, KnowledgeRecallRoutine.Result> {
 
     private static final Logger logger = Logger.getLogger(KnowledgeRecallRoutine.class.getName());
     private static final int DEFAULT_MAX_RESULTS = 5;
-    private static final int MAX_RESULTS_CAP = 50;
-    private static final int SYNTHESIS_MAX_TOKENS = 256;
 
-    @Describe("Query and optional area, result limit, and local LLM synthesis toggle.")
+    @Describe("Query, optional area and result limit, and whether to extract an answer.")
     public record Input(
         @Describe(value = "Optional knowledge area name (defaults to 'personal').", inputHint = InputHint.SHORT_TEXT)
         String area,
@@ -48,13 +41,15 @@ public class KnowledgeRecallRoutine
         String query,
         @Describe("Optional maximum number of matches to return (defaults to 5).")
         Integer maxResults,
-        @Describe("Optional toggle to synthesize a concise answer using a configured local llama.cpp model.")
-        Boolean synthesize
+        @Describe("Extract an answer from matching notes when a compatible QA model is available.")
+        Boolean extractAnswer
     ) {
         public Input(String query) {
             this(null, query, null, Boolean.FALSE);
         }
     }
+
+    public enum RankingMethod { FTS5_BM25, EMBEDDING_COSINE }
 
     public record Match(
         long id,
@@ -62,16 +57,20 @@ public class KnowledgeRecallRoutine
         String content,
         String source,
         List<String> tags,
-        double score
+        @Describe("Method-specific relevance score; higher means more relevant.") double score,
+        RankingMethod rankingMethod,
+        String excerpt
     ) {}
 
-    @Describe("Ranked matching notes and optional synthesized answer.")
+    @Describe("An answer extracted from a matching note, with exact source offsets and QA score.")
+    public record Answer(long noteId, String text, int start, int end, double score) {}
+
+    @Describe("Ranked matching notes and optional extractive answer.")
     public record Result(
         String area,
         String query,
         List<Match> matches,
-        String synthesizedAnswer,
-        boolean usedLocalLlm
+        Answer answer
     ) {}
 
     public KnowledgeRecallRoutine(Core core) {
@@ -85,64 +84,61 @@ public class KnowledgeRecallRoutine
         }
         String area = KnowledgeStore.normalizeArea(input.area());
         String query = input.query().strip();
-        int maxResults = input.maxResults() == null
-            ? DEFAULT_MAX_RESULTS
-            : Math.clamp(input.maxResults(), 1, MAX_RESULTS_CAP);
+        int maxResults = input.maxResults() == null ? DEFAULT_MAX_RESULTS : input.maxResults();
+        if (maxResults <= 0) throw new IllegalArgumentException("Maximum results must be positive.");
 
         boolean dense = OnnxTextEncoder.isAdaptiveCandidate(core, 2);
-        int candidatePoolSize = dense ? Math.max(maxResults * 4, 20) : maxResults;
+        int candidatePoolSize = dense ? (int) Math.min(Integer.MAX_VALUE, Math.max(maxResults * 4L, 20L)) : maxResults;
         List<KnowledgeStore.StoredNote> candidates = KnowledgeStore.searchCandidates(
             core.getRoot(), area, query, candidatePoolSize);
         if (candidates.isEmpty()) {
-            return new Result(area, query, List.of(), null, false);
+            return new Result(area, query, List.of(), null);
         }
 
         var matches = new ArrayList<Match>();
         if (!dense) {
-            for (var note : candidates) matches.add(toMatch(note, note.score()));
+            for (var note : candidates) matches.add(toMatch(note, note.score(), RankingMethod.FTS5_BM25));
         } else {
             List<String> candidateTexts = candidates.stream()
                 .map(KnowledgeRecallRoutine::formatForRanking).toList();
             try {
                 Rank.Result ranked = core.run(VectorRankRoutine.class, new Rank.Input(query, candidateTexts, maxResults)).await();
                 for (Rank.Match hit : ranked.matches()) {
-                    matches.add(toMatch(candidates.get(hit.index()), hit.score()));
+                    matches.add(toMatch(candidates.get(hit.index()), hit.score(), RankingMethod.EMBEDDING_COSINE));
                 }
             } catch (RuntimeException unavailable) {
                 if (Thread.currentThread().isInterrupted()) throw unavailable;
                 logger.log(Level.WARNING, "Optional reranking failed; returning FTS matches.", unavailable);
-                for (var note : candidates.stream().limit(maxResults).toList()) matches.add(toMatch(note, note.score()));
+                for (var note : candidates.stream().limit(maxResults).toList()) matches.add(toMatch(note, note.score(), RankingMethod.FTS5_BM25));
             }
         }
 
-        String synthesized = null;
-        boolean usedLlm = false;
-        if (Boolean.TRUE.equals(input.synthesize()) && !matches.isEmpty()) {
-            try {
-                ModelConfig config = ModelConfig.loadFromRoot(core.getRoot());
-                if (LlamaSupport.isAdaptiveCandidate(core, config, 2)) {
-                    String instruction = config.get("knowledge.synthesisInstruction",
-                        "Answer the user's question concisely using only the notes below.");
-                    String prompt = buildSynthesisPrompt(instruction, query, matches);
-                    int maxTokens = config.getInt("knowledge.synthesisMaxTokens", SYNTHESIS_MAX_TOKENS);
-                    String response = core.run(LocalTextGenerate.class,
-                        new LocalTextGenerate.Input(prompt, maxTokens, null, null, null)).await();
-                    if (response != null && !response.isBlank()) {
-                        synthesized = response.strip();
-                        usedLlm = true;
-                    }
-                }
-            } catch (RuntimeException unavailable) {
-                if (Thread.currentThread().isInterrupted()) throw unavailable;
-                logger.log(Level.WARNING, "Optional llama.cpp synthesis failed; returning ranked matches only.", unavailable);
-            }
-        }
-
-        return new Result(area, query, List.copyOf(matches), synthesized, usedLlm);
+        Answer answer = Boolean.TRUE.equals(input.extractAnswer()) && !matches.isEmpty()
+            ? extractAnswer(query, matches) : null;
+        return new Result(area, query, List.copyOf(matches), answer);
     }
 
-    private static Match toMatch(KnowledgeStore.StoredNote note, double score) {
-        return new Match(note.id(), note.title(), note.content(), note.source(), note.tags(), score);
+    private Answer extractAnswer(String question, List<Match> matches) {
+        if (!OnnxQaExtract.isAdaptiveCandidate(core)) return null;
+        var target = new Extract.ExtractionTarget(null, question, null);
+        Answer best = null;
+        // Reuse the configured QA model across the notes in this execution.
+        try (var extractor = new OnnxQaExtract(core)) {
+            for (Match match : matches) {
+                Extract.Result span = core.run(extractor, new Extract.Input(match.content(), target)).await();
+                if (span.found() && (best == null || span.score() > best.score())) {
+                    best = new Answer(match.id(), span.value(), span.start(), span.end(), span.score());
+                }
+            }
+        } catch (RuntimeException | LinkageError unavailable) {
+            if (Thread.currentThread().isInterrupted()) throw unavailable;
+            logger.log(Level.WARNING, "Optional extractive QA failed; returning ranked matches.", unavailable);
+        }
+        return best;
+    }
+
+    private static Match toMatch(KnowledgeStore.StoredNote note, double score, RankingMethod method) {
+        return new Match(note.id(), note.title(), note.content(), note.source(), note.tags(), score, method, note.excerpt());
     }
 
     private static String formatForRanking(KnowledgeStore.StoredNote note) {
@@ -154,16 +150,4 @@ public class KnowledgeRecallRoutine
         return sb.toString();
     }
 
-    static String buildSynthesisPrompt(String instruction, String query, List<Match> matches) {
-        var sb = new StringBuilder();
-        sb.append(instruction).append("\n\nNotes:\n");
-        int limit = Math.min(matches.size(), 5);
-        for (int i = 0; i < limit; i++) {
-            Match m = matches.get(i);
-            sb.append("[").append(i + 1).append("] ").append(m.title()).append(": ")
-              .append(m.content()).append('\n');
-        }
-        sb.append("\nQuestion: ").append(query).append("\nAnswer:");
-        return sb.toString();
-    }
 }

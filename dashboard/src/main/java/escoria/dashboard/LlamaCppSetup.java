@@ -493,15 +493,13 @@ final class LlamaCppSetup {
         }
         progress.accept("Checking the model with " + option.title());
         boolean legacyCli = binary.getFileName().toString().toLowerCase(Locale.ROOT).startsWith("llama-cli");
-        boolean gpuBackend = !"CPU".equalsIgnoreCase(option.backend());
         var arguments = new ArrayList<String>();
         if (!legacyCli) arguments.add("completion");
-        arguments.addAll(List.of("-m", model.toString(), "-p", "Hello", "-c", "512", "-n", "1", "--no-warmup", "-no-cnv", "--verbose"));
-        if (gpuBackend) {
-            arguments.addAll(List.of("-ngl", "auto"));
-        }
+        // Decode one token from the native initial context to check model execution.
+        // No application instruction or resource allocation is supplied by the probe.
+        arguments.addAll(List.of("-m", model.toString(), "-n", "1", "-no-cnv", "--verbose"));
         String output = runRuntimeCommand(binary, arguments, cancelled);
-        if (gpuBackend && output.matches("(?s).*offloaded [1-9]\\d*/\\d+ layers to GPU.*")) {
+        if (output.matches("(?s).*offloaded [1-9]\\d*/\\d+ layers to GPU.*")) {
             return VerificationStatus.GPU_OFFLOADED;
         }
         return VerificationStatus.CPU_VERIFIED;

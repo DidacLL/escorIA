@@ -32,6 +32,7 @@ final class SetupCommand {
         try {
             builder.redirectErrorStream(true).redirectOutput(log.toFile());
             process = builder.start();
+            process.getOutputStream().close();
             if (activeProcess != null) activeProcess.set(process);
             ResourceFileTransfer.checkCancelled(cancelled);
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);

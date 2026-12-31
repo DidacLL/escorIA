@@ -60,7 +60,7 @@ class Stage2AssistantAndIntakeTest {
             // PromptAssistRoutine with no explicit area falls back from empty 'personal' to 'documents'.
             PromptAssistRoutine.Result answer = core.run(
                 PromptAssistRoutine.class,
-                new PromptAssistRoutine.Input("escorIA-cli valid JSON stdout")
+                new PromptAssistRoutine.Input("escorIA-cli valid JSON stdout", null, List.of("personal", "documents"), null, null, null, null, null, false, false)
             ).await();
 
             assertEquals("RECALL", answer.route());
@@ -85,9 +85,9 @@ class Stage2AssistantAndIntakeTest {
             core.run(DocumentInboxIntakeRoutine.class, new DocumentInboxIntakeRoutine.Input(
                 first.toString(), null, null, List.of(), 250)).await();
             core.run(DocumentInboxIntakeRoutine.class, new DocumentInboxIntakeRoutine.Input(second.toString())).await();
-            core.run(PromptAssistRoutine.class, new PromptAssistRoutine.Input("remember: unrelatedpersonalnote")).await();
+            core.run(KnowledgeRemember.class, new KnowledgeRemember.Input("unrelatedpersonalnote")).await();
             PromptAssistRoutine.Result found = core.run(PromptAssistRoutine.class,
-                new PromptAssistRoutine.Input("independentkeyword")).await();
+                new PromptAssistRoutine.Input("independentkeyword", null, List.of("personal", "documents"), null, null, null, null, null, false, false)).await();
             assertEquals("documents", found.area());
             assertEquals(second.toString(), found.matches().getFirst().source());
             Files.writeString(first, "freshkeyword");
@@ -135,7 +135,10 @@ class Stage2AssistantAndIntakeTest {
         Core core = new Core(root);
         core.start();
         try {
-            // 1. Explicit capture via Companion prompt EventTrigger.
+            // Owner teaches the cue before configuring contextual prompt capture.
+            core.run(PromptFeedback.class, new PromptFeedback.Input(
+                null, "remember", "CAPTURE", "personal", null, null)).await();
+            // 1. Explicit owner-taught capture via Companion prompt EventTrigger.
             var client = new CoreClient();
             try {
                 client.connect(core.getSocketPath());
@@ -193,6 +196,16 @@ class Stage2AssistantAndIntakeTest {
                 ).await();
                 assertEquals(1, workRecall.matches().size());
 
+                // The owner corrects the route of a previous interaction without typing its cue again.
+                PromptFeedback.Result correction = core.run(PromptFeedback.class, new PromptFeedback.Input(
+                    learnedCapture.interactionId(), null, "RECALL", "work", null, "Recall the captured note" )).await();
+                assertEquals("standup: Finished Stage 2 routines and passed CI", correction.cue());
+                PromptAssistRoutine.Result corrected = core.run(PromptAssistRoutine.class,
+                    new PromptAssistRoutine.Input("standup: Finished Stage 2 routines and passed CI")).await();
+                assertEquals("RECALL", corrected.route());
+                assertTrue(corrected.usedLearnedPreference());
+                assertFalse(corrected.matches().isEmpty());
+
                 // 4. Teach a direct RESPOND preference and verify immediate answer + notification.
                 core.run(PromptFeedback.class, new PromptFeedback.Input(
                     null, "wifi guest", "RESPOND", null, "Guest Wi-Fi: StudioGuest", null
@@ -200,7 +213,7 @@ class Stage2AssistantAndIntakeTest {
 
                 PromptAssistRoutine.Result direct = core.run(
                     PromptAssistRoutine.class,
-                    new PromptAssistRoutine.Input("wifi guest", null, null, null, null, null, false, true)
+                    new PromptAssistRoutine.Input("wifi guest", null, null, null, null, null, null, null, false, true)
                 ).await();
                 assertTrue(direct.usedLearnedPreference());
                 assertEquals("RESPOND", direct.route());

@@ -42,7 +42,8 @@ public final class KnowledgeStore {
         List<String> tags,
         String createdAt,
         String updatedAt,
-        double score
+        double score,
+        String excerpt
     ) {}
 
     record UpsertResult(long id, String area, String title, boolean created, int totalEntries) {}
@@ -208,15 +209,16 @@ public final class KnowledgeStore {
         String ftsQuery = buildFtsQuery(query);
         if (ftsQuery.isEmpty()) return List.of();
         String area = normalizeArea(rawArea);
-        int boundedLimit = Math.max(1, Math.min(limit, 200));
+        if (limit <= 0) throw new IllegalArgumentException("Candidate limit must be positive.");
         return open(applicationRoot, area).withHandle(handle -> handle.createQuery("""
             SELECT n.id, n.title, n.content, n.source, n.tags, n.created_at, n.updated_at,
-                   -bm25(notes_fts) AS score
+                   -bm25(notes_fts) AS score,
+                   snippet(notes_fts, 1, '', '', ' … ', 32) AS excerpt
             FROM notes_fts f JOIN notes n ON n.id = f.rowid
             WHERE notes_fts MATCH :query
             ORDER BY bm25(notes_fts), n.id
             LIMIT :limit
-            """).bind("query", ftsQuery).bind("limit", boundedLimit)
+            """).bind("query", ftsQuery).bind("limit", limit)
             .map((rs, ctx) -> mapRow(rs)).list());
     }
 
@@ -226,7 +228,7 @@ public final class KnowledgeStore {
         }
         var tokens = new LinkedHashSet<String>();
         Matcher matcher = WORD_TOKEN.matcher(rawQuery);
-        while (matcher.find() && tokens.size() < 16) {
+        while (matcher.find()) {
             String token = matcher.group().toLowerCase(Locale.ROOT);
             if (!token.isEmpty()) {
                 tokens.add("\"" + token + "\"*");
@@ -279,7 +281,8 @@ public final class KnowledgeStore {
             decodeTags(rs.getString("tags")),
             rs.getString("created_at"),
             rs.getString("updated_at"),
-            rs.getDouble("score")
+            rs.getDouble("score"),
+            rs.getString("excerpt")
         );
     }
 }

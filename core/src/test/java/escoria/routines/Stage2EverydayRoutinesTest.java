@@ -86,15 +86,15 @@ class Stage2EverydayRoutinesTest {
                 "work",
                 "acyclic toolkit sqlite database",
                 3,
-                Boolean.TRUE // Requests optional synthesis, which must fall back cleanly when llama.cpp is unconfigured.
+                Boolean.TRUE // Optional extraction remains unavailable without a configured QA model.
             )).await();
 
             assertEquals("work", recalled.area());
             assertFalse(recalled.matches().isEmpty());
             assertEquals("Architecture Rule", recalled.matches().getFirst().title());
             assertTrue(recalled.matches().getFirst().content().contains("ToolkitDatabase"));
-            assertFalse(recalled.usedLocalLlm());
-            assertNull(recalled.synthesizedAnswer());
+            assertEquals(KnowledgeRecallRoutine.RankingMethod.FTS5_BM25, recalled.matches().getFirst().rankingMethod());
+            assertNull(recalled.answer());
         } finally {
             core.stop();
             ToolkitDatabase.evict(ToolkitDatabase.resolvePath(root, "knowledge", "work"));

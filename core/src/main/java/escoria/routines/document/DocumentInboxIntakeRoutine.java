@@ -35,8 +35,6 @@ public class DocumentInboxIntakeRoutine
 
     public static final String DEFAULT_AREA = "documents";
     private static final int DEFAULT_CHUNK_CHARS = 1_800;
-    private static final int MIN_CHUNK_CHARS = 250;
-    private static final int MAX_CHUNK_CHARS = 8_000;
 
     @Describe("Document file path and optional target knowledge area, OCR language, tags, and chunk size.")
     public record Input(
@@ -83,9 +81,8 @@ public class DocumentInboxIntakeRoutine
         String area = (input.area() == null || input.area().isBlank())
             ? DEFAULT_AREA
             : input.area().strip();
-        int chunkChars = input.maxChunkChars() == null
-            ? DEFAULT_CHUNK_CHARS
-            : Math.clamp(input.maxChunkChars(), MIN_CHUNK_CHARS, MAX_CHUNK_CHARS);
+        int chunkChars = input.maxChunkChars() == null ? DEFAULT_CHUNK_CHARS : input.maxChunkChars();
+        if (chunkChars <= 0) throw new IllegalArgumentException("Chunk size must be positive.");
 
         String fileName = path.getFileName().toString();
         String lower = fileName.toLowerCase(Locale.ROOT);

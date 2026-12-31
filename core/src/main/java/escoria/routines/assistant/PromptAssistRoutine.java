@@ -7,7 +7,7 @@ import escoria.protocol.InputHint;
 import escoria.operations.assistant.AssistantExperienceStore;
 import escoria.operations.assistant.PromptFeedback;
 import escoria.routines.desktop.ContextNoteCaptureRoutine;
-import escoria.routines.document.DocumentInboxIntakeRoutine;
+import escoria.operations.knowledge.KnowledgeStore;
 import escoria.routines.knowledge.KnowledgeRecallRoutine;
 
 import java.util.List;
@@ -15,39 +15,25 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
 
-/**
- * Layered everyday-assistance Routine designed to bind directly to {@code companion.prompt}
- * (via {@code EventTrigger}) or be invoked directly from Playground, CLI, or MCP.
- *
- * <p>Resolution order:
- * <ol>
- *   <li>Owner-taught preferences stored in {@link AssistantExperienceStore} (learned via
- *       {@link PromptFeedback}).</li>
- *   <li>Explicit capture cues ({@code remember:}, {@code note:}, {@code save:}, {@code recorda:},
- *       {@code nota:}) routed to {@link ContextNoteCaptureRoutine} with window provenance.</li>
- *   <li>Knowledge recall via {@link KnowledgeRecallRoutine} (FTS5, upgrading automatically to ONNX dense reranking and optional local synthesis when
- *       configured), falling back across {@code personal} and {@code documents} when no area is
- *       specified.</li>
- * </ol>
- */
+/** Applies owner-taught cue preferences and retrieves knowledge from owner-selected areas. */
 @Describe(
     title = "Prompt Assistant",
     category = "Everyday Assistance",
-    value = "Routes a prompt using learned owner preferences, note capture, or adaptive knowledge recall with optional local LLM synthesis."
+    value = "Applies owner-taught cue preferences, captures notes and recalls knowledge from configured areas."
 )
 public class PromptAssistRoutine
         extends Routine<PromptAssistRoutine.Input, PromptAssistRoutine.Result> {
 
-    private static final List<String> CAPTURE_PREFIXES = List.of(
-        "remember:", "note:", "save:", "recorda:", "nota:"
-    );
-
-    @Describe("Prompt text and optional area, Companion/window context, synthesis, and notification flags.")
+    @Describe("Prompt text, owner-selected knowledge areas, desktop context and optional answer extraction.")
     public record Input(
         @Describe("Prompt or question entered by the owner.")
         String text,
         @Describe(value = "Optional target knowledge area override.", inputHint = InputHint.SHORT_TEXT)
         String area,
+        @Describe("Optional ordered knowledge areas to try when no specific area is selected.")
+        List<String> recallAreas,
+        @Describe("Optional maximum number of matching notes.")
+        Integer maxResults,
         @Describe("Optional native window handle from Companion or a desktop Trigger.")
         Long windowHandle,
         @Describe("Optional owning process ID from Companion or a desktop Trigger.")
@@ -56,13 +42,13 @@ public class PromptAssistRoutine
         String windowTitle,
         @Describe(value = "Optional active process/application name.", inputHint = InputHint.SHORT_TEXT)
         String processName,
-        @Describe("Optional toggle to synthesize a concise answer using local llama.cpp when configured.")
-        Boolean synthesize,
+        @Describe("Extract an answer from matching notes when a compatible QA model is available.")
+        Boolean extractAnswer,
         @Describe("Publish a Core owner notification with the result (defaults to true when omitted).")
         Boolean notifyOwner
     ) {
         public Input(String text) {
-            this(text, null, null, null, null, null, Boolean.FALSE, Boolean.FALSE);
+            this(text, null, null, null, null, null, null, null, Boolean.FALSE, Boolean.FALSE);
         }
     }
 
@@ -74,7 +60,7 @@ public class PromptAssistRoutine
         String summary,
         List<KnowledgeRecallRoutine.Match> matches,
         boolean usedLearnedPreference,
-        boolean usedLocalLlm
+        KnowledgeRecallRoutine.Answer answer
     ) {}
 
     public PromptAssistRoutine(Core core) {
@@ -107,7 +93,7 @@ public class PromptAssistRoutine
                 return new Result(
                     interactionId, AssistantExperienceStore.ROUTE_RESPOND,
                     resolvedArea == null ? "" : resolvedArea,
-                    summary, List.of(), true, false
+                    summary, List.of(), true, null
                 );
             }
 
@@ -116,13 +102,8 @@ public class PromptAssistRoutine
                 return runCapture(input, resolvedArea, cleaned, true);
             }
 
-            // ROUTE_RECALL with learned preferred area.
-            return runRecall(input, resolvedArea, prompt, true);
-        }
-
-        String capturePayload = extractExplicitCapturePayload(prompt);
-        if (capturePayload != null) {
-            return runCapture(input, explicitArea, capturePayload, false);
+            String query = stripCuePrefix(prompt, pref.cue());
+            return runRecall(input, resolvedArea, query.isBlank() ? prompt : query, true);
         }
 
         return runRecall(input, explicitArea, prompt, false);
@@ -151,45 +132,40 @@ public class PromptAssistRoutine
         maybeNotify(input, summary);
         return new Result(
             interactionId, AssistantExperienceStore.ROUTE_CAPTURE, captured.area(),
-            summary, List.of(), learned, false
+            summary, List.of(), learned, null
         );
     }
 
     private Result runRecall(Input input, String explicitArea, String query, boolean learned) {
-        String targetArea = explicitArea != null ? explicitArea : "personal";
-        KnowledgeRecallRoutine.Result recalled = core.run(
-            KnowledgeRecallRoutine.class,
-            new KnowledgeRecallRoutine.Input(targetArea, query, 5, input.synthesize())
-        ).await();
+        List<String> areas = explicitArea != null ? List.of(explicitArea)
+            : input.recallAreas() == null ? List.of()
+            : input.recallAreas().stream().map(PromptAssistRoutine::trimToNull)
+                .filter(java.util.Objects::nonNull).distinct().toList();
+        if (areas.isEmpty()) areas = List.of(KnowledgeStore.normalizeArea(null));
 
-        // When no explicit area was requested and 'personal' has no matches, check indexed documents too.
-        if (explicitArea == null && recalled.matches().isEmpty()) {
-            KnowledgeRecallRoutine.Result docRecall = core.run(
-                KnowledgeRecallRoutine.class,
-                new KnowledgeRecallRoutine.Input(DocumentInboxIntakeRoutine.DEFAULT_AREA, query, 5, input.synthesize())
-            ).await();
-            if (!docRecall.matches().isEmpty()) {
-                recalled = docRecall;
-            }
+        KnowledgeRecallRoutine.Result recalled = null;
+        for (String area : areas) {
+            recalled = core.run(KnowledgeRecallRoutine.class,
+                new KnowledgeRecallRoutine.Input(area, query, input.maxResults(), input.extractAnswer())).await();
+            if (!recalled.matches().isEmpty()) break;
         }
 
         String summary;
-        if (recalled.synthesizedAnswer() != null && !recalled.synthesizedAnswer().isBlank()) {
-            summary = recalled.synthesizedAnswer();
+        if (recalled.answer() != null) {
+            summary = recalled.answer().text();
         } else if (recalled.matches().isEmpty()) {
-            summary = explicitArea == null ? "No matching personal notes or documents found."
-                : "No matching notes found in " + recalled.area() + ".";
+            summary = "No matching notes found in " + String.join(", ", areas) + ".";
         } else {
             var top = recalled.matches().getFirst();
-            summary = top.title() + ": " + preview(top.content(), 180);
+            summary = top.title() + ": " + top.excerpt();
         }
 
         long interactionId = AssistantExperienceStore.recordInteraction(
-            core.getRoot(), query, AssistantExperienceStore.ROUTE_RECALL, recalled.area(), summary);
+            core.getRoot(), input.text().strip(), AssistantExperienceStore.ROUTE_RECALL, recalled.area(), summary);
         maybeNotify(input, summary);
         return new Result(
             interactionId, AssistantExperienceStore.ROUTE_RECALL, recalled.area(),
-            summary, recalled.matches(), learned, recalled.usedLocalLlm()
+            summary, recalled.matches(), learned, recalled.answer()
         );
     }
 
@@ -199,36 +175,17 @@ public class PromptAssistRoutine
         }
     }
 
-    private static String extractExplicitCapturePayload(String prompt) {
-        String lower = prompt.toLowerCase(Locale.ROOT);
-        for (String prefix : CAPTURE_PREFIXES) {
-            if (lower.startsWith(prefix)) {
-                String rest = prompt.substring(prefix.length()).strip();
-                return rest;
+    private static String stripCuePrefix(String prompt, String cue) {
+        String cueKey = cue.toLowerCase(Locale.ROOT);
+        if (prompt.toLowerCase(Locale.ROOT).equals(cueKey)) return "";
+        for (int i = 1; i < prompt.length(); i++) {
+            char separator = prompt.charAt(i);
+            if ((separator == ':' || Character.isWhitespace(separator))
+                    && prompt.substring(0, i).stripTrailing().toLowerCase(Locale.ROOT).equals(cueKey)) {
+                return prompt.substring(i + 1).strip();
             }
         }
-        return null;
-    }
-
-    private static String stripCuePrefix(String prompt, String cue) {
-        String lower = prompt.toLowerCase(Locale.ROOT);
-        String cueLower = cue.toLowerCase(Locale.ROOT);
-        if (lower.equals(cueLower)) return "";
-        if (lower.startsWith(cueLower + ":")) {
-            return prompt.substring(cue.length() + 1).strip();
-        }
-        if (lower.startsWith(cueLower + " ")) {
-            return prompt.substring(cue.length() + 1).strip();
-        }
         return prompt;
-    }
-
-    private static String preview(String content, int maxChars) {
-        String oneLine = content.replaceAll("\\s+", " ").strip();
-        if (oneLine.length() <= maxChars) {
-            return oneLine;
-        }
-        return oneLine.substring(0, maxChars - 3).stripTrailing() + "...";
     }
 
     private static String trimToNull(String value) {

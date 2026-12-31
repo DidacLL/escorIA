@@ -16,16 +16,16 @@ import java.util.function.Consumer;
 @Describe(
     title = "Teach Prompt Preference",
     category = "Everyday Assistance",
-    value = "Teaches Prompt Assistant a cue preference (RECALL, CAPTURE, or RESPOND) and optionally attaches feedback to a previous interaction."
+    value = "Teaches an explicit cue preference or corrects the preference for a previous interaction."
 )
 public class PromptFeedback
         extends Operation<PromptFeedback.Input, PromptFeedback.Result> {
 
     @Describe("Cue preference to teach and optional interaction ID to annotate with feedback.")
     public record Input(
-        @Describe("Optional interaction ID returned by Prompt Assistant to record feedback against.")
+        @Describe("Optional past interaction ID to correct or annotate.")
         Long interactionId,
-        @Describe(value = "Word or phrase cue that triggers this preference (for example 'standup' or 'thesis').", inputHint = InputHint.SHORT_TEXT)
+        @Describe(value = "Owner-selected cue. When omitted, a structured correction uses the previous interaction text.", inputHint = InputHint.SHORT_TEXT)
         String cue,
         @Describe(value = "Optional preferred route: RECALL, CAPTURE, or RESPOND.", inputHint = InputHint.SHORT_TEXT)
         String preferredRoute,
@@ -55,15 +55,25 @@ public class PromptFeedback
         if (input == null) {
             throw new IllegalArgumentException("Input is required.");
         }
+        String cue = input.cue();
+        String route = input.preferredRoute();
+        String area = input.preferredArea();
+        String response = input.responseTemplate();
+        if ((cue == null || cue.isBlank()) && input.interactionId() != null
+                && (present(route) || present(area) || present(response))) {
+            var prior = AssistantExperienceStore.findInteraction(core.getRoot(), input.interactionId())
+                .orElseThrow(() -> new IllegalArgumentException("Unknown interaction ID."));
+            cue = prior.text();
+            if (!present(route) && !present(response)) route = prior.route();
+            if (!present(area)) area = prior.area();
+        }
         AssistantExperienceStore.Preference saved = null;
-        if (input.cue() != null && !input.cue().isBlank()) {
-            saved = AssistantExperienceStore.upsertPreference(core.getRoot(), input.cue(),
-                input.preferredRoute(), input.preferredArea(), input.responseTemplate());
+        if (present(cue)) {
+            saved = AssistantExperienceStore.upsertPreference(core.getRoot(), cue, route, area, response);
         }
         boolean recordedFeedback = false;
-        if (input.interactionId() != null && input.interactionId() > 0) {
-            recordedFeedback = AssistantExperienceStore.attachFeedback(core.getRoot(), input.interactionId(),
-                input.note() != null && !input.note().isBlank() ? input.note() : input.preferredRoute());
+        if (input.interactionId() != null && present(input.note())) {
+            recordedFeedback = AssistantExperienceStore.attachFeedback(core.getRoot(), input.interactionId(), input.note());
         }
         if (saved == null) {
             if (!recordedFeedback) {
@@ -73,5 +83,9 @@ public class PromptFeedback
         }
 
         return new Result(saved.id(), saved.cue(), saved.route(), saved.area(), recordedFeedback);
+    }
+
+    private static boolean present(String value) {
+        return value != null && !value.isBlank();
     }
 }
