@@ -64,7 +64,7 @@ class Stage2EverydayRoutinesTest {
                 "Architecture Rule",
                 "Keep toolkit acyclic (only protocol) and store Routine tables in ToolkitDatabase under information/.",
                 "ARCHITECTURE.md",
-                List.of("architecture", "sqlite")
+                List.of("architecture, sqlite")
             )).await();
             assertFalse(updated.created());
             assertEquals(saved1.id(), updated.id());
@@ -92,6 +92,7 @@ class Stage2EverydayRoutinesTest {
             assertEquals("work", recalled.area());
             assertFalse(recalled.matches().isEmpty());
             assertEquals("Architecture Rule", recalled.matches().getFirst().title());
+            assertEquals(List.of("architecture, sqlite"), recalled.matches().getFirst().tags());
             assertTrue(recalled.matches().getFirst().content().contains("ToolkitDatabase"));
             assertEquals(KnowledgeRecallRoutine.RankingMethod.FTS5_BM25, recalled.matches().getFirst().rankingMethod());
             assertNull(recalled.answer());

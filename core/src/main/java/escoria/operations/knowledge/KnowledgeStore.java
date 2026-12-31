@@ -5,12 +5,13 @@ import escoria.toolkit.ToolkitDatabase;
 import org.jdbi.v3.core.Jdbi;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteConnection;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -34,6 +35,7 @@ public final class KnowledgeStore {
     static final String DEFAULT_AREA = "personal";
 
     private static final Set<Jdbi> INITIALIZED = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final ObjectMapper MAPPER = JsonMapper.builder().build();
     private static final Pattern WORD_TOKEN = Pattern.compile("[\\p{L}\\p{Nd}_]+");
 
     public record StoredNote(
@@ -258,25 +260,22 @@ public final class KnowledgeStore {
 
     static String encodeTags(List<String> tags) {
         if (tags == null || tags.isEmpty()) {
-            return "";
+            return "[]";
         }
         var unique = new LinkedHashSet<String>();
         for (String tag : tags) {
             if (tag != null && !tag.isBlank()) {
-                unique.add(tag.strip().replace(",", " "));
+                unique.add(tag.strip());
             }
         }
-        return String.join(",", unique);
+        return MAPPER.writeValueAsString(unique);
     }
 
     static List<String> decodeTags(String joined) {
         if (joined == null || joined.isBlank()) {
             return List.of();
         }
-        return Arrays.stream(joined.split(","))
-            .map(String::strip)
-            .filter(s -> !s.isEmpty())
-            .toList();
+        return List.of(MAPPER.readValue(joined, String[].class));
     }
 
     private static StoredNote mapRow(java.sql.ResultSet rs) throws java.sql.SQLException {
