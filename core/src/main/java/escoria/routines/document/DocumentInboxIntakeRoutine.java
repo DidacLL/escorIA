@@ -95,30 +95,30 @@ public class DocumentInboxIntakeRoutine
         String extractedText;
         boolean usedOcr = false;
 
-        if (lower.endsWith(".pdf") || lower.endsWith(".docx")) {
-            DocumentRecognizeRoutine.Result recognized = core.run(
-                DocumentRecognizeRoutine.class,
-                new DocumentRecognizeRoutine.Input(path.toString(), input.language())
-            ).await();
-            var joined = new StringBuilder();
-            for (var page : recognized.pages()) {
-                if (lower.endsWith(".pdf") && !page.hasNativeText()) {
-                    usedOcr = true;
-                }
-                if (page.text() != null && !page.text().isBlank()) {
-                    if (!joined.isEmpty()) {
-                        joined.append("\n\n");
+        try (var source = Documents.openReadableSource(path)) {
+            if (lower.endsWith(".pdf") || lower.endsWith(".docx")) {
+                DocumentRecognizeRoutine.Result recognized = core.run(
+                    DocumentRecognizeRoutine.class,
+                    new DocumentRecognizeRoutine.Input(path.toString(), input.language())
+                ).await();
+                var joined = new StringBuilder();
+                for (var page : recognized.pages()) {
+                    if (lower.endsWith(".pdf") && !page.hasNativeText()) {
+                        usedOcr = true;
                     }
-                    joined.append(page.text().strip());
+                    if (page.text() != null && !page.text().isBlank()) {
+                        if (!joined.isEmpty()) {
+                            joined.append("\n\n");
+                        }
+                        joined.append(page.text().strip());
+                    }
                 }
+                extractedText = joined.toString();
+            } else {
+                extractedText = Documents.readText(source);
             }
-            extractedText = joined.toString();
-        } else {
-            try {
-                extractedText = Documents.read(path);
-            } catch (IOException failure) {
-                throw new UncheckedIOException("Cannot read document: " + path, failure);
-            }
+        } catch (IOException failure) {
+            throw new UncheckedIOException("Cannot read document: " + path, failure);
         }
 
         List<String> chunks = Documents.chunk(extractedText, chunkChars);
