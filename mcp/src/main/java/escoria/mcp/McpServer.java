@@ -631,19 +631,20 @@ public final class McpServer {
         String callerFilter,
         int limit
     ) throws IOException {
-        List<RunSummary> summaries = (activeOnly
-            ? gateway.getActiveRunSummaries() : gateway.getRunSummaries(sessionOnly)).stream()
-            .sorted(java.util.Comparator.comparing(RunSummary::startedAt,
-                java.util.Comparator.nullsFirst(java.util.Comparator.reverseOrder()))).toList();
+        var summaries = (activeOnly
+            ? gateway.getActiveRunSummaries() : gateway.getRunSummaries(sessionOnly)).stream();
         if (callerFilter != null && !callerFilter.isBlank()) {
-            summaries = summaries.stream()
-                .filter(s -> callerFilter.equals(s.callerId()))
-                .toList();
+            summaries = summaries.filter(s -> callerFilter.equals(s.callerId()));
         }
-        if (limit >= 0 && summaries.size() > limit) {
-            return summaries.subList(0, limit);
+        // Core already orders session and historical summaries by start time.
+        if (activeOnly) {
+            summaries = summaries.sorted(java.util.Comparator.comparing(RunSummary::startedAt,
+                java.util.Comparator.nullsFirst(java.util.Comparator.reverseOrder())));
         }
-        return summaries;
+        if (limit >= 0) {
+            summaries = summaries.limit(limit);
+        }
+        return summaries.toList();
     }
 
     static RoutineSource parseRoutineSource(JsonNode args) {
