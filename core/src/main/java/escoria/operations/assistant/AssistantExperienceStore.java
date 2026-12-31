@@ -169,6 +169,9 @@ public final class AssistantExperienceStore {
     record Interaction(String text, String route, String area) {}
 
     static Optional<Interaction> findInteraction(Path root, long id) {
+        if (id <= 0 || java.nio.file.Files.notExists(ToolkitDatabase.resolvePath(root, NAMESPACE, DATABASE_NAME))) {
+            return Optional.empty();
+        }
         return open(root).withHandle(handle -> handle.createQuery("""
             SELECT prompt_text, route, area FROM interactions WHERE id = :id
             """).bind("id", id).map((rs, ctx) -> new Interaction(

@@ -59,10 +59,11 @@ public class PromptFeedback
         String route = input.preferredRoute();
         String area = input.preferredArea();
         String response = input.responseTemplate();
-        if ((cue == null || cue.isBlank()) && input.interactionId() != null
-                && (present(route) || present(area) || present(response))) {
-            var prior = AssistantExperienceStore.findInteraction(core.getRoot(), input.interactionId())
+        var prior = input.interactionId() == null ? null
+            : AssistantExperienceStore.findInteraction(core.getRoot(), input.interactionId())
                 .orElseThrow(() -> new IllegalArgumentException("Unknown interaction ID."));
+        if ((cue == null || cue.isBlank()) && prior != null
+                && (present(route) || present(area) || present(response))) {
             cue = prior.text();
             if (!present(route) && !present(response)) route = prior.route();
             if (!present(area)) area = prior.area();
