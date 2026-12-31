@@ -42,9 +42,9 @@ Open `escorIA.exe` from the Start menu or its shortcut. It starts the resident C
 
 ### Command-line and MCP access
 
-With Core running, `escorIA-cli.exe` in the installation directory provides local JSON commands. Run `escorIA-cli.exe help` to see discovery, execution, Routine authoring, Trigger and configuration commands. For example, `escorIA-cli.exe operations` lists available functionality; `escorIA-cli.exe runs --session --limit 10` examines recent activity. Supply `--root <directory>` to connect to a different escorIA instance. Pass complex JSON inputs as `@input.json` or `-` (standard input) to avoid shell quoting differences on Windows.
+With Core running, `escorIA-cli.exe help` describes the existing development commands. Supply `--root <directory>` to select a different application root.
 
-To connect an external MCP client, choose `mcp.enabled=true` in the owner's `escoria.properties` and configure the client to launch the installed `escorIA-cli.exe` with argument `mcp` over stdio. Core must be running. This consumer provides discovery, invocation and authoring through the existing Core protocol. It does not configure or provide a third-party inference service for escorIA's Operations.
+To connect an MCP client for LLM-assisted setup, configuration, Routine design or experiment preparation, choose `mcp.enabled=true` in the owner's `escoria.properties` and configure the client to launch the installed `escorIA-cli.exe` with argument `mcp` over stdio. Core must be running.
 
 ### Local resource setup
 

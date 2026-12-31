@@ -889,22 +889,15 @@ public class Database {
 
     /** Returns lightweight summaries for all recorded Runs without decoding JSON payloads, newest first. */
     public List<RunSummary> getRunSummaries() {
-        return getRunSummaries(null, -1);
-    }
-
-    /** Applies optional caller filtering and a row limit before returning historical summaries. */
-    public List<RunSummary> getRunSummaries(String callerId, int limit) {
-        return withReadHandle(handle -> {
-            String sql = """
+        return withReadHandle(handle -> handle
+            .createQuery("""
                 SELECT id, caller_id, operation_class, started_at, finished_at,
                        exception IS NOT NULL AS failed
                 FROM runs
-                """ + (callerId == null ? "" : "WHERE caller_id = :callerId ")
-                + "ORDER BY started_at DESC LIMIT :limit";
-            var query = handle.createQuery(sql).bind("limit", limit);
-            if (callerId != null) query.bind("callerId", callerId);
-            return query.mapTo(RunSummary.class).list();
-        });
+                ORDER BY started_at DESC
+                """)
+            .mapTo(RunSummary.class)
+            .list());
     }
 
     // --- Persisted Triggers and Declared Events ---

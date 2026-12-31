@@ -15,7 +15,6 @@ CREATE TABLE IF NOT EXISTS runs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_runs_started_at ON runs(started_at DESC);
-CREATE INDEX IF NOT EXISTS idx_runs_caller_started_at ON runs(caller_id, started_at DESC);
 CREATE INDEX IF NOT EXISTS idx_runs_resumable ON runs(finished_at) WHERE finished_at IS NULL AND checkpoint IS NOT NULL;
 
 -- Intermediate outputs published via Consumer<O>, ordered by zero-based position per Run.

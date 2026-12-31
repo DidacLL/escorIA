@@ -99,7 +99,7 @@ flowchart TD
 | `local-protocol` | Communication code shared by the Core and frontends. |
 | `dashboard` | Control panel: direct use, configuration, Routine editing, activity and experimentation. |
 | `companion` | Animated desktop creature: interaction, computational behaviour and expression. |
-| `mcp` | Optional stdio MCP and command-line consumers of CoreClient. |
+| `mcp` | Optional stdio MCP entry point for LLM-assisted setup, configuration, Routine authoring and experiment preparation. Also contains the development CLI. |
 
 ## Core
 

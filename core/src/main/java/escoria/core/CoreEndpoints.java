@@ -77,14 +77,14 @@ public class CoreEndpoints {
                     MAPPER.treeToValue(request.arguments(), UUID.class)
                 );
 
-                case "getSessionRunSummaries" -> getSessionRunSummaries(summaryQuery(request.arguments()));
+                case "getSessionRunSummaries" -> getSessionRunSummaries();
                 case "getActiveRunSummaries" -> core.getRunExecutor().getActiveSummaries();
                 case "getSessionRunSummaryUpdates" -> core.getRunExecutor()
                     .getSessionSummaryUpdates(request.arguments().asLong());
                 case "getRecentSessionRunSummaries" -> core.getRunExecutor()
                     .getRecentSessionSummaries(request.arguments().asInt());
 
-                case "getRunSummaries" -> getRunSummaries(summaryQuery(request.arguments()));
+                case "getRunSummaries" -> getRunSummaries();
 
                 case Request.PING -> true;
 
@@ -286,41 +286,33 @@ public class CoreEndpoints {
             : core.getDatabase().getRun(id);
     }
 
-    private record SummaryQuery(String callerId, Integer limit) {
-        int maxResults() { return limit == null || limit < 0 ? Integer.MAX_VALUE : limit; }
-        boolean includes(RunSummary summary) { return callerId == null || callerId.equals(summary.callerId()); }
+    /** Returns lightweight summaries for all Runs in the current session without hitting SQLite, newest first. */
+    private List<RunSummary> getSessionRunSummaries() {
+        return core.getRunExecutor().getSessionSummaries().stream()
+            .sorted(Comparator.comparing(
+                RunSummary::startedAt,
+                Comparator.nullsFirst(Comparator.reverseOrder())
+            ))
+            .toList();
     }
 
-    private static SummaryQuery summaryQuery(JsonNode arguments) {
-        if (arguments == null || arguments.isNull()) return new SummaryQuery(null, null);
-        var query = MAPPER.treeToValue(arguments, SummaryQuery.class);
-        return new SummaryQuery(query.callerId() == null || query.callerId().isBlank() ? null : query.callerId(),
-            query.limit());
-    }
-
-    private static List<RunSummary> newest(Collection<RunSummary> summaries, SummaryQuery query) {
-        return summaries.stream().filter(query::includes)
-            .sorted(Comparator.comparing(RunSummary::startedAt, Comparator.nullsFirst(Comparator.reverseOrder())))
-            .limit(query.maxResults()).toList();
-    }
-
-    /** Returns session summaries, optionally filtered and bounded, without hitting SQLite. */
-    private List<RunSummary> getSessionRunSummaries(SummaryQuery query) {
-        if (query.maxResults() == 0) return List.of();
-        return newest(core.getRunExecutor().getSessionSummaries(), query);
-    }
-
-    /** Merges bounded recorded and fresher in-memory summaries, newest first. */
-    private List<RunSummary> getRunSummaries(SummaryQuery query) {
-        if (query.maxResults() == 0) return List.of();
+    /** Merges historical SQLite Run summaries with fresher in-memory session summaries, newest first. */
+    private List<RunSummary> getRunSummaries() {
         var byId = new LinkedHashMap<UUID, RunSummary>();
-        for (var recorded : core.getDatabase().getRunSummaries(query.callerId(), query.maxResults())) {
+
+        for (var recorded : core.getDatabase().getRunSummaries()) {
             byId.put(recorded.id(), recorded);
         }
         for (var summary : core.getRunExecutor().getSessionSummaries()) {
-            if (query.includes(summary)) byId.put(summary.id(), summary);
+            byId.put(summary.id(), summary);
         }
-        return newest(byId.values(), query);
+
+        return byId.values().stream()
+            .sorted(Comparator.comparing(
+                RunSummary::startedAt,
+                Comparator.nullsFirst(Comparator.reverseOrder())
+            ))
+            .toList();
     }
 
     /** Converts an in-memory Run to its wire DTO on the socket thread (never on the Run thread). */

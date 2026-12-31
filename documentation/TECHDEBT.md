@@ -23,7 +23,3 @@ Record concrete deferred engineering improvements. Keep unfinished application f
 - **Log inspection.** The current reader assumes appended text. Verify character encoding against Core logging, handle file replacement/truncation and evaluate bounded presentation for large logs. Future distinct Core log sources and source-specific parsing for richer rendering are deferred; no new logging contract has been decided.
 
 - **Computational cost measurement.** Playground currently compares elapsed Run duration. CPU consumption, memory consumption and other resource measurements are not exposed by the current protocol. Investigate suitable measurement and attribution during real computational workloads; no instrumentation design is accepted yet.
-
-## MCP and external consumers
-
-- **Waiting for external Runs.** The optional MCP wait polls complete Run DTOs and occupies the stdio request loop until completion or timeout. For overlapping work, callers can start a Run and inspect it by UUID.

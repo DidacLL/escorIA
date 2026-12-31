@@ -91,7 +91,7 @@ class McpServerTest {
     }
 
     @Test
-    void reportsAwaitedExecutionFailureWhilePreservingRunDetails() throws Exception {
+    void returnsTheRecordedRunWithItsExecutionFailure() throws Exception {
         var fake = new FakeGateway();
         fake.runException = "Document file not found";
         var server = new McpServer(fake);
@@ -102,7 +102,7 @@ class McpServerTest {
             }}
             """);
         var result = response.path("result");
-        assertTrue(result.path("isError").asBoolean());
+        assertFalse(result.path("isError").asBoolean());
         var payload = mapper.readTree(result.path("content").get(0).path("text").asText());
         assertEquals(fake.runId.toString(), payload.path("id").asText());
         assertEquals(fake.runException, payload.path("exception").asText());
@@ -402,14 +402,13 @@ class McpServerTest {
         }
 
         @Override
-        public List<RunSummary> getRunSummaries(boolean sessionOnly, String callerId, int limit) {
+        public List<RunSummary> getRunSummaries(boolean sessionOnly) {
             return List.of(
                 new RunSummary(runId, "exp:1", "escoria.operations.demo.Echo",
                     Instant.parse("2026-12-26T10:00:00Z"), Instant.parse("2026-12-26T10:00:01Z"), false),
                 new RunSummary(UUID.randomUUID(), "dashboard", "escoria.operations.demo.Other",
                     Instant.parse("2026-12-26T10:00:00Z"), Instant.parse("2026-12-26T10:00:01Z"), false)
-            ).stream().filter(summary -> callerId == null || callerId.equals(summary.callerId()))
-                .limit(limit < 0 ? Long.MAX_VALUE : limit).toList();
+            );
         }
 
         @Override

@@ -30,9 +30,8 @@ import java.util.UUID;
 /**
  * Thin stdio JSON-RPC 2.0 MCP server wrapping {@link CoreGateway} ({@code local-protocol}).
  *
- * <p>Exposes Core discovery, execution, inspection, Triggers, Events, notifications, logs,
- * owner configuration files, and Routine authoring directly so AI clients can configure escorIA
- * or run experiments against the live resident Core without adding domain logic to the server.
+ * <p>LLM-facing development entry point for setup, configuration, Routine authoring and
+ * preparation of computational experiments. The current development surface delegates to CoreClient.
  */
 public final class McpServer {
 
@@ -398,12 +397,7 @@ public final class McpServer {
                 return toolResult(err, true);
             }
             Object payload = dispatchTool(name, args);
-            boolean failed = "run_operation".equals(name) && payload instanceof RunDTO run
-                && (run.finishedAt() == null || run.exception() != null);
-            if ("compile_routine".equals(name) && payload instanceof JsonNode compilation) {
-                failed = !compilation.path("successful").asBoolean();
-            }
-            return toolResult(payload, failed);
+            return toolResult(payload, false);
         } catch (Exception failure) {
             ObjectNode err = MAPPER.createObjectNode();
             err.put("error", failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage());
@@ -635,8 +629,8 @@ public final class McpServer {
         String callerFilter,
         int limit
     ) throws IOException {
-        if (!activeOnly) return gateway.getRunSummaries(sessionOnly, callerFilter, limit);
-        List<RunSummary> summaries = gateway.getActiveRunSummaries().stream()
+        List<RunSummary> summaries = (activeOnly
+            ? gateway.getActiveRunSummaries() : gateway.getRunSummaries(sessionOnly)).stream()
             .sorted(java.util.Comparator.comparing(RunSummary::startedAt,
                 java.util.Comparator.nullsFirst(java.util.Comparator.reverseOrder()))).toList();
         if (callerFilter != null && !callerFilter.isBlank()) {
