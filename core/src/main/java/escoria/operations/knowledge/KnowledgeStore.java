@@ -258,10 +258,10 @@ public final class KnowledgeStore {
             .filter(line -> !line.isEmpty())
             .findFirst()
             .orElse("Note");
-        if (firstLine.length() <= 72) {
+        if (firstLine.codePointCount(0, firstLine.length()) <= 72) {
             return firstLine;
         }
-        return firstLine.substring(0, 69).stripTrailing() + "...";
+        return firstLine.substring(0, firstLine.offsetByCodePoints(0, 69)).stripTrailing() + "...";
     }
 
     static String encodeTags(List<String> tags) {

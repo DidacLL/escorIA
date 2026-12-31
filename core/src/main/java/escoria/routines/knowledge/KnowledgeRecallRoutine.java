@@ -96,7 +96,7 @@ public class KnowledgeRecallRoutine
         }
 
         var matches = new ArrayList<Match>();
-        if (!dense) {
+        if (!dense || candidates.size() == 1) {
             for (var note : candidates) matches.add(toMatch(note, note.score(), RankingMethod.FTS5_BM25));
         } else {
             List<String> candidateTexts = candidates.stream()
