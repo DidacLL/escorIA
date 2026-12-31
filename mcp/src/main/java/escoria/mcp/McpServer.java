@@ -398,7 +398,12 @@ public final class McpServer {
                 return toolResult(err, true);
             }
             Object payload = dispatchTool(name, args);
-            return toolResult(payload, false);
+            boolean failed = "run_operation".equals(name) && payload instanceof RunDTO run
+                && (run.finishedAt() == null || run.exception() != null);
+            if ("compile_routine".equals(name) && payload instanceof JsonNode compilation) {
+                failed = !compilation.path("successful").asBoolean();
+            }
+            return toolResult(payload, failed);
         } catch (Exception failure) {
             ObjectNode err = MAPPER.createObjectNode();
             err.put("error", failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage());

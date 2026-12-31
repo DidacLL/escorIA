@@ -91,6 +91,24 @@ class McpServerTest {
     }
 
     @Test
+    void reportsAwaitedExecutionFailureWhilePreservingRunDetails() throws Exception {
+        var fake = new FakeGateway();
+        fake.runException = "Document file not found";
+        var server = new McpServer(fake);
+        ObjectNode response = server.handleLine("""
+            {"jsonrpc":"2.0","id":11,"method":"tools/call","params":{
+              "name":"run_operation",
+              "arguments":{"operationClass":"escoria.operations.demo.Echo","input":"hello","await":true}
+            }}
+            """);
+        var result = response.path("result");
+        assertTrue(result.path("isError").asBoolean());
+        var payload = mapper.readTree(result.path("content").get(0).path("text").asText());
+        assertEquals(fake.runId.toString(), payload.path("id").asText());
+        assertEquals(fake.runException, payload.path("exception").asText());
+    }
+
+    @Test
     void runsOperationWithAwaitStopAndFiltersSummaries() throws Exception {
         var fake = new FakeGateway();
         var server = new McpServer(fake);
@@ -330,6 +348,7 @@ class McpServerTest {
         final UUID triggerId = UUID.fromString("22222222-3333-4444-5555-666666666666");
         boolean mcpEnabled = true;
         boolean runVisible = true;
+        String runException;
         String lastCallerId;
         RoutineSource lastRoutine;
         String savedConfigContent = "";
@@ -378,7 +397,7 @@ class McpServerTest {
                 McpServer.MAPPER.valueToTree("hello"), List.of(), McpServer.MAPPER.valueToTree("ok"),
                 Instant.parse("2026-12-26T10:00:00Z"),
                 Instant.parse("2026-12-26T10:00:01Z"),
-                null, null
+                runException, null
             );
         }
 

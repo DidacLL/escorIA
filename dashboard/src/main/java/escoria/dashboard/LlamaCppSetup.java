@@ -483,7 +483,7 @@ final class LlamaCppSetup {
     }
 
     /**
-     * Verifies a short 1-token completion for managed catalog runtimes whose CLI contract is known.
+     * Checks model execution using the managed runtime's native token benchmark.
      * Arbitrary non-managed binaries ({@code option == null}) are not subjected to CLI flag assumptions.
      */
     VerificationStatus checkInference(RuntimeOption option, Path binary, Path model, Consumer<String> progress,
@@ -491,14 +491,17 @@ final class LlamaCppSetup {
         if (option == null) {
             return VerificationStatus.UNVERIFIED;
         }
+        String benchmarkName = binary.getFileName().toString().endsWith(".exe")
+            ? "llama-bench.exe" : "llama-bench";
+        Path benchmark = binary.resolveSibling(benchmarkName);
+        if (!Files.isRegularFile(benchmark)) {
+            return VerificationStatus.UNVERIFIED;
+        }
         progress.accept("Checking the model with " + option.title());
-        boolean legacyCli = binary.getFileName().toString().toLowerCase(Locale.ROOT).startsWith("llama-cli");
-        var arguments = new ArrayList<String>();
-        if (!legacyCli) arguments.add("completion");
-        // Decode one token from the native initial context to check model execution.
-        // No application instruction or resource allocation is supplied by the probe.
-        arguments.addAll(List.of("-m", model.toString(), "-n", "1", "-no-cnv", "--verbose"));
-        String output = runRuntimeCommand(binary, arguments, cancelled);
+        // A single native decode verifies computation without depending on the tokenizer's BOS policy.
+        // Leave resource allocation and execution backend at the runtime's defaults.
+        String output = runRuntimeCommand(benchmark,
+            List.of("-m", model.toString(), "-p", "0", "-n", "1", "-r", "1", "-v"), cancelled);
         if (output.matches("(?s).*offloaded [1-9]\\d*/\\d+ layers to GPU.*")) {
             return VerificationStatus.GPU_OFFLOADED;
         }
