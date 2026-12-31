@@ -176,7 +176,7 @@ class PlaygroundDirectUseTest {
 
         TypeDTO ocrInput = recordType("OcrRecognize.Input", List.of(
             new FieldDTO("filePath", "Path to an image or scanned PDF", str),
-            new FieldDTO("page", "Optional 1-based page number", boxedInt)
+            new FieldDTO("pages", "Optional 1-based page numbers", listOf(boxedInt))
         ));
         TypeDTO ocrOutput = recordType("OcrRecognize.Result", List.of(
             new FieldDTO("text", "Recognized text", str),
@@ -512,7 +512,7 @@ class PlaygroundDirectUseTest {
     }
 
     @Test
-    void submitsOcrRecognizeWithEmptyPageAsNullAndHandlesNullRecordedInput() throws Exception {
+    void submitsOcrRecognizeWithEmptyPageSelectionAndHandlesNullRecordedInput() throws Exception {
         var ops = directUseOperations();
         server = new MockCoreServer(ops);
 
@@ -527,12 +527,11 @@ class PlaygroundDirectUseTest {
 
         selectOperation(playground, OP_OCR);
 
-        // Set filePath and leave optional page blank -> submits page=null with zero validation errors.
+        // Set filePath and leave the page selection empty to scan the entire file.
         onFxThread(() -> {
             var textInputs = formTextInputs(playground);
-            assertEquals(2, textInputs.size());
+            assertEquals(1, textInputs.size());
             textInputs.get(0).setText("invoice-scan.png");
-            textInputs.get(1).setText(""); // blank boxed Integer -> null
             findButton(playground, "Run").fire();
             return null;
         });
@@ -544,7 +543,8 @@ class PlaygroundDirectUseTest {
         RunRequest req = server.submittedRequests().getFirst();
         assertEquals(OP_OCR, req.operationClass());
         assertEquals("invoice-scan.png", req.input().get("filePath").asString());
-        assertTrue(req.input().get("page").isNull(), "Empty optional page must submit as JSON null");
+        assertTrue(req.input().get("pages").isArray() && req.input().get("pages").isEmpty(),
+            "An empty page selection scans the entire file");
 
         onFxThread(() -> {
             assertEquals("", bottomStatus(playground).getText());
@@ -694,7 +694,7 @@ class PlaygroundDirectUseTest {
             seededRunId,
             "dashboard",
             OP_OCR,
-            JSON.valueToTree(Map.of("filePath", "scan.png", "page", 1)),
+            JSON.valueToTree(Map.of("filePath", "scan.png", "pages", List.of(1))),
             List.of(),
             JSON.valueToTree("Reused cold-start OCR text"),
             t0,

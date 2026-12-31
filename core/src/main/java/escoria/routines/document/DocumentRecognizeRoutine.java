@@ -8,6 +8,8 @@ import escoria.operations.ocr.OcrRecognize;
 import escoria.operations.ocr.OcrRecognize.TextBox;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -46,39 +48,31 @@ public class DocumentRecognizeRoutine
         DocumentTextExtract.Result extracted = core.run(DocumentTextExtract.class,
                 new DocumentTextExtract.Input(input.filePath())).await();
         boolean pdf = input.filePath().toLowerCase(Locale.ROOT).endsWith(".pdf");
-        if (pdf && extracted.pages().size() > 1
-                && extracted.pages().stream().noneMatch(DocumentTextExtract.PageText::hasNativeText)) {
-            return recognizeScannedDocument(input, extracted.pages().size());
-        }
-        var pages = new ArrayList<RecognizedPage>();
+        List<Integer> scanned = pdf ? extracted.pages().stream()
+            .filter(page -> !page.hasNativeText()).map(DocumentTextExtract.PageText::page).toList() : List.of();
+        Map<Integer, RecognizedPage> recognized = scanned.isEmpty() ? Map.of() : recognizePages(input, scanned);
+        var pages = new ArrayList<RecognizedPage>(extracted.pages().size());
         for (var page : extracted.pages()) {
-            if (page.hasNativeText() || !pdf) {
-                pages.add(new RecognizedPage(page.page(), page.text(), page.hasNativeText(), List.of()));
-            } else {
-                // Only invoke Tesseract on scanned/image-only PDF pages to avoid redundant OCR work.
-                OcrRecognize.Result recognized = core.run(OcrRecognize.class,
-                        new OcrRecognize.Input(input.filePath(), input.language(), page.page())).await();
-                pages.add(new RecognizedPage(page.page(), recognized.text(), false, recognized.boxes()));
-            }
+            var ocr = recognized.get(page.page());
+            pages.add(ocr == null ? new RecognizedPage(page.page(), page.text(), page.hasNativeText(), List.of()) : ocr);
         }
         return new Result(List.copyOf(pages));
     }
 
-    private Result recognizeScannedDocument(Input input, int pageCount) {
-        // The existing all-pages OCR mode opens and renders this PDF once.
+    private Map<Integer, RecognizedPage> recognizePages(Input input, List<Integer> selected) {
         OcrRecognize.Result recognized = core.run(OcrRecognize.class,
-            new OcrRecognize.Input(input.filePath(), input.language())).await();
-        String[] texts = recognized.text().split("\f", -1);
-        if (texts.length != pageCount) {
-            throw new IllegalStateException("OCR returned a different number of pages than the document.");
+            new OcrRecognize.Input(input.filePath(), input.language(), selected)).await();
+        String[] texts = recognized.text().split("\\f", -1);
+        if (texts.length != selected.size()) {
+            throw new IllegalStateException("OCR returned a different number of pages than requested.");
         }
         var boxesByPage = recognized.boxes().stream().collect(Collectors.groupingBy(TextBox::page));
-        var pages = new ArrayList<RecognizedPage>(pageCount);
-        for (int i = 0; i < pageCount; i++) {
-            int page = i + 1;
-            pages.add(new RecognizedPage(page, texts[i], false,
+        var pages = new HashMap<Integer, RecognizedPage>();
+        for (int i = 0; i < selected.size(); i++) {
+            int page = selected.get(i);
+            pages.put(page, new RecognizedPage(page, texts[i], false,
                 List.copyOf(boxesByPage.getOrDefault(page, List.of()))));
         }
-        return new Result(List.copyOf(pages));
+        return pages;
     }
 }

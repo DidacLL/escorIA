@@ -34,8 +34,8 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
     public record Input(
         @Describe(value = "Path to the image (PNG, JPG, TIFF) or PDF file to scan.", inputHint = InputHint.FILE) String filePath,
         @Describe(value = "Optional Tesseract language code (for example eng, cat, spa); leave blank to use default.", inputHint = InputHint.SHORT_TEXT) String language,
-        @Describe("PDF page number, starting at 1. Leave blank for all pages or for an image.")
-        Integer page
+        @Describe("Optional one-based PDF page numbers in recognition order. Leave empty for all pages or for an image.")
+        List<Integer> pages
     ) {
         public Input(String filePath, String language) { this(filePath, language, null); }
     }
@@ -43,7 +43,7 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
     /** One-based page, pixel coordinates from the top left, native confidence (0–100). */
     public record TextBox(String text, int page, int x, int y, int width, int height, float confidence) {}
 
-    /** Multiple-page text is separated by form feeds; each box carries its one-based page number. */
+    /** Multiple-page text follows the requested page order, separated by form feeds. Each box carries its original page number. */
     public record Result(String text, String language, List<TextBox> boxes) {}
 
     public OcrRecognize(Core core) {
@@ -65,7 +65,7 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
             ? input.language().strip()
             : config.get("tesseract.language", "eng");
 
-        return recognize(file, tessdata, language, input.page());
+        return recognize(file, tessdata, language, input.pages());
     }
 
     /** Uses trained data in the supplied directory to read the requested language from a file. */
@@ -73,8 +73,8 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
         return recognize(file, tessdata, language, null);
     }
 
-    /** A null page recognizes all pages; otherwise selects one one-based PDF page. */
-    private static Result recognize(Path file, Path tessdata, String language, Integer page) {
+    /** A null or empty selection recognizes every page in document order. */
+    private static Result recognize(Path file, Path tessdata, String language, List<Integer> pages) {
         var tesseract = new Tesseract();
         tesseract.setDatapath(tessdata.toString());
         tesseract.setLanguage(language);
@@ -85,19 +85,23 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
                 // Render selected (or all) PDF pages at 300 DPI before running OCR.
                 try (var document = Loader.loadPDF(file.toFile())) {
                     var renderer = new PDFRenderer(document);
-                    if (page != null && (page < 1 || page > document.getNumberOfPages())) {
-                        throw new IllegalArgumentException("PDF page out of range.");
+                    List<Integer> selected = pages == null || pages.isEmpty()
+                        ? java.util.stream.IntStream.rangeClosed(1, document.getNumberOfPages()).boxed().toList()
+                        : pages;
+                    for (Integer page : selected) {
+                        if (page == null || page < 1 || page > document.getNumberOfPages()) {
+                            throw new IllegalArgumentException("PDF page out of range: " + page);
+                        }
                     }
-                    int start = page == null ? 0 : page - 1;
-                    int end = page == null ? document.getNumberOfPages() : page;
-                    for (int i = start; i < end; i++) {
-                        if (i > start) text.append('\f');
-                        recognizePage(tesseract, renderer.renderImageWithDPI(i, 300), i + 1, text, boxes);
+                    for (int i = 0; i < selected.size(); i++) {
+                        int page = selected.get(i);
+                        if (i > 0) text.append('\f');
+                        recognizePage(tesseract, renderer.renderImageWithDPI(page - 1, 300), page, text, boxes);
                     }
                 }
             } else {
                 // Image input (PNG, JPEG, multi-frame TIFF, etc.): iterate through all frames.
-                if (page != null) throw new IllegalArgumentException("Page selection requires PDF.");
+                if (pages != null && !pages.isEmpty()) throw new IllegalArgumentException("Page selection requires PDF.");
                 try (var stream = ImageIO.createImageInputStream(file.toFile())) {
                     if (stream == null) throw new IOException("Cannot open image: " + file);
                     var readers = ImageIO.getImageReaders(stream);
