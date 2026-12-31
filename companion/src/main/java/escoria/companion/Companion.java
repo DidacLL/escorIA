@@ -4,14 +4,13 @@ import escoria.companion.CompanionSurfaceContent.Mode;
 import escoria.companion.UnfoldGeometry.StageBounds;
 import escoria.protocol.ApplicationPaths;
 import escoria.protocol.Notification;
-import escoria.protocol.OperationDTO;
+import escoria.protocol.TriggerDTO;
 import escoria.protocol.RunSummary;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -114,7 +113,7 @@ public final class Companion extends Application {
     private boolean startupEventAttempted;
     private boolean shutdownDone;
     private List<Notification> latestPending = List.of();
-    private List<OperationDTO> latestOperations = List.of();
+    private List<TriggerDTO> latestSearchActions = List.of();
     private final Set<UUID> activeSessionRuns = new HashSet<>();
     private final Set<UUID> promptRuns = new HashSet<>();
     private WindowAssociation associatedWindow;
@@ -280,7 +279,6 @@ public final class Companion extends Application {
         surfaceContent.setOnSearchQueryChanged(this::refreshSearchResults);
         surfaceContent.setOnSearchEntryActivated(this::activateSearchEntry);
         surfaceContent.setOnPromptSubmitted(this::submitFreeTextPrompt);
-        surfaceContent.setOnFormSubmitted(this::submitOperationForm);
 
         surfaceContent.setOnMorphologyChanged(updated -> {
             morphology = updated;
@@ -652,28 +650,31 @@ public final class Companion extends Application {
         updateStageBounds();
         focusStageForOpenSurface();
         Platform.runLater(() -> surfaceContent.focusSearchField(true));
-        gateway.submitRefreshCatalog(
-            ops -> Platform.runLater(() -> {
-                if (gateway.isShutdown()) {
-                    return;
-                }
-                latestOperations = ops;
+        refreshSearchActions();
+    }
+
+    void openSearchSurface() {
+        openMenuSurface();
+    }
+
+    private void refreshSearchActions() {
+        latestSearchActions = List.of();
+        refreshSearchResults(surfaceContent.getSearchQuery());
+        gateway.submitSearchActions(
+            actions -> Platform.runLater(() -> {
+                if (gateway.isShutdown()) return;
+                latestSearchActions = actions;
                 if (surfaceContent.getMode() == Mode.MENU || surfaceContent.getMode() == Mode.SEARCH) {
-                    refreshMenuContext();
                     refreshSearchResults(surfaceContent.getSearchQuery());
                 }
             }),
             error -> Platform.runLater(() -> {
                 if (!gateway.isShutdown()) {
-                    LOG.log(Level.WARNING, "Could not refresh the Operation catalog", error);
-                    surfaceContent.setStatusText("Could not refresh Operations");
+                    LOG.log(Level.WARNING, "Could not refresh assigned Companion actions", error);
+                    surfaceContent.setStatusText("Could not load assigned actions");
                 }
             })
         );
-    }
-
-    void openSearchSurface() {
-        openMenuSurface();
     }
 
     void openPresentSurface() {
@@ -828,7 +829,7 @@ public final class Companion extends Application {
         List<CompanionSearchIndex.Entry> ranked = CompanionSearchIndex.rank(
             query,
             buildMenuSearchEntries(),
-            latestOperations,
+            latestSearchActions,
             8
         );
         surfaceContent.updateSearchResults(query, ranked);
@@ -854,67 +855,33 @@ public final class Companion extends Application {
                     default -> retractSurface();
                 }
             }
-            case OPERATION -> {
-                if (entry.operation() != null) {
-                    invokeOperationFromSearch(entry.operation());
-                }
-            }
+            case ASSIGNED_ROUTINE -> runTrackedAssignment(entry);
         }
     }
 
-    private void invokeOperationFromSearch(OperationDTO op) {
-        var inputType = op.inputType();
-        if (inputType != null && Void.class.getName().equals(inputType.name())) {
-            retractSurface();
-            runTrackedOperation(op, null);
-            return;
-        }
-        if (inputType != null && String.class.getName().equals(inputType.name())) {
-            surfaceContent.showOperationInputForm(op, "Text input", "");
-            return;
-        }
-        if (inputType != null && inputType.fields() != null && inputType.fields().size() == 1
-            && String.class.getName().equals(inputType.fields().getFirst().type().name())) {
-            String fieldName = inputType.fields().getFirst().name();
-            surfaceContent.showOperationInputForm(op, fieldName, "");
-            return;
-        }
-        // Complex input contract: open Dashboard or inform clearly without turning Companion into Playground.
+    private void runTrackedAssignment(CompanionSearchIndex.Entry entry) {
         retractSurface();
-        launchDashboard(op.className());
-    }
-
-    private void submitOperationForm(OperationDTO op, String value) {
-        Object inputPayload = value;
-        var inputType = op.inputType();
-        if (inputType != null && inputType.fields() != null && inputType.fields().size() == 1) {
-            var map = new LinkedHashMap<String, Object>();
-            map.put(inputType.fields().getFirst().name(), value);
-            inputPayload = map;
-        }
-        retractSurface();
-        runTrackedOperation(op, inputPayload);
-    }
-
-    private void runTrackedOperation(OperationDTO op, Object input) {
-        String label = op.title() != null && !op.title().isBlank() ? op.title() : op.className();
         animator.setAmbientGesture(CompanionGesture.ACTIVITY);
-        gateway.submitRunOperation(
-            op.className(),
-            input,
+        var payload = associatedWindow == null ? null
+            : CompanionEvents.InteractionPayload.of("search_action", associatedWindow);
+        gateway.submitFireTrigger(
+            entry.triggerId(),
+            payload,
             runId -> Platform.runLater(() -> {
-                if (gateway.isShutdown()) {
+                if (gateway.isShutdown()) return;
+                if (runId == null) {
+                    updateAmbientFromState(hasActiveSessionRuns());
+                    showBriefMessage("Assignment unavailable");
                     return;
                 }
                 activeSessionRuns.add(runId);
                 pollCore();
             }),
             error -> Platform.runLater(() -> {
-                if (gateway.isShutdown()) {
-                    return;
-                }
+                if (gateway.isShutdown()) return;
                 updateAmbientFromState(hasActiveSessionRuns());
-                animator.playOnce(CompanionGesture.FAILURE, 1.2, () -> showBriefMessage("Could not start " + label));
+                animator.playOnce(CompanionGesture.FAILURE, 1.2,
+                    () -> showBriefMessage("Could not start " + entry.title()));
             })
         );
     }
@@ -991,11 +958,9 @@ public final class Companion extends Application {
                 coreConnected = true;
                 List<Notification> previousPending = latestPending;
                 latestPending = snapshot.notifications();
-                boolean operationsChanged = !latestOperations.equals(snapshot.operations());
-                latestOperations = snapshot.operations();
-                if (operationsChanged && (surfaceContent.getMode() == Mode.MENU
+                if (reconnected && (surfaceContent.getMode() == Mode.MENU
                     || surfaceContent.getMode() == Mode.SEARCH)) {
-                    refreshSearchResults(surfaceContent.getSearchQuery());
+                    refreshSearchActions();
                 }
 
                 if (!startupEventAttempted) {
@@ -1026,7 +991,7 @@ public final class Companion extends Application {
                 }
                 coreConnected = false;
                 sessionRunsActive = false;
-                latestOperations = List.of();
+                latestSearchActions = List.of();
                 if (surfaceContent.getMode() == Mode.MENU || surfaceContent.getMode() == Mode.SEARCH) {
                     refreshSearchResults(surfaceContent.getSearchQuery());
                 }
@@ -1087,10 +1052,6 @@ public final class Companion extends Application {
     }
 
     private void launchDashboard() {
-        launchDashboard(null);
-    }
-
-    private void launchDashboard(String operationClass) {
         Path launcher = resolveDashboardLauncher();
         if (launcher != null) {
             try {
@@ -1098,10 +1059,6 @@ public final class Companion extends Application {
                 var builder = new ProcessBuilder(launcher.toString())
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(ProcessBuilder.Redirect.DISCARD);
-                if (operationClass != null) {
-                    builder.command().add(ApplicationPaths.OPERATION_ARGUMENT);
-                    builder.command().add(operationClass);
-                }
                 builder.environment().put("ESCORIA_ROOT", root.toString());
                 if (Files.isDirectory(root)) {
                     builder.directory(root.toFile());
