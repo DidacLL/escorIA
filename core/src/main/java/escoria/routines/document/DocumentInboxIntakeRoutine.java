@@ -6,6 +6,7 @@ import escoria.core.Routine;
 import escoria.protocol.InputHint;
 import escoria.operations.knowledge.KnowledgeStore;
 import escoria.toolkit.Documents;
+import escoria.toolkit.IndexedTextStore;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -138,7 +139,12 @@ public class DocumentInboxIntakeRoutine
                     || !Objects.equals(before.fileKey(), after.fileKey())) {
                 throw new IOException("Document changed during extraction: " + path);
             }
-            KnowledgeStore.replaceDocument(core.getRoot(), area, path.toString(), fileName, chunks, tags);
+            var texts = new ArrayList<IndexedTextStore.Text>(chunks.size());
+            for (int i = 0; i < chunks.size(); i++) {
+                String title = chunks.size() == 1 ? fileName : fileName + " (part " + (i + 1) + "/" + chunks.size() + ")";
+                texts.add(new IndexedTextStore.Text(title, chunks.get(i), tags));
+            }
+            KnowledgeStore.open(core.getRoot(), area).replaceSource(path.toString(), texts);
             return new Result(path.toString(), area, fileName, chunks.size(),
                 extractedText == null ? 0 : extractedText.length(), usedOcr);
         } catch (IOException failure) {

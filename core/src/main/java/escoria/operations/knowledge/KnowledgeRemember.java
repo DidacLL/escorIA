@@ -59,14 +59,13 @@ public class KnowledgeRemember
         if (input == null) {
             throw new IllegalArgumentException("Input is required.");
         }
-        var saved = KnowledgeStore.upsert(
-            core.getRoot(),
-            input.area(),
+        String area = KnowledgeStore.normalizeArea(input.area());
+        var saved = KnowledgeStore.open(core.getRoot(), area).put(
             input.title(),
             input.content(),
             input.source(),
             input.tags()
         );
-        return new Result(saved.id(), saved.area(), saved.title(), saved.created(), saved.totalEntries());
+        return new Result(saved.id(), area, saved.title(), saved.created(), saved.totalEntries());
     }
 }

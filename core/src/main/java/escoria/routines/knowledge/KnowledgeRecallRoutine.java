@@ -6,6 +6,7 @@ import escoria.core.Routine;
 import escoria.families.Extract;
 import escoria.families.Rank;
 import escoria.operations.knowledge.KnowledgeStore;
+import escoria.toolkit.IndexedTextStore;
 import escoria.operations.extraction.OnnxQaExtract;
 import escoria.operations.support.OnnxTextEncoder;
 import escoria.routines.ranking.VectorRankRoutine;
@@ -89,8 +90,8 @@ public class KnowledgeRecallRoutine
 
         boolean dense = OnnxTextEncoder.isAdaptiveCandidate(core, 2);
         int candidatePoolSize = dense ? (int) Math.min(Integer.MAX_VALUE, Math.max(maxResults * 4L, 20L)) : maxResults;
-        List<KnowledgeStore.StoredNote> candidates = KnowledgeStore.searchCandidates(
-            core.getRoot(), area, query, candidatePoolSize);
+        List<IndexedTextStore.Entry> candidates = KnowledgeStore.open(core.getRoot(), area)
+            .search(query, candidatePoolSize);
         if (candidates.isEmpty()) {
             return new Result(area, query, List.of(), null);
         }
@@ -137,11 +138,11 @@ public class KnowledgeRecallRoutine
         return best;
     }
 
-    private static Match toMatch(KnowledgeStore.StoredNote note, double score, RankingMethod method) {
+    private static Match toMatch(IndexedTextStore.Entry note, double score, RankingMethod method) {
         return new Match(note.id(), note.title(), note.content(), note.source(), note.tags(), score, method, note.excerpt());
     }
 
-    private static String formatForRanking(KnowledgeStore.StoredNote note) {
+    private static String formatForRanking(IndexedTextStore.Entry note) {
         var sb = new StringBuilder();
         sb.append(note.title()).append('\n').append(note.content());
         if (!note.tags().isEmpty()) {

@@ -2,8 +2,10 @@ package escoria.toolkit;
 
 import escoria.protocol.ApplicationPaths;
 
+import org.jdbi.v3.core.HandleCallback;
 import org.jdbi.v3.core.Jdbi;
 import org.sqlite.SQLiteConfig;
+import org.sqlite.SQLiteConnection;
 import org.sqlite.SQLiteDataSource;
 
 import java.io.IOException;
@@ -82,6 +84,22 @@ public final class ToolkitDatabase {
             Files.createDirectories(parent);
         }
         return CACHE.computeIfAbsent(normalized, ToolkitDatabase::createJdbi);
+    }
+
+    /** Executes a write transaction with SQLite's writer reservation acquired at its start.
+     * Ordinary reads and other transactions retain the configured default behavior.
+     */
+    public static <T, X extends Exception> T writeTransaction(Jdbi jdbi, HandleCallback<T, X> action) throws X {
+        return jdbi.withHandle(handle -> {
+            var config = ((SQLiteConnection) handle.getConnection()).getConnectionConfig();
+            var previousMode = config.getTransactionMode();
+            config.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
+            try {
+                return handle.inTransaction(action);
+            } finally {
+                config.setTransactionMode(previousMode);
+            }
+        });
     }
 
     /** Removes a cached {@link Jdbi} instance for the given database file path. */
