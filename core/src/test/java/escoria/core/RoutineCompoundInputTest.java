@@ -18,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RoutineCompoundInputTest {
@@ -41,7 +40,7 @@ class RoutineCompoundInputTest {
             int tagCount = input.tags() == null ? 0 : input.tags().size();
             return input.text() + "@" + app + "#" + tagCount;
             """,
-            List.of("String text", "Long windowHandle", "String processName", "List<String> tags")
+            List.of("@Deprecated String text", "Long windowHandle", "String processName", "List<String> tags")
         );
 
         Core core = new Core(root);
@@ -140,12 +139,15 @@ class RoutineCompoundInputTest {
             );
             assertFalse(compiler.compile(withFamily).successful());
 
-            assertThrows(IllegalArgumentException.class,
-                () -> RoutineCompiler.parseInputFields(List.of("String")));
-            assertThrows(IllegalArgumentException.class,
-                () -> RoutineCompiler.parseInputFields(List.of("String a", "int a")));
-            assertThrows(IllegalArgumentException.class,
-                () -> RoutineCompiler.parseInputFields(List.of("String class")));
+            for (var fields : List.of(List.of("String"), List.of("String a", "int a"), List.of("String class"))) {
+                var invalid = new RoutineSource(
+                    "escoria.routines.custom.InvalidCompoundFields", "", "", null, "", "String",
+                    false, List.of(), List.of(), "return null;", fields
+                );
+                CompilationResult rejected = compiler.compile(invalid);
+                assertFalse(rejected.successful());
+                assertFalse(rejected.diagnostics().isEmpty());
+            }
         } finally {
             core.stop();
         }
