@@ -1,6 +1,7 @@
 package escoria.core;
 
 import escoria.protocol.CoreClient;
+import escoria.toolkit.DesktopSelection;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -51,6 +52,22 @@ class OsAndScheduleTriggersTest {
 
         @Override
         protected WindowInput execute(WindowInput input, Consumer<WindowInput> publish) {
+            RECEIVED.add(input);
+            return input;
+        }
+    }
+
+    public record ConfiguredWindowInput(String area, Long windowHandle, Long processId, String windowTitle, String processName) {}
+
+    public static final class RecordConfiguredWindow extends Operation<ConfiguredWindowInput, ConfiguredWindowInput> {
+        static final CopyOnWriteArrayList<ConfiguredWindowInput> RECEIVED = new CopyOnWriteArrayList<>();
+
+        public RecordConfiguredWindow(Core core) {
+            super(core);
+        }
+
+        @Override
+        protected ConfiguredWindowInput execute(ConfiguredWindowInput input, Consumer<ConfiguredWindowInput> publish) {
             RECEIVED.add(input);
             return input;
         }
@@ -437,6 +454,42 @@ class OsAndScheduleTriggersTest {
             }
             assertEquals(List.of(new WindowInput(11L, 21L, "Document", "notepad.exe")), RecordWindow.RECEIVED);
             assertEquals(new SelectionInput("C:\\Temp\\selected.txt", null), RecordSelection.received);
+        } finally {
+            core.stop();
+        }
+    }
+
+    @Test
+    void hotkeySuppliesOriginFieldsToMatchingRecordInputsWithoutOverridingExplicitWindow(@TempDir Path root) throws Exception {
+        RecordConfiguredWindow.RECEIVED.clear();
+        var core = new Core(root);
+        core.start();
+        try {
+            var dynamic = (HotkeyTrigger) core.createTrigger(
+                HotkeyTrigger.class.getName(), "Capture with area", RecordConfiguredWindow.class.getName(),
+                new ConfiguredWindowInput("work", null, null, null, null),
+                new HotkeyTrigger.Config("Ctrl+Alt+F10", false), false);
+            assertTrue(dynamic.shouldObserveOrigin(ConfiguredWindowInput.class));
+            dynamic.setEnabled(true);
+            dynamic.onPressed(new DesktopSelection.Origin(77L, 88L, "Notes - Notepad", "notepad.exe"));
+
+            var pinned = (HotkeyTrigger) core.createTrigger(
+                HotkeyTrigger.class.getName(), "Capture fixed window", RecordConfiguredWindow.class.getName(),
+                new ConfiguredWindowInput("pinned", 999L, null, null, null),
+                new HotkeyTrigger.Config("Ctrl+Alt+F11", false), false);
+            assertFalse(pinned.shouldObserveOrigin(ConfiguredWindowInput.class));
+            pinned.setEnabled(true);
+            pinned.onPressed(new DesktopSelection.Origin(77L, 88L, "Notes - Notepad", "notepad.exe"));
+
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (RecordConfiguredWindow.RECEIVED.size() < 2 && System.nanoTime() < deadline) {
+                Thread.sleep(25);
+            }
+            assertEquals(2, RecordConfiguredWindow.RECEIVED.size());
+            assertTrue(RecordConfiguredWindow.RECEIVED.contains(
+                new ConfiguredWindowInput("work", 77L, 88L, "Notes - Notepad", "notepad.exe")));
+            assertTrue(RecordConfiguredWindow.RECEIVED.contains(
+                new ConfiguredWindowInput("pinned", 999L, null, null, null)));
         } finally {
             core.stop();
         }
