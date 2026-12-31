@@ -142,7 +142,7 @@ public class DocumentInboxIntakeRoutine
             return new Result(path.toString(), area, fileName, chunks.size(),
                 extractedText == null ? 0 : extractedText.length(), usedOcr);
         } catch (IOException failure) {
-            throw new UncheckedIOException("Cannot read document: " + path, failure);
+            throw new UncheckedIOException("Cannot read document: " + failure.getMessage(), failure);
         }
     }
 
