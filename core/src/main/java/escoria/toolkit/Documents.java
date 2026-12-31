@@ -85,10 +85,22 @@ public final class Documents {
             } else {
                 for (int start = 0; start < trimmed.length();) {
                     int end = start + Math.min(limit, trimmed.length() - start);
+                    if (end < trimmed.length() && !Character.isWhitespace(trimmed.charAt(end))) {
+                        // Prefer the last word boundary within the passage limit. A single word
+                        // longer than the limit still has to be split.
+                        int boundary = end;
+                        while (boundary > start && !Character.isWhitespace(trimmed.charAt(boundary - 1))) {
+                            boundary--;
+                        }
+                        if (boundary > start && !trimmed.substring(start, boundary).isBlank()) {
+                            end = boundary;
+                        }
+                    }
                     if (end < trimmed.length() && Character.isSurrogatePair(trimmed.charAt(end - 1), trimmed.charAt(end))) {
                         end += end - start == 1 ? 1 : -1;
                     }
-                    chunks.add(trimmed.substring(start, end));
+                    String piece = trimmed.substring(start, end);
+                    if (!piece.isBlank()) chunks.add(piece);
                     start = end;
                 }
             }
