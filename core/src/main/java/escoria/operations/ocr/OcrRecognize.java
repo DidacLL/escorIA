@@ -43,6 +43,7 @@ public class OcrRecognize extends Operation<OcrRecognize.Input, OcrRecognize.Res
     /** One-based page, pixel coordinates from the top left, native confidence (0–100). */
     public record TextBox(String text, int page, int x, int y, int width, int height, float confidence) {}
 
+    /** Multiple-page text is separated by form feeds; each box carries its one-based page number. */
     public record Result(String text, String language, List<TextBox> boxes) {}
 
     public OcrRecognize(Core core) {

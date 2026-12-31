@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /**
  * Standalone composed Routine that extracts native document text and selectively runs OCR
@@ -45,6 +46,10 @@ public class DocumentRecognizeRoutine
         DocumentTextExtract.Result extracted = core.run(DocumentTextExtract.class,
                 new DocumentTextExtract.Input(input.filePath())).await();
         boolean pdf = input.filePath().toLowerCase(Locale.ROOT).endsWith(".pdf");
+        if (pdf && extracted.pages().size() > 1
+                && extracted.pages().stream().noneMatch(DocumentTextExtract.PageText::hasNativeText)) {
+            return recognizeScannedDocument(input, extracted.pages().size());
+        }
         var pages = new ArrayList<RecognizedPage>();
         for (var page : extracted.pages()) {
             if (page.hasNativeText() || !pdf) {
@@ -55,6 +60,24 @@ public class DocumentRecognizeRoutine
                         new OcrRecognize.Input(input.filePath(), input.language(), page.page())).await();
                 pages.add(new RecognizedPage(page.page(), recognized.text(), false, recognized.boxes()));
             }
+        }
+        return new Result(List.copyOf(pages));
+    }
+
+    private Result recognizeScannedDocument(Input input, int pageCount) {
+        // The existing all-pages OCR mode opens and renders this PDF once.
+        OcrRecognize.Result recognized = core.run(OcrRecognize.class,
+            new OcrRecognize.Input(input.filePath(), input.language())).await();
+        String[] texts = recognized.text().split("\f", -1);
+        if (texts.length != pageCount) {
+            throw new IllegalStateException("OCR returned a different number of pages than the document.");
+        }
+        var boxesByPage = recognized.boxes().stream().collect(Collectors.groupingBy(TextBox::page));
+        var pages = new ArrayList<RecognizedPage>(pageCount);
+        for (int i = 0; i < pageCount; i++) {
+            int page = i + 1;
+            pages.add(new RecognizedPage(page, texts[i], false,
+                List.copyOf(boxesByPage.getOrDefault(page, List.of()))));
         }
         return new Result(List.copyOf(pages));
     }
