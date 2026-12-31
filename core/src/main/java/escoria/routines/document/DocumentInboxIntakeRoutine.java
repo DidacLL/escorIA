@@ -11,9 +11,11 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
@@ -96,6 +98,7 @@ public class DocumentInboxIntakeRoutine
         boolean usedOcr = false;
 
         try (var source = Documents.openReadableSource(path)) {
+            var before = Files.readAttributes(path, BasicFileAttributes.class);
             if (lower.endsWith(".pdf") || lower.endsWith(".docx")) {
                 DocumentRecognizeRoutine.Result recognized = core.run(
                     DocumentRecognizeRoutine.class,
@@ -116,6 +119,13 @@ public class DocumentInboxIntakeRoutine
                 extractedText = joined.toString();
             } else {
                 extractedText = Documents.readText(source);
+            }
+            // File sharing is platform-dependent. Reject an observed source change rather than
+            // replacing retained information with material read across two file versions.
+            var after = Files.readAttributes(path, BasicFileAttributes.class);
+            if (before.size() != after.size() || !before.lastModifiedTime().equals(after.lastModifiedTime())
+                    || !Objects.equals(before.fileKey(), after.fileKey())) {
+                throw new IOException("Document changed during extraction: " + path);
             }
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot read document: " + path, failure);
