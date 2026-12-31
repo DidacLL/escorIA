@@ -3,6 +3,8 @@ package escoria.operations.knowledge;
 import escoria.toolkit.ToolkitDatabase;
 
 import org.jdbi.v3.core.Jdbi;
+import org.sqlite.SQLiteConfig;
+import org.sqlite.SQLiteConnection;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -143,42 +145,47 @@ public final class KnowledgeStore {
         String now = Instant.now().toString();
 
         Jdbi jdbi = open(applicationRoot, area);
-        return jdbi.inTransaction(handle -> {
-            // The first statement takes the write lock, avoiding a deferred read-to-write race.
-            Long existingId = handle.createQuery("""
-                UPDATE notes SET content = :content, source = :source, tags = :tags, updated_at = :updatedAt
-                WHERE id = (SELECT id FROM notes WHERE title = :title COLLATE NOCASE
-                    AND indexed_document = 0 AND (:explicitTitle OR (content = :content AND source = :source))
-                    ORDER BY id DESC LIMIT 1)
-                RETURNING id
-                """).bind("title", title)
-                .bind("explicitTitle", rawTitle != null && !rawTitle.isBlank())
-                .bind("content", cleanContent).bind("source", cleanSource)
-                .bind("tags", joinedTags).bind("updatedAt", now)
-                .mapTo(Long.class).findOne().orElse(null);
+        return jdbi.withHandle(connection -> {
+            // This mutation performs a lookup and may insert. Reserve the SQLite writer before
+            // the lookup so simultaneous writers cannot race to promote their read snapshots.
+            ((SQLiteConnection) connection.getConnection()).getConnectionConfig()
+                .setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
+            return connection.inTransaction(handle -> {
+                Long existingId = handle.createQuery("""
+                    UPDATE notes SET content = :content, source = :source, tags = :tags, updated_at = :updatedAt
+                    WHERE id = (SELECT id FROM notes WHERE title = :title COLLATE NOCASE
+                        AND indexed_document = 0 AND (:explicitTitle OR (content = :content AND source = :source))
+                        ORDER BY id DESC LIMIT 1)
+                    RETURNING id
+                    """).bind("title", title)
+                    .bind("explicitTitle", rawTitle != null && !rawTitle.isBlank())
+                    .bind("content", cleanContent).bind("source", cleanSource)
+                    .bind("tags", joinedTags).bind("updatedAt", now)
+                    .mapTo(Long.class).findOne().orElse(null);
 
-            long id;
-            boolean created = existingId == null;
-            if (!created) {
-                id = existingId;
-            } else {
-                id = handle.createUpdate("""
-                    INSERT INTO notes (title, content, source, tags, created_at, updated_at)
-                    VALUES (:title, :content, :source, :tags, :createdAt, :updatedAt)
-                    """)
-                    .bind("title", title)
-                    .bind("content", cleanContent)
-                    .bind("source", cleanSource)
-                    .bind("tags", joinedTags)
-                    .bind("createdAt", now)
-                    .bind("updatedAt", now)
-                    .executeAndReturnGeneratedKeys("id")
-                    .mapTo(Long.class)
-                    .one();
-            }
+                long id;
+                boolean created = existingId == null;
+                if (!created) {
+                    id = existingId;
+                } else {
+                    id = handle.createUpdate("""
+                        INSERT INTO notes (title, content, source, tags, created_at, updated_at)
+                        VALUES (:title, :content, :source, :tags, :createdAt, :updatedAt)
+                        """)
+                        .bind("title", title)
+                        .bind("content", cleanContent)
+                        .bind("source", cleanSource)
+                        .bind("tags", joinedTags)
+                        .bind("createdAt", now)
+                        .bind("updatedAt", now)
+                        .executeAndReturnGeneratedKeys("id")
+                        .mapTo(Long.class)
+                        .one();
+                }
 
-            int total = handle.createQuery("SELECT COUNT(*) FROM notes").mapTo(Integer.class).one();
-            return new UpsertResult(id, area, title, created, total);
+                int total = handle.createQuery("SELECT COUNT(*) FROM notes").mapTo(Integer.class).one();
+                return new UpsertResult(id, area, title, created, total);
+            });
         });
     }
 

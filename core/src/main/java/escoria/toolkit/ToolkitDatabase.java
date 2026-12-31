@@ -68,9 +68,7 @@ public final class ToolkitDatabase {
      * Opens (or returns the cached) WAL-mode SQLite {@link Jdbi} instance for an explicit file path.
      *
      * <p>Configures {@code journal_mode=WAL}, {@code synchronous=NORMAL},
-     * {@code foreign_keys=ON}, and {@code busy_timeout=5000ms}. Explicit transactions
-     * acquire SQLite's write reservation at the start (IMMEDIATE). Ordinary handle queries
-     * remain concurrent WAL reads.
+     * {@code foreign_keys=ON}, and {@code busy_timeout=5000ms}.
      */
     public static Jdbi open(Path databaseFile) throws IOException {
         Objects.requireNonNull(databaseFile, "Database file path must not be null.");
@@ -105,9 +103,6 @@ public final class ToolkitDatabase {
         config.setSynchronous(SQLiteConfig.SynchronousMode.NORMAL);
         config.enforceForeignKeys(true);
         config.setBusyTimeout(DEFAULT_BUSY_TIMEOUT_MS);
-        // Acquire the writer reservation before reading inside an explicit transaction, so
-        // concurrent writes wait instead of attempting an invalid deferred lock upgrade.
-        config.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
 
         var dataSource = new SQLiteDataSource(config);
         dataSource.setUrl("jdbc:sqlite:" + normalized);
