@@ -69,7 +69,7 @@ class Stage2AssistantAndIntakeTest {
             assertTrue(answer.summary().contains("escorIA-cli"));
         } finally {
             core.stop();
-            evictAssistantAndKnowledgeDbs(root, "documents", "personal");
+            evictKnowledgeDbs(root, "documents", "personal");
         }
     }
 
@@ -103,7 +103,7 @@ class Stage2AssistantAndIntakeTest {
             assertEquals(first.toString(), fresh.matches().getFirst().source());
         } finally {
             core.stop();
-            evictAssistantAndKnowledgeDbs(root, "documents", "personal");
+            evictKnowledgeDbs(root, "documents", "personal");
         }
     }
 
@@ -126,12 +126,13 @@ class Stage2AssistantAndIntakeTest {
             assertEquals(24, recalled.matches().size());
         } finally {
             core.stop();
-            evictAssistantAndKnowledgeDbs(root, "concurrent");
+            evictKnowledgeDbs(root, "concurrent");
         }
     }
 
     @Test
     void promptAssistantRoutesExplicitCaptureAndImprovesViaTaughtPreferences(@TempDir Path root) throws Exception {
+        UUID historicalRunId;
         Core core = new Core(root);
         core.start();
         try {
@@ -169,7 +170,7 @@ class Stage2AssistantAndIntakeTest {
                 PromptFeedback.Result taught = core.run(
                     PromptFeedback.class,
                     new PromptFeedback.Input(
-                        captureRun.output().path("interactionId").asLong(),
+                        captureRun.id(),
                         "standup",
                         "CAPTURE",
                         "work",
@@ -182,10 +183,12 @@ class Stage2AssistantAndIntakeTest {
                 assertEquals("work", taught.area());
 
                 // 3. Subsequent prompt matching 'standup' automatically uses learned preference & area.
-                PromptAssistRoutine.Result learnedCapture = core.run(
+                var learnedRun = core.run(
                     PromptAssistRoutine.class,
                     new PromptAssistRoutine.Input("standup: Finished Stage 2 routines and passed CI")
-                ).await();
+                );
+                PromptAssistRoutine.Result learnedCapture = learnedRun.await();
+                historicalRunId = learnedRun.getId();
                 assertTrue(learnedCapture.usedLearnedPreference());
                 assertEquals("CAPTURE", learnedCapture.route());
                 assertEquals("work", learnedCapture.area());
@@ -198,7 +201,7 @@ class Stage2AssistantAndIntakeTest {
 
                 // The owner corrects the route of a previous interaction without typing its cue again.
                 PromptFeedback.Result correction = core.run(PromptFeedback.class, new PromptFeedback.Input(
-                    learnedCapture.interactionId(), null, "RECALL", "work", null, "Recall the captured note" )).await();
+                    learnedRun.getId(), null, "RECALL", "work", null, "Recall the captured note" )).await();
                 assertEquals("standup: Finished Stage 2 routines and passed CI", correction.cue());
                 PromptAssistRoutine.Result corrected = core.run(PromptAssistRoutine.class,
                     new PromptAssistRoutine.Input("standup: Finished Stage 2 routines and passed CI")).await();
@@ -224,7 +227,26 @@ class Stage2AssistantAndIntakeTest {
             }
         } finally {
             core.stop();
-            evictAssistantAndKnowledgeDbs(root, "personal", "work");
+            evictKnowledgeDbs(root, "personal", "work");
+        }
+
+        // The existing recorded Run and Toolkit preference state remain useful after restarting Core.
+        Core restarted = new Core(root);
+        restarted.start();
+        try {
+            PromptAssistRoutine.Result direct = restarted.run(PromptAssistRoutine.class,
+                new PromptAssistRoutine.Input("wifi guest")).await();
+            assertEquals("Guest Wi-Fi: StudioGuest", direct.summary());
+            PromptFeedback.Result correction = restarted.run(PromptFeedback.class, new PromptFeedback.Input(
+                historicalRunId, null, "RECALL", "work", null, "Correction after restart")).await();
+            assertEquals("standup: Finished Stage 2 routines and passed CI", correction.cue());
+            assertTrue(correction.recordedFeedback());
+            PromptAssistRoutine.Result recalled = restarted.run(PromptAssistRoutine.class,
+                new PromptAssistRoutine.Input(correction.cue())).await();
+            assertFalse(recalled.matches().isEmpty());
+        } finally {
+            restarted.stop();
+            evictKnowledgeDbs(root, "work");
         }
     }
 
@@ -274,12 +296,11 @@ class Stage2AssistantAndIntakeTest {
             }
         } finally {
             core.stop();
-            evictAssistantAndKnowledgeDbs(root, "inbox-docs");
+            evictKnowledgeDbs(root, "inbox-docs");
         }
     }
 
-    private static void evictAssistantAndKnowledgeDbs(Path root, String... areas) {
-        ToolkitDatabase.evict(ToolkitDatabase.resolvePath(root, "assistant", "experience"));
+    private static void evictKnowledgeDbs(Path root, String... areas) {
         for (String area : areas) {
             ToolkitDatabase.evict(ToolkitDatabase.resolvePath(root, "knowledge", area));
         }

@@ -774,6 +774,14 @@ public class Database {
 
     // --- Historical Run output reads (for cross-session lookup by saved Run UUID) ---
 
+    /** Reads a recorded input by Run UUID and concrete input class. */
+    public <I> I getInput(UUID id, Class<I> type) {
+        if (id == null) return null;
+        String json = withReadHandle(handle -> handle.createQuery("SELECT input FROM runs WHERE id = :id")
+            .bind("id", id.toString()).mapTo(String.class).findOne().orElse(null));
+        return json == null ? null : MAPPER.readValue(json, type);
+    }
+
     /**
      * Reads a recorded final output by Run UUID and concrete output class.
      * Returns {@code null} if the Run does not exist or has no recorded output yet (so a resumed

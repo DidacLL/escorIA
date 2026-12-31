@@ -4,8 +4,7 @@ import escoria.core.Core;
 import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.protocol.InputHint;
-import escoria.operations.assistant.AssistantExperienceStore;
-import escoria.operations.assistant.PromptFeedback;
+import escoria.operations.assistant.PromptPreferences;
 import escoria.routines.desktop.ContextNoteCaptureRoutine;
 import escoria.operations.knowledge.KnowledgeStore;
 import escoria.routines.knowledge.KnowledgeRecallRoutine;
@@ -52,9 +51,8 @@ public class PromptAssistRoutine
         }
     }
 
-    @Describe("Structured assistant decision, retrieved matches, and recorded interaction ID for feedback.")
+    @Describe("Applied preference, assistance result and retrieved matches.")
     public record Result(
-        long interactionId,
         String route,
         String area,
         String summary,
@@ -75,8 +73,8 @@ public class PromptAssistRoutine
         String prompt = input.text().strip();
         String explicitArea = trimToNull(input.area());
 
-        Optional<AssistantExperienceStore.Preference> learned =
-            AssistantExperienceStore.findMatchingPreference(core.getRoot(), prompt);
+        Optional<PromptPreferences.Preference> learned =
+            PromptPreferences.findMatchingPreference(core.getRoot(), prompt);
 
         if (learned.isPresent()) {
             var pref = learned.get();
@@ -84,26 +82,17 @@ public class PromptAssistRoutine
                 ? explicitArea
                 : trimToNull(pref.area());
 
-            if (AssistantExperienceStore.ROUTE_RESPOND.equals(pref.route())) {
-                String summary = pref.responseTemplate();
-                long interactionId = AssistantExperienceStore.recordInteraction(
-                    core.getRoot(), prompt, AssistantExperienceStore.ROUTE_RESPOND,
-                    resolvedArea == null ? "" : resolvedArea, summary);
-                maybeNotify(input, summary);
-                return new Result(
-                    interactionId, AssistantExperienceStore.ROUTE_RESPOND,
-                    resolvedArea == null ? "" : resolvedArea,
-                    summary, List.of(), true, null
-                );
-            }
-
-            if (AssistantExperienceStore.ROUTE_CAPTURE.equals(pref.route())) {
-                String cleaned = stripCuePrefix(prompt, pref.cue());
-                return runCapture(input, resolvedArea, cleaned, true);
-            }
-
-            String query = stripCuePrefix(prompt, pref.cue());
-            return runRecall(input, resolvedArea, query.isBlank() ? prompt : query, true);
+            return switch (pref.route()) {
+                case PromptPreferences.ROUTE_RESPOND -> complete(input, pref.route(),
+                    resolvedArea == null ? "" : resolvedArea, pref.responseTemplate(), List.of(), true, null);
+                case PromptPreferences.ROUTE_CAPTURE ->
+                    runCapture(input, resolvedArea, stripCuePrefix(prompt, pref.cue()), true);
+                case PromptPreferences.ROUTE_RECALL -> {
+                    String query = stripCuePrefix(prompt, pref.cue());
+                    yield runRecall(input, resolvedArea, query.isBlank() ? prompt : query, true);
+                }
+                default -> throw new IllegalArgumentException("Unknown stored prompt preference route: " + pref.route());
+            };
         }
 
         return runRecall(input, explicitArea, prompt, false);
@@ -126,14 +115,8 @@ public class PromptAssistRoutine
 
         String summary = (captured.created() ? "Saved note '" : "Updated note '")
             + captured.title() + "' in " + captured.area() + ".";
-        long interactionId = AssistantExperienceStore.recordInteraction(
-            core.getRoot(), input.text().strip(), AssistantExperienceStore.ROUTE_CAPTURE,
-            captured.area(), summary);
-        maybeNotify(input, summary);
-        return new Result(
-            interactionId, AssistantExperienceStore.ROUTE_CAPTURE, captured.area(),
-            summary, List.of(), learned, null
-        );
+        return complete(input, PromptPreferences.ROUTE_CAPTURE, captured.area(), summary,
+            List.of(), learned, null);
     }
 
     private Result runRecall(Input input, String explicitArea, String query, boolean learned) {
@@ -160,19 +143,17 @@ public class PromptAssistRoutine
             summary = top.title() + ": " + top.excerpt();
         }
 
-        long interactionId = AssistantExperienceStore.recordInteraction(
-            core.getRoot(), input.text().strip(), AssistantExperienceStore.ROUTE_RECALL, recalled.area(), summary);
-        maybeNotify(input, summary);
-        return new Result(
-            interactionId, AssistantExperienceStore.ROUTE_RECALL, recalled.area(),
-            summary, recalled.matches(), learned, recalled.answer()
-        );
+        return complete(input, PromptPreferences.ROUTE_RECALL, recalled.area(), summary,
+            recalled.matches(), learned, recalled.answer());
     }
 
-    private void maybeNotify(Input input, String message) {
-        if (!Boolean.FALSE.equals(input.notifyOwner()) && message != null && !message.isBlank()) {
-            core.notifyOwner(message);
+    private Result complete(Input input, String route, String area, String summary,
+                            List<KnowledgeRecallRoutine.Match> matches, boolean learned,
+                            KnowledgeRecallRoutine.Answer answer) {
+        if (!Boolean.FALSE.equals(input.notifyOwner()) && summary != null && !summary.isBlank()) {
+            core.notifyOwner(summary);
         }
+        return new Result(route, area, summary, matches, learned, answer);
     }
 
     private static String stripCuePrefix(String prompt, String cue) {
