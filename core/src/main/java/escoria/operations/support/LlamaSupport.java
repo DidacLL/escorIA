@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Internal swappable local {@code llama.cpp} execution support for Operations and Routines.
@@ -198,28 +199,24 @@ public final class LlamaSupport {
         }
         var stdoutBytes = new ByteArrayOutputStream();
         var stderrBytes = new ByteArrayOutputStream();
-        Thread outReader = startDrainThread("llama-stdout", process.getInputStream(), stdoutBytes);
-        Thread errReader = startDrainThread("llama-stderr", process.getErrorStream(), stderrBytes);
+        var readFailure = new AtomicReference<IOException>();
+        Thread outReader = startDrainThread("llama-stdout", process.getInputStream(), stdoutBytes, readFailure);
+        Thread errReader = startDrainThread("llama-stderr", process.getErrorStream(), stderrBytes, readFailure);
 
         boolean finished = false;
         try {
-            long deadline = System.nanoTime() + timeout.toNanos();
-            while (true) {
-                if (Thread.currentThread().isInterrupted()) {
-                    throw new InterruptedException("llama.cpp generation interrupted.");
-                }
-                long remainingMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
-                if (remainingMs <= 0) {
-                    throw new IOException("llama.cpp timed out after " + timeout.toMillis() + " ms.");
-                }
-                long sliceMs = Math.min(200L, remainingMs);
-                if (process.waitFor(sliceMs, TimeUnit.MILLISECONDS)) {
-                    finished = true;
-                    break;
-                }
+            if (!process.waitFor(timeout.toNanos(), TimeUnit.NANOSECONDS)) {
+                throw new IOException("llama.cpp timed out after " + timeout.toMillis() + " ms.");
             }
-            joinQuietly(outReader);
-            joinQuietly(errReader);
+            finished = true;
+            outReader.join(2_000L);
+            errReader.join(2_000L);
+            if (outReader.isAlive() || errReader.isAlive()) {
+                throw new IOException("llama.cpp output streams did not finish.");
+            }
+            if (readFailure.get() != null) {
+                throw new IOException("Cannot read llama.cpp output.", readFailure.get());
+            }
             int exitCode = process.exitValue();
             if (exitCode != 0) {
                 String detail = stderrBytes.toString(StandardCharsets.UTF_8).strip();
@@ -252,7 +249,8 @@ public final class LlamaSupport {
         return Duration.ofSeconds(seconds);
     }
 
-    private static Thread startDrainThread(String name, InputStream stream, ByteArrayOutputStream sink) {
+    private static Thread startDrainThread(String name, InputStream stream, ByteArrayOutputStream sink,
+                                           AtomicReference<IOException> failure) {
         return Thread.ofPlatform().daemon().name(name).start(() -> {
             byte[] buffer = new byte[4096];
             try (InputStream in = stream) {
@@ -260,8 +258,8 @@ public final class LlamaSupport {
                 while ((read = in.read(buffer)) != -1) {
                     sink.write(buffer, 0, read);
                 }
-            } catch (IOException ignored) {
-                // Process closed or forcibly destroyed.
+            } catch (IOException readError) {
+                failure.compareAndSet(null, readError);
             }
         });
     }
