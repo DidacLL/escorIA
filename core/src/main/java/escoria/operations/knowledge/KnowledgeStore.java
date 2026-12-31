@@ -34,7 +34,8 @@ public final class KnowledgeStore {
     static final String NAMESPACE = "knowledge";
     static final String DEFAULT_AREA = "personal";
 
-    private static final Set<Jdbi> INITIALIZED = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Set<Jdbi> INITIALIZED = Collections.synchronizedSet(
+        Collections.newSetFromMap(new WeakHashMap<>()));
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
     private static final Pattern WORD_TOKEN = Pattern.compile("[\\p{L}\\p{Nd}_]+");
 
@@ -64,7 +65,8 @@ public final class KnowledgeStore {
     static Jdbi open(Path applicationRoot, String area) {
         try {
             Jdbi jdbi = ToolkitDatabase.openForApplicationRoot(applicationRoot, NAMESPACE, area);
-            synchronized (INITIALIZED) {
+            // Only serialize schema initialization for the same cached database.
+            synchronized (jdbi) {
                 if (!INITIALIZED.contains(jdbi) || java.nio.file.Files.notExists(
                         ToolkitDatabase.resolvePath(applicationRoot, NAMESPACE, area))) {
                     ensureSchema(jdbi);

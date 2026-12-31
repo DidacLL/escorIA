@@ -22,7 +22,8 @@ import java.util.Optional;
  */
 public final class AssistantExperienceStore {
 
-    private static final Set<Jdbi> INITIALIZED = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Set<Jdbi> INITIALIZED = Collections.synchronizedSet(
+        Collections.newSetFromMap(new WeakHashMap<>()));
 
     static final String NAMESPACE = "assistant";
     static final String DATABASE_NAME = "experience";
@@ -45,7 +46,8 @@ public final class AssistantExperienceStore {
     static Jdbi open(Path root) {
         try {
             Jdbi jdbi = ToolkitDatabase.openForApplicationRoot(root, NAMESPACE, DATABASE_NAME);
-            synchronized (INITIALIZED) {
+            // Only serialize schema initialization for the same cached database.
+            synchronized (jdbi) {
                 if (!INITIALIZED.contains(jdbi) || java.nio.file.Files.notExists(
                         ToolkitDatabase.resolvePath(root, NAMESPACE, DATABASE_NAME))) {
                     ensureSchema(jdbi);
