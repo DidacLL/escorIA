@@ -84,7 +84,8 @@ public interface PreparedClassify extends Family<PreparedClassify.Input, Prepare
             return FittedNaiveBayesClassify.class;
         }
         if (store.exists(VectorCentroidFit.KIND, modelName)) {
-            return CentroidClassifyRoutine.class;
+            throw new IllegalStateException("Prepared classifier '" + modelName
+                + "' requires a configured text encoder.");
         }
         throw new IllegalArgumentException(
                 "No prepared classifier artifact found for model '" + modelName + "'.");

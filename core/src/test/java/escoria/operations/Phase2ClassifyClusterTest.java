@@ -302,7 +302,7 @@ class Phase2ClassifyClusterTest {
                 throw new RuntimeException(e);
             }
             core.run(VectorCentroidFit.class, new VectorCentroidFit.Input(centName, vecName, List.of("L"))).await();
-            assertEquals(CentroidClassifyRoutine.class, PreparedClassify.forModel(centName));
+            assertThrows(IllegalStateException.class, () -> PreparedClassify.forModel(centName));
             assertThrows(IllegalStateException.class, () ->
                     core.run(CentroidClassifyRoutine.class, new PreparedClassify.Input("a", centName)).await());
         }
