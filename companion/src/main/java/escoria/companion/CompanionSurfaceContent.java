@@ -185,7 +185,7 @@ public final class CompanionSurfaceContent extends VBox {
         VBox.setVgrow(menuPane, Priority.ALWAYS);
 
         searchField.getStyleClass().add("companion-search-field");
-        searchField.setPromptText("Search routine, action, or prompt…");
+        searchField.setPromptText("Search assigned actions or enter a prompt…");
         searchField.textProperty().addListener((obs, oldVal, newVal) -> {
             String query = newVal == null ? "" : newVal;
             updateMenuSearchVisibility(!query.isBlank());

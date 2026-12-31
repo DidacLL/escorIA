@@ -92,7 +92,7 @@ The window association is a contextual reference available to functionality usin
 
 ### Search/prompt box
 
-Open a small free-text box from the contextual menu and/or a hotkey. It serves both as a searcher and as an open-ended prompt. An owner can associate useful Routines with it; e.g. typing `anon...` should suggest an assigned anonymization Routine. First seek matching assigned functionality and menu options. When no suitable match is found, broaden the search to other available options, using suitable computational techniques. If the input remains unresolved, it may be an emotional interaction, a question or another unknown option: an appropriate emotional-reaction Operation can be used, or local LLM inference when useful and available. Other useful computational responses are not excluded.
+Open a small free-text box from the contextual menu and/or a hotkey. It serves both as a searcher and as an open-ended prompt. The owner assigns useful Routines through named search-action Trigger bindings in Dashboard; e.g. typing `anon...` can suggest the assigned anonymization action. Search offers those enabled assignments and menu options. Selecting an assignment activates its configured Trigger through Core. Free text can be submitted through the prompt event. It may be an emotional interaction, a question or another unknown option; an appropriate emotional-reaction Operation or local LLM inference can be used when useful and available. Other useful computational responses are not excluded.
 
 This is progressive search and interpretation, not a compulsory LLM call or a chat panel. The techniques, matching criteria, precise interactions and fallback behaviour remain design/experimental questions.
 
