@@ -24,6 +24,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -554,7 +555,12 @@ public final class CompanionSurfaceContent extends VBox {
             row.getStyleClass().add("companion-result-row");
             row.setFillWidth(true);
             row.setFocusTraversable(true);
-            row.setOnMouseClicked(event -> onSearchEntryActivated.accept(entry));
+            row.setOnMouseClicked(event -> {
+                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 1) {
+                    onSearchEntryActivated.accept(entry);
+                    event.consume();
+                }
+            });
             row.setOnKeyPressed(event -> {
                 if (event.getCode() == KeyCode.ENTER || event.getCode() == KeyCode.SPACE) {
                     onSearchEntryActivated.accept(entry);
