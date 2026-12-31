@@ -51,7 +51,7 @@ public final class CompanionSearchIndex {
 
     private CompanionSearchIndex() {}
 
-    /** Returns relevant menu actions, or broadens to Operation discovery if none match. */
+    /** Gives direct menu matches precedence, and broadens weak matches to Operation discovery. */
     public static List<Entry> rank(
         String query,
         List<Entry> menuActions,
@@ -72,7 +72,8 @@ public final class CompanionSearchIndex {
                 List.of(action.subtitle(), action.searchText()));
             addMatch(scored, action, score);
         }
-        if (scored.isEmpty()) {
+        // Secondary descriptions and fuzzy menu suggestions must not hide a direct Operation match.
+        if (scored.stream().noneMatch(match -> match.score() >= SCORE_WORD_START)) {
             for (OperationDTO operation : operations) {
                 Entry entry = toOperationEntry(operation);
                 int score = scoreFields(normalizedQuery,

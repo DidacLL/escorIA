@@ -189,7 +189,9 @@ class CompanionCoreGatewayAndSearchTest {
     void searchIndexWideningUsesActualMenuActionsAndDiscoveredOperations() {
         List<Entry> menu = List.of(
             new Entry(EntryKind.MENU_ACTION, "appearance", "Appearance", "Customize body & eye", "", null),
-            new Entry(EntryKind.MENU_ACTION, "messages", "Messages", "Open pending notices", "", null)
+            new Entry(EntryKind.MENU_ACTION, "messages", "Messages", "Open pending notices", "", null),
+            new Entry(EntryKind.MENU_ACTION, "dashboard", "Open Dashboard",
+                "Control panel, triggers & Routine authoring", "dashboard settings triggers routines control panel", null)
         );
         List<OperationDTO> operations = List.of(
             op("owner.AnonRoutine", "Anon Routine", "Runs anon task"),
@@ -205,6 +207,7 @@ class CompanionCoreGatewayAndSearchTest {
         assertEquals(1, anon.size());
         assertEquals("owner.AnonRoutine", anon.getFirst().id());
         assertEquals(EntryKind.OPERATION, anon.getFirst().kind());
+        assertEquals("owner.AnonRoutine", CompanionSearchIndex.rank("routine", menu, operations, 5).getFirst().id());
         assertEquals("owner.CafeResume", CompanionSearchIndex.rank("cafe resume", menu, operations, 5).getFirst().id());
         assertEquals("owner.CafeResume", CompanionSearchIndex.rank("quick", menu, operations, 5).getFirst().id());
         assertTrue(CompanionSearchIndex.rank("qzjxwvk", menu, operations, 5).isEmpty());
