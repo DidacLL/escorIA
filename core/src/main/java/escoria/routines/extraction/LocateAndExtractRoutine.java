@@ -45,6 +45,9 @@ public class LocateAndExtractRoutine extends Routine<Extract.Input, Extract.Resu
         if (windows.isEmpty()) {
             return notFound();
         }
+        if (windows.size() == 1) {
+            return scanRange(sourceText, target, windows, List.of(0), 0, 1);
+        }
 
         // Stage 2: rank windows lexically against the target field/description to try likely hits first.
         String query = buildQuery(target);
