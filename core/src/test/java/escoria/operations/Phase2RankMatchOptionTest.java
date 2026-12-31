@@ -210,6 +210,26 @@ class Phase2RankMatchOptionTest {
     }
 
     @Test
+    void composedLexicalRankUsesTheSnapshotEvenAfterTheNamedCollectionChanges() throws IOException {
+        String collection = uniqueName("prep-snapshot", LexicalIndexPrepare.KIND);
+        var originalItems = List.of("project architecture", "technical decisions");
+        core.run(LexicalIndexPrepare.class, new LexicalIndexPrepare.Input(collection, originalItems)).await();
+        var store = ComputationalStateStore.forApplicationRoot(core.getRoot());
+        var snapshot = store.load(LexicalIndexPrepare.KIND, collection,
+            LexicalIndexPrepare.METADATA, LexicalIndexPrepare.Index.class);
+        var lexical = new PreparedLexicalRank(core, collection, snapshot);
+
+        core.run(LexicalIndexPrepare.class,
+            new LexicalIndexPrepare.Input(collection, List.of("new collection"))).await();
+
+        var input = new PreparedRank.Input("architecture", collection, 1);
+        PreparedRank.Result retained = core.run(lexical, input).await();
+        PreparedRank.Result current = core.run(PreparedLexicalRank.class, input).await();
+        assertEquals("project architecture", retained.matches().getFirst().text());
+        assertEquals("new collection", current.matches().getFirst().text());
+    }
+
+    @Test
     void preparedVectorRankAndHybridRoutineWorkOfflineWithoutReencoding() throws IOException {
         String col = uniqueName("prep-hybrid", LexicalIndexPrepare.KIND);
         trackedArtifacts.add(ApplicationPaths.INFORMATION.resolve("computational")

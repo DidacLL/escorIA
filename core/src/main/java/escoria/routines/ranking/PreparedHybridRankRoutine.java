@@ -59,7 +59,7 @@ public class PreparedHybridRankRoutine extends Routine<PreparedRank.Input, Prepa
             int limit = input.topK() <= 0 ? size : Math.min(size, input.topK());
             int shortlistSize = (int) Math.min(size, Math.max(32L, 4L * limit));
             PreparedRank.Result lexical = core.run(
-                PreparedLexicalRank.class,
+                new PreparedLexicalRank(core, input.collectionName(), validated.lexicalIndex()),
                 new PreparedRank.Input(input.query(), input.collectionName(), shortlistSize)
             ).await();
 
@@ -110,7 +110,7 @@ public class PreparedHybridRankRoutine extends Routine<PreparedRank.Input, Prepa
             int limit = topK <= 0 ? size : Math.min(size, topK);
             int shortlistSize = (int) Math.min(size, Math.max(32L, 4L * limit));
             PreparedRank.Result lexical = core.run(
-                PreparedLexicalRank.class,
+                new PreparedLexicalRank(core, collectionName, validated.lexicalIndex()),
                 new PreparedRank.Input(query, collectionName, shortlistSize)
             ).await();
             return rerankShortlist(core, metadata, state, lexical, queryVector, limit);
