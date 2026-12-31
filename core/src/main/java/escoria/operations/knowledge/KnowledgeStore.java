@@ -219,6 +219,10 @@ public final class KnowledgeStore {
         if (ftsQuery.isEmpty()) return List.of();
         String area = normalizeArea(rawArea);
         if (limit <= 0) throw new IllegalArgumentException("Candidate limit must be positive.");
+        // Searching an area that has never been populated does not create an information store.
+        if (java.nio.file.Files.notExists(ToolkitDatabase.resolvePath(applicationRoot, NAMESPACE, area))) {
+            return List.of();
+        }
         return open(applicationRoot, area).withHandle(handle -> handle.createQuery("""
             SELECT n.id, n.title, n.content, n.source, n.tags, n.created_at, n.updated_at,
                    -bm25(notes_fts) AS score,

@@ -77,6 +77,12 @@ public class DocumentInboxIntakeRoutine
         if (!Files.isRegularFile(path)) {
             throw new IllegalArgumentException("Document file not found: " + path);
         }
+        try {
+            // Identify the source by its actual filesystem path, including case on Windows.
+            path = path.toRealPath();
+        } catch (IOException failure) {
+            throw new UncheckedIOException("Cannot resolve document: " + path, failure);
+        }
 
         String area = (input.area() == null || input.area().isBlank())
             ? DEFAULT_AREA
