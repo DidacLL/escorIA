@@ -231,21 +231,6 @@ public final class McpServer {
         ));
 
         tools.add(tool(
-            "get_notifications",
-            "List pending owner notifications and unanswered questions currently queued in Core.",
-            emptySchema()
-        ));
-
-        ObjectNode respondProps = MAPPER.createObjectNode();
-        respondProps.set("id", prop("string", "Notification UUID."));
-        respondProps.set("answer", prop("string", "Answer string, or null/omitted to dismiss."));
-        tools.add(tool(
-            "respond_notification",
-            "Send an owner answer (or dismiss with null) for a pending Core notification.",
-            schema(respondProps, List.of("id"))
-        ));
-
-        tools.add(tool(
             "get_trigger_types",
             "List all Trigger types discovered by the running escorIA Core.",
             emptySchema()
@@ -361,12 +346,6 @@ public final class McpServer {
             schema(configWriteProps, List.of("name", "content"))
         ));
 
-        tools.add(tool(
-            "stop_core",
-            "Request orderly shutdown of the resident Core process and return its PID.",
-            emptySchema()
-        ));
-
         result.set("tools", tools);
         return result;
     }
@@ -450,16 +429,6 @@ public final class McpServer {
                 ObjectNode ok = MAPPER.createObjectNode();
                 ok.put("deleted", true);
                 ok.put("className", className);
-                yield ok;
-            }
-            case "get_notifications" -> gateway.getNotifications();
-            case "respond_notification" -> {
-                UUID id = parseUuid(requireText(args, "id"));
-                String answer = textOrNull(args, "answer");
-                gateway.respondNotification(id, answer);
-                ObjectNode ok = MAPPER.createObjectNode();
-                ok.put("responded", true);
-                ok.put("id", id.toString());
                 yield ok;
             }
             case "get_trigger_types" -> gateway.getTriggerTypes();
@@ -558,12 +527,6 @@ public final class McpServer {
                 ObjectNode out = MAPPER.createObjectNode();
                 out.put("written", true);
                 out.put("name", fileName);
-                yield out;
-            }
-            case "stop_core" -> {
-                long pid = gateway.stopCore();
-                ObjectNode out = MAPPER.createObjectNode();
-                out.put("stoppingPid", pid);
                 yield out;
             }
             default -> throw new IllegalArgumentException("Unknown tool: " + name);

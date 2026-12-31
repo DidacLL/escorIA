@@ -70,13 +70,19 @@ class McpServerTest {
     }
 
     @Test
-    void listsAllExpectedTools() {
+    void listsDevelopmentToolsWithoutOwnerInteractionOrCoreShutdown() {
         var server = new McpServer(new FakeGateway());
         ObjectNode list = server.handleLine("""
             {"jsonrpc":"2.0","id":3,"method":"tools/list"}
             """);
         JsonNode tools = list.path("result").path("tools");
-        assertEquals(29, tools.size());
+        var names = new java.util.HashSet<String>();
+        tools.forEach(tool -> names.add(tool.path("name").asText()));
+        assertTrue(names.containsAll(List.of("get_operations", "compile_routine", "run_operation",
+            "get_run", "create_trigger", "write_config_file")));
+        assertFalse(names.contains("get_notifications"));
+        assertFalse(names.contains("respond_notification"));
+        assertFalse(names.contains("stop_core"));
     }
 
     @Test
