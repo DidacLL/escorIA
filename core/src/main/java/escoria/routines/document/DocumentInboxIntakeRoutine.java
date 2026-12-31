@@ -120,31 +120,30 @@ public class DocumentInboxIntakeRoutine
             } else {
                 extractedText = Documents.readText(source);
             }
-            // File sharing is platform-dependent. Reject an observed source change rather than
-            // replacing retained information with material read across two file versions.
+            List<String> chunks = Documents.chunk(extractedText, chunkChars);
+            var tags = new ArrayList<String>();
+            tags.add("document");
+            String ext = extensionOf(fileName);
+            if (!ext.isEmpty()) {
+                tags.add(ext);
+            }
+            if (input.tags() != null) {
+                tags.addAll(input.tags());
+            }
+
+            // File sharing is platform-dependent. Reject an observed change before replacing
+            // retained information. Keep the read reservation until that replacement commits.
             var after = Files.readAttributes(path, BasicFileAttributes.class);
             if (before.size() != after.size() || !before.lastModifiedTime().equals(after.lastModifiedTime())
                     || !Objects.equals(before.fileKey(), after.fileKey())) {
                 throw new IOException("Document changed during extraction: " + path);
             }
+            KnowledgeStore.replaceDocument(core.getRoot(), area, path.toString(), fileName, chunks, tags);
+            return new Result(path.toString(), area, fileName, chunks.size(),
+                extractedText == null ? 0 : extractedText.length(), usedOcr);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot read document: " + path, failure);
         }
-
-        List<String> chunks = Documents.chunk(extractedText, chunkChars);
-        var tags = new ArrayList<String>();
-        tags.add("document");
-        String ext = extensionOf(fileName);
-        if (!ext.isEmpty()) {
-            tags.add(ext);
-        }
-        if (input.tags() != null) {
-            tags.addAll(input.tags());
-        }
-
-        KnowledgeStore.replaceDocument(core.getRoot(), area, path.toString(), fileName, chunks, tags);
-        return new Result(path.toString(), area, fileName, chunks.size(),
-            extractedText == null ? 0 : extractedText.length(), usedOcr);
     }
 
     private static String extensionOf(String fileName) {
