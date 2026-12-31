@@ -600,17 +600,19 @@ public final class McpServer {
     static RunDTO awaitRun(CoreGateway gateway, UUID runId, long timeoutMs) throws IOException {
         long duration = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(Math.max(100L, timeoutMs));
         long started = System.nanoTime();
-        RunDTO latest = gateway.getRun(runId);
-        while ((latest == null || latest.finishedAt() == null) && System.nanoTime() - started < duration) {
+        // Submission registers the Run before returning its ID. Observe its lightweight
+        // lifecycle summary while active, then retrieve the full recorded material once.
+        while (System.nanoTime() - started < duration && gateway.getActiveRunSummaries().stream()
+                .anyMatch(summary -> runId.equals(summary.id()))) {
             try {
                 Thread.sleep(25L);
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 break;
             }
-            latest = gateway.getRun(runId);
         }
-        if (latest == null) throw new IOException("Run " + runId + " has not become visible.");
+        RunDTO latest = gateway.getRun(runId);
+        if (latest == null) throw new IOException("Run " + runId + " is not available.");
         return latest;
     }
 

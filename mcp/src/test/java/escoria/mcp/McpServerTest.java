@@ -80,7 +80,7 @@ class McpServerTest {
     }
 
     @Test
-    void missingRunRespectsAwaitTimeoutAndReportsItsId() {
+    void missingRunReportsItsId() {
         var fake = new FakeGateway();
         fake.runVisible = false;
         org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(2), () -> {
@@ -88,6 +88,16 @@ class McpServerTest {
                 () -> McpServer.awaitRun(fake, fake.runId, 100));
             assertTrue(failure.getMessage().contains(fake.runId.toString()));
         });
+    }
+
+    @Test
+    void awaitingUsesSummariesAndFetchesRecordedMaterialOnce() throws IOException {
+        var fake = new FakeGateway();
+        fake.activePolls = 3;
+        var run = McpServer.awaitRun(fake, fake.runId, 2_000);
+        assertEquals(fake.runId, run.id());
+        assertEquals(4, fake.summaryReads);
+        assertEquals(1, fake.runReads);
     }
 
     @Test
@@ -143,6 +153,7 @@ class McpServerTest {
         assertEquals(1, arr.size());
         assertEquals("exp:1", arr.get(0).path("callerId").asText());
 
+        fake.activePolls = 1;
         ObjectNode active = server.handleLine("""
             {"jsonrpc":"2.0","id":13,"method":"tools/call","params":{
               "name":"get_run_summaries",
@@ -348,6 +359,9 @@ class McpServerTest {
         final UUID triggerId = UUID.fromString("22222222-3333-4444-5555-666666666666");
         boolean mcpEnabled = true;
         boolean runVisible = true;
+        int activePolls;
+        int summaryReads;
+        int runReads;
         String runException;
         String lastCallerId;
         RoutineSource lastRoutine;
@@ -391,6 +405,7 @@ class McpServerTest {
 
         @Override
         public RunDTO getRun(UUID id) {
+            runReads++;
             if (!runVisible) return null;
             return new RunDTO(
                 runId, "exp:1", "escoria.operations.demo.Echo",
@@ -413,6 +428,9 @@ class McpServerTest {
 
         @Override
         public List<RunSummary> getActiveRunSummaries() {
+            summaryReads++;
+            if (activePolls <= 0) return List.of();
+            activePolls--;
             return List.of(
                 new RunSummary(runId, "exp:1", "escoria.operations.demo.Echo",
                     Instant.parse("2026-12-26T10:00:00Z"), null, false)
