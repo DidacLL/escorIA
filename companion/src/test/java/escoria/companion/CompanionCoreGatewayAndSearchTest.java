@@ -6,6 +6,7 @@ import escoria.companion.CompanionSearchIndex.EntryKind;
 import escoria.protocol.CoreClient;
 import escoria.protocol.Notification;
 import escoria.protocol.OperationDTO;
+import escoria.protocol.TriggerDTO;
 import escoria.protocol.RunSummary;
 import java.io.IOException;
 import java.time.Instant;
@@ -17,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,12 +37,12 @@ class CompanionCoreGatewayAndSearchTest {
         try {
             PollSnapshot first = gateway.fetchSnapshot();
             assertEquals(CompanionEvents.all().size(), client.declaredEvents.size());
-            assertEquals(7, client.declaredEvents.size());
+            assertEquals(CompanionEvents.all().size(), client.declaredEvents.size());
             assertEquals(1, first.notifications().size());
 
             // Second poll reuses cached event declaration state without re-declaring
             gateway.fetchSnapshot();
-            assertEquals(7, client.declaredEvents.size());
+            assertEquals(CompanionEvents.all().size(), client.declaredEvents.size());
 
             // Transient IOException resets declaration state
             client.failNextNotifications = true;
@@ -48,7 +50,7 @@ class CompanionCoreGatewayAndSearchTest {
 
             client.failNextNotifications = false;
             gateway.fetchSnapshot();
-            assertEquals(14, client.declaredEvents.size());
+            assertEquals(2 * CompanionEvents.all().size(), client.declaredEvents.size());
         } finally {
             gateway.shutdown();
         }
@@ -66,9 +68,12 @@ class CompanionCoreGatewayAndSearchTest {
         try {
             gateway.fetchSnapshot();
             gateway.fetchSnapshot();
-            gateway.refreshCatalog();
+            assertEquals(0, client.triggerReads.get());
+            var assignments = gateway.getSearchActions();
+            assertEquals(List.of(client.assignedId), assignments.stream().map(TriggerDTO::id).toList());
+            assertEquals(1, client.triggerReads.get());
             gateway.emitEvent(CompanionEvents.CLICK, null);
-            gateway.runOperation("escoria.routines.SampleRoutine", "hello");
+            gateway.fireTrigger(client.assignedId, null);
             gateway.respond(UUID.randomUUID(), "ok");
 
             assertEquals(1, factoryCalls.get(), "Persistent client should be created once");
@@ -86,7 +91,7 @@ class CompanionCoreGatewayAndSearchTest {
 
             // Application-level Core errors keep the healthy persistent socket open.
             client.failNextRunWithApplicationError = true;
-            assertThrows(IllegalStateException.class, () -> gateway.runOperation("escoria.routines.Bad", null));
+            assertThrows(IllegalStateException.class, () -> gateway.fireTrigger(client.assignedId, null));
             assertEquals(1, client.disconnectCalls.get(), "Application error must not tear down healthy socket");
             client.failNextRunWithApplicationError = false;
             gateway.fetchSnapshot();
@@ -108,10 +113,10 @@ class CompanionCoreGatewayAndSearchTest {
             assertEquals(1, runIds.size());
             assertEquals(CompanionEvents.CLICK, client.lastEmittedEvent);
 
-            UUID started = gateway.runOperation("escoria.routines.SampleRoutine", "hello");
+            UUID started = gateway.fireTrigger(client.assignedId, payload);
             assertEquals(client.fixedRunId, started);
-            assertEquals("companion", client.lastCallerId);
-            assertEquals("escoria.routines.SampleRoutine", client.lastRunOperation);
+            assertEquals(client.assignedId, client.lastFiredTrigger);
+            assertEquals(payload, client.lastTriggerPayload);
 
             UUID noticeId = UUID.randomUUID();
             gateway.respond(noticeId, "confirmed");
@@ -186,28 +191,28 @@ class CompanionCoreGatewayAndSearchTest {
     }
 
     @Test
-    void searchIndexWideningUsesActualMenuActionsAndDiscoveredOperations() {
+    void searchFindsOwnerNamedBindingsAndMenuActions() {
         List<Entry> menu = List.of(
             new Entry(EntryKind.MENU_ACTION, "appearance", "Appearance", "Customize body & eye", "", null),
-            new Entry(EntryKind.MENU_ACTION, "messages", "Messages", "Open pending notices", "", null)
+            new Entry(EntryKind.MENU_ACTION, "messages", "Messages", "Open pending notices", "", null),
+            new Entry(EntryKind.MENU_ACTION, "dashboard", "Open Dashboard",
+                "Control panel, triggers & Routine authoring", "dashboard settings triggers routines control panel", null)
         );
-        List<OperationDTO> operations = List.of(
-            op("owner.AnonRoutine", "Anon Routine", "Runs anon task"),
-            op("escoria.operations.Appearance", "Appearance", "Another Operation"),
-            op("owner.CafeResume", "Caf\u00e9 R\u00e9sum\u00e9", "myQuickAction helper")
-        );
+        var anon = assignment(UUID.randomUUID(), "Anon Routine", CompanionEvents.SEARCH_ACTION, true);
+        var cafe = assignment(UUID.randomUUID(), "Café Résumé", CompanionEvents.SEARCH_ACTION, true);
+        List<TriggerDTO> assignments = List.of(anon, cafe);
 
-        assertTrue(CompanionSearchIndex.rank("", menu, operations, 10).isEmpty());
-        List<Entry> appearance = CompanionSearchIndex.rank("appearance", menu, operations, 10);
+        assertTrue(CompanionSearchIndex.rank("", menu, assignments, 10).isEmpty());
+        List<Entry> appearance = CompanionSearchIndex.rank("appearance", menu, assignments, 10);
         assertEquals(List.of(EntryKind.MENU_ACTION), appearance.stream().map(Entry::kind).toList());
 
-        List<Entry> anon = CompanionSearchIndex.rank("anon", menu, operations, 10);
-        assertEquals(1, anon.size());
-        assertEquals("owner.AnonRoutine", anon.getFirst().id());
-        assertEquals(EntryKind.OPERATION, anon.getFirst().kind());
-        assertEquals("owner.CafeResume", CompanionSearchIndex.rank("cafe resume", menu, operations, 5).getFirst().id());
-        assertEquals("owner.CafeResume", CompanionSearchIndex.rank("quick", menu, operations, 5).getFirst().id());
-        assertTrue(CompanionSearchIndex.rank("qzjxwvk", menu, operations, 5).isEmpty());
+        List<Entry> matches = CompanionSearchIndex.rank("anon", menu, assignments, 10);
+        assertEquals(1, matches.size());
+        assertEquals(anon.id(), matches.getFirst().triggerId());
+        assertEquals(EntryKind.ASSIGNED_ROUTINE, matches.getFirst().kind());
+        assertEquals(anon.id(), CompanionSearchIndex.rank("routine", menu, assignments, 5).getFirst().triggerId());
+        assertEquals(cafe.id(), CompanionSearchIndex.rank("cafe resume", menu, assignments, 5).getFirst().triggerId());
+        assertTrue(CompanionSearchIndex.rank("qzjxwvk", menu, assignments, 5).isEmpty());
     }
 
     @Test
@@ -229,8 +234,9 @@ class CompanionCoreGatewayAndSearchTest {
         assertFalse(window.isNearCorner(500.0, 500.0, 50.0));
     }
 
-    private static OperationDTO op(String className, String title, String description) {
-        return new OperationDTO(className, title, description, null, null, List.of());
+    private static TriggerDTO assignment(UUID id, String name, String eventName, boolean enabled) {
+        var config = JsonMapper.builder().build().createObjectNode().put("eventName", eventName);
+        return new TriggerDTO(id, "escoria.core.EventTrigger", name, "owner.SampleRoutine", null, config, enabled);
     }
 
     private static final class StubCoreClient extends CoreClient {
@@ -239,6 +245,8 @@ class CompanionCoreGatewayAndSearchTest {
         final AtomicInteger disconnectCalls = new AtomicInteger();
         final AtomicInteger stopCoreCalls = new AtomicInteger();
         final UUID fixedRunId = UUID.randomUUID();
+        final UUID assignedId = UUID.randomUUID();
+        final AtomicInteger triggerReads = new AtomicInteger();
         volatile boolean failNextNotifications;
         volatile boolean failConnection;
         volatile boolean failEmission;
@@ -246,8 +254,8 @@ class CompanionCoreGatewayAndSearchTest {
         volatile boolean connected;
         volatile Runnable onNotifications = () -> {};
         volatile String lastEmittedEvent;
-        volatile String lastRunOperation;
-        volatile String lastCallerId;
+        volatile UUID lastFiredTrigger;
+        volatile Object lastTriggerPayload;
         volatile UUID lastRespondedId;
         volatile String lastResponseText;
 
@@ -290,7 +298,15 @@ class CompanionCoreGatewayAndSearchTest {
 
         @Override
         public List<OperationDTO> getOperations() {
-            return List.of();
+            throw new AssertionError("Companion must not read the Operation catalogue");
+        }
+
+        @Override
+        public List<TriggerDTO> getTriggers() {
+            triggerReads.incrementAndGet();
+            return List.of(assignment(assignedId, "Anon Routine", CompanionEvents.SEARCH_ACTION, true),
+                assignment(UUID.randomUUID(), "Disabled action", CompanionEvents.SEARCH_ACTION, false),
+                assignment(UUID.randomUUID(), "Click action", CompanionEvents.CLICK, true));
         }
 
         @Override
@@ -301,12 +317,12 @@ class CompanionCoreGatewayAndSearchTest {
         }
 
         @Override
-        public UUID run(String operationClass, Object input, String callerId) {
+        public UUID fireTrigger(UUID id, Object payload) {
             if (failNextRunWithApplicationError) {
-                throw new IllegalStateException("Unknown Operation: " + operationClass);
+                throw new IllegalStateException("Trigger unavailable: " + id);
             }
-            lastRunOperation = operationClass;
-            lastCallerId = callerId;
+            lastFiredTrigger = id;
+            lastTriggerPayload = payload;
             return fixedRunId;
         }
 

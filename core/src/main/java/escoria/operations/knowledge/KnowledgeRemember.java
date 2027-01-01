@@ -1,18 +1,18 @@
-package escoria.routines.knowledge;
+package escoria.operations.knowledge;
 
 import escoria.core.Core;
 import escoria.core.Describe;
-import escoria.core.Routine;
+import escoria.core.Operation;
 import escoria.protocol.InputHint;
 
 import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Everyday-assistance Routine that stores or updates a note in a Routine-owned SQLite + FTS5
+ * Everyday-assistance Operation that stores or updates a note in a Routine-owned SQLite + FTS5
  * knowledge area under {@code information/knowledge/<area>.db}.
  *
- * <p>Matching an existing title (case-insensitively) within the same area updates that entry
+ * <p>Matching an explicit existing title (case-insensitively) within the same area updates that entry
  * in place; otherwise a new indexed note is created. Works with zero local models installed.
  */
 @Describe(
@@ -20,14 +20,14 @@ import java.util.function.Consumer;
     category = "Personal Knowledge",
     value = "Saves or updates a searchable note in a local SQLite + FTS5 knowledge area for later recall."
 )
-public class KnowledgeRememberRoutine
-        extends Routine<KnowledgeRememberRoutine.Input, KnowledgeRememberRoutine.Result> {
+public class KnowledgeRemember
+        extends Operation<KnowledgeRemember.Input, KnowledgeRemember.Result> {
 
     @Describe("Note content and optional area, title, provenance, and tags to retain.")
     public record Input(
         @Describe(value = "Optional knowledge area name (defaults to 'personal').", inputHint = InputHint.SHORT_TEXT)
         String area,
-        @Describe(value = "Optional title (derived from the first line of content when omitted). Updating an existing title replaces its content.", inputHint = InputHint.SHORT_TEXT)
+        @Describe(value = "Optional title (derived from the first line of content when omitted). An explicit existing title updates the note.", inputHint = InputHint.SHORT_TEXT)
         String title,
         @Describe("Note, fact, snippet, or excerpt to remember.")
         String content,
@@ -50,7 +50,7 @@ public class KnowledgeRememberRoutine
         int totalEntries
     ) {}
 
-    public KnowledgeRememberRoutine(Core core) {
+    public KnowledgeRemember(Core core) {
         super(core);
     }
 
@@ -59,14 +59,13 @@ public class KnowledgeRememberRoutine
         if (input == null) {
             throw new IllegalArgumentException("Input is required.");
         }
-        var saved = KnowledgeStore.upsert(
-            core.getRoot(),
-            input.area(),
+        String area = KnowledgeStore.normalizeArea(input.area());
+        var saved = KnowledgeStore.open(core.getRoot(), area).put(
             input.title(),
             input.content(),
             input.source(),
             input.tags()
         );
-        return new Result(saved.id(), saved.area(), saved.title(), saved.created(), saved.totalEntries());
+        return new Result(saved.id(), area, saved.title(), saved.created(), saved.totalEntries());
     }
 }

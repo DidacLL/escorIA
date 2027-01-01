@@ -81,7 +81,7 @@ public class WindowOcrExtractRoutine
             ImageIO.write(capture.image(), "png", tempPng.toFile());
             OcrRecognize.Result recognized = core.run(
                 OcrRecognize.class,
-                new OcrRecognize.Input(tempPng.toString(), language, null)
+                new OcrRecognize.Input(tempPng.toString(), language)
             ).await();
             return new Result(
                 recognized.text(),

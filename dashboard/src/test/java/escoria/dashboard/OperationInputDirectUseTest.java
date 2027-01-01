@@ -289,16 +289,16 @@ class OperationInputDirectUseTest {
     void recordedDraftRoundTripsNullFieldsInOcrTypedValueAndPredicateSpec() {
         TypeDTO stringType = scalar("java.lang.String");
 
-        // 1. OcrRecognize.Input with null language and null page
+        // 1. OcrRecognize.Input with null language and null page selection
         TypeDTO ocrInput = recordType("escoria.operations.ocr.OcrRecognize.Input", List.of(
             new FieldDTO("filePath", "", stringType),
             new FieldDTO("language", "", stringType),
-            new FieldDTO("page", "", scalar("java.lang.Integer"))
+            new FieldDTO("pages", "", listOf(scalar("java.lang.Integer")))
         ));
         var ocrJson = JSON.createObjectNode();
         ocrJson.put("filePath", "/tmp/invoice.png");
         ocrJson.putNull("language");
-        ocrJson.putNull("page");
+        ocrJson.putNull("pages");
 
         // 2. TypedValue with NUMBER kind, null text/boolean/temporal
         TypeDTO typedValue = recordType("escoria.operations.evidence.StructuredPredicateEvaluate.TypedValue", List.of(

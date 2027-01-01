@@ -1,7 +1,6 @@
 package escoria.companion;
 
 import escoria.protocol.Notification;
-import escoria.protocol.OperationDTO;
 import java.net.URL;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -25,6 +24,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -34,7 +34,7 @@ import javafx.scene.paint.Color;
 /**
  * Compact constructivist JavaFX content host rendered inside the Companion's radially unfolded
  * surface. Switches cleanly between {@link Mode#MENU}, {@link Mode#SEARCH}, {@link Mode#PRESENT},
- * {@link Mode#FORM}, and {@link Mode#APPEARANCE}.
+ * and {@link Mode#APPEARANCE}.
  */
 public final class CompanionSurfaceContent extends VBox {
 
@@ -43,7 +43,6 @@ public final class CompanionSurfaceContent extends VBox {
         MENU,
         SEARCH,
         PRESENT,
-        FORM,
         APPEARANCE
     }
 
@@ -64,7 +63,6 @@ public final class CompanionSurfaceContent extends VBox {
     private final VBox menuContextBox = new VBox(3);
     private final VBox searchResultsBox = new VBox(3);
     private final ScrollPane menuScroll = new ScrollPane();
-    private List<CompanionSearchIndex.Entry> currentSearchResults = List.of();
 
     // PRESENT view (pending Core notifications)
     private final VBox presentPane = new VBox(5);
@@ -74,15 +72,6 @@ public final class CompanionSurfaceContent extends VBox {
     private final Map<UUID, VBox> noticeRows = new HashMap<>();
     private final Map<UUID, Button> noticeButtons = new HashMap<>();
     private final Map<UUID, Label> noticeLabels = new HashMap<>();
-
-    // FORM view (compact inline single-value input for simple Operations invoked from Search)
-    private final VBox formPane = new VBox(6);
-    private final Label formHeadingLabel = new Label();
-    private final Label formFieldLabel = new Label();
-    private final TextField formInputField = new TextField();
-    private final Button formApplyButton = new Button("Run");
-    private final Button formCancelButton = new Button("Cancel");
-    private OperationDTO activeFormOperation;
 
     // APPEARANCE view
     private final VBox appearancePane = new VBox(5);
@@ -131,7 +120,6 @@ public final class CompanionSurfaceContent extends VBox {
     private Consumer<String> onSearchQueryChanged = query -> {};
     private Consumer<CompanionSearchIndex.Entry> onSearchEntryActivated = entry -> {};
     private Consumer<String> onPromptSubmitted = text -> {};
-    private BiConsumer<OperationDTO, String> onFormSubmitted = (op, val) -> {};
     private Consumer<CompanionMorphology> onMorphologyChanged = m -> {};
     private Consumer<Boolean> onAlwaysOnTopChanged = v -> {};
     private DoubleConsumer onOpacityPreview = v -> {};
@@ -155,7 +143,6 @@ public final class CompanionSurfaceContent extends VBox {
 
         buildMenuPane();
         buildPresentPane();
-        buildFormPane();
         buildAppearancePane();
 
         getChildren().addAll(headerRow, rule, bodyHost);
@@ -199,7 +186,7 @@ public final class CompanionSurfaceContent extends VBox {
         VBox.setVgrow(menuPane, Priority.ALWAYS);
 
         searchField.getStyleClass().add("companion-search-field");
-        searchField.setPromptText("Search routine, action, or prompt…");
+        searchField.setPromptText("Search assigned actions or enter a prompt…");
         searchField.textProperty().addListener((obs, oldVal, newVal) -> {
             String query = newVal == null ? "" : newVal;
             updateMenuSearchVisibility(!query.isBlank());
@@ -270,25 +257,6 @@ public final class CompanionSurfaceContent extends VBox {
 
         presentPane.getChildren().add(presentScroll);
         updatePresentEmptyState();
-    }
-
-    private void buildFormPane() {
-        formPane.setFillWidth(true);
-        formHeadingLabel.getStyleClass().add("companion-result-title");
-        formFieldLabel.getStyleClass().add("companion-section-label");
-        formInputField.getStyleClass().add("companion-reply-field");
-        formInputField.setOnAction(event -> submitForm());
-
-        formApplyButton.getStyleClass().add("companion-button-accent");
-        formApplyButton.setOnAction(event -> submitForm());
-
-        formCancelButton.getStyleClass().add("companion-button");
-        formCancelButton.setOnAction(event -> setMode(Mode.SEARCH));
-
-        var actions = new HBox(8, formApplyButton, formCancelButton);
-        actions.setAlignment(Pos.CENTER_LEFT);
-
-        formPane.getChildren().addAll(formHeadingLabel, formFieldLabel, formInputField, actions);
     }
 
     private void buildAppearancePane() {
@@ -521,10 +489,6 @@ public final class CompanionSurfaceContent extends VBox {
                 kickerLabel.setText("MESSAGES");
                 yield presentPane;
             }
-            case FORM -> {
-                kickerLabel.setText("INPUT");
-                yield formPane;
-            }
             case APPEARANCE -> {
                 kickerLabel.setText("APPEARANCE");
                 yield appearancePane;
@@ -566,74 +530,56 @@ public final class CompanionSurfaceContent extends VBox {
         setNodeVisible(menuContextBox, !menuContextBox.getChildren().isEmpty());
     }
 
-    /** Renders the ranked search entries or an unresolved free-text prompt action. */
+    /** Displays owner-named actions and allows the text to be submitted as a prompt. */
     public void updateSearchResults(String query, List<CompanionSearchIndex.Entry> entries) {
-        currentSearchResults = entries == null ? List.of() : List.copyOf(entries);
+        List<CompanionSearchIndex.Entry> results = entries == null ? List.of() : entries;
         searchResultsBox.getChildren().clear();
-
-        if (currentSearchResults.isEmpty()) {
-            String trimmed = query == null ? "" : query.strip();
-            if (!trimmed.isEmpty()) {
-                var promptBtn = new Button("Send prompt: \"" + truncate(trimmed, 28) + "\"");
-                promptBtn.getStyleClass().add("companion-button-accent");
-                promptBtn.setMaxWidth(Double.MAX_VALUE);
-                promptBtn.setOnAction(event -> onPromptSubmitted.accept(trimmed));
-                var hint = new Label("No matching action or Operation. Send to your configured prompt functionality.");
-                hint.getStyleClass().add("companion-muted");
-                hint.setWrapText(true);
-                searchResultsBox.getChildren().addAll(promptBtn, hint);
-            } else {
-                var empty = new Label("Type to search actions or Operations.");
-                empty.getStyleClass().add("companion-muted");
-                searchResultsBox.getChildren().add(empty);
-            }
+        String trimmed = query == null ? "" : query.strip();
+        if (trimmed.isEmpty()) {
+            var empty = new Label("Type to search assigned actions or enter a prompt.");
+            empty.getStyleClass().add("companion-muted");
+            searchResultsBox.getChildren().add(empty);
             return;
         }
 
-        for (CompanionSearchIndex.Entry entry : currentSearchResults) {
+        for (CompanionSearchIndex.Entry entry : results) {
             var title = new Label(entry.title());
             title.getStyleClass().add("companion-result-title");
-            var subtitle = new Label(entry.subtitle());
-            subtitle.getStyleClass().add("companion-result-subtitle");
-            subtitle.setWrapText(true);
-
-            var row = new VBox(1, title, subtitle);
+            var row = new VBox(1, title);
+            if (!entry.subtitle().isBlank()) {
+                var subtitle = new Label(entry.subtitle());
+                subtitle.getStyleClass().add("companion-result-subtitle");
+                subtitle.setWrapText(true);
+                row.getChildren().add(subtitle);
+            }
             row.getStyleClass().add("companion-result-row");
             row.setFillWidth(true);
-            row.setOnMouseClicked(event -> onSearchEntryActivated.accept(entry));
+            row.setFocusTraversable(true);
+            row.setOnMouseClicked(event -> {
+                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 1) {
+                    onSearchEntryActivated.accept(entry);
+                    event.consume();
+                }
+            });
+            row.setOnKeyPressed(event -> {
+                if (event.getCode() == KeyCode.ENTER || event.getCode() == KeyCode.SPACE) {
+                    onSearchEntryActivated.accept(entry);
+                    event.consume();
+                }
+            });
             searchResultsBox.getChildren().add(row);
         }
+
+        var promptBtn = new Button("Send prompt: \"" + truncate(trimmed, 28) + "\"");
+        promptBtn.getStyleClass().add("companion-button-accent");
+        promptBtn.setMaxWidth(Double.MAX_VALUE);
+        promptBtn.setOnAction(event -> onPromptSubmitted.accept(trimmed));
+        searchResultsBox.getChildren().add(promptBtn);
     }
 
     private void submitSearchOrPrompt() {
         String trimmed = getSearchQuery().strip();
-        if (trimmed.isEmpty()) {
-            return;
-        }
-        if (currentSearchResults.isEmpty()) {
-            onPromptSubmitted.accept(trimmed);
-        } else {
-            onSearchEntryActivated.accept(currentSearchResults.getFirst());
-        }
-    }
-
-    /** Opens a compact inline single-field input form for an Operation chosen from Search. */
-    public void showOperationInputForm(OperationDTO operation, String fieldLabel, String initialValue) {
-        this.activeFormOperation = Objects.requireNonNull(operation, "operation");
-        String title = operation.title() != null && !operation.title().isBlank()
-            ? operation.title()
-            : operation.className();
-        formHeadingLabel.setText(title);
-        formFieldLabel.setText(fieldLabel == null || fieldLabel.isBlank() ? "Input" : fieldLabel);
-        formInputField.setText(initialValue == null ? "" : initialValue);
-        setMode(Mode.FORM);
-        formInputField.requestFocus();
-    }
-
-    private void submitForm() {
-        if (activeFormOperation != null) {
-            onFormSubmitted.accept(activeFormOperation, formInputField.getText());
-        }
+        if (!trimmed.isEmpty()) onPromptSubmitted.accept(trimmed);
     }
 
     /**
@@ -793,10 +739,6 @@ public final class CompanionSurfaceContent extends VBox {
         return searchField;
     }
 
-    public List<CompanionSearchIndex.Entry> currentSearchResults() {
-        return currentSearchResults;
-    }
-
     public Button retractButton() {
         return retractButton;
     }
@@ -843,10 +785,6 @@ public final class CompanionSurfaceContent extends VBox {
 
     public void setOnPromptSubmitted(Consumer<String> callback) {
         this.onPromptSubmitted = Objects.requireNonNull(callback, "callback");
-    }
-
-    public void setOnFormSubmitted(BiConsumer<OperationDTO, String> callback) {
-        this.onFormSubmitted = Objects.requireNonNull(callback, "callback");
     }
 
     public void setOnMorphologyChanged(Consumer<CompanionMorphology> callback) {

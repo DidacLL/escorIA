@@ -55,7 +55,7 @@ public class RoutineCompiler {
 
     /** Generates the complete Java source for {@code source} (using family types when a family is set). */
     public String generate(RoutineSource source) {
-        var inputFields = parseInputFields(source.inputFields());
+        var inputFields = inputDeclarations(source);
         if (source.family() != null && !source.family().isBlank()) {
             if (!inputFields.isEmpty()) {
                 throw new IllegalArgumentException(
@@ -112,7 +112,7 @@ public class RoutineCompiler {
         Class<?> family,
         List<String> imports,
         List<String> sharedOperations,
-        List<InputField> inputFields,
+        List<String> inputFields,
         String body,
         boolean resumable
     ) {
@@ -138,57 +138,15 @@ public class RoutineCompiler {
         return className.substring(separator + 1);
     }
 
-    private record InputField(String type, String name) {}
-
-    /**
-     * Parses optional {@code "<Type> <name>"} compound input record field declarations.
-     * Splits on the last whitespace so parameterized types with spaces (e.g. {@code Map<String, Integer> scores})
-     * are preserved cleanly.
-     */
-    static List<InputField> parseInputFields(List<String> entries) {
-        if (entries == null || entries.isEmpty()) {
-            return List.of();
-        }
-        var parsed = new ArrayList<InputField>();
-        var seenNames = new java.util.HashSet<String>();
-        for (String raw : entries) {
-            if (raw == null || raw.isBlank()) {
-                continue;
-            }
-            String trimmed = raw.strip();
-            int split = trimmed.lastIndexOf(' ');
-            int tabSplit = trimmed.lastIndexOf('\t');
-            split = Math.max(split, tabSplit);
-            if (split <= 0 || split == trimmed.length() - 1) {
-                throw new IllegalArgumentException(
-                    "Compound input field must be '<Type> <name>': " + raw
-                );
-            }
-            String type = trimmed.substring(0, split).strip().replace('$', '.');
-            String name = trimmed.substring(split + 1).strip();
-            if (!type.matches("[A-Za-z_][A-Za-z0-9_.<>?,\\s\\[\\]]*") || type.contains(";")) {
-                throw new IllegalArgumentException("Invalid compound input field type: " + type);
-            }
-            if (!javax.lang.model.SourceVersion.isIdentifier(name)
-                    || javax.lang.model.SourceVersion.isKeyword(name)) {
-                throw new IllegalArgumentException("Invalid compound input field name: " + name);
-            }
-            if (!seenNames.add(name)) {
-                throw new IllegalArgumentException("Duplicate compound input field name: " + name);
-            }
-            parsed.add(new InputField(type, name));
-        }
-        return List.copyOf(parsed);
+    private static List<String> inputDeclarations(RoutineSource source) {
+        return source.inputFields().stream().filter(field -> !field.isBlank()).toList();
     }
 
-    private static String generateInputRecord(List<InputField> inputFields) {
+    private static String generateInputRecord(List<String> inputFields) {
         if (inputFields == null || inputFields.isEmpty()) {
             return "";
         }
-        String components = inputFields.stream()
-            .map(f -> f.type() + " " + f.name())
-            .collect(Collectors.joining(", "));
-        return "    public record Input(" + components + ") {}\n\n";
+        return "    public record Input(" + String.join(", ", inputFields) + ") {}\n\n";
     }
 
     private String executionMethod(String inputType, String outputType, String body) {
@@ -271,7 +229,7 @@ public class RoutineCompiler {
         Class<?> family,
         List<String> imports,
         List<String> sharedOperations,
-        List<InputField> inputFields,
+        List<String> inputFields,
         boolean resumable,
         String execution
     ) {
@@ -515,7 +473,7 @@ public class RoutineCompiler {
     private List<Segment> analyzeBody(
         String className, String title, String description, String inputType, String outputType,
         Class<?> family, List<String> imports, List<String> sharedOperations,
-        List<InputField> inputFields, String body
+        List<String> inputFields, String body
     ) {
         // Temporary dummy checkpoint(...) method lets javac attribute the author's code unchanged.
         String methodSource = executionMethod(inputType, outputType, body);
@@ -667,7 +625,7 @@ public class RoutineCompiler {
         Class<?> family,
         List<String> imports,
         List<String> sharedOperations,
-        List<InputField> inputFields,
+        List<String> inputFields,
         String body
     ) {
         var segments = analyzeBody(
@@ -750,7 +708,7 @@ public class RoutineCompiler {
         Class<?> family,
         List<String> imports,
         List<String> sharedOperations,
-        List<InputField> inputFields,
+        List<String> inputFields,
         String body
     ) {
         return generateResumableWithLocations(
@@ -783,7 +741,7 @@ public class RoutineCompiler {
      * only the spans which originated in the editable body.
      */
     private GeneratedRoutine generatedForCompilation(
-        RoutineSource source, String input, String output, Class<?> family, List<InputField> inputFields
+        RoutineSource source, String input, String output, Class<?> family, List<String> inputFields
     ) {
         if (source.resumable()) {
             return generateResumableWithLocations(
@@ -814,7 +772,7 @@ public class RoutineCompiler {
         GeneratedRoutine generated;
         JavaFileObject unit;
         try {
-            var inputFields = parseInputFields(source.inputFields());
+            var inputFields = inputDeclarations(source);
             if (source.family() != null && !source.family().isBlank()) {
                 if (!inputFields.isEmpty()) {
                     throw new IllegalArgumentException(

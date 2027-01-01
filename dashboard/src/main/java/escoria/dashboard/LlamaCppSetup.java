@@ -483,7 +483,7 @@ final class LlamaCppSetup {
     }
 
     /**
-     * Verifies a short 1-token completion for managed catalog runtimes whose CLI contract is known.
+     * Checks model execution using the managed runtime's native token benchmark.
      * Arbitrary non-managed binaries ({@code option == null}) are not subjected to CLI flag assumptions.
      */
     VerificationStatus checkInference(RuntimeOption option, Path binary, Path model, Consumer<String> progress,
@@ -491,17 +491,18 @@ final class LlamaCppSetup {
         if (option == null) {
             return VerificationStatus.UNVERIFIED;
         }
-        progress.accept("Checking the model with " + option.title());
-        boolean legacyCli = binary.getFileName().toString().toLowerCase(Locale.ROOT).startsWith("llama-cli");
-        boolean gpuBackend = !"CPU".equalsIgnoreCase(option.backend());
-        var arguments = new ArrayList<String>();
-        if (!legacyCli) arguments.add("completion");
-        arguments.addAll(List.of("-m", model.toString(), "-p", "Hello", "-c", "512", "-n", "1", "--no-warmup", "-no-cnv", "--verbose"));
-        if (gpuBackend) {
-            arguments.addAll(List.of("-ngl", "auto"));
+        String benchmarkName = binary.getFileName().toString().endsWith(".exe")
+            ? "llama-bench.exe" : "llama-bench";
+        Path benchmark = binary.resolveSibling(benchmarkName);
+        if (!Files.isRegularFile(benchmark)) {
+            return VerificationStatus.UNVERIFIED;
         }
-        String output = runRuntimeCommand(binary, arguments, cancelled);
-        if (gpuBackend && output.matches("(?s).*offloaded [1-9]\\d*/\\d+ layers to GPU.*")) {
+        progress.accept("Checking the model with " + option.title());
+        // A single native decode verifies computation without depending on the tokenizer's BOS policy.
+        // Leave resource allocation and execution backend at the runtime's defaults.
+        String output = runRuntimeCommand(benchmark,
+            List.of("-m", model.toString(), "-p", "0", "-n", "1", "-r", "1", "-v"), cancelled);
+        if (output.matches("(?s).*offloaded [1-9]\\d*/\\d+ layers to GPU.*")) {
             return VerificationStatus.GPU_OFFLOADED;
         }
         return VerificationStatus.CPU_VERIFIED;

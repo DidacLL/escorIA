@@ -4,10 +4,9 @@ import escoria.core.Core;
 import escoria.core.Describe;
 import escoria.core.Routine;
 import escoria.protocol.InputHint;
-import escoria.routines.knowledge.KnowledgeRememberRoutine;
+import escoria.operations.knowledge.KnowledgeRemember;
 import escoria.toolkit.DesktopSelection;
 import escoria.toolkit.DesktopText;
-import escoria.toolkit.ForegroundApplication;
 
 import java.awt.GraphicsEnvironment;
 import java.io.IOException;
@@ -23,7 +22,7 @@ import java.util.logging.Logger;
 /**
  * Contextual desktop assistance Routine that captures supplied text or the owner's active
  * desktop text selection together with active window/process metadata and stores it via
- * {@link KnowledgeRememberRoutine}.
+ * {@link KnowledgeRemember}.
  *
  * <p>Its input fields ({@code text}, {@code windowHandle}, {@code processId}, {@code windowTitle},
  * {@code processName}) align directly with Companion prompt/interaction payloads and hotkey/window
@@ -40,7 +39,7 @@ public class ContextNoteCaptureRoutine
 
     private static final Logger logger = Logger.getLogger(ContextNoteCaptureRoutine.class.getName());
 
-    @Describe("Optional note text and desktop window metadata (missing fields are sampled from the active desktop when available).")
+    @Describe("Optional note text and desktop window metadata; when text is omitted, sample the selection and its origin.")
     public record Input(
         @Describe(value = "Optional knowledge area name (defaults to 'personal').", inputHint = InputHint.SHORT_TEXT)
         String area,
@@ -97,9 +96,10 @@ public class ContextNoteCaptureRoutine
             if (selection.isPresent()) {
                 capturedText = trimToNull(selection.get().text());
                 var origin = selection.get().origin();
-                if (resolvedWindowTitle == null) resolvedWindowTitle = trimToNull(origin.windowTitle());
-                if (resolvedProcessName == null) resolvedProcessName = trimToNull(origin.processName());
-                if (resolvedPid == null && origin.processId() > 0) resolvedPid = origin.processId();
+                // The selection provider returns the actual, refreshed origin of the captured text.
+                resolvedWindowTitle = trimToNull(origin.windowTitle());
+                resolvedProcessName = trimToNull(origin.processName());
+                resolvedPid = origin.processId() > 0 ? origin.processId() : null;
             }
         }
 
@@ -118,9 +118,9 @@ public class ContextNoteCaptureRoutine
             tags.add(resolvedProcessName);
         }
 
-        KnowledgeRememberRoutine.Result saved = core.run(
-            KnowledgeRememberRoutine.class,
-            new KnowledgeRememberRoutine.Input(
+        KnowledgeRemember.Result saved = core.run(
+            KnowledgeRemember.class,
+            new KnowledgeRemember.Input(
                 effective.area(),
                 effective.title(),
                 capturedText,
@@ -165,15 +165,12 @@ public class ContextNoteCaptureRoutine
                     windowTitle,
                     processName
                 );
-                Optional<DesktopSelection.Selection> targeted = desktop.get().fromOrigin(origin);
-                if (targeted.isPresent()) {
-                    return targeted;
-                }
+                return desktop.get().fromOrigin(origin);
             }
             return desktop.get().recoverSelection(ProcessHandle.current().pid());
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            return Optional.empty();
+            throw new java.util.concurrent.CancellationException("Desktop selection interrupted.");
         } catch (IOException | RuntimeException unavailable) {
             logger.log(Level.FINE, "Desktop selection unavailable during capture.", unavailable);
             return Optional.empty();
@@ -181,20 +178,8 @@ public class ContextNoteCaptureRoutine
     }
 
     private static String resolveProcessName(Long pid) {
-        Long effectivePid = pid;
-        if (effectivePid == null || effectivePid <= 0) {
-            var fg = ForegroundApplication.system().flatMap(app -> {
-                var opt = app.processId();
-                return opt.isPresent() ? Optional.of(opt.getAsLong()) : Optional.empty();
-            });
-            if (fg.isPresent()) {
-                effectivePid = fg.get();
-            }
-        }
-        if (effectivePid == null || effectivePid <= 0) {
-            return null;
-        }
-        return ProcessHandle.of(effectivePid)
+        if (pid == null || pid <= 0) return null;
+        return ProcessHandle.of(pid)
             .flatMap(handle -> handle.info().command())
             .map(cmd -> {
                 try {

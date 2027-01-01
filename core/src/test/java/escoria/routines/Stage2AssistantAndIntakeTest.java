@@ -6,9 +6,10 @@ import escoria.core.EventTrigger;
 import escoria.protocol.CoreClient;
 import escoria.protocol.RunDTO;
 import escoria.routines.assistant.PromptAssistRoutine;
-import escoria.routines.assistant.PromptFeedbackRoutine;
+import escoria.operations.assistant.PromptFeedback;
 import escoria.routines.document.DocumentInboxIntakeRoutine;
 import escoria.routines.knowledge.KnowledgeRecallRoutine;
+import escoria.operations.knowledge.KnowledgeRemember;
 import escoria.toolkit.ToolkitDatabase;
 
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,7 @@ class Stage2AssistantAndIntakeTest {
         try {
             assertTrue(core.getOperations().containsKey(DocumentInboxIntakeRoutine.class.getName()));
             assertTrue(core.getOperations().containsKey(PromptAssistRoutine.class.getName()));
-            assertTrue(core.getOperations().containsKey(PromptFeedbackRoutine.class.getName()));
+            assertTrue(core.getOperations().containsKey(PromptFeedback.class.getName()));
 
             Path inbox = root.resolve("inbox");
             Files.createDirectories(inbox);
@@ -59,7 +60,7 @@ class Stage2AssistantAndIntakeTest {
             // PromptAssistRoutine with no explicit area falls back from empty 'personal' to 'documents'.
             PromptAssistRoutine.Result answer = core.run(
                 PromptAssistRoutine.class,
-                new PromptAssistRoutine.Input("escorIA-cli valid JSON stdout")
+                new PromptAssistRoutine.Input("escorIA-cli valid JSON stdout", null, List.of("personal", "documents"), null, null, null, null, null, false, false)
             ).await();
 
             assertEquals("RECALL", answer.route());
@@ -68,16 +69,77 @@ class Stage2AssistantAndIntakeTest {
             assertTrue(answer.summary().contains("escorIA-cli"));
         } finally {
             core.stop();
-            evictAssistantAndKnowledgeDbs(root, "documents", "personal");
+            evictKnowledgeDbs(root, "documents", "personal");
+        }
+    }
+
+    @Test
+    void recallRejectsUnrelatedNotesAndReindexReplacesOnlyTheSameSource(@TempDir Path root) throws Exception {
+        Core core = new Core(root);
+        core.start();
+        try {
+            Path first = Files.createDirectories(root.resolve("first")).resolve("notes.txt");
+            Path second = Files.createDirectories(root.resolve("second")).resolve("notes.txt");
+            Files.writeString(first, "obsoletekeyword ".repeat(80));
+            Files.writeString(second, "independentkeyword");
+            core.run(DocumentInboxIntakeRoutine.class, new DocumentInboxIntakeRoutine.Input(
+                first.toString(), null, null, List.of(), 250)).await();
+            core.run(DocumentInboxIntakeRoutine.class, new DocumentInboxIntakeRoutine.Input(second.toString())).await();
+            core.run(KnowledgeRemember.class, new KnowledgeRemember.Input("unrelatedpersonalnote")).await();
+            PromptAssistRoutine.Result found = core.run(PromptAssistRoutine.class,
+                new PromptAssistRoutine.Input("independentkeyword", null, List.of("personal", "documents"), null, null, null, null, null, false, false)).await();
+            assertEquals("documents", found.area());
+            assertEquals(second.toString(), found.matches().getFirst().source());
+            Files.writeString(first, "freshkeyword");
+            core.run(DocumentInboxIntakeRoutine.class, new DocumentInboxIntakeRoutine.Input(first.toString())).await();
+            KnowledgeRecallRoutine.Result obsolete = core.run(KnowledgeRecallRoutine.class,
+                new KnowledgeRecallRoutine.Input("documents", "obsoletekeyword", 10, false)).await();
+            assertTrue(obsolete.matches().isEmpty());
+            KnowledgeRecallRoutine.Result independent = core.run(KnowledgeRecallRoutine.class,
+                new KnowledgeRecallRoutine.Input("documents", "independentkeyword", 10, false)).await();
+            assertEquals(second.toString(), independent.matches().getFirst().source());
+            KnowledgeRecallRoutine.Result fresh = core.run(KnowledgeRecallRoutine.class,
+                new KnowledgeRecallRoutine.Input("documents", "freshkeyword", 10, false)).await();
+            assertEquals(first.toString(), fresh.matches().getFirst().source());
+        } finally {
+            core.stop();
+            evictKnowledgeDbs(root, "documents", "personal");
+        }
+    }
+
+    @Test
+    void concurrentKnowledgeWritesWaitForTheDatabaseWriter(@TempDir Path root) throws Exception {
+        Core core = new Core(root);
+        core.start();
+        try {
+            var runs = new java.util.ArrayList<escoria.core.Run>();
+            for (int i = 0; i < 24; i++) {
+                runs.add(core.run(KnowledgeRemember.class, new KnowledgeRemember.Input(
+                    "concurrent", "Note " + i, "concurrentneedle " + i, null, List.of())));
+            }
+            for (var run : runs) {
+                KnowledgeRemember.Result saved = run.await();
+                assertTrue(saved.created());
+            }
+            KnowledgeRecallRoutine.Result recalled = core.run(KnowledgeRecallRoutine.class,
+                new KnowledgeRecallRoutine.Input("concurrent", "concurrentneedle", 50, false)).await();
+            assertEquals(24, recalled.matches().size());
+        } finally {
+            core.stop();
+            evictKnowledgeDbs(root, "concurrent");
         }
     }
 
     @Test
     void promptAssistantRoutesExplicitCaptureAndImprovesViaTaughtPreferences(@TempDir Path root) throws Exception {
+        UUID historicalRunId;
         Core core = new Core(root);
         core.start();
         try {
-            // 1. Explicit capture via Companion prompt EventTrigger.
+            // Owner teaches the cue before configuring contextual prompt capture.
+            core.run(PromptFeedback.class, new PromptFeedback.Input(
+                null, "remember", "CAPTURE", "personal", null, null)).await();
+            // 1. Explicit owner-taught capture via Companion prompt EventTrigger.
             var client = new CoreClient();
             try {
                 client.connect(core.getSocketPath());
@@ -105,10 +167,10 @@ class Stage2AssistantAndIntakeTest {
                 assertEquals("personal", captureRun.output().path("area").asString());
 
                 // 2. Teach a preference for cue 'standup' -> CAPTURE into 'work' area.
-                PromptFeedbackRoutine.Result taught = core.run(
-                    PromptFeedbackRoutine.class,
-                    new PromptFeedbackRoutine.Input(
-                        captureRun.output().path("interactionId").asLong(),
+                PromptFeedback.Result taught = core.run(
+                    PromptFeedback.class,
+                    new PromptFeedback.Input(
+                        captureRun.id(),
                         "standup",
                         "CAPTURE",
                         "work",
@@ -121,10 +183,12 @@ class Stage2AssistantAndIntakeTest {
                 assertEquals("work", taught.area());
 
                 // 3. Subsequent prompt matching 'standup' automatically uses learned preference & area.
-                PromptAssistRoutine.Result learnedCapture = core.run(
+                var learnedRun = core.run(
                     PromptAssistRoutine.class,
                     new PromptAssistRoutine.Input("standup: Finished Stage 2 routines and passed CI")
-                ).await();
+                );
+                PromptAssistRoutine.Result learnedCapture = learnedRun.await();
+                historicalRunId = learnedRun.getId();
                 assertTrue(learnedCapture.usedLearnedPreference());
                 assertEquals("CAPTURE", learnedCapture.route());
                 assertEquals("work", learnedCapture.area());
@@ -135,14 +199,24 @@ class Stage2AssistantAndIntakeTest {
                 ).await();
                 assertEquals(1, workRecall.matches().size());
 
+                // The owner corrects the route of a previous interaction without typing its cue again.
+                PromptFeedback.Result correction = core.run(PromptFeedback.class, new PromptFeedback.Input(
+                    learnedRun.getId(), null, "RECALL", "work", null, "Recall the captured note" )).await();
+                assertEquals("standup: Finished Stage 2 routines and passed CI", correction.cue());
+                PromptAssistRoutine.Result corrected = core.run(PromptAssistRoutine.class,
+                    new PromptAssistRoutine.Input("standup: Finished Stage 2 routines and passed CI")).await();
+                assertEquals("RECALL", corrected.route());
+                assertTrue(corrected.usedLearnedPreference());
+                assertFalse(corrected.matches().isEmpty());
+
                 // 4. Teach a direct RESPOND preference and verify immediate answer + notification.
-                core.run(PromptFeedbackRoutine.class, new PromptFeedbackRoutine.Input(
+                core.run(PromptFeedback.class, new PromptFeedback.Input(
                     null, "wifi guest", "RESPOND", null, "Guest Wi-Fi: StudioGuest", null
                 )).await();
 
                 PromptAssistRoutine.Result direct = core.run(
                     PromptAssistRoutine.class,
-                    new PromptAssistRoutine.Input("wifi guest", null, null, null, null, null, false, true)
+                    new PromptAssistRoutine.Input("wifi guest", null, null, null, null, null, null, null, false, true)
                 ).await();
                 assertTrue(direct.usedLearnedPreference());
                 assertEquals("RESPOND", direct.route());
@@ -153,7 +227,26 @@ class Stage2AssistantAndIntakeTest {
             }
         } finally {
             core.stop();
-            evictAssistantAndKnowledgeDbs(root, "personal", "work");
+            evictKnowledgeDbs(root, "personal", "work");
+        }
+
+        // The existing recorded Run and Toolkit preference state remain useful after restarting Core.
+        Core restarted = new Core(root);
+        restarted.start();
+        try {
+            PromptAssistRoutine.Result direct = restarted.run(PromptAssistRoutine.class,
+                new PromptAssistRoutine.Input("wifi guest")).await();
+            assertEquals("Guest Wi-Fi: StudioGuest", direct.summary());
+            PromptFeedback.Result correction = restarted.run(PromptFeedback.class, new PromptFeedback.Input(
+                historicalRunId, null, "RECALL", "work", null, "Correction after restart")).await();
+            assertEquals("standup: Finished Stage 2 routines and passed CI", correction.cue());
+            assertTrue(correction.recordedFeedback());
+            PromptAssistRoutine.Result recalled = restarted.run(PromptAssistRoutine.class,
+                new PromptAssistRoutine.Input(correction.cue())).await();
+            assertFalse(recalled.matches().isEmpty());
+        } finally {
+            restarted.stop();
+            evictKnowledgeDbs(root, "work");
         }
     }
 
@@ -203,12 +296,11 @@ class Stage2AssistantAndIntakeTest {
             }
         } finally {
             core.stop();
-            evictAssistantAndKnowledgeDbs(root, "inbox-docs");
+            evictKnowledgeDbs(root, "inbox-docs");
         }
     }
 
-    private static void evictAssistantAndKnowledgeDbs(Path root, String... areas) {
-        ToolkitDatabase.evict(ToolkitDatabase.resolvePath(root, "assistant", "experience"));
+    private static void evictKnowledgeDbs(Path root, String... areas) {
         for (String area : areas) {
             ToolkitDatabase.evict(ToolkitDatabase.resolvePath(root, "knowledge", area));
         }

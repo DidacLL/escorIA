@@ -245,32 +245,7 @@ public class Database {
             schema = new String(resource.readAllBytes(), StandardCharsets.UTF_8);
         }
 
-        jdbi.useTransaction(handle -> {
-            handle.createScript(schema).execute();
-            var columns = handle.createQuery("PRAGMA table_info(routines)")
-                .map((rs, ctx) -> rs.getString("name"))
-                .list();
-            if (!columns.contains("title")) {
-                handle.execute(
-                    "ALTER TABLE routines ADD COLUMN title TEXT NOT NULL DEFAULT ''"
-                );
-            }
-            if (!columns.contains("description")) {
-                handle.execute(
-                    "ALTER TABLE routines ADD COLUMN description TEXT NOT NULL DEFAULT ''"
-                );
-            }
-            if (!columns.contains("shared_operations")) {
-                handle.execute(
-                    "ALTER TABLE routines ADD COLUMN shared_operations TEXT NOT NULL DEFAULT '[]'"
-                );
-            }
-            if (!columns.contains("input_fields")) {
-                handle.execute(
-                    "ALTER TABLE routines ADD COLUMN input_fields TEXT NOT NULL DEFAULT '[]'"
-                );
-            }
-        });
+        jdbi.useTransaction(handle -> handle.createScript(schema).execute());
 
         synchronized (readerLock) {
             readersOpen = true;
@@ -798,6 +773,14 @@ public class Database {
     }
 
     // --- Historical Run output reads (for cross-session lookup by saved Run UUID) ---
+
+    /** Reads a recorded input by Run UUID and concrete input class. */
+    public <I> I getInput(UUID id, Class<I> type) {
+        if (id == null) return null;
+        String json = withReadHandle(handle -> handle.createQuery("SELECT input FROM runs WHERE id = :id")
+            .bind("id", id.toString()).mapTo(String.class).findOne().orElse(null));
+        return json == null ? null : MAPPER.readValue(json, type);
+    }
 
     /**
      * Reads a recorded final output by Run UUID and concrete output class.

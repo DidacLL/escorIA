@@ -2,7 +2,7 @@ package escoria.companion;
 
 import escoria.protocol.CoreClient;
 import escoria.protocol.Notification;
-import escoria.protocol.OperationDTO;
+import escoria.protocol.TriggerDTO;
 import escoria.protocol.RunSummary;
 import java.io.IOException;
 import java.util.List;
@@ -26,37 +26,28 @@ import java.util.function.Supplier;
  */
 public final class CompanionCoreGateway {
 
-    /** Caller identifier sent when the Companion starts an Operation directly. */
-    public static final String CALLER_ID = "companion";
     private static final long STOP_EMIT_TIMEOUT_MS = 1000L;
 
     private final Supplier<CoreClient> clientFactory;
     private final ExecutorService executor;
-    private final PersistentConnection interaction = new PersistentConnection(() -> {
-        eventsDeclared = false;
-        cachedOperations = null;
-    });
+    private final PersistentConnection interaction = new PersistentConnection(() -> eventsDeclared = false);
     private final AtomicBoolean polling = new AtomicBoolean(false);
     private final AtomicBoolean stopEmitInFlight = new AtomicBoolean(false);
 
     private volatile boolean closed;
     private volatile boolean eventsDeclared;
-    private volatile List<OperationDTO> cachedOperations;
 
     /**
      * Lightweight poll snapshot returned by {@link #submitPoll} and {@link #fetchSnapshot()}.
-     * Notifications and active Runs are fetched on every poll; Operations are cached
-     * for the connection, or refreshed explicitly via {@link #submitRefreshCatalog}.
+     * Notifications and active Runs are fetched on every poll.
      */
     public record PollSnapshot(
         List<Notification> notifications,
-        List<RunSummary> activeRuns,
-        List<OperationDTO> operations
+        List<RunSummary> activeRuns
     ) {
         public PollSnapshot {
             notifications = safeCopy(notifications);
             activeRuns = safeCopy(activeRuns);
-            operations = safeCopy(operations);
         }
     }
 
@@ -106,12 +97,12 @@ public final class CompanionCoreGateway {
         }
     }
 
-    /** Refreshes discovered Operations asynchronously from Core. */
-    public boolean submitRefreshCatalog(
-        Consumer<List<OperationDTO>> onSuccess,
+    /** Reads the owner's configured search-action bindings from Core. */
+    public boolean submitSearchActions(
+        Consumer<List<TriggerDTO>> onSuccess,
         Consumer<Throwable> onError
     ) {
-        return submitTask(this::refreshCatalog, onSuccess, onError);
+        return submitTask(this::getSearchActions, onSuccess, onError);
     }
 
     /** Emits a named Core event with an optional plain Java payload asynchronously. */
@@ -125,15 +116,14 @@ public final class CompanionCoreGateway {
         return submitTask(() -> emitEvent(eventName, payload), onSuccess, onError);
     }
 
-    /** Starts an Operation by class name asynchronously with {@code callerId = "companion"}. */
-    public boolean submitRunOperation(
-        String operationClass,
-        Object input,
+    /** Activates a selected owner-configured Trigger asynchronously. */
+    public boolean submitFireTrigger(
+        UUID triggerId,
+        Object payload,
         Consumer<UUID> onSuccess,
         Consumer<Throwable> onError
     ) {
-        Objects.requireNonNull(operationClass, "operationClass");
-        return submitTask(() -> runOperation(operationClass, input), onSuccess, onError);
+        return submitTask(() -> fireTrigger(triggerId, payload), onSuccess, onError);
     }
 
     /** Sends an owner reply (or {@code null} dismissal) for a pending notification asynchronously. */
@@ -196,7 +186,7 @@ public final class CompanionCoreGateway {
 
     /**
      * Reuses the persistent {@link CoreClient} (connecting if needed), declares Companion events
-     * if needed, polls notifications and active Runs, and loads the catalog once per connection.
+     * if needed, and polls notifications and active Runs.
      */
     public PollSnapshot fetchSnapshot() throws IOException {
         return interaction.call(client -> {
@@ -206,19 +196,21 @@ public final class CompanionCoreGateway {
                 }
                 eventsDeclared = true;
             }
-            var notifications = safeCopy(client.getNotifications());
+            // Sample active Runs before notices so a Run finishing between requests cannot
+            // disappear before its final notice is observed.
             var activeRuns = safeCopy(client.getActiveRunSummaries());
-            if (cachedOperations == null) cachedOperations = safeCopy(client.getOperations());
-            return new PollSnapshot(notifications, activeRuns, cachedOperations);
+            var notifications = safeCopy(client.getNotifications());
+            return new PollSnapshot(notifications, activeRuns);
         }, false);
     }
 
-    /** Reuses the interaction connection and refreshes Operations. */
-    public List<OperationDTO> refreshCatalog() throws IOException {
-        return interaction.call(client -> {
-            cachedOperations = safeCopy(client.getOperations());
-            return cachedOperations;
-        }, false);
+    /** Lists enabled, named bindings to the Companion search-action event. */
+    public List<TriggerDTO> getSearchActions() throws IOException {
+        return interaction.call(client -> safeCopy(client.getTriggers()).stream()
+            .filter(trigger -> trigger.enabled() && trigger.name() != null && !trigger.name().isBlank())
+            .filter(trigger -> trigger.config() != null
+                && CompanionEvents.SEARCH_ACTION.equals(trigger.config().path("eventName").asText()))
+            .toList(), false);
     }
 
     /** A connection could not be established; the event request was never sent. */
@@ -234,10 +226,10 @@ public final class CompanionCoreGateway {
         return interaction.call(client -> safeCopy(client.emitEvent(eventName, payload)), true);
     }
 
-    /** Starts an Operation as {@code "companion"}. */
-    public UUID runOperation(String operationClass, Object input) throws IOException {
-        Objects.requireNonNull(operationClass, "operationClass");
-        return interaction.call(client -> client.run(operationClass, input, CALLER_ID), false);
+    /** Activates an individual configured Trigger through Core, without retrying side effects. */
+    public UUID fireTrigger(UUID triggerId, Object payload) throws IOException {
+        Objects.requireNonNull(triggerId, "triggerId");
+        return interaction.call(client -> client.fireTrigger(triggerId, payload), false);
     }
 
     /** Sends an owner reply or dismissal. */

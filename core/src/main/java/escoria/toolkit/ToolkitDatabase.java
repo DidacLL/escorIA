@@ -2,8 +2,10 @@ package escoria.toolkit;
 
 import escoria.protocol.ApplicationPaths;
 
+import org.jdbi.v3.core.HandleCallback;
 import org.jdbi.v3.core.Jdbi;
 import org.sqlite.SQLiteConfig;
+import org.sqlite.SQLiteConnection;
 import org.sqlite.SQLiteDataSource;
 
 import java.io.IOException;
@@ -19,14 +21,12 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>Unlike {@link RetainedInformation} (human-readable files rewritten whole) or
  * {@link ComputationalStateStore} (binary artifacts), {@code ToolkitDatabase} supports growing
- * structured tables and incremental queries without touching Core's own {@code escoria.db}.
- * Opening {@code escoria.db} directly is explicitly rejected so Core retains exclusive ownership
- * of its runtime database.
+ * structured tables and incremental queries. Application-root stores live under information/;
+ * reserve Core's own runtime database for Core.
  */
 public final class ToolkitDatabase {
 
     private static final int DEFAULT_BUSY_TIMEOUT_MS = 5_000;
-    private static final String CORE_DATABASE_NAME = "escoria.db";
     private static final ConcurrentHashMap<Path, Jdbi> CACHE = new ConcurrentHashMap<>();
 
     private ToolkitDatabase() {}
@@ -70,7 +70,7 @@ public final class ToolkitDatabase {
      * Opens (or returns the cached) WAL-mode SQLite {@link Jdbi} instance for an explicit file path.
      *
      * <p>Configures {@code journal_mode=WAL}, {@code synchronous=NORMAL},
-     * {@code foreign_keys=ON}, and {@code busy_timeout=5000ms}. Rejects {@code escoria.db}.
+     * {@code foreign_keys=ON}, and {@code busy_timeout=5000ms}.
      */
     public static Jdbi open(Path databaseFile) throws IOException {
         Objects.requireNonNull(databaseFile, "Database file path must not be null.");
@@ -79,15 +79,27 @@ public final class ToolkitDatabase {
         if (fileName == null || fileName.toString().isBlank()) {
             throw new IllegalArgumentException("Database path must name a file: " + databaseFile);
         }
-        if (CORE_DATABASE_NAME.equalsIgnoreCase(fileName.toString())) {
-            throw new IllegalArgumentException(
-                "ToolkitDatabase cannot open Core's runtime database (" + CORE_DATABASE_NAME + ").");
-        }
         Path parent = normalized.getParent();
         if (parent != null) {
             Files.createDirectories(parent);
         }
         return CACHE.computeIfAbsent(normalized, ToolkitDatabase::createJdbi);
+    }
+
+    /** Executes a write transaction with SQLite's writer reservation acquired at its start.
+     * Ordinary reads and other transactions retain the configured default behavior.
+     */
+    public static <T, X extends Exception> T writeTransaction(Jdbi jdbi, HandleCallback<T, X> action) throws X {
+        return jdbi.withHandle(handle -> {
+            var config = ((SQLiteConnection) handle.getConnection()).getConnectionConfig();
+            var previousMode = config.getTransactionMode();
+            config.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
+            try {
+                return handle.inTransaction(action);
+            } finally {
+                config.setTransactionMode(previousMode);
+            }
+        });
     }
 
     /** Removes a cached {@link Jdbi} instance for the given database file path. */

@@ -50,7 +50,9 @@ Activity is a log console extended with Run information. The owner can observe r
 
 The owner can consult and modify application configuration, Operation parameters, defaults, prompts and retained information. Configuration belongs to the functionality that uses it, including implementation preferences where that functionality provides them.
 
-The owner can assign Operations, including Routines, to the available triggers (for example OS events, escorIA startup and Companion interactions), configure their inputs, and activate or deactivate assignments independently of individual Runs. Multiple assignments can invoke the same functionality. MCP can offer alternative access to configuration; a CLI is a possible future access method, not a new requirement.
+The owner can assign Operations, including Routines, to the available triggers (for example OS events, escorIA startup and Companion interactions), configure their inputs, and activate or deactivate assignments independently of individual Runs. Multiple assignments can invoke the same functionality.
+
+MCP is an optional LLM-facing development entry point for setup, configuration, Routine design and preparing computational experiments. The current CLI and MCP implementations provide a development foundation for continuing this work.
 
 The owner can create, open, modify and save Routine code. A simple form supplies the class information and a text editor accepts the raw Java body of `execute`, without restrictions on the code. The editor provides access to available Operations, family contracts and Developer Toolkit documentation.
 
@@ -90,7 +92,7 @@ The window association is a contextual reference available to functionality usin
 
 ### Search/prompt box
 
-Open a small free-text box from the contextual menu and/or a hotkey. It serves both as a searcher and as an open-ended prompt. An owner can associate useful Routines with it; e.g. typing `anon...` should suggest an assigned anonymization Routine. First seek matching assigned functionality and menu options. When no suitable match is found, broaden the search to other available options, using suitable computational techniques. If the input remains unresolved, it may be an emotional interaction, a question or another unknown option: an appropriate emotional-reaction Operation can be used, or local LLM inference when useful and available. Other useful computational responses are not excluded.
+Open a small free-text box from the contextual menu and/or a hotkey. It serves both as a searcher and as an open-ended prompt. The owner assigns useful Routines through named search-action Trigger bindings in Dashboard; e.g. typing `anon...` can suggest the assigned anonymization action. Search offers those enabled assignments and menu options. Selecting an assignment activates its configured Trigger through Core. Free text can be submitted through the prompt event. It may be an emotional interaction, a question or another unknown option; an appropriate emotional-reaction Operation or local LLM inference can be used when useful and available. Other useful computational responses are not excluded.
 
 This is progressive search and interpretation, not a compulsory LLM call or a chat panel. The techniques, matching criteria, precise interactions and fallback behaviour remain design/experimental questions.
 

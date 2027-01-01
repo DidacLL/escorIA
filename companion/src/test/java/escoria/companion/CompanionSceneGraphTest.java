@@ -2,7 +2,6 @@ package escoria.companion;
 
 import escoria.companion.CompanionSurfaceContent.Mode;
 import escoria.protocol.Notification;
-import escoria.protocol.OperationDTO;
 import java.awt.GraphicsEnvironment;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -209,13 +208,6 @@ class CompanionSceneGraphTest {
                 content.setMode(mode);
                 assertEquals(mode, content.getMode());
             }
-            content.showOperationInputForm(
-                new OperationDTO("escoria.routines.Demo", "Demo", "", null, null, List.of()),
-                "Prompt",
-                "val"
-            );
-            assertEquals(Mode.FORM, content.getMode());
-
             // Incremental UUID notification update preserves in-progress draft
             content.setMode(Mode.PRESENT);
             UUID noticeId = UUID.randomUUID();

@@ -7,7 +7,7 @@ import escoria.protocol.RunDTO;
 import escoria.routines.desktop.ContextNoteCaptureRoutine;
 import escoria.routines.desktop.WindowOcrExtractRoutine;
 import escoria.routines.knowledge.KnowledgeRecallRoutine;
-import escoria.routines.knowledge.KnowledgeRememberRoutine;
+import escoria.operations.knowledge.KnowledgeRemember;
 import escoria.toolkit.ToolkitDatabase;
 
 import org.junit.jupiter.api.Test;
@@ -32,12 +32,12 @@ class Stage2EverydayRoutinesTest {
         Core core = new Core(root);
         core.start();
         try {
-            assertTrue(core.getOperations().containsKey(KnowledgeRememberRoutine.class.getName()));
+            assertTrue(core.getOperations().containsKey(KnowledgeRemember.class.getName()));
             assertTrue(core.getOperations().containsKey(KnowledgeRecallRoutine.class.getName()));
             assertTrue(core.getOperations().containsKey(ContextNoteCaptureRoutine.class.getName()));
             assertTrue(core.getOperations().containsKey(WindowOcrExtractRoutine.class.getName()));
 
-            KnowledgeRememberRoutine.Result saved1 = core.run(KnowledgeRememberRoutine.class, new KnowledgeRememberRoutine.Input(
+            KnowledgeRemember.Result saved1 = core.run(KnowledgeRemember.class, new KnowledgeRemember.Input(
                 "work",
                 "Architecture Rule",
                 "Keep toolkit acyclic and never import escoria.core from escoria.toolkit.",
@@ -48,7 +48,7 @@ class Stage2EverydayRoutinesTest {
             assertEquals("work", saved1.area());
             assertEquals(1, saved1.totalEntries());
 
-            KnowledgeRememberRoutine.Result saved2 = core.run(KnowledgeRememberRoutine.class, new KnowledgeRememberRoutine.Input(
+            KnowledgeRemember.Result saved2 = core.run(KnowledgeRemember.class, new KnowledgeRemember.Input(
                 "work",
                 "Lunch Recipe",
                 "Roast vegetables with olive oil and rosemary for twenty minutes.",
@@ -59,12 +59,12 @@ class Stage2EverydayRoutinesTest {
             assertEquals(2, saved2.totalEntries());
 
             // Updating an existing title replaces content in place without duplicating entries.
-            KnowledgeRememberRoutine.Result updated = core.run(KnowledgeRememberRoutine.class, new KnowledgeRememberRoutine.Input(
+            KnowledgeRemember.Result updated = core.run(KnowledgeRemember.class, new KnowledgeRemember.Input(
                 "work",
                 "Architecture Rule",
                 "Keep toolkit acyclic (only protocol) and store Routine tables in ToolkitDatabase under information/.",
                 "ARCHITECTURE.md",
-                List.of("architecture", "sqlite")
+                List.of("architecture, sqlite")
             )).await();
             assertFalse(updated.created());
             assertEquals(saved1.id(), updated.id());
@@ -86,15 +86,16 @@ class Stage2EverydayRoutinesTest {
                 "work",
                 "acyclic toolkit sqlite database",
                 3,
-                Boolean.TRUE // Requests optional synthesis, which must fall back cleanly when llama.cpp is unconfigured.
+                Boolean.TRUE // Optional extraction remains unavailable without a configured QA model.
             )).await();
 
             assertEquals("work", recalled.area());
             assertFalse(recalled.matches().isEmpty());
             assertEquals("Architecture Rule", recalled.matches().getFirst().title());
+            assertEquals(List.of("architecture, sqlite"), recalled.matches().getFirst().tags());
             assertTrue(recalled.matches().getFirst().content().contains("ToolkitDatabase"));
-            assertFalse(recalled.usedLocalLlm());
-            assertNull(recalled.synthesizedAnswer());
+            assertEquals(KnowledgeRecallRoutine.RankingMethod.FTS5_BM25, recalled.matches().getFirst().rankingMethod());
+            assertNull(recalled.answer());
         } finally {
             core.stop();
             ToolkitDatabase.evict(ToolkitDatabase.resolvePath(root, "knowledge", "work"));

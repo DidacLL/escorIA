@@ -9,7 +9,8 @@
  * audio capture and playback ({@link escoria.toolkit.AudioCapture}, {@link escoria.toolkit.AudioPlayback}),
  * retained computational state persistence
  * ({@link escoria.toolkit.ComputationalStateStore}), human-readable retained information
- * ({@link escoria.toolkit.RetainedInformation}), Routine-owned structured SQLite persistence
+ * ({@link escoria.toolkit.RetainedInformation}), persistent searchable text collections
+ * ({@link escoria.toolkit.IndexedTextStore}), structured SQLite access
  * ({@link escoria.toolkit.ToolkitDatabase}), text normalization/tokenization
  * ({@link escoria.toolkit.TextProcessing}), and exact numerical statistics
  * ({@link escoria.toolkit.NumericStatistics}).

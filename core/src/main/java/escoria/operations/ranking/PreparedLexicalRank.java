@@ -15,19 +15,35 @@ import java.util.function.Consumer;
 @Describe(title = "Prepared Lexical Rank", advanced = true, value = "Searches a previously indexed text collection using keywords without re-indexing.")
 public class PreparedLexicalRank extends Operation<PreparedRank.Input, PreparedRank.Result>
         implements PreparedRank {
+    private final String collectionName;
+    private final LexicalIndexPrepare.Index retainedIndex;
+
     public PreparedLexicalRank(Core core) {
         super(core);
+        this.collectionName = null;
+        this.retainedIndex = null;
+    }
+
+    /** Uses a retained snapshot already loaded by a composing Routine. */
+    public PreparedLexicalRank(Core core, String collectionName, LexicalIndexPrepare.Index retainedIndex) {
+        super(core);
+        this.collectionName = Objects.requireNonNull(collectionName, "collectionName");
+        this.retainedIndex = Objects.requireNonNull(retainedIndex, "retainedIndex");
     }
 
     @Override
     protected PreparedRank.Result execute(PreparedRank.Input input, Consumer<PreparedRank.Result> output) {
         Objects.requireNonNull(input, "input");
-        LexicalIndexPrepare.Index index;
-        try {
-            index = ComputationalStateStore.forApplicationRoot(core.getRoot()).load(LexicalIndexPrepare.KIND,
-                input.collectionName(), LexicalIndexPrepare.METADATA, LexicalIndexPrepare.Index.class);
-        } catch (IOException failure) {
-            throw new UncheckedIOException("Cannot load lexical index " + input.collectionName(), failure);
+        LexicalIndexPrepare.Index index = retainedIndex;
+        if (index == null) {
+            try {
+                index = ComputationalStateStore.forApplicationRoot(core.getRoot()).load(LexicalIndexPrepare.KIND,
+                    input.collectionName(), LexicalIndexPrepare.METADATA, LexicalIndexPrepare.Index.class);
+            } catch (IOException failure) {
+                throw new UncheckedIOException("Cannot load lexical index " + input.collectionName(), failure);
+            }
+        } else if (!collectionName.equals(input.collectionName())) {
+            throw new IllegalArgumentException("Input collection differs from the retained lexical snapshot.");
         }
         // Tokenize only the query; corpus term frequencies and document frequencies come from the retained index.
         var documents = index.documents();

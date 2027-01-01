@@ -70,13 +70,58 @@ class McpServerTest {
     }
 
     @Test
-    void listsAllExpectedTools() {
+    void listsDevelopmentToolsWithoutOwnerInteractionOrCoreShutdown() {
         var server = new McpServer(new FakeGateway());
         ObjectNode list = server.handleLine("""
             {"jsonrpc":"2.0","id":3,"method":"tools/list"}
             """);
         JsonNode tools = list.path("result").path("tools");
-        assertEquals(29, tools.size());
+        var names = new java.util.HashSet<String>();
+        tools.forEach(tool -> names.add(tool.path("name").asText()));
+        assertTrue(names.containsAll(List.of("get_operations", "compile_routine", "run_operation",
+            "get_run", "create_trigger", "write_config_file")));
+        assertFalse(names.contains("get_notifications"));
+        assertFalse(names.contains("respond_notification"));
+        assertFalse(names.contains("stop_core"));
+    }
+
+    @Test
+    void missingRunReportsItsId() {
+        var fake = new FakeGateway();
+        fake.runVisible = false;
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(2), () -> {
+            var failure = org.junit.jupiter.api.Assertions.assertThrows(IOException.class,
+                () -> McpServer.awaitRun(fake, fake.runId, 100));
+            assertTrue(failure.getMessage().contains(fake.runId.toString()));
+        });
+    }
+
+    @Test
+    void awaitingUsesSummariesAndFetchesRecordedMaterialOnce() throws IOException {
+        var fake = new FakeGateway();
+        fake.activePolls = 3;
+        var run = McpServer.awaitRun(fake, fake.runId, 2_000);
+        assertEquals(fake.runId, run.id());
+        assertEquals(4, fake.summaryReads);
+        assertEquals(1, fake.runReads);
+    }
+
+    @Test
+    void returnsTheRecordedRunWithItsExecutionFailure() throws Exception {
+        var fake = new FakeGateway();
+        fake.runException = "Document file not found";
+        var server = new McpServer(fake);
+        ObjectNode response = server.handleLine("""
+            {"jsonrpc":"2.0","id":11,"method":"tools/call","params":{
+              "name":"run_operation",
+              "arguments":{"operationClass":"escoria.operations.demo.Echo","input":"hello","await":true}
+            }}
+            """);
+        var result = response.path("result");
+        assertFalse(result.path("isError").asBoolean());
+        var payload = mapper.readTree(result.path("content").get(0).path("text").asText());
+        assertEquals(fake.runId.toString(), payload.path("id").asText());
+        assertEquals(fake.runException, payload.path("exception").asText());
     }
 
     @Test
@@ -114,6 +159,7 @@ class McpServerTest {
         assertEquals(1, arr.size());
         assertEquals("exp:1", arr.get(0).path("callerId").asText());
 
+        fake.activePolls = 1;
         ObjectNode active = server.handleLine("""
             {"jsonrpc":"2.0","id":13,"method":"tools/call","params":{
               "name":"get_run_summaries",
@@ -318,6 +364,11 @@ class McpServerTest {
         final UUID runId = UUID.fromString("11111111-2222-3333-4444-555555555555");
         final UUID triggerId = UUID.fromString("22222222-3333-4444-5555-666666666666");
         boolean mcpEnabled = true;
+        boolean runVisible = true;
+        int activePolls;
+        int summaryReads;
+        int runReads;
+        String runException;
         String lastCallerId;
         RoutineSource lastRoutine;
         String savedConfigContent = "";
@@ -360,12 +411,14 @@ class McpServerTest {
 
         @Override
         public RunDTO getRun(UUID id) {
+            runReads++;
+            if (!runVisible) return null;
             return new RunDTO(
                 runId, "exp:1", "escoria.operations.demo.Echo",
                 McpServer.MAPPER.valueToTree("hello"), List.of(), McpServer.MAPPER.valueToTree("ok"),
                 Instant.parse("2026-12-26T10:00:00Z"),
                 Instant.parse("2026-12-26T10:00:01Z"),
-                null, null
+                runException, null
             );
         }
 
@@ -381,6 +434,9 @@ class McpServerTest {
 
         @Override
         public List<RunSummary> getActiveRunSummaries() {
+            summaryReads++;
+            if (activePolls <= 0) return List.of();
+            activePolls--;
             return List.of(
                 new RunSummary(runId, "exp:1", "escoria.operations.demo.Echo",
                     Instant.parse("2026-12-26T10:00:00Z"), null, false)

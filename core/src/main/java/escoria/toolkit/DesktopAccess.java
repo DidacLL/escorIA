@@ -12,7 +12,6 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -224,26 +223,25 @@ public final class DesktopAccess {
 
     record ScreenMetrics(Rectangle logicalBounds, double scaleX, double scaleY) {
         Rectangle physicalBounds() {
-            int px = (int) Math.round(logicalBounds.x * scaleX);
-            int py = (int) Math.round(logicalBounds.y * scaleY);
+            // Windows AWT keeps the absolute monitor origin and scales coordinates relative to it.
             int pw = Math.max(1, (int) Math.round(logicalBounds.width * scaleX));
             int ph = Math.max(1, (int) Math.round(logicalBounds.height * scaleY));
-            return new Rectangle(px, py, pw, ph);
+            return new Rectangle(logicalBounds.x, logicalBounds.y, pw, ph);
         }
 
         Rectangle toLogical(Rectangle physical) {
             Rectangle physScreen = physicalBounds();
             int lx = logicalBounds.x + (int) Math.floor((physical.x - physScreen.x) / scaleX);
             int ly = logicalBounds.y + (int) Math.floor((physical.y - physScreen.y) / scaleY);
-            int lw = Math.max(1, (int) Math.ceil(physical.width / scaleX));
-            int lh = Math.max(1, (int) Math.ceil(physical.height / scaleY));
-            return new Rectangle(lx, ly, lw, lh);
+            int right = logicalBounds.x + (int) Math.ceil(((long) physical.x + physical.width - physScreen.x) / scaleX);
+            int bottom = logicalBounds.y + (int) Math.ceil(((long) physical.y + physical.height - physScreen.y) / scaleY);
+            return new Rectangle(lx, ly, Math.max(1, right - lx), Math.max(1, bottom - ly));
         }
 
         Point toLogical(Point physical) {
             Rectangle physScreen = physicalBounds();
-            int lx = logicalBounds.x + (int) Math.round((physical.x - physScreen.x) / scaleX);
-            int ly = logicalBounds.y + (int) Math.round((physical.y - physScreen.y) / scaleY);
+            int lx = logicalBounds.x + (int) Math.floor((physical.x - physScreen.x) / scaleX);
+            int ly = logicalBounds.y + (int) Math.floor((physical.y - physScreen.y) / scaleY);
             return new Point(lx, ly);
         }
     }
@@ -323,6 +321,6 @@ public final class DesktopAccess {
     }
 
     private static boolean isWindows() {
-        return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+        return WindowsDesktop.isSupported();
     }
 }

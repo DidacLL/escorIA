@@ -30,9 +30,8 @@ import java.util.UUID;
 /**
  * Thin stdio JSON-RPC 2.0 MCP server wrapping {@link CoreGateway} ({@code local-protocol}).
  *
- * <p>Exposes Core discovery, execution, inspection, Triggers, Events, notifications, logs,
- * owner configuration files, and Routine authoring directly so AI clients can configure escorIA
- * or run experiments against the live resident Core without adding domain logic to the server.
+ * <p>LLM-facing development entry point for setup, configuration, Routine authoring and
+ * preparation of computational experiments. The current development surface delegates to CoreClient.
  */
 public final class McpServer {
 
@@ -101,12 +100,13 @@ public final class McpServer {
         }
 
         JsonNode id = message.get("id");
-        String method = textOrNull(message, "method");
+        JsonNode methodNode = message.get("method");
         JsonNode params = message.get("params");
-
-        if (method == null || method.isBlank()) {
-            return id == null ? null : jsonRpcError(id, -32600, "Missing method");
+        if (!"2.0".equals(message.path("jsonrpc").asText())
+                || methodNode == null || !methodNode.isString() || methodNode.asString().isBlank()) {
+            return jsonRpcError(id, -32600, "Invalid Request");
         }
+        String method = methodNode.asString();
 
         // JSON-RPC notifications carry no id and must not receive a response.
         if (id == null || id.isNull()) {
@@ -133,7 +133,8 @@ public final class McpServer {
     private ObjectNode buildInitializeResult(JsonNode params) {
         String requested = params != null ? textOrNull(params, "protocolVersion") : null;
         ObjectNode result = MAPPER.createObjectNode();
-        result.put("protocolVersion", requested != null && !requested.isBlank() ? requested : DEFAULT_PROTOCOL_VERSION);
+        result.put("protocolVersion", List.of("2024-11-05", "2025-03-26").contains(requested == null ? "" : requested)
+            ? requested : DEFAULT_PROTOCOL_VERSION);
 
         ObjectNode capabilities = MAPPER.createObjectNode();
         capabilities.set("tools", MAPPER.createObjectNode());
@@ -227,21 +228,6 @@ public final class McpServer {
             "delete_routine",
             "Delete a saved Routine from Core's database.",
             schema(deleteProps, List.of("className"))
-        ));
-
-        tools.add(tool(
-            "get_notifications",
-            "List pending owner notifications and unanswered questions currently queued in Core.",
-            emptySchema()
-        ));
-
-        ObjectNode respondProps = MAPPER.createObjectNode();
-        respondProps.set("id", prop("string", "Notification UUID."));
-        respondProps.set("answer", prop("string", "Answer string, or null/omitted to dismiss."));
-        tools.add(tool(
-            "respond_notification",
-            "Send an owner answer (or dismiss with null) for a pending Core notification.",
-            schema(respondProps, List.of("id"))
         ));
 
         tools.add(tool(
@@ -360,12 +346,6 @@ public final class McpServer {
             schema(configWriteProps, List.of("name", "content"))
         ));
 
-        tools.add(tool(
-            "stop_core",
-            "Request orderly shutdown of the resident Core process and return its PID.",
-            emptySchema()
-        ));
-
         result.set("tools", tools);
         return result;
     }
@@ -451,16 +431,6 @@ public final class McpServer {
                 ok.put("className", className);
                 yield ok;
             }
-            case "get_notifications" -> gateway.getNotifications();
-            case "respond_notification" -> {
-                UUID id = parseUuid(requireText(args, "id"));
-                String answer = textOrNull(args, "answer");
-                gateway.respondNotification(id, answer);
-                ObjectNode ok = MAPPER.createObjectNode();
-                ok.put("responded", true);
-                ok.put("id", id.toString());
-                yield ok;
-            }
             case "get_trigger_types" -> gateway.getTriggerTypes();
             case "get_triggers" -> gateway.getTriggers();
             case "create_trigger" -> {
@@ -469,7 +439,7 @@ public final class McpServer {
                 String operationClass = requireText(args, "operationClass");
                 Object input = optionalJson(args, "input");
                 Object config = optionalJson(args, "config");
-                boolean enabled = !args.has("enabled") || args.get("enabled").asBoolean(true);
+                boolean enabled = !args.has("enabled") || requireBoolean(args, "enabled");
                 yield gateway.createTrigger(triggerClass, triggerName, operationClass, input, config, enabled);
             }
             case "update_trigger" -> {
@@ -549,20 +519,14 @@ public final class McpServer {
             }
             case "write_config_file" -> {
                 String fileName = requireText(args, "name");
-                if (!args.has("content") || args.get("content").isNull()) {
-                    throw new IllegalArgumentException("Missing required argument: content");
+                if (!args.has("content") || !args.get("content").isString()) {
+                    throw new IllegalArgumentException("Expected text argument: content");
                 }
-                String content = args.get("content").asText();
+                String content = args.get("content").asString();
                 gateway.writeConfigFile(fileName, content);
                 ObjectNode out = MAPPER.createObjectNode();
                 out.put("written", true);
                 out.put("name", fileName);
-                yield out;
-            }
-            case "stop_core" -> {
-                long pid = gateway.stopCore();
-                ObjectNode out = MAPPER.createObjectNode();
-                out.put("stoppingPid", pid);
                 yield out;
             }
             default -> throw new IllegalArgumentException("Unknown tool: " + name);
@@ -576,10 +540,15 @@ public final class McpServer {
         if (callerId == null || callerId.isBlank()) {
             callerId = "mcp";
         }
-        boolean await = args.has("await") && args.get("await").asBoolean(false);
-        long timeoutMs = args.has("timeoutMs") && args.get("timeoutMs").isNumber()
-            ? Math.max(100L, args.get("timeoutMs").asLong())
-            : 60_000L;
+        boolean await = args.has("await") && requireBoolean(args, "await");
+        long timeoutMs = 60_000L;
+        if (args.has("timeoutMs")) {
+            JsonNode timeout = args.get("timeoutMs");
+            if (!timeout.isIntegralNumber() || !timeout.canConvertToLong() || timeout.asLong() <= 0) {
+                throw new IllegalArgumentException("timeoutMs must be a positive integer.");
+            }
+            timeoutMs = timeout.asLong();
+        }
 
         UUID runId = gateway.run(operationClass, input, callerId);
         if (!await) {
@@ -592,17 +561,21 @@ public final class McpServer {
     }
 
     static RunDTO awaitRun(CoreGateway gateway, UUID runId, long timeoutMs) throws IOException {
-        long deadline = System.nanoTime() + Math.max(100L, timeoutMs) * 1_000_000L;
-        RunDTO latest = gateway.getRun(runId);
-        while (latest == null || (latest.finishedAt() == null && System.nanoTime() < deadline)) {
+        long duration = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(Math.max(100L, timeoutMs));
+        long started = System.nanoTime();
+        // Submission registers the Run before returning its ID. Observe its lightweight
+        // lifecycle summary while active, then retrieve the full recorded material once.
+        while (System.nanoTime() - started < duration && gateway.getActiveRunSummaries().stream()
+                .anyMatch(summary -> runId.equals(summary.id()))) {
             try {
                 Thread.sleep(25L);
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 break;
             }
-            latest = gateway.getRun(runId);
         }
+        RunDTO latest = gateway.getRun(runId);
+        if (latest == null) throw new IOException("Run " + runId + " is not available.");
         return latest;
     }
 
@@ -621,18 +594,20 @@ public final class McpServer {
         String callerFilter,
         int limit
     ) throws IOException {
-        List<RunSummary> summaries = activeOnly
-            ? gateway.getActiveRunSummaries()
-            : gateway.getRunSummaries(sessionOnly);
+        var summaries = (activeOnly
+            ? gateway.getActiveRunSummaries() : gateway.getRunSummaries(sessionOnly)).stream();
         if (callerFilter != null && !callerFilter.isBlank()) {
-            summaries = summaries.stream()
-                .filter(s -> callerFilter.equals(s.callerId()))
-                .toList();
+            summaries = summaries.filter(s -> callerFilter.equals(s.callerId()));
         }
-        if (limit >= 0 && summaries.size() > limit) {
-            return summaries.subList(0, limit);
+        // Core already orders session and historical summaries by start time.
+        if (activeOnly) {
+            summaries = summaries.sorted(java.util.Comparator.comparing(RunSummary::startedAt,
+                java.util.Comparator.nullsFirst(java.util.Comparator.reverseOrder())));
         }
-        return summaries;
+        if (limit >= 0) {
+            summaries = summaries.limit(limit);
+        }
+        return summaries.toList();
     }
 
     static RoutineSource parseRoutineSource(JsonNode args) {
@@ -646,7 +621,8 @@ public final class McpServer {
         List<String> imports = stringList(args.get("imports"));
         List<String> sharedOps = stringList(args.get("sharedOperations"));
         List<String> inputFields = stringList(args.get("inputFields"));
-        String body = args.has("body") && !args.get("body").isNull() ? args.get("body").asText() : "";
+        String body = textOrNull(args, "body");
+        if (body == null) body = "";
         return new RoutineSource(
             className, title, description, family, inputType, outputType,
             resumable, imports, sharedOps, body, inputFields
@@ -654,14 +630,12 @@ public final class McpServer {
     }
 
     private static List<String> stringList(JsonNode node) {
-        if (node == null || !node.isArray()) {
-            return List.of();
-        }
+        if (node == null || node.isNull()) return List.of();
+        if (!node.isArray()) throw new IllegalArgumentException("Expected an array of strings.");
         List<String> items = new ArrayList<>();
         for (JsonNode element : node) {
-            if (element != null && !element.isNull()) {
-                items.add(element.asText());
-            }
+            if (!element.isString()) throw new IllegalArgumentException("Expected an array of strings.");
+            items.add(element.asString());
         }
         return items;
     }
@@ -790,7 +764,9 @@ public final class McpServer {
             return null;
         }
         JsonNode value = node.get(field);
-        return (value == null || value.isNull()) ? null : value.asText();
+        if (value == null || value.isNull()) return null;
+        if (!value.isString()) throw new IllegalArgumentException("Expected text argument: " + field);
+        return value.asString();
     }
 
     static UUID parseUuid(String raw) {

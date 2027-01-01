@@ -2,9 +2,14 @@ package escoria.toolkit;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringWriter;
+import java.nio.channels.Channels;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import com.sun.nio.file.ExtendedOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -36,6 +41,38 @@ public final class Documents {
             return readDocx(path);
         }
         return Files.readString(path, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Opens a source for document extraction. On Windows, the read handle excludes writers
+     * and file replacement until closed, waiting briefly if a producer still has the file open.
+     * Other platforms use their ordinary read semantics.
+     */
+    public static SeekableByteChannel openReadableSource(Path path) throws IOException {
+        if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows")) {
+            return Files.newByteChannel(path, StandardOpenOption.READ);
+        }
+        for (long delayMillis = 250; ; delayMillis *= 2) {
+            try {
+                return Files.newByteChannel(path, StandardOpenOption.READ,
+                    ExtendedOpenOption.NOSHARE_WRITE, ExtendedOpenOption.NOSHARE_DELETE);
+            } catch (IOException failure) {
+                if (delayMillis > 2_000 || !Files.isRegularFile(path)) throw failure;
+                try {
+                    Thread.sleep(delayMillis);
+                } catch (InterruptedException stopped) {
+                    Thread.currentThread().interrupt();
+                    throw new java.io.InterruptedIOException("Interrupted while opening " + path);
+                }
+            }
+        }
+    }
+
+    /** Reads UTF-8 text through the already-open source, preserving its file-sharing semantics. */
+    public static String readText(SeekableByteChannel source) throws IOException {
+        var text = new StringWriter();
+        Channels.newReader(source, StandardCharsets.UTF_8.newDecoder(), -1).transferTo(text);
+        return text.toString();
     }
 
     /** Extracts native text from a local PDF file using Apache PDFBox. */
@@ -85,10 +122,22 @@ public final class Documents {
             } else {
                 for (int start = 0; start < trimmed.length();) {
                     int end = start + Math.min(limit, trimmed.length() - start);
+                    if (end < trimmed.length() && !Character.isWhitespace(trimmed.charAt(end))) {
+                        // Prefer the last word boundary within the passage limit. A single word
+                        // longer than the limit still has to be split.
+                        int boundary = end;
+                        while (boundary > start && !Character.isWhitespace(trimmed.charAt(boundary - 1))) {
+                            boundary--;
+                        }
+                        if (boundary > start && !trimmed.substring(start, boundary).isBlank()) {
+                            end = boundary;
+                        }
+                    }
                     if (end < trimmed.length() && Character.isSurrogatePair(trimmed.charAt(end - 1), trimmed.charAt(end))) {
                         end += end - start == 1 ? 1 : -1;
                     }
-                    chunks.add(trimmed.substring(start, end));
+                    String piece = trimmed.substring(start, end);
+                    if (!piece.isBlank()) chunks.add(piece);
                     start = end;
                 }
             }

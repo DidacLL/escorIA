@@ -1,25 +1,25 @@
 package escoria.companion;
 
-import escoria.protocol.OperationDTO;
+import escoria.protocol.TriggerDTO;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Pure, deterministic progressive search and ranking for the Companion search/prompt box.
  *
- * <p>Searches the creature's own actions before broadening to discovered Operations. A named
- * event binding is not an independently invocable action. Unresolved text can be submitted as
- * the prompt event by the caller.
+ * <p>Searches the creature's own menu actions and the names of owner-configured search-action
+ * Triggers. Unresolved text can be submitted as the prompt event by the caller.
  */
 public final class CompanionSearchIndex {
 
     /** Progressive search entry category in priority order. */
     public enum EntryKind {
         MENU_ACTION,
-        OPERATION
+        ASSIGNED_ROUTINE
     }
 
     /** Normalized search result item returned by {@link #rank}. */
@@ -29,7 +29,7 @@ public final class CompanionSearchIndex {
         String title,
         String subtitle,
         String searchText,
-        OperationDTO operation
+        UUID triggerId
     ) {
         public Entry {
             Objects.requireNonNull(kind, "kind");
@@ -51,11 +51,11 @@ public final class CompanionSearchIndex {
 
     private CompanionSearchIndex() {}
 
-    /** Returns relevant menu actions, or broadens to Operation discovery if none match. */
+    /** Ranks menu actions and named Routine assignments using the same relevance criteria. */
     public static List<Entry> rank(
         String query,
         List<Entry> menuActions,
-        List<OperationDTO> operations,
+        List<TriggerDTO> assignments,
         int limit
     ) {
         if (limit <= 0 || query == null || query.isBlank()) {
@@ -72,17 +72,14 @@ public final class CompanionSearchIndex {
                 List.of(action.subtitle(), action.searchText()));
             addMatch(scored, action, score);
         }
-        if (scored.isEmpty()) {
-            for (OperationDTO operation : operations) {
-                Entry entry = toOperationEntry(operation);
-                int score = scoreFields(normalizedQuery,
-                    List.of(entry.title(), simpleClassName(operation.className())),
-                    List.of(nonNull(operation.description()), nonNull(operation.className()),
-                        formatFamilySimpleNames(operation.families())));
-                addMatch(scored, entry, score);
-            }
+        for (TriggerDTO assignment : assignments) {
+            Entry entry = new Entry(EntryKind.ASSIGNED_ROUTINE, assignment.id().toString(),
+                assignment.name(), "", "", assignment.id());
+            addMatch(scored, entry, scorePrimary(normalizedQuery, normalizeText(entry.title())));
         }
+        boolean directMatch = scored.stream().anyMatch(match -> match.score() >= SCORE_WORD_START);
         return scored.stream()
+            .filter(match -> !directMatch || match.score() >= SCORE_WORD_START)
             .sorted(Comparator.comparingInt(ScoredEntry::score).reversed()
                 .thenComparing(item -> item.entry().title(), String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(item -> item.entry().id()))
@@ -95,67 +92,6 @@ public final class CompanionSearchIndex {
         if (score >= MIN_RELEVANCE_SCORE) {
             matches.add(new ScoredEntry(entry, score));
         }
-    }
-
-    private static Entry toOperationEntry(OperationDTO operation) {
-        String simpleName = simpleClassName(operation.className());
-        String title = operation.title() != null && !operation.title().isBlank()
-            ? operation.title().strip()
-            : simpleName;
-        String familyNames = formatFamilySimpleNames(operation.families());
-
-        String subtitle;
-        if (operation.description() != null && !operation.description().isBlank()) {
-            subtitle = operation.description().strip();
-        } else if (!familyNames.isEmpty()) {
-            subtitle = familyNames;
-        } else {
-            subtitle = nonNull(operation.className());
-        }
-
-        String searchText = String.join(
-            " ",
-            title,
-            simpleName,
-            nonNull(operation.className()),
-            nonNull(operation.description()),
-            familyNames
-        ).strip();
-
-        return new Entry(
-            EntryKind.OPERATION,
-            nonNull(operation.className()),
-            title,
-            subtitle,
-            searchText,
-            operation
-        );
-    }
-
-    private static String formatFamilySimpleNames(List<String> families) {
-        if (families == null || families.isEmpty()) {
-            return "";
-        }
-        var parts = new ArrayList<String>(families.size());
-        for (String family : families) {
-            String simple = simpleClassName(family);
-            if (!simple.isEmpty()) {
-                parts.add(simple);
-            }
-        }
-        return String.join(", ", parts);
-    }
-
-    private static String simpleClassName(String className) {
-        if (className == null || className.isBlank()) {
-            return "";
-        }
-        int dot = className.lastIndexOf('.');
-        return dot >= 0 && dot + 1 < className.length() ? className.substring(dot + 1) : className;
-    }
-
-    private static String nonNull(String value) {
-        return value == null ? "" : value;
     }
 
     private static int scoreFields(

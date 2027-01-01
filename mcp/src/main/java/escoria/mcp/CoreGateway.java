@@ -392,9 +392,15 @@ public interface CoreGateway extends AutoCloseable {
             if (latest == null) {
                 return "";
             }
-            List<String> lines = Files.readAllLines(latest, StandardCharsets.UTF_8);
-            int start = Math.max(0, lines.size() - limit);
-            return String.join(System.lineSeparator(), lines.subList(start, lines.size()));
+            try (var reader = Files.newBufferedReader(latest, StandardCharsets.UTF_8)) {
+                var lines = new java.util.ArrayDeque<String>(limit);
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (lines.size() == limit) lines.removeFirst();
+                    lines.addLast(line);
+                }
+                return String.join(System.lineSeparator(), lines);
+            }
         }
 
         @Override

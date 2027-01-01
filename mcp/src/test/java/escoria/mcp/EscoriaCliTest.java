@@ -50,6 +50,7 @@ class EscoriaCliTest {
         assertEquals(EscoriaCli.EXIT_OK, runAwait.exitCode());
         assertEquals("ok", mapper.readTree(runAwait.stdout()).path("output").asText());
 
+        fake.activePolls = 1;
         Result runsActive = runCli(fake, "", "runs", "--active");
         assertEquals(EscoriaCli.EXIT_OK, runsActive.exitCode());
         assertEquals(1, mapper.readTree(runsActive.stdout()).size());

@@ -84,14 +84,20 @@ public final class DesktopInput {
     }
 
     /**
-     * Types printable ASCII text, tabs, and newlines using key events.
-     *
-     * <p>For arbitrary Unicode strings, callers should place text on the clipboard and invoke a
-     * paste shortcut via {@link #keyCombo(int...)}.
+     * Types text, tabs and newlines into the focused application. Windows uses native Unicode
+     * keyboard input independently of the active keyboard layout. Other platforms support
+     * printable ASCII with the US-layout AWT key mapping.
      */
     public static void typeText(String text) throws AWTException {
         Objects.requireNonNull(text, "Text to type must not be null.");
         if (text.isEmpty()) {
+            return;
+        }
+        text = text.replace("\r\n", "\n");
+        if (WindowsDesktop.isSupported()) {
+            WindowsDesktop.validateText(text);
+            requireInteractiveDesktop();
+            WindowsDesktop.INSTANCE.typeText(text);
             return;
         }
         // Validate every character up front so we never type half a string before failing.
@@ -101,6 +107,9 @@ public final class DesktopInput {
         }
         Robot robot = createRobot();
         for (KeyStrokeSpec spec : specs) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new java.util.concurrent.CancellationException("Desktop typing interrupted.");
+            }
             if (spec.shift()) {
                 robot.keyPress(KeyEvent.VK_SHIFT);
             }
@@ -136,13 +145,17 @@ public final class DesktopInput {
     }
 
     private static Robot createRobot() throws AWTException {
+        requireInteractiveDesktop();
+        return new Robot();
+    }
+
+    private static void requireInteractiveDesktop() throws AWTException {
         if (EventQueue.isDispatchThread()) {
             throw new IllegalStateException("Call DesktopInput off the AWT event dispatch thread.");
         }
         if (GraphicsEnvironment.isHeadless()) {
             throw new AWTException("Desktop input requires an interactive desktop.");
         }
-        return new Robot();
     }
 
     static void validateKeyCode(int keyCode) {

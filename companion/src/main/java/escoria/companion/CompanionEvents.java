@@ -19,6 +19,7 @@ public final class CompanionEvents {
     public static final String PRESS_AND_HOLD = "companion.press_and_hold";
     public static final String WINDOW_ASSOCIATED = "companion.window_associated";
     public static final String PROMPT = "companion.prompt";
+    public static final String SEARCH_ACTION = "companion.search_action";
 
     private static final String WINDOW_FIELDS =
         " Window fields (Long windowHandle, Long processId, String windowTitle, String processName) "
@@ -36,7 +37,10 @@ public final class CompanionEvents {
             "Emitted when the Companion is associated with or detached from a desktop window."),
         new EventSpec(PROMPT,
             "Unresolved free text submitted through the Companion search box. Receive the owner's text "
-                + "through a record field String text." + WINDOW_FIELDS + STATIC_INPUT)
+                + "through a record field String text." + WINDOW_FIELDS + STATIC_INPUT),
+        new EventSpec(SEARCH_ACTION,
+            "An owner-configured action shown by its Trigger name in Companion search. The selected binding "
+                + "is activated individually with configured input and optional associated-window context.")
     );
 
     private static EventSpec interaction(String name, String description) {

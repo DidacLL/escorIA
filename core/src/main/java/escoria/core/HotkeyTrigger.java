@@ -6,7 +6,9 @@ import escoria.toolkit.DesktopEvents;
 import escoria.toolkit.DesktopSelection;
 
 import java.io.IOException;
+import java.lang.reflect.RecordComponent;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -22,7 +24,7 @@ import java.util.UUID;
  */
 @Describe(
     title = "Global Hotkey Trigger",
-    value = "Fires an Operation or Routine from a global OS keystroke combination anywhere on the desktop, even when Dashboard and Companion are closed. Enable toggle mode to start/stop an ongoing Routine with the same shortcut. Bind a Routine accepting DesktopSelection.Origin without configured input to receive the window at invocation (null when unavailable)."
+    value = "Fires an Operation or Routine from a global OS keystroke combination anywhere on the desktop, even when Dashboard and Companion are closed. Enable toggle mode to start/stop an ongoing Routine with the same shortcut. Supplies the active window origin when bound to DesktopSelection.Origin or a record declaring windowHandle, processId, windowTitle or processName."
 )
 public class HotkeyTrigger extends Trigger {
 
@@ -110,7 +112,7 @@ public class HotkeyTrigger extends Trigger {
         }
         var monitor = core.getDesktopTriggerMonitor();
         var inputType = core.getOperations().get(getOperationClass().getName()).inputType();
-        if (inputType == DesktopSelection.Origin.class && getInput() == null) {
+        if (shouldObserveOrigin(inputType)) {
             registrationId = monitor.registerHotkeyWithOrigin(modifiers, chord.key(), chord.canonical(), this::onPressed);
         } else {
             registrationId = monitor.registerHotkey(modifiers, chord.key(), chord.canonical(), () -> onPressed(null));
@@ -130,7 +132,93 @@ public class HotkeyTrigger extends Trigger {
         if (!isEnabled()) {
             return;
         }
-        activate(origin);
+        activate(adaptOrigin(origin));
+    }
+
+    boolean shouldObserveOrigin(Class<?> inputType) {
+        if (inputType == null) {
+            return false;
+        }
+        if (inputType == DesktopSelection.Origin.class) {
+            return getInput() == null;
+        }
+        if (!inputType.isRecord()) {
+            return false;
+        }
+        Object configured = getInput();
+        boolean hasOriginField = false;
+        for (RecordComponent component : inputType.getRecordComponents()) {
+            if (!isOriginField(component)) {
+                continue;
+            }
+            if ("windowHandle".equals(component.getName()) && !isUnconfigured(component, configured)) {
+                return false;
+            }
+            if (isUnconfigured(component, configured)) {
+                hasOriginField = true;
+            }
+        }
+        return hasOriginField;
+    }
+
+    private Object adaptOrigin(DesktopSelection.Origin origin) {
+        if (origin == null) {
+            return null;
+        }
+        Class<?> inputType = core.getOperations().get(getOperationClass().getName()).inputType();
+        if (!shouldObserveOrigin(inputType)) {
+            return null;
+        }
+        if (inputType == DesktopSelection.Origin.class) {
+            return origin;
+        }
+        Object configured = getInput();
+        var fields = new LinkedHashMap<String, Object>();
+        for (RecordComponent component : inputType.getRecordComponents()) {
+            if (!isOriginField(component) || !isUnconfigured(component, configured)) {
+                continue;
+            }
+            switch (component.getName()) {
+                case "windowHandle" -> {
+                    if (origin.windowHandle() != 0L) fields.put("windowHandle", origin.windowHandle());
+                }
+                case "processId" -> {
+                    if (origin.processId() > 0L) fields.put("processId", origin.processId());
+                }
+                case "windowTitle" -> {
+                    if (!origin.windowTitle().isBlank()) fields.put("windowTitle", origin.windowTitle());
+                }
+                case "processName" -> {
+                    if (!origin.processName().isBlank()) fields.put("processName", origin.processName());
+                }
+                default -> {}
+            }
+        }
+        return fields.isEmpty() ? null : fields;
+    }
+
+    private static boolean isOriginField(RecordComponent component) {
+        Class<?> type = component.getType();
+        return switch (component.getName()) {
+            case "windowHandle", "processId" -> type == Long.class || type == long.class;
+            case "windowTitle", "processName" -> type == String.class;
+            default -> false;
+        };
+    }
+
+    private static boolean isUnconfigured(RecordComponent component, Object configured) {
+        if (configured == null || !component.getDeclaringRecord().isInstance(configured)) {
+            return true;
+        }
+        try {
+            Object value = component.getAccessor().invoke(configured);
+            if (value == null) return true;
+            if (value instanceof Number number) return number.longValue() == 0L;
+            if (value instanceof String text) return text.isBlank();
+            return false;
+        } catch (ReflectiveOperationException failure) {
+            return false;
+        }
     }
 
     @Override

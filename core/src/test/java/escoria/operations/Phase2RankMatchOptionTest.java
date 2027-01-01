@@ -31,6 +31,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -207,6 +208,26 @@ class Phase2RankMatchOptionTest {
         PreparedRank.Result all = core.run(impl, new PreparedRank.Input("alpha beta", col, 0)).await();
         assertEquals(3, all.matches().size());
         assertRankInvariants(items, all.matches());
+    }
+
+    @Test
+    void composedLexicalRankUsesTheSnapshotEvenAfterTheNamedCollectionChanges() throws IOException {
+        String collection = uniqueName("prep-snapshot", LexicalIndexPrepare.KIND);
+        var originalItems = List.of("project architecture", "technical decisions");
+        core.run(LexicalIndexPrepare.class, new LexicalIndexPrepare.Input(collection, originalItems)).await();
+        var store = ComputationalStateStore.forApplicationRoot(core.getRoot());
+        var snapshot = store.load(LexicalIndexPrepare.KIND, collection,
+            LexicalIndexPrepare.METADATA, LexicalIndexPrepare.Index.class);
+        var lexical = new PreparedLexicalRank(core, collection, snapshot);
+
+        core.run(LexicalIndexPrepare.class,
+            new LexicalIndexPrepare.Input(collection, List.of("new collection"))).await();
+
+        var input = new PreparedRank.Input("architecture", collection, 1);
+        PreparedRank.Result retained = core.run(lexical, input).await();
+        PreparedRank.Result current = core.run(PreparedLexicalRank.class, input).await();
+        assertEquals("project architecture", retained.matches().getFirst().text());
+        assertEquals("new collection", current.matches().getFirst().text());
     }
 
     @Test
@@ -548,7 +569,7 @@ class Phase2RankMatchOptionTest {
         assertThrows(IllegalArgumentException.class, () -> new SimilarityOptionResolveRoutine(core, 0.72, 1.1));
 
         // Optional live ONNX cascade stage when configured.
-        if (OnnxTextEncoder.isConfigured()) {
+        if (OnnxTextEncoder.isAdaptiveCandidate(core, 1)) {
             var semanticOptions = List.of(
                     new OptionResolve.Option("sem-1", "automobile", List.of()),
                     new OptionResolve.Option("sem-2", "banana", List.of())
@@ -556,6 +577,41 @@ class Phase2RankMatchOptionTest {
             OptionResolve.Result semantic = core.run(CascadeOptionResolveRoutine.class,
                     new OptionResolve.Input("car", semanticOptions)).await();
             assertNotNullStatus(semantic);
+        }
+    }
+
+    @Test
+    void cascadeOptionResolveSkipsSemanticStageWhenConfiguredEncoderIsNotRunnable(@TempDir Path dir) throws Exception {
+        Path configDir = dir.resolve("configuration");
+        Files.createDirectories(configDir);
+        Path fakeModel = dir.resolve("embedding.onnx");
+        Path fakeTokenizer = dir.resolve("tokenizer.json");
+        Files.writeString(fakeModel, "not-a-model");
+        Files.writeString(fakeTokenizer, "{}");
+        var props = new java.util.Properties();
+        props.setProperty("embedding.onnx.model", fakeModel.toString());
+        props.setProperty("embedding.onnx.tokenizer", fakeTokenizer.toString());
+        props.setProperty("onnx.provider", "UNAVAILABLE_BACKEND");
+        try (var out = Files.newBufferedWriter(configDir.resolve("escoria.properties"))) {
+            props.store(out, null);
+        }
+
+        var isolatedCore = new Core(dir);
+        isolatedCore.start();
+        try {
+            assertTrue(OnnxTextEncoder.isConfigured(dir));
+            assertFalse(OnnxTextEncoder.isAdaptiveCandidate(isolatedCore, 1));
+            var options = List.of(
+                    new OptionResolve.Option("sem-1", "automobile", List.of()),
+                    new OptionResolve.Option("sem-2", "banana", List.of())
+            );
+            OptionResolve.Result result = isolatedCore.run(
+                    CascadeOptionResolveRoutine.class,
+                    new OptionResolve.Input("car", options)
+            ).await();
+            assertEquals(OptionResolve.Status.UNRESOLVED, result.status());
+        } finally {
+            isolatedCore.stop();
         }
     }
 
